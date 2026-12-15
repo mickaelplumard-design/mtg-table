@@ -378,6 +378,27 @@
     });
   }
   // Un objet (carte ou {pid}) correspond-il au filtre, vu depuis la carte src ?
+  // Types ajoutés aux SORTS SUR LA PILE par une statique de champ de bataille
+  // (« Nonland permanent spells you control are enchantments in addition to their other types », Secret Arcade).
+  // Garde de récursion : le test de la statique (Affected) rappelle fgValid, qui ne doit pas relire la pile.
+  let fgStkTyGuard = 0;
+  function stkAddedTypes(s, c) {
+    if (fgStkTyGuard || !c || !c.key || !s.stack || !s.stack.length) return '';
+    if (!s.stack.some((it) => it.kind === 'spell' && it.cardId === c.id)) return '';
+    fgStkTyGuard = 1;
+    try {
+      let out = '';
+      for (const o of bfCards(s)) for (const x of info(s.db, o).statics) {
+        if (x.scope !== 'fgsty' || !x.fg || x.ctr) continue;
+        const p = x.fg;
+        if (!String(p.AffectedZone || '').split(',').map((y) => y.trim()).includes('Stack')) continue;
+        if (!fgCond(s, o, x.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        if (!fgValid(s, o, p.Affected || 'Card.YouCtrl', { card: c })) continue;
+        out += (out ? ' ' : '') + String(p.AddType || '').replace(/ & /g, ' ');
+      }
+      return out;
+    } catch (e) { return ''; } finally { fgStkTyGuard = 0; }
+  }
   function fgValid(s, src, spec, o) {
     return String(fgReal(spec)).split(',').some((alt) => {
       const rawAlt = fgReal(alt).trim();
@@ -435,13 +456,15 @@
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
+      const stkT = stkAddedTypes(s, c);
+      const hasTy = (t) => new RegExp('\\b' + t + '\\b').test(i.type) || !!(stkT && new RegExp('\\b' + t + '\\b').test(stkT));
       if (ty === 'Permanent' && /\b(Instant|Sorcery)\b/.test(i.type)) return false;
       if (ty === 'Token' && !c.token) return false;
-      if (!/^(Card|Permanent|Token|SpellAbility)$/.test(ty) && !new RegExp('\\b' + ty + '\\b').test(i.type) && !(kwOf(s, c).changeling && isCreature(s.db, c) && !/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Equipment|Aura|Vehicle)$/.test(ty))) return false;
+      if (!/^(Card|Permanent|Token|SpellAbility)$/.test(ty) && !hasTy(ty) && !(kwOf(s, c).changeling && isCreature(s.db, c) && !/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Equipment|Aura|Vehicle)$/.test(ty))) return false;
       return props.every((x0) => (x0.startsWith('!') ? !prop(x0.slice(1)) : prop(x0)));
       function prop(x) {
         let m;
-        if (/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow)$/.test(x)) return new RegExp('\\b' + x + '\\b').test(i.type);
+        if (/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow)$/.test(x)) return hasTy(x);
         if (x === 'Self') return c.id === src.id || (!!src.selfId && c.id === src.selfId); // déclencheur différé : « Self » = la carte source
         if (x === 'targetedBy') return (o.tgs || []).includes(c.id); // « Creature.targetedBy » : cible de la capacité en cours (Kheru Goldkeeper)
         if (x === 'Other' || x === 'StrictlyOther') return c.id !== src.id;
@@ -1147,11 +1170,16 @@
         const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
         return hp && ok(hp) ? hp : null; };
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
-      const tyOk = (p) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && /^(All|Battlefield)?$/.test(p.AffectedZone || '') && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+      const tyOk = (p, stk) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && (stk ? /^(Battlefield|Stack)(,(Battlefield|Stack))*$/.test(p.AffectedZone || '') : /^(All|Battlefield)?$/.test(p.AffectedZone || '')) && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && (!p.AffectedDefined || /^(Self|Card\.Self)$/i.test(String(p.AffectedDefined).trim())) && (!p.AddAbility || String(p.AddAbility).split(' & ').every((n) => { const a = fgParams(sc.svar[String(n).trim()] || ''); return a && a.AB && a.SpellDescription; })) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (p.SetColor && p.EffectZone === 'All'))
         && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || /^[A-Z][a-z]+$/.test(x.trim())) && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType))
         && /^(True)?$/.test(p.RemoveCardTypes || '') && /^(True)?$/.test(p.RemoveCreatureTypes || '') && /^(True)?$/.test(p.RemoveAllAbilities || '') && (/^(\d+)?$/.test(p.SetPower || '') || fgAmountOk(sc, p.SetPower)) && (/^(\d+)?$/.test(p.SetToughness || '') || fgAmountOk(sc, p.SetToughness))
         && /^((White|Blue|Black|Red|Green|Colorless|All)( & |,)?)*$/.test(p.SetColor || '') && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim())));
+      // « Nonland permanents you control and permanent spells you control are enchantments in addition to
+      // their other types » (Secret Arcade) : statique qui change aussi le TYPE des sorts sur la pile
+      // (AffectedZone$ Battlefield,Stack) — portée fgsty, lue par fgTypes côté champ et par stkAddedTypes côté pile.
+      const styOk = (p) => tyOk(p, true) && p.AddType && !p.RemoveType && !p.RemoveLandTypes && !p.RemoveCardTypes && !p.RemoveCreatureTypes && !p.RemoveAllAbilities && !p.SetColor
+        && !p.AddAbility && !p.AddKeyword && !p.AddPower && !p.AddToughness && p.SetPower == null && p.SetToughness == null;
       // « ~'s power and toughness are each equal to … » (CDA) / « Equipped creature has base power and toughness 7/7 »
       const cda = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && only(p, ['Mode', 'Affected', 'CharacteristicDefining', 'SetPower', 'SetToughness', 'Description', 'EffectZone'])
         && (p.CharacteristicDefining === 'True' ? (!p.Affected || p.Affected === 'Card.Self') && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))
@@ -1224,7 +1252,7 @@
         for (const p of mine) out.statics.push({ scope: 'fgaltcost', cost: '{' + String(p.Cost).trim().split(/\s+/).join('}{') + '}', p: 0, t: 0, kw: [] });
         continue;
       }
-      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
           let fgActs0 = null;
@@ -4788,8 +4816,9 @@
       for (const q of living(s)) if (q !== pid) { loseLife(s, q, 1); L(s, q, `${pn(s, q)} perd 1 point de vie (${St().cardName(s, t2)} équipée par ${St().cardName(s, o)}).`, [t2.key, o.key], 'life'); }
     }
     if (!/\bCreature\b/.test(i.type)) for (const o of bfCards(s)) if (o.ctrl === pid && kwOf(s, o).prowess) { o.mods = (o.mods || []).concat({ p: 1, t: 1 }); L(s, pid, `Prouesse : §0 gagne +1/+1.`, [o.key]); }
-    fire(s, 'cast', { pid, item, type: i.type });
-    fire(s, 'oppcast', { pid, item, type: i.type });
+    { const stkT = stkAddedTypes(s, c); const tyC = i.type + (stkT ? ' ' + stkT : '');
+      fire(s, 'cast', { pid, item, type: tyC });
+      fire(s, 'oppcast', { pid, item, type: tyC }); }
     const PC = s.players[pid]; if (!PC.castT || PC.castT.n !== s.turn.n) PC.castT = { n: s.turn.n, k: 0 }; PC.castT.k++;
     // Compteur séparé des éphémères/rituels lancés ce tour (Thousand-Year Storm : « for each other instant and
     // sorcery spell you've cast before it this turn »)
@@ -16140,7 +16169,7 @@
       const v = out.length ? out : null; if (JSON.stringify(v) !== JSON.stringify(c.zKw || null)) c.zKw = v; }
   }
   function fgTypes(s) {
-    const src = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgty') src.push([o, st]);
+    const src = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgty' || (st.scope === 'fgsty' && /Battlefield/.test(String((st.fg || {}).AffectedZone || '')))) src.push([o, st]);
     // Statiques permanentes portées par un effet et visant la carte mémorisée (Ultima : « for as long as that
     // land has a blight counter on it, it loses all land types and abilities and has "{T}: Add {C}." »)
     for (const id of s.fgEmb || []) { const e = s.cards[id]; if (!e || !e.fgCont) continue;

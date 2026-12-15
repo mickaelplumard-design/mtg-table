@@ -19621,5 +19621,38 @@ t("Izzet Generatorium : {T} : piochez une carte, activable seulement après 4 {E
   return true;
 });
 
+// 475. Secret Arcade // Dusty Parlor : « Nonland permanents you control and permanent spells you control are
+// enchantments in addition to their other types. » (statique Forge AffectedZone$ Battlefield,Stack, portée fgsty)
+t("Secret Arcade : permanents non-terrain et sorts de permanent sont aussi des enchantements", () => {
+  const key = k('Secret Arcade // Dusty Parlor');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  let s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  const ringA = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  const ringB = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[ringA], 'Enchantment')) return 'Sol Ring (A) n’est pas enchantement : ' + MT.Rules.info(s.db, s.cards[ringA]).type;
+  if (!MT.Rules.isType(s, s.cards[ringA], 'Artifact')) return 'Sol Ring a perdu son type artefact';
+  if (MT.Rules.isType(s, s.cards[forest], 'Enchantment')) return 'un terrain est devenu enchantement';
+  if (MT.Rules.isType(s, s.cards[ringB], 'Enchantment')) return 'le Sol Ring adverse est devenu enchantement';
+  const setup = (withArcade) => {
+    const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+    if (withArcade) H.add(s2, 'A', key, 'battlefield');
+    H.add(s2, 'A', k('Satyr Enchanter'), 'battlefield');
+    s2.players.A.zones.hand = []; s2.players.A.zones.library = [k('Grizzly Bears'), k('Forest')];
+    const id = H.add(s2, 'A', k('Sol Ring'), 'hand');
+    H.act(s2, 'A', { type: 'cast', id, free: true }); H.resolve(s2);
+    return s2.players.A.zones.hand.length;
+  };
+  const withN = setup(true);
+  if (withN !== 1) return 'avec Secret Arcade, Satyr Enchanter n’a pas fait piocher : ' + withN + ' carte(s) en main (1 attendue)';
+  const withoutN = setup(false);
+  if (withoutN !== 0) return 'sans Secret Arcade, un artefact ne devait pas déclencher l’Enchanter : ' + withoutN + ' carte(s) en main';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
