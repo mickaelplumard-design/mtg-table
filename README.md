@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 883 cartes automatisées sur 34 482** (86,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 885 cartes automatisées sur 34 482** (86,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 511 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 850 cartes bloquées, 7 sans fiche.
+  **10 512 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 849 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Inspirit, Flagship Vessel** (4 decks) : au palier Station 1+, « At the beginning of combat on your turn, put
+  your choice of a +1/+1 counter or two charge counters on up to one other target artifact ». La capacité
+  déclenchée portée par une statique Forge `AddTrigger$` de palier (`Affected$ Card.Self+counters_GE1_CHARGE`,
+  ou `Station$ 1` dans l'ancien format) est reconnue : l'exécution Forge (`fgx`) est attachée à la ligne Oracle
+  déjà lue (pas de second déclencheur), et la statique n'agit pas sous le palier. Débloque aussi **Synthesizer
+  Labship** (corpus). 1 carte aux decks (4 emplacements, pondéré 98,4 %), 2 au corpus, 0 perte.
 - **Sanctum Lurker** (4 decks) : « Planeswalkers you control aren't put into their owners' graveyards for having
   0 loyalty. » Cette statique est reconnue (`loyKeep`) et lue par la passe d'état : un planeswalker à 0 de loyauté
   reste en jeu tant que son contrôleur contrôle un permanent qui la porte (il retourne au cimetière sans elle, et
