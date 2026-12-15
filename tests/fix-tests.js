@@ -20833,5 +20833,43 @@ t("Faramir, Prince of Ithilien : choisit un adversaire ; à SON pas de fin, pioc
   return true;
 });
 
+// 507. Filigree Vector : « When this creature enters, put a +1/+1 counter on each of any number of target
+// creatures and a charge counter on each of any number of target artifacts. » — TargetOnly TargetMin$ 0
+// TargetMax$ X/Y différé (sélection 0..N par listes à cocher), RememberTargets / ImprintCards puis
+// PutCounterAll avec ValidCards2$ (second lot de cartes) et CounterType2$.
+t("Filigree Vector : n’importe quel nombre de créatures (+1/+1) puis d’artefacts (charge)", () => {
+  const key = k('Filigree Vector');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const orni = H.add(s, 'A', k('Ornithopter'), 'battlefield'); // créature ET artefact
+  const sol = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const vec = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: vec, free: true });
+  let q1 = null, q2 = null, guard = 0;
+  while (guard++ < 40 && (s.stack.length || (s.choices || []).length)) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.kind === 'multi') {
+        const vs = ch.items.map((x) => x.v);
+        if (!q1) { q1 = vs; H.act(s, ch.pid, { type: 'choose', cid: ch.cid, values: [bear, orni] }); }
+        else { q2 = vs; H.act(s, ch.pid, { type: 'choose', cid: ch.cid, values: [sol] }); }
+      } else H.answer(s);
+    } else H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!q1 || !q2) return 'questions de sélection manquantes : q1=' + JSON.stringify(q1) + ' q2=' + JSON.stringify(q2);
+  if (!q1.includes(bear) || !q1.includes(orni) || q1.includes(sol)) return '1re liste (créatures) incorrecte : ' + JSON.stringify(q1);
+  if (!q2.includes(sol) || !q2.includes(orni) || q2.includes(bear)) return '2e liste (artefacts) incorrecte : ' + JSON.stringify(q2);
+  const ctr = (id) => s.cards[id].counters || {};
+  if ((ctr(bear)['+1/+1'] || 0) !== 1) return 'Grizzly Bears : +1/+1 = ' + JSON.stringify(ctr(bear));
+  if (ctr(bear).charge) return 'Grizzly Bears a reçu un marqueur de charge';
+  if ((ctr(orni)['+1/+1'] || 0) !== 1 || ctr(orni).charge) return 'Ornithopter (créature choisie, artefact non choisi) : ' + JSON.stringify(ctr(orni));
+  if ((ctr(sol).charge || 0) !== 1 || ctr(sol)['+1/+1']) return 'Sol Ring (artefact choisi) : ' + JSON.stringify(ctr(sol));
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'ligne manuelle : ' + s.log.find((l) => /✋/.test(l.msg)).msg;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

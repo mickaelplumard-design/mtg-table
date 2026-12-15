@@ -365,7 +365,7 @@
     }
     return out.length ? out : null;
   }
-  function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*((?:DestinationZone|LibraryPosition)2|Counter(?:Type|Num)[23]|[A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } if (p.ThisDefinedAndTgts && !p.Defined) p.Defined = p.ThisDefinedAndTgts; return p; }
+  function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*((?:DestinationZone|LibraryPosition)2|ValidCards2|Counter(?:Type|Num)[23]|[A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } if (p.ThisDefinedAndTgts && !p.Defined) p.Defined = p.ThisDefinedAndTgts; return p; }
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
   // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
   const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '').replace(/;/g, ','); // « A;B » = A ou B
@@ -5754,7 +5754,7 @@
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
+    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -5788,7 +5788,7 @@
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
-    Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
+    Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets', 'ImprintCards'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
@@ -6592,7 +6592,7 @@
       if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer'))) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
-      for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
+      for (const k of ['ValidTgts', 'ValidCards', 'ValidCards2', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') { // cible « sur la pile » : Spell / Activated / Triggered (Spellskite) ;
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
@@ -7566,7 +7566,10 @@
             if (!p['CounterType' + suf]) continue;
             const ks2 = String(p['CounterType' + suf]).split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase());
             const n2 = p['CounterNum' + suf] ? amt('CounterNum' + suf) : 1;
-            for (const c of list) for (const k2 of ks2) { const got2 = addCtr(s, c, k2, n2); L(s, ctrl, `§0 : ${got2} marqueur(s) ${CTRL(k2)} sur §1.`, [me.key, c.key]); }
+            // « ValidCards2$ » (Filigree Vector : marqueurs de charge sur les artefacts empreintés) : second lot
+            // de cartes, distinct du premier — CounterType2 ne s'applique qu'à lui.
+            const list2 = suf === '2' && p.ValidCards2 ? all(p.ValidCards2) : list;
+            for (const c of list2) for (const k2 of ks2) { const got2 = addCtr(s, c, k2, n2); L(s, ctrl, `§0 : ${got2} marqueur(s) ${CTRL(k2)} sur §1.`, [me.key, c.key]); }
           }
           break;
         }
@@ -7597,6 +7600,19 @@
           break;
         }
         case 'TargetOnly': // « Target creature you control deals damage … » : la cible sert aux effets suivants (ParentTarget)
+          // « … a +1/+1 counter on each of any number of target creatures … » (Filigree Vector) : nombre non fixe
+          // → liste à cocher à la résolution (0 à N), puis RememberTargets / ImprintCards et la suite de la chaîne.
+          if (it.fgDeferTgt && String(p.TargetMin || '') === '0' && p.TargetMax && !/^\d+$/.test(String(p.TargetMax))) {
+            const pool = bfCards(s).filter((c) => c && fgValid(s, me, p.ValidTgts || 'Card', { card: c, tp: it.ctxPid, tgtPid: it.ctxTgt }));
+            if (!pool.length) break;
+            const opened = fgWait(s, [ctrl], (q, then) => {
+              addMulti(s, q, `${St().cardName(s, me)} : choisis n'importe quel nombre de cibles (${p.ValidTgts || 'permanent'}) — aucun possible.`,
+                pool.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (c.ctrl !== ctrl ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: false })),
+                { op: 'fgCard', n: 99, mand: false, mem: p.RememberTargets === 'True', imp: !!p.ImprintCards, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: null, g: then && then.op === 'fgRest' ? then.g : null }, it.key);
+            }, { it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last });
+            if (opened) return;
+            break;
+          }
           if (p.RememberTargets === 'True') me.fgMem = (me.fgMem || []).concat((tg || []).map((t) => t.id).filter(Boolean)); // Become Anonymous
           break;
         case 'Empower': { // « empower Jace N » : N marqueurs loyauté sur un jeton Jace qu'on contrôle, créé d'abord si besoin (Way of the Healer)
@@ -14269,15 +14285,20 @@
       // « draw a card, then discard a card. Then … target opponent loses the game », Mirrodin Besieged) —
       // en règle 603.3d les cibles se choisissent quand la capacité est mise sur la pile, donc on suit
       // SubAbility jusqu'au premier nœud qui en décrit.
-      let nT = countTargets(t.eff);
+      let nT = countTargets(t.eff); let tgtDefer = false;
       if (t.fg && t.fg.Execute) { try {
-        const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0;
+        const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false;
         while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') imm = true; // capacité réflexive : sa cible se choisit au déclenchement immédiat, pas ici
+          // « put a +1/+1 counter on each of any number of target creatures and … any number of target
+          // artifacts » (Filigree Vector) : le nombre n'est pas fixe — la sélection se fait à la résolution
+          // par liste à cocher (TargetOnly différé), pas dans la fenêtre de ciblage à compte fixe.
+          if (nd.ValidTgts && nd.DB === 'TargetOnly' && String(nd.TargetMin || '') === '0' && nd.TargetMax && !/^\d+$/.test(String(nd.TargetMax))) { deferT = true; break; }
           if (nd.ValidTgts) { let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
           // « up to X target … » (Elvish Mariner, Elrond) : X se calcule au déclenchement avec le contexte (TriggerCount$ScryNum)
           if (nd.TargetMin === '0' && nd.TargetMax && fgAmountOk(sc2, nd.TargetMax)) { try { const dm = fgAmount(s, { ctrl: c.ctrl, scryN: ctx.scryN != null ? ctx.scryN : undefined }, sc2, nd.TargetMax, { me: c, src: c, lki: [] }); if (dm > 0) sn = dm; } catch (e) {} }
           if (sn > sT) sT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
-        if (sT > nT) nT = sT; else if (imm && !sT) nT = 0;
+        tgtDefer = deferT;
+        if (deferT) nT = 0; else if (sT > nT) nT = sT; else if (imm && !sT) nT = 0;
       } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
@@ -14299,6 +14320,7 @@
         castId: ev === 'cast' && ctx.item && ctx.item.cardId ? ctx.item.cardId : undefined,
         // Permanents attachés à la carte déclencheuse au moment du déclenchement (auras, équipements)
         ctxAttached: ctx.card ? [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id]))).filter((a) => a && a.attachedTo === ctx.card.id).map((a) => a.id) : undefined });
+      if (item && tgtDefer) item.fgDeferTgt = true;
       // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
       // sinon la fenêtre de ciblage s'ouvre vide (Kamiz sur une créature protégée).
       if (item && nT > 0 && !(item.targets || []).length) {
