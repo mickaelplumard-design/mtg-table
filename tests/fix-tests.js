@@ -20997,5 +20997,80 @@ t('510. Hunting Velociraptor : prowl {2}{R} accordé aux sorts de Dinosaure', ()
   return s.players.A.pool.C === 0 && s.players.A.pool.R === 0 ? true : 'mana restant : ' + JSON.stringify(s.players.A.pool);
 });
 
+// 511. Taskmaster, Mercenary Mimic : « Photographic Reflexes » — au début de la première phase principale,
+// devient une copie (jusqu'au prochain tour) d'une créature en jeu ou d'une carte de créature au cimetière,
+// nom/type remplacés (Clone Duration$ UntilYourNextTurn, TgtZone$ Battlefield,Graveyard, NewName$, RemoveCardTypes$).
+t('511. Taskmaster, Mercenary Mimic : copie une créature (ou une carte au cimetière) jusqu’au prochain tour', () => {
+  const key = k('Taskmaster, Mercenary Mimic');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) cible = créature sur le champ (adversaire)
+  let s = H.game(db);
+  const tm = H.add(s, 'A', key, 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main1', pid: 'A' });
+  let it = s.stack[s.stack.length - 1];
+  if (!it || !it.trig) return 'aucun déclencheur déclenché';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (!cands.some((x) => x.id === bears)) return 'la créature en jeu n’est pas proposée';
+  if (!cands.some((x) => x.id === giant)) return 'la carte du cimetière n’est pas proposée';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  let c = s.cards[tm];
+  if (c.copyOf !== k('Grizzly Bears')) return 'copyOf = ' + c.copyOf;
+  let inf = MT.Rules.info(db, c);
+  if (inf.name !== 'Taskmaster, Mercenary Mimic') return 'nom = ' + inf.name;
+  if (inf.type !== 'Legendary Creature — Human Mercenary Villain') return 'type = ' + inf.type;
+  const pt = MT.Rules.pt(s, c);
+  if (pt.p !== 2 || pt.t !== 2) return 'P/T = ' + pt.p + '/' + pt.t;
+  // la copie survit au tour adverse (B) puis s'efface au début du tour suivant de A
+  H.nextTurn(s); // tour de B
+  if (s.turn.pid !== 'B') return 'le tour n’a pas passé à B (pid=' + s.turn.pid + ')';
+  if (s.cards[tm].copyOf !== k('Grizzly Bears')) return 'la copie s’est effacée trop tôt (tour de B)';
+  H.nextTurn(s); // retour au tour de A
+  if (s.turn.pid !== 'A') return 'le tour n’est pas revenu à A (pid=' + s.turn.pid + ')';
+  c = s.cards[tm];
+  if (c.copyOf) return 'la copie n’a pas été effacée au prochain tour de A : ' + c.copyOf;
+  inf = MT.Rules.info(db, c);
+  if (!/Human Mercenary Villain/.test(inf.type) || inf.name !== 'Taskmaster, Mercenary Mimic') return 'apparence non restaurée : ' + inf.type;
+  // 2) cible = carte de créature au cimetière
+  s = H.game(db);
+  const tm2 = H.add(s, 'A', key, 'battlefield');
+  const gy = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main1', pid: 'A' });
+  it = s.stack[s.stack.length - 1];
+  if (!it || !it.trig) return 'aucun déclencheur (cas cimetière)';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: gy }] });
+  H.resolve(s);
+  c = s.cards[tm2];
+  if (c.copyOf !== k('Hill Giant')) return 'cimetière : copyOf = ' + c.copyOf;
+  inf = MT.Rules.info(db, c);
+  if (inf.type !== 'Legendary Creature — Human Mercenary Villain') return 'cimetière : type = ' + inf.type;
+  const pt2 = MT.Rules.pt(s, c);
+  return pt2.p === 3 && pt2.t === 3 ? true : 'cimetière : P/T = ' + pt2.p + '/' + pt2.t;
+});
+
+// 512. Shapesharer : « la cible devient une copie de la créature ciblée jusqu'à ton prochain tour »
+// (Clone CloneTarget$ ParentTarget + Duration$ UntilYourNextTurn — la copie doit survivre au tour adverse puis s'effacer).
+t('512. Shapesharer : copie d’une créature jusqu’au prochain tour', () => {
+  const s = H.game(db);
+  const ss = H.add(s, 'A', k('Shapesharer'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  for (const id of H.lands(s, 'A', k('Island'), 3)) H.act(s, 'A', { type: 'tapMana', id });
+  H.act(s, 'A', { type: 'activate', id: ss, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'la capacité ne demande pas de cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ss }, { id: giant }] });
+  H.resolve(s);
+  if (s.cards[ss].copyOf !== k('Hill Giant')) return 'copyOf = ' + s.cards[ss].copyOf;
+  H.nextTurn(s); // tour de B
+  if (s.turn.pid !== 'B') return 'le tour n’a pas passé à B';
+  if (s.cards[ss].copyOf !== k('Hill Giant')) return 'la copie s’est effacée au tour de B';
+  H.nextTurn(s); // retour à A
+  return !s.cards[ss].copyOf ? true : 'la copie n’a pas été effacée au prochain tour de A';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

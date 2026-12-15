@@ -2272,7 +2272,7 @@
     if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '') + (c.etbTypes && c.etbTypes.length ? '#et' + c.etbTypes.join(',') : '');
+    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.copyName ? '#cn' + c.copyName : '') + (c.copyTy ? '#cy' + c.copyTy : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '') + (c.etbTypes && c.etbTypes.length ? '#et' + c.etbTypes.join(',') : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -2331,6 +2331,8 @@
       for (const x of c.etbTypes) if (!sub.split(' ').includes(x)) sub = (sub + ' ' + x).trim();
       f.type = sup + (sub ? ' — ' + sub : '');
     }
+    if (c.copyName) f.name = c.copyName; // Clone NewName$ (Taskmaster)
+    if (c.copyTy) f.type = c.copyTy; // Clone RemoveCardTypes/AddTypes (type entièrement remplacé)
     let text = clean(f.text, f.name);
     // Aftermath : la 2e moitié se lance depuis le cimetière, puis est exilée.
     if (c.half != null && /\bAftermath\b/i.test(text)) text = text.replace(/^Aftermath\s*\n?/im, '');
@@ -2425,6 +2427,7 @@
     if (!c) return '';
     if (c.faceDown && c.fdForest) return 'Land';
     if (c.faceDown) return 'Creature';
+    if (c.copyTy) return c.copyTy;
     const key = c.copyOf || c.key;
     const a = (db || {})[key] || {};
     const d = a.type ? a : (EXTDB[key] || a);
@@ -4067,12 +4070,14 @@
     if (alsoPlayer) for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
     // « target … card in your/a graveyard » : la cible est une CARTE DU CIMETIÈRE, les permanents du plateau ne
     // sont pas des candidates (Shifting Woodland proposait les terrains en jeu) ; Goblin Welder (paire) excepté.
-    const gyOnly = !artPair && /\btarget\b[^.;]{0,60}?\bcards?\b[^.;]{0,20}?\b(?:in|from)\b[^.;]{0,20}?\bgraveyards?\b/i.test(tgtTxt) && !/\bor\b[^.;]*\b(?:permanent|battlefield)\b/i.test(tgtTxt);
+    // TgtZone$ Battlefield,Graveyard (Taskmaster) rouvre les permanents du champ.
+    const tzGy = /Graveyard/.test(tzn), tzBf = /Battlefield/.test(tzn);
+    const gyOnly = !artPair && !tzBf && /target\b[^.;]{0,60}?\bcards?\b[^.;]{0,20}?\b(?:in|from)\b[^.;]{0,20}?\bgraveyards?\b/i.test(tgtTxt) && !/\bor\b[^.;]*\b(?:permanent|battlefield)\b/i.test(tgtTxt);
     if (alsoPerm) {
       // Goblin Welder : 1re cible = l'artefact sur le champ, 2e = la carte du cimetière (jamais l'inverse)
       if (!gyOnly && !(artPair && nPicked > 0)) for (const c of bfCards(s)) if (c.id !== it.cardId && ok({ id: c.id })) out.push({ id: c.id });
       // « target creature card in a graveyard » (Necromancy, Mortuary Mire) : les cartes du cimetière sont des cibles
-      if (/\bgraveyards?\b/i.test(txt) && !(artPair && nPicked === 0)) for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) {
+      if ((tzGy || /\bgraveyards?\b/i.test(txt)) && !(artPair && nPicked === 0)) for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) {
         const cc2 = s.cards[id]; if (cc2 && cc2.id !== it.cardId && ok({ id })) out.push({ id });
       }
       // « put target creature card exiled with CARDNAME onto the battlefield » (The Darkness Crystal) : les
@@ -5810,7 +5815,7 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
-    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone'],
+    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
@@ -6719,7 +6724,7 @@
         if (!tp.Execute || !fgTOk(sc, tp0)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || (p.TgtZone && p.TgtZone !== 'Graveyard') || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && !(((/^A#/.test(ref)) || ((sc.trig || []).some((t) => /this ability/i.test(t.TriggerDescription || '')))) && (p.ValidTgts || p.Defined))))) return 'clone';
@@ -8577,6 +8582,18 @@
           break;
         }
         case 'Clone': { // « CARDNAME becomes a copy of target … (until end of turn) »
+          // « jusqu'à ton prochain tour » (Taskmaster) : la copie survit au tour adverse, effacée au début du nôtre.
+          const cDur = (c2) => { c2.cloneDur = /^UntilYourNextTurn$/.test(p.Duration || '') ? { pid: ctrl, n: s.turn ? s.turn.n : 0 } : null; };
+          // « except his name is … and he's a legendary Human … » : nom et ligne de types remplacés (RemoveCardTypes$ / AddTypes$).
+          const cTyp = (c2) => {
+            if (p.NewName) c2.copyName = String(p.NewName);
+            const at = p.AddTypes ? String(p.AddTypes).split(' & ').map((x) => x.trim()).filter(Boolean) : [];
+            if (p.RemoveCardTypes === 'True') {
+              const SUP = /^(Legendary|Basic|Snow|World|Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Battle|Kindred|Token)$/;
+              const sup = at.filter((x) => SUP.test(x)), sub = at.filter((x) => !SUP.test(x));
+              c2.copyTy = sup.join(' ') + (sub.length ? ' — ' + sub.join(' ') : '');
+            } else if (at.length) c2.copyTypes = at.join(' ');
+          };
           // Choices$ + CloneTarget$ « Valid … » : le joueur choisit un modèle, et TOUT le lot indiqué devient sa copie
           // (Brudiclad : « tu peux choisir un jeton que tu contrôles ; chaque autre jeton devient une copie de celui-ci »,
           // Sakashima's Will : idem pour les créatures, jusqu'à la fin du tour).
@@ -8605,7 +8622,7 @@
             const rec = ((ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
             const model = (tg.map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
             if (!onBf(rec) || !model) break;
-            rec.copyOf = model.copyOf || model.key; rec.cloneEot = p.Duration === 'UntilEndOfTurn';
+            rec.copyOf = model.copyOf || model.key; rec.cloneEot = p.Duration === 'UntilEndOfTurn'; cDur(rec); cTyp(rec);
             // « except it isn't legendary » (Shuri) : la copie ne déclenche pas la règle des légendes
             if (p.NonLegendary === 'True') rec.nonLeg = true;
             // « except it's an artifact in addition to its other types » : le type s'ajoute à celui de la copie
@@ -8619,22 +8636,30 @@
           if (!from && p.ValidTgts) { // aucune cible choisie : c'est au joueur de désigner la carte à copier
             const okf = (c) => !!c && c.id !== me2.id && fgValid(s, Object.assign({}, me, { ctrl }), p.ValidTgts, { card: c });
             // TgtZone$ Graveyard (Shifting Woodland) : les candidates sont les cartes du cimetière, pas le plateau
-            const zone = p.TgtZone === 'Graveyard' ? 'graveyard' : 'battlefield';
-            const pool = (zone === 'graveyard' ? (s.players[ctrl].zones.graveyard || []).map((id) => s.cards[id]) : bfCards(s).filter((c) => c.ctrl === ctrl)).filter(Boolean);
+            // TgtZone$ Battlefield,Graveyard (Taskmaster) : les créatures en jeu (tous camps) ET les cartes du cimetière
+            let zone, pool;
+            if (/Battlefield/.test(String(p.TgtZone || '')) && /Graveyard/.test(String(p.TgtZone || ''))) {
+              zone = 'battlefield'; pool = bfCards(s).filter((c) => c.id !== me2.id);
+              for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) { const gc = s.cards[id]; if (gc) pool.push(gc); }
+            } else {
+              zone = p.TgtZone === 'Graveyard' ? 'graveyard' : 'battlefield';
+              pool = (zone === 'graveyard' ? (s.players[ctrl].zones.graveyard || []).map((id) => s.cards[id]) : bfCards(s).filter((c) => c.ctrl === ctrl));
+            }
+            pool = pool.filter(Boolean);
             if (pool.some(okf)) {
               askPick(s, ctrl, 'Choisis la carte à copier', okf, (id) => {
                 const t2 = s.cards[id]; const m2 = s.cards[me.id]; if (!t2 || !m2) return;
-                m2.copyOf = t2.copyOf || t2.key; m2.cloneEot = p.Duration === 'UntilEndOfTurn';
-                L(s, ctrl, `§0 devient une copie de §1${m2.cloneEot ? " jusqu'à la fin du tour" : ''}.`, [me.key, t2.key]);
+                m2.copyOf = t2.copyOf || t2.key; m2.cloneEot = p.Duration === 'UntilEndOfTurn'; cDur(m2); cTyp(m2);
+                L(s, ctrl, `§0 devient une copie de §1${m2.cloneEot ? " jusqu'à la fin du tour" : m2.cloneDur ? " jusqu'à ton prochain tour" : ''}.`, [me.key, t2.key]);
               }, zone);
               break;
             }
           }
           if (!from || !from.key) break;
-          me2.copyOf = from.copyOf || from.key; me2.cloneEot = p.Duration === 'UntilEndOfTurn';
+          me2.copyOf = from.copyOf || from.key; me2.cloneEot = p.Duration === 'UntilEndOfTurn'; cDur(me2); cTyp(me2);
           if (p.GainThisAbility === 'True') { const ln = keepAbilLine(s, me.key); if (ln) me2.copyKeepTxt = ln; const kt = info(s.db, me).trig.filter((t) => t.fg && /this ability/i.test(String(t.fg.TriggerDescription || t.text || ''))); if (kt.length) me2.copyFgTrig = kt; } // « except it has this ability »
           if (p.AddKeywords) { const ks = String(p.AddKeywords).split(' & ').map((k) => k.trim().toLowerCase()); if (me2.cloneEot) grantKw(me2, ks.join(', ')); else { me2.permKw = Object.assign({}, me2.permKw); for (const k of ks) me2.permKw[k] = true; } }
-          L(s, ctrl, `§0 devient une copie de §1${me2.cloneEot ? " jusqu'à la fin du tour" : ''}.`, [me.key, me2.copyOf]);
+          L(s, ctrl, `§0 devient une copie de §1${me2.cloneEot ? " jusqu'à la fin du tour" : me2.cloneDur ? " jusqu'à ton prochain tour" : ''}.`, [me.key, me2.copyOf]);
           break;
         }
         case 'RollDice': { // « Roll a d20. 1-9 | … 10-19 | … 20 | … »
@@ -17430,6 +17455,11 @@
     if (s.fgEmb) s.fgEmb = s.fgEmb.filter((id) => { const e = s.cards[id] && s.cards[id].emblem; return e && !((e.until === 'turn' && old.n >= e.n) || (e.until === 'next' && old.pid === s.cards[id].ctrl && old.n > e.n) || (e.until === 'yourTurn' && next === s.cards[id].ctrl)); });
     if (s.fgEff) s.fgEff = s.fgEff.filter((e) => !(e.until === 'turn' && old.n >= e.n) && !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === (e.exp || e.pid)));
     for (const c of bfCards(s)) if (c.lmods) { c.lmods = c.lmods.filter((e) => !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === e.pid)); if (!c.lmods.length) c.lmods = null; }
+    // Copie « jusqu'à ton prochain tour » (Taskmaster) : elle s'efface au début du prochain tour de son contrôleur
+    for (const c of bfCards(s)) if (c.cloneDur && next === c.cloneDur.pid) {
+      c.cloneDur = null; c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; c.copyName = null; c.copyTy = null; c.nonLeg = false; c.permKw = null; c.copySetPT = false; c.setP = null; c.setT = null;
+      L(s, c.ctrl, `§0 reprend son apparence.`, [c.key], 'sys');
+    }
     if (s.mind) mindEnd(s);
     s.turn = { pid: next, n: s.turn.n + 1, step: 'untap' };
     mindStart(s, 'turn');
