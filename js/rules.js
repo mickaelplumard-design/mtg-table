@@ -5707,6 +5707,7 @@
     if (base === 'Count$Domain') return true;
     if (base === 'Count$Party') return true; // Archpriest of Iona, Coveted Prize, Multiclass Baldric : créatures du groupe
     if (base === 'Count$YourTurns') return true; // Serra Avenger : tours du joueur déjà commencés
+    if (base === 'Count$TimesMutated') return true; // Auspicious Starrix : nombre de mutations de la créature
     { const m2 = base.match(/^Count\$MostCardName (.+)$/); if (m2) return fgKnown(m2[1]); } // Endless Atlas : terrains du même nom
     if (/^(Count\$YourCounters(Experience|Poison|Energy)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCountOpponents\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames)?$/);
@@ -5790,6 +5791,7 @@
     else if (base === 'Count$RollResult') n = it.lastRoll || 0;
     else if (base === 'DungeonsCompleted$Amount') n = (s.players[you] && s.players[you].dunDone) || 0; // donjons terminés (aucun donjon joué ici → 0)
     else if (base === 'Count$ResolvedThisTurn') n = ctx.resK || 1;
+    else if (base === 'Count$TimesMutated') { const cc = me && (s.cards[me.id] || me); n = ((cc && cc.mutU) || []).length; } // Auspicious Starrix
     else if (base === 'Count$YourTurns') { const nT = s.turn ? (s.turn.n || 1) : 1; const ord = s.order || ['A', 'B']; const L = ord.length || 2; const cur = Math.max(0, ord.indexOf(s.turn && s.turn.pid)); const idx = ord.indexOf(you); n = idx < 0 ? 0 : Math.floor((nT - 1) / L) + (idx <= cur ? 1 : 0); } // Serra Avenger
     else if ((mm = base.match(/^Count\$MostCardName (.+)$/))) { const cnt = {}; for (const c of bfCards(s)) { if (!fgValid(s, me, mm[1], { card: c })) continue; const nm = (s.db[c.key] || {}).name || ''; cnt[nm] = (cnt[nm] || 0) + 1; } n = Math.max(0, ...Object.values(cnt)); } // Endless Atlas
     else if ((mm = base.match(/^Count\$AltCost\.(\d+)\.(\d+)$/))) n = +(it.altPaid ? mm[1] : mm[2]); // Baleful Mastery
@@ -17655,7 +17657,7 @@
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
-      if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l) || /^(?:Bloodthirst|Unleash|Renown)\b/i.test(l)) continue;
+      if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up|Mutate)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l) || /^(?:Bloodthirst|Unleash|Renown)\b/i.test(l)) continue;
       out.other.push(l);
     }
     if (fgScripted) { out.manual.length = 0; out.trigUnknown.length = 0; out.other.length = 0; } // script complet : rien à signaler

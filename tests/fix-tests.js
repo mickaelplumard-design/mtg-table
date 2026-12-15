@@ -18310,5 +18310,37 @@ t('Agatha of the Vile Cauldron : réduction des capacités activées égale à s
   return avant.ok === false && apres.ok === true ? true : `force 2 → ok=${avant.ok} (${avant.why || ''}), force 3 → ok=${apres.ok} (${apres.why || ''})`;
 });
 
+// 916. Auspicious Starrix : mutation → exil jusqu'à X permanents (X = nombre de mutations) et mise sur le champ de bataille
+t('Auspicious Starrix : exil jusqu\'à X permanents selon le nombre de mutations, puis mise sur le champ de bataille', () => {
+  const cov0 = MT.Rules.coverage(db, k('Auspicious Starrix'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const s = H.game(db);
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (const n of ['Lightning Bolt', 'Grizzly Bears', 'Hill Giant', 'Sol Ring', 'Forest']) H.add(s, 'A', k(n), 'library');
+  const star = H.add(s, 'A', k('Auspicious Starrix'), 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[star]);
+  const h = alts.findIndex((a) => a.pick === 'mutate');
+  if (h < 0) return 'coût de mutation absent : ' + JSON.stringify(alts);
+  H.act(s, 'A', { type: 'cast', id: star, free: true, hAlt: h, pick: bears });
+  H.resolve(s);
+  const noms = (zone) => s.players.A.zones[zone].map((id) => (s.db[s.cards[id].key] || {}).name);
+  const bf1 = noms('battlefield');
+  if (!bf1.includes('Grizzly Bears') || bf1.filter((x) => x === 'Grizzly Bears').length !== 1) return '1re mutation : permanent posé = ' + JSON.stringify(bf1);
+  if (!noms('exile').includes('Lightning Bolt')) return '1re mutation : non-permanent non exilé = ' + JSON.stringify(noms('exile'));
+  if (!noms('library').includes('Hill Giant')) return '1re mutation : X=1 devrait s\'arrêter au premier permanent';
+  const brok = H.add(s, 'A', k('Brokkos, Apex of Forever'), 'hand');
+  const alts2 = MT.Rules.handAlts(s, 'A', s.cards[brok]);
+  const h2 = alts2.findIndex((a) => a.pick === 'mutate');
+  H.act(s, 'A', { type: 'cast', id: brok, free: true, hAlt: h2, pick: star });
+  H.pickValue = 'under';
+  H.resolve(s);
+  H.pickValue = null;
+  const bf2 = noms('battlefield');
+  if (!bf2.includes('Hill Giant') || !bf2.includes('Sol Ring')) return '2e mutation (X=2) : permanents posés = ' + JSON.stringify(bf2);
+  if (!noms('library').includes('Forest') || noms('library').includes('Hill Giant')) return '2e mutation : bibliothèque = ' + JSON.stringify(noms('library'));
+  if ((s.choices || []).length) return 'question restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
