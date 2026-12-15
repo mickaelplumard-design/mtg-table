@@ -21501,5 +21501,31 @@ t('Corpseberry Cultivator : fourrage au début du combat, puis « chaque fois qu
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// Lot 507. Kwende, Pride of Femeref — statique « Creatures you control with first strike have double
+// strike. » (parseStatics : avec mot-clé + `kwList`, portée « you »), et `withKw` lit désormais kwOf
+// (mot-clé imprimé, accordé par un équipement ou un effet) au lieu de la seule fiche.
+const kwendeCard = {
+  key: 'kwen557', name: 'Kwende, Pride of Femeref', type: 'Legendary Creature — Human Knight', power: '2', toughness: '2', cost: '{3}{W}', cmc: 4,
+  text: 'Double strike\nCreatures you control with first strike have double strike.',
+};
+
+t('Kwende, Pride of Femeref : les créatures avec initiative que vous contrôlez acquièrent la double initiative', () => {
+  const db2 = Object.assign({}, db, { kwen557: kwendeCard });
+  const s = H.game(db2);
+  H.add(s, 'A', 'kwen557', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const knight = H.add(s, 'A', k('Knight of the White Orchid'), 'battlefield'); // initiative imprimée
+  const foe = H.add(s, 'B', k('Knight of the White Orchid'), 'battlefield');
+  if (MT.Rules.kwOf(s, s.cards[bear])['double strike']) return 'une créature sans initiative ne doit pas recevoir la double initiative';
+  const kk = MT.Rules.kwOf(s, s.cards[knight]);
+  if (!kk['double strike']) return 'la créature avec initiative imprimée doit recevoir la double initiative (' + JSON.stringify(kk) + ')';
+  if (MT.Rules.kwOf(s, s.cards[foe])['double strike']) return 'une créature adverse avec initiative ne doit pas recevoir la double initiative';
+  s.cards[bear].kwTemp = { 'first strike': true }; // initiative accordée par un effet
+  if (!MT.Rules.kwOf(s, s.cards[bear])['double strike']) return 'une créature avec initiative accordée doit aussi recevoir la double initiative';
+  const cov = MT.Rules.coverage(db2, 'kwen557');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

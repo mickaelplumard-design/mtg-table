@@ -1963,6 +1963,7 @@
       if ((m = l.match(/^creatures you control with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Ruxa, Patient Professor
       if (/^creatures you control with no abilities can['\u2019]t be blocked by creatures with abilities$/i.test(l)) { out.push({ scope: 'you', noAbBlock: true, p: 0, t: 0, kw: [] }); continue; } // Jasmine Boreal
       if ((m = l.match(/^(Other )?creatures you control with (\w+) get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', other: !!m[1], withKw: m[2].toLowerCase(), p: +m[3], t: +m[4], kw: [] }); continue; }
+      if ((m = l.match(/^(Other )?creatures you control with ([a-z ]+?) have ([a-z0-9 ,]+)$/i)) && kwList(m[3]).length) { out.push({ scope: 'you', other: !!m[1], withKw: m[2].toLowerCase(), p: 0, t: 0, kw: kwList(m[3]) }); continue; } // Kwende, Pride of Femeref : « Creatures you control with first strike have double strike. »
       const color = (w) => /^(white|blue|black|red|green|colorless|multicolored|nontoken|token|attacking|blocking|tapped|untapped|legendary)$/i.test(w || '');
       if ((m = l.match(/^Face-down creatures you control get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'you', p: +m[1], t: +m[2], kw: [], faceDownOnly: true }); // Plans secrets (Secret Plans)
@@ -2559,7 +2560,7 @@
         else if (st.scope === 'opp') ok = o.ctrl !== c.ctrl;
         else if (st.scope === 'all') ok = true;
         if (ok && st.duringTurn) ok = !!(s.turn && s.turn.pid === o.ctrl); // « During your turn, … » (Baldin)
-        if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
+        if (ok && st.withKw) ok = !!kwOf(s, c)[st.withKw]; // mot-clé imprimé ou accordé (équipement, effet)
         if (ok && st.noAb) ok = hasNoAbilities(s, c);
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
         if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
@@ -2626,7 +2627,7 @@
           let ok = st.scope === 'you' ? e.ctrl === c.ctrl : st.scope === 'opp' ? e.ctrl !== c.ctrl : true;
           if (ok && st.sub) { const ty = info(s.db, c).type || '';
             ok = /^non-/.test(st.sub) ? !new RegExp('\\b' + st.sub.slice(4) + '\\b', 'i').test(ty) : new RegExp('\\b' + st.sub + '\\b', 'i').test(ty); }
-          if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
+          if (ok && st.withKw) ok = !!kwOf(s, c)[st.withKw];
           if (ok && st.noAb) ok = hasNoAbilities(s, c);
           if (ok && st.faceDownOnly) ok = !!c.faceDown;
           if (!ok) continue;
