@@ -18440,5 +18440,29 @@ t('Endurance : le joueur ciblé met tout son cimetière au-dessous de sa bibliot
   return true;
 });
 
+t('Fevered Visions : chaque joueur pioche à sa fin de tour, 2 blessures si adverse avec 4+ cartes en main', () => {
+  const monter = (activePid, handCount) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: activePid, n: 5, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Fevered Visions'), 'battlefield');
+    const noms = ['Grizzly Bears', 'Hill Giant', 'Sol Ring', 'Lightning Bolt'];
+    for (let i = 0; i < handCount; i++) H.add(s, activePid, k(noms[i]), 'hand');
+    for (let i = 0; i < 5; i++) { H.add(s, 'A', k('Mountain'), 'library'); H.add(s, 'B', k('Mountain'), 'library'); }
+    const lifeAvant = s.players[activePid].life;
+    MT.Rules._fg.fire(s, 'F:Phase', { pid: activePid, step: 'end' });
+    H.resolve(s);
+    return { s, hand: s.players[activePid].zones.hand.length, vie: s.players[activePid].life - lifeAvant };
+  };
+  const adv4 = monter('B', 3);
+  if (adv4.hand !== 4) return 'adversaire : main ' + adv4.hand + ' au lieu de 4 (pioche manquante)';
+  if (adv4.vie !== -2) return 'adversaire avec 4 cartes en main : ' + adv4.vie + ' PV au lieu de -2';
+  const adv2 = monter('B', 2);
+  if (adv2.hand !== 3) return 'adversaire 2 cartes : main ' + adv2.hand + ' au lieu de 3';
+  if (adv2.vie !== 0) return 'adversaire sous 4 cartes : ' + adv2.vie + ' PV au lieu de 0';
+  const moi = monter('A', 3);
+  if (moi.hand !== 4) return 'son propre tour : main ' + moi.hand + ' au lieu de 4 (pioche manquante)';
+  if (moi.vie !== 0) return 'son propre tour : ' + moi.vie + ' PV au lieu de 0 (la condition adverse ne s\'applique pas)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
