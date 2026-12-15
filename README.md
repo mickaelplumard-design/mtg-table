@@ -18,13 +18,22 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 007 cartes automatisées sur 34 482** (87,0 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 040 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 568 cartes automatisées sur 11 368** soit **93,0 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 793 cartes bloquées, 7 sans fiche.
+  **10 573 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 788 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Champions of Minas Tirith** (4 decks) : « that opponent may pay {X}, where X is the number of cards in their
+  hand. If they don't, they can't attack you this combat. » Statique `CantAttack` portée par un effet `Effect`
+  **sans carte mémorisée** (`Target$ You` = contrôleur de l'effet) : reconnue dans `fgEff` (`noAtkTmp`) et
+  exécutée en restriction `noAtk` pour chaque adversaire jusqu'à la fin du tour ; `UnlessCost$ X` se lit sur
+  `SVar:X:TriggeredPlayer$CardsInHand` et le paiement est demandé au joueur déclencheur. Testé dans les deux sens
+  (sans mana : attaque refusée ; avec 2 terrains : B paie {2} et peut attaquer), plus le cas « A n'est pas monarque ».
+  Mesure : decks **10 568 → 10 573 / 11 368**, corpus **30 007 → 30 040 / 34 482**, bloquées **793 → 788**,
+  pondéré **98,6 %** ; gain 5 cartes (Champions +4 decks, et Kethis, Oildeep Gearhulk, The Grim Captain's Locker,
+  Cataclysmic Gearhulk débloquées par le commit de campagne de 19 h 54, mesuré ici pour la première fois), 0 perte.
 - **Plague Reaver** (4 decks) : coût mixte « Discard two cards, Sacrifice CARDNAME » (les deux parts payées — le
   sacrifice manquait), `Defined$ SacrificedCards` (carte sacrifiée au coût mémorisée sur l'objet de pile `sacIds`),
   `ValidPlayer$ Player.IsTriggerRemembered` (joueur retenu par le déclencheur différé, lu dans `fgMemP`) et
