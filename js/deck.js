@@ -754,6 +754,76 @@
     };
   }
 
+  // Mana d'un deck : (1) production par couleur (sources : terrains de base, terrains doubles,
+  // artefacts/créatures à capacité de mana, d'après le script Forge ou à défaut le texte) et
+  // (2) symboles de mana colorés dans les coûts des cartes. Le compagnon est exclu, le commandant compte.
+  const MANA_COLORS = ['W', 'U', 'B', 'R', 'G', 'C'];
+  const BASIC_LAND_COLOR = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
+
+  function manaStats(cards, db) {
+    const main = (cards || []).filter((c) => c && !c.comp && (Number(c.n) || 0) > 0);
+    const base = () => ({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 });
+    const production = base(), pips = base();
+    // Identité couleur du commandant (symboles colorés de son coût et de son texte + types de terrain de base)
+    const ident = new Set();
+    const cmds = main.filter((e) => e.cmd);
+    for (const e of (cmds.length ? cmds : main)) {
+      const d = (db || {})[e.key] || {};
+      for (const m of String([d.cost || '', d.text || ''].join(' ')).matchAll(/\{([^{}]+)\}/g)) {
+        for (const ch of m[1].toUpperCase()) if ('WUBRG'.includes(ch)) ident.add(ch);
+      }
+      for (const m of String(frontType(d)).matchAll(/\b(Plains|Island|Swamp|Mountain|Forest)\b/g)) ident.add(BASIC_LAND_COLOR[m[1]]);
+    }
+    const identity = [...ident];
+    const addAny = (out) => { for (const c of (identity.length ? identity : MANA_COLORS.slice(0, 5))) out.add(c); };
+
+    for (const e of main) {
+      const d = (db || {})[e.key] || {};
+      const n = Number(e.n) || 0;
+
+      // --- Symboles de mana dans le coût (recto pour les cartes modales) ---
+      const cost = String((d.faces && d.faces[0] && d.faces[0].cost) || d.cost || '');
+      for (const m of cost.matchAll(/\{([^{}]+)\}/g)) {
+        const parts = m[1].toUpperCase().trim().split('/').map((p) => p.trim()).filter(Boolean);
+        if (!parts.length) continue;
+        const cols = parts.filter((p) => MANA_COLORS.includes(p));
+        if (!cols.length) continue;
+        if (parts.length === 1) { pips[cols[0]] += n; continue; }
+        if (parts.includes('P')) { for (const c of cols) pips[c] += n / cols.length; continue; }
+        if (cols.length > 1) { for (const c of cols) pips[c] += n / cols.length; continue; }
+        // hybride avec du mana générique ({2/W}) : demi-symbole pour la couleur
+        pips[cols[0]] += n * 0.5;
+      }
+
+      // --- Couleurs que la carte peut produire ---
+      const out = new Set();
+      for (const m of String(frontType(d)).matchAll(/\b(Plains|Island|Swamp|Mountain|Forest)\b/g)) out.add(BASIC_LAND_COLOR[m[1]]);
+      const forge = String(d.forge || '');
+      for (const line of forge.split(/\r?\n/)) {
+        if (/^A:(?:AB|SP)\$ ManaReflected\b/.test(line)) { addAny(out); continue; }
+        if (!/^A:(?:AB|SP)\$ Mana\b/.test(line)) continue;
+        const m = line.match(/(?:^|\|)\s*Produced\$\s*([^|]+)/);
+        if (!m) continue;
+        let any = false;
+        for (const tk of m[1].trim().split(/\s+/)) {
+          if (MANA_COLORS.includes(tk)) out.add(tk);
+          else if (/^(?:Combo|Any|Chosen|ColorIdentity)$/i.test(tk)) any = true;
+        }
+        if (any) addAny(out);
+      }
+      // Repli texte : uniquement les capacités « {T}[: coût] : Add … » (pas les déclenchements « Whenever … add »)
+      if (!out.size) {
+        for (const line of String(d.text || '').split(/\r?\n/)) {
+          if (!/^\s*\{T\}[^:\n]*:\s*Add\b/i.test(line)) continue;
+          for (const b of line.matchAll(/\{([WUBRGC])\}/gi)) out.add(b[1].toUpperCase());
+          if (/\bany (?:one )?color\b/i.test(line)) addAny(out);
+        }
+      }
+      for (const c of out) production[c] += n;
+    }
+    return { colors: MANA_COLORS, production, pips, identity };
+  }
+
   // Listes officielles du 14 décembre 2026 (Wizards conserve la liste complète des Game Changers ;
   // il ne publie pas de liste exhaustive pour le terrain denial massive).
   const GAME_CHANGERS = [
@@ -841,5 +911,5 @@
   }
 
   MT.Deck = {
-    sizeRule, parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase, deckStats, deckBracket };
+    sizeRule, parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase, deckStats, manaStats, deckBracket };
 })();

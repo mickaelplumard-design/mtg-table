@@ -183,28 +183,56 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 .dv-r { font-size: 13px; padding: 1px 0; cursor: pointer; }
 .dv-r:hover { color: #ffe39a; text-decoration: underline dotted; }
 /* Analyse d'un deck : courbe de mana, coût et bracket (bracket réservé aux admins, côté HTML) */
-.dv-ana { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #ffffff05; }
+.dv-ana { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #ffffff05; }
 .dv-ana-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; }
 .dv-ana-h .t { color: var(--accent); }
 .dv-badge { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 6px; color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.dv-ana-c { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 5px; font-size: 12px; color: var(--muted); }
+.dv-ana-c { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .dv-ana-c b { color: #eee; font-weight: 600; }
-.dv-curve { margin-top: 8px; }
-.dv-ctabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.dv-charts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; margin-top: 6px; }
+.dv-curve { margin-top: 0; min-width: 0; }
+.dv-ctabs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 4px; }
 .dv-ctit { margin-right: 4px; font-size: 12.5px; color: var(--text); }
 .dv-ctabs button { padding: 2px 8px; line-height: 20px; }
-.dv-bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; padding: 4px 4px 0;
+.dv-bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; align-items: end; padding: 2px 2px 0;
   border-bottom: 1px solid var(--line);
   background-image: linear-gradient(#ffffff0b 1px, transparent 1px); background-size: 100% 25%; }
-#modal .dv-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: auto; min-height: 132px; padding: 3px 0; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+#modal .dv-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: auto; min-height: 106px; padding: 2px 0; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
 #modal .dv-bar:hover { background: #ffffff0a; }
 #modal .dv-bar.on { background: #ffffff10; box-shadow: inset 0 0 0 1px var(--accent2); }
-.dv-bn { min-height: 15px; font-size: 11px; font-weight: 600; line-height: 15px; color: var(--text); }
-.dv-bf { display: block; flex: 0 0 auto; width: 100%; max-width: 46px; min-height: 0; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, var(--accent), #b97a20); }
+.dv-bn { min-height: 14px; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--text); }
+.dv-bf { display: block; flex: 0 0 auto; width: 100%; max-width: 42px; min-height: 0; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, var(--accent), #b97a20); }
 #modal .dv-bar:hover .dv-bf { filter: brightness(1.12); }
 #modal .dv-bar.on .dv-bf { background: linear-gradient(180deg, var(--accent2), #3169b5); }
-.dv-bx { font-size: 11px; color: var(--muted); line-height: 14px; }
-.dv-sel { margin-top: 6px; font-size: 12px; line-height: 1.35; }
+.dv-bx { font-size: 11px; color: var(--muted); line-height: 13px; }
+.dv-sel { margin-top: 4px; font-size: 12px; line-height: 1.35; }
+.dv-pies { display: flex; gap: 8px; align-items: stretch; }
+.dv-pie-box { width: 150px; padding: 5px 7px 6px; border: 1px solid var(--line); border-radius: 6px; background: #ffffff04; }
+.dv-pie-t { margin-bottom: 3px; text-align: center; font-size: 11.5px; font-weight: 600; line-height: 14px; color: var(--text); white-space: nowrap; }
+.dv-pie-row { display: flex; align-items: center; gap: 6px; }
+.dv-pie-c { flex: 0 0 72px; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.dv-pie { display: block; width: 72px; height: 72px; }
+.dv-pie-l { display: flex; flex-direction: column; justify-content: center; gap: 1px; flex: 1; min-width: 0; }
+.dv-pie-li { display: flex; align-items: center; gap: 4px; font-size: 11px; line-height: 14px; }
+.dv-pie-li .pip.sym { width: 13px; height: 13px; flex: 0 0 13px; }
+.dv-pie-li b { margin-left: auto; color: #eee; font-size: 11px; font-weight: 600; }
+@media (max-width: 760px) {
+  .dv-charts { grid-template-columns: 1fr; }
+  .dv-pies { justify-content: center; }
+  .dv-pie-box { width: 160px; }
+}
+@media (max-width: 420px) {
+  .dv-acts { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+  .dv-pies { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; min-width: 0; }
+  .dv-pie-box { width: auto; min-width: 0; padding: 4px 5px 5px; }
+  .dv-pie-row { gap: 4px; min-width: 0; }
+  .dv-pie-c { flex: 0 0 52px; width: 52px; height: 52px; }
+  .dv-pie { width: 52px; height: 52px; }
+  .dv-pie-l { min-width: 0; }
+  .dv-pie-li { gap: 2px; font-size: 10px; }
+  .dv-pie-li .pip.sym { width: 11px; height: 11px; flex-basis: 11px; }
+  .dv-pie-li b { font-size: 10px; }
+}
 .dv-brd { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.4; }
 .dv-brd ul { margin: 4px 0 0; padding-left: 16px; }
 .dv-brd li { margin: 1px 0; }

@@ -82,4 +82,25 @@ assert.strictEqual(br([{ key: 'warp', n: 1 }, { key: 'mastery', n: 1 }]).bracket
 // fast mana + 4-6 GC reste 4 ; 4 fast mana passe 5
 assert.strictEqual(br([{ key: 'tithe', n: 1 }, { key: 'study', n: 1 }, { key: 'rift', n: 1 }, { key: 'chrome', n: 1 }]).bracket, 4);
 assert.strictEqual(D.deckBracket([{ key: 'chrome', n: 1 }, { key: 'crypt', n: 1 }, { key: 'tithe', n: 1 }, { key: 'study', n: 1 }, { key: 'rift', n: 1 }], db).bracket, 4, '2 fast mana + 5 GC');
+// 3. Mana : production par couleur (sources) et symboles colorés dans les coûts
+const manaDb = {
+  cmd: { name: 'Cmd', type: 'Legendary Creature', cost: '{G}{W}', text: '' },
+  forest: { name: 'Forest', type: 'Basic Land — Forest', cost: '', text: '' },
+  garden: { name: 'Temple Garden', type: 'Land — Forest Plains', cost: '', text: '' },
+  tower: { name: 'Command Tower', type: 'Land', cost: '', text: "{T}: Add one mana of any color in your commander's color identity.",
+    forge: 'Name:Command Tower\nA:AB$ Mana | Cost$ T | Produced$ Combo ColorIdentity | SpellDescription$ Add one mana of any color in your commander\'s color identity.' },
+  birds: { name: 'Birds of Paradise', type: 'Creature — Bird', cost: '{G}', text: '{T}: Add one mana of any color.',
+    forge: 'Name:Birds of Paradise\nA:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.' },
+  sol: { name: 'Sol Ring', type: 'Artifact', cost: '{1}', text: '', forge: 'Name:Sol Ring\nA:AB$ Mana | Cost$ T | Produced$ C | Amount$ 2' },
+  hybrid: { name: 'Hybrid', type: 'Creature', cost: '{W/U}{2/R}{B/P}{C}', text: '' },
+  comp: { name: 'Comp', type: 'Creature', cost: '{U}{U}{U}', text: '' },
+};
+const ms = D.manaStats([
+  { key: 'cmd', n: 1, cmd: true }, { key: 'forest', n: 2 }, { key: 'garden', n: 1 },
+  { key: 'tower', n: 1 }, { key: 'birds', n: 1 }, { key: 'sol', n: 1 }, { key: 'hybrid', n: 1 },
+  { key: 'comp', n: 1, comp: true },
+], manaDb);
+assert.deepStrictEqual([ms.identity.sort().join(''), ms.production.G, ms.production.W, ms.production.C], ['GW', 5, 3, 1], 'production : identité GW, forêts, double, tour, oiseaux, anneau ; compagnon exclu');
+assert.strictEqual(ms.production.U, 0, 'aucune source bleue hors any-color limitée à l’identité');
+assert.deepStrictEqual([ms.pips.W, ms.pips.U, ms.pips.B, ms.pips.R, ms.pips.G, ms.pips.C], [1.5, 0.5, 1, 0.5, 2, 1], 'coûts : hybride, phyrexien, incolore, générique ignoré');
 console.log('Tests analyse de deck : OK');

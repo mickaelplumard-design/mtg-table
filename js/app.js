@@ -1973,7 +1973,7 @@
     const authors = [...authorMap.values()].sort((a, b) => norm(a).localeCompare(norm(b)));
     const mineLabel = `Decks de ${myName || 'Moi'}`;
     const selEl = $('#deckWhoSel'); const prevWho = selEl.value || LS.get('mt.deckWho', 'all');
-    const opts = '<option value="all">Tous les decks</option><option disabled>────────────</option>' + authors.map((a) => {
+    let opts = '<option value="all">Tous les decks</option><option disabled>────────────</option>' + authors.map((a) => {
       if (myName && norm(a) === norm(myName)) return `<option value="mine">${esc(mineLabel)}</option>`;
       return `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`;
     }).join('');
@@ -6923,8 +6923,35 @@
       const csel = modal.curveSel;
       const selCards = an && csel != null ? ((an.byMv[cmode] || [])[csel] || []) : null;
       const br = MT.Deck.deckBracket ? MT.Deck.deckBracket(dk.cards, db) : null;
+      const ms = MT.Deck.manaStats ? MT.Deck.manaStats(dk.cards, db) : null;
       const mvTxt = (x) => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
       const noms = (arr) => arr && arr.length ? arr.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucun';
+      const PIE_COL = { W: '#f1e6b8', U: '#5b9bd5', B: '#9a8fb5', R: '#e0665a', G: '#5DB36B', C: '#9aa4b2' };
+      const PIE_LAB = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
+      const pieNum = (x) => String(Math.round((Number(x) || 0) * 10) / 10).replace('.', ',');
+      const manaPie = (title, counts, tip) => {
+        const vals = (ms ? ms.colors : []).map((c) => ({ c, v: Math.max(0, Number(counts && counts[c]) || 0) })).filter((x) => x.v > 0);
+        const total = vals.reduce((t, x) => t + x.v, 0);
+        let svg = '';
+        if (total > 0) {
+          if (vals.length === 1) svg = `<circle cx="50" cy="50" r="48" fill="${PIE_COL[vals[0].c]}"/>`;
+          else {
+            let a = -Math.PI / 2; const ps = [];
+            for (const s of vals) {
+              const a2 = a + s.v / total * Math.PI * 2;
+              const x1 = 50 + 48 * Math.cos(a), y1 = 50 + 48 * Math.sin(a), x2 = 50 + 48 * Math.cos(a2), y2 = 50 + 48 * Math.sin(a2);
+              const lg = a2 - a > Math.PI ? 1 : 0;
+              ps.push(`<path d="M50 50 L${x1.toFixed(2)} ${y1.toFixed(2)} A48 48 0 ${lg} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${PIE_COL[s.c]}" stroke="#151a20" stroke-width="1.2"><title>${PIE_LAB[s.c]} : ${pieNum(s.v)} (${Math.round(s.v / total * 100)} %)</title></path>`);
+              a = a2;
+            }
+            svg = ps.join('');
+          }
+        }
+        const leg = vals.map((x) => `<span class="dv-pie-li" title="${PIE_LAB[x.c]}"><span class="pip sym" style="background-image:url(img/mana/${x.c}.svg)"></span><b>${pieNum(x.v)}</b></span>`).join('');
+        return `<div class="dv-pie-box"><div class="dv-pie-t" title="${esc(tip)}">${esc(title)}</div>
+          <div class="dv-pie-row"><div class="dv-pie-c">${total ? `<svg class="dv-pie" viewBox="0 0 100 100" role="img" aria-label="${esc(title)}">${svg}</svg>` : '<span class="muted">—</span>'}</div>
+          <div class="dv-pie-l">${leg || '<span class="muted">aucun</span>'}</div></div></div>`;
+      };
       const anaHtml = an ? `<div class="dv-ana">
         <div class="dv-ana-h"><b class="t">📊 Analyse</b>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}</div>
         <div class="dv-ana-c">
@@ -6933,13 +6960,16 @@
           <span>Total <b>${mvTxt(an.totalMv)}</b></span>
           <span class="muted">${an.spellCount} sorts · ${an.landCount} terrains</span>
         </div>
-        <div class="dv-curve">
-          <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['creatures', 'Créatures'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
-          <div class="dv-bars">${cdata.map((v, i) => {
-            const h = v ? Math.max(6, Math.round(v / cmax * 90)) : 0;
-            return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
-          }).join('')}</div>
-          ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b> : ${selCards.length ? selCards.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucune carte'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
+        <div class="dv-charts">
+          <div class="dv-curve">
+            <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['creatures', 'Créatures'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
+            <div class="dv-bars">${cdata.map((v, i) => {
+              const h = v ? Math.max(5, Math.round(v / cmax * 64)) : 0;
+              return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
+            }).join('')}</div>
+            ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b> : ${selCards.length ? selCards.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucune carte'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
+          </div>
+          ${ms ? `<div class="dv-pies">${manaPie('Production de mana', ms.production, 'Sources (terrains, rituels, artefacts, créatures) pouvant produire chaque couleur')}${manaPie('Manas sur les cartes', ms.pips, 'Nombre total de symboles de mana colorés dans les coûts des cartes (hybrides comptés pour moitié)')}</div>` : ''}
         </div>
         ${br ? `<div class="dv-brd"><b>Bracket ${br.bracket} — ${esc(br.label)}</b> <span class="muted">estimation indicative · règles du 14 décembre 2026</span>
           <ul>
