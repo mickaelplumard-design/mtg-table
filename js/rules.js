@@ -311,7 +311,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|sharesCreatureTypeWith Valid [A-Za-z.!+]+|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|sharesCreatureTypeWith Valid [A-Za-z.!+]+|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -493,6 +493,7 @@
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         // wasCast : sur la pile, l'objet du sort ; une fois résolu, `castFrom` garde la provenance (ETB « if it was cast »)
         if (x === 'wasCast' || x === 'wasCastByYou') return (!!c.castFrom && (x === 'wasCast' || c.ctrl === src.ctrl)) || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
+        if (x === 'prowled') return !!c.prowled;
         if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard)$/))) return c.castFrom === m[1].toLowerCase() || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === m[1].toLowerCase()); // « Card.wasCastFromExile » (Passionate Archaeologist)
         if (x === 'wasCastFromYourHandByYou') return !!c.castHand || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand' && it.ctrl === ((src && src.ctrl) || it.ctrl)); // Chainer, Dirgur Focusmage
         if (x === 'wasCastFromYourHand') return !!c.castHand || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand'); // Sunbird's Invocation : « Whenever you cast a spell from your hand »
@@ -1062,6 +1063,18 @@
       // de la même ligne, on l'enregistre aussi pour qu'il s'applique (étape de dégagement).
       { const rmineIn = (sc.repl || []).filter((p) => { if (!p.Description || !fgRepl(sc, p)) return false; const d0 = strip(p.Description), sl = strip(l); return sl.includes(d0) || sl.includes(d0.replace(/^(?:enchanted|equipped|attacking|blocking) creature /, '')) || sl.includes(d0.replace(/^[a-z]+ /, '')); });
         if (mine.length && rmineIn.length) for (const p of rmineIn) out.statics.push({ scope: 'fgrep', fg: Object.fromEntries(Object.entries(p).map(([a, v]) => [a, /^Valid/.test(a) ? String(v).split(',').filter((x) => !/^Emblem\b/.test(x.trim())).join(',') : v])), sc, rp: fgRepl(sc, p), p: 0, t: 0, kw: [] }); }
+      // « Dinosaur spells you cast have prowl {2}{R}. » (Hunting Velociraptor) :
+      // S:Mode$ Continuous | Affected$ Dinosaur.YouCtrl+wasCast | AffectedZone$ Stack | AddKeyword$ Prowl:2 R
+      const prowlSt = (p) => {
+        if (!(p.Mode === 'Continuous' && p.AffectedZone === 'Stack' && p.AddKeyword)) return null;
+        if (!Object.keys(p).every((k) => ['Mode','Affected','AffectedZone','AddKeyword','Description','EffectZone','IsPresent','PresentCompare','Condition'].includes(k))) return null;
+        const km = String(p.AddKeyword).trim().match(/^Prowl:([0-9WUBRGC ]+)$/); if (!km) return null;
+        const am = String(p.Affected || '').trim().match(/^([A-Z][A-Za-z]+)\.YouCtrl\+wasCast$/); if (!am) return null;
+        const cost = km[1].trim().split(/\s+/).map((w) => /^\d+$/.test(w) ? '{' + w + '}' : /^[WUBRGC]+$/.test(w) ? w.split('').map((x) => '{' + x + '}').join('') : null);
+        if (cost.some((x) => !x)) return null;
+        return { type: am[1], cost: cost.join('') };
+      };
+      if (mine.length && mine.every(prowlSt)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgprowl', fg: p, sc, prowl: prowlSt(p), p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every((p) => (p.Mode === 'OptionalCost' && /^(Blight<\d+>|Waterbend<\d+>|RevealOrChoose<1\/\w+>|PayLife<2>)$/.test(p.Cost || '')) || (p.Mode === 'OptionalAttackCost' && /^Exert<1\/CARDNAME>$/.test(p.Cost || '')))) { out.lines.push(l); continue; } // lus depuis l'Oracle (optCosts, épuisement)
       // « Creature spells you cast cost {1} less » / « Spells your opponents cast cost {1} more » (ReduceCost / RaiseCost)
       const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && [p.SVarCompare, p.PresentCompare].every((v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
@@ -4339,6 +4352,23 @@
         out.push(Object.assign({}, nm, { via: 'avec mutation', cost: m[1], pick: 'mutate', pf: 'non-Human creature you own', cands, ok: cands.length > 0, why: 'Il faut une créature non-Humain que tu possèdes.' })); }
       if ((m = i.text.match(/^Freerunning ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec freerunning', cost: m[1], ok: !!s.turn && me.frT === s.turn.n, why: 'Il faut avoir infligé des blessures de combat à un joueur ce tour avec un Assassin ou ton commandant.' }));
       if ((m = i.text.match(/^More Than Meets the Eye ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'convertie (More Than Meets the Eye)', cost: m[1], back: true })); }
+    // Prowl : coût alternatif si on a infligé des blessures de combat ce tour-ci à un joueur avec une
+    // créature partageant un type de créature avec le sort (Hunting Velociraptor accorde prowl aux Dinosaures).
+    { const prCands = [];
+      { const pm = String(i.text || '').match(/^Prowl ((?:\{[^}]+\})+)\s*$/m);
+        if (pm) prCands.push({ cost: pm[1], types: creatureTypesOf(s, c) }); }
+      for (const o of bfCards(s)) { if (o.ctrl !== pid || o.faceDown) continue;
+        for (const st of info(s.db, o).statics) {
+          if (st.scope !== 'fgprowl' || !st.prowl) continue;
+          if (!isCreature(s.db, c) || !creatureTypesOf(s, c).includes(String(st.prowl.type).toLowerCase())) continue;
+          if (st.fg.Condition === 'PlayerTurn' && (!s.turn || s.turn.pid !== pid)) continue;
+          prCands.push({ cost: st.prowl.cost, types: [String(st.prowl.type).toLowerCase()] });
+        } }
+      const Ppr = s.players[pid]; const prTypes = Ppr && Ppr.prwT && s.turn && Ppr.prwT.n === s.turn.n ? Ppr.prwT.types : null;
+      for (const pc of prCands) out.push({ via: 'avec prowl', cost: pc.cost, free: false, life: 0, pick: null, pf: '', cands: [], evoke: false, prowled: true,
+        ok: !!(prTypes && (prTypes['*'] || pc.types.some((x) => prTypes[x]))),
+        why: 'Il faut avoir infligé des blessures de combat à un joueur ce tour-ci avec une créature du même type (prowl).' });
+    }
     // « Once during each of your turns, you may cast an enchantment spell by paying life equal to its mana value
     // rather than paying its mana cost » (Demon of Fate's Design) : la permission vient d'une statique Forge
     // (MayPlay + PayLife<ConvertedManaCost>) portée sur la MAIN. Les autres zones listées par la même statique
@@ -4807,7 +4837,7 @@
       if (lands.length) addPick(s, pid, `Quel terrain sacrifier (coût supplémentaire) ? ${lands.map((o) => St().cardName(s, o)).join(' / ')}`,
         lands.map((o) => o.id), { op: 'sacLandCast', srcId: c.id }, c.key, 0);
     } if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
-    c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash); c.warped = !!(way && way.hAlt && way.hAlt.warp); c.blitzed = !!(way && way.hAlt && way.hAlt.blitz);
+    c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash); c.warped = !!(way && way.hAlt && way.hAlt.warp); c.blitzed = !!(way && way.hAlt && way.hAlt.blitz); c.prowled = !!(way && way.hAlt && way.hAlt.prowled);
     if (way && way.hAlt) { item.altPaid = true;
       const h = way.hAlt; const pk = s.cards[way.pick];
       if (h.life) { loseLife(s, pid, h.life); paidLife(s, pid, h.life); L(s, pid, `${pn(s, pid)} paie ${h.life} PV pour lancer §0 ${h.via}.`, [c.key], 'life'); }
@@ -5459,6 +5489,9 @@
       if (combat && src && n > 0 && !src.renowned) { const rn = String(info(s.db, src).text || '').match(/^Renown (\d+)/m); // 702.111
         if (rn) { addCtr(s, src, '+1/+1', +rn[1]); src.renowned = true; L(s, src.ctrl, `🏅 Renommée : §0 devient renommé (${rn[1]} marqueur(s) +1/+1).`, [src.key], 'trigger'); } }
       if (combat && src && n > 0 && s.turn && s.players[src.ctrl] && (src.isCmd || /\bAssassin\b/.test(info(s.db, src).type))) s.players[src.ctrl].frT = s.turn.n; // Freerunning
+      if (combat && src && n > 0 && src.id && s.turn && s.players[src.ctrl]) { const Pw = s.players[src.ctrl]; // Prowl : types de créature ayant infligé des blessures de combat ce tour
+        if (!Pw.prwT || Pw.prwT.n !== s.turn.n) Pw.prwT = { n: s.turn.n, types: {} };
+        for (const ty of creatureTypesOf(s, src)) Pw.prwT.types[ty] = true; }
       if (combat && src && n > 0) for (const q of s.order) for (const eid of s.players[q].zones.exile) { const e = s.cards[eid]; if (!e || e.cipherOn !== src.id) continue; // Cipher (702.99) : capacité déclenchée de la créature
         pushItem(s, { kind: 'ability', trig: true, srcId: src.id, key: src.key, ctrl: src.ctrl, text: `Tu peux copier ${St().cardName(s, e)} (encodé) et lancer la copie sans payer son coût.`, cond: 'chiffrement', op: 'cipher', eid, needT: false, nT: 0 }); L(s, src.ctrl, `⚡ Capacité déclenchée de §0 (chiffrement : §1).`, [src.key, e.key], 'trigger'); }
       if (kw.infect || fgStat(s, 'InfectDamage', { pid: tgt.pid })) { if (!fgStat(s, 'CantPutCounter', { pid: tgt.pid }) && !fgStat(s, 'CantPutCounter', { pid: tgt.pid, ctr: 'POISON' })) { const pn2 = fgPcN(s, tgt.pid, 'POISON', n, srcCtrl); p.poison += pn2; pctr(s, tgt.pid, pn2); } }

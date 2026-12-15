@@ -20969,5 +20969,33 @@ t("Gilraen, Dúnedain Protector : retour différé à la fin du tour avec marque
   return true;
 });
 
+// 510. Hunting Velociraptor : « Dinosaur spells you cast have prowl {2}{R}. » — coût alternatif après
+// blessures de combat infligées par un Dinosaure ce tour (refus avant, acceptation et paiement {2}{R} après).
+t('510. Hunting Velociraptor : prowl {2}{R} accordé aux sorts de Dinosaure', () => {
+  const key = k('Hunting Velociraptor');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const hv = H.add(s, 'A', key, 'battlefield');
+  const dino = H.add(s, 'A', k('Ripjaw Raptor'), 'hand');
+  let ha = MT.Rules.handAlts(s, 'A', s.cards[dino]) || [];
+  let pi = ha.findIndex((h) => h && h.prowled);
+  if (pi < 0) return 'aucune alternative prowl : ' + JSON.stringify(ha.map((h) => h.via));
+  if (ha[pi].ok) return 'prowl ne devrait pas être payable avant les blessures de combat';
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 1, G: 0, C: 2 };
+  let chk = MT.Rules.castCheck(s, 'A', dino, { hAlt: pi });
+  if (chk.ok) return 'lancé sans blessure de combat';
+  MT.Rules.dealDamage(s, s.cards[hv], 'A', { pid: 'B' }, 2, true);
+  ha = MT.Rules.handAlts(s, 'A', s.cards[dino]) || [];
+  pi = ha.findIndex((h) => h && h.prowled);
+  if (pi < 0 || !ha[pi].ok) return 'prowl toujours indisponible après blessure : ' + JSON.stringify(ha[pi]);
+  chk = MT.Rules.castCheck(s, 'A', dino, { hAlt: pi });
+  if (!chk.ok) return 'refusé après blessure : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: dino, hAlt: pi });
+  if (!(s.stack || []).some((it) => it.cardId === dino)) return 'sort non lancé (zone ' + H.zone(s, dino) + ')';
+  return s.players.A.pool.C === 0 && s.players.A.pool.R === 0 ? true : 'mana restant : ' + JSON.stringify(s.players.A.pool);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
