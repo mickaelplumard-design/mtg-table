@@ -2146,9 +2146,8 @@
       return `<li class="${pris ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}"${colPris ? ` style="--used:${esc(colPris)}"` : ''}${pris ? ` title="Joué par ${esc(pris.map((x) => x.n).join(', '))}"` : ''}>
         ${thumb}
         <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}</span></span>
-        ${brHtml}
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
-        ${mine ? `<button class="small ghost${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? ' armed' : ''}" data-del="${d.id}" title="${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? 'Appuie encore pour supprimer' : 'Supprimer (pour tout le monde)'}">${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? '✓' : '🗑'}</button>` : ''}</li>`;
+        ${brHtml}</li>`;
     }).join('') : `<li class="muted">${scoped.length ? 'Aucun deck ne correspond.' : (who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : 'Aucun deck. Importe ta liste ci-dessous.')}</li>`;
   }
   // Surbrillance des decks déjà pris : mise à jour SANS reconstruire la liste (pas de remontée du
@@ -2247,7 +2246,7 @@
     }
   }
   $('#deckList').onclick = async (e) => {
-    const pick = e.target.closest('[data-pick]'), del = e.target.closest('[data-del]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]'), gp = e.target.closest('[data-gaps]'), artOf = e.target.closest('[data-art-of]');
+    const pick = e.target.closest('[data-pick]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]'), gp = e.target.closest('[data-gaps]'), artOf = e.target.closest('[data-art-of]');
     if (gp) {
       const d = await fullDeck(MT.Lib.get(gp.dataset.gaps)); if (!d) return;
       if (!MT.Rules || !MT.Rules.coverage) { toast('Le moteur n’est pas encore chargé.'); return; }
@@ -2256,23 +2255,6 @@
     if (cp) { const d = await fullDeck(MT.Lib.get(cp.dataset.cmdpick)); if (d) openModal({ type: 'cmdPick', deckId: d.id, static: true }); return; }
     if (pick) { const d = await fullDeck(MT.Lib.get(pick.dataset.pick)); if (d) { pickDeck(d); renderDeckList(); } }
     else if (view) { const d = await fullDeck(MT.Lib.get(view.dataset.view)); if (d) openModal({ type: 'deckView', deck: d, static: true }); }
-    else if (del) {
-      const d = MT.Lib.get(del.dataset.del);
-      if (!d) return;
-      // Deux appuis, comme pour supprimer une salle : pas de boîte de dialogue native.
-      // L'état « armé » vit dans une variable, pas sur le bouton : la liste est redessinée entre les deux appuis.
-      if (deckArm.id === d.id && Date.now() - deckArm.t < 6000) {
-        deckArm = { id: '', t: 0 };
-        const t = MT.Lib.remove(d.id, LS.get('mt.name', '') || (me() && me().name) || ''); if (!t) { toast('Seul l’auteur de ce deck peut le supprimer.'); renderDeckList(); return; } if (net && net.shareDecks) net.shareDecks([t]);
-        if (LS.get('mt.selDeck', null) === d.id) LS.set('mt.selDeck', null);
-        renderDeckList();
-      } else {
-        deckArm = { id: d.id, t: Date.now() };
-        toast(`Supprimer « ${d.name} » ? Appuie encore sur ✓ (6 s).`);
-        renderDeckList();
-        setTimeout(() => { if (deckArm.id === d.id) { deckArm = { id: '', t: 0 }; renderDeckList(); } }, 6000);
-      }
-    }
     else { // un clic n'importe où ailleurs sur la ligne choisit le deck
       const row = e.target.closest('li[data-deck]');
       if (row) { const d = await fullDeck(MT.Lib.get(row.dataset.deck)); if (d) { pickDeck(d); renderDeckList(); } }
@@ -6787,6 +6769,37 @@
       }
       if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; renderModal(); return; }
       if (e.target.closest('[data-dvren]')) { const nm = prompt('Nouveau nom du deck :', modal.deck.name || ''); if (nm && nm.trim() && nm.trim() !== modal.deck.name) { deckEditSave({ name: nm.trim().slice(0, 80) }); renderDeckList(); toast('Deck renommé.'); } return; }
+      const dvDel = e.target.closest('[data-dvdel]');
+      if (dvDel) {
+        const d = modal.deck;
+        // Deux appuis, comme partout ailleurs : l'état « armé » vit dans deckArm, pas sur le bouton.
+        if (deckArm.id === d.id && Date.now() - deckArm.t < 6000) {
+          deckArm = { id: '', t: 0 };
+          const t = MT.Lib.remove(d.id, LS.get('mt.name', '') || (me() && me().name) || '');
+          if (!t) {
+            toast('Seul l’auteur de ce deck peut le supprimer.');
+            dvDel.classList.remove('armed'); dvDel.textContent = '🗑'; dvDel.title = 'Supprimer ce deck (pour tout le monde)';
+            return;
+          }
+          if (net && net.shareDecks) net.shareDecks([t]);
+          if (LS.get('mt.selDeck', null) === d.id) LS.set('mt.selDeck', null);
+          closeModal(); renderDeckList();
+        } else {
+          deckArm = { id: d.id, t: Date.now() };
+          toast(`Supprimer « ${d.name} » ? Appuie encore sur ✓ (6 s).`);
+          // Mise à jour sur place : pas de renderModal(), qui remettrait le défilement du deck en haut.
+          dvDel.classList.add('armed'); dvDel.textContent = '✓'; dvDel.title = 'Appuie encore pour supprimer';
+          setTimeout(() => {
+            if (deckArm.id !== d.id) return;
+            deckArm = { id: '', t: 0 };
+            if (modal && modal.type === 'deckView' && modal.deck && modal.deck.id === d.id) {
+              const b2 = $('#modal [data-dvdel]');
+              if (b2) { b2.classList.remove('armed'); b2.textContent = '🗑'; b2.title = 'Supprimer ce deck (pour tout le monde)'; }
+            }
+          }, 6000);
+        }
+        return;
+      }
       if (e.target.closest('[data-dvadd]')) { deckEditAdd(); return; }
       const bm = e.target.closest('[data-dvm]'), bp = e.target.closest('[data-dvp]'), bc = e.target.closest('[data-dvc]');
       if (bm || bp || bc) {
@@ -7021,6 +7034,7 @@
       const dk = modal.deck; const db = dk.db || {};
       const mine = MT.Lib.canEdit(dk, LS.get('mt.name', '') || (me() && me().name) || '');
       const edit = mine && modal.edit;
+      const delArmed = mine && deckArm.id === dk.id && Date.now() - deckArm.t < 6000;
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const seen = new Set(); const parts = [];
       for (const [label, ty] of groups) {
@@ -7139,7 +7153,7 @@
         </div>` : ''}
       </div>` : '';
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
-        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">✎ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
+        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">🏷️ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '🛠️ Modifier'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         ${anaHtml}

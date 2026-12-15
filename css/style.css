@@ -243,7 +243,9 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
   .dv-pie-li b { font-size: 11px; }
 }
 @media (max-width: 420px) {
-  .dv-acts { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+  .dv-acts { flex-wrap: nowrap; gap: 4px; justify-content: flex-end; min-width: 0; }
+  .dv-acts button { min-width: 0; padding-left: 7px; padding-right: 7px; }
+  .dv-acts button[data-dvgaps], .dv-acts button[data-dvdel] { padding: 0; }
   .dv-pies { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; min-width: 0; }
   .dv-pie-box { width: auto; min-width: 0; padding: 4px 5px 5px; }
   .dv-pie-row { gap: 4px; min-width: 0; }
@@ -1228,6 +1230,8 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
 /* Modale de consultation : actions de même taille, auteur de la couleur de la bibliothèque */
 .dv-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .dv-acts button { min-width: 92px; justify-content: center; }
+/* Loupe et poubelle : bulles carrées de 34 px, icône lisible, sans étirement */
+.dv-acts button[data-dvgaps], .dv-acts button[data-dvdel] { flex: 0 0 34px; min-width: 34px; width: 34px; padding: 0; font-size: 15px; line-height: 1; }
 .mh .by { font-size: 13px; font-weight: 400; }
 .mh .by b { color: #d9c08a; font-weight: 600; }
 #deckPanel .deck-list li { padding: 7px 8px; gap: 7px; }
@@ -1275,6 +1279,8 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
 #statsTip { position: fixed; z-index: 9999; pointer-events: none; background: #10151c; border: 1px solid #ffffff30; border-radius: 10px;
   padding: 10px 12px; box-shadow: 0 14px 34px #000b; font-size: 13px; max-width: 620px; }
 #statsTip h5 { margin: 0 0 8px; font-size: 13px; display: flex; align-items: center; gap: 7px; }
+/* L'en-tête est en flex : le point séparateur est centré sur la boîte de ligne et paraît trop haut ; on le redescend d'un pixel */
+#statsTip h5 .dotsep { position: relative; top: 1px; }
 #statsTip .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 #statsTip h6 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 #statsTip table { border-collapse: collapse; width: 100%; table-layout: fixed; }
