@@ -1581,6 +1581,8 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
    Les mots-clés passaient à droite de la carte (hors de l'écran) : ils vont dessous, dans un bloc qui défile.
    Un commandant à deux faces se voit en entier sur le même écran (chaque face à la moitié de la hauteur). */
 @media (max-width: 719px) {
+  /* Commandants associés / carte recto verso : empiler les faces dans la colonne (en ligne, la 2e sortait de l'écran) */
+  #zoom.touch .zcard { flex-direction: column; align-items: center; gap: 8px; }
   #zoom.touch.haskw { display: flex; flex-direction: column; align-items: center; gap: 8px;
     width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 20px); overflow-y: auto; overflow-x: hidden; padding-bottom: 8px; }
   #zoom.touch.haskw img, #zoom.touch.haskw .ztext { width: 100%; max-width: 300px; height: auto; }

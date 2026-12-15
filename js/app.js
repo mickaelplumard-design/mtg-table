@@ -1890,7 +1890,7 @@
       const saved = (artCloud(c.key) || LS.get('mt.arts', {})[c.key] || {}).img;
       const img = saved || c.img;
       const meta = c.fast ? `<span class="gc-meta"><span class="gc-tag">⚡ Fast mana</span></span>` : '';
-      return `<li class="gc-r" data-zimg="${esc(img)}" data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="${esc(c.n)}">
+      return `<li class="gc-r" data-zimg="${esc(img)}"${c.imgBack ? ` data-back="${esc(c.imgBack)}"` : ''} data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="${esc(c.n)}">
         <span class="gc-art"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>
         <span class="gc-info"><b class="gc-name">${esc(c.nf || c.n)}</b>${meta}</span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte ne correspond.</li>';
@@ -5000,9 +5000,10 @@
       const key0 = card.dataset.key || '';
       if (key0) { const dd0 = cardData(key0); if (dd0 && !hasText(dd0)) enrichCard(key0, dd0.name, () => { const f = zoomFor; if (f !== card) return; zoomFor = null; ouvrirApercu(f, lastMouse.x, lastMouse.y); }); }
       const kb0 = key0 && cardData(key0) ? kwBubblesHTML(key0, null) : '';
-      zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('haskw', !!kb0);
+      const back0 = card.dataset.back || '';
+      zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('wide', !!back0); zoomEl.classList.toggle('haskw', !!kb0);
       const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<div class="zcard"><img src="${esc(card.dataset.zimg)}" alt=""></div>` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<div class="zcard"><img src="${esc(card.dataset.zimg)}" alt="">${back0 ? `<img class="zback" src="${esc(back0)}" alt="" onerror="this.remove()">` : ''}</div>` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
       return;
     }
     if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
@@ -5010,6 +5011,9 @@
       const fromLib = (dk) => (dk && Array.isArray(dk.cards) && dk.db) ? dk.cards.filter((x) => x.cmd && dk.db[x.key]).map((x) => Object.assign({ key: x.key }, dk.db[x.key])) : [];
       if (card.dataset.deck) cmds = fromLib(MT.Lib.get(card.dataset.deck));
       else { const p = V && V.players[card.dataset.pdeck]; const dk = p && p.deck && MT.Lib.get(p.deck.id); cmds = dk && dk.cards ? fromLib(dk) : (p && p.deck && p.deck.cmds) || []; }
+      // Commandants associés : la miniature touchée désigne SON commandant (sinon la 2e montrait toujours le 1er)
+      const ck = card.dataset.cmdkey || '';
+      if (ck) { const seul = cmds.filter((d) => (d.key || d) === ck); if (seul.length) cmds = seul; }
       if (!cmds.length) { // fiche de deck indisponible (adversaire, salon ouvert) : on montre l'illustration de la pastille
         const im = card.querySelector && card.querySelector('img');
         const zi = (im && im.getAttribute('src')) || card.dataset.zimg || '';
@@ -5046,7 +5050,7 @@
         const w = duo ? 520 : 300, h = duo ? 363 : 418;
         zoomEl.classList.remove('copyRight'); zoomEl.hidden = false;
         // Appui long (téléphone) : la vignette est centrée et réduite pour tenir dans l'écran
-        if (zoomEl.classList.contains('touch')) { placeTouchZoom(zoomEl.offsetWidth || w, zoomEl.offsetHeight || h); return; }
+        if (zoomEl.classList.contains('touch')) { fitTouchZoom(); return; }
         placeZoom(e.clientX, e.clientY);
       }, 200);
       return;
@@ -5071,6 +5075,7 @@
     }
     // Copie : la carte d'origine part dans le panneau voisin (côte à côte, pas l'une sous l'autre)
     let copyHtml = '';
+    let dfcBackImg = '';
     { // Porteur de l'Anneau : l'emblème de l'Anneau s'affiche à côté, avec le niveau atteint
       const c = V && V.cards && V.cards[card.dataset.id];
       if (c && c.ringB) { const lv = Math.max(1, Math.min(4, ((V.players[c.ctrl] || {}).ring) || 1));
@@ -5105,9 +5110,17 @@
         const cur = (c.back || c.mdfcB) ? 1 : 0, o = d.faces[1 - cur] || null;
         if (o) { const art = artOf(c.owner, c.key) || {};
           const oi = (1 - cur) === 1 ? (backOf(d, art) || '') : (art.img || d.img || '');
+          dfcBackImg = oi;
           copyHtml = `<div class="muted">🔄 ${cur === 1 ? 'Face recto' : 'Face verso'}</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(o.nameFr || o.name || '')}</div>`;
         }
       }
+    }
+    // Sur iPhone, la face verso d'une carte en jeu reste DANS l'aperçu (empilée sous le recto) : le panneau
+    // voisin, positionné à gauche/droite, tombe hors écran sur un téléphone en portrait.
+    if (dfcBackImg && zoomEl.classList.contains('touch')) {
+      html += `<img class="zback" src="${esc(dfcBackImg)}" alt="" onerror="this.remove()">`;
+      copyHtml = '';
+      zoomEl.classList.add('wide');
     }
     { // bulles des mots-clés
       const c = V && V.cards && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
@@ -5256,7 +5269,17 @@
   // Au doigt, l'aperçu est toujours ajusté à l'écran d'après son contenu du moment. Sans ce
   // recalcul, une échelle laissée par un aperçu précédent (pincement, deux faces) restait
   // appliquée : la carte s'ouvrait minuscule et collée au bord de l'écran.
-  const fitTouchZoom = () => { if (zoomEl.classList.contains('touch')) placeTouchZoom(zoomEl.offsetWidth, zoomEl.offsetHeight); };
+  const fitTouchZoom = () => {
+    if (!zoomEl.classList.contains('touch')) return;
+    // Les images (verso d'une carte à deux faces, second commandant) arrivent après la pose : sans
+    // recalcul, la vignette restait centrée sur la seule hauteur du recto et le verso sortait de l'écran.
+    zoomEl.querySelectorAll('img').forEach((im) => {
+      if (im.complete || im.dataset.ztl) return;
+      im.dataset.ztl = '1';
+      im.addEventListener('load', () => { delete im.dataset.ztl; if (zoomEl.classList.contains('touch') && !zoomEl.hidden) placeTouchZoom(zoomEl.offsetWidth, zoomEl.offsetHeight); }, { once: true });
+    });
+    placeTouchZoom(zoomEl.offsetWidth, zoomEl.offsetHeight);
+  };
   if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, () => { if (zoomEl.classList.contains('touch') && !zoomEl.hidden) placeTouchZoom(); });
   // Le doigt qui a ouvert l'agrandissement ne doit pas le refermer : seule une NOUVELLE touche le ferme.
   let zoomArmed = false;
@@ -5505,6 +5528,11 @@
     // refreshHoverPreview relisait l'ancienne illustration et l'ancienne image restait affichée.
     if (imgEl && p.img) imgEl.src = p.img;
     if (zoomFor.dataset.zimg != null && p.img) zoomFor.dataset.zimg = p.img;
+    if (zoomFor.dataset.back != null && p.img) {
+      const bImg = /\/front\//i.test(p.img) ? p.img.replace('/front/', '/back/') : '';
+      zoomFor.dataset.back = bImg;
+      const bEl = zoomEl.querySelector('img.zback'); if (bEl && bImg) bEl.src = bImg; else if (bEl) bEl.remove();
+    }
     if (zoomFor.dataset.img != null && p.img) zoomFor.dataset.img = p.img;
     if (zoomFor.classList && zoomFor.classList.contains('gc-r') && p.img) {
       const th = zoomFor.querySelector('.gc-art img'); if (th) th.src = p.img;

@@ -744,6 +744,7 @@ MT.GAME_CHANGERS_CARDS = [
    "B"
   ],
   "img": "https://cards.scryfall.io/normal/front/5/9/595ae6ab-f0d4-489b-bb99-99a3f1b96e93.jpg?1782893255",
+  "imgBack": "https://cards.scryfall.io/normal/back/5/9/595ae6ab-f0d4-489b-bb99-99a3f1b96e93.jpg?1782893255",
   "fast": false,
   "key": "8485cfaa-1dbf-432b-b5d0-92a6aa6a329b"
  },
