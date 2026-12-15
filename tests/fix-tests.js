@@ -18554,5 +18554,49 @@ t('Indulgent Tormentor : l’adversaire ciblé sacrifie ou paie 3 PV, sinon tu p
   return true;
 });
 
+// 443. Clackbridge Troll : au début du combat, un adversaire peut sacrifier une créature — si oui, le Troll s'engage, on gagne 3 PV et on pioche
+t('Clackbridge Troll : un adversaire sacrifie pour déclencher l’effet, sinon rien', () => {
+  const preparer = (avecCreature) => {
+    const s = H.game(db);
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+    H.add(s, 'A', k('Clackbridge Troll'), 'battlefield');
+    const ours = avecCreature ? H.add(s, 'B', k('Grizzly Bears'), 'battlefield') : null;
+    s.players.A.life = 20; s.players.B.life = 20;
+    s.players.A.zones.hand.length = 0;
+    s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    const it = (s.stack || []).find((x) => x.srcId && s.cards[x.srcId] && s.cards[x.srcId].key === k('Clackbridge Troll'));
+    if (!it) return { err: 'déclencheur absent de la pile' };
+    for (let i = 0; i < 20 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    return { s, ours, troll: s.cards[it.srcId] };
+  };
+  // 1) B sacrifie sa créature : le Troll s'engage, A gagne 3 PV et pioche
+  const a = preparer(true); if (a.err) return a.err;
+  const chA = (a.s.choices || [])[0];
+  if (!chA || chA.pid !== 'B') return 'le choix n’est pas offert à B (' + JSON.stringify((chA || {}).pid) + ')';
+  if (!(chA.options || []).includes(a.ours)) return 'sacrifice non proposé : ' + JSON.stringify((chA || {}).options);
+  MT.Rules.action(a.s, 'B', { type: 'choose', cid: chA.cid, value: a.ours });
+  H.resolve(a.s);
+  if (H.zone(a.s, a.ours) !== 'graveyard') return 'créature de B en ' + H.zone(a.s, a.ours);
+  if (!a.troll.tapped) return 'le Troll n’est pas engagé après le sacrifice';
+  if (a.s.players.A.life !== 23) return 'A a ' + a.s.players.A.life + ' PV (23 attendus)';
+  if (a.s.players.A.zones.hand.length !== 1) return 'A a ' + a.s.players.A.zones.hand.length + ' carte(s) en main (1 attendue)';
+  // 2) B refuse : rien ne se passe
+  const b = preparer(true); if (b.err) return b.err;
+  const chB = (b.s.choices || [])[0];
+  if (!chB || chB.pid !== 'B') return 'question absente quand B refuse';
+  MT.Rules.action(b.s, 'B', { type: 'choose', cid: chB.cid, value: '__none' });
+  H.resolve(b.s);
+  if (H.zone(b.s, b.ours) !== 'battlefield') return 'créature de B en ' + H.zone(b.s, b.ours);
+  if (b.troll.tapped) return 'le Troll s’engage sans sacrifice';
+  if (b.s.players.A.life !== 20) return 'A a ' + b.s.players.A.life + ' PV (20 attendus sans paiement)';
+  if (b.s.players.A.zones.hand.length !== 0) return 'A a pioché sans sacrifice';
+  // 3) B n'a aucune créature : aucune question, aucun effet
+  const c = preparer(false); if (c.err) return c.err;
+  if ((c.s.choices || []).length) return 'question posée sans créature sacrifiable';
+  if (c.troll.tapped || c.s.players.A.life !== 20 || c.s.players.A.zones.hand.length !== 0) return 'effet appliqué sans sacrifice possible';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -6327,9 +6327,9 @@
         const unlOk = ucM
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
-            ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc))) // « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse)
+            ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc))) // « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
             : (!p.UnlessResolveSubs && unlPayOk);
-        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
+        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -6985,7 +6985,8 @@
         const mandU = /^Mandatory\s+/.test(ucRaw); const uc0 = ucRaw.replace(/^Mandatory\s+/, '');
         const lc = /^PayLife<(\d+)>$/.exec(uc0); const dc = /^Discard<(\d+)\/Card>$/.exec(uc0); const pe = /^PayEnergy<([^>]+)>$/.exec(uc0);
         const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
-        const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const cost = lc || dc ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
+        const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const payersAll = (defd(p.UnlessPayer || 'TargetedController') || []).map((o) => o && o.pid).filter((q, i2, arr) => q && s.players[q] && arr.indexOf(q) === i2);
+        const cost = lc || dc ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
@@ -7002,17 +7003,21 @@
           }
           if (sw) { if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) }); return; }
         }
-        if (scx && !lc && !dc && !pe && payer && s.players[payer]) { // « … unless that player sacrifices a creature » (Torment of Hailfire, Indulgent Tormentor)
+        if (scx && !lc && !dc && !pe) { // « … unless that player sacrifices a creature » (Torment of Hailfire, Indulgent Tormentor), « any opponent may sacrifice » (Clackbridge Troll)
           const need = +scx[1], spec = scx[2];
           const lbl = /^Creature$/i.test(spec) ? 'une créature' : /^Artifact$/i.test(spec) ? 'un artefact' : /^Enchantment$/i.test(spec) ? 'un enchantement'
             : /^Land$/i.test(spec) ? 'un terrain' : /^Permanent\.nonLand$/i.test(spec) ? 'un permanent non-terrain' : spec.replace(/\./g, ' ').toLowerCase();
-          if (canPay) {
-            addPick(s, payer, `Sacrifier ${lbl} pour empêcher l'effet de ${St().cardName(s, me)} ?`,
-              sacCand.map((cc) => cc.id).concat(['__none']), { op: 'fgUnlessSac', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, need }, it.key, 0,
+          const qs = payersAll.length ? payersAll : (payer ? [payer] : []);
+          const sacOf = (q) => bfCards(s).filter((cc) => cc && cc.ctrl === q && fgValid(s, me, spec, { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc }));
+          const qOk = qs.find((q) => sacOf(q).length >= need);
+          if (qOk) {
+            const sacCand = sacOf(qOk);
+            addPick(s, qOk, sw ? `${St().cardName(s, me)} : sacrifier ${lbl} ? (si un joueur le fait, l’effet a lieu)` : `Sacrifier ${lbl} pour empêcher l'effet de ${St().cardName(s, me)} ?`,
+              sacCand.map((cc) => cc.id).concat(['__none']), { op: 'fgUnlessSac', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, need, sw, swRes: p.UnlessResolveSubs || '', spec, payers: qs.filter((q) => q !== qOk) }, it.key, 0,
               sacCand.map((cc) => St().cardName(s, cc)).concat(['Ne rien sacrifier']));
             return;
           }
-          L(s, payer, `${pn(s, payer)} ne peut pas sacrifier ${lbl} : l’effet s’applique.`, [me.key], 'sys');
+          if (payer) L(s, payer, `${pn(s, payer)} ne peut pas sacrifier ${lbl} : l’effet s’applique.`, [me.key], 'sys');
         }
         if (canPay) {
           const desc = String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
@@ -7023,9 +7028,9 @@
             { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, energy: pe ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw }, it.key);
           return;
         }
-        if (sw) { // pas de quoi payer : l'effet de ce nœud n'a pas lieu, la sous-capacité « WhenNotPaid » s'applique
+        if (sw) { // pas de quoi payer : l'effet de ce nœud n'a pas lieu, la sous-capacité « WhenNotPaid » s'applique (pas « WhenPaid », Clackbridge Troll)
           if (payer) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost} : pas d'effet.`, [], 'sys');
-          if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
+          if (p.SubAbility && !/^WhenPaid$/.test(p.UnlessResolveSubs || '')) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
           return;
         }
         if (payer && !tapU0 && !scx) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
@@ -14761,12 +14766,32 @@
       const fe = me && fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
-    if (o.op === 'fgUnlessSac') { // Torment of Hailfire, Indulgent Tormentor : sacrifice pour empêcher l'effet (choix d'une carte = pick)
+    if (o.op === 'fgUnlessSac') { // Torment of Hailfire, Indulgent Tormentor : sacrifice pour empêcher l'effet ; Clackbridge Troll : « any opponent may sacrifice » pour DÉCLENCHER l'effet (UnlessSwitched$ True)
       const me0 = s.cards[o.srcId];
       if (value && value !== '__none' && s.cards[value]) {
         const cc = s.cards[value];
         if (zoneOf(s, cc.id) === 'battlefield' && cc.ctrl === ch.pid) { St().moveCard(s, cc.owner, cc.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: ch.pid, card: cc }); }
-        L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 : l'effet est empêché.`, [cc.key]);
+        if (!o.sw) { L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 : l'effet est empêché.`, [cc.key]); return true; }
+        L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 : l'effet de §1 a lieu.`, [cc.key, me0 ? me0.key : cc.key]);
+        const feS = me0 && fgEntry(s, o.it);
+        if (feS) forgeRun(s, o.it, feS.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ok: true, stopSub: /^WhenPaid$/.test(o.swRes || '') ? null : (fgNode(feS.sc, o.ref) || {}).SubAbility || null });
+        return true;
+      }
+      if (o.sw) { // personne ne sacrifie (ou ce joueur refuse) : pas d'effet ; « any opponent » passe au joueur suivant
+        const feN = me0 && fgEntry(s, o.it);
+        if (feN && /^WhenNotPaid$/.test(o.swRes || '')) { const nx = (fgNode(feN.sc, o.ref) || {}).SubAbility; if (nx) forgeRun(s, o.it, feN.sc, nx, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0 }); }
+        L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien : pas d’effet.`);
+        const rest = (o.payers || []).slice();
+        while (me0 && rest.length) {
+          const nxt = rest.shift();
+          const candN = bfCards(s).filter((cc) => cc && cc.ctrl === nxt && fgValid(s, me0, o.spec, { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc }));
+          if (candN.length >= (o.need || 1)) {
+            const lblN = /^Creature$/i.test(o.spec) ? 'une créature' : /^Artifact$/i.test(o.spec) ? 'un artefact' : String(o.spec).replace(/\./g, ' ').toLowerCase();
+            addPick(s, nxt, `${St().cardName(s, me0)} : sacrifier ${lblN} ? (si un joueur le fait, l’effet a lieu)`, candN.map((cc) => cc.id).concat(['__none']),
+              Object.assign({}, o, { payers: rest }), me0.key, 0, candN.map((cc) => St().cardName(s, cc)).concat(['Ne rien sacrifier']));
+            break;
+          }
+        }
         return true;
       }
       // pas de sacrifice : l'effet du nœud s'applique
