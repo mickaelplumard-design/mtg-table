@@ -5590,7 +5590,7 @@
   };
   // <<< ATTRACTIONS-FIN
   const FG_API = {
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -7169,6 +7169,14 @@
         case 'DealDamage': {
           const n = amt('NumDmg'); if (!(n > 0)) break; // un montant nul ou négatif (Black Vise : cartes en main - 4) ne fait rien
           const from = p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
+          // « deals N damage divided as you choose among one, two, or three targets » (Inferno Titan)
+          if (p.DividedAsYouChoose) {
+            const list = objs('Self');
+            const ids = list.map((o) => (o.pid ? 'p:' + o.pid : o.card && o.card.id)).filter(Boolean);
+            const total = p.NumDmg && p.NumDmg !== 'DividedAsYouChoose' ? n : Math.max(n, +(p.DividedAsYouChoose) || 0);
+            if (ids.length && total > 0) divideAsk(s, ctrl, total, ids, from && from.id ? from.id : me && me.id);
+            break;
+          }
           let dealt = 0; // « RememberAmount$ True » : total réellement infligé (Count$RememberedNumber)
           for (const o of objs('Self')) { dealt += (dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0);
             if (p.RememberDamaged === 'True') { // « … if a player is dealt damage this way » (Screaming Nemesis)
@@ -13427,7 +13435,7 @@
       let nT = countTargets(t.eff);
       if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0;
-        while (nd && g++ < 8) { if (nd.ValidTgts) { const sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : Math.max(1, +(nd.TargetMin || 1)); if (sn > nT) nT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
+        while (nd && g++ < 8) { if (nd.ValidTgts) { const sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1))); if (sn > nT) nT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
       } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {

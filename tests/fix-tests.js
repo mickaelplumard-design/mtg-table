@@ -19074,5 +19074,30 @@ t("Équipage et selle : Interface Ace (0/4) pilote un véhicule équipage 4 avec
   return true;
 });
 
+// 458. Inferno Titan : à l'arrivée, 3 blessures réparties entre une à trois cibles (une créature et un joueur)
+t("Inferno Titan : à l'arrivée, 3 blessures réparties entre une créature et un joueur", () => {
+  const cov = MT.Rules.coverage(db, k('Inferno Titan'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const id = H.add(s, 'A', k('Inferno Titan'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  // deux passes : le sort se résout (Titan arrive) et le déclencheur monte sur la pile en attente de cibles
+  MT.Rules.action(s, 'A', { type: 'pass' }); MT.Rules.action(s, 'B', { type: 'pass' });
+  if (H.zone(s, id) !== 'battlefield') return 'Inferno Titan n’est pas arrivé : ' + H.zone(s, id);
+  const tr = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === id && x.needT);
+  if (!tr) return 'aucun déclencheur en attente de cibles (pile : ' + JSON.stringify((s.stack || []).map((x) => ({ k: x.kind, nT: x.nT, needT: x.needT, key: x.key }))) + ')';
+  if (tr.nT !== 3) return 'nT = ' + tr.nT + ' (3 cibles possibles attendues)';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ id: giant }, { pid: 'B' }] });
+  if ((s.stack || []).some((x) => x === tr && x.needT)) return 'les cibles n’ont pas été retenues';
+  const pv0 = H.pickValue; H.pickValue = '1';
+  try { H.resolve(s); } finally { H.pickValue = pv0; }
+  const dmg = s.cards[giant].damage || 0;
+  if (dmg !== 1) return 'Hill Giant a ' + dmg + ' blessure(s) (1 attendue)';
+  if (s.players.B.life !== 18) return 'B a ' + s.players.B.life + ' PV (18 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
