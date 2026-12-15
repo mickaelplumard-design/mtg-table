@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 928 cartes automatisées sur 34 482** (86,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 931 cartes automatisées sur 34 482** (86,8 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 531 cartes automatisées sur 11 368** soit **92,7 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 830 cartes bloquées, 7 sans fiche.
+  **10 534 cartes automatisées sur 11 368** soit **92,7 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 827 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Elvish Mariner** (4 decks), **Elrond, Master of Healing** (2) et **Celeborn the Wise** (1) : « Whenever you scry »
+  avec `TriggerCount$ScryNum`, le nombre de cartes regardées pendant ce scry. Le montant du scry est transmis à
+  l'événement `F:Scry` (`scryN`, longueur réelle des cartes regardées) et lu par `TriggerCount$ScryNum` dans
+  `fgAmount` ; `up to X target` (`TargetMin$ 0` + `TargetMax$ X`) calcule désormais X au déclenchement dans `fire`,
+  ce qui donne le bon nombre de cibles (scry 2 → 2 cibles) et la fenêtre avec « Valider ». 3 cartes aux decks
+  (7 emplacements, pondéré 98,5 %), 3 au corpus, 0 perte.
 - **Thwart the Grave** (4 decks) : « This spell costs {1} less to cast for each creature in your party » et retour
   de la créature ciblée puis d'au plus un Cleric/Rogue/Warrior/Wizard du cimetière. Le compteur `creatures in your
   party` est évalué dans `countEach` (un rôle distinct par type parmi ses créatures), une statique `ReduceCost`
