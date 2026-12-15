@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 041 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 042 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 574 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 787 cartes bloquées, 7 sans fiche.
+  **10 575 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 786 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Brutal Hordechief** (4 decks) : « {3}{R/W}{R/W} : Creatures your opponents control block this turn if able, and
+  you choose how those creatures block. » Deux statiques portées par un effet `Effect` (aucune carte mémorisée) :
+  `MustBlock | ValidCreature$ Creature.OppCtrl` (drapeau `mustBlkAll` dans `s.fgEff`, lu par `confirmBlock`) et
+  `Continuous | Affected$ Player.Opponent | DeclaresBlockers$ You` (`s.players[q].declBlk`, lu à l'étape blockers
+  pour choisir le déclarant des bloqueurs du défenseur). Testé dans les deux sens : sans activation B déclare et
+  peut ne pas bloquer ; avec activation A déclare pour B, B ne peut plus bloquer, et A ne peut pas valider sans le
+  bloquer. Mesure : decks **10 574 → 10 575 / 11 368**, corpus **30 041 → 30 042 / 34 482**, bloquées
+  **787 → 786**, pondéré **98,6 %** ; gain 1 carte, 0 perte.
 - **Emberwilde Captain** (2 decks) : « Whenever an opponent attacks you while you're the monarch, this creature
   deals damage to that player equal to the number of cards in their hand. » Propriété Forge
   `Card.OwnedBy TriggeredAttackingPlayer` ajoutée à `FG_PROP` et résolue dans `fgValid` (le joueur attaquant est
