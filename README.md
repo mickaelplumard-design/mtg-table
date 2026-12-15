@@ -18,13 +18,23 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 872 cartes automatisées sur 34 482** (86,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 874 cartes automatisées sur 34 482** (86,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 503 cartes automatisées sur 11 368** soit **92,4 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 858 cartes bloquées, 7 sans fiche.
+  **10 504 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 857 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Embodiment of Insight** (4 decks) : « Landfall — Whenever a land you control enters, you may have target land
+  you control become a 3/3 Elemental creature with haste until end of turn. It's still a land. » Le déclencheur
+  Forge (`Animate` sur `Land.YouCtrl`) était déjà exécutable, mais la couverture le comptait encore « à la main » :
+  le script écrit « becomes » là où l'Oracle dit « become » (construction causative « have … become »), donc le
+  rapprochement `fgLeft` échouait et le journal affichait un ✋. Les deux formes sont désormais ramenées à « become »
+  dans `fgLeft`. Le titre du déclencheur au journal prenait par ailleurs la phrase « It's still a land. » pour le
+  déclencheur entier (« C'est toujours un terrain ») : `frSentence` compare d'abord la ligne EN entière, préfixe de
+  capacité (« Landfall — ») retiré. Testé : cible limitée aux terrains qu'on contrôle, terrain 3/3 Élémental avec
+  célérité qui reste un terrain et redevient simple terrain à la fin du tour, refus « you may » sans effet.
+  1 carte de plus aux decks (4 emplacements, pondéré 98,4 %), 2 au corpus (dont Workshop Elders), 0 perte.
 - **Echoing Assault** (4 decks) : « Creature tokens you control have menace. Whenever you attack a player, choose
   target nontoken creature that's attacking that player. Create a token that's a copy of that creature, except it's
   1/1. The token enters tapped and attacking that player. Sacrifice it at the beginning of the next end step. »
