@@ -18651,5 +18651,110 @@ t('Sokenzan, Crucible of Defiance : Channel, célérité jusqu’à la fin du to
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+
+// 446. Careful Cultivation : +1/+3, portée et « {T}: Add {G}{G} » seulement si la permanence enchantée est une créature
+t('Careful Cultivation : +1/+3, portée et mana {G}{G} sur une créature, rien sur un artefact', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', k('Careful Cultivation'), 'battlefield');
+  s.cards[aura].attachedTo = bear;
+  MT.Rules.after(s);
+  const pt = MT.Rules.pt(s, s.cards[bear]);
+  if (pt.p !== 3 || pt.t !== 5) return 'P/T = ' + pt.p + '/' + pt.t + ' (3/5 attendu)';
+  if (!MT.Rules.kwOf(s, s.cards[bear]).reach) return 'la portée manque';
+  const mi = MT.Rules.info(db, s.cards[bear]).acts.findIndex((a) => /Add \{G\}\{G\}/i.test(a.effect));
+  if (mi < 0) return 'capacité de mana {G}{G} absente : ' + JSON.stringify(MT.Rules.info(db, s.cards[bear]).acts);
+  H.act(s, 'A', { type: 'activate', id: bear, idx: mi });
+  if (s.players.A.pool.G !== 2) return 'réserve verte = ' + s.players.A.pool.G + ' (2 attendus)';
+  // sur un artefact (non-créature) : ni bonus, ni portée, ni mana {G}{G}
+  const s2 = H.game(db);
+  const ring = H.add(s2, 'A', k('Sol Ring'), 'battlefield');
+  const aura2 = H.add(s2, 'A', k('Careful Cultivation'), 'battlefield');
+  s2.cards[aura2].attachedTo = ring;
+  MT.Rules.after(s2);
+  const acts2 = MT.Rules.info(db, s2.cards[ring]).acts;
+  if (acts2.length !== 1 || !/Add \{C\}\{C\}/.test(acts2[0].effect)) return 'capacités de l’artefact : ' + JSON.stringify(acts2);
+  if (MT.Rules.kwOf(s2, s2.cards[ring]).reach) return 'la portée a été accordée à un artefact';
+  const cov = MT.Rules.coverage(db, k('Careful Cultivation'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
+// 447. Massacre : sans payer son coût de mana si un adversaire contrôle une plaine et nous un marais
+t('Massacre : cast gratuit si un adversaire contrôle une plaine et nous un marais', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Swamp'), 'battlefield');
+  H.add(s, 'B', k('Plains'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const sp = H.add(s, 'A', k('Massacre'), 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[sp]) || [];
+  const ai = alts.findIndex((h) => h && h.ok !== false && /sans payer/.test(h.via));
+  if (ai < 0) return 'coût alternatif gratuit absent : ' + JSON.stringify(alts);
+  const chk = MT.Rules.castCheck(s, 'A', sp, { hAlt: ai });
+  if (!chk.ok) return 'castCheck refusé : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: sp, hAlt: ai });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'graveyard') return 'Grizzly Bears (2/2) survit : ' + H.zone(s, bears);
+  const g = MT.Rules.pt(s, s.cards[giant]);
+  if (g.p !== 1 || g.t !== 1) return 'Hill Giant = ' + g.p + '/' + g.t + ' (1/1 attendu)';
+  // condition incomplète : pas de Plaines chez l'adversaire
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Swamp'), 'battlefield');
+  const sp2 = H.add(s2, 'A', k('Massacre'), 'hand');
+  const alts2 = MT.Rules.handAlts(s2, 'A', s2.cards[sp2]) || [];
+  if (alts2.length && alts2[0].ok !== false) return 'coût alternatif accepté sans Plaines adverses : ' + JSON.stringify(alts2);
+  const cov = MT.Rules.coverage(db, k('Massacre'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
+// 448. The Enigma Jewel : Craft (4 non-terrains à capacité activée) → Locus of Enlightenment, capacités recopiées, 1/tour, copie des capacités non-mana
+t('The Enigma Jewel : Craft, transformation en Locus, capacités recopiées limitées et copie des capacités', () => {
+  const LIFE = 'test-craft-life-idol';
+  db[LIFE] = { key: LIFE, name: 'Test Craft Life Idol', type: 'Artifact', cost: '{0}', cmc: 0, text: '{T}: You gain 1 life.', forge: '' };
+  const s = H.game(db);
+  const enId = H.add(s, 'A', k('The Enigma Jewel // Locus of Enlightenment'), 'battlefield');
+  H.lands(s, 'A', k('Island'), 10);
+  const b1 = H.add(s, 'A', LIFE, 'battlefield');
+  const b2 = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const b3 = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const b4 = H.add(s, 'A', LIFE, 'graveyard');
+  const acts0 = MT.Rules.info(db, s.cards[enId]).acts;
+  const ci = acts0.findIndex((a) => a.craft);
+  if (ci < 0) return 'capacité Craft absente : ' + JSON.stringify(acts0);
+  H.act(s, 'A', { type: 'activate', id: enId, idx: ci });
+  H.multiValues = [b1, b2, b3, b4];
+  H.answer(s);
+  MT.Rules.after(s);
+  if (!s.cards[enId].back) return 'la carte ne s’est pas transformée';
+  if ([b1, b2, b3, b4].some((x) => H.zone(s, x) !== 'exile')) return 'cartes non exilées : ' + [b1, b2, b3, b4].map((x) => H.zone(s, x)).join(',');
+  const inf = MT.Rules.info(db, s.cards[enId]);
+  if (inf.name !== 'Locus of Enlightenment') return 'face arrière = ' + inf.name;
+  if (!inf.acts.some((a) => a.mana && /Add \{C\}\{C\}/.test(a.effect))) return 'capacité de mana recopiée absente : ' + JSON.stringify(inf.acts);
+  const li = inf.acts.findIndex((a) => !a.mana && /gain 1 life/i.test(a.effect));
+  if (li < 0) return 'capacité « gain 1 life » recopiée absente : ' + JSON.stringify(inf.acts);
+  // capacité de mana : 2 manas incolores, pas de déclenchement de copie
+  const mi = inf.acts.findIndex((a) => a.mana && /Add \{C\}\{C\}/.test(a.effect));
+  H.act(s, 'A', { type: 'activate', id: enId, idx: mi });
+  if ((s.players.A.pool.C || 0) !== 2) return 'réserve incolore = ' + s.players.A.pool.C + ' (2 attendus)';
+  if (s.stack.length) return 'un déclencheur de copie a été créé par une capacité de mana';
+  // la capacité de mana recopiée ne s’active qu’une fois par tour
+  s.cards[enId].tapped = false;
+  const c0 = s.players.A.pool.C || 0;
+  H.act(s, 'A', { type: 'activate', id: enId, idx: mi });
+  if ((s.players.A.pool.C || 0) !== c0) return 'la capacité de mana s’est activée deux fois dans le tour';
+  // capacité non-mana : copie déclenchée, originale + copie = +2 PV
+  s.cards[enId].tapped = false;
+  const life0 = s.players.A.life;
+  H.act(s, 'A', { type: 'activate', id: enId, idx: li });
+  if (s.stack.length !== 2) return 'pile = ' + s.stack.length + ' (capacité + déclencheur de copie attendus)';
+  H.resolve(s);
+  if (s.players.A.life - life0 !== 2) return 'gain de vie = ' + (s.players.A.life - life0) + ' (2 attendus : originale + copie)';
+  const cov = MT.Rules.coverage(db, k('The Enigma Jewel // Locus of Enlightenment'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -925,7 +925,10 @@
       else { const mm = String(p.Affected).match(/^([A-Z][a-z]+)\.(.+)$/); if (mm) { p.Affected = mm[1] + '.Self+' + mm[2]; delete p.AffectedDefined; } } } // « AffectedDefined$ Self | Affected$ Creature.attacking » (Elturel Survivors)
     // « Equipped / Enchanted creature gets … » : la cible est la créature équipée ou enchantée (Hunter's Blowgun, Lion Sash, Blazing Sunsteel)
     // (« Affected$ Creature | AffectedDefined$ Equipped » : les deux se complètent)
-    for (const p of sc.stat) if (p.AffectedDefined && (!p.Affected || /^(Equipped|Enchanted|AttachedBy Self)$/.test(p.AffectedDefined))) { if (p.AffectedDefined === 'AttachedBy Self' && p.Affected) { const mm = String(p.Affected).match(/^([A-Z][a-z]+)(?:\.(.+))?$/); if (mm) p.Affected = mm[1] + '.' + (mm[2] ? mm[2].split('+').concat(mm[2].split('+').includes('AttachedBy') ? [] : ['AttachedBy']).join('+') : 'AttachedBy'); delete p.AffectedDefined; } else { p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : p.AffectedDefined === 'Enchanted' ? (/^Enchant land\b/mi.test(String(text)) ? 'Land.EnchantedBy' : /^Enchant permanent\b/mi.test(String(text)) ? 'Permanent.EnchantedBy' : 'Creature.EnchantedBy') : (p.Affected || 'Creature'); delete p.AffectedDefined; } }
+    for (const p of sc.stat) if (p.AffectedDefined && (!p.Affected || /^(Equipped|Enchanted|AttachedBy Self)$/.test(p.AffectedDefined))) { if (p.AffectedDefined === 'AttachedBy Self' && p.Affected) { const mm = String(p.Affected).match(/^([A-Z][a-z]+)(?:\.(.+))?$/); if (mm) p.Affected = mm[1] + '.' + (mm[2] ? mm[2].split('+').concat(mm[2].split('+').includes('AttachedBy') ? [] : ['AttachedBy']).join('+') : 'AttachedBy'); delete p.AffectedDefined; } else { if (p.AffectedDefined === 'Equipped' || p.AffectedDefined === 'Enchanted') { const tag = p.AffectedDefined === 'Equipped' ? 'EquippedBy' : 'EnchantedBy'; const a0 = String(p.Affected || '').trim();
+        if (a0) { const mm2 = a0.match(/^([A-Z][a-z]+)(?:\.(.+))?$/); p.Affected = mm2 ? mm2[1] + '.' + (mm2[2] ? mm2[2].split('+').concat(mm2[2].split('+').includes(tag) ? [] : [tag]).join('+') : tag) : a0; } // « Affected$ Planeswalker » (Liliana's Talent), « Affected$ Creature » (Careful Cultivation) : le type d'origine est conservé
+        else p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : (/^Enchant land\b/mi.test(String(text)) ? 'Land.EnchantedBy' : /^Enchant permanent\b/mi.test(String(text)) ? 'Permanent.EnchantedBy' : 'Creature.EnchantedBy');
+      } else p.Affected = p.Affected || 'Creature'; delete p.AffectedDefined; } }
     sc.stat.forEach((p, k) => { if (!p.Description && k && (sc.stat[k - 1].Description || sc.stat[k - 1].__desc)) Object.defineProperty(p, '__desc', { value: sc.stat[k - 1].Description || sc.stat[k - 1].__desc, enumerable: false }); }); // statique sans texte : même ligne que la précédente (Khârn)
     const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null; const dSame = (a, b) => strip(a) === strip(b) || strip(a).replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ') === strip(b).replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ');
     for (const l of lines2(text).flatMap((x) => (/^As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
@@ -1011,16 +1014,17 @@
       // creature » (Marvin, Murderous Mimic) et « Foods you control have all activated abilities of all creature
       // cards exiled with CARDNAME » (Hazel's Brewmaster) : la statique est reconnue, les capacités sont
       // recopiées par fgGainActs.
-      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsValidAbilities', 'TopCardOfLibraryIs', 'Description', 'EffectZone'])
+      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfDefined', 'GainsAbilitiesOfZones', 'GainsAbilitiesLimitPerTurn', 'GainsValidAbilities', 'TopCardOfLibraryIs', 'Description', 'EffectZone'])
         && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-        && ((p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
+        && ((p.GainsAbilitiesOfDefined === 'ExiledWith' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
+          || (p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature.ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^[A-Z][A-Za-z]+\.YouCtrl(?:\+[^\s]+)?$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs && /^[A-Z][A-Za-z]+\.TopLibrary\+YouCtrl$/.test(String(p.GainsAbilitiesOf || '').trim()) && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Planeswalker.Other' && p.GainsValidAbilities === 'Activated.Loyalty' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : null, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : null, gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -1246,15 +1250,16 @@
           && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
         const defd = String(p.AffectedDefined || '');
         const aff = String(p.Affected || '');
-        const att = /^(Enchanted|AttachedBy Self)$/.test(defd) || /EnchantedBy$/.test(aff) ? 'aura'
-          : /^(Equipped|AttachedBy Self)$/.test(defd) || /EquippedBy$/.test(aff) ? 'equip' : /^Self$/.test(defd) ? 'self'
+        const asel = aff && (/(EnchantedBy|EquippedBy)$/.test(aff) || fgKnown(aff)) ? aff : null; // filtre de l'hôte (« Creature.EnchantedBy » : « tant que la permanence enchantée est une créature »)
+        const att = /^(Enchanted|AttachedBy Self)$/.test(defd) || /EnchantedBy$/.test(aff) ? { att: 'aura', sel: asel }
+          : /^(Equipped|AttachedBy Self)$/.test(defd) || /EquippedBy$/.test(aff) ? { att: 'equip', sel: asel } : /^Self$/.test(defd) ? 'self'
           : (aff && fgKnown(aff)) ? { sel: aff } : null; // « Creature.Sliver », « Creature.IsCommander+YouOwn »…
         if (!att) return null;
         const txt = [];
         const nm = (att && att.sel) ? 'CARDNAME' : name; // octroi à un filtre : « CARDNAME » se lie au porteur, pas à la source
         for (const n of String(p.AddAbility).split(' & ')) {
           const a = sc.svar[n.trim()] && fgParams(sc.svar[n.trim()]);
-          if (!a || !a.AB || !a.Cost || a.AB === 'Mana' || !a.SpellDescription) return null;
+          if (!a || !a.AB || !a.Cost || !a.SpellDescription) return null;
           const cst = abCost(a.Cost); if (!cst) return null;
           const line = cst + ': ' + String(a.SpellDescription).replace(/\bCARDNAME\b/g, nm).replace(/\.$/, '') + '.';
           if (!parseActs(line).length) return null;
@@ -1564,6 +1569,9 @@
       if (lu) { out.push({ cost: lu[1], effect: '', levelUp: true, sorcery: true, tap: false, mana: false, payLife: 0 }); continue; }
       const ol = line.match(/^Outlast (\{[^}]+\}(?:\{[^}]+\})*)/i); // 702.107
       if (ol) { out.push({ cost: ol[1] + ', {T}', effect: 'Put a +1/+1 counter on CARDNAME.', sorcery: true, tap: true, mana: false, payLife: 0 }); continue; }
+      const cr = line.match(/^Craft with\s+(.+?)\s+((?:\{[^}]+\})+)\s*(?:\(([\s\S]*)\))?\.?$/i); // 702.167 (Craft)
+      if (cr) { const w = String((cr[1].match(/^(\w+)/) || [])[1] || '').toLowerCase(); const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+        out.push({ cost: cr[2], effect: 'Craft : exilez ' + cr[1].trim(), craft: { min: N[w] || 4, mats: cr[1].trim() }, sorcery: true, tap: false, mana: false, payLife: 0, sacSelf: false, onceTurn: false }); continue; }
       const m = line.match(/^([^:"]{1,90}):\s*([\s\S]+)$/);
       if (!m) continue;
       const cost = m[1].trim();
@@ -1637,7 +1645,7 @@
         if (o.id === c.id) continue;
         for (const st of info(s.db, o).statics) {
           if (st.scope === 'fgab') { // octroi par une statique Forge : lien (aura/équipement) ou filtre (« All Slivers have “…” »)
-            if (o.attachedTo === c.id) for (const x of st.txt || []) T.push(x);
+            if (o.attachedTo === c.id) { if (!(st.att && st.att.sel) || fgValid(s, o, st.att.sel, { card: c })) for (const x of st.txt || []) T.push(x); }
             else if (st.att && st.att.sel && fgValid(s, o, st.att.sel, { card: c })) for (const x of st.txt || []) T.push(x);
             continue; }
           if (!st.grant || !gselOk(s, o, c, st.grant.sel)) continue;
@@ -1657,9 +1665,11 @@
   // GainsAbilitiesOf est reconnue par forgeStatics ; la copie vit ici, recalculée à chaque passe d'état.
   function fgGainActs(s) {
     const acc = new Map();
-    const add = (host, o, j, x) => {
+    const add = (host, o, j, x, lim) => {
       const e = acc.get(host.id) || { list: [], sig: [] }; acc.set(host.id, e);
-      e.list.push(Object.assign({}, x, { gainKey: o.copyOf || o.key, gainSrcId: o.id }));
+      const y = Object.assign({}, x, { gainKey: o.copyOf || o.key, gainSrcId: o.id });
+      if (lim) y.onceTurn = true; // « You may activate each of those abilities only once each turn » (Locus of Enlightenment)
+      e.list.push(y);
       e.sig.push(o.id + ':' + (o.copyOf || o.key) + ':' + j);
     };
     for (const c of bfCards(s)) {
@@ -1693,6 +1703,14 @@
             if (o.id === c.id || !/\bPlaneswalker\b/.test(info(s.db, o).type || '')) continue;
             (info(s.db, o).acts || []).forEach((x, j) => { if (x && x.loyalty !== undefined && !x.gainKey) add(c, o, j, x); });
           }
+          continue;
+        }
+        if (st.gainFrom === 'craft') { // Locus of Enlightenment : chaque capacité activée des cartes exilées pour le Craft (exBy === source)
+          const ex = [];
+          for (const q of s.order) for (const id of (s.players[q].zones.exile || [])) {
+            const o = s.cards[id]; if (o && o.exBy === c.id && !o.token) ex.push(o);
+          }
+          for (const o of ex) (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x, st.gainLimit); });
           continue;
         }
         if (st.gainFrom === 'exile') {
@@ -2345,7 +2363,7 @@
           r.p += nP; r.t += nT; for (const k of st.kw || []) r.kw[k] = true;
           continue;
         }
-        if (st.scope === 'att') ok = o.attachedTo === c.id;
+        if (st.scope === 'att') ok = o.attachedTo === c.id && (!(st.att && st.att.sel) || fgValid(s, o, st.att.sel, { card: c }));
         else if (!cre) ok = false;
         else if (st.scope === 'you') ok = o.ctrl === c.ctrl && !(st.other && o === c) && (!st.sub || (/^non-/.test(st.sub) ? !new RegExp('\\b' + st.sub.slice(4) + '\\b', 'i').test(info(s.db, c).type) : new RegExp('\\b' + st.sub + '\\b', 'i').test(info(s.db, c).type)));
         else if (st.scope === 'opp') ok = o.ctrl !== c.ctrl;
@@ -4064,24 +4082,31 @@
   // Renvoie [{ via, cost (mana) | free, life, pick: 'exile'|'return'|null, pf (filtre), cands (ids), evoke, ok, why }]
   function altParse(l) {
     // « pay {1}{B} rather than pay CARDNAME's mana cost » sans « you may » (Baleful Mastery)
-    let m = l.match(/^(?:If (.+?), )?(?:you may )?(.+?) rather than pay (?:this spell's|CARDNAME's) mana cost\.?$/i); let evoke = false;
-    if (!m) { const e = l.match(/^Evoke(?: ((?:\{[^}]+\})+)|—(.+?)\.)\s*(?:\(.*)?$/); if (!e) return null; evoke = true; m = [l, null, e[1] || e[2]]; }
-    if (m[1] && !/^(it's not your turn|it's your turn|(you|an opponent) controls? (a|an) .+|(?:an? )?opponent (?:has )?cast (?:\w+|\d+) or more spells this turn)$/i.test(m[1])) return null;
+    let m = l.match(/^(?:If (.+?), )?(?:you may )?(.+?) rather than pay (?:this spell's|CARDNAME's) mana cost\.?$/i); let evoke = false, freeCast = false;
+    if (!m) { const f = l.match(/^(?:If (.+?), )?(?:you may )?cast (?:this spell|CARDNAME) without paying its mana cost\.?$/i);
+      if (f) { m = [l, f[1] || null, '{0}']; freeCast = true; } // « If …, you may cast this spell without paying its mana cost » (Massacre)
+      else { const e = l.match(/^Evoke(?: ((?:\{[^}]+\})+)|—(.+?)\.)\s*(?:\(.*)?$/); if (!e) return null; evoke = true; m = [l, null, e[1] || e[2]]; } }
+    const ctrlCondOk = (x) => /^(?:(?:you|an opponent) controls? (?:a|an) .+?)(?: and (?:you|an opponent) controls? (?:a|an) .+?)*$/i.test(x);
+    if (m[1] && !ctrlCondOk(m[1]) && !/^(it's not your turn|it's your turn|(you|an opponent) controls? (a|an) .+|(?:an? )?opponent (?:has )?cast (?:\w+|\d+) or more spells this turn)$/i.test(m[1])) return null;
     const parts = String(m[2]).split(/,? and |, /).map((x) => x.trim().replace(/\.$/, '').replace(/^pay (?=\{)/i, ''));
     // « you may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost » (Sephara)
     if (!parts.every((x) => /^(?:\{[^}]+\})+$|^pay \d+ life$|^exile (?:a|an) .*?card from your hand$|^return (?:a|an) .+? you control to its owner's hand$|^sacrifice (?:a|an) .+$|^tap (?:\d+|one|two|three|four|five|six|seven|eight) untapped .+? you control(?: with .+)?$/i.test(x))) return null;
-    return { cond: m[1] || null, parts, evoke };
+    return { cond: m[1] || null, parts, evoke, freeCast };
   }
   function handAlts(s, pid, c) {
     const i = info(s.db, c); const out = []; const me = s.players[pid]; if (!me) return out;
     for (const l of lines2(i.text)) {
       const a = altParse(l); if (!a) continue;
-      const h = { via: a.evoke ? 'avec évocation' : 'avec son coût alternatif', cost: null, free: true, life: 0, pick: null, pf: '', cands: [], evoke: a.evoke, ok: true, why: '' };
+      const h = { via: a.evoke ? 'avec évocation' : a.freeCast ? 'sans payer son coût de mana' : 'avec son coût alternatif', cost: null, free: true, life: 0, pick: null, pf: '', cands: [], evoke: a.evoke, ok: true, why: '' };
       const cd = a.cond; let q;
       if (!cd) { /* sans condition */ }
       else if (/^it's not your turn$/i.test(cd)) { if (!s.turn || s.turn.pid === pid) { h.ok = false; h.why = 'Seulement pendant le tour d’un adversaire.'; } }
       else if (/^it's your turn$/i.test(cd)) { if (!s.turn || s.turn.pid !== pid) { h.ok = false; h.why = 'Seulement pendant ton tour.'; } }
-      else if ((q = cd.match(/^(you|an opponent) controls? (?:a|an) (.+)$/i))) { const f = q[2].replace(/s$/, ''); if (!bfCards(s).some((o) => (q[1] === 'you' ? o.ctrl === pid : o.ctrl !== pid) && matchF(s, o, f))) { h.ok = false; h.why = (q[1] === 'you' ? 'Il faut que tu contrôles : ' : 'Il faut qu’un adversaire contrôle : ') + q[2] + '.'; } }
+      else if (cd.match(/^(you|an opponent) controls? (?:a|an) /i)) { // une ou plusieurs conditions « X contrôle un … » (Massacre : un adversaire contrôle un Plains et tu contrôles un Swamp)
+        for (const cls of cd.split(/\s+and\s+/i)) { const qq = cls.match(/^(you|an opponent) controls? (?:a|an) (.+)$/i); if (!qq) { h.ok = false; h.why = 'Condition non reconnue : ' + cls + '.'; break; }
+          const raw = qq[2].trim(); const hitF = (o) => matchF(s, o, raw) || matchF(s, o, raw.replace(/s$/, ''));
+          const pool = bfCards(s).filter((o) => qq[1] === 'you' ? o.ctrl === pid : o.ctrl !== pid);
+          if (!pool.some(hitF)) { h.ok = false; h.why = (qq[1] === 'you' ? 'Il faut que tu contrôles : ' : 'Il faut qu’un adversaire contrôle : ') + raw + '.'; break; } } }
       // Mindbreak Trap : « if an opponent cast three or more spells this turn, you may pay {0} … »
       else if ((q = cd.match(/^(?:an? )?opponent (?:has )?cast (\w+|\d+) or more spells this turn$/i))) {
         const WN2 = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
@@ -11817,8 +11842,13 @@
         const t = nextT(); if (!t || !t.sid) return false; copySpell(s, ctrl, s.stack.find((x) => x.sid === t.sid));
       }],
       [/^copy (?:that spell|it)(?: (NW) times)?$/, (m) => {
-        const sp = s.stack.find((x) => x.kind === 'spell' && ((it.ctxSid && x.sid === it.ctxSid) || (it.ctxId && x.cardId === it.ctxId))); if (!sp) return false;
-        copySpell(s, ctrl, sp, m[1] ? N(m[1], it) : 1);
+        const n2 = m[1] ? N(m[1], it) : 1;
+        const sp = s.stack.find((x) => x.kind === 'spell' && ((it.ctxSid && x.sid === it.ctxSid) || (it.ctxId && x.cardId === it.ctxId)));
+        if (sp) { copySpell(s, ctrl, sp, n2); return; }
+        // « copy it » d'une capacité activée/déclenchée (Locus of Enlightenment : « copiez-la ») : la copie reprend la capacité sur la pile
+        const ab2 = s.stack.find((x) => x.kind === 'ability' && x.sid && ((it.ctxSid && x.sid === it.ctxSid) || (it.ctxId && x.srcId === it.ctxId)));
+        if (ab2) { copySpell(s, ctrl, ab2, n2); return; }
+        return false;
       }],
       [/^(?:you may )?choose new targets for (?:the|that|those) cop(?:y|ies)$/, () => {}],
       [/^storm$/, () => {}], // géré au lancement (cast)
@@ -12607,6 +12637,8 @@
       // « (If you control a Swamp,) you may pay 4 life rather than pay this spell's mana cost » : c'est un COÛT
       // (handAlts s'en occupe), pas un effet — sinon la phrase qui suit (le texte du sort) ne se résout jamais
       if (/rather than pay (?:this spell['’]s|CARDNAME['’]s) mana cost/i.test(sent) && /^(?:if .+?, )?(?:you may )?.+? rather than pay/i.test(sent)) continue;
+      // « If un adversaire contrôle …, you may cast this spell without paying its mana cost » (Massacre) : COÛT alternatif
+      if (/^(?:if .+?, )?(?:you may )?cast (?:this spell|CARDNAME) without paying its mana cost\.?$/i.test(sent.trim())) continue;
       // « You may pay {2}/3 life. If you do, X. » : le joueur choisit (op mayPay) ; la suite du texte reprend après la réponse
       { const k0 = sentences.indexOf(sent0); const mp = sent.match(/^you may pay ((?:\{[^}]+\})+|\d+ life)\.?$/i); const nx2 = sentences[k0 + 1]; const ido = nx2 && nx2.match(/^if you do, (.+?)\.?$/i);
         if (mp && ido) {
@@ -12761,7 +12793,7 @@
         break;
       }
       // « You may … » : le joueur choisit (oui → l'effet et ses « If you do, … » ; non → on les saute).
-      if (/^you may /i.test(sent) && !it.mayOk && !it.dry && !MAYPLAY_RE.test(sent) && !/^you may cast any number of spells from among/i.test(sent) && !/ from among them\b/i.test(sent)) {
+      if (/^you may /i.test(sent) && !it.mayOk && !it.dry && !MAYPLAY_RE.test(sent) && !/^you may choose new targets for (?:the|that|those) cop(?:y|ies)/i.test(sent) && !/^you may cast any number of spells from among/i.test(sent) && !/ from among them\b/i.test(sent)) {
         const si = sentences.indexOf(sent0);
         const after = sentences.slice(si + 1);
         let k = 0; while (k < after.length && (/^(if|when) you do\b/i.test(after[k]) || (k > 0 && /\b(that token|those tokens|this token)\b/i.test(after[k])))) k++;
@@ -13888,6 +13920,30 @@
       return;
     }
     const o = ch.op || {};
+    if (o.op === 'craft') { // 702.167 : exil des cartes choisies + la source revient transformée sous le contrôle de son propriétaire
+      const src = s.cards[o.srcId]; if (!src || zoneOf(s, o.srcId) !== 'battlefield') return true;
+      const min = o.min || 4; const cands = craftCands(s, ch.pid, src); const valid = new Set(cands.map((x) => x.id));
+      const ids = (Array.isArray(values) ? values : (values ? [values] : [])).filter((id) => valid.has(id));
+      if (ids.length < min) {
+        addMulti(s, ch.pid, `Craft de ${St().cardName(s, src)} : choisis au moins ${min} non-terrains avec capacités activées à exiler (${ids.length} sélectionné(s)).`,
+          cands.map((x) => ({ v: x.id, key: x.key, label: St().cardName(s, x) + ' (' + (zoneOf(s, x.id) === 'battlefield' ? 'champ de bataille' : 'cimetière') + ')', sel: ids.includes(x.id) })),
+          { op: 'craft', srcId: src.id, pid: ch.pid, min: min }, ch.key); return true;
+      }
+      const exIds = [];
+      for (const id of ids) {
+        const t = s.cards[id]; if (!t) continue; const z = zoneOf(s, id); if (z !== 'battlefield' && z !== 'graveyard') continue;
+        if (z === 'battlefield' && t.ctrl !== ch.pid) continue;
+        const tok = !!t.token; St().moveCard(s, t.owner || ch.pid, id, { zone: 'exile' }, true);
+        if (!tok && s.cards[id]) { s.cards[id].exBy = src.id; exIds.push(id); } // « exilée avec » la source (capacités du verso)
+      }
+      src.craftEx = (src.craftEx || []).concat(exIds);
+      L(s, ch.pid, `Craft de §0 : ${ids.length} carte(s) exilée(s).`, [src.key]);
+      const own = src.owner || ch.pid;
+      St().moveCard(s, own, src.id, { zone: 'exile' }, true);
+      St().moveCard(s, own, src.id, { zone: 'battlefield', pid: own, back: true }, true);
+      L(s, ch.pid, `§0 revient transformé : Locus of Enlightenment.`, [src.key]);
+      return true;
+    }
     if (o.op === 'fgHandExile') { // Nicol Bolas, God-Pharaoh : un adversaire exile N cartes de sa main (obligatoire)
       const q = ch.pid; const n = o.n || 1;
       const hand = ((s.players[q] && s.players[q].zones.hand) || []).filter((id) => s.cards[id]);
@@ -16609,6 +16665,13 @@
     if (!n) return null;
     return { k: m[2].includes('/') ? m[2] : m[2].toLowerCase(), n };
   }
+  // 702.167 Craft : cartes éligibles pour exiler (autres permanents non-terrains que tu contrôles et/ou cartes non-terrain de ton cimetière, avec une capacité activée)
+  function craftCands(s, pid, src) {
+    const ok = (o) => o && o.id !== src.id && !isType(s.db, o, 'Land') && ((info(s.db, o).acts || []).length > 0);
+    const out = bfCards(s).filter((o) => o.ctrl === pid && ok(o));
+    for (const id of ((s.players[pid] || {}).zones || {}).graveyard || []) { const o = s.cards[id]; if (ok(o)) out.push(o); }
+    return out;
+  }
   function activateCheck(s, pid, id, idx, opts) {
     { // Lagomos : « Activate only if five or more creatures died this turn »
       const ab0 = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
@@ -16656,6 +16719,8 @@
     if (!c || (!fromHand && !fromGy && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
     if (zn === 'battlefield' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
+    if (ab.craft && !opts.force) { const min = ab.craft.min || 4; const n = craftCands(s, pid, c).length;
+      if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} non-terrains avec capacités activées à exiler (${n} disponible(s)).` }; }
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
@@ -17072,6 +17137,13 @@
         const paySnap = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
+        if (ab.craft) { // 702.167 Craft : choisir les permanents/cartes à exiler (≥ minimum), puis exiler la source et la renvoyer transformée
+          const min = ab.craft.min || 4; const cands = craftCands(s, pid, c);
+          if (cands.length < min) { warn(s, pid, `§0 ne peut pas être craftée : il faut ${min} non-terrains avec capacités activées.`, [c.key]); return true; }
+          addMulti(s, pid, `Craft de ${St().cardName(s, c)} : choisis au moins ${min} non-terrains avec capacités activées à exiler.`,
+            cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o) + ' (' + (zoneOf(s, o.id) === 'battlefield' ? 'champ de bataille' : 'cimetière') + ')', sel: false })),
+            { op: 'craft', srcId: c.id, pid: pid, min: min }, c.key); return true;
+        }
         if (ab.tap) tapSet(s, c, true);
         if (/\breturn CARDNAME to (?:its|their) owner(?:'|’)?s? hand\b/i.test(ab.cost || '')) { // coût « Return CARDNAME to its owner's hand » (Maze's End)
           St().moveCard(s, c.owner || pid, c.id, { zone: 'hand' }, true);
@@ -17675,7 +17747,7 @@
     // sans appliquer une part de son texte (aura de contrôle, anthem…).
     const fgStatOk = !sc || (sc.stat || []).every((st) => !!st.Mode && ((i.statics || []).some((x) => x.fg === st || x.wrap === st) || (st.Mode === 'CantBlock' && /^(Card\.)?Self$/i.test(String(st.ValidCard || '')) && i.kw && i.kw.cantBlock))); // CantBlock lu comme mot-clé (Razorlash)
     const fgDriven = sc && fgStatOk && (i.trig.length + i.acts.length > 0
-      ? i.trig.every((t) => t.fgx && fgOk(t.fgx)) && i.acts.every((a) => (a.mana && !a.fgx) || (a.fgx && fgOk(a.fgx)))
+      ? i.trig.every((t) => t.fgx && fgOk(t.fgx)) && i.acts.every((a) => (a.mana && !a.fgx) || (a.craft && !a.fgx) || (a.fgx && fgOk(a.fgx)))
       : !!(spRef && fgOk(spRef)));
     // Recoupement (ne fait que RETIRER des manques) : texte Oracle non rapproché de la description
     // du script, mais tout le script est compris — déclencheurs, capacités, statiques réellement
