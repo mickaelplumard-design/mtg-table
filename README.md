@@ -18,13 +18,24 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 043 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 044 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 576 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 785 cartes bloquées, 7 sans fiche.
+  **10 577 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 784 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Faramir, Prince of Ithilien** (4 decks) : « At the beginning of your end step, choose an opponent. At the
+  beginning of that player's next end step, you draw a card if they didn't attack you that turn. Otherwise,
+  create three 1/1 white Human Soldier creature tokens. » La quantité Forge
+  `X:PlayerCountDefinedTriggeredPlayer$HasPropertyattackedYouTheirCurrentTurn` est reconnue (`fgBaseOk`) et
+  calculée dans `fgAmount` : le joueur du déclencheur différé (`ctxPid`) a-t-il attaqué le contrôleur de la source
+  ce tour-ci (`atkYou`, marque posée à la déclaration d'attaquants et effacée à son tour suivant). Le reste de la
+  chaîne existait déjà (`ChoosePlayer`, `DelayedTrigger` avec `ValidPlayer$ Player.IsTriggerRemembered`). Testé
+  dans les deux sens : au pas de fin de A, B est choisi ; au pas de fin de B qui n'attaque pas, A pioche une carte
+  sans jeton ; si B attaque A, A ne pioche pas et crée trois jetons 1/1 Human Soldier. Mesure : decks
+  **10 576 → 10 577 / 11 368**, corpus **30 043 → 30 044 / 34 482**, bloquées **785 → 784**, pondéré **98,6 %** ;
+  gain 1 carte, 0 perte.
 - **Derevi, Empyrial Tactician** (4 decks) : « {1}{G}{W}{U} : Put Derevi onto the battlefield from the command
   zone. » Capacité activée depuis la zone de commandement (`fromCmd` dans `activateCheck`) : le script Forge
   `ChangeZone | ActivationZone$ Command | Origin$ Command | Destination$ Battlefield` est accepté (`selfCmd`
