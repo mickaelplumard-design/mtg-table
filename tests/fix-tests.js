@@ -20069,5 +20069,19 @@ t("Hibernation Sliver : capacité octroyée « Payez 2 PV : renvoyer en main »,
   return true;
 });
 
+// 484. Quitter pendant les mulligans : la partie reste en pause dans la salle et « Reprendre » marche
+t('Quitter pendant les mulligans puis reprendre depuis la salle', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 1, step: 'mulligan' }; s.keep = []; s.auSalon = false; s.roll = { done: true };
+  MT.State.apply(s, 'A', { type: 'toLobby' });
+  if (!s.auSalon || s.phase !== 'game') return 'toLobby pendant le mulligan ne met pas la partie en pause';
+  s.lastWarn = null;
+  MT.State.apply(s, 'A', { type: 'reprendre' });
+  if (s.lastWarn) return 'reprendre refusé : ' + s.lastWarn.msg;
+  if (s.auSalon) return 'la partie est toujours au salon';
+  if (!s.turn || s.turn.step !== 'mulligan') return 'le mulligan a été perdu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

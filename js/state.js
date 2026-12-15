@@ -542,7 +542,7 @@
     // Pendant les mulligans, on ne peut que garder / refaire sa main (et mettre des cartes au-dessous).
     if (s.phase === 'game' && s.turn && s.turn.step === 'mulligan') {
       const okMove = a.type === 'move' && a.to && a.to.zone === 'library' && locate(s, a.id) && locate(s, a.id).zone === 'hand' && locate(s, a.id).pid === pid;
-      if (!['keep', 'mulligan', 'handOrder', 'chat', 'roll', 'coin', 'start', 'toLobby', 'pmode', 'autoOpp', 'setArt', 'setArts', 'setLife', 'dieRoll', 'chooseFirst'].includes(a.type) && !okMove) {
+      if (!['keep', 'mulligan', 'handOrder', 'chat', 'roll', 'coin', 'start', 'toLobby', 'reprendre', 'pmode', 'autoOpp', 'setArt', 'setArts', 'setLife', 'dieRoll', 'chooseFirst'].includes(a.type) && !okMove) {
         s.lastWarn = { pid, msg: 'Attends la fin des mulligans : garde ta main ou fais un mulligan d’abord.', t: Date.now() };
         return;
       }

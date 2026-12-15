@@ -837,7 +837,9 @@
     const last = LS.get('mt.lastjoin', null);
     let saves = MT.Net.savedGames();
     if (sallesFermees.size) saves = saves.filter((g) => !sallesFermees.has(String(g.code || '').toUpperCase()));
+    const curCode = String((net && net.code) || '').trim().toUpperCase();
     const liveCodes = new Set(rooms.map((r) => String(r.code || '').toUpperCase())); // parties en ligne en ce moment
+    if (curCode) liveCodes.add(curCode); // la salle où je suis n'apparaît pas une deuxième fois comme sauvegarde
     const savesParCode = new Map(saves.map((g) => [String(g.code || '').toUpperCase(), g]));
     // Salles supprimées depuis un autre appareil (gardées sur disque par net.js) et suppressions
     // connues du serveur : on ne montre plus une copie locale antérieure à la suppression.
@@ -946,6 +948,27 @@
         return dots + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>`;
       }).join('<span class="vs">vs</span>');
     };
+    // Joueurs d'une partie complète (état sauvegardé ou partie en cours) avec leurs commandants :
+    // sert aux parties enregistrées et à la partie en pause dans la salle où je suis.
+    const plTxtJeu = (st) => (!st || !Array.isArray(st.order) ? [] : st.order.map((q) => {
+      const p = (st.players && st.players[q]) || {}; const d = p.deck || {};
+      // Tous les commandants (partenaires compris) : d'abord la zone de commandement (source sûre
+      // en partie), puis les cartes marquées « cmd » du deck, puis « deck.cmds ».
+      const keys = []; const add = (k) => { if (k && !keys.includes(k)) keys.push(k); };
+      for (const cid of ((p.zones && p.zones.command) || [])) add(st.cards && st.cards[cid] && st.cards[cid].key);
+      if (!keys.length && Array.isArray(d.cards)) for (const e of d.cards) if (e && e.cmd && e.key) add(e.key);
+      if (!keys.length) for (const e of (d.cmds || [])) if (e && e.key) add(e.key);
+      const infos = keys.map((k) => {
+        const ent = (st.db || {})[k] || (d.db || {})[k] || {};
+        const dc = (Array.isArray(d.cards) ? d.cards.find((x) => x && x.key === k) : null) || null;
+        const img = (ent && ent.img) || (dc && dc.img) || artResolue(k, '');
+        const raw = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
+        const ci = typeof raw === 'string' ? raw : (Array.isArray(raw) ? raw.join('') : '');
+        return { k, i: img, c: ci };
+      });
+      return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
+        k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '' };
+    }).filter((x) => x.n));
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
     // Une salle de SALON qui n'est plus annoncée n'existe plus : elle ne doit pas traîner dans la
@@ -976,26 +999,7 @@
       // on les relit dans l'état sauvegardé (clé du commandant → illustration connue du site).
       // Sans etat local (l'appareil n'a jamais ouvert cette partie), le serveur fournit les
       // commandants : la liste doit être la même sur l'iPhone et sur l'ordinateur.
-      const plSave = !st ? (Array.isArray(g.pl) ? g.pl : []) : st.order.map((q) => {
-        const p = st.players[q] || {}; const d = p.deck || {};
-        // Tous les commandants (partenaires compris) : d'abord la zone de commandement (source sûre
-        // en partie), puis les cartes marquées « cmd » du deck, puis « deck.cmds ».
-        const keys = [];
-        const add = (k) => { if (k && !keys.includes(k)) keys.push(k); };
-        for (const cid of ((p.zones && p.zones.command) || [])) add(st.cards && st.cards[cid] && st.cards[cid].key);
-        if (!keys.length && Array.isArray(d.cards)) for (const e of d.cards) if (e && e.cmd && e.key) add(e.key);
-        if (!keys.length) for (const e of (d.cmds || [])) if (e && e.key) add(e.key);
-        const infos = keys.map((k) => {
-          const ent = (st.db || {})[k] || (d.db || {})[k] || {};
-          const dc = (Array.isArray(d.cards) ? d.cards.find((x) => x && x.key === k) : null) || null;
-          const img = (ent && ent.img) || (dc && dc.img) || artResolue(k, '');
-          const raw = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
-          const ci = typeof raw === 'string' ? raw : (Array.isArray(raw) ? raw.join('') : '');
-          return { k, i: img, c: ci };
-        });
-        return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
-          k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '' };
-      }).filter((x) => x.n);
+      const plSave = !st ? (Array.isArray(g.pl) ? g.pl : []) : plTxtJeu(st);
       const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> ${DOT} <span class="muted">${where}</span>
         <span class="muted">${DOT} ${who}</span></span>
@@ -1005,7 +1009,6 @@
     // 2) Salles ouvertes par d'autres
     const mineCodes = new Set(saves.map((g) => g.code));
     // Toutes les salles annoncées sont visibles par tout le monde : plus de masquage local.
-    const curCode = String((net && net.code) || '').trim().toUpperCase();
     // L'annonce d'une salle peut être plus ancienne que la partie (hôte sur un onglet non rechargé) :
     // si la sauvegarde serveur connaît plus de commandants pour un joueur (deck partenaire), on la préfère.
     const plSalle = (r) => {
@@ -1042,8 +1045,14 @@
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
       ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> ${DOT} <span class="ok">Salle ouverte</span> <span class="muted">${DOT} Tu es dedans</span></span></li>` : '';
+    // Partie en cours ramenée au salon (« Quitter » en partie) : elle reste dans Salles ouvertes,
+    // avec un bouton « Reprendre » (au lieu d'un bouton séparé dans le bloc Jouer).
+    const pausedHere = (V && V.phase === 'game' && V.auSalon && /^[A-Z0-9]{4,}$/.test(curCode))
+      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> ${DOT} <span class="muted">Tour ${(V.turn && V.turn.n) || 1}</span>
+        <span class="muted">${DOT} ${plTxtGame({ pl: plTxtJeu(V), code: curCode })}</span></span>
+        <button class="small primary" data-rreprendre="1" title="Reprendre la partie là où elle en était">Reprendre</button></li>` : '';
     const rl = $('#roomsList');
-    const html = hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
+    const html = pausedHere + hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
     // reconstruisait la liste et effaçait le ✓ armé, la suppression ne partait jamais.
     if (rl && rl.dataset.html !== html) { rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl); }
@@ -1096,9 +1105,15 @@
   }
   const roomsListEl = $('#roomsList');
   if (roomsListEl) roomsListEl.onclick = async (e) => {
+    const rp = e.target.closest('[data-rreprendre]');
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
     const dr = e.target.closest('[data-rdelroom]');
+    if (rp) {
+      e.preventDefault();
+      try { act({ type: 'reprendre' }); } catch (err) { /* sans salle */ }
+      return;
+    }
     if (dr) {
       // Supprimer une salle de la liste : même convention que la poubelle des parties sauvegardées (deux appuis)
       const code = dr.dataset.rdelroom;
@@ -1182,8 +1197,6 @@
   }
   // Statistiques partagees du serveur (VPS) : le bloc se recharge quand elles arrivent ; sans /api, rien ne change
   if (MT.StatsSrv) MT.StatsSrv.load().then(() => { try { statsTab(); } catch (e) { /* avant init */ } }).catch(() => {});
-  // « Reprendre la partie » depuis le salon (partie restée en cours après « Retour au salon »)
-  if ($('#resumeBtn')) $('#resumeBtn').addEventListener('click', () => { try { act({ type: 'reprendre' }); } catch (e) { /* sans salle */ } });
   refreshRooms();
   // Les annonces arrivent en direct (SSE) : la liste se met à jour seule. Le sondage reste en secours,
   // toutes les 90 s, pour les réseaux qui coupent les connexions longues.
@@ -1867,15 +1880,16 @@
       sb.hidden = !(ready && !(net && net.spectator));
     } else hc.innerHTML = (net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> ' : '') + reglesRo()
       + `<p class="muted" style="margin:4px 0 0;font-size:12px">${net.spectator ? 'La partie n’a pas encore commencé.' : 'En attente du lancement par l’hôte…'}</p>`;
-    // Partie en cours ramenée au salon (« Retour au salon ») : « Reprendre la partie » ramène à la
-    // table là où on en était, et « Go » disparaît pour ne pas écraser la partie en lançant une autre.
-    { const rb = $('#resumeBtn'); const auSalon = !!(V && V.phase === 'game' && V.auSalon);
-      if (rb) rb.hidden = !auSalon;
+    // Partie en cours ramenée au salon (« Quitter » en partie) : « Go » disparaît pour ne pas écraser
+    // la partie, et les réglages d'avant-partie (PV, mulligans) aussi. La partie se reprend depuis
+    // la ligne de la salle dans « Salles ouvertes ».
+    { const auSalon = !!(V && V.phase === 'game' && V.auSalon);
       if (auSalon) { const sb0 = $('#startBtn'); if (sb0) sb0.hidden = true; }
       // Le salon d'une partie en cours ne propose pas les réglages d'avant-partie (PV, mulligans) :
       // ils s'appliqueraient au milieu du jeu. Ils reviennent dès que la partie est reprise.
       if (hc) hc.hidden = auSalon; }
     renderDeckList();
+    try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste des salles pas prête */ }
   }
   // Déclaration (hissée) : renderDeckList() tourne dès le chargement, avant cette ligne
   function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -2485,9 +2499,8 @@
       try { if (MT.Srv && MT.Srv.deconnecter) MT.Srv.deconnecter(); } catch (e) { /* ignore */ }
       leave(true); return;
     }
-    // Libellé explicite : on dit ce qui va se passer (et pas seulement « Confirmer »)
-    const enPartie = (() => { try { return !!(V && V.phase === 'game'); } catch (e) { return false; } })();
-    leaveArmed = Date.now(); b.textContent = enPartie ? 'Confirmer ? (fin de partie)' : 'Confirmer ?';
+    // Libellé de confirmation, toujours court et identique depuis la salle d'attente : « Confirmer ? »
+    leaveArmed = Date.now(); b.textContent = 'Confirmer ?';
     setTimeout(() => { if (leaveArmed) { leaveArmed = 0; b.textContent = 'Quitter'; } }, 5000);
   });
   // Confirmation en deux temps, dans le bouton : pas de boîte de dialogue native
