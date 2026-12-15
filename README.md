@@ -18,13 +18,24 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 870 cartes automatisées sur 34 482** (86,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 872 cartes automatisées sur 34 482** (86,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 502 cartes automatisées sur 11 368** soit **92,4 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 859 cartes bloquées, 7 sans fiche.
+  **10 503 cartes automatisées sur 11 368** soit **92,4 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 858 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Echoing Assault** (4 decks) : « Creature tokens you control have menace. Whenever you attack a player, choose
+  target nontoken creature that's attacking that player. Create a token that's a copy of that creature, except it's
+  1/1. The token enters tapped and attacking that player. Sacrifice it at the beginning of the next end step. »
+  Le filtre Forge `Creature.!token+attacking TriggeredAttackedTarget` n'était pas reconnu : la propriété
+  `attacking TriggeredAttackedTarget` est désormais comprise et comparée au joueur attaqué par le déclencheur
+  (`ctxTgt`, passé à `fgValid`), si bien que seuls les attaquants de ce joueur sont ciblables. Le nœud
+  `CopyPermanent` sans `Defined$` copie la cible choisie (`it.targets`) au lieu de la source, et
+  `TokenAttacking$ TriggeredAttackedTarget` fait arriver le jeton engagé et attaquant ce joueur-là (avec
+  `SetPower$ 1`/`SetToughness$ 1` et `AtEOT$ Sacrifice`). Débloque aussi **Ordruun Mentor** au corpus. Testé :
+  attaque ciblée → une seule cible proposée (l'attaquant), jeton copie 1/1 engagé et attaquant le joueur attaqué.
+  1 carte de plus aux decks (4 emplacements, pondéré 98,4 %), 2 au corpus, 0 perte.
 - **Currency Converter** (4 decks) : « {T} : Put a card exiled with CARDNAME into its owner's graveyard. If it's a
   land card, create a Treasure token. If it's a nonland card, create a 2/2 black Rogue creature token. » Le nœud
   Forge `ChangeZone` depuis l'exil filtré `Card.ExiledWithSource` (`Hidden$ True`, `ChangeNum$ 1`, `Imprint$ True`)
