@@ -1859,7 +1859,7 @@
       sb.classList.toggle('soon', !ready);
       sb.disabled = !ready;
       sb.title = ''; // pas d'info-bulle : l'état du bouton suffit
-      sb.textContent = 'Go';
+      sb.textContent = 'Commencer la partie';
       // Rien à lancer tant que deux joueurs n'ont pas de deck : on n'affiche pas de bouton bloqué,
       // « Go » n'apparaît qu'au moment où la partie peut démarrer.
       sb.hidden = !(ready && !(net && net.spectator));
@@ -1882,19 +1882,23 @@
   function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
   // Bracket affiché dans la bibliothèque pour tout le monde (même règle que l'analyse du deck).
   const deckBrCache = new Map();
-  function bracketBadgeHTML(d) {
-    if (!d || d.stub || !Array.isArray(d.cards) || !d.db) return '';
+  function deckBracketOf(d) {
+    if (!d || d.stub || !Array.isArray(d.cards) || !d.db) return null;
     const k = d.id + ':' + d.v;
     let br = deckBrCache.get(k);
     if (br === undefined) {
       try { br = MT.Deck.deckBracket(d.cards, d.db) || null; } catch (e) { br = null; }
       if (br && deckBrCache.size < 300) deckBrCache.set(k, br);
     }
+    return br;
+  }
+  function bracketBadgeHTML(d) {
+    const br = deckBracketOf(d);
     if (!br) return '';
     return `<span class="dbr" title="Bracket ${br.bracket} · ${esc(br.label)} (estimation automatique)">B${br.bracket}</span>`;
   }
   // Bloc de référence Game Changers + règles des brackets, visible par tout le monde.
-  const gcState = { tab: 'cards', mana: 'all', type: 'all', color: 'all' };
+  const gcState = { tab: 'cards', mana: 'all', type: 'all', color: 'all', banFmt: 'duel' };
   const GC_TYPE_OPTS = [['all', 'Tous les types'], ['creature', 'Créatures'], ['land', 'Terrains'], ['artifact', 'Artefacts'], ['enchantment', 'Enchantements'], ['instant', 'Éphémères'], ['sorcery', 'Rituels'], ['planeswalker', 'Planeswalkers']];
   const GC_MANA_OPTS = [['all', 'Coût : tous'], ['0', 'Mana 0'], ['1', 'Mana 1'], ['2', 'Mana 2'], ['3', 'Mana 3'], ['4', 'Mana 4'], ['5', 'Mana 5'], ['6', 'Mana 6'], ['7+', 'Mana 7+']];
   const GC_COLOR_OPTS = [['all', 'Toutes les couleurs'], ['W', 'Blanc'], ['U', 'Bleu'], ['B', 'Noir'], ['R', 'Rouge'], ['G', 'Vert'], ['M', 'Multicolore'], ['C', 'Incolore']];
@@ -1942,33 +1946,61 @@
         <span class="gc-info"><b class="gc-name">${esc(c.nf || c.n)}</b>${meta}</span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte ne correspond.</li>';
   }
+  function renderBanList_() {
+    const ul = $('#gcBanList'); if (!ul) return;
+    const all = ((MT.BANNED_CARDS || {})[gcState.banFmt] || []);
+    const sortKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[^a-z0-9]+/i, '').toLowerCase();
+    const list = all.slice().sort((a, b) => {
+      const la = a.nf || a.n, lb = b.nf || b.n;
+      return sortKey(la).localeCompare(sortKey(lb), 'fr', { sensitivity: 'base' }) || String(la).localeCompare(String(lb), 'fr', { sensitivity: 'base' });
+    });
+    ul.innerHTML = list.length ? list.map((c) => {
+      const saved = (artCloud(c.key) || LS.get('mt.arts', {})[c.key] || {}).img;
+      const img = saved || c.img;
+      const lab = c.nf || c.n;
+      const tip = c.n && c.n !== lab ? `${lab} — ${c.n}` : lab;
+      return `<li class="gc-r">
+        <span class="gc-art" data-zimg="${esc(img)}" data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>
+        <span class="gc-info"><b class="gc-name" title="${esc(tip)}">${esc(lab)}</b></span></li>`;
+    }).join('') : '<li class="muted gc-empty">Aucune carte.</li>';
+  }
   function renderGCBox() {
     const box = $('#gcBox'); if (!box) return;
     box.hidden = false;
     if (box.dataset.built) return;
     const opt = (a) => a.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
     box.innerHTML = `<div class="panel-head gc-head">
-        <h3><span class="blk-title">🃏 Game Changers &amp; Brackets</span></h3>
-        <div class="gc-filters"${gcState.tab === 'rules' ? ' hidden' : ''}>
+        <h3><span class="blk-title">🃏 Règles</span></h3>
+        <div class="gc-right">
+        <div class="gc-filters gc-filters-cards"${gcState.tab === 'cards' ? '' : ' hidden'}>
           <select id="gcMana" aria-label="Filtrer par coût en mana">${opt(GC_MANA_OPTS)}</select>
           <select id="gcType" aria-label="Filtrer par type">${opt(GC_TYPE_OPTS)}</select>
           <button type="button" id="gcColorBtn" class="gc-dd-btn" aria-haspopup="listbox" aria-label="Filtrer par couleur">${gcColorHTML(gcState.color)}</button>
         </div>
+        <div class="gc-filters gc-filters-bans"${gcState.tab === 'bans' ? '' : ' hidden'}>
+          <button type="button" class="gc-fmt${gcState.banFmt === 'duel' ? ' on' : ''}" data-banfmt="duel" aria-pressed="${gcState.banFmt === 'duel'}">Duel</button>
+          <button type="button" class="gc-fmt${gcState.banFmt === 'multi' ? ' on' : ''}" data-banfmt="multi" aria-pressed="${gcState.banFmt === 'multi'}">Multi</button>
+        </div>
         <span class="gc-tabs" role="tablist">
           <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}">Game Changers</button>
           <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}">Règles des Brackets</button>
+          <button type="button" data-gctab="bans" class="${gcState.tab === 'bans' ? 'on' : ''}">Bans</button>
         </span>
+        </div>
       </div>
-      <div id="gcCards"${gcState.tab === 'rules' ? ' hidden' : ''}>
+      <div id="gcCards"${gcState.tab === 'cards' ? '' : ' hidden'}>
         <ul id="gcList" class="gc-list"></ul>
       </div>
-      <div id="gcRules"${gcState.tab === 'cards' ? ' hidden' : ''}>
+      <div id="gcRules"${gcState.tab === 'rules' ? '' : ' hidden'}>
         <div class="gc-rule"><span class="gc-b">B1</span><div><b>Exhibition</b><p>0 Game Changer · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
         <div class="gc-rule"><span class="gc-b">B2</span><div><b>Battlecruiser</b><p>0 Game Changer · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
         <div class="gc-rule"><span class="gc-b">B3</span><div><b>Clash</b><p>0 à 3 Game Changers · aucun Permanent Fast Mana · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
         <div class="gc-rule"><span class="gc-b">B4</span><div><b>High-Power</b><p>0 à 6 Game Changers, dont 3 Permanent Fast Mana maximum · pas de destruction massive de terrains · combos et tours supplémentaires autorisés.</p></div></div>
         <div class="gc-rule"><span class="gc-b">B5</span><div><b>Unlimited</b><p>Aucune restriction (cEDH inclus) : Game Changers, fast mana, combos, tours supplémentaires et destruction massive de terrains autorisés.</p></div></div>
         <p class="gc-note">Règles officielles Wizards du 14 décembre 2026. Estimation automatique : les combos à deux cartes ne sont pas détectés ; le bracket affiché est un plancher.</p>
+      </div>
+      <div id="gcBans"${gcState.tab === 'bans' ? '' : ' hidden'}>
+        <ul id="gcBanList" class="gc-list"></ul>
       </div>`;
     $('#gcMana').value = gcState.mana; $('#gcType').value = gcState.type;
     box.onclick = (e) => {
@@ -1980,13 +2012,25 @@
         } })));
         return;
       }
+      const bf = e.target.closest('[data-banfmt]');
+      if (bf) {
+        gcState.banFmt = bf.dataset.banfmt;
+        box.querySelectorAll('[data-banfmt]').forEach((x) => {
+          const on = x.dataset.banfmt === gcState.banFmt;
+          x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        renderBanList_();
+        return;
+      }
       const b = e.target.closest('[data-gctab]'); if (!b) return;
       gcState.tab = b.dataset.gctab;
       box.querySelectorAll('[data-gctab]').forEach((x) => x.classList.toggle('on', x === b));
-      const c = $('#gcCards'), r = $('#gcRules'), f = box.querySelector('.gc-filters');
+      const c = $('#gcCards'), r = $('#gcRules'), bn = $('#gcBans'), fc = box.querySelector('.gc-filters-cards'), fb = box.querySelector('.gc-filters-bans');
       if (c) c.hidden = gcState.tab !== 'cards';
       if (r) r.hidden = gcState.tab !== 'rules';
-      if (f) f.hidden = gcState.tab !== 'cards';
+      if (bn) bn.hidden = gcState.tab !== 'bans';
+      if (fc) fc.hidden = gcState.tab !== 'cards';
+      if (fb) fb.hidden = gcState.tab !== 'bans';
     };
     box.onchange = (e) => {
       const t = e.target;
@@ -1996,6 +2040,7 @@
     };
     box.dataset.built = '1';
     renderGCList_();
+    renderBanList_();
   }
   function renderDeckList_() {
     rebuildXDB(); preEnrichCmds();
@@ -2032,7 +2077,13 @@
     // Les decks du filtre choisi (Mes decks / Tous / Decks de …), puis la recherche par-dessus :
     // « aucun résultat » et « pas encore de deck » ne sont pas la même chose.
     const scoped = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(pubN(d.author)) === who.slice(2))));
-    const list = scoped.filter((d) => !q || norm(d.name).includes(q) || norm(d.author).includes(q))
+    // Recherche : par nom, par auteur, ou par bracket (« B2 », « b3 », « bracket 4 »).
+    const qbr = /^(?:b|bracket\s*)([1-5])$/.exec(q);
+    const list = scoped.filter((d) => {
+      if (!q) return true;
+      if (qbr) { const br = deckBracketOf(d); return !!br && br.bracket === Number(qbr[1]); }
+      return norm(d.name).includes(q) || norm(d.author).includes(q);
+    })
       .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
 
     // 🎲 Deck au hasard parmi TOUS les decks disponibles (indépendamment du filtre affiché)

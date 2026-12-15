@@ -2644,3 +2644,45 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   #room .room-col, #room #deckSide { gap: 14px; }
   #room .room-col:first-child { grid-template-rows: max-content max-content minmax(162px, 1fr); }
 }
+
+/* ---------- Bloc « Règles » : Game Changers, Règles des Brackets et Bans ---------- */
+#gcBox #gcCards[hidden], #gcBox #gcRules[hidden], #gcBox #gcBans[hidden],
+#gcBox .gc-filters[hidden] { display: none !important; }
+#gcBox .gc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+#gcBox .gc-head h3 { order: 0; flex: 0 0 auto; margin: 0 auto 0 0; min-width: 0; }
+#gcBox .gc-head .blk-title { padding: 0 8px; }
+/* Filtres et onglets forment un groupe collé au bord droit : les filtres restent juste à
+   gauche de l'onglet « Game Changers » ; s'il manque de la place, les onglets restent en
+   haut et les filtres passent dessous, alignés à droite (wrap-reverse). */
+#gcBox .gc-right { order: 0; display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: flex-end;
+  gap: 6px; margin-left: auto; min-width: 0; flex: 0 1 auto; }
+#gcBox .gc-tabs { order: 2; display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+  flex: 0 0 auto; margin-left: 0; }
+#gcBox .gc-tabs button { padding: 0 7px; }
+#gcBox .gc-filters { order: 1; display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+  flex: 0 0 auto; margin-left: 0; justify-self: auto; }
+#gcBox .gc-fmt { height: 34px; min-height: 34px; padding: 0 12px 0 10px; font-size: 13px; line-height: 1;
+  border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; cursor: pointer; }
+#gcBox .gc-fmt:hover { background: #1d232b; }
+#gcBox .gc-fmt.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, #3a434f); }
+#gcCards, #gcBans { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
+#gcBans #gcBanList { flex: 1 1 auto; }
+
+/* Le bouton « Commencer la partie » vit sous les paramètres du bloc Jouer, sur toute la largeur utile. */
+#room #startBtn { display: flex; width: 100%; height: 38px; min-height: 38px; max-height: 38px;
+  margin: 12px 0 0; padding: 0 14px; font-size: 13.5px; font-weight: 700; box-sizing: border-box; }
+#room #startBtn[hidden] { display: none !important; }
+
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  /* Sur iPhone, les trois filtres de Game Changers restent masqués ; Duel/Multi doit rester accessible.
+     Le groupe éclaté remet le titre en premier, puis les filtres (à droite du titre quand ça tient),
+     puis les onglets sur la ligne suivante. */
+  #gcBox .gc-head h3 { order: 1; margin-right: auto; }
+  #gcBox .gc-right { display: contents; }
+  #gcBox .gc-filters-cards { display: none !important; }
+  #gcBox .gc-filters-bans { order: 2; display: flex !important; }
+  #gcBox .gc-tabs { order: 3; }
+  #gcCards, #gcBans, #gcRules { flex: 0 0 auto; }
+  #gcBans #gcBanList { max-height: 394px; flex: 0 0 auto; }
+}
