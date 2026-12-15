@@ -1907,7 +1907,7 @@
         <div class="gc-rule"><span class="gc-b">B1</span><div><b>Exhibition</b><p>0 Game Changer · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
         <div class="gc-rule"><span class="gc-b">B2</span><div><b>Battlecruiser</b><p>0 Game Changer · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
         <div class="gc-rule"><span class="gc-b">B3</span><div><b>Clash</b><p>0 à 3 Game Changers · aucun Permanent Fast Mana · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
-        <div class="gc-rule"><span class="gc-b">B4</span><div><b>High-Power</b><p>0 à 6 Game Changers, dont 3 Permanent Fast Mana maximum · combos et tours supplémentaires autorisés.</p></div></div>
+        <div class="gc-rule"><span class="gc-b">B4</span><div><b>High-Power</b><p>0 à 6 Game Changers, dont 3 Permanent Fast Mana maximum · pas de destruction massive de terrains · combos et tours supplémentaires autorisés.</p></div></div>
         <div class="gc-rule"><span class="gc-b">B5</span><div><b>Unlimited</b><p>Aucune restriction (cEDH inclus) : Game Changers, fast mana, combos, tours supplémentaires et destruction massive de terrains autorisés.</p></div></div>
         <p class="gc-note">Règles officielles Wizards du 14 décembre 2026. Estimation automatique : les combos à deux cartes ne sont pas détectés ; le bracket affiché est un plancher.</p>
       </div>`;
