@@ -4058,6 +4058,11 @@
           if (/\.YouCtrl\b/.test(ttype) && o.ctrl !== pid) continue;
           if (vtg && !/^(Card|SpellOrAbility)$/.test(vtg)) { const sc0 = s.cards[o.srcId || o.cardId]; if (!sc0 || !fgValid(s, src || null, vtg, { card: sc0 })) continue; }
         }
+        // « Counter target activated or triggered ability from an artifact or enchantment source » (Green Slime),
+        // « … of a planeswalker » (Verdant Command) : le ValidTgts du script filtre le PERMANENT SOURCE de la capacité.
+        if (!isSpell && api0 !== 'CopySpellAbility' && vtg && !/^(Card|SpellOrAbility)$/.test(vtg)) {
+          const sc1 = s.cards[o.srcId || o.cardId]; if (!sc1 || !fgValid(s, src || null, vtg, { card: sc1 })) continue;
+        }
         out.push({ sid: o.sid }); continue;
       }
       if (/\bspell\b/i.test(txt) && !isSpell) continue; // « cible un sort » ne vise pas une capacité
@@ -5702,7 +5707,7 @@
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers'],
-    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
+    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
     Bookkeeping: ['ForgetImprinted', 'NoteCards'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound',
@@ -7532,6 +7537,8 @@
           // RememberCountered$ True (Kheru Spellsnatcher) : la carte contrecarrée est mémorisée pour la suite de la chaîne
           if (p.RememberCountered === 'True' && x.cardId) me.fgMem = (me.fgMem || []).concat([x.cardId]);
           if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
+          // DestroyPermanent$ True (Green Slime) : la capacité contrecarrée venait d'un permanent, on le détruit
+          if (p.DestroyPermanent === 'True' && x.kind !== 'spell' && x.srcId) { const sp0 = s.cards[x.srcId]; if (sp0 && zoneOf(s, sp0.id) === 'battlefield') destroy(s, sp0.id, ctrl); }
           fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: ctrl, spell: x.kind === 'spell' });
           }
         } break;

@@ -19730,5 +19730,28 @@ t("The Girl in the Fireplace : chapitre scripté (pas de déclencheur permanent)
   return true;
 });
 
+// 474. Green Slime : contrecarre une capacité d'artefact ou d'enchantement et détruit ce permanent
+t('Green Slime : capacité d’artefact contrecarrée et artefact détruit, capacité de créature non proposée', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const slime = H.add(s, 'A', k('Green Slime'), 'battlefield');
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.stack.push({ kind: 'ability', trig: true, ctrl: 'B', sid: 'sRingAb', srcId: ring, key: s.cards[ring].key, text: 'Add {C}{C}.', targets: [], nT: 0 });
+  s.stack.push({ kind: 'ability', trig: false, ctrl: 'B', sid: 'sBearAb', srcId: bear, key: s.cards[bear].key, text: 'test', targets: [], nT: 0 });
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[slime], pid: 'A', to: 'battlefield', from: 'hand' });
+  const it = s.stack.find((x) => x.trig && x.srcId === slime);
+  if (!it) return 'le déclencheur de Green Slime ne s’est pas levé';
+  if (!it.nT) return 'aucune cible demandée';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.sid);
+  if (!cands.includes('sRingAb')) return 'capacité de l’artefact non proposée : ' + JSON.stringify(cands);
+  if (cands.includes('sBearAb')) return 'capacité de créature proposée à tort : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ sid: 'sRingAb' }] });
+  H.resolve(s);
+  if (s.stack.some((x) => x.sid === 'sRingAb')) return 'la capacité de l’artefact est restée sur la pile';
+  if (H.zone(s, ring) !== 'graveyard') return 'Sol Ring en ' + H.zone(s, ring) + ' (cimetière attendu)';
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature a été détruite à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
