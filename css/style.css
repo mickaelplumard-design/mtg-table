@@ -13,6 +13,7 @@
   --felt: #101418;
   --felt2: #151a20;
   --cw: 84px;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2395a0ad' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -1136,16 +1137,22 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
   #roomsBox .rooms-list { max-height: 22vh; }
   #statsList { flex: 1 1 auto; min-height: 0; overflow: auto; }
 }
+/* Bibliothèque : 10 lignes visibles sur les écrans assez hauts (5 rangées de 2 decks) */
+@media (min-width: 801px) and (min-height: 860px) {
+  #deckSide { grid-template-rows: auto minmax(0, 1fr); }
+  #deckPanel { height: auto; }
+  #deckPanel .deck-list { height: 494px; min-height: 494px; max-height: 494px; flex: none; }
+}
 @media (max-width: 800px) {
   #room { height: auto; overflow: visible; }
   .room-col { height: auto; }
 }
 
-/* Bibliothèque : titre et filtres sur une seule ligne */
-#deckPanel .panel-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+/* Bibliothèque : titre à gauche, recherche courte collée à droite avec le filtre et le dé */
+#deckPanel .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
 #deckPanel .panel-head h3 { margin: 0; flex: none; }
-#deckPanel .deck-filter { flex: 1 1 300px; margin: 0; min-width: 210px; }
-#deckPanel .deck-filter input { flex: 1 1 auto; }
+#deckPanel .deck-filter { flex: 0 1 auto; margin: 0 0 0 auto; min-width: 0; justify-content: flex-end; }
+#deckPanel .deck-filter input { flex: 0 0 170px; width: 170px; min-width: 0; }
 #deckPanel #deckWho { flex: 0 1 auto; }
 #deckPanel #deckRand { flex: none; padding: 6px 9px; font-size: 15px; line-height: 1; }
 
@@ -2453,32 +2460,37 @@ html.hatch-none #hud .hudP.act { background-image: none; }
 html.hatch-none .board.active::before, html.hatch-band .board.active::before { content: none; }
 
 /* Bloc de référence Game Changers + règles des brackets (visible par tout le monde) */
-#gcBox[hidden], #gcCards[hidden], #gcRules[hidden], #gcBox .gc-filters[hidden], #gcCount[hidden] { display: none !important; }
+#gcBox[hidden], #gcCards[hidden], #gcRules[hidden], #gcBox .gc-filters[hidden] { display: none !important; }
 #gcBox { min-height: 0; }
-#gcBox .gc-head { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
-#gcBox .gc-head h3 { margin: 0; font-size: 15px; min-width: 0; flex: none; }
+#gcBox .gc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; margin: 0 0 8px; }
+#gcBox .gc-head h3 { grid-column: 1; grid-row: 1; justify-self: start; margin: 0; font-size: 15px; min-width: 0; }
 #gcBox .gc-head .blk-title { padding: 0 8px; }
-#gcBox .gc-tabs { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+#gcBox .gc-tabs { grid-column: 3; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 6px; flex: none; }
 #gcBox .gc-tabs button { height: 34px; min-height: 34px; padding: 0 7px; font-size: 12px; line-height: 1; border-radius: 6px;
   border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
 #gcBox .gc-tabs button:hover { background: #ffffff14; color: #e8ebef; }
 #gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
 #gcCards { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
-.gc-filters { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: none; }
-#gcBox .gc-filters select { height: 34px; min-height: 34px; padding: 0 5px; font-size: 13px; line-height: 32px;
-  border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; max-width: 100%; }
-#gcBox .gc-dd-btn { height: 34px; min-height: 34px; padding: 0 21px 0 5px; font-size: 13px; line-height: 1;
-  border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; justify-content: flex-start; gap: 5px; position: relative; cursor: pointer; }
-#gcBox .gc-dd-btn:hover { background: #1d232b; }
-#gcBox .gc-dd-btn::after { content: ''; position: absolute; right: 9px; top: 50%; width: 6px; height: 6px;
-  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-68%) rotate(45deg); pointer-events: none; }
+.gc-filters { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: none; }
+/* Même flèche vers le bas pour tous les filtres du salon (Coût, Types, Couleurs, Decks de …) */
+#gcBox .gc-filters select, #deckPanel #deckWho {
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  background-image: var(--chev); background-repeat: no-repeat; background-position: right 9px center; background-size: 9px 6px;
+}
+#gcBox .gc-filters select { height: 34px; min-height: 34px; padding: 0 23px 0 6px; font-size: 13px; line-height: 32px;
+  border: 1px solid #3a434f; border-radius: 6px; background-color: #171c22; color: #e8ebef; max-width: 100%; }
+#deckPanel #deckWho { padding-right: 25px; }
+#gcBox .gc-dd-btn { height: 34px; min-height: 34px; padding: 0 23px 0 5px; font-size: 13px; line-height: 1;
+  border: 1px solid #3a434f; border-radius: 6px; background-color: #171c22; background-image: var(--chev);
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 9px 6px;
+  color: #e8ebef; justify-content: flex-start; gap: 5px; position: relative; cursor: pointer; }
+#gcBox .gc-dd-btn:hover { background-color: #1d232b; }
 .gc-dd-syms { display: inline-flex; align-items: center; gap: 1px; flex: none; }
 .gc-dd-syms .pip.sym { width: 15px; height: 15px; min-width: 0; }
 .gc-dd-syms.multi { gap: 1px; }
 .gc-dd-syms.multi .pip.sym { width: 15px; height: 15px; min-width: 0; margin-left: 0; }
 .gc-dd-lab { white-space: nowrap; }
-#gcCount { margin-left: 0; font-size: 12px; white-space: nowrap; }
 .gc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px; align-content: start; overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 1 1 auto;
   overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -2530,10 +2542,27 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 }
 
 /* iPhone (portrait et paysage) : ordre existant inchangé, nouveau bloc tout en bas. */
+/* Bloc GC : sur largeur moyenne, titre + onglets sur la ligne 1, les 3 filtres centrés en dessous */
+@media (max-width: 1850px) {
+  #gcBox .gc-head { grid-template-columns: minmax(0, 1fr) auto; }
+  #gcBox .gc-tabs { grid-column: 2; grid-row: 1; }
+  #gcBox .gc-filters { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+}
+/* Écrans plus étroits (1000 px) : titre et onglets ne tiennent plus sans se toucher → retour au flux avec retour à la ligne */
+@media (max-width: 1150px) {
+  #gcBox .gc-head { display: flex; flex-wrap: wrap; gap: 6px; }
+  #gcBox .gc-head h3 { flex: none; order: 1; }
+  #gcBox .gc-head .blk-title { padding: 0 6px; }
+  #gcBox .gc-tabs { order: 2; margin-left: auto; gap: 4px; }
+  #gcBox .gc-tabs button { padding: 0 6px; }
+  #gcBox .gc-filters { order: 3; flex: 0 0 100%; justify-content: center; }
+}
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   #gcBox { order: 6; width: 100%; }
-  /* iPhone : pas de filtres ni de compteur de cartes dans le bloc Game Changers */
-  #gcBox .gc-filters, #gcBox #gcCount { display: none; }
+  #gcBox .gc-head { display: flex; flex-wrap: wrap; gap: 6px; }
+  #gcBox .gc-tabs { margin-left: 0; }
+  /* iPhone : pas de filtres dans le bloc Game Changers */
+  #gcBox .gc-filters { display: none; }
   #gcCards, #gcRules { flex: 0 0 auto; }
   #gcBox .gc-list { grid-template-columns: minmax(0, 1fr); max-height: 394px; flex: 0 0 auto; overflow-y: auto; }
   #gcRules { max-height: 394px; overflow-y: auto; }

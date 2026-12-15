@@ -1891,8 +1891,6 @@
       }
       return true;
     }).sort((a, b) => String(a.nf || a.n).localeCompare(String(b.nf || b.n), 'fr', { sensitivity: 'base' }));
-    const cnt = $('#gcCount');
-    if (cnt) cnt.textContent = list.length === all.length ? `${all.length} cartes` : `${list.length} / ${all.length} cartes`;
     ul.innerHTML = list.length ? list.map((c) => {
       const saved = (artCloud(c.key) || LS.get('mt.arts', {})[c.key] || {}).img;
       const img = saved || c.img;
@@ -1918,7 +1916,6 @@
           <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}">Game Changers</button>
           <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}">Règles des Brackets</button>
         </span>
-        <span id="gcCount" class="muted"${gcState.tab === 'rules' ? ' hidden' : ''}></span>
       </div>
       <div id="gcCards"${gcState.tab === 'rules' ? ' hidden' : ''}>
         <ul id="gcList" class="gc-list"></ul>
@@ -1944,11 +1941,10 @@
       const b = e.target.closest('[data-gctab]'); if (!b) return;
       gcState.tab = b.dataset.gctab;
       box.querySelectorAll('[data-gctab]').forEach((x) => x.classList.toggle('on', x === b));
-      const c = $('#gcCards'), r = $('#gcRules'), f = box.querySelector('.gc-filters'), cnt = $('#gcCount');
+      const c = $('#gcCards'), r = $('#gcRules'), f = box.querySelector('.gc-filters');
       if (c) c.hidden = gcState.tab !== 'cards';
       if (r) r.hidden = gcState.tab !== 'rules';
       if (f) f.hidden = gcState.tab !== 'cards';
-      if (cnt) cnt.hidden = gcState.tab !== 'cards';
     };
     box.onchange = (e) => {
       const t = e.target;
@@ -1971,10 +1967,18 @@
     const myName = pubN(myRawName);
     try { renderGCBox(); } catch (e) { console.error('gcBox', e); }
     const isMine = (d) => Lib.owns(d, myName);
-    const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(pubN(d.author)), pubN(d.author)])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
-    const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'mine');
-    const opts = '<option value="mine">Mes decks</option><option value="all">Tous les decks</option>' + authors.map((a) => `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`).join('');
-    if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'mine'; }
+    const authorMap = new Map();
+    for (const d of all) if (d.author) authorMap.set(norm(pubN(d.author)), pubN(d.author));
+    if (myName) authorMap.set(norm(myName), myName);
+    const authors = [...authorMap.values()].sort((a, b) => norm(a).localeCompare(norm(b)));
+    const mineLabel = `Decks de ${myName || 'Moi'}`;
+    const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'all');
+    const opts = '<option value="all">Tous les decks</option><option disabled>────────────</option>' + authors.map((a) => {
+      if (myName && norm(a) === norm(myName)) return `<option value="mine">${esc(mineLabel)}</option>`;
+      return `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`;
+    }).join('');
+    if (!myName) opts += `<option value="mine">${esc(mineLabel)}</option>`;
+    if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'all'; }
     const who = selEl.value;
     // Deck pris par un joueur : on retient SON nom et SA couleur (la ligne prend cette couleur,
     // plus de texte « joué par … » dans la bibliothèque)
@@ -1988,17 +1992,23 @@
     const list = scoped.filter((d) => !q || norm(d.name).includes(q) || norm(d.author).includes(q))
       .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
 
-    // 🎲 Deck au hasard parmi ceux du filtre choisi (Mes decks, Tous, Decks de …)
+    // 🎲 Deck au hasard parmi TOUS les decks disponibles (indépendamment du filtre affiché)
     if (!$('#deckRand')) {
       const b = document.createElement('button'); b.id = 'deckRand'; b.className = 'small ghost'; b.type = 'button';
-      b.textContent = '🎲'; b.title = 'Deck au hasard parmi ceux de la liste';
+      b.textContent = '🎲'; b.title = 'Deck au hasard parmi tous les decks disponibles';
       selEl.insertAdjacentElement('afterend', b);
       b.onclick = async () => {
-        const ids = [...document.querySelectorAll('#deckList li[data-deck]')].map((li) => li.dataset.deck).filter((id) => { const x = MT.Lib.get(id); return x && (x.count || 0) > 0; });
-        if (!ids.length) { toast('Aucun deck dans cette liste.'); return; }
+        const ids = (MT.Lib.all() || []).filter((x) => x && (x.count || 0) > 0).map((x) => x.id);
+        if (!ids.length) { toast('Aucun deck disponible.'); return; }
         const cur = me() && me().deck && me().deck.id; const pool = ids.length > 1 ? ids.filter((id) => id !== cur) : ids;
         const d = await fullDeck(MT.Lib.get(pool[Math.floor(Math.random() * pool.length)]));
-        if (d) { pickDeck(d); renderDeckList(); } // la ligne passe en surbrillance : pas de pop-up
+        if (!d) return;
+        pickDeck(d);
+        // Si le deck tiré n'est pas visible avec le filtre courant, revenir sur « Tous les decks » pour le voir sélectionné
+        const w = $('#deckWho').value;
+        const visible = w === 'all' || (w === 'mine' ? Lib.owns(d, myName) : norm(pubN(d.author)) === w.slice(2));
+        if (!visible) { $('#deckWho').value = 'all'; LS.set('mt.deckWho', 'all'); }
+        renderDeckList(); // la ligne passe en surbrillance : pas de pop-up
       };
     }
     $('#deckList').innerHTML = list.length ? list.map((d) => {
