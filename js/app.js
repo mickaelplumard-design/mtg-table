@@ -1895,8 +1895,8 @@
       const saved = (artCloud(c.key) || LS.get('mt.arts', {})[c.key] || {}).img;
       const img = saved || c.img;
       const meta = c.fast ? `<span class="gc-meta"><span class="gc-tag">⚡ Fast mana</span></span>` : '';
-      return `<li class="gc-r" data-zimg="${esc(img)}"${c.imgBack ? ` data-back="${esc(c.imgBack)}"` : ''} data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="${esc(c.n)}">
-        <span class="gc-art"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>
+      return `<li class="gc-r">
+        <span class="gc-art" data-zimg="${esc(img)}"${c.imgBack ? ` data-back="${esc(c.imgBack)}"` : ''} data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>
         <span class="gc-info"><b class="gc-name">${esc(c.nf || c.n)}</b>${meta}</span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte ne correspond.</li>';
   }
@@ -5640,8 +5640,8 @@
       const bEl = zoomEl.querySelector('img.zback'); if (bEl && bImg) bEl.src = bImg; else if (bEl) bEl.remove();
     }
     if (zoomFor.dataset.img != null && p.img) zoomFor.dataset.img = p.img;
-    if (zoomFor.classList && zoomFor.classList.contains('gc-r') && p.img) {
-      const th = zoomFor.querySelector('.gc-art img'); if (th) th.src = p.img;
+    if (zoomFor.classList && zoomFor.classList.contains('gc-art') && p.img) {
+      const th = zoomFor.querySelector('img'); if (th) th.src = p.img;
     }
     if (zoomFor.classList && zoomFor.classList.contains('dv-th-item') && p.img) {
       const th = zoomFor.querySelector('.dv-th img'); if (th) th.src = p.img;
