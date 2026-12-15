@@ -5475,7 +5475,7 @@
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: [],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
-    PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
+    PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
     Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
@@ -8235,6 +8235,15 @@
           if (srcPick(s, ctrl, me, ids, { op: 'fgSrc', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null })) return; break; }
         case 'ControlPlayer': for (const q of players('Targeted')) mindAdd(s, ctrl, q, p.Combat === 'True' ? 'combat' : 'turn', me.key); break;
         case 'AddTurn': for (const q of (p.Defined ? players(p.Defined) : players('You'))) { const n = p.NumTurns ? amt('NumTurns') : 1; for (let j = 0; j < n; j++) s.extraTurns = (s.extraTurns || []).concat(q); L(s, q, `${pn(s, q)} jouera ${n} tour(s) supplémentaire(s) après celui-ci (§0).`, [me.key]); } break;
+        case 'EndTurn': { // Sundial of the Infinite : fin du tour immédiate (701.?? / 513.1) — exil de la pile, défausse jusqu'au maximum, nettoyage
+          if (p.PlayerTurn === 'True' && s.turn && s.turn.pid !== ctrl) break;
+          const stk = (s.stack || []).slice();
+          for (const x of stk) { const c0 = x.cardId && s.cards[x.cardId]; if (c0) St().placeCard(s, x.cardId, c0.owner, 'exile'); }
+          s.stack = [];
+          L(s, ctrl, `⏹ Le tour se termine immédiatement (effet de §0)${stk.length ? ` : ${stk.length} élément(s) de la pile exilé(s)` : ''}.`, [me.key]);
+          enter(s, 'cleanup');
+          break;
+        }
         case 'FlipCoin': {
           // « flip a coin until you lose a flip » (Mirror March, Okaun, Zndrsplt) : on relance tant que la pièce
           // est gagnante ; le nombre de gains part dans l'SVar « Wins » (Forge), lu par « NumCopies$ Wins ».

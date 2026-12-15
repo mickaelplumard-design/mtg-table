@@ -17884,5 +17884,34 @@ t('Preston, the Vanisher : jeton copie 0/1 blanc Illusion pour une créature non
   return bfCardsOf(s2, 'A').filter((c) => c.token).length === 0 ? true : 'jeton créé alors que la créature a été lancée';
 });
 
+// 909. Sundial of the Infinite : « {1}, {T} : End the turn » — exil de la pile, défausse au maximum, blessures effacées, tour suivant
+t('Sundial of the Infinite : fin du tour immédiate (pile exilée, défausse, blessures effacées)', () => {
+  const s = H.game(db);
+  const sund = H.add(s, 'A', k('Sundial of the Infinite'), 'battlefield');
+  const swamp = H.add(s, 'A', k('Swamp'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[bear].damage = 2;
+  for (let i = 0; i < 4; i++) H.add(s, 'B', k('Grizzly Bears'), 'library');
+  for (let i = 0; i < 9; i++) H.add(s, 'A', k('Swamp'), 'hand');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bolt, free: true, targets: [{ id: giant }] });
+  if (!s.stack.length) return 'Lightning Bolt n’est pas sur la pile';
+  H.act(s, 'A', { type: 'tapMana', id: swamp });
+  const idx = MT.Rules.info(db, s.cards[sund]).acts.findIndex((a) => /end the turn/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité « End the turn » introuvable';
+  const t0 = s.turn.pid; s.turn.pid = 'B'; const ref = MT.Rules.activateCheck(s, 'A', sund, idx, {}); s.turn.pid = t0;
+  if (ref.ok) return 'activation acceptée pendant le tour adverse';
+  H.act(s, 'A', { type: 'activate', id: sund, idx });
+  if (!s.stack.length) return 'la capacité n’est pas allée sur la pile';
+  H.resolve(s);
+  if (s.turn.pid !== 'B' || s.turn.n !== 4) return `tour = ${s.turn.pid} ${s.turn.n} (B 4 attendu)`;
+  if (H.zone(s, bolt) !== 'exile') return 'Lightning Bolt pas exilé : ' + H.zone(s, bolt);
+  if (s.stack.length) return 'la pile n’est pas vide';
+  if (s.cards[bear].damage !== 0) return 'blessures non effacées : ' + s.cards[bear].damage;
+  if (s.players.A.zones.hand.length !== 7) return 'main de A = ' + s.players.A.zones.hand.length + ' (7 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
