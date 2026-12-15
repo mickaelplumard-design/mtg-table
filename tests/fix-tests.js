@@ -21176,5 +21176,51 @@ t('Primeval Spawn : exile dix cartes et autorise des sorts gratuits pour un tota
     ? true : 'les deux sorts choisis pour un total de 10 doivent être lancés gratuitement';
 });
 
+t('Alms Collector : partage une pioche adverse de plusieurs cartes, pas deux pioches séparées', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Alms Collector'), 'battlefield');
+  const a = H.add(s, 'A', k('Plains'), 'library');
+  const b = H.add(s, 'B', k('Island'), 'library');
+  const extra = H.add(s, 'B', k('Swamp'), 'library');
+  s.players.A.zones.library = [a]; s.players.B.zones.library = [b, extra];
+  const draw = MT.State._.draw;
+  if (draw(s, 'B', 2) !== 1 || H.zone(s, a) !== 'hand' || H.zone(s, b) !== 'hand' || H.zone(s, extra) !== 'library') return 'une carte chacun, la deuxième carte adverse reste en bibliothèque';
+  const more = H.add(s, 'B', k('Mountain'), 'library');
+  const own = H.add(s, 'A', k('Plains'), 'library');
+  draw(s, 'B', 1); draw(s, 'B', 1);
+  if (H.zone(s, more) !== 'hand' || H.zone(s, extra) !== 'hand' || H.zone(s, own) !== 'library') return 'deux instructions distinctes ne sont pas remplacées';
+  const own2 = H.add(s, 'A', k('Plains'), 'library');
+  return draw(s, 'A', 2) === 2 && H.zone(s, own2) === 'hand' ? true : 'la pioche du contrôleur ne doit pas être remplacée';
+});
+
+t('Alms Collector : la pioche du contrôleur a lieu même si Narset interdit celle de l’adversaire', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Alms Collector'), 'battlefield');
+  H.add(s, 'A', k('Narset, Parter of Veils'), 'battlefield');
+  const a = H.add(s, 'A', k('Plains'), 'library');
+  const first = H.add(s, 'B', k('Island'), 'library');
+  const next = H.add(s, 'B', k('Swamp'), 'library');
+  s.players.A.zones.library = [a]; s.players.B.zones.library = [first, next];
+  const draw = MT.State._.draw;
+  if (draw(s, 'B', 1) !== 1 || H.zone(s, first) !== 'hand') return 'Narset doit laisser passer la première carte';
+  return draw(s, 'B', 2) === 0 && H.zone(s, a) === 'hand' && H.zone(s, next) === 'library' ? true : 'le partage précède les restrictions sur les pioches individuelles';
+});
+
+t('Alms Collector : le joueur qui allait piocher choisit entre deux contrôleurs adverses', () => {
+  const s = H.game3(db);
+  const key = k('Alms Collector');
+  H.add(s, 'A', key, 'battlefield');
+  const chosen = H.add(s, 'B', key, 'battlefield');
+  const tops = Object.fromEntries(['A', 'B', 'C'].map((q) => [q, H.add(s, q, k('Plains'), 'library')]));
+  const extra = H.add(s, 'C', k('Swamp'), 'library');
+  for (const q of ['A', 'B', 'C']) s.players[q].zones.library = q === 'C' ? [tops.C, extra] : [tops[q]];
+  MT.State._.draw(s, 'C', 2);
+  const ch = (s.choices || []).find((x) => x.pid === 'C');
+  if (!ch || ch.options.length !== 2 || Object.values(tops).some((id) => H.zone(s, id) !== 'library')) return 'C doit choisir avant que quiconque pioche';
+  H.act(s, 'C', { type: 'choose', cid: ch.cid, value: chosen });
+  return !s.choices.length && H.zone(s, tops.A) === 'library' && H.zone(s, tops.B) === 'hand' && H.zone(s, tops.C) === 'hand' && H.zone(s, extra) === 'library'
+    ? true : 'seuls C et le contrôleur choisi doivent piocher';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

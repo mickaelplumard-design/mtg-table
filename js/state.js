@@ -81,6 +81,11 @@
   }
 
   function draw(s, pid, n, noRep) { // noRep : pioche issue d'un remplacement (614.11 : il ne se remplace pas lui-même)
+    // 121.2a : un remplacement portant sur la quantité précède les pioches une par une.
+    if (n >= 2 && s.phase === 'game' && MT.Rules && MT.Rules.drawBatchRep) {
+      const done = MT.Rules.drawBatchRep(s, pid, n);
+      if (done !== null) return done;
+    }
     const p = s.players[pid]; let k = 0, done = 0; // done : pioches réellement effectuées (une pioche remplacée n'en est pas une)
     let stop = false;
     let free = 0; // pioches de remplacement (Alhammarret's Archive) : pas remplacées à nouveau

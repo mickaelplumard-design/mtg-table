@@ -901,6 +901,9 @@
     // « This spell can't be countered » / « Creature spells you control can't be countered » (Layer CantHappen)
     if (p.Event === 'Counter' && p.Layer === 'CantHappen' && !p.ReplaceWith && only(['ValidCard', 'ValidSA', 'Layer']) && (p.ValidCard == null || p.ValidCard === 'Card.Self')
       && String(p.ValidSA || 'Spell').split(',').every((x) => /^(Spell|Activated|Triggered)$/.test(x.trim()) || (/^Spell\./.test(x.trim()) && fgKnown(fgSaSpec(x))))) return { k: 'nocounter' };
+    // « Deux cartes ou plus → une pour chaque joueur » porte sur l'instruction, pas sur chaque carte.
+    if (p.Event === 'DrawCards' && only(['ValidPlayer', 'Number']) && p.ValidPlayer === 'Player.Opponent' && p.Number === 'GE2'
+      && body && body.DB === 'Draw' && body.Defined === 'You & ReplacedPlayer' && Object.keys(body).every((k) => ['DB', 'Defined'].includes(k))) return { k: 'drawShare' };
     // « If a player would draw a card, … instead » (Uba Mask, Asmodeus, Underrealm Lich, Eruth) : la chaîne Forge est exécutée à la place de la pioche
     if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep', 'Optional']) && /^(You|Player|Opponent)$/.test(p.ValidPlayer || '') && body && !body.ValidTgts && body.DB !== 'Draw' && fgChainOk(sc, p.ReplaceWith)) return Object.assign({ k: 'drawRep', ref: p.ReplaceWith, first: p.NotFirstCardInDrawStep === 'True' }, p.Optional === 'True' ? { opt: true } : {});
     // « If an opponent would draw …, instead that player skips that draw and you draw a card » (Notion Thief) :
@@ -15675,6 +15678,13 @@
       if (!paid) { const sub = o.sub || {}; applyEffects(s, sub, o.els || '', sub.srcId ? s.cards[sub.srcId] : null); }
       return true;
     }
+    if (o.op === 'drawShare') {
+      if (!(ch.options || []).includes(value)) return false;
+      const src = s.cards[value];
+      if (!src) return false;
+      shareDraw(s, ch.pid, o.n, src);
+      return true;
+    }
     if (o.op === 'drawRepOpt') { // remplacement FACULTATIF de pioche (Abundance) : le joueur répond avant de piocher
       const P2 = s.players[ch.pid]; if (P2) { P2.drawRepAsk = false; if (value === 'no') P2.noDrawRepOnce = true; }
       if (value === 'no') { St().draw(s, ch.pid, 1); return true; }
@@ -18996,7 +19006,29 @@
     forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '', repChain: true }, sc, ref, { me: o, lki: [], ti: 0 }); return true;
   }
 
+  function shareDraw(s, pid, n, src) {
+    L(s, pid, `§0 remplace les ${n} cartes à piocher de ${pn(s, pid)} : ${pn(s, src.ctrl)} et ${pn(s, pid)} doivent piocher une carte chacun.`, [src.key]);
+    let done = 0;
+    // 121.2c : le joueur actif pioche le premier. Les remplacements et restrictions individuels restent applicables.
+    for (const q of [pid, src.ctrl].sort((a, b) => apnapIndex(s, a) - apnapIndex(s, b))) {
+      const count = St().draw(s, q, 1);
+      if (q === pid) done = count;
+    }
+    return done;
+  }
+  function drawBatchRep(s, pid, n) {
+    const sources = new Map();
+    for (const [src, p] of fgRepls(s, 'drawShare')) if (fgValid(s, src, p.ValidPlayer, { pid })) sources.set(src.ctrl, src);
+    const list = [...sources.values()];
+    if (!list.length) return null;
+    if (list.length === 1) return shareDraw(s, pid, n, list[0]);
+    addPick(s, pid, 'Quel adversaire pioche une carte avec toi ?', list.map((src) => src.id), { op: 'drawShare', n }, null, 0,
+      list.map((src) => pn(s, src.ctrl)));
+    return 0;
+  }
+
   MT.Rules = {
+    drawBatchRep,
     targetLegal, equipQualOk,
     _forceStep: forceStep, _pt: pt, _kw: kwOf, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands, combatDamage, permColors,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
