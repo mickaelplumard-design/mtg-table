@@ -18,13 +18,23 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 869 cartes automatisées sur 34 482** (86,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 870 cartes automatisées sur 34 482** (86,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 501 cartes automatisées sur 11 368** soit **92,4 %**, et **98,3 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 860 cartes bloquées, 7 sans fiche.
+  **10 502 cartes automatisées sur 11 368** soit **92,4 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 859 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Currency Converter** (4 decks) : « {T} : Put a card exiled with CARDNAME into its owner's graveyard. If it's a
+  land card, create a Treasure token. If it's a nonland card, create a 2/2 black Rogue creature token. » Le nœud
+  Forge `ChangeZone` depuis l'exil filtré `Card.ExiledWithSource` (`Hidden$ True`, `ChangeNum$ 1`, `Imprint$ True`)
+  n'était pas reconnu (`r13`), et la carte exilée par le déclencheur de défausse perdait son lien avec la source
+  quand un choix s'intercalait (`s.resSrc` effacé par `sba`). Le lien `exBy` est désormais posé sur la carte exilée
+  (y compris par le motif texte « exile that card from your graveyard »), la sélection parmi les cartes exilées au
+  nom de la source est proposée, la carte choisie est empreinte puis envoyée au cimetière, et les sous-nœuds
+  conditionnels (`ConditionDefined$ Imprinted` + `Land`/`Card.nonLand`) créent le bon jeton. Testé : terrain exilé →
+  cimetière + Trésor, créature exilée → cimetière + Rogue, et le lien `exBy` après le déclencheur.
+  1 carte de plus aux decks (4 emplacements, pondéré 98,3 → 98,4 %), 1 au corpus, 0 perte.
 - **Chandra, Awakened Inferno** (4 decks) et **Mawloc** (2 decks), **The War Doctor** (1 deck), **Spikefield Hazard** et
   **Combustion Technique** (corpus) : le paramètre Forge `ReplaceDyingDefined$ Remembered`/`Targeted` d'un nœud
   `DealDamage` (et `Fight`) est désormais lu et posé sur chaque permanent blessé : s'il devrait mourir ce tour, il est
