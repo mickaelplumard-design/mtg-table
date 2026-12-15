@@ -18,13 +18,25 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 044 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 045 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 577 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 784 cartes bloquées, 7 sans fiche.
+  **10 578 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 783 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Filigree Vector** (4 decks) : « When this creature enters, put a +1/+1 counter on each of any number of
+  target creatures and a charge counter on each of any number of target artifacts. » Ses deux `TargetOnly
+  | TargetMin$ 0 | TargetMax$ X/Y` ne fixent pas le nombre de cibles (X/Y = `Count$Valid Creature/Artifact`,
+  `RememberTargets`, `ImprintCards$ ThisTargetedCard`) : faute de pouvoir le faire dans la fenêtre de ciblage
+  à compte fixe, `fire` pose un drapeau `fgDeferTgt` sur le déclencheur (nT = 0) et le `TargetOnly` de
+  `forgeRun` ouvre à la résolution une liste à cocher (`addMulti`, 0 à N) pour chaque lot, écrit `me.fgMem`
+  (RememberTargets) / `me.fgImp` (ImprintCards) puis enchaîne la suite (`fgWait`/`fgDone`). `PutCounterAll`
+  accepte `ValidCards2$` (`CounterType2$` s'applique au second lot seul) et le parseur de paramètres connaît
+  `ValidCards2`. Testé : les créatures choisies (+ Ornithopter, créature ET artefact) reçoivent +1/+1, les
+  artefacts choisies le marqueur charge, la liste des créatures exclut les artefacts non-créatures et
+  inversement. Mesure : decks **10 577 → 10 578 / 11 368**, corpus **30 044 → 30 045 / 34 482**, bloquées
+  **784 → 783**, pondéré **98,6 %** ; gain 1 carte, 0 perte.
 - **Faramir, Prince of Ithilien** (4 decks) : « At the beginning of your end step, choose an opponent. At the
   beginning of that player's next end step, you draw a card if they didn't attack you that turn. Otherwise,
   create three 1/1 white Human Soldier creature tokens. » La quantité Forge
