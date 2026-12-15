@@ -19926,5 +19926,36 @@ t("Rabble Rousing : deux attaquantes créent deux jetons Citoyen ; à dix créat
   return true;
 });
 
+// 480. Clown Car : roll X six-sided dice — OddResults jetons Clown Robot 1/1, EvenResults marqueurs +1/+1
+t("Clown Car : X dés → jetons pour les impairs, marqueurs +1/+1 pour les pairs", () => {
+  const key = k('Clown Car');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 40, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const cc = H.add(s, 'A', key, 'hand');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  for (let i = 0; i < 2; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  H.act(s, 'A', { type: 'cast', id: cc, free: true, x: 4 });
+  H.resolve(s);
+  if (H.zone(s, cc) !== 'battlefield') return 'la carte n’est pas arrivée sur le champ de bataille (' + H.zone(s, cc) + ')';
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token);
+  const ctr = (s.cards[cc].counters || {})['+1/+1'] || 0;
+  if (toks.length + ctr !== 4) return 'jetons ' + toks.length + ' + marqueurs ' + ctr + ' ≠ 4 dés';
+  for (const tk of toks) {
+    const td = s.db[tk.key] || {};
+    if (!/Clown Robot/.test(td.type || '')) return 'jeton inattendu : ' + td.name + ' / ' + td.type;
+    if (String(td.power) !== '1' || String(td.toughness) !== '1') return 'P/E du jeton : ' + td.power + '/' + td.toughness;
+  }
+  // un seul chemin : X = 0 → aucun dé, aucun jeton, aucun marqueur
+  const s0 = H.game(db); s0.phase = 'game'; s0.turn = { pid: 'A', n: 41, step: 'main1' }; s0.prio = { pid: 'A', passed: [] };
+  const cc0 = H.add(s0, 'A', key, 'hand');
+  H.act(s0, 'A', { type: 'cast', id: cc0, free: true, x: 0 });
+  H.resolve(s0);
+  if (bfCardsOf(s0, 'A').filter((c) => c.token).length !== 0) return 'X=0 : des jetons ont été créés';
+  if (((s0.cards[cc0].counters || {})['+1/+1'] || 0) !== 0) return 'X=0 : des marqueurs ont été posés';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -5721,7 +5721,7 @@
     CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
-    RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer'],
+    RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
@@ -5934,6 +5934,7 @@
     if (/^\d+$/.test(m[2])) return true;
     if (m[2] === 'VoteNum') return true; // nombre de voix (Vote StoreVoteNum)
     if (m[2] === 'Wins') return true; // gains d'une série « flip a coin until you lose » (FlipCoin), lu par NumCopies$ Wins
+    if (m[2] === 'OddResults' || m[2] === 'EvenResults') return true; // dés impairs / pairs du dernier RollDice (Clown Car)
     if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) return true; // X payé (Memory Deluge) — sauf si un SVar X décrit la valeur
     const e = sc.svar[m[2]]; if (e == null) return false;
     const [base, ...ops] = String(e).split('/');
@@ -5977,6 +5978,8 @@
     const sign = m[1] === '-' ? -1 : 1;
     if (/^\d+$/.test(m[2])) return sign * +m[2];
     if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) { const xx = it ? (it.x != null ? it.x : it.xPaid) : 0; return sign * (xx || 0); }
+    if (m[2] === 'OddResults') return sign * (it.lastOdd || 0);
+    if (m[2] === 'EvenResults') return sign * (it.lastEven || 0);
     if (m[2] === 'CastTotalManaSpent') { const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); return sign * ((cc && cc.castSpent) || 0); }
     { const me0 = ctx && (ctx.me || ctx.src); const c0 = me0 && (s.cards[me0.id] || me0); if (c0 && c0.fgSv && c0.fgSv[m[2]] != null) return sign * c0.fgSv[m[2]]; } // StoreSVar
     const [base, ...ops] = String(sc.svar[m[2]]).split('/'); let n = 0;
@@ -6599,7 +6602,7 @@
       if (api === 'RollDice') {
         if (p.Defined && !/^(You|Player|EachPlayer|All)$/.test(p.Defined)) return 'dé ' + p.Defined;
         if (p.RememberHighestPlayer && p.RememberHighestPlayer !== 'True') return 'dé RememberHighestPlayer';
-        if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount))) return 'dé';
+        if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount) && !fgAmountOk(sc, p.Amount))) return 'dé';
         for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const m = e.match(/^(?:\d+(?:-\d+)?|Else):(\w+)$/); if (!m) return 'dé résultat'; const w = fgWhy(sc, m[1]); if (w) return 'dé: ' + w; }
       }
       if (api === 'ChooseType' && (!/^(Creature|Card)$/.test(p.Type) || (p.Defined && p.Defined !== 'You'))) return 'type ' + p.Type;
@@ -8402,7 +8405,7 @@
             it.lastRoll = mine ? mine.r : (res[0] ? res[0].r : 0);
             break;
           }
-          const sides = +(p.Sides || 6), k = +(p.Amount || 1); const rolls = []; for (let j = 0; j < k; j++) rolls.push(1 + Math.floor(Math.random() * sides));
+          const sides = +(p.Sides || 6), k = p.Amount ? Math.max(0, amt('Amount')) : 1; const rolls = []; for (let j = 0; j < k; j++) rolls.push(1 + Math.floor(Math.random() * sides));
           const exD = fgRepls(s, 'roll').filter(([o]) => o.ctrl === ctrl).length; // dé(s) en plus, on ignore le(s) plus faible(s)
           if (exD) { for (let j = 0; j < exD; j++) rolls.push(1 + Math.floor(Math.random() * sides)); rolls.sort((a, b) => b - a); const ig = rolls.splice(k); L(s, ctrl, `🎲 Dé(s) en plus : ${ig.join(', ')} ignoré(s) (le plus faible).`, []); }
           const md = p.Modifier ? amt('Modifier') : 0;
@@ -16079,7 +16082,8 @@
   // Ascend : 10 permanents ou plus → bénédiction de la cité (pour toute la partie).
   // « After you roll a die, you may pay 1 life. If you do, increase or decrease the result by 1. Do this only once each turn. »
   function rollFinFg(s, it, sc, p, ctrl, rolls, md, me, ctx, resume) { const k = rolls.length, sides = +(p.Sides || 6);
-    const r = rolls.reduce((a, b) => a + b, 0) + md; it.lastRoll = r; for (const x of rolls) fire(s, 'F:RolledDie', { pid: ctrl, dmg: x + md }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r });
+    const r = rolls.reduce((a, b) => a + b, 0) + md; it.lastRoll = r; it.lastOdd = rolls.filter((x) => x % 2 === 1).length; it.lastEven = rolls.length - it.lastOdd;
+    for (const x of rolls) fire(s, 'F:RolledDie', { pid: ctrl, dmg: x + md }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r });
     L(s, ctrl, `🎲 ${pn(s, ctrl)} lance ${k > 1 ? k + ' ' : 'un '}d${sides} : ${rolls.join(' + ')}${md ? ' ' + (md > 0 ? '+ ' : '− ') + Math.abs(md) : ''}${k > 1 || md ? ' = ' + r : ''} (§0).`, [me.key], 'roll');
     let hit = null, els = null;
     for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const [rg, ref] = e.split(':'); if (rg === 'Else') { els = ref; continue; } const [a, b] = rg.split('-').map(Number); if (r >= a && r <= (b == null || isNaN(b) ? a : b)) hit = ref; }
