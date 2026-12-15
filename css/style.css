@@ -2452,19 +2452,19 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 #gcBox .gc-filters select { height: 30px; min-height: 30px; padding: 0 8px; font-size: 11.5px; line-height: 30px;
   border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; max-width: 100%; }
 #gcCount { margin-left: auto; font-size: 11.5px; white-space: nowrap; }
-.gc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.gc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px; align-content: start; overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 1 1 auto;
   overscroll-behavior: contain; scrollbar-gutter: stable; }
-.gc-r { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid #3a434f;
+.gc-r { display: flex; align-items: center; gap: 5px; min-width: 0; height: 44px; min-height: 44px; max-height: 44px;
+  box-sizing: border-box; overflow: hidden; padding: 5px 6px; border: 1px solid #3a434f;
   border-radius: 6px; background: rgba(255, 255, 255, 0.025); cursor: zoom-in; }
-.gc-art { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: #0007;
+.gc-art { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; background: #0007;
   display: grid; place-items: center; }
 .gc-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
-.gc-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.2; }
-.gc-name { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gc-meta { display: flex; align-items: center; gap: 6px; min-height: 14px; font-size: 11px; color: var(--muted); }
-.gc-tag { color: var(--accent); font-weight: 600; font-size: 10.5px; white-space: nowrap; }
-.gc-type { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.2; overflow: hidden; }
+.gc-name { display: block; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-meta { display: flex; align-items: center; gap: 4px; min-height: 14px; font-size: 10.5px; color: var(--muted); overflow: hidden; }
+.gc-tag { color: var(--accent); font-weight: 600; font-size: 9.5px; white-space: nowrap; }
 .gc-empty { grid-column: 1 / -1; padding: 8px; }
 #gcRules { overflow-y: auto; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; padding-right: 2px; }
 .gc-rule { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; border-bottom: 1px solid #ffffff10; }
@@ -2487,14 +2487,16 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
   #room .room-col:first-child > .panel:first-child { grid-column: 1; grid-row: 1; min-width: 0; }
   #room #roomsBox { grid-column: 2; grid-row: 1; min-width: 0; }
   #room #statsBox { grid-column: 1 / -1; grid-row: 2; }
+  #room #statsList { height: 194px; min-height: 194px; max-height: 194px; flex: 0 0 auto; }
   #room #gcBox { grid-column: 1 / -1; grid-row: 3; min-height: 150px; overflow: hidden; }
 }
 /* Écrans intermédiaires (801–1099 px) : pas de côte à côte, mais le nouveau bloc reste sous les statistiques. */
 @media (min-width: 801px) and (max-width: 1099px) {
   #room .room-col:first-child { display: flex; flex-direction: column; overflow-y: auto; }
   #room .room-col:first-child > .panel { flex: 0 0 auto; }
+  #room #statsList { height: 194px; min-height: 194px; max-height: 194px; flex: 0 0 auto; }
   #gcBox #gcCards, #gcBox #gcRules { flex: 0 0 auto; }
-  #gcBox .gc-list { grid-template-columns: minmax(0, 1fr); max-height: 300px; flex: 0 0 auto; }
+  #gcBox .gc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 300px; flex: 0 0 auto; }
   #gcRules { max-height: 300px; overflow-y: auto; }
 }
 
