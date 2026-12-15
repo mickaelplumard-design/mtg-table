@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 947 cartes automatisées sur 34 482** (86,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 949 cartes automatisées sur 34 482** (86,9 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 546 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 815 cartes bloquées, 7 sans fiche.
+  **10 547 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 814 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Hibernation Sliver** (4 decks) : « All Slivers have "Pay 2 life: Return CARDNAME to its owner's hand." » —
+  la statique Forge `AddAbility` portait un coût `PayLife<2>` que `abCost` refusait, donc la capacité n'était
+  jamais accordée. `PayLife<N>` devient « Pay N life » (lu par `parseActs` : coût en PV réellement payé par
+  l'activation, avec contrôle des PV dans `activateCheck` et refus si `CantPayLife`), et « Return this permanent
+  to its owner's hand » est reconnu comme « Return CARDNAME … » dans le texte accordé. Testé : le slivoïde
+  reçoit la capacité, paie 2 PV et revient en main ; un gobelin ne la reçoit pas ; 1 PV ne suffit pas. Débloque
+  aussi Underworld Connections dans le corpus. Mesure : decks **10 546 → 10 547 / 11 368**, bloquées
+  **815 → 814**, pondéré **98,5 %**, gain 1 carte / 0 perte.
 - **Solemn Doomguide** (4 decks) : « Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or
   Wizard has unearth {1}{B}. » `zkwTxt` apprend `Unearth` (statique Forge `AffectedZone$ Graveyard`,
   `AddKeyword$ Unearth:1 B`) : le mot-clé accordé arrive dans `c.zKw` et `parseRuleMods` en fait une voie
