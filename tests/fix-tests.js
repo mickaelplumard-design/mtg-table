@@ -19412,5 +19412,29 @@ t('Skullwinder : renvoie sa carte ciblée, puis l’adversaire choisi renvoie un
   return true;
 });
 
+// 469. Sanctum Lurker : les planeswalkers du contrôleur ne vont pas au cimetière à 0 de loyauté
+t('Sanctum Lurker : un planeswalker contrôlé à 0 de loyauté reste en jeu (et y va sans le Lurker)', () => {
+  const cov = MT.Rules.coverage(db, k('Sanctum Lurker'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game';
+  const pw0 = H.add(s, 'A', k('Garruk, Primal Hunter'), 'battlefield');
+  s.cards[pw0].counters['loyauté'] = 0; s.cards[pw0].pw = true; // H.add ne passe pas par onEnter
+  MT.Rules.sba(s);
+  if (H.zone(s, pw0) !== 'graveyard') return 'sans le Lurker, le planeswalker à 0 devrait mourir (zone ' + H.zone(s, pw0) + ')';
+  // avec Sanctum Lurker : le planeswalker reste
+  const pw1 = H.add(s, 'A', k('Garruk, Primal Hunter'), 'battlefield');
+  H.add(s, 'A', k('Sanctum Lurker'), 'battlefield');
+  s.cards[pw1].counters['loyauté'] = 0; s.cards[pw1].pw = true;
+  MT.Rules.sba(s);
+  if (H.zone(s, pw1) !== 'battlefield') return 'avec Sanctum Lurker, le planeswalker à 0 devrait rester (zone ' + H.zone(s, pw1) + ')';
+  // le Lurker d'un autre joueur ne protège pas
+  const pw2 = H.add(s, 'B', k('Garruk, Primal Hunter'), 'battlefield');
+  s.cards[pw2].counters['loyauté'] = 0; s.cards[pw2].pw = true;
+  MT.Rules.sba(s);
+  if (H.zone(s, pw2) !== 'graveyard') return 'le Lurker de A ne doit pas protéger le planeswalker de B (zone ' + H.zone(s, pw2) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

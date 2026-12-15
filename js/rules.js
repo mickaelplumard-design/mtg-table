@@ -2158,6 +2158,7 @@
       }
       if ((m = l.match(/you may play cards you don't own with (\w+) counters on them from exile/i))) out.push({ k: 'stash', counter: m[1].toLowerCase() });
       if (/^The ["“]legend rule["”] doesn['’]?t apply to permanents you control/i.test(l)) out.push({ k: 'noLegend' });
+      if (/^Planeswalkers you control aren['’]t put into their owners['’] graveyards for having 0 loyalty/i.test(l)) out.push({ k: 'loyKeep' }); // Sanctum Lurker
       // « This spell costs {1} less to cast for each creature card in your graveyard » (Karador, Ghalta, Scion de Draco…)
       if ((m = l.match(/^(?:[A-Z][a-z]+ — )?CARDNAME costs \{(\d+)\} less to cast for each (.+)$/i))) out.push({ k: 'selfReduce', n: +m[1], what: m[2] });
     }
@@ -16214,6 +16215,8 @@
           }
         }
         if (c.pw && isType(s.db, c, 'Planeswalker') && !(c.counters['loyauté'] > 0)) {
+          // Sanctum Lurker : « Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty. »
+          if (bfCards(s).some((o) => o.ctrl === c.ctrl && !o.faceDown && info(s.db, o).rmods.some((m) => m.k === 'loyKeep'))) continue;
           St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `§0 n'a plus de loyauté et va au cimetière.`, [c.key]); changed = true; continue;
         }
         if (c.attachedTo) {
