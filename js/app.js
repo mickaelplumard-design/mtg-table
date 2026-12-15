@@ -1554,7 +1554,7 @@
     for (const q of ((V && V.order) || [])) { const p = V.players[q]; if (p && p.color) used.add(String(p.color).toLowerCase()); }
     const mine = colorMemo(LS.get('mt.name', '') || '') || LS.get('mt.accent', '') || '';
     if (mine) used.add(String(mine).toLowerCase());
-    return HOME_COLORS.filter((c) => !used.has(c.toLowerCase()));
+    return HOME_ROW.filter((c) => !used.has(c.toLowerCase()));
   }
   function openSeatPick(btn) {
     if (!btn || !net) return;
@@ -1908,19 +1908,19 @@
     if (box.dataset.built) return;
     const opt = (a) => a.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
     box.innerHTML = `<div class="panel-head gc-head">
-        <h3><span class="blk-title">🃏 Game Changers &amp; brackets</span></h3>
-        <span class="gc-tabs" role="tablist">
-          <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}">Game Changers</button>
-          <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}">Règles des brackets</button>
-        </span>
-      </div>
-      <div id="gcCards"${gcState.tab === 'rules' ? ' hidden' : ''}>
-        <div class="gc-filters">
+        <h3><span class="blk-title">🃏 Game Changers &amp; Brackets</span></h3>
+        <div class="gc-filters"${gcState.tab === 'rules' ? ' hidden' : ''}>
           <select id="gcMana" aria-label="Filtrer par coût en mana">${opt(GC_MANA_OPTS)}</select>
           <select id="gcType" aria-label="Filtrer par type">${opt(GC_TYPE_OPTS)}</select>
           <button type="button" id="gcColorBtn" class="gc-dd-btn" aria-haspopup="listbox" aria-label="Filtrer par couleur">${gcColorHTML(gcState.color)}</button>
-          <span id="gcCount" class="muted"></span>
         </div>
+        <span class="gc-tabs" role="tablist">
+          <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}">Game Changers</button>
+          <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}">Règles des Brackets</button>
+        </span>
+        <span id="gcCount" class="muted"${gcState.tab === 'rules' ? ' hidden' : ''}></span>
+      </div>
+      <div id="gcCards"${gcState.tab === 'rules' ? ' hidden' : ''}>
         <ul id="gcList" class="gc-list"></ul>
       </div>
       <div id="gcRules"${gcState.tab === 'cards' ? ' hidden' : ''}>
@@ -1944,9 +1944,11 @@
       const b = e.target.closest('[data-gctab]'); if (!b) return;
       gcState.tab = b.dataset.gctab;
       box.querySelectorAll('[data-gctab]').forEach((x) => x.classList.toggle('on', x === b));
-      const c = $('#gcCards'), r = $('#gcRules');
+      const c = $('#gcCards'), r = $('#gcRules'), f = box.querySelector('.gc-filters'), cnt = $('#gcCount');
       if (c) c.hidden = gcState.tab !== 'cards';
       if (r) r.hidden = gcState.tab !== 'rules';
+      if (f) f.hidden = gcState.tab !== 'cards';
+      if (cnt) cnt.hidden = gcState.tab !== 'cards';
     };
     box.onchange = (e) => {
       const t = e.target;

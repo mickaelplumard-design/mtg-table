@@ -731,9 +731,12 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 #modal .tgre { padding: 8px 16px; border-bottom: 1px solid var(--line); background: #ffffff08; font-size: 13px; line-height: 1.35; color: #dfe6ee; }
 .grid { display: flex; flex-wrap: wrap; gap: 10px; --cw: 120px; }
 .grid .card { position: relative; cursor: pointer; }
-.grid .card .costbadge { position: absolute; top: 3px; right: 3px; left: auto; display: flex; gap: 1px; align-items: center;
-  background: rgba(0,0,0,.8); border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 1px 5px;
-  font-size: 11px; line-height: 1.25; z-index: 4; white-space: nowrap; }
+.grid .card .costbadge { position: absolute; top: 3px; right: 3px; left: auto; display: flex; gap: 2px; align-items: center;
+  padding: 0; z-index: 4; white-space: nowrap; }
+/* Les symboles de mana officiels sont des disques opaques : sur les cartes, pas besoin de pastille grise,
+   une ombre portée suffit (plus proche des cartes imprimées). */
+.grid .card .costbadge .pip.sym { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.85)); }
+.grid .card .costbadge .altpv { text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 /* Carte jouable depuis cette zone (exil / cimetière) : liseré vert discret */
 .grid .card.castable { box-shadow: 0 0 0 2px #4ade8099, 0 0 12px #4ade8033; }
 .grid .card .idx { position: absolute; top: -8px; left: -8px; background: var(--accent); color: #000; border-radius: 50%; width: 20px; height: 20px; text-align: center; font-weight: 700; font-size: 12px; z-index: 3; }
@@ -2450,21 +2453,22 @@ html.hatch-none #hud .hudP.act { background-image: none; }
 html.hatch-none .board.active::before, html.hatch-band .board.active::before { content: none; }
 
 /* Bloc de référence Game Changers + règles des brackets (visible par tout le monde) */
-#gcBox[hidden], #gcCards[hidden], #gcRules[hidden] { display: none !important; }
+#gcBox[hidden], #gcCards[hidden], #gcRules[hidden], #gcBox .gc-filters[hidden], #gcCount[hidden] { display: none !important; }
 #gcBox { min-height: 0; }
-#gcBox .gc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
-#gcBox .gc-head h3 { margin: 0; font-size: 15px; min-width: 0; }
+#gcBox .gc-head { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+#gcBox .gc-head h3 { margin: 0; font-size: 15px; min-width: 0; flex: none; }
+#gcBox .gc-head .blk-title { padding: 0 8px; }
 #gcBox .gc-tabs { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
-#gcBox .gc-tabs button { height: 30px; min-height: 30px; padding: 0 9px; font-size: 13px; line-height: 1; border-radius: 6px;
+#gcBox .gc-tabs button { height: 34px; min-height: 34px; padding: 0 7px; font-size: 12px; line-height: 1; border-radius: 6px;
   border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
 #gcBox .gc-tabs button:hover { background: #ffffff14; color: #e8ebef; }
 #gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
 #gcCards { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
-.gc-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
-#gcBox .gc-filters select { height: 30px; min-height: 30px; padding: 0 8px; font-size: 14px; line-height: 30px;
+.gc-filters { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: none; }
+#gcBox .gc-filters select { height: 34px; min-height: 34px; padding: 0 5px; font-size: 13px; line-height: 32px;
   border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; max-width: 100%; }
-#gcBox .gc-dd-btn { height: 30px; min-height: 30px; padding: 0 25px 0 8px; font-size: 14px; line-height: 1;
+#gcBox .gc-dd-btn { height: 34px; min-height: 34px; padding: 0 21px 0 5px; font-size: 13px; line-height: 1;
   border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; justify-content: flex-start; gap: 5px; position: relative; cursor: pointer; }
 #gcBox .gc-dd-btn:hover { background: #1d232b; }
 #gcBox .gc-dd-btn::after { content: ''; position: absolute; right: 9px; top: 50%; width: 6px; height: 6px;
@@ -2474,7 +2478,7 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 .gc-dd-syms.multi { gap: 1px; }
 .gc-dd-syms.multi .pip.sym { width: 15px; height: 15px; min-width: 0; margin-left: 0; }
 .gc-dd-lab { white-space: nowrap; }
-#gcCount { margin-left: auto; font-size: 13px; white-space: nowrap; }
+#gcCount { margin-left: 0; font-size: 12px; white-space: nowrap; }
 .gc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px; align-content: start; overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 1 1 auto;
   overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -2511,15 +2515,15 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
   #room #statsBox { grid-column: 2; grid-row: 1; min-width: 0; }
   #room #statsBox #statsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; flex: 0 0 auto; }
   #room #roomsBox { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
-  #room #roomsBox #roomsList { height: 144px !important; min-height: 144px !important; max-height: 144px !important; }
+  #room #roomsBox #roomsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; }
   #room #gcBox { grid-column: 1 / -1; grid-row: 3; min-height: 150px; overflow: hidden; }
 }
 /* Écrans intermédiaires (801–1099 px) : pas de côte à côte, mais le nouveau bloc reste sous les statistiques. */
 @media (min-width: 801px) and (max-width: 1099px) {
   #room .room-col:first-child { display: flex; flex-direction: column; overflow-y: auto; }
   #room .room-col:first-child > .panel { flex: 0 0 auto; }
-  #room #roomsList { height: 144px; min-height: 144px; max-height: 144px; }
-  #room #statsList { height: 194px; min-height: 194px; max-height: 194px; flex: 0 0 auto; }
+  #room #roomsBox #roomsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; }
+  #room #statsBox #statsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; flex: 0 0 auto; }
   #gcBox #gcCards, #gcBox #gcRules { flex: 0 0 auto; }
   #gcBox .gc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 300px; flex: 0 0 auto; }
   #gcRules { max-height: 300px; overflow-y: auto; }
@@ -2529,7 +2533,7 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   #gcBox { order: 6; width: 100%; }
   /* iPhone : pas de filtres ni de compteur de cartes dans le bloc Game Changers */
-  #gcBox .gc-filters { display: none; }
+  #gcBox .gc-filters, #gcBox #gcCount { display: none; }
   #gcCards, #gcRules { flex: 0 0 auto; }
   #gcBox .gc-list { grid-template-columns: minmax(0, 1fr); max-height: 394px; flex: 0 0 auto; overflow-y: auto; }
   #gcRules { max-height: 394px; overflow-y: auto; }
