@@ -18,13 +18,18 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 904 cartes automatisées sur 34 482** (86,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 905 cartes automatisées sur 34 482** (86,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 524 cartes automatisées sur 11 368** soit **92,6 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 837 cartes bloquées, 7 sans fiche.
+  **10 525 cartes automatisées sur 11 368** soit **92,6 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 836 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Druid of Purification** (4 decks) : « When this creature enters, starting with you, each player may choose an
+  artifact or enchantment you don't control. Destroy each permanent chosen this way. »
+  `ChooseCard` accepte `StartingWith$ You` et `Optional$ True` par joueur (une question chacun, avec « Non »),
+  et retient les cartes choisies avant `Destroy$ ChosenCard`. 1 carte aux decks (4 emplacements, pondéré 98,4 %),
+  1 au corpus, 0 perte.
 - **Green Slime** (4 decks) : « When CARDNAME enters, counter target activated or triggered ability from an
   artifact or enchantment source. If a permanent's ability is countered this way, destroy that permanent. »
   Le `ValidTgts$ Artifact,Enchantment` du script Forge filtre désormais le permanent SOURCE de la capacité
