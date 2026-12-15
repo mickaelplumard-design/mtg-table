@@ -19884,5 +19884,47 @@ t("Elrond, Master of Healing : scry 2 → deux créatures ciblées reçoivent un
   return true;
 });
 
+// 480. Rabble Rousing : TriggerObjectsAttackers$Amount (« create that many 1/1 … Citizen ») puis
+// « if you control ten or more creatures, you may play the exiled card without paying its mana cost ».
+t("Rabble Rousing : deux attaquantes créent deux jetons Citoyen ; à dix créatures la carte exilée se joue gratuitement", () => {
+  const key = k('Rabble Rousing');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) deux attaquantes, quatre créatures au total : deux jetons Citoyen, la carte exilée reste en exil
+  let s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 40, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  let rab = H.add(s, 'A', key, 'battlefield');
+  let a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  let a2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  let ex = H.add(s, 'A', k('Grizzly Bears'), 'exile'); s.cards[ex].exBy = rab;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: a1, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: a2, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  let toks = bfCardsOf(s, 'A').filter((c) => c.token);
+  if (toks.length !== 2) return 'jetons créés : ' + toks.length + ' (2 attendus)';
+  const td = s.db[toks[0].key] || {};
+  if (!/Citizen/.test(td.type || '') || (s.db[toks[0].key] || {}).name !== 'Citizen') return 'jeton inattendu : ' + JSON.stringify([td.name, td.type]);
+  if (String(td.power) !== '1' || String(td.toughness) !== '1') return 'P/E du jeton : ' + td.power + '/' + td.toughness;
+  if (H.zone(s, ex) !== 'exile') return 'la carte exilée est partie sans dix créatures (' + H.zone(s, ex) + ')';
+  // 2) huit créatures avant l'attaque (dont les deux attaquantes) → dix après les jetons : la carte exilée est jouée gratuitement
+  s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  rab = H.add(s, 'A', key, 'battlefield');
+  a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  a2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  ex = H.add(s, 'A', k('Grizzly Bears'), 'exile'); s.cards[ex].exBy = rab;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: a1, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: a2, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  toks = bfCardsOf(s, 'A').filter((c) => c.token);
+  if (toks.length !== 2) return 'jetons (dix créatures) : ' + toks.length + ' (2 attendus)';
+  if (H.zone(s, ex) !== 'battlefield') return 'la carte exilée n’a pas été jouée gratuitement : ' + H.zone(s, ex);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
