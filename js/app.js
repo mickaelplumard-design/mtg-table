@@ -6686,10 +6686,10 @@
           <span class="muted">${an.spellCount} sorts · ${an.landCount} terrains</span>
         </div>
         <div class="dv-curve">
-          <div class="dv-ctabs">${[['spells', 'Tous les sorts'], ['creatures', 'Créatures'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
+          <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['creatures', 'Créatures'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
           <div class="dv-bars">${cdata.map((v, i) => {
-            const h = v ? Math.max(4, Math.round(v / cmax * 46)) : 0;
-            return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || ''}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
+            const h = v ? Math.max(6, Math.round(v / cmax * 90)) : 0;
+            return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
           }).join('')}</div>
           ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b> : ${selCards.length ? selCards.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucune carte'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
         </div>
