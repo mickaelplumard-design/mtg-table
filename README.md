@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 064 cartes automatisées sur 34 482** (87,2 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 069 cartes automatisées sur 34 482** (87,2 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 595 cartes automatisées sur 11 368** soit **93,3 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 766 cartes bloquées, 7 sans fiche.
+  **10 598 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 763 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 506 : **Curious Forager** (2 decks ; débloque aussi Bushy Bodyguard et Corpseberry Cultivator, 1 deck chacun, et au corpus Glacian, Powerstone Engineer et Treetop Sentries) — le mot-clé d'action **Forage** (exiler trois cartes de son cimetière ou sacrifier une Nourriture) : coût Forge `Cost$ Forage` payé à la résolution (question oui/non, choix entre l'exil de trois cartes et le sacrifice d'un Food), événement `F:Forage` pour « Whenever you forage », mode de déclencheur `Forage` et `AB$ Nothing` (payer le coût est tout l'effet).
+  Vérifié : Curious Forager → trois cartes du cimetière exilées puis une carte permanente revient en main ; Bushy Bodyguard refusé → rien, accepté → Food sacrifié et deux marqueurs +1/+1 ; Corpseberry Cultivator au début du combat → marqueur +1/+1 du déclencheur « Whenever you forage » ; les trois cartes comptées automatisées par `coverage`.
+  Mesure : decks **10 595 → 10 598 / 11 368**, corpus **30 064 → 30 069 / 34 482**, bloquées **766 → 763**, gain 3 cartes (4 decks), 0 perte.
 - Lot 505 : **Essence Channeler** (3 decks) — statique conditionnelle « As long as you've lost life this turn, CARDNAME has flying and vigilance » (SVar Forge `PlayerCountPropertyYou$LifeLostThisTurn` lu par `fgAmount`/`fgBaseOk`, condition `CheckSVar` de la statique) ; le gain de vie pose un marqueur +1/+1, et à sa mort ses marqueurs passent sur une créature ciblée que vous contrôlez (`PutCounter | CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy`).
   Vérifié : aucun mot-clé avant la perte de PV, flying et vigilance après 1 blessure (puis retirés au tour suivant) ; deux gains de vie → deux marqueurs, mort → la cible reçoit les deux marqueurs ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 594 → 10 595 / 11 368**, corpus **30 063 → 30 064 / 34 482**, bloquées **767 → 766**, gain 1 carte (3 decks), 0 perte.
