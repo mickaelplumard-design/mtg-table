@@ -2322,8 +2322,8 @@
     document.querySelectorAll('#importPanel .gapbox').forEach((x) => x.remove());
     const box = document.createElement('div');
     box.className = 'gapbox ' + (gaps.length ? 'warn' : 'ok');
-    box.innerHTML = `<b>Automatisation : ${ok}/${total} cartes jouées entièrement.</b>` + (gaps.length
-      ? `<div class="gapnote">${gaps.length} carte${gaps.length > 1 ? 's demanderont' : ' demandera'} ton arbitrage à la main :</div><ul>`
+    box.innerHTML = `<b>Automatisation : ${ok}/${total} cartes jouées entièrement :</b>` + (gaps.length
+      ? '<ul>'
         + gaps.slice(0, 12).map((g) => { const img = g.img || (db[g.k] || {}).img || '';
           return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${g.k ? ` data-key="${esc(g.k)}"` : ''} title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow"><b>${esc(g.n)}</b> — <i>${esc(g.w)}</i></span></li>`; }).join('') + '</ul>'
         + (gaps.length > 12 ? `<div class="gapnote">… et ${gaps.length - 12} autres.</div>` : '')
