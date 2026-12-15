@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 931 cartes automatisées sur 34 482** (86,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 935 cartes automatisées sur 34 482** (86,8 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 534 cartes automatisées sur 11 368** soit **92,7 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 827 cartes bloquées, 7 sans fiche.
+  **10 537 cartes automatisées sur 11 368** soit **92,7 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 824 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Rabble Rousing** (4 decks) : « Whenever you attack with one or more creatures, create that many 1/1 green and
+  white Citizen creature tokens. Then if you control ten or more creatures, you may play the exiled card without
+  paying its mana cost. » Le montant Forge `TriggerObjectsAttackers$Amount` (nombre d'attaquantes du lot de
+  déclenchement, via `it.ctxN`/`ctxIds`) est reconnu par `fgBaseOk` et calculé dans `fgAmount`. Débloque aussi
+  **Struggle for Project Purity** (3 decks) et **Varina, Lich Queen** (1 deck), et au corpus **Case of the Market
+  Melee**. 3 cartes aux decks (8 emplacements, pondéré 98,5 %), 4 au corpus, 0 perte.
 - **Elvish Mariner** (4 decks), **Elrond, Master of Healing** (2) et **Celeborn the Wise** (1) : « Whenever you scry »
   avec `TriggerCount$ScryNum`, le nombre de cartes regardées pendant ce scry. Le montant du scry est transmis à
   l'événement `F:Scry` (`scryN`, longueur réelle des cartes regardées) et lu par `TriggerCount$ScryNum` dans
