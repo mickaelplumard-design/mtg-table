@@ -18,13 +18,17 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 057 cartes automatisées sur 34 482** (87,2 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 058 cartes automatisées sur 34 482** (87,2 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 590 cartes automatisées sur 11 368** soit **93,2 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 771 cartes bloquées, 7 sans fiche.
+  **10 591 cartes automatisées sur 11 368** soit **93,2 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 770 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 503 : **Behemoth of Vault 0** (3 decks) — à sa mort, on peut payer autant d'{E} que la valeur de mana d'un permanent non-terrain ciblé pour le détruire (`ImmediateTrigger` + `UnlessCost PayEnergy<X>` avec `Targeted$CardManaCost`).
+  Le déclencheur réflexif retient sa cible (`fgMemTrig` → `fgMem`, `Defined$ DelayTriggerRememberedLKI`).
+  Vérifié : cible non-terrain seule proposée (terrain exclu), énergie payée et créature détruite ; refus → créature intacte et énergie conservée.
+  Mesure : decks **10 590 → 10 591 / 11 368**, corpus **30 057 → 30 058 / 34 482**, bloquées **771 → 770**, gain 1 carte, 0 perte.
 - Lot 502 : **Aunt May** (3 decks) — 1 PV à chaque autre créature que vous contrôlez qui arrive ; si c'est une araignée, elle reçoit aussi un marqueur +1/+1.
   Le filtre Forge `Defined$ TriggeredCardLKICopy.Spider` est reconnu (carte du déclencheur soumise à `fgValid`) et `PutCounter` résout désormais ce `Defined$` au lieu de retomber sur la source.
   Vérifié : créature ordinaire → 1 PV sans marqueur ; araignée → 1 PV et +1/+1 ; créature adverse → rien.
