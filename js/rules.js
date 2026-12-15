@@ -5469,7 +5469,7 @@
   };
   // <<< ATTRACTIONS-FIN
   const FG_API = {
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -6140,6 +6140,11 @@
       // until your next turn » (Orzhov Advokist) : le joueur concerné est le contrôleur de la carte choisie.
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.RememberedPlayerCtrl' && st.Target && fgKnown(st.Target)
         && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects && FG_EDUR[dur] !== null) out.push({ k: 'noAtk', st });
+      // « Each opponent who does can't attack you or permanents you control during their next turn »
+      // (The Second Doctor) : l'effet appartient à chaque adversaire retenu (EffectOwner$ RememberedOwner.Opponent),
+      // ses créatures ne peuvent plus attaquer le joueur mémorisé (RememberObjects$ You) ni ses permanents.
+      else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.YouCtrl' && /^Player\.IsRemembered,Permanent\.RememberedPlayerCtrl$/.test(String(st.Target || ''))
+        && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects === 'You' && p.EffectOwner === 'RememberedOwner.Opponent' && FG_EDUR[dur] !== null) out.push({ k: 'noAtkDr', st });
       else if (st.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(st.Affected || '') && st.SetMaxHandSize === 'Unlimited' && FG_EDUR[dur] === null && only(st, ['Mode', 'Affected', 'SetMaxHandSize', 'Description'])) out.push({ k: 'nomax', st });
       // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis)
       else if (st.Mode === 'CantGainLife' && /^Player\.IsRemembered$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
@@ -6204,6 +6209,8 @@
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
       const extra = FG_API[api]; if (!extra) return 'api ' + api;
+      // RememberDrawn : seul « True » (retenir les cartes réellement piochées) est exécuté ; « AllReplaced » reste bloqué.
+      if (api === 'Draw' && p.RememberDrawn && p.RememberDrawn !== 'True') return 'param Draw.RememberDrawn';
       // Dig.SkipReorder : n'a de sens que quand le reste part au cimetière ou en exil (pas de réordonnancement
       // possible). Pour une bibliothèque, l'ordre compte : Expressive Iteration garde donc la lecture du texte.
       if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '')) return 'param Dig.SkipReorder';
@@ -6970,11 +6977,17 @@
           if (!who.length && /^Remembered$/.test(String(p.Defined || '')) && (it.fgMemP || []).length) who = [...new Set(it.fgMemP)].filter((q) => q && s.players[q]);
           if (p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') { // « chacun de ses adversaires peut piocher une carte » : chacun répond pour lui-même (Heartwood Storyteller) ; « cible un adversaire qui peut piocher » (Tataru Taru)
             const qs = (who.length ? who : players('You')).filter((q) => s.players[q] && !s.players[q].lost);
-            it.fgODr = { qs, i: 0, srcId: me.id, sc, sub: p.SubAbility || null, num: amt('NumCards'), lki: ctx.lki, ti: ctx.ti, last: ctx.last };
+            it.fgODr = { qs, i: 0, srcId: me.id, sc, sub: p.SubAbility || null, num: amt('NumCards'), mem: p.RememberDrawn === 'True', lki: ctx.lki, ti: ctx.ti, last: ctx.last };
             fgOptDrawNext(s, it);
             return;
           }
-          for (const q of (who.length ? who : players('You'))) { const n = St().draw(s, q, amt('NumCards'), !!it.repChain); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break; }
+          for (const q of (who.length ? who : players('You'))) {
+            const libQ = ((s.players[q].zones || {}).library || []);
+            const topQ = p.RememberDrawn === 'True' ? libQ.slice(0, Math.max(0, amt('NumCards') || 0)) : null;
+            const n = St().draw(s, q, amt('NumCards'), !!it.repChain);
+            if (n && topQ) me.fgMem = (me.fgMem || []).concat(topQ.slice(0, n));
+            if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]);
+          } break; }
         case 'Recruit': { // « recrute » (Alchemy) : pioche une carte, puis défausse une carte ; si la carte défaussée n'est pas un terrain, crée un jeton 1/1 blanc Humain Soldat
           for (const q of players('You')) {
             St().draw(s, q, 1);
@@ -8141,6 +8154,18 @@
                 c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, exileOnly: /Exile/.test(String(forget0 || '')) || undefined, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
               }
               L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
+            }
+            // « Chaque adversaire qui pioche ne peut pas t'attaquer lors de SON prochain tour » (The Second Doctor) :
+            // les cartes piochées sont retenues (RememberDrawn$ True) → leur propriétaire est l'adversaire concerné.
+            if (k === 'noAtkDr') {
+              const seenDr = new Set();
+              for (const idD of (me.fgMem || [])) {
+                const cD = cardOf(idD) || s.cards[idD]; const qD = cD && cD.owner;
+                if (!qD || qD === ctrl || !s.players[qD] || seenDr.has(qD)) continue; seenDr.add(qD);
+                s.fgEff = (s.fgEff || []).concat({ k: 'noAtk', pid: qD, tgt: st.Target, remP: ctrl, ctrl, srcId: me.id, until: 'next', exp: ctrl, n: n0 });
+                L(s, ctrl, `${pn(s, qD)} a pioché : ses créatures ne peuvent pas attaquer ${pn(s, ctrl)} ni ses permanents lors de son prochain tour (§0).`, [me.key]);
+              }
+              continue;
             }
             if (k === 'noAtk') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {
               // « jusqu'à TON prochain tour » : l'expiration se compte sur le contrôleur de l'effet (exp),
@@ -14838,7 +14863,13 @@
     if (ch.op && ch.op.op === 'fgOptDraw') { // « chacun de ses adversaires peut piocher » (Heartwood Storyteller)
       const o = ch.op; const it0 = o.it; const st = it0 && it0.fgODr; if (!st) return true;
       const me = s.cards[o.srcId] || s.cards[st.srcId]; const q = o.q; st.i++;
-      if (yes) { const n = St().draw(s, q, st.num); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); }
+      if (yes) {
+        const libQ = ((s.players[q].zones || {}).library || []);
+        const topQ = st.mem ? libQ.slice(0, Math.max(0, st.num || 0)) : null;
+        const n = St().draw(s, q, st.num);
+        if (n && topQ) me.fgMem = (me.fgMem || []).concat(topQ.slice(0, n));
+        if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]);
+      }
       else L(s, q, `${pn(s, q)} choisit de ne pas piocher (§0).`, [me.key], 'sys');
       fgOptDrawNext(s, it0);
       return true;
@@ -17043,7 +17074,7 @@
         // « If a player does, creatures that player controls can't attack you or planeswalkers you control
         // until your next turn » (Orzhov Advokist) : restriction de direction portée par un effet temporaire.
         if (a.def && s.players[a.def]) {
-          const noP = (s.fgEff || []).find((e) => e.k === 'noAtk' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.tgt, { pid: a.def }));
+          const noP = (s.fgEff || []).find((e) => e.k === 'noAtk' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl, fgMemP: e.remP != null ? [e.remP] : undefined }, e.tgt, { pid: a.def, remP: e.remP }));
           if (noP) { warn(s, pid, `§0 ne peut pas attaquer ${pn(s, a.def)} : ses créatures sont retenues (§1).`, [c.key, (s.cards[noP.srcId] || c).key]); return true; }
           // « CARDNAME ne peut pas attaquer ces joueurs ce combat » (Chaos Dragon) : restriction sur la créature elle-même
           const noS = (s.fgEff || []).find((e) => e.k === 'noAtkSelf' && e.srcId === c.id && e.pid === a.def);
@@ -17065,7 +17096,7 @@
         if (a.def && /^pw:/.test(a.def)) {
           const pw = s.cards[a.def.slice(3)];
           if (pw && zoneOf(s, pw.id) === 'battlefield' && pw.ctrl !== pid) {
-            const no = (s.fgEff || []).find((e) => e.k === 'noAtk' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.tgt, { card: pw }));
+            const no = (s.fgEff || []).find((e) => e.k === 'noAtk' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl, fgMemP: e.remP != null ? [e.remP] : undefined }, e.tgt, { card: pw, remP: e.remP }));
             if (no) { warn(s, pid, '§0 ne peut pas être attaqué(e) par tes créatures ce tour-ci (§1).', [pw.key, (s.cards[no.srcId] || pw).key]); return true; }
             const noS = (s.fgEff || []).find((e) => e.k === 'noAtkSelf' && e.srcId === c.id && e.pid === pw.ctrl);
             if (noS) { warn(s, pid, `§0 ne peut pas attaquer ${pn(s, pw.ctrl)} ni ses planeswalkers ce combat.`, [c.key]); return true; }

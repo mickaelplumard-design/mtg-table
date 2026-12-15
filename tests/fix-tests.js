@@ -18056,5 +18056,43 @@ t('Volatile Stormdrake : la créature échangée est sacrifiée si on ne paie pa
   return true;
 });
 
+t('The Second Doctor : chaque adversaire qui pioche ne peut pas attaquer ce joueur ni ses permanents lors de son prochain tour', () => {
+  const s = H.game3(db); s.phase = 'game';
+  const doc = H.add(s, 'A', k('The Second Doctor'), 'battlefield');
+  const pw = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const c1 = H.add(s, 'C', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Forest'), 'library'); H.add(s, 'C', k('Swamp'), 'library');
+  const hA = s.players.A.zones.hand.length, hB = s.players.B.zones.hand.length, hC = s.players.C.zones.hand.length;
+  s.turn = { pid: 'A', n: 5, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+  const untilChoice = () => { for (let i = 0; i < 30 && !(s.choices || []).length && s.stack.length; i++) { const p = (s.prio && s.prio.pid) || 'A'; MT.Rules.action(s, p, { type: 'pass' }); } };
+  const answer = (pid, yes) => { const ch = (s.choices || [])[0]; if (!ch || ch.pid !== pid) return 'question attendue pour ' + pid + ' (reçue : ' + (ch ? ch.pid : 'aucune') + ')'; MT.Rules.action(s, pid, { type: 'choose', cid: ch.cid, answer: yes }); return null; };
+  untilChoice(); let e;
+  if ((e = answer('A', true))) return e; untilChoice();
+  if ((e = answer('B', true))) return e; untilChoice();
+  if ((e = answer('C', false))) return e; untilChoice();
+  if (s.players.A.zones.hand.length - hA !== 1) return 'A devrait piocher 1 carte';
+  if (s.players.B.zones.hand.length - hB !== 1) return 'B devrait piocher 1 carte';
+  if (s.players.C.zones.hand.length - hC !== 0) return 'C (refus) ne devrait pas piocher';
+  const rests = (s.fgEff || []).filter((x) => x.k === 'noAtk');
+  if (rests.length !== 1 || rests[0].pid !== 'B' || rests[0].remP !== 'A') return 'effet attendu pour B seul : ' + JSON.stringify(rests.map((x) => ({ pid: x.pid, remP: x.remP })));
+  const atk = (pid, id, def) => {
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    s.turn = { pid, n: 6, step: 'attackers' }; s.prio = { pid, passed: [] };
+    MT.Rules.action(s, pid, { type: 'attack', id, def });
+    return !!s.combat.attackers[id];
+  };
+  if (atk('B', b1, 'A')) return 'B a pu attaquer A malgré la pioche';
+  if (atk('B', b1, 'pw:' + pw)) return 'B a pu attaquer le planeswalker de A malgré la pioche';
+  if (!atk('B', b1, 'C')) return 'B ne peut plus attaquer C (hors restriction)';
+  if (!atk('C', c1, 'A')) return 'C (refus) ne peut plus attaquer A';
+  // La restriction tombe à la fin du prochain tour de B.
+  s.combat = null; s.stack = []; s.choices = []; s.turn = { pid: 'B', n: 6, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.nextTurn(s);
+  if ((s.fgEff || []).some((x) => x.k === 'noAtk' && x.pid === 'B')) return 'la restriction de B survit à son prochain tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
