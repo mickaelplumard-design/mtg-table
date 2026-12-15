@@ -1966,6 +1966,10 @@
         out.push({ scope: 'opp', perOwnCtr: m[1].toLowerCase(), p: -1, t: -1, kw: [] }); // Toxrill, the Corrosive
       } else if (/^Each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power\.?$/i.test(l)) {
         out.push({ scope: 'self', toughGtPow: true }); // Ghalta the Immovable
+      } else if (/^(?:CARDNAME|this creature) (?:saddles Mounts and )?crews Vehicles using its toughness rather than its power\.?$/i.test(l)) {
+        out.push({ scope: 'self', crewTough: true, p: 0, t: 0, kw: [] }); // Interface Ace, Giant Ox
+      } else if ((m = l.match(/^(?:CARDNAME|this creature) (?:saddles Mounts and )?crews Vehicles as though its power were (\d+) greater\.?$/i))) {
+        out.push({ scope: 'self', crewPlus: +m[1], p: 0, t: 0, kw: [] }); // Cloudspire Captain, Dynamite Diver
       } else if ((m = l.match(/^As long as CARDNAME is in your graveyard and you control (?:a|an) ([A-Z][a-z]+), creatures you control have ([a-z ]+?)\.?$/i))) {
         out.push({ scope: 'self', gyKw: { need: m[1], kw: m[2].toLowerCase() } }); // Anger
       } else if ((m = l.match(/^(?:As long as you have an enduring story, )?you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (?:during each of your turns?|each turn)\.?$/i))) {
@@ -2653,6 +2657,16 @@
     // « loses flying » (Marteau colossal) : la perte l'emporte sur toute source, y compris un mot-clé imprimé
     try { const fk = fx(s, c).kw || {}; for (const k in fk) if (fk[k] === false) delete outK[k]; } catch (e) {}
     return outK; }
+  // Équipage / selle : force utilisée par une créature pour engager — endurance à la place de la force
+  // (Interface Ace, Giant Ox) ou force augmentée de N (Cloudspire Captain, Dynamite Diver).
+  function crewPower(s, o) {
+    let v = pt(s, o).p;
+    for (const st of info(s.db, o).statics || []) {
+      if (st.crewTough) v = pt(s, o).t;
+      if (st.crewPlus) v += st.crewPlus;
+    }
+    return Math.max(0, v);
+  }
   // « … with toughness greater than its power assigns combat damage equal to its toughness » (Ghalta the Immovable)
   function toughDmgStatic(s, c) {
     if (!c || !s.players) return false;
@@ -4838,10 +4852,10 @@
       if (loc.zone !== 'battlefield' || c.ctrl !== pid) return { ok: false, why: 'La monture doit être en jeu sous ton contrôle.' };
       if (c.saddled) return { ok: false, why: 'Cette monture est déjà sellée ce tour-ci.' };
       if (!sorceryTime(s, pid)) return { ok: false, why: 'Sellée pendant ta phase principale, pile vide.' };
-      const crewS = bfCards(s).filter((o) => o.ctrl === pid && o.id !== c.id && !o.tapped && isCreature(s.db, o)).sort((a, b) => pt(s, a).p - pt(s, b).p);
-      const bigS = crewS.find((o) => pt(s, o).p >= m.n);
-      let pickS = bigS ? [bigS] : []; let totS = bigS ? pt(s, bigS).p : 0;
-      if (!bigS) for (const o of crewS.slice().reverse()) { if (totS >= m.n) break; pickS.push(o); totS += Math.max(0, pt(s, o).p); }
+      const crewS = bfCards(s).filter((o) => o.ctrl === pid && o.id !== c.id && !o.tapped && isCreature(s.db, o)).sort((a, b) => crewPower(s, a) - crewPower(s, b));
+      const bigS = crewS.find((o) => crewPower(s, o) >= m.n);
+      let pickS = bigS ? [bigS] : []; let totS = bigS ? crewPower(s, bigS) : 0;
+      if (!bigS) for (const o of crewS.slice().reverse()) { if (totS >= m.n) break; pickS.push(o); totS += crewPower(s, o); }
       if (totS < m.n) return { ok: false, why: `Il faut des créatures dégagées de force totale ${m.n} pour seller.` };
       return { ok: true, plan: null, crew: pickS.map((o) => o.id) };
     }
@@ -4849,10 +4863,10 @@
       if (loc.zone !== 'battlefield' || c.ctrl !== pid) return { ok: false, why: 'Le véhicule doit être en jeu sous ton contrôle.' };
       if (c.crewed) return { ok: false, why: 'Ce véhicule est déjà piloté ce tour-ci.' };
       // Équipage : les créatures dégagées les plus faibles d'abord, jusqu'à atteindre la force demandée.
-      const crew = bfCards(s).filter((o) => o.ctrl === pid && o.id !== c.id && !o.tapped && isCreature(s.db, o)).sort((a, b) => pt(s, a).p - pt(s, b).p);
-      const big = crew.find((o) => pt(s, o).p >= m.n);
-      let pick = big ? [big] : []; let tot = big ? pt(s, big).p : 0;
-      if (!big) for (const o of crew.slice().reverse()) { if (tot >= m.n) break; pick.push(o); tot += Math.max(0, pt(s, o).p); }
+      const crew = bfCards(s).filter((o) => o.ctrl === pid && o.id !== c.id && !o.tapped && isCreature(s.db, o)).sort((a, b) => crewPower(s, a) - crewPower(s, b));
+      const big = crew.find((o) => crewPower(s, o) >= m.n);
+      let pick = big ? [big] : []; let tot = big ? crewPower(s, big) : 0;
+      if (!big) for (const o of crew.slice().reverse()) { if (tot >= m.n) break; pick.push(o); tot += crewPower(s, o); }
       if (tot < m.n) return { ok: false, why: `Il faut des créatures dégagées de force totale ${m.n} pour piloter.` };
       return { ok: true, plan: null, crew: pick.map((o) => o.id) };
     }

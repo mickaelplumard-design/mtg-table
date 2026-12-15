@@ -19024,5 +19024,55 @@ t("Scavenged Brawler : CounterTypes pose quatre +1/+1 et les marqueurs de mot-cl
   return true;
 });
 
+// 457. Équipage et selle : endurance à la place de la force (Interface Ace, Giant Ox) ou force augmentée (Cloudspire Captain, Dynamite Diver)
+t("Équipage et selle : Interface Ace (0/4) pilote un véhicule équipage 4 avec son endurance, Cloudspire Captain avec force +2", () => {
+  const bl = ['Interface Ace', 'Cloudspire Captain', 'Dynamite Diver', 'Giant Ox'].map((n) => {
+    const cov = MT.Rules.coverage(db, k(n));
+    return [n, [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || [])];
+  }).filter(([, g]) => g.length);
+  if (bl.length) return 'cartes encore bloquées : ' + JSON.stringify(bl);
+  const db2 = Object.assign({}, db, {
+    veh4: { key: 'veh4', name: 'Test Véhicule 4', type: 'Artifact — Vehicle', cost: '{2}', cmc: 2, power: '3', toughness: '3',
+      text: 'Crew 4 (Tap any number of creatures you control with total power 4 or more: This Vehicle becomes an artifact creature until end of turn.)' },
+    mnt4: { key: 'mnt4', name: 'Test Monture 4', type: 'Artifact — Mount', cost: '{2}', cmc: 2, power: '2', toughness: '3',
+      text: 'Saddle 4 (Tap any number of other creatures you control with total power 4 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)' },
+    p03: { key: 'p03', name: 'Test 0/3', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '0', toughness: '3', text: '' },
+  });
+  const mk = () => { const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; return s; };
+  // 1) Interface Ace (0/4) pilote un véhicule équipage 4 grâce à son endurance
+  { const s = mk();
+    const ia = H.add(s, 'A', k('Interface Ace'), 'battlefield'); MT.Rules.onMove(s, s.cards[ia], 'hand', 'battlefield');
+    const v = H.add(s, 'A', 'veh4', 'battlefield'); MT.Rules.onMove(s, s.cards[v], 'hand', 'battlefield');
+    MT.Rules.sba(s);
+    MT.Rules.action(s, 'A', { type: 'special', id: v, kind: 'crew', x: 0 });
+    if (!s.cards[v].crewed) return 'Interface Ace (0/4) n’a pas piloté un véhicule équipage 4 avec son endurance';
+    if (!s.cards[ia].tapped) return 'Interface Ace n’a pas été engagée pour piloter';
+  }
+  // 2) Témoin négatif : une créature 0/3 sans la capacité ne peut pas piloter un équipage 4
+  { const s = mk();
+    H.add(s, 'A', 'p03', 'battlefield');
+    const v = H.add(s, 'A', 'veh4', 'battlefield'); MT.Rules.onMove(s, s.cards[v], 'hand', 'battlefield');
+    MT.Rules.action(s, 'A', { type: 'special', id: v, kind: 'crew', x: 0 });
+    if (s.cards[v].crewed) return 'un 0/3 sans capacité a piloté un équipage 4';
+  }
+  // 3) Cloudspire Captain (2/3, force comptée 4) pilote seul un équipage 4
+  { const s = mk();
+    const cc = H.add(s, 'A', k('Cloudspire Captain'), 'battlefield'); MT.Rules.onMove(s, s.cards[cc], 'hand', 'battlefield');
+    const v = H.add(s, 'A', 'veh4', 'battlefield'); MT.Rules.onMove(s, s.cards[v], 'hand', 'battlefield');
+    MT.Rules.sba(s);
+    MT.Rules.action(s, 'A', { type: 'special', id: v, kind: 'crew', x: 0 });
+    if (!s.cards[v].crewed) return 'Cloudspire Captain (2/3) n’a pas piloté un équipage 4 avec sa force +2';
+  }
+  // 4) Interface Ace (endurance 4) selle une monture Saddle 4
+  { const s = mk();
+    const ia = H.add(s, 'A', k('Interface Ace'), 'battlefield'); MT.Rules.onMove(s, s.cards[ia], 'hand', 'battlefield');
+    const m = H.add(s, 'A', 'mnt4', 'battlefield'); MT.Rules.onMove(s, s.cards[m], 'hand', 'battlefield');
+    MT.Rules.sba(s);
+    MT.Rules.action(s, 'A', { type: 'special', id: m, kind: 'saddle', x: 0 });
+    if (!s.cards[m].saddled) return 'Interface Ace (0/4) n’a pas sellé une monture Saddle 4 avec son endurance';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
