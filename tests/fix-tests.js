@@ -18211,5 +18211,27 @@ t("Reality Acid : l'hôte enchanté est sacrifié quand l'aura quitte le champ d
   return true;
 });
 
+// 912. Kheru Goldkeeper : Renew depuis le cimetière (+1/+1 et marqueur flying) et jeton Trésor quand une carte quitte le cimetière
+t('Kheru Goldkeeper : Renew depuis le cimetière pose deux +1/+1 et un marqueur flying, le départ du cimetière crée un Trésor', () => {
+  const cov0 = MT.Rules.coverage(db, k('Kheru Goldkeeper'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const s = H.game(db);
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const kh = H.add(s, 'A', k('Kheru Goldkeeper'), 'graveyard');
+  H.add(s, 'A', k('Kheru Goldkeeper'), 'battlefield');
+  for (const n of ['Swamp', 'Island', 'Forest', 'Swamp', 'Island']) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k(n), 'battlefield') });
+  H.act(s, 'A', { type: 'activate', id: kh, idx: 0 });
+  if (!s.players.A.zones.exile.includes(kh)) return "la carte n'a pas été exilée du cimetière (coût)";
+  const abIt = (s.stack || []).find((x) => x.kind === 'ability' && x.needT);
+  if (!abIt) return 'la capacité Renew n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: abIt.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  const ctr = s.cards[bears].counters || {};
+  if (ctr['+1/+1'] !== 2 || ctr.flying !== 1) return 'marqueurs = ' + JSON.stringify(ctr) + ' (2 +1/+1 et 1 flying attendus)';
+  const tresor = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => /Treasure/i.test((s.db[c.key] || {}).name || ''));
+  if (tresor.length !== 1) return 'jetons Trésor = ' + tresor.length + ' (1 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
