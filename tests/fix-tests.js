@@ -19588,5 +19588,38 @@ t("Lightning Runner : attaque → 2 énergie, paie 8 → dégagement + combat su
   return true;
 });
 
+// 474. Izzet Generatorium : {T} : piochez une carte, activable seulement après avoir payé ou perdu
+// au moins quatre {E} ce tour-ci (CheckSVar$ Count$CountersRemovedThisTurn ENERGY You | SVarCompare$ GE4).
+t("Izzet Generatorium : {T} : piochez une carte, activable seulement après 4 {E} payés ou perdus ce tour-ci", () => {
+  const key = k('Izzet Generatorium');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // sans énergie payée : refusée, aucune carte piochée
+  let s = H.game(db);
+  const gen0 = H.add(s, 'A', key, 'battlefield');
+  s.players.A.zones.hand = []; s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears')];
+  MT.Rules.action(s, 'A', { type: 'activate', id: gen0, idx: 0 }, 'A'); H.resolve(s);
+  if (s.players.A.zones.hand.length !== 0) return 'elle a pioché sans énergie payée';
+  // 2 {E} payés (Volatile Stormdrake sur une créature de coût 2) : toujours insuffisant
+  const volKey = 'volX';
+  const db2 = Object.assign({}, db, { [volKey]: VOL_DB });
+  s = H.game(db2);
+  const gen2 = H.add(s, 'A', key, 'battlefield');
+  const r = volCast(s, db2, true);
+  if (r.err) return r.err;
+  s.players.A.zones.hand = []; s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears')];
+  MT.Rules.action(s, 'A', { type: 'activate', id: gen2, idx: 0 }, 'A'); H.resolve(s);
+  if (s.players.A.zones.hand.length !== 0) return 'elle a pioché avec seulement 2 {E} payés';
+  // un second paiement de 2 {E} dans le même tour (total 4) : autorisée, une carte piochée
+  const r1b = volCast(s, db2, true);
+  if (r1b.err) return r1b.err;
+  s.cards[gen2].tapped = false;
+  s.players.A.zones.hand = []; s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears')];
+  MT.Rules.action(s, 'A', { type: 'activate', id: gen2, idx: 0 }, 'A'); H.resolve(s);
+  if (s.players.A.zones.hand.length !== 1) return 'main : ' + s.players.A.zones.hand.length + ' carte(s) au lieu de 1 après 4 {E} payés';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

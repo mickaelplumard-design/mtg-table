@@ -1660,12 +1660,15 @@
         : raidN ? 'RaidN'
         : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths'
         : /Activate only if you have the city['’]s blessing/i.test(effect) ? 'Blessing' : null;
+      const enPaid = (effect.match(/Activate only if you(?:'|’)ve paid or lost (one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn/i) || [])[1]; // Izzet Generatorium
+      const actIf2 = enPaid ? 'EnergyPaid' : actIf, actN2 = enPaid ? (({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[enPaid.toLowerCase()] || +enPaid || 4) : undefined;
       effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more (?:card|permanent) types among cards in your graveyard|you have the city['’]s blessing)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you attacked with (?:two|three|four|five|six|\d+) or more creatures this turn\.?/gi, '').trim();
+      effect = effect.replace(/\s*Activate only if you['’]ve paid or lost (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
       if (anyP) effect = effect.replace(/\s*Any player may activate this ability[^.]*\.?/gi, '').trim();
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf, actN: raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf: actIf2, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
         cost, effect, tap: /\{T\}/.test(cost), mana: /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
@@ -5873,6 +5876,7 @@
     if (base === 'Count$TimesMutated') return true; // Auspicious Starrix : nombre de mutations de la créature
     { const m2 = base.match(/^Count\$MostCardName (.+)$/); if (m2) return fgKnown(m2[1]); } // Endless Atlas : terrains du même nom
     if (/^(Count\$YourCounters(Experience|Poison|Energy)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCountOpponents\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
+    if (/^Count\$CountersRemovedThisTurn [A-Z0-9]+ (?:You|Player)$/.test(base)) return true; // « payé ou perdu au moins 4 {E} ce tour-ci » (Izzet Generatorium)
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
     return false;
@@ -6086,6 +6090,7 @@
     else if (base === 'Count$Party') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Creature')).map((c) => ['Cleric', 'Rogue', 'Warrior', 'Wizard'].filter((t0) => isType(s.db, c, t0))))).size; // groupe complet = 4 rôles distincts
     else if (/^TriggerCount\$/.test(base)) n = it.dmg || 0;
     else if ((mm = base.match(/^Count\$YourCounters(Experience|Poison|Energy)$/))) { const P = s.players[you] || {}; n = mm[1] === 'Poison' ? P.poison || 0 : mm[1] === 'Energy' ? (P.pc || {}).energy || 0 : (P.pc || {}).xp || 0; }
+    else if ((mm = base.match(/^Count\$CountersRemovedThisTurn ([A-Z0-9]+) (?:You|Player)$/))) { const P = s.players[you] || {}; n = mm[1] === 'ENERGY' ? ((P.enRem && s.turn && P.enRem.n === s.turn.n) ? P.enRem.c : 0) : 0; }
     else if (base === 'Count$YourStartingLife') n = s.startLife || 20;
     else if ((mm = base.match(/^Count\$ManaPool:(\w+)$/))) { const pool = (s.players[you] || {}).pool || {}; const k = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' }[mm[1]]; n = k ? pool[k] || 0 : Object.values(pool).reduce((a, x) => a + (+x || 0), 0); }
     else if ((mm = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+|\w+)\.(\d+|\w+)$/))) {
@@ -7163,7 +7168,7 @@
         const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= +scx[1] : planPay(s, payer, cost, 0, 0).ok));
         if (mandU) { // paiement forcé (déjà choisi, ex. ChooseNumber d'énergie) : pas de question
           if (canPay) {
-            if (pe) { const pl = s.players[payer]; pl.pc.energy -= n; L(s, payer, `${pn(s, payer)} paie ${n} énergie (§0).`, [me.key], 'sys'); }
+            if (pe) { const pl = s.players[payer]; pl.pc.energy -= n; energySpent(s, payer, n); L(s, payer, `${pn(s, payer)} paie ${n} énergie (§0).`, [me.key], 'sys'); }
             else if (lc) loseLife(s, payer, n);
             else if (!dc) { const plan = planPay(s, payer, cost, 0, 0); if (plan.ok) execPay(s, payer, plan); }
             if (sw) forgeRun(s, it, sc, name, { me, src: me, lki: ctx.lki || [], ti: ti0, last: ctx.lki || [], unl: name, ok: true, stopSub: p.SubAbility || null });
@@ -13425,6 +13430,8 @@
     if (s.turn && pid !== s.turn.pid) { const tp = s.players[s.turn.pid]; if (tp && tp.speed > 0 && tp.speed < 4 && tp.spdT !== s.turn.n) { tp.speed++; tp.spdT = s.turn.n; L(s, s.turn.pid, `🏁 Vitesse de ${pn(s, s.turn.pid)} : ${tp.speed}${tp.speed === 4 ? ' (maximum)' : ''}.`, [], 'sys'); } }
     return n; }
   function paidLife(s, pid, n) { if (n > 0) fire(s, 'F:PayLife', { pid, dmg: n }); } // Forge PayLife : chaque paiement de PV
+  // Énergie payée ou perdue ce tour-ci (Count$CountersRemovedThisTurn ENERGY You — Izzet Generatorium)
+  function energySpent(s, pid, n) { const P = s.players && s.players[pid]; if (!P || !(n > 0) || !s.turn) return; P.enRem = (P.enRem && P.enRem.n === s.turn.n) ? { n: s.turn.n, c: P.enRem.c + n } : { n: s.turn.n, c: n }; }
 
   // ---------- Capacités déclenchées ----------
   function apnapIndex(s, pid) { const a = s.order.indexOf(s.turn ? s.turn.pid : s.order[0]); return (s.order.indexOf(pid) - a + s.order.length) % s.order.length; }
@@ -15672,7 +15679,7 @@
       if (yes) {
         if (o.life) { if (s.players[o.payer].life >= o.life) { loseLife(s, o.payer, o.life); paid = true; } }
         else if (o.disc) { if (s.players[o.payer].zones.hand.length >= o.disc) { addChoice(s, o.payer, 'discard', o.disc, null, `pour empêcher l’effet de ${St().cardName(s, me)}`); paid = true; } }
-        else if (o.energy) { const pl = s.players[o.payer]; if (pl && ((pl.pc || {}).energy || 0) >= o.energy) { pl.pc.energy -= o.energy; paid = true; } }
+        else if (o.energy) { const pl = s.players[o.payer]; if (pl && ((pl.pc || {}).energy || 0) >= o.energy) { pl.pc.energy -= o.energy; energySpent(s, o.payer, o.energy); paid = true; } }
         else { const plan = planPay(s, o.payer, o.cost, 0, 0); if (plan.ok) { execPay(s, o.payer, plan); paid = true; } }
       }
       const nx = (fgNode(fe.sc, o.ref) || {}).SubAbility;
@@ -17043,7 +17050,11 @@
           .some((c) => c && s.turn && c.gyFromBf === s.turn.n && c.gyCtrl === pid && !/Skeleton/i.test(info(s.db, c).type || '')
             && /Creature/i.test(info(s.db, c).type || ''));
         if (!ok) return { ok: false, why: 'Il faut qu’une créature non-Squelette soit morte sous ton contrôle ce tour-ci.' }; }
-      if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).', Blessing: 'Il faut la bénédiction de la cité pour activer cette capacité.' }[ab.actIf] };
+      if (ab.actIf === 'EnergyPaid') { // Izzet Generatorium : « payé ou perdu au moins quatre {E} ce tour-ci »
+        const P0E = s.players[pid] || {}; const haveE = (P0E.enRem && s.turn && P0E.enRem.n === s.turn.n) ? P0E.enRem.c : 0; const needE = ab.actN || 4;
+        if (haveE < needE) return { ok: false, why: `Cette capacité ne s’active que si tu as payé ou perdu au moins ${needE} énergie ce tour-ci (${haveE} pour l’instant).` };
+      }
+      if (ab.actIf && ab.actIf !== 'EnergyPaid' && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).', Blessing: 'Il faut la bénédiction de la cité pour activer cette capacité.' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n) {
         const P0 = s.players[pid] || {};
         const extra = (P0.loyExtra && P0.loyExtra.n === t.n ? P0.loyExtra.k : 0) + (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 1 : 0);
