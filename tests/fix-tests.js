@@ -20311,5 +20311,45 @@ t('Jace, the Mind Sculptor : 0 remet deux cartes au-dessus, −12 exile la bibli
   return true;
 });
 
+// 481. Benthic Anomaly : pour chaque adversaire, choisit une créature, puis crée un jeton copie
+// incolore Eldrazi dont la force et l'endurance égalent la SOMME des forces/endurances choisies.
+t('Benthic Anomaly : jeton copie incolore Eldrazi 5/5 (somme des créatures choisies chez chaque adversaire)', () => {
+  const key = k('Benthic Anomaly');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); // 2/2
+  const giant = H.add(s, 'C', k('Hill Giant'), 'battlefield'); // 3/3
+  const id = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  let picks = 0, copyQ = 0;
+  for (let i = 0; i < 60 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.kind === 'multi') {
+        const items = ch.items || [];
+        const want = (items.find((x) => x.v === bear || x.v === giant) || items[0]);
+        if (!want) return 'aucune créature proposée au choix ' + picks;
+        MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [want.v] });
+        picks++;
+      } else if (ch.kind === 'pickBf') {
+        MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, id: giant });
+        copyQ++;
+      } else return 'choix inattendu : ' + ch.kind;
+    } else MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (picks !== 2) return picks + ' choix de créature (2 attendus : B et C)';
+  if (copyQ !== 1) return copyQ + ' choix de copie (1 attendu)';
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token);
+  if (toks.length !== 1) return 'jetons créés : ' + toks.length + ' (1 attendu)';
+  const tok = toks[0], inf = MT.Rules.info(s.db, tok), v = MT.Rules.pt(s, tok);
+  if (inf.name !== 'Hill Giant') return 'nom du jeton : ' + inf.name;
+  if (v.p !== 5 || v.t !== 5) return 'force/endurance : ' + v.p + '/' + v.t + ' (5/5 attendu)';
+  if (!MT.Rules.isType(s, tok, 'Creature') || !MT.Rules.isType(s, tok, 'Eldrazi')) return 'type du jeton : ' + inf.type;
+  if (MT.Rules.permColors(s, tok).length) return 'couleurs du jeton : ' + JSON.stringify(MT.Rules.permColors(s, tok));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

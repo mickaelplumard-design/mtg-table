@@ -3471,13 +3471,13 @@
   }
   // Choix NON destructif : le joueur désigne une carte (sans la déplacer) ; fn(id) est exécuté ensuite.
   // Un seul candidat possible → pas de choix réel, on applique directement.
-  function askPick(s, pid, q, okFn, fn, zone) {
+  function askPick(s, pid, q, okFn, fn, zone, anyCtrl) {
     const z = zone || 'battlefield';
-    const pool = z === 'battlefield' ? bfCards(s).filter((c) => c.ctrl === pid && okFn(c)) : (s.players[pid].zones[z] || []).map((id) => s.cards[id]).filter((c) => c && okFn(c));
+    const pool = z === 'battlefield' ? bfCards(s).filter((c) => (anyCtrl || c.ctrl === pid) && okFn(c)) : (s.players[pid].zones[z] || []).map((id) => s.cards[id]).filter((c) => c && okFn(c));
     if (!pool.length) { warn(s, pid, `${q} : aucune carte possible.`); return; }
     if (pool.length === 1) { fn(pool[0].id); return; }
     s.choices = s.choices || []; s.nextCid = (s.nextCid || 0) + 1;
-    const ch = { cid: 'h' + s.nextCid, pid, kind: 'pickBf', q, ok: okFn, zone: z, then: { op: 'cb', fn } };
+    const ch = { cid: 'h' + s.nextCid, pid, kind: 'pickBf', q, ok: okFn, zone: z, anyCtrl: !!anyCtrl, then: { op: 'cb', fn } };
     s.choices.push(ch);
     L(s, pid, `✋ ${pn(s, pid)} : ${q}`, [], 'manual');
   }
@@ -3512,7 +3512,7 @@
     const c = s.cards[id];
     if (ch.kind === 'pickBf') { // choix non destructif (populate, marqueurs, …)
       const loc0 = St().locate(s, id) || {};
-      if (!c || !ch.ok(c) || loc0.zone !== (ch.zone || 'battlefield') || (loc0.zone === 'battlefield' && c.ctrl !== pid)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
+      if (!c || !ch.ok(c) || loc0.zone !== (ch.zone || 'battlefield') || (loc0.zone === 'battlefield' && c.ctrl !== pid && !ch.anyCtrl)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
       s.choices = s.choices.filter((x) => x !== ch);
       L(s, pid, `${pn(s, pid)} choisit §0.`, [c.key]);
       if (ch.then && ch.then.op === 'cb') ch.then.fn(id);
@@ -5646,7 +5646,7 @@
     const base = c.copyOf || c.key; const d = s.db[base] || {};
     const nonLeg = /isn't legendary|aren't legendary|not legendary/i.test(except);
     const half = /half .*power|power is half/i.test(except);
-    const sfx = mods && (mods.color || mods.ctypes) ? ':' + (mods.color || '') + ':' + String(mods.ctypes || '').replace(/\s+/g, '_') : '';
+    const sfx = mods && (mods.color != null || mods.ctypes || mods.addTypes || mods.rmCard || mods.rmSub) ? ':' + (mods.color != null ? mods.color : '') + ':' + String(mods.ctypes || '').replace(/\s+/g, '_') + (mods.addTypes ? ':' + mods.addTypes.join('_') : '') + (mods.rmCard ? ':rc' : '') + (mods.rmSub ? ':rs' : '') : '';
     const key = 'tok:copy:' + base + (nonLeg ? ':nl' : '') + (half ? ':half' : '') + sfx;
     const data = Object.assign({}, d, { key, faces: d.faces && ['transform', 'modal_dfc'].includes(d.layout) ? null : d.faces });
     if (half) { // Saw in Half : force et endurance réduites de moitié, arrondies au supérieur
@@ -5654,11 +5654,24 @@
       if (!isNaN(p0)) data.power = String(Math.ceil(p0 / 2));
       if (!isNaN(t0)) data.toughness = String(Math.ceil(t0 / 2));
     }
-    if (mods && mods.color) data.colors = mods.color; // SetColor$ White (Preston, the Vanisher : « a 0/1 white Illusion »)
+    if (mods && mods.color != null) { data.colors = mods.color; data.cost = ''; } // SetColor$ White (Preston) ; '' = incolore (Benthic Anomaly) : un jeton n'a pas de coût de mana
     if (mods && mods.ctypes) { // SetCreatureTypes$ Illusion : seuls les sous-types de créature changent, pas les types de carte
       const ty0 = String(data.type || '');
       data.type = (ty0.includes('—') ? ty0.split('—')[0].trim() + ' — ' : 'Creature — ') + mods.ctypes;
       if (data.typeFr) data.typeFr = (String(data.typeFr).includes('—') ? String(data.typeFr).split('—')[0].trim() + ' — ' : 'Jeton créature — ') + mods.ctypes;
+    }
+    if (mods && (mods.addTypes || mods.rmCard || mods.rmSub)) { // AddTypes / RemoveCardTypes / RemoveSubTypes (Benthic Anomaly : « creature incolore Eldrazi »)
+      const add = mods.addTypes || [];
+      const CT = new Set(['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker']);
+      const CT_FR = { Artifact: 'Artefact', Battle: 'Bataille', Creature: 'Créature', Enchantment: 'Enchantement', Land: 'Terrain', Planeswalker: 'Planeswalker' };
+      let [sup, sub] = String(data.type || '').split(/\s+—\s+/);
+      sup = mods.rmCard ? '' : String(sup || '').replace(/^Token\s*/, '').trim();
+      let subs = mods.rmSub ? [] : String(sub || '').split(/\s+/).filter(Boolean);
+      const cardAdd = add.filter((t) => CT.has(t)), subAdd = add.filter((t) => !CT.has(t));
+      for (const t of cardAdd) if (!new RegExp('\\b' + t + '\\b').test(sup)) sup = (sup + ' ' + t).trim();
+      for (const t of subAdd) if (!subs.includes(t)) subs.push(t);
+      data.type = 'Token ' + sup + (subs.length ? ' — ' + subs.join(' ') : '');
+      data.typeFr = 'Jeton ' + sup.split(/\s+/).filter(Boolean).map((t) => CT_FR[t] || t).join(' ') + (subs.length ? ' — ' + subs.join(' ') : '');
     }
     if (nonLeg) { data.type = String(d.type || '').replace(/\bLegendary\s+/g, ''); data.typeFr = String(d.typeFr || '').replace(/\s*légendaire/gi, ''); }
     if (!/^Token\b/.test(data.type || '')) { data.type = 'Token ' + (data.type || ''); }
@@ -5739,7 +5752,7 @@
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional'],
-    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
+    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
@@ -5997,7 +6010,10 @@
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
     if (base === 'Count$xPaid') n = it.x || 0;
-    else if ((mm = base.match(/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/))) { const imp = fgImpSet(s, me); let c = null; for (let i = imp.length - 1; i >= 0; i--) { const x = imp[i]; if (mm[1] === 'CardManaCost' || isCreature(s.db, x)) { c = x; break; } } if (c) n = mm[1] === 'CardPower' ? pt(s, c).p : mm[1] === 'CardToughness' ? pt(s, c).t : ((s.db[c.key] || {}).cmc || 0); }
+    else if ((mm = base.match(/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/))) { const imp = fgImpSet(s, me).filter((x) => mm[1] === 'CardManaCost' || isCreature(s.db, x));
+      // Benthic Anomaly : force/endurance = SOMME des cartes empreintes (« total power of those creatures ») ; une seule carte → même résultat
+      if (mm[1] === 'CardManaCost') { const c = imp.length ? imp[imp.length - 1] : null; if (c) n = ((s.db[c.key] || {}).cmc || 0); }
+      else n = imp.reduce((a, x) => { const v = pt(s, x); return a + (mm[1] === 'CardPower' ? v.p : v.t); }, 0); }
     else if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) { const t2 = base.split('.')[1]; const cc0 = (me && s.cards[me.id] ? s.cards[me.id] : me) || {};
       // « CardCounters.ALL » (Twenty-Toed Toad) : total de TOUS les marqueurs de la carte
       if (/^ALL$/i.test(t2)) n = Object.values(cc0.counters || {}).reduce((a, x) => a + (+x || 0), 0);
@@ -8255,9 +8271,11 @@
           // Defined$ TriggeredSpellAbilityTargets : la/les cibles du sort qui a déclenché (Vesuvan Duplimancy)
           const spellTgts = !!p.Defined && /TriggeredSpellAbilityTargets/.test(String(p.Defined))
             ? defd(p.Defined).map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield') : null;
-          const copyMods = (p.SetColor || p.SetCreatureTypes) ? {
-            color: p.SetColor ? String(p.SetColor).split(/ & |,/).map((x) => FG_COL[x.trim().toLowerCase()]).filter(Boolean).join('') : null,
-            ctypes: p.SetCreatureTypes ? String(p.SetCreatureTypes).split(' & ').map((x) => x.trim()).filter(Boolean).join(' ') : null } : null;
+          const copyMods = (p.SetColor || p.SetCreatureTypes || p.AddTypes || p.RemoveCardTypes === 'True' || p.RemoveSubTypes === 'True') ? {
+            color: p.SetColor ? (/^Colorless$/i.test(String(p.SetColor).trim()) ? '' : String(p.SetColor).split(/ & |,/).map((x) => /^colorless$/i.test(x.trim()) ? '' : FG_COL[x.trim().toLowerCase()]).filter((x) => x != null).join('')) : null,
+            ctypes: p.SetCreatureTypes ? String(p.SetCreatureTypes).split(' & ').map((x) => x.trim()).filter(Boolean).join(' ') : null,
+            addTypes: p.AddTypes ? String(p.AddTypes).split(' & ').map((x) => x.trim()).filter(Boolean) : null,
+            rmCard: p.RemoveCardTypes === 'True', rmSub: p.RemoveSubTypes === 'True' } : null;
           // Controller$ Opponent : « chaque adversaire crée un jeton qui est une copie de … » (Life of the Party)
           const cpPids = /^Opponent$/i.test(String(p.Controller || '')) ? living(s).filter((q) => q !== ctrl) : [ctrl];
           const copyOne = (c) => {
@@ -8276,15 +8294,8 @@
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
               if (p.AtEOT === 'Exile') s.cards[id].eotExile = true; // « exile it at the beginning of the next end step » (Molten Echoes)
               if (p.AtEOT === 'Sacrifice') { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // Jaxis
-              if (p.SetPower != null) s.cards[id].setP = +p.SetPower; // « c'est un 1/1 » (Nightmare Shepherd)
-              if (p.SetToughness != null) s.cards[id].setT = +p.SetToughness;
-              if (p.AddTypes || p.RemoveCardTypes === 'True' || p.RemoveSubTypes === 'True') {
-                const d = s.db[s.cards[id].key] || (s.db[s.cards[id].key] = { type: '' });
-                const add = String(p.AddTypes || '').split(' & ').map((x) => x.trim()).filter(Boolean);
-                if (p.RemoveCardTypes === 'True') d.type = 'Token ' + add.join(' ');
-                else for (const a of add) if (!new RegExp('\\b' + a + '\\b').test(String(d.type || ''))) d.type = String(d.type || '').trim() + ' ' + a;
-                if (p.RemoveSubTypes === 'True') d.type = String(d.type || '').split(' ').filter((w) => /^Token$/.test(w) || add.includes(w)).join(' ');
-              }
+              if (p.SetPower != null) s.cards[id].setP = /^[+-]?\d+$/.test(String(p.SetPower)) ? +p.SetPower : fgAmount(s, it, sc, p.SetPower, { me, src: me, ctrl }); // « c'est un 1/1 » (Nightmare Shepherd) ; Imprinted$CardPower (Benthic Anomaly)
+              if (p.SetToughness != null) s.cards[id].setT = /^[+-]?\d+$/.test(String(p.SetToughness)) ? +p.SetToughness : fgAmount(s, it, sc, p.SetToughness, { me, src: me, ctrl });
               if (p.AddAbilities) for (const an of String(p.AddAbilities).split(' & ')) {
                 const sv = sc['SVar:' + an] || '';
                 const life = (sv.match(/LifeAmount\$ (-?\d+)/) || [])[1];
@@ -8304,12 +8315,16 @@
           const chSel = p.Defined ? '' : String(p.Choices || '').trim();
           if (chSel) {
             const f0 = chSel.split(',')[0].trim();
+            const impPool = /IsImprinted/.test(f0);
             const pool = /TriggeredCards/.test(f0)
               ? defd('TriggeredCards').map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield')
-              : bfCards(s).filter((x) => x.ctrl === ctrl && fgValid(s, me, f0, { card: x }));
+              : bfCards(s).filter((x) => (impPool || x.ctrl === ctrl) && fgValid(s, me, f0, { card: x }));
             if (!pool.length) { L(s, ctrl, '§0 : aucune carte à copier.', [c.key], 'sys'); break; }
-            askPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte à copier', (x) => pool.some((y) => y.id === x.id), (id) => { const t = s.cards[id]; if (t) copyOne(t); });
-            break;
+            askPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte à copier', (x) => pool.some((y) => y.id === x.id), (id) => {
+              const t = s.cards[id]; if (t) copyOne(t);
+              if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti });
+            }, 'battlefield', impPool);
+            return;
           }
           // ValidTgts sans Defined$ (Echoing Assault) : le script copie la/les CIBLE(S) choisies, pas la source.
           const tgtCopy = (!p.Defined && !chSel && p.ValidTgts && (it.targets || []).length)
@@ -8933,7 +8948,7 @@
             break; // la suite (SubAbility) est lue par la boucle ; les conditions relisent chosenCards
           }
           addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n })),
-            { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null }, it.key);
+            { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, imp: p.ImprintChosen === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null }, it.key);
           return;
         }
         case 'Reveal': {
@@ -14554,7 +14569,7 @@
     if (o.op === 'fgCard') { // ChooseCard : cartes choisies (complétées si obligatoire), puis suite de la chaîne
       const pick = values.filter((x) => x !== 'none' && ch.items.some((y) => y.v === x)).slice(0, o.n);
       if (o.mand) for (const y of ch.items) if (pick.length < Math.min(o.n, ch.items.length) && !pick.includes(y.v)) pick.push(y.v);
-      const me = s.cards[o.srcId]; if (!me) return; me.chosenCards = o.g ? (me.chosenCards || []).concat(pick) : pick; if (o.mem) me.fgMem = (me.fgMem || []).concat(pick);
+      const me = s.cards[o.srcId]; if (!me) return; me.chosenCards = o.g ? (me.chosenCards || []).concat(pick) : pick; if (o.mem) me.fgMem = (me.fgMem || []).concat(pick); if (o.imp) me.fgImp = (me.fgImp || []).filter((x) => !pick.includes(x)).concat(pick);
       if (o.untap) for (const x of pick) { const c = s.cards[x]; if (c && zoneOf(s, x) === 'battlefield') { tapSet(s, c, false); L(s, ch.pid, `§0 est dégagé(e).`, [c.key]); } }
       if (o.up) for (const x of pick) { const c = s.cards[x]; if (c && c.faceDown) { c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ch.pid, `§0 est retourné(e) face visible.`, [c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); } }
       if (pick.length && !o.up) L(s, ch.pid, `${pn(s, ch.pid)} choisit ${pick.map((_, j) => '§' + j).join(', ')}.`, pick.map((x) => s.cards[x].key));
