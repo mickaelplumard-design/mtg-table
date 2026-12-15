@@ -460,7 +460,11 @@
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
   function homeTab(t) {
-    document.querySelectorAll('[data-htab]').forEach((b) => { const on = b.dataset.htab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    document.querySelectorAll('[data-htab]').forEach((b) => {
+      const on = b.dataset.htab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
+      // Un seul bouton affiché : on propose toujours l'autre action (Créer ⇄ Rejoindre).
+      b.hidden = on;
+    });
     document.querySelectorAll('[data-hpane]').forEach((p) => { p.hidden = p.dataset.hpane !== t; });
     LS.set('mt.homeTab', t);
   }
@@ -503,11 +507,24 @@
   // Palette rangée par teinte (du marron à l'orange, puis le beige et le jaune, les bleus-verts, les
   // bleus, les violets, le rose et le rouge). Le blanc et le gris ne ressortaient pas sur le fond sombre :
   // remplacés par un rouge et un bleu ciel. Les 4 teintes en plus servent aux sièges du salon.
-  const HOME_ROW = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#00C8B4',
-    '#7DD3FC', '#2F6BFF', '#B39DFF', '#7F00FF', '#FF69B4', '#E5484D'];
+  const HOME_ROW = ['#A0522D', '#CE8B5C', '#8B7D6B', '#E8D5A9', '#D6C36B', '#5DB36B', '#00C8B4',
+    '#7DD3FC', '#2F6BFF', '#B39DFF', '#FF69B4', '#E5484D'];
   // Même ordre que le nuancier du moteur : les teintes franches d'abord (voir COLORS dans state.js).
-  const HOME_COLORS = ['#FF8000', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#FFD700', '#FF69B4', '#7F00FF',
+  const HOME_COLORS = ['#CE8B5C', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#D6C36B', '#5DB36B', '#FF69B4',
     '#7DD3FC', '#5f8fb0', '#8a5a8f', '#A0522D', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
+  // Anciennes teintes du nuancier remplacées (orange vif, jaune vif, violet vif).
+  const PALETTE_REMAP = { '#FF8000': '#CE8B5C', '#FFD700': '#D6C36B', '#7F00FF': '#5DB36B' };
+  try {
+    const acc = LS.get('mt.accent', '');
+    if (acc && PALETTE_REMAP[String(acc).toUpperCase()]) LS.set('mt.accent', PALETTE_REMAP[String(acc).toUpperCase()]);
+    const m = LS.get('mt.colors', {}) || {};
+    let changed = false;
+    if (m && typeof m === 'object') for (const k of Object.keys(m)) {
+      const nc = PALETTE_REMAP[String(m[k] || '').toUpperCase()];
+      if (nc) { m[k] = nc; changed = true; }
+    }
+    if (changed) LS.set('mt.colors', m);
+  } catch (e) { /* stockage indisponible */ }
   let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
@@ -1578,8 +1595,8 @@
   let lastRoomCode = '';
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
-  const NAME_COLORS = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#7DD3FC',
-    '#5f8fb0', '#2F6BFF', '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#E5484D'];
+  const NAME_COLORS = ['#A0522D', '#CE8B5C', '#8B7D6B', '#E8D5A9', '#D6C36B', '#5DB36B', '#9a9a5f', '#00C8B4', '#7DD3FC',
+    '#5f8fb0', '#2F6BFF', '#B39DFF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#E5484D'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
     const memo = colorMemo(name); if (memo) return memo;
@@ -1871,9 +1888,9 @@
     const cnt = $('#gcCount');
     if (cnt) cnt.textContent = list.length === all.length ? `${all.length} cartes` : `${list.length} / ${all.length} cartes`;
     ul.innerHTML = list.length ? list.map((c) => {
-      const cost = c.c ? manaTxt(c.c) : '';
-      const meta = (cost || c.fast) ? `<span class="gc-meta">${cost}${c.fast ? '<span class="gc-tag">⚡ Fast mana</span>' : ''}</span>` : '';
+      const meta = c.fast ? `<span class="gc-meta"><span class="gc-tag">⚡ Fast mana</span></span>` : '';
       return `<li class="gc-r" data-zimg="${esc(c.img)}" title="${esc(c.n)}">
+        <span class="gc-art"><img src="${esc(c.img)}" alt="" loading="lazy" draggable="false"></span>
         <span class="gc-info"><b class="gc-name">${esc(c.nf || c.n)}</b>${meta}</span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte ne correspond.</li>';
   }
