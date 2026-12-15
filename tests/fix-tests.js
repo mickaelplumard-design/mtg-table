@@ -19753,5 +19753,39 @@ t('Green Slime : capacité d’artefact contrecarrée et artefact détruit, capa
   return true;
 });
 
+// 475. Druid of Purification : chaque joueur peut choisir un artefact ou enchantement que TU ne contrôles pas,
+// puis chaque permanent choisi est détruit (ChooseCard Defined$ Player / StartingWith$ You / Optional$ True).
+t('Druid of Purification : choix par joueur des permanents d’autrui, puis destruction des choisis', () => {
+  const key = k('Druid of Purification');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const druid = H.add(s, 'A', key, 'battlefield');
+  const myRing = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const ringB = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const ringC = H.add(s, 'C', k('Sol Ring'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[druid], pid: 'A', to: 'battlefield', from: 'hand' });
+  let checks = 0;
+  for (let i = 0; i < 40 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.kind === 'ask') { MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: true }); continue; }
+      if (ch.pid === 'A' && (ch.items || []).some((x) => x.v === myRing)) return 'A se voit proposer son propre artefact';
+      const want = ch.pid === 'A' ? ringB : ch.pid === 'B' ? ringB : null; // C refuse
+      const item = (ch.items || []).find((x) => x.v === want) || (ch.items || []).find((x) => x.v === 'none');
+      MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: item ? [item.v] : [] });
+      checks++;
+    } else {
+      const p = (s.prio && s.prio.pid) || 'A'; MT.Rules.action(s, p, { type: 'pass' });
+    }
+  }
+  if (checks !== 3) return checks + ' choix posés (3 attendus : A, B, C)';
+  if (H.zone(s, myRing) !== 'battlefield') return 'l’artefact de A a été détruit à tort';
+  if (H.zone(s, ringB) !== 'graveyard') return 'le Sol Ring choisi par A et B est en ' + H.zone(s, ringB);
+  if (H.zone(s, ringC) !== 'battlefield') return 'le Sol Ring que C n’a pas choisi est en ' + H.zone(s, ringC) + ' (le refus doit le laisser en jeu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

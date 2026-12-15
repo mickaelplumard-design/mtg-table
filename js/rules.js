@@ -5728,7 +5728,7 @@
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional'],
-    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
+    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
@@ -6843,7 +6843,10 @@
       // Attach « vous pouvez attacher un objet choisi parmi Choices$ » (Gilgamesh, Goldwardens) : le choix
       // propose lui-même « Ne rien attacher » (pas de question oui/non avant le choix de l'objet).
       const fgAttOpt = p.DB === 'Attach' && !!p.Choices && p.Optional === 'True';
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt) {
+      // ChooseCard par joueur « each player may choose … » (Druid of Purification) : chaque joueur a son propre
+      // choix avec « Non », pas une question oui/non posée au contrôleur avant.
+      const fgChOpt = p.DB === 'ChooseCard' && p.Defined === 'Player' && p.Optional === 'True';
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -8814,11 +8817,14 @@
           // « each player may put two +1/+1 counters on a creature they control » (Agitator Ant) :
           // un choix par joueur, chacun parmi SES permanents, puis la suite une seule fois
           if (p.Defined === 'Player') {
-            const opened = fgWait(s, living(s), (q, then) => {
+            // « starting with you, each player … » (Druid of Purification) : l'ordre des questions commence par le contrôleur
+            const ord0 = living(s);
+            const pids = p.StartingWith === 'You' ? [ctrl].concat(ord0.filter((q) => q !== ctrl)).filter((q) => s.players[q]) : ord0;
+            const opened = fgWait(s, pids, (q, then) => {
               const cands = bfCards(s).filter((c) => fgValid(s, me, p.Choices || 'Card', { card: c }) && (p.ControlledByPlayer !== 'Chooser' || c.ctrl === q));
               if (!cands.length) return;
               const items = cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + ' (' + pn(s, q) + ')' }));
-              if (p.MinAmount === '0') items.push({ v: 'none', label: 'Non' });
+              if (p.MinAmount === '0' || p.Optional === 'True') items.push({ v: 'none', label: 'Non' });
               addMulti(s, q, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis une carte'}`, items,
                 { op: 'fgCard', n: 1, mand: p.Mandatory === 'True', mem: false, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: null, g: then && then.op === 'fgRest' ? then.g : null }, it.key);
             }, { it, ref: p.SubAbility || null, srcId: me.id, mem: true, lki: ctx.lki, ti: ctx.ti, last: ctx.last });
