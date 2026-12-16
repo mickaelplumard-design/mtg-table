@@ -25879,5 +25879,33 @@ t('Rite of Flame : {R}{R} puis {R} par carte « Rite of Flame » dans tous les c
   return run(dbC, 'sans Forge');
 });
 
+t('Feldon of the Third Path : jeton copie d’une créature du cimetière, artefact, célérité, sacrifié à la fin du tour', () => {
+  const s = H.game(db);
+  const feldon = H.add(s, 'A', k('Feldon of the Third Path'), 'battlefield');
+  s.cards[feldon].sick = false;
+  const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  for (let i = 0; i < 3; i++) { const m = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: m }); }
+  const chk = MT.Rules.activateCheck(s, 'A', feldon, 0, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: feldon, idx: 0 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === feldon);
+  if (!it) return 'la capacité ne s’est pas activée';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, []);
+  if (!cands.some((x) => x.id === giant)) return 'la créature du cimetière n’est pas proposée : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: giant }] });
+  H.resolve(s);
+  if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-3).map((e) => e.msg));
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!tok) return 'aucun jeton copie créé';
+  const d = s.db[tok.key] || {};
+  if (!/Hill Giant/.test(String(d.name || ''))) return 'le jeton n’est pas une copie de Hill Giant : ' + d.name;
+  if (!/\bArtifact\b/.test(String(d.type || '')) || !/\bCreature\b/.test(String(d.type || ''))) return 'type du jeton : ' + d.type;
+  if (!MT.Rules.kwOf(s, tok).haste) return 'le jeton n’a pas la célérité';
+  if (!(s.delayed || []).some((x) => x.end && x.id === tok.id && x.to === 'graveyard')) return 'aucun sacrifice programmé : ' + JSON.stringify(s.delayed);
+  H.nextTurn(s);
+  if (s.players.A.zones.battlefield.includes(tok.id)) return 'le jeton n’a pas été sacrifié à la fin du tour';
+  return H.zone(s, giant) === 'graveyard' ? true : 'la carte d’origine a changé de zone : ' + H.zone(s, giant);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

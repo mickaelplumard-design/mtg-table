@@ -9515,8 +9515,10 @@
             return;
           }
           // ValidTgts sans Defined$ (Echoing Assault) : le script copie la/les CIBLE(S) choisies, pas la source.
+          // TgtZone$ Graveyard (Feldon) : la cible est une carte du cimetière, pas un permanent du champ.
+          const tgtGy = /Graveyard/.test(String(p.TgtZone || ''));
           const tgtCopy = (!p.Defined && !chSel && p.ValidTgts && (it.targets || []).length)
-            ? (it.targets || []).map((t) => t && t.id && s.cards[t.id]).filter((x) => x && onBf(x)) : null;
+            ? (it.targets || []).map((t) => t && t.id && s.cards[t.id]).filter((x) => x && (onBf(x) || (tgtGy && zoneOf(s, x.id) === 'graveyard'))) : null;
           const copyPool = tgtCopy && tgtCopy.length ? tgtCopy : (isTrigs ? trigBatch : defPool ? defPool : spellTgts ? spellTgts : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')));
           for (const c of copyPool) copyOne(c);
           break;
@@ -11460,8 +11462,10 @@
         const ids = copyToken(s, q, c0, 1, '');
         if (ids.length) L(s, ctrl, `${pn(s, q)} crée un jeton copie de §0.`, [c0.key]);
       }],
-      // Copies : « create a token that's a copy of it / target creature, except it isn't legendary »
-      [/^(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|(?:another )?target [a-z ]+?|equipped creature|enchanted creature|enchanted artifact)(?:, except (.+))?$/, (m) => {
+      // Copies : « create a token that's a copy of it / target creature, except it isn't legendary ».
+      // « target creature card in your graveyard » n'est PAS ce motif : la cible n'est pas un permanent
+      // du champ (le script Forge CopyPermanent + TgtZone$ Graveyard s'en charge, p.ex. Feldon).
+      [/^(?!.*\b(?:graveyard|exile|library)\b)(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|(?:another )?target [a-z ]+?|equipped creature|enchanted creature|enchanted artifact)(?:, except (.+))?$/, (m) => {
         const who = m[m.length - 2], except = m[m.length - 1] || ''; // (NW contient lui-même un groupe)
         const host = () => { const e = src && s.cards[src.id]; return e && e.attachedTo && zoneOf(s, e.attachedTo) === 'battlefield' ? s.cards[e.attachedTo] : null; };
         const c = who === 'CARDNAME' ? (src && s.cards[src.id]) : /^target/.test(who) ? (tCard() || lastC) : /^(equipped|enchanted)/.test(who) ? host() : who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard() || lastC || refCard()) : (itCard() || (it.ctxId && s.cards[it.ctxId]) || lastC || refCard());
