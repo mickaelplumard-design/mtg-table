@@ -7573,7 +7573,7 @@
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
       const subCtrCost = seen.size === 1 && fgSubCounterCost(p.Cost) && sc.trig.some((t) => t.Execute === ref && t.OptionalDecider === 'You');
-      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -8169,6 +8169,14 @@
           ctx.cpaid = name;
         }
         const exGC = /^ExileFromGrave<1\/([^>]+)>$/.exec(p.Cost || '');
+        if (exGC && /^CARDNAME$/i.test(exGC[1]) && fgMayCostDesc(sc, ref)) { // « you may exile this card from your graveyard » (Kozilek's Return, Ugin's Binding)
+          const selfC = me && cardOf(me.id);
+          if (!selfC || zoneOf(s, selfC.id) !== 'graveyard') return; // plus au cimetière : coût non payable, l'effet n'a pas lieu
+          const descS = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : exiler cette carte du cimetière ? (« ${descS} »)`,
+            { op: 'fgExileSelfCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
+          return;
+        }
         if (exGC && /TriggeredCards/.test(exGC[1]) && fgMayCostDesc(sc, ref)) {
           const batchE = (it.discGen != null && s.discAll && s.discAll.g === it.discGen) ? s.discAll.ids : [];
           const candsE = batchE.filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard' && fgValid(s, me, exGC[1], { card: cc }); });
@@ -19324,6 +19332,15 @@
       if (!cands.length) { L(s, ch.pid, `Rien à sacrifier pour §0.`, [ch.key]); return; }
       const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
       addPick(s, ch.pid, `§0 : quel permanent sacrifier ?`, cands, { op: 'fgSacPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, sac: o.sac, nSac: o.nSac, done: o.done || 0 }, ch.key, cands.length, cands.map(nm));
+      return;
+    }
+    if (o.op === 'fgExileSelfCost') { // coût « ExileFromGrave<1/CARDNAME> » (Kozilek's Return, Ugin's Binding)
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} n’exile pas §0 du cimetière.`, [ch.key]); return; }
+      if (!me || zoneOf(s, me.id) !== 'graveyard') { L(s, ch.pid, `§0 n'est plus au cimetière : coût non payé.`, [ch.key], 'sys'); return; }
+      St().moveCard(s, ch.pid, me.id, { zone: 'exile' }, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} exile §0 du cimetière (coût).`, [me.key]);
+      forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
       return;
     }
     if (o.op === 'fgForage') { // coût « Forage » : exiler trois cartes de son cimetière ou sacrifier une Nourriture

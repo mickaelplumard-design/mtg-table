@@ -27396,5 +27396,37 @@ t('Edgewalker : les sorts de Clerc coûtent {W}{B} de moins (réduction colorée
   return true;
 });
 
+// Kozilek's Return : « you may exile this card from your graveyard » (coût ExileFromGrave<1/CARDNAME>) puis 5 blessures.
+t("Kozilek's Return : exil du cimetière (coût) puis 5 blessures à chaque créature", () => {
+  const s = H.game(db);
+  const kr = H.add(s, 'A', k("Kozilek's Return"), 'graveyard');
+  const victim = H.add(s, 'B', k('Assimilation Assessor'), 'battlefield'); // 5/5 : survit à 2, meurt à 5
+  const bane = H.add(s, 'A', k('Bane of Bala Ged'), 'hand'); // Eldrazi 7 de valeur de mana
+  const yes0 = H.yes; H.yes = true;
+  try { H.act(s, 'A', { type: 'cast', id: bane, free: true }); H.resolve(s); } finally { H.yes = yes0; }
+  if ((s.log || []).some((l) => l.kind === 'manual' && /Kozilek's Return/.test(l.msg || ''))) return 'ligne ✋ pour Kozilek\'s Return';
+  if (H.zone(s, kr) !== 'exile') return 'zone = ' + H.zone(s, kr) + ' (exil attendu)';
+  if (H.zone(s, victim) !== 'graveyard') return 'le 5/5 devait mourir des 5 blessures (zone ' + H.zone(s, victim) + ')';
+  return true;
+});
+
+// Ugin's Binding : exil du cimetière puis retour de tous les permanents non-terrain que l'adversaire contrôle.
+t("Ugin's Binding : exil du cimetière puis retour des permanents non-terrain adverses", () => {
+  const s = H.game(db);
+  const ub = H.add(s, 'A', k("Ugin's Binding"), 'graveyard');
+  const oppCre = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const oppLand = H.add(s, 'B', k('Forest'), 'battlefield');
+  const mine = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const bane = H.add(s, 'A', k('Bane of Bala Ged'), 'hand'); // incolore, valeur de mana 7
+  const yes0 = H.yes; H.yes = true;
+  try { H.act(s, 'A', { type: 'cast', id: bane, free: true }); H.resolve(s); } finally { H.yes = yes0; }
+  if ((s.log || []).some((l) => l.kind === 'manual' && /Ugin's Binding/.test(l.msg || ''))) return 'ligne ✋ pour Ugin\'s Binding';
+  if (H.zone(s, ub) !== 'exile') return 'zone = ' + H.zone(s, ub) + ' (exil attendu)';
+  if (H.zone(s, oppCre) !== 'hand') return 'créature adverse zone = ' + H.zone(s, oppCre) + ' (main attendue)';
+  if (H.zone(s, oppLand) !== 'battlefield') return 'terrain adverse déplacé : ' + H.zone(s, oppLand);
+  if (H.zone(s, mine) !== 'battlefield') return 'ma créature déplacée : ' + H.zone(s, mine);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
