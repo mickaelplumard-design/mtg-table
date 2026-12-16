@@ -23043,5 +23043,92 @@ t('Gix, Yawgmoth Praetor : aucune blessure à son propre contrôleur ne déclenc
   return true;
 });
 
+// 1089. Delina, Wild Mage : « choose target creature you control, then roll a d20.
+// 1—14 | Create a tapped and attacking token that's a copy of that creature, except it's not legendary and it has
+// "At end of combat, exile this token." » (Forge : T:Mode$ Attacks | Execute$ DBLoop ; Repeat avec RepeatCheckSVar+RepeatOptional ;
+// CopyPermanent AddTriggers$ TrigPhase / AddSVars$ DelinaTrigExile).
+t('Delina, Wild Mage : 1—14 crée un jeton copie non légendaire, engagé et attaquant, puis l’exile à la fin du combat', () => {
+  const rnd = Math.random; Math.random = () => 0.2; // d20 = 5 → 1—14
+  try {
+    const s = H.game(db); s.turn = { pid: 'A', n: 100, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.stack = []; s.choices = [];
+    const del = H.add(s, 'A', k('Delina, Wild Mage'), 'battlefield');
+    const brago = H.add(s, 'A', k('Brago, King Eternal'), 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: del, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    const it = (s.stack || []).find((x) => /choose target creature you control/i.test(String(x.text || '')));
+    if (!it) return 'le déclencheur de Delina n’est pas sur la pile';
+    if (!(MT.Rules.tgtCands(s, 'A', it.sid, 0) || []).some((x) => x.id === brago)) return 'la créature contrôlée n’est pas proposée comme cible';
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: brago }] });
+    H.resolve(s);
+    const toks = bfCardsOf(s, 'A').filter((c) => c.token && c.ctrl === 'A');
+    if (toks.length !== 1) return 'jeton copie attendu : ' + toks.length + ' présent(s)';
+    const tok = toks[0];
+    if (!/^tok:copy:/.test(tok.key)) return 'le jeton n’est pas une copie : ' + tok.key;
+    if (!s.combat.attackers[tok.id]) return 'le jeton copie n’attaque pas';
+    if (!tok.tapped) return 'le jeton copie n’arrive pas engagé';
+    if (/Legendary/.test((s.db[tok.key] || {}).type || '')) return 'le jeton copie est resté légendaire : ' + s.db[tok.key].type;
+    if (!(tok.fgTrig || []).some((x) => x.fg && x.fg.Mode === 'Phase' && x.fg.Phase === 'EndCombat')) return 'le jeton n’a pas reçu son déclencheur de fin de combat';
+    // Fin du combat : le déclencheur « At end of combat, exile this token. » part sur la pile et exilie le jeton
+    // (111.7 : un jeton qui quitte le champ de bataille cesse d'exister — il sort de s.cards).
+    MT.Rules.fire(s, 'F:Phase', { step: 'ecombat', pid: 'A' });
+    if (!(s.stack || []).some((x) => /exile this token/i.test(String(x.text || '')))) return 'le déclencheur de fin de combat n’est pas parti sur la pile';
+    H.resolve(s);
+    if ((s.players.A.zones.battlefield || []).includes(tok.id) || s.cards[tok.id]) return 'le jeton copie est encore sur le champ de bataille à la fin du combat';
+    if (!(s.log || []).some((l) => /exil/i.test(String(l.msg || '')))) return 'aucune trace d’exil dans le journal';
+    return true;
+  } finally { Math.random = rnd; }
+});
+
+// 1090. Delina, Wild Mage : 15—20 → « Create one of those tokens. You may roll again. » : question posée, oui → second jeton,
+// et le SVar RepeatCheck remis à 0 par le second résultat (1—14) arrête la boucle ; non → un seul jeton, aucune question restante.
+t('Delina, Wild Mage : 15—20 redemande de relancer et le refus arrête la boucle', () => {
+  const run = (seqs) => {
+    const rnd = Math.random; let n = 0; Math.random = () => seqs[Math.min(n++, seqs.length - 1)];
+    try {
+      H.yes = true;
+      const s = H.game(db); s.turn = { pid: 'A', n: 101, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+      s.stack = []; s.choices = [];
+      const del = H.add(s, 'A', k('Delina, Wild Mage'), 'battlefield');
+      const brago = H.add(s, 'A', k('Brago, King Eternal'), 'battlefield');
+      s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+      H.act(s, 'A', { type: 'attack', id: del, def: 'B' });
+      H.act(s, 'A', { type: 'confirmAttack' });
+      const it = (s.stack || []).find((x) => /choose target creature you control/i.test(String(x.text || '')));
+      if (!it) return { err: 'le déclencheur de Delina n’est pas sur la pile' };
+      H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: brago }] });
+      H.resolve(s);
+      const toks = bfCardsOf(s, 'A').filter((c) => c.token && c.ctrl === 'A');
+      return { n: toks.length, choices: (s.choices || []).length, stack: (s.stack || []).length };
+    } finally { Math.random = rnd; H.yes = true; }
+  };
+  // 18 puis 5 : oui → 2 jetons, la boucle s'arrête d'elle-même (RepeatCheck = 0)
+  const a = run([0.85, 0.2]); if (a.err) return a.err;
+  if (a.n !== 2) return 'relance acceptée : ' + a.n + ' jeton(s) (2 attendus)';
+  if (a.choices) return 'une question est restée en attente après la fin de la boucle';
+  // refus explicite : on répond non à la question « répéter »
+  {
+    const rnd = Math.random; Math.random = () => 0.85; // 15—20
+    try {
+      const s = H.game(db); s.turn = { pid: 'A', n: 102, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+      s.stack = []; s.choices = [];
+      const del = H.add(s, 'A', k('Delina, Wild Mage'), 'battlefield');
+      const brago = H.add(s, 'A', k('Brago, King Eternal'), 'battlefield');
+      s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+      H.act(s, 'A', { type: 'attack', id: del, def: 'B' });
+      H.act(s, 'A', { type: 'confirmAttack' });
+      const it = (s.stack || []).find((x) => /choose target creature you control/i.test(String(x.text || '')));
+      if (!it) return 'le déclencheur de Delina n’est pas sur la pile (refus)';
+      H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: brago }] });
+      H.yes = false; H.resolve(s); H.yes = true;
+      const toks = bfCardsOf(s, 'A').filter((c) => c.token && c.ctrl === 'A');
+      if (toks.length !== 1) return 'relance refusée : ' + toks.length + ' jeton(s) (1 attendu)';
+      if ((s.choices || []).length) return 'la question de relance est restée en attente après le refus';
+    } finally { Math.random = rnd; H.yes = true; }
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

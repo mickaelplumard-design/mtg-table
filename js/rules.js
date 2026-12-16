@@ -6037,7 +6037,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
@@ -7048,6 +7048,15 @@
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { const nmodes = [p.RepeatPlayers, p.RepeatCards, p.RepeatTypesFrom].filter(Boolean).length; if (!p.RepeatSubAbility || nmodes !== 1) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|TargetedAndYou|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; if (p.RepeatTypesFrom) { const m = /^Valid(Library|Graveyard|Hand|Exile|Battlefield|Permanent)\s+(.+)$/.exec(String(p.RepeatTypesFrom).trim()); if (!m || !fgKnown(m[2])) return 'filtre ' + p.RepeatTypesFrom; } const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
+      // AddTriggers$ / AddSVars$ (Delina, Wild Mage) : le jeton copié reçoit un déclencheur du script
+      if (api === 'CopyPermanent' && (p.AddTriggers || p.AddSVars)) {
+        for (const nm of String(p.AddSVars || '').split(' & ').map((x) => x.trim()).filter(Boolean)) if (!sc.svar[nm]) return 'copie svar ' + nm;
+        for (const nm of String(p.AddTriggers || '').split(' & ').map((x) => x.trim()).filter(Boolean)) {
+          const v = sc.svar[nm], tp = v && fgParams(v);
+          if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp)) return 'copie déclencheur ' + nm;
+          FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'copie déclencheur: ' + w;
+        }
+      }
       if (api === 'MoveCounter' && ((p.Source && !String(p.Source).split(' & ').every((x) => fgDefOk(x))) || (p.ValidSource && !fgKnown(p.ValidSource)) || (p.CounterNum && p.CounterNum !== 'All' && p.CounterNum !== 'Any' && !fgAmountOk(sc, p.CounterNum)))) return 'marqueurs déplacés';
       if (api === 'Counter' && p.Destination && !/^(Exile|Hand|Library|Graveyard)$/.test(p.Destination)) return 'contresort zone';
       if (api === 'Pump' && p.Duration && !/^(Permanent|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) return 'durée ' + p.Duration;
@@ -8897,8 +8906,12 @@
             // TokenAttacking$ TriggeredAttackedTarget (Echoing Assault) : il attaque le joueur attaqué
             // par le déclencheur (ctxTgt), celui qu'a désigné AttackedTarget$ Player.
             if ((p.TokenAttacking === 'True' || p.TokenAttacking === 'TriggeredAttackedTarget') && s.combat && s.combat.attackers) {
-              const def = p.TokenAttacking === 'TriggeredAttackedTarget' ? it.ctxTgt : (s.combat.attackers[c.id] || null);
-              for (const id of made) { if (def && s.players[def]) s.combat.attackers[id] = def; s.cards[id].tapped = true; }
+              // La créature copiée n'attaque pas toujours (Delina copie une autre créature que l'attaquante) :
+              // on retombe sur le défenseur du déclencheur (ctxTgt = joueur ou planeswalker attaqué), puis sur un attaquant existant.
+              let def = p.TokenAttacking === 'TriggeredAttackedTarget' ? it.ctxTgt : (s.combat.attackers[c.id] || null), pwTgt = null;
+              if (!def && it.ctxTgt) { if (s.players[it.ctxTgt]) def = it.ctxTgt; else if (s.cards[it.ctxTgt] && s.cards[it.ctxTgt].ctrl) { pwTgt = it.ctxTgt; def = s.cards[it.ctxTgt].ctrl; } }
+              if (!def) def = Object.values(s.combat.attackers || {})[0] || null;
+              for (const id of made) { if (def && s.players[def]) { s.combat.attackers[id] = def; if (pwTgt && s.combat.pw) s.combat.pw[id] = pwTgt; } s.cards[id].tapped = true; }
             }
             for (const id of made) {
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
@@ -8916,7 +8929,20 @@
                   d.text = String(d.text || '').trim() + '\n' + `{${(cost || '').match(/^2/) ? '2' : '0'}}, {T}, Sacrifice this artifact: You gain ${life} life.`;
                 }
               }
-              if (p.TokenTapped === 'True') s.cards[id].tapped = true; if (p.PumpKeywords) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase()); }
+              if (p.TokenTapped === 'True') s.cards[id].tapped = true; if (p.PumpKeywords) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
+              // AddTriggers$ / AddSVars$ (Delina, Wild Mage) : le jeton copié reçoit un déclencheur du script source
+              // (« At end of combat, exile this token. ») — fgGrant porte la clé de la source pour retrouver son script.
+              if (p.AddTriggers) {
+                const trs = [];
+                for (const nm2 of String(p.AddTriggers).split(' & ')) {
+                  const v = sc.svar[nm2.trim()], tp = v && fgParams(v);
+                  if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) continue;
+                  const m2 = String(tp.TriggerDescription || '').match(/^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
+                  trs.push({ ev: 'F:' + tp.Mode, fg: tp, f: {}, cond: m2 ? m2[1] : '', eff: m2 ? m2[2] : String(tp.TriggerDescription || ''), text: tp.TriggerDescription || nm2,
+                    fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription, fgGrant: me.key });
+                }
+                if (trs.length) s.cards[id].fgTrig = (s.cards[id].fgTrig || []).concat(trs);
+              } }
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
             }
           };
@@ -9793,6 +9819,14 @@
         case 'Repeat': {
           if (p.RepeatCheckSVar) { // « … puis répétez ce processus » tant que la condition Forge est remplie (Grist)
             const cm = String(p.RepeatSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/);
+            if (cm && p.RepeatOptional === 'True') { // « You may roll again » (Delina, Wild Mage) : une itération, puis on redemande
+              const cx0 = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx0);
+              const lv = fgAmount(s, it, sc, p.RepeatCheckSVar, ctx);
+              const rv = /^\d+$/.test(cm[2]) ? +cm[2] : fgAmount(s, it, sc, cm[2], ctx);
+              if (fgCmp(lv, cm[1], rv)) addAsk(s, ctrl, `${St().cardName(s, me)} : répéter ?`, { op: 'fgRepChk', srcId: me.id, ref: p.RepeatSubAbility, sub: p.SubAbility || null, check: p.RepeatCheckSVar, cmp: String(p.RepeatSVarCompare || 'GE1'), it, lki: ctx.lki || [], ti: ctx.ti || 0, last: ctx.last }, me.key);
+              else if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: ctx.ti || 0, last: ctx.last });
+              break;
+            }
             for (let j = 0; j < 200; j++) {
               const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx);
               if (!cm) break;
@@ -17341,6 +17375,16 @@
       if (yes) { St().shuffleLib(s, ch.pid); L(s, ch.pid, `${pn(s, ch.pid)} mélange sa bibliothèque.`, []); }
       else { const top = o.top.filter((id) => s.players[ch.pid].zones.library.includes(id)); if (top.length > 1) startDig(s, ch.pid, top, { dest: 'top', n: top.length }, o.it); }
       return;
+    }
+    if (o.op === 'fgRepChk') { // répétition facultative sous condition Forge (Delina, Wild Mage)
+      const me2 = s.cards[o.srcId]; const fe = me2 && fgEntry(s, o.it);
+      const cx = { me: me2, src: me2, lki: o.lki || [], ti: o.ti || 0, last: o.last, ok: false };
+      const cm = String(o.cmp || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/);
+      const again = () => { if (!fe || !cm) return false; const lv = fgAmount(s, o.it, fe.sc, o.check, cx); const rv = /^\d+$/.test(cm[2]) ? +cm[2] : fgAmount(s, o.it, fe.sc, cm[2], cx); return fgCmp(lv, cm[1], rv); };
+      if (yes && fe) forgeRun(s, o.it, fe.sc, o.ref, cx);
+      if (yes && again()) { addAsk(s, ch.pid, `${St().cardName(s, me2)} : répéter encore ?`, Object.assign({}, o, { lki: cx.lki, ti: cx.ti }), me2 ? me2.key : null); return true; }
+      if (o.sub && fe) forgeRun(s, o.it, fe.sc, o.sub, cx);
+      return true;
     }
     if (o.op === 'fgRepeat') { // « répéter ce processus » : on redemande tant que le joueur dit oui
       const me2 = s.cards[o.srcId]; const fe = me2 && fgEntry(s, o.it);
