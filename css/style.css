@@ -2804,10 +2804,13 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   #modal .dv-mh-brk { display: block; order: 3; flex: 0 0 100%; height: 0; }
   #modal .dv-acts > button, #modal .dv-acts > .dv-fmt-wrap { flex: 0 0 var(--dv-w); width: var(--dv-w); min-width: 0; }
   #modal .dv-acts > button[data-close] { flex: 0 0 auto; width: auto; min-width: 92px; }
+  /* Sept actions : Duel et Multi se partagent la place disponible. */
+  #modal .dv-acts:has(> [data-dvren]) { --dv-w: min(42px, (100% - 114px) / 5); }
+  #modal .dv-acts:has(> [data-dvren]) > .dv-fmt-wrap:has(> [data-dvfmt]) { flex: 1 0 42px; }
   #modal .dv-ana-h { grid-template-columns: auto minmax(0, 1fr); min-width: 0; max-width: 100%; gap: 5px 6px; }
   #modal .dv-ana-h > .blk-title:not(.dv-brkt) { grid-column: 1; grid-row: 1; }
   #modal .dv-ana-h > .dv-brkt { grid-column: 2; grid-row: 1; justify-self: end; }
-  #modal .dv-ana-mechs { grid-column: 1 / -1; grid-row: 2; min-width: 0; max-width: 100%; justify-content: center; gap: 5px 6px; }
+  #modal .dv-ana-mechs { grid-column: 1 / -1; grid-row: 2; min-width: 0; max-width: 100%; justify-content: flex-start; gap: 5px 6px; }
   #modal .dv-ana-c { min-width: 0; max-width: 100%; }
   #modal .dv-ana-c > span { min-width: 0; max-width: 100%; }
   #modal .dv-lh { min-width: 0; max-width: 100%; }
