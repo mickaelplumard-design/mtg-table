@@ -2703,7 +2703,7 @@
   dvTip.id = 'dvTip'; dvTip.setAttribute('role', 'tooltip'); dvTip.hidden = true;
   document.body.appendChild(dvTip);
   let dvTipFor = null, dvTipHoldTimer = 0, dvTipHoldAt = 0;
-  const dvTipBtn = (e) => (e.target && e.target.closest ? e.target.closest('.dv-acts button[data-tip]') : null);
+  const dvTipBtn = (e) => (e.target && e.target.closest ? e.target.closest('.dv-acts button[data-tip], #modal .dv-mech[data-tip]') : null);
   function dvTipPlace(btn) {
     const r = btn.getBoundingClientRect(), tr = dvTip.getBoundingClientRect();
     let left = r.left + r.width / 2 - tr.width / 2;
@@ -7411,6 +7411,7 @@
       const csel = modal.curveSel;
       const selCards = an && csel != null ? ((an.byMv[cmode] || [])[csel] || []) : null;
       const br = MT.Deck.deckBracket ? MT.Deck.deckBracket(dk.cards, db) : null;
+      const mechs = MT.Deck.deckMechanics ? MT.Deck.deckMechanics(dk.cards, db) : [];
       const ms = MT.Deck.manaStats ? MT.Deck.manaStats(dk.cards, db) : null;
       const mvTxt = (x) => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
       // Miniatures rondes : illustration de la carte (choix perso > cloud > base), comme les
@@ -7496,7 +7497,7 @@
           <div class="dv-pie-l">${leg || '<span class="muted">aucun</span>'}</div></div></div>`;
       };
       const anaHtml = an && !edit ? `<div class="dv-ana">
-        <div class="dv-ana-h"><b class="t">📊 Analyse</b>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}</div>
+        <div class="dv-ana-h"><b class="t">📊 Analyse</b>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</div>
         <div class="dv-ana-c">
           <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
           <span>Médiane <b>${mvTxt(an.medianWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.medianWithLands)})</span></span>

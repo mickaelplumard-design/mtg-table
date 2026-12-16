@@ -948,6 +948,117 @@
     };
   }
 
+  // ---------- Mécaniques clés du deck (attribution automatique) ----------
+  // Chaque thème a son propre seuil ; on garde les 3 scores les plus forts (score = cartes / seuil).
+  const MECH_SUBFR = {
+    rat: 'rats', dragon: 'dragons', elf: 'elfes', bear: 'ours', angel: 'anges', zombie: 'zombies',
+    spider: 'araignées', dinosaur: 'dinosaures', god: 'dieux', mutant: 'mutants', halfling: 'halfelins',
+    vampire: 'vampires', goblin: 'gobelins', merfolk: 'ondins', knight: 'chevaliers', beast: 'bêtes',
+    cat: 'chats', wolf: 'loups', snake: 'serpents', horror: 'horreurs', giant: 'géants', soldier: 'soldats',
+    elephant: 'éléphants', construct: 'constructions', spirit: 'esprits', djinn: 'djinns', elemental: 'élémentals',
+  };
+  // Types trop génériques : ils ne font pas une mécanique clé à eux seuls.
+  const MECH_TRIBAL_IGNORE = new Set(['human', 'wizard', 'warrior', 'cleric', 'rogue', 'soldier', 'advisor', 'citizen', 'peasant', 'artificer', 'scout', 'pirate', 'berserker', 'ally', 'detective', 'noble', 'wall', 'ninja', 'plant', 'shaman', 'druid']);
+  function deckMechanics(cards, db) {
+    const main = (cards || []).filter((c) => c && (Number(c.n) || 0) > 0);
+    const subs = new Map();
+    let nonLand = 0, isCount = 0, creatures = 0;
+    let ari = 0, rean = 0, mill = 0, disc = 0, tok = 0, landf = 0, blink = 0, p1p1 = 0, m1m1 = 0;
+    let superf = 0, volt = 0, enchPay = 0, artSyn = 0, def = 0, face = 0, nin = 0, dt = 0, van = 0;
+    let don = 0, treas = 0, food = 0, dmg = 0, ctrl = 0, spellSyn = 0, exil = 0;
+    let liPay = 0, liGain = 0, liLink = 0;
+    const sacRe = /\bsacrifice (?:a|an|another|one|two|three|\d+|X) (?:creature|permanent|artifact|token|creatures|permanents)s?\b/i;
+    const diesRe = /\b(?:when|whenever) [^.\n]{0,70}\bdies\b/i;
+    const dealtDiesRe = /dealt damage[^.\n]{0,40}\bdies\b/i;
+    const liPayRe = /whenever you gain life|if you(?:'ve| have)? gained life|for each life you gained|life you gained|whenever an opponent loses life,? you gain|whenever one or more opponents lose life,? you gain/i;
+    const liGainRe = /\byou gain (?:X|\d+|that much|life)\b|\bgains? (?:X|\d+|that much) life\b/i;
+    for (const e of main) {
+      const d = (db || {})[e.key] || {};
+      const n = Number(e.n) || 0;
+      const t = String(d.text || '');
+      const ty = String(d.type || '');
+      if (/\bLand\b/.test(ty) && !/\bCreature\b/.test(ty)) continue;
+      nonLand += n;
+      const isCreature = /\bCreature\b/.test(ty);
+      const creatureText = t.replace(/[\s.]/g, '');
+      if (/\b(?:Instant|Sorcery)\b/.test(ty)) isCount += n;
+      if (sacRe.test(t) || (diesRe.test(t) && !dealtDiesRe.test(t))) ari += n;
+      if (/\breturn [^.\n]{0,90}creature cards?[^.\n]{0,50}from (?:a|your|target player's|an opponent's|all)? ?graveyards?[^.\n]{0,50}to (?:the )?battlefield|\bput [^.\n]{0,70}creature card from (?:a|your|target player's|an opponent's)? ?graveyard onto the battlefield/i.test(t)) rean += n;
+      if (/\bmills? \d+|\bmill(?:ed|ing)? (?:a|the|that many|\d+)|\bput (?:the top )?(?:\d+|a|one|two|three|four|five|six|seven|eight|nine|ten|that many|X) cards? of (?:their|your|his or her|a player's|target player's|each player's) library into (?:their|your|his or her|a|the)? ?graveyard/i.test(t)) mill += n;
+      if (/(?:target|each|all|an?|that|defending) (?:opponent|player|opponents|players)[^.\n]{0,50}discards?|\b(?:when|whenever) (?:an? )?(?:opponent|player) discards|each player discards|defending player discards/i.test(t)) disc += n;
+      if (/\bcreate (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|that many|X|\d+) [^.\n]*tokens?\b/i.test(t)) tok += n;
+      if (/\bcreate [^.\n]*treasure token/i.test(t)) treas += n;
+      if (/\bcreate [^.\n]*food token/i.test(t)) food += n;
+      if (/\blandfall\b|whenever (?:a|an) land (?:you control )?enters|play (?:an|one) additional land|you may play (?:an|one) additional land/i.test(t)) landf += n;
+      if (/exile [^.\n]{0,90} you control[^.\n]{0,60}return (?:it|that card|those cards|them) to the battlefield|return (?:it|that card) to the battlefield under (?:your|its owner's) control at the beginning of the (?:next )?end step/i.test(t)) blink += n;
+      if (/\+1\/\+1 counters?/i.test(t)) p1p1 += n;
+      if (/-1\/-1 counters?/i.test(t)) m1m1 += n;
+      if (/planeswalker/i.test(ty)) superf += n;
+      if (/\b(?:equipment|aura)\b/i.test(ty) || /equipped creature|enchanted creature/i.test(t)) volt += n;
+      if (/(?:whenever|when) (?:you cast an enchantment|an enchantment enters|an enchantment you control enters)|enchantment spells you cast|constellation|for each enchantment you control/i.test(t)) enchPay += n;
+      if (/artifact (?:spells? you cast|you control|card|cards)|whenever you cast an artifact|affinity for artifacts/i.test(t)) artSyn += n;
+      if (/\b(?:defender|toughness rather than its power)\b/i.test(t + ' ' + ty)) def += n;
+      if (/\b(?:morph|megamorph|manifest(?: dread)?|disguise|cloak|turn(?:ed)? face up|face-down|face down)\b/i.test(t)) face += n;
+      if (/\bninjutsu\b/i.test(t)) nin += n;
+      if (/\b(?:deathtouch|toxic \d+|infect|wither)\b/i.test(t + ' ' + ty)) dt += n;
+      if (/\b(?:without abilities|with no abilities|no abilities)\b/i.test(t) || (isCreature && !creatureText)) van += n;
+      if (/(?:opponent|player) gains control of|exchange control of/i.test(t)) don += n;
+      if (/\bdeals? (?:X|\d+) damage\b|\bdeals that much damage\b/i.test(t)) dmg += n;
+      if (/counter target (?:spell|noncreature spell|instant|sorcery|enchantment|artifact|creature spell)/i.test(t)) ctrl += n;
+      if (/\bexile\b/i.test(t)) exil += n;
+      if (/instant (?:or|and) sorcery|instant or sorcery spell|copy target instant|magecraft|whenever you cast (?:an )?instant/i.test(t)) spellSyn += n;
+      if (liPayRe.test(t)) liPay += n;
+      else if (liGainRe.test(t)) liGain += n;
+      else if (/\blifelink\b/i.test(t)) liLink += n;
+      if (isCreature) {
+        creatures += n;
+        const dash = ty.indexOf('—');
+        if (dash >= 0) for (const st of ty.slice(dash + 1).toLowerCase().split(/[\s,]+/)) {
+          if (/^[a-z][a-z'-]*$/.test(st)) subs.set(st, (subs.get(st) || 0) + n);
+        }
+      }
+    }
+    const out = [];
+    const add = (key, label, note, count, score) => { if (count > 0) out.push({ key, label, note, count, score }); };
+    if (ari >= 12) add('aristocrate', 'Aristocrate', 'Sacrifices de créatures et déclenchements de mort', ari, ari / 12);
+    if (rean >= 6) add('reanimation', 'Réanimation', 'Retour de créatures depuis les cimetières', rean, rean / 6);
+    if (mill >= 5) add('meule', 'Meule', 'Cartes envoyées de la bibliothèque au cimetière', mill, mill / 5);
+    const liTotal = liPay + liGain + liLink;
+    if ((liPay >= 3 && liTotal >= 8) || (liPay >= 2 && liTotal >= 12)) add('lifegain', 'Lifegain', 'Gain de vie et effets qui en profitent', liTotal, liTotal / 8);
+    if (disc >= 8) add('discard', 'Défausse', 'L’adversaire défausse des cartes', disc, disc / 8);
+    if (tok >= 10) add('tokens', 'Jetons', 'Création de jetons', tok, tok / 10);
+    if ((spellSyn >= 5 && isCount >= 15) || (spellSyn >= 3 && isCount >= 20)) add('spellslinger', 'Spellslinger', 'Sorts instantanés et rituels', spellSyn, Math.max(spellSyn / 5, isCount / 20));
+    if (landf >= 6) add('landfall', 'Landfall', 'Effets déclenchés par les terrains', landf, landf / 6);
+    if (blink >= 5) add('blink', 'Blink', 'Exil puis retour sur le champ de bataille', blink, blink / 5);
+    if (p1p1 >= 10) add('p1p1', 'Marqueurs +1/+1', 'Marqueurs +1/+1', p1p1, p1p1 / 10);
+    if (m1m1 >= 10) add('m1m1', 'Marqueurs -1/-1', 'Marqueurs -1/-1', m1m1, m1m1 / 10);
+    if (superf >= 5) add('superfriends', 'Superfriends', 'Planeswalkers', superf, superf / 5);
+    if (volt >= 10) add('voltron', 'Voltron', 'Équipements et auras pour renforcer le commandant', volt, volt / 10);
+    if (enchPay >= 6) add('enchantress', 'Enchantress', 'Enchantements et déclenchements liés', enchPay, enchPay / 6);
+    if (artSyn >= 10) add('artefacts', 'Artefacts', 'Synergies artefacts', artSyn, artSyn / 10);
+    if (def >= 12) add('defenders', 'Défenseurs', 'Créatures avec défenseur et endurance', def, def / 12);
+    if (face >= 8) add('facedown', 'Face cachée', 'Morph, manifestation et cartes face cachée', face, face / 8);
+    if (nin >= 5) add('ninjutsu', 'Ninjutsu', 'Attaques via ninjutsu', nin, nin / 5);
+    if (dt >= 10) add('deathtouch', 'Contact mortel', 'Contact mortel, toxique ou infect', dt, dt / 10);
+    if (van >= 15) add('vanilla', 'Sans capacités', 'Créatures sans capacités', van, van / 15);
+    if (don >= 6) add('don', 'Don', 'Donner ou échanger des permanents', don, don / 6);
+    if (treas >= 8) add('treasure', 'Trésors', 'Création de jetons Trésor', treas, treas / 8);
+    if (food >= 8) add('food', 'Nourriture', 'Création de jetons Nourriture', food, food / 8);
+    if (dmg >= 15) add('damage', 'Dégâts directs', 'Effets de dégâts directs', dmg, dmg / 15);
+    if (ctrl >= 8) add('controle', 'Contrôle', 'Contresorts et perturbation', ctrl, ctrl / 8);
+    if (exil >= 18) add('exile', 'Exil', 'Effets d\u2019exil et gestion du cimetière', exil, exil / 18);
+    if (subs.size && creatures > 0) {
+      let best = '', bestN = 0;
+      for (const [st, cnt] of subs) if (cnt > bestN && !MECH_TRIBAL_IGNORE.has(st)) { best = st; bestN = cnt; }
+      if (best && bestN >= 10 && bestN / creatures >= 0.25) {
+        const fr = MECH_SUBFR[best] || best;
+        add('tribal', 'Tribal ' + fr, `${bestN} créatures de ce type sur ${creatures}`, bestN, bestN / 10);
+      }
+    }
+    out.sort((a, b) => b.score - a.score || b.count - a.count || a.label.localeCompare(b.label));
+    return out.slice(0, 3).map((x) => ({ key: x.key, label: x.label, note: x.note, count: x.count }));
+  }
+
   MT.Deck = {
-    sizeRule, parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase, deckStats, manaStats, deckBracket };
+    sizeRule, parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase, deckStats, manaStats, deckBracket, deckMechanics };
 })();
