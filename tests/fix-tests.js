@@ -27536,5 +27536,32 @@ t('Boxing Ring : fight même valeur de mana, capacité conditionnée par le comb
   return tr.length === 1 ? true : 'jeton trésor attendu, trouvé ' + tr.length;
 });
 
+// 1096. General Marhault Elsdragon : +3/+3 par créature qui bloque l'attaquante contrôlée
+t('General Marhault Elsdragon : +3/+3 par créature bloquante', () => {
+  const cov = MT.Rules.coverage(db, k('General Marhault Elsdragon'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 82, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const gen = H.add(s, 'A', k('General Marhault Elsdragon'), 'battlefield');
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const solo = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: solo, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  MT.Rules.enter(s, 'blockers');
+  H.act(s, 'B', { type: 'block', id: b1, att: atk });
+  H.act(s, 'B', { type: 'block', id: b2, att: atk });
+  H.act(s, 'B', { type: 'confirmBlock' });
+  H.resolve(s);
+  const p = MT.Rules.pt(s, s.cards[atk]);
+  if (p.p !== 8 || p.t !== 8) return 'attaquante bloquée par 2 créatures : ' + p.p + '/' + p.t + ' (8/8 attendu)';
+  const q = MT.Rules.pt(s, s.cards[solo]);
+  if (q.p !== 3 || q.t !== 3) return 'attaquante non bloquée : ' + q.p + '/' + q.t + ' (3/3 attendu, aucun bonus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
