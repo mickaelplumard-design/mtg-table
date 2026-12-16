@@ -25907,5 +25907,42 @@ t('Feldon of the Third Path : jeton copie d’une créature du cimetière, artef
   return H.zone(s, giant) === 'graveyard' ? true : 'la carte d’origine a changé de zone : ' + H.zone(s, giant);
 });
 
+t('Prismari Command : pioche/défausse et Trésor ciblés par Defined$ ThisTargetedPlayer', () => {
+  const s = H.game(db);
+  const cmd = H.add(s, 'A', k('Prismari Command'), 'hand');
+  for (let i = 0; i < 2; i++) { H.add(s, 'B', k('Grizzly Bears'), 'library'); H.add(s, 'B', k('Grizzly Bears'), 'hand'); }
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: cmd, free: true, modeSel: [1, 2] });
+  const it = (s.stack || []).find((x) => x.cardId === cmd || x.key === k('Prismari Command'));
+  if (!it) return 'le sort n’est pas sur la pile';
+  if (!it.modeSel) return 'les modes choisis n’ont pas été retenus';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }, { pid: 'B' }] });
+  H.resolve(s);
+  if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-4).map((e) => e.msg));
+  const tok = s.players.B.zones.battlefield.map((id) => s.cards[id]).find((c) => c && c.token);
+  if (!tok) return 'aucun Trésor créé chez le joueur ciblé';
+  const td = s.db[tok.key] || {};
+  if (!/Trésor|Treasure/i.test(String(td.name || '') + ' ' + String(td.nameFr || '') + ' ' + String(td.typeFr || ''))) return 'jeton inattendu : ' + JSON.stringify(td);
+  if (s.players.B.zones.hand.length !== 2) return 'main de B = ' + s.players.B.zones.hand.length + ' (2 attendues après pioche 2 et défausse 2)';
+  if (s.players.B.zones.graveyard.length !== 2) return 'cimetière de B = ' + s.players.B.zones.graveyard.length + ' (2 cartes défaussées attendues)';
+  return true;
+});
+
+t('Prismari Command : destruction d’artefact et blessures, cible par Defined$ ThisTargetedCard', () => {
+  const s = H.game(db);
+  const cmd = H.add(s, 'A', k('Prismari Command'), 'hand');
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: cmd, free: true, modeSel: [0, 3] });
+  const it = (s.stack || []).find((x) => x.cardId === cmd || x.key === k('Prismari Command'));
+  if (!it) return 'le sort n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }, { id: ring }] });
+  H.resolve(s);
+  if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-4).map((e) => e.msg));
+  if (H.zone(s, ring) !== 'graveyard') return 'l’artefact n’est pas au cimetière : ' + H.zone(s, ring);
+  if (s.players.B.life !== 18) return 'PV de B = ' + s.players.B.life + ' (18 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
