@@ -25971,5 +25971,32 @@ t('Curse of the Swine : exil de X créatures ciblées, chaque contrôleur crée 
   return true;
 });
 
+t('Comet Storm : 1 cible + 1 par kick (Count$TimesKicked), X blessures à chacune', () => {
+  const s = H.game(db); H.lands(s, 'A', k('Mountain'), 8);
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const spare = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const spell = H.add(s, 'A', k('Comet Storm'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: spell, x: 3, kick: 2 });
+  const it = (s.stack || []).find((x) => x.cardId === spell || x.key === k('Comet Storm'));
+  if (!it) return 'le sort n’est pas sur la pile';
+  if (it.nT !== 3) return 'cibles attendues = 3, obtenu ' + it.nT;
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }, { id: b1 }, { id: b2 }] });
+  H.resolve(s);
+  if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-4).map((e) => e.msg));
+  if (s.players.B.life !== 17) return 'PV de B = ' + s.players.B.life + ' (17 attendus)';
+  if (H.zone(s, b1) !== 'graveyard' || H.zone(s, b2) !== 'graveyard') return 'les deux créatures ciblées devaient mourir : ' + H.zone(s, b1) + ' / ' + H.zone(s, b2);
+  if (H.zone(s, spare) !== 'battlefield') return 'la créature non ciblée devait survivre : ' + H.zone(s, spare);
+  return true;
+});
+t('Comet Storm : sans kick, une seule cible', () => {
+  const s = H.game(db); H.lands(s, 'A', k('Mountain'), 8);
+  const spell = H.add(s, 'A', k('Comet Storm'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: spell, x: 3 });
+  const it = (s.stack || []).find((x) => x.cardId === spell || x.key === k('Comet Storm'));
+  if (!it) return 'le sort n’est pas sur la pile';
+  return it.nT === 1 ? true : 'cibles attendues = 1 sans kick, obtenu ' + it.nT;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

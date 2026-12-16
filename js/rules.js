@@ -5291,11 +5291,22 @@
     const aura = /\bAura\b/.test(i.type);
     const perm = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type);
     const modeText = modeTxt || i.text;
-    const nT = perm && !aura ? 0 : aura ? 1 : (/any number of (?:other )?target/i.test(modeText) ? Math.max(2, (s.stack || []).length + 1) : countTargets(modeText)); // « exile any number of target spells » : autant que de sorts sur la pile
     const kicked = !!(opts.kick && kickerCost(s, c));
     c.kicked = kicked; c.kickN = kicked ? (typeof opts.kick === 'number' ? opts.kick : 1) : 0; // gardé sur le permanent (« When ~ enters, if it was kicked, … »)
+    let nT = perm && !aura ? 0 : aura ? 1 : (/any number of (?:other )?target/i.test(modeText) ? Math.max(2, (s.stack || []).length + 1) : countTargets(modeText)); // « exile any number of target spells » : autant que de sorts sur la pile
+    // Nombre de cibles EXACT donné par une SVar du script Forge (« TargetMin$ TargetsNum | TargetMax$ TargetsNum »,
+    // TargetsNum = Count$TimesKicked/Plus.1 — Comet Storm) : le texte ne le donne pas (« any target, then another
+    // target for each time … ») et countTargets en compte 2 quel que soit le kick.
+    if (!perm && !aura) { try {
+      const scF = fgScript(txtDb(s.db, c), i.name); const abT = scF && scF.abil.find((p) => p.SP && p.ValidTgts);
+      const tm = abT && abT.TargetMin != null ? String(abT.TargetMin) : '', tx = abT && abT.TargetMax != null ? String(abT.TargetMax) : '';
+      if (abT && tm && tm === tx && !/^\d+$/.test(tx) && tx !== 'OneEach' && fgAmountOk(scF, tx)) {
+        const itF = { ctrl: pid, targets: [], x: opts.x || 0, kickN: c.kickN, kicked, cardId: c.id };
+        const vT = fgAmount(s, itF, scF, tx, { me: c, src: c, lki: [] });
+        if (vT > 0) nT = vT;
+      } } catch (e) {} }
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
-    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined });
+    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, kickN: c.kickN, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined });
     if (item && opts.copy) item.fgCopy = true; // copie lancée par un effet (Arcane Bombardment) : pas un sort LANCÉ (707.10)
     if (item && treSpent) item.treSpent = true;
     if (item) item.paySnap = paySnapS;
@@ -6610,6 +6621,7 @@
     if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Cait Sith : valeur de mana de la carte retenue par le déclencheur immédiat
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
     if (base === 'TriggerObjectsAttackers$Amount') return true; // Rabble Rousing : « create that many » (attaquantes du lot de déclenchement)
+    if (base === 'Count$TimesKicked') return true; // nombre de kicks (Comet Storm, Marshal's Anthem)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
@@ -6688,6 +6700,9 @@
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
     if (base === 'Count$xPaid') n = it.x || 0;
+    else if (base === 'Count$TimesKicked') { // nombre de fois où le sort a été kické (« +1 cible par kick », Comet Storm)
+      const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null);
+      n = (it && it.kickN) || (cc && cc.kickN) || (it && it.kicked ? 1 : 0); }
     else if ((mm = base.match(/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/))) { const imp = fgImpSet(s, me).filter((x) => mm[1] === 'CardManaCost' || isCreature(s.db, x));
       // Benthic Anomaly : force/endurance = SOMME des cartes empreintes (« total power of those creatures ») ; une seule carte → même résultat
       if (mm[1] === 'CardManaCost') { const c = imp.length ? imp[imp.length - 1] : null; if (c) n = ((s.db[c.key] || {}).cmc || 0); }
