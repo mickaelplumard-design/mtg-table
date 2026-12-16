@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 070 cartes automatisées sur 34 482** (87,2 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 073 cartes automatisées sur 34 482** (87,2 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 599 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 762 cartes bloquées, 7 sans fiche.
+  **10 602 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 759 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 508 : **Guidelight Matrix** (3 decks ; débloque aussi Alacrian Armory et Kolodin, Triumph Caster, 1 deck chacun) — « Target Mount you control becomes saddled until end of turn. » : `AB$ AlterAttribute | Attributes$ Saddled` ajouté à la liste blanche de `fgWhy` et au gestionnaire `AlterAttribute` (l'état `c.saddled`, l'événement `F:BecomesSaddled` et son effacement au nettoyage existaient déjà pour le mot-clé Saddle).
+  Vérifié : l'activation « {2}, {T} » engage le permanent et ne selle que la monture ciblée (une autre monture et une monture adverse restent non sellées) ; l'état disparaît à la fin du tour ; carte comptée automatisée par `coverage`.
+  Mesure : decks **10 599 → 10 602 / 11 368**, corpus **30 070 → 30 073 / 34 482**, bloquées **762 → 759**, gain 3 cartes (5 decks), 0 perte.
 - Lot 507 : **Kwende, Pride of Femeref** (3 decks) — statique « Creatures you control with first strike have double strike. » : `parseStatics` gagne la forme « creatures you control with (mot-clé) have (mots-clés) » (portée « you », mot-clé requis `withKw`), et le test `withKw` lit désormais `kwOf` (mot-clé imprimé, accordé par un équipement ou un effet) au lieu de la seule fiche.
   Vérifié : une créature avec initiative imprimée (Knight of the White Orchid) ou accordée reçoit la double initiative, une créature sans initiative non, l'initiative d'une créature adverse ne compte pas ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 598 → 10 599 / 11 368**, corpus **30 069 → 30 070 / 34 482**, bloquées **763 → 762**, gain 1 carte (3 decks), 0 perte.
