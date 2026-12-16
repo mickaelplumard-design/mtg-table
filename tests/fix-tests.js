@@ -25126,5 +25126,46 @@ t("Noble Heritage : capacité accordée au commandant, compteurs optionnels par 
   return true;
 });
 
+// Oreskos Explorer : « When this creature enters, search your library for up to X Plains cards, where X is the
+// number of players who control more lands than you. Reveal those cards, put them into your hand, then shuffle. »
+// Quantité Forge PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount (ChangeNum$ X).
+t("Oreskos Explorer : recherche jusqu'à X Plains, X = joueurs qui contrôlent plus de terrains que vous", () => {
+  const key = k('Oreskos Explorer');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db);
+  // A : aucun terrain. B : 2 terrains, C : 3 terrains → 2 joueurs contrôlent plus de terrains que A, donc X = 2.
+  H.add(s, 'B', k('Plains'), 'battlefield'); H.add(s, 'B', k('Island'), 'battlefield');
+  H.add(s, 'C', k('Forest'), 'battlefield'); H.add(s, 'C', k('Forest'), 'battlefield'); H.add(s, 'C', k('Forest'), 'battlefield');
+  const p1 = H.add(s, 'A', k('Plains'), 'library'), p2 = H.add(s, 'A', k('Plains'), 'library');
+  const f1 = H.add(s, 'A', k('Forest'), 'library'), sw = H.add(s, 'A', k('Swamp'), 'library');
+  const id = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp) return 'aucune fenêtre de recherche ouverte';
+  if (sp.n !== 2) return 'X = ' + sp.n + ' (2 attendu : B et C ont plus de terrains que A)';
+  if (sp.fg !== 'Plains') return 'filtre de recherche = ' + sp.fg + ' (Plains attendu)';
+  H.act(s, 'A', { type: 'searchPick', id: p1 });
+  H.act(s, 'A', { type: 'searchPick', id: p2 });
+  if (s.players.A.search) H.act(s, 'A', { type: 'searchDone' });
+  const hand = s.players.A.zones.hand, lib = s.players.A.zones.library;
+  if (!hand.includes(p1) || !hand.includes(p2)) return 'les deux Plains ne sont pas dans la main : ' + JSON.stringify(hand);
+  if (hand.includes(f1) || hand.includes(sw)) return 'une carte non-Plains a été ajoutée à la main';
+  const restKeys = lib.map((x) => (s.db[s.cards[x].key] || {}).name).sort().join(',');
+  if (lib.length !== 2 || restKeys !== 'Forest,Swamp') return 'bibliothèque après mélange inattendue : ' + JSON.stringify(lib) + ' (' + restKeys + ')';
+  // Cas négatif : si personne ne contrôle plus de terrains que A, X = 0 et la recherche ne propose rien à prendre.
+  const s2 = H.game3(db);
+  H.add(s2, 'B', k('Plains'), 'battlefield'); H.add(s2, 'A', k('Plains'), 'battlefield'); H.add(s2, 'A', k('Island'), 'battlefield');
+  const q1 = H.add(s2, 'A', k('Plains'), 'library');
+  const id2 = H.add(s2, 'A', key, 'hand');
+  H.act(s2, 'A', { type: 'cast', id: id2, free: true });
+  H.resolve(s2);
+  if (s2.players.A.search && s2.players.A.search.n > 0) return 'X aurait dû être 0 sans joueur plus riche en terrains : n=' + s2.players.A.search.n;
+  if (s2.players.A.zones.hand.includes(q1)) return 'un Plains a été trouvé alors que X = 0';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

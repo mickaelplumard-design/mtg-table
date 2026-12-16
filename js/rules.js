@@ -6490,6 +6490,7 @@
     if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisCombat') return true; // Apothecary White : « for each player being attacked »
     if (base === 'PlayerCountPropertyYou$AttractionsVisitedThisTurn') return true; // Soul Swindler, Squirrel Squatters
     if (base === 'PlayerCountPropertyYou$RingTemptedYou') return true; // Frodo, Adventurous Hobbit
+    if (base === 'PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount') return true; // Oreskos Explorer
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
     if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
@@ -6640,6 +6641,9 @@
     else if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisCombat') n = oppAttackedCombat(s, you); // Apothecary White
     else if (base === 'PlayerCountPropertyYou$AttractionsVisitedThisTurn') { const P = s.players[you]; n = (P && s.turn && P.attTn === s.turn.n) ? P.attV || 0 : 0; } // attractions visitées ce tour
     else if (base === 'PlayerCountPropertyYou$RingTemptedYou') { const P = s.players[you]; n = (P && P.ringN) || 0; } // Frodo : fois où l'Anneau t'a tenté cette partie
+    else if (base === 'PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount') { // Oreskos Explorer : joueurs qui contrôlent plus de terrains que vous
+      const cnt = (q) => bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land')).length;
+      const mine = cnt(you); n = living(s).filter((q) => q !== you && cnt(q) > mine).length; }
     else if ((mm = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/))) { const w = it.optPaid ? mm[1] : mm[2]; n = /^\d+$/.test(w) ? +w : fgAmount(s, it, sc, w, ctx); }
     else if (base === 'Revealed$CardPower') n = it.optPow || 0;
     else if (base === 'Count$RollResult') n = it.lastRoll || 0;
