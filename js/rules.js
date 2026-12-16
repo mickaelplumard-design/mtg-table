@@ -972,7 +972,7 @@
     let r = null;
     // « Prevent all damage that would be dealt to … » / « that player gains no life instead » (Prevent$ True, sans ReplaceWith)
     if (p.Prevent === 'True' && !p.ReplaceWith) {
-      if (p.Event === 'DamageDone' && only(['ValidSource', 'ValidTarget', 'IsCombat', 'Prevent', 'CheckSVar', 'SVarCompare']) && okSpec(p.ValidSource) && okSpec(p.ValidTarget) && /^(True|False)?$/.test(p.IsCombat || '')) return { k: 'dmg', prevent: true, cond: p.CheckSVar != null ? { sc, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare } : null }; // prévention conditionnelle (Multiclass Baldric : groupe complet)
+      if (p.Event === 'DamageDone' && only(['ValidSource', 'ValidTarget', 'IsCombat', 'Prevent', 'CheckSVar', 'SVarCompare', 'Secondary']) && okSpec(p.ValidSource) && okSpec(p.ValidTarget) && /^(True|False)?$/.test(p.IsCombat || '')) return { k: 'dmg', prevent: true, cond: p.CheckSVar != null ? { sc, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare } : null }; // prévention conditionnelle (Multiclass Baldric : groupe complet)
       if (p.Event === 'GainLife' && only(['ValidPlayer', 'Prevent']) && /^(You|Player|Opponent)?$/.test(p.ValidPlayer || '')) return { k: 'life', prevent: true };
       return null;
     }
@@ -7363,6 +7363,20 @@
     return out.length ? out.join('') : null;
   }
 
+  // « ReplacementEffects$ A,B » : Forge accepte plusieurs SVars, chacun une règle de remplacement
+  function fgReplList(sc, v) {
+    const s0 = String(v || '');
+    const nms = sc.svar[s0] ? [s0] : s0.split(',').map((x) => x.trim()).filter(Boolean);
+    if (!nms.length) return null;
+    const out = [];
+    for (const nm of nms) {
+      const rp = fgParams(sc.svar[nm] || '');
+      if (!fgRepl(sc, rp, true)) return null;
+      out.push(rp);
+    }
+    return out;
+  }
+
   function fgEff(sc, p) {
     const dur = p.Duration || ''; if (!(dur in FG_EDUR)) return 'durée ' + dur;
     if (p.RememberObjects && !String(p.RememberObjects).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberObjects;
@@ -7374,9 +7388,9 @@
       out.push({ k: 'trig', tp });
     }
     if (p.ReplacementEffects) { // règle de remplacement portée par l'effet (Galadhrim Ambush), seule ou avec des statiques (Urabrask)
-      const rp0 = fgParams(sc.svar[p.ReplacementEffects] || '');
-      if (!fgRepl(sc, rp0, true)) return 'remplacement ' + p.ReplacementEffects;
-      if (!names.length && !out.length) return [{ k: 'repl', rp: rp0 }];
+      const rps = fgReplList(sc, p.ReplacementEffects);
+      if (!rps) return 'remplacement ' + p.ReplacementEffects;
+      if (!names.length && !out.length) return rps.map((rp0) => ({ k: 'repl', rp: rp0 }));
     }
     if (!names.length && !out.length) return 'sans statique';
     const REM = /^(Card|Permanent|Land|Creature)\.(IsRemembered(\+nonLand)?|nonLand\+IsRemembered)$/;
@@ -7601,7 +7615,7 @@
       }
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent|Delirium|Blessing)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
-      if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
+      if (p.ReplacementEffects && !fgReplList(sc, p.ReplacementEffects)) return 'param ' + api + '.ReplacementEffects';
       // DestinationAlternative (Emeria Shepherd) : seul le remplacement conditionné à la carte du DÉCLENCHEUR est
       // exécuté (« If that land is a Plains, … to the battlefield instead »). Les autres formes (choix du
       // propriétaire entre deux zones, position dans la bibliothèque, comparaison de SVar) restent bloquées
@@ -10224,16 +10238,17 @@
           }
           let embId = null; // pseudo-emblème créé par ReplacementEffects (permission différée : Urabrask)
           if (p.ReplacementEffects) { // règle de remplacement portée par l'effet (Inkshield, Walk-In Closet)
-            const rs = String(sc.svar[p.ReplacementEffects] || ''); const rp = fgParams(rs); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
+            const rps = fgReplList(sc, p.ReplacementEffects) || [];
+            const rp = rps[0] || fgParams(''); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
             if (!p.StaticAbilities && !p.Triggers && rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && rp.ValidTarget === 'You') { // Deflecting Palm
               const ch = ((cardOf(me.id) || me).chosenCards || [])[0]; if (ch) srcShield(s, ctrl, ch, me.id, !!(b && b.DB === 'DealDamage' && b.Defined === 'ChosenCardController')); break; }
-            const rr = fgRepl(sc, rp, true);
-            if (rr) {
+            const rrs = rps.map((x) => ({ fg: x, rp: fgRepl(sc, x, true) })).filter((x) => x.rp);
+            if (rrs.length) {
               const id = 'c' + s.nextId++; const n0 = s.turn ? s.turn.n : 0;
               // « … that would be dealt to you this turn » sans Duration$ (Riot Control) : sans ça l'effet
               // restait pour toujours et prévenait toutes les blessures jusqu'à la fin de la partie.
               const tmpTurn = /EndOfTurn|UntilEndOfTurn/.test(p.Duration || '')
-                || /this turn|ce tour-ci|jusqu['’]à la fin du tour/i.test(String(rp.Description || '') + ' ' + String(p.Description || ''));
+                || /this turn|ce tour-ci|jusqu['’]à la fin du tour/i.test(rps.map((x) => String(x.Description || '')).join(' ') + ' ' + String(p.Description || ''));
               // La règle peut viser la carte MÉMORISÉE par l'effet (Card.IsRemembered) : fgValid lit `fgMem`,
               // que le pseudo-emblème doit donc porter (Dire Fleet Daredevil : « if that card would be put
               // into a graveyard this turn, exile it instead »).
@@ -10245,7 +10260,7 @@
               // « for as long as you control CARDNAME » : l'emblème reste tant que la source est sur le champ et contrôlée par le même joueur
               // « until host leaves play » (en-Kor) : la source doit rester sur le champ de bataille.
               const ctlSrc = p.Duration === 'AsLongAsControl' || (/^UntilHostLeavesPlay/.test(p.Duration || '') && zoneOf(s, me.id) === 'battlefield') ? me.id : null;
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined }, fgRepl: [{ fg: rp, rp: rr }], fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined }, fgRepl: rrs, fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id); embId = id;
             }
           }

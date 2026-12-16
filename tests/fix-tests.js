@@ -27586,5 +27586,45 @@ t('Kari Zev, Skyship Raider : Ragavan attaque puis est exilé à la fin du comba
   return true;
 });
 
+// 1098. Maze of Ith : ReplacementEffects$ RPrevent1,RPrevent2 (liste de SVars, Secondary$ True)
+// « {T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn. »
+t('Maze of Ith : dégage l’attaquante et prévient ses blessures de combat (à et par), pas hors combat', () => {
+  const forgeMaze = 'Name:Maze of Ith\nA:AB$ Untap | Cost$ T | ValidTgts$ Creature.attacking | TgtPrompt$ Select target attacking creature | AILogic$ PreventCombatDamage | SubAbility$ DBPump | SpellDescription$ Untap target attacking creature.\nSVar:DBPump:DB$ Effect | ReplacementEffects$ RPrevent1,RPrevent2 | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ Prevent all combat damage that would be dealt to and dealt by that creature this turn.\nSVar:RPrevent1:Event$ DamageDone | Prevent$ True | IsCombat$ True | ValidSource$ Card.IsRemembered | Description$ Prevent all combat damage that would be dealt to and dealt by that creature this turn.\nSVar:RPrevent2:Event$ DamageDone | Prevent$ True | IsCombat$ True | ValidTarget$ Card.IsRemembered | Description$ Prevent all combat damage that would be dealt to and dealt by that creature this turn. | Secondary$ True';
+  const dbM = Object.assign({}, db, {
+    mazeI: { key: 'mazeI', name: 'Maze of Ith', type: 'Land', cmc: 0,
+      text: '{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn.', forge: forgeMaze }
+  });
+  const cov = MT.Rules.coverage(dbM, 'mazeI');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(dbM); s.phase = 'game'; s.turn = { pid: 'A', n: 83, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const maze = H.add(s, 'A', 'mazeI', 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bears, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: giant, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!s.combat.attackers[bears]) return 'Grizzly Bears n’est pas attaquante';
+  H.act(s, 'A', { type: 'activate', id: maze, idx: 0 });
+  if (!s.stack.length) return 'activation refusée';
+  const it = s.stack[s.stack.length - 1]; const sid = it.sid || it.id;
+  H.act(s, 'A', { type: 'setTargets', sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  if (!s.cards[maze].tapped) return 'Maze of Ith n’est pas engagé';
+  if (s.cards[bears].tapped) return 'la créature attaquante n’est pas dégagée';
+  const lifeB0 = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  if (s.players.B.life !== lifeB0 - 3) return 'PV de B = ' + s.players.B.life + ' (attendu ' + (lifeB0 - 3) + ' : seules les 3 blessures du Hill Giant)';
+  // Blessures de combat reçues par la créature mémorisée : prévenues aussi
+  MT.Rules.dealDamage(s, s.cards[giant], 'A', { id: bears }, 3, true);
+  if ((s.cards[bears].damage || 0) !== 0) return 'blessures de combat reçues non prévenues : ' + s.cards[bears].damage;
+  // Hors combat : la prévention ne s’applique pas (IsCombat$ True)
+  const lifeB1 = s.players.B.life;
+  MT.Rules.dealDamage(s, s.cards[bears], 'A', { pid: 'B' }, 2, false);
+  if (s.players.B.life !== lifeB1 - 2) return 'les blessures hors combat ont été prévenues à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
