@@ -2093,12 +2093,26 @@
     renderGCList_();
     renderBanList_();
   }
+  // Favoris de la bibliothèque : épinglés avant les autres decks, retenus sur cet appareil
+  const FAV_KEY = 'mt.favDecks';
+  function favSet() {
+    const a = LS.get(FAV_KEY, []);
+    return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []);
+  }
+  function estFav(id) { return favSet().has(id); }
+  function toggleFav(id) {
+    const s = favSet(); const on = !s.has(id);
+    if (on) s.add(id); else s.delete(id);
+    LS.set(FAV_KEY, [...s]);
+    return on;
+  }
   function renderDeckList_() {
     rebuildXDB(); preEnrichCmds();
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
     try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${all.length})`; } catch (e) { /* ignore */ }
     const sel = LS.get('mt.selDeck', null);
     const q = norm($('#deckSearch').value.trim());
+    const favs = favSet();
     // Filtre : mes decks (créés ici ou avec mon pseudo) / tous / decks d'un joueur
     // « (admin) » ne fait pas partie du pseudo : les decks de « Micka (admin) » restent les decks de Micka
     const myRawName = String(LS.get('mt.name', '') || (me() && me().name) || '');
@@ -2135,7 +2149,8 @@
       if (qbr) { const br = deckBracketOf(d); return !!br && br.bracket === Number(qbr[1]); }
       return norm(d.name).includes(q) || norm(d.author).includes(q);
     })
-      .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
+      .sort((a, b) => (favs.has(b.id) ? 1 : 0) - (favs.has(a.id) ? 1 : 0) || isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
+    const nbFav = list.filter((d) => favs.has(d.id)).length;
 
     // 🎲 Deck au hasard parmi TOUS les decks disponibles (indépendamment du filtre affiché)
     if (!$('#deckRand')) {
@@ -2158,7 +2173,8 @@
         revealSelDeck(); // et la barre défile jusqu'à elle si besoin
       };
     }
-    $('#deckList').innerHTML = list.length ? list.map((d) => {
+    $('#deckList').innerHTML = list.length ? list.map((d, idx) => {
+      if (nbFav && nbFav < list.length && idx === nbFav) return '<li class="deck-sep" aria-hidden="true"></li>';
       const mine = Lib.canEdit(d, myName);
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
       const cmdTxt = cmds.length ? '' : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
@@ -7019,6 +7035,16 @@
         openModal({ type: 'gaps', from: back });
         return;
       }
+      const favBtn = e.target.closest('[data-dvfav]');
+      if (favBtn) {
+        const on = toggleFav(modal.deck.id);
+        favBtn.classList.toggle('on', on);
+        favBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        favBtn.title = on ? 'Retirer des favoris' : 'Ajouter aux favoris';
+        try { renderDeckList(); } catch (err) { /* bibliothèque pas affichée */ }
+        toast(on ? 'Deck épinglé en favori.' : 'Deck retiré des favoris.');
+        return;
+      }
       if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; renderModal(); return; }
       if (e.target.closest('[data-dvren]')) { const nm = prompt('Nouveau nom du deck :', modal.deck.name || ''); if (nm && nm.trim() && nm.trim() !== modal.deck.name) { deckEditSave({ name: nm.trim().slice(0, 80) }); renderDeckList(); toast('Deck renommé.'); } return; }
       const dvDel = e.target.closest('[data-dvdel]');
@@ -7287,6 +7313,7 @@
       const mine = MT.Lib.canEdit(dk, LS.get('mt.name', '') || (me() && me().name) || '');
       const edit = mine && modal.edit;
       const delArmed = mine && deckArm.id === dk.id && Date.now() - deckArm.t < 6000;
+      const estFavDeck = estFav(dk.id);
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const seen = new Set(); const parts = [];
       for (const [label, ty] of groups) {
@@ -7433,7 +7460,7 @@
         </div>` : ''}
       </div>` : '';
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
-        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${duelBadge}${multiBadge}${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">🏷️ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '🛠️ Modifier'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
+        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${duelBadge}${multiBadge}<button type="button" class="small ghost dv-fav${estFavDeck ? ' on' : ''}" data-dvfav title="${estFavDeck ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${estFavDeck ? 'true' : 'false'}">⭐</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">🏷️ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '🛠️ Modifier'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         ${anaHtml}

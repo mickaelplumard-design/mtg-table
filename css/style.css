@@ -245,7 +245,7 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 @media (max-width: 420px) {
   .dv-acts { flex-wrap: wrap; gap: 4px; justify-content: flex-end; min-width: 0; }
   .dv-acts button { min-width: 0; padding-left: 7px; padding-right: 7px; }
-  .dv-acts button[data-dvgaps], .dv-acts button[data-dvdel] { padding: 0; }
+  .dv-acts button[data-dvgaps], .dv-acts button[data-dvdel], .dv-acts button[data-dvfav] { padding: 0; }
   .dv-pies { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; min-width: 0; }
   .dv-pie-box { width: auto; min-width: 0; padding: 4px 5px 5px; }
   .dv-pie-row { gap: 4px; min-width: 0; }
@@ -1234,6 +1234,7 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
 .dv-acts button { min-width: 92px; justify-content: center; }
 /* Loupe et poubelle : bulles carrées de 34 px, icône lisible, sans étirement */
 .dv-acts button[data-dvgaps], .dv-acts button[data-dvdel] { flex: 0 0 34px; min-width: 34px; width: 34px; padding: 0; font-size: 15px; line-height: 1; }
+.dv-acts button[data-dvfav].on { background: #ffd700; border-color: #ffd700; color: #1b1b1b; }
 .dv-acts button.dv-fmt { min-width: 0; padding: 0 10px; font-size: 12px; font-weight: 600; }
 .dv-acts button.dv-fmt.legal { color: #7dffa8; border-color: #7dffa8; background: color-mix(in srgb, #7dffa8 12%, transparent); }
 .dv-acts button.dv-fmt.illegal { color: #ff8a8a; border-color: #ff8a8a; background: color-mix(in srgb, #ff8a8a 12%, transparent); }
@@ -2729,4 +2730,22 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   #gcBox .gc-filters-bans { order: 3; display: flex !important; margin-left: 0; }
   #gcCards, #gcBans, #gcRules { flex: 0 0 auto; }
   #gcBans #gcBanList { max-height: 394px; flex: 0 0 auto; }
+}
+
+/* Bibliothèque : trait de 1 px entre les favoris épinglés et les autres decks */
+#room #deckList > li.deck-sep,
+#deckPanel .deck-list > li.deck-sep {
+  display: block;
+  grid-column: 1 / -1;
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid #3a434f;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+  pointer-events: none;
 }
