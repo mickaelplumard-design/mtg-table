@@ -22206,5 +22206,72 @@ t('Friday : Hatchery Sliver — annuler la duplication en cascade replace la car
     ? true : `zone ${H.zone(s, target)} ; fin de bibliothèque ${lib[lib.length - 1] === target}`;
 });
 
+t('Friday : Aetherflux Conduit — sans Forge, énergie selon le mana payé, même si le sort est contré', () => {
+  const key = k('Aetherflux Conduit');
+  const s = H.game({ ...db, [key]: { ...db[key], forge: null } });
+  H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const counter = H.add(s, 'B', k('Counterspell'), 'hand');
+  s.players.A.pool = { C: 1, G: 1 }; s.players.B.pool = { U: 2 };
+  H.act(s, 'A', { type: 'cast', id: bear });
+  const spell = s.stack.find((x) => x.cardId === bear);
+  if (!spell) return 'sort témoin non lancé';
+  H.act(s, 'A', { type: 'pass' });
+  H.act(s, 'B', { type: 'cast', id: counter });
+  const cs = s.stack.find((x) => x.cardId === counter);
+  if (!cs) return 'contresort témoin non lancé';
+  H.act(s, 'B', { type: 'setTargets', sid: cs.sid, targets: [{ sid: spell.sid }] });
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'graveyard') return 'le sort témoin n’a pas été contré';
+  const energy = () => (s.players.A.pc || {}).energy || 0;
+  if (energy() !== 2) return `énergie après le contresort : ${energy()} au lieu de 2`;
+  const free = H.add(s, 'A', k('Hill Giant'), 'hand');
+  MT.Rules.action(s, 'A', { type: 'cast', id: free, free: true });
+  H.resolve(s);
+  if (H.zone(s, free) !== 'battlefield') return 'le sort gratuit ne s’est pas résolu';
+  return energy() === 2 ? true : `énergie après le lancement gratuit : ${energy()} au lieu de 2`;
+});
+
+t('Friday : Aetherflux Conduit — la fouille ne compte pas comme du mana', () => {
+  const s = H.game(db);
+  const conduit = H.add(s, 'A', k('Aetherflux Conduit'), 'battlefield');
+  const fodder = [H.add(s, 'A', k('Hill Giant'), 'graveyard'), H.add(s, 'A', k('Forest'), 'graveyard')];
+  const dig = H.add(s, 'A', k('Treasure Cruise'), 'hand');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  s.players.A.pool = { U: 1, C: 6 };
+  H.act(s, 'A', { type: 'cast', id: dig });
+  const ch = s.choices.find((q) => q.op && q.op.op === 'delve');
+  if (!ch) return 'la fouille n’a pas proposé de choix';
+  const trig = s.stack.find((x) => x.trig && x.srcId === conduit);
+  if (!trig) return 'le sort avec fouille n’a pas déclenché la capacité';
+  trig.fgForce = true; // Exerce aussi le SVar Forge, indépendamment du repli Oracle.
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, values: fodder.slice(0, 1) });
+  H.resolve(s);
+  const energy = (s.players.A.pc || {}).energy || 0;
+  return H.zone(s, fodder[0]) === 'exile' && H.zone(s, fodder[1]) === 'graveyard' && energy === 7
+    ? true : `énergie : ${energy} ; zones du paiement : ${fodder.map((id) => H.zone(s, id)).join(', ')}`;
+});
+
+t('Friday : Aetherflux Conduit — paie 50 énergies, pioche sept puis lance les sorts choisis', () => {
+  const s = H.game(db), id = H.add(s, 'A', k('Aetherflux Conduit'), 'battlefield');
+  s.players.A.pc = { energy: 49 };
+  H.act(s, 'A', { type: 'activate', id, idx: 0 });
+  if (s.stack.length || s.cards[id].tapped || s.players.A.pc.energy !== 49) return 'activation autorisée avec seulement 49 énergies';
+  s.players.A.pc.energy = 50;
+  const selected = [H.add(s, 'A', k('Grizzly Bears'), 'hand'), H.add(s, 'A', k('Hill Giant'), 'hand')];
+  const drawn = Array.from({ length: 7 }, () => H.add(s, 'A', k('Forest'), 'library'));
+  H.act(s, 'A', { type: 'activate', id, idx: 0 });
+  if (!s.cards[id].tapped || s.players.A.pc.energy || !s.stack.length) return 'l’activation n’a pas engagé le permanent et payé 50 énergies';
+  for (let i = 0; i < 8 && s.stack.length && !(s.choices || []).length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  if (!drawn.every((x) => H.zone(s, x) === 'hand')) return 'les sept cartes ne sont pas en main';
+  const ch = (s.choices || []).find((q) => q.kind === 'multi');
+  if (!ch || (ch.items || []).length !== 2 || !selected.every((x) => ch.items.some((y) => y.v === x)))
+    return 'les deux sorts (et eux seuls) ne sont pas proposés après la pioche';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, values: selected });
+  H.resolve(s);
+  return selected.every((x) => H.zone(s, x) === 'battlefield') && !s.players.A.pc.energy
+    ? true : 'les deux sorts gratuits n’ont pas été joués sans gain d’énergie';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

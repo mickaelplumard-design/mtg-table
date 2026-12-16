@@ -808,7 +808,9 @@
       if (k < 0) { const ks = sc.abil.map((p, j) => (p.AB && !/^Mana$/.test(p.AB) && p.SpellDescription && ds(p).some((x) => x.length > 8 && e2.startsWith(x)) ? j : -1)).filter((j) => j >= 0); if (ks.length === 1) k = ks[0]; }
       if (k >= 0) { a.fgx = 'A#' + k; // « Exhaust$ True » (Bitter Work) : une seule activation par tour, comme « Activate only once each turn »
         if (sc.abil[k].Exhaust === 'True') a.onceTurn = true;
-        if (sc.abil[k].PlayerTurn === 'True') a.myTurn = true; }
+        if (sc.abil[k].PlayerTurn === 'True') a.myTurn = true;
+        const en = String(sc.abil[k].Cost || '').match(/(?:^|\s)PayEnergy<(\d+)>(?:\s|$)/);
+        if (en) a.payEnergy = +en[1]; }
     }
     return acts;
   }
@@ -1718,6 +1720,8 @@
     return out.join('\n');
   }
   const WALKER_MANA_PER_WALKER = /^add \{([WUBRGC])\} for each planeswalker you control\.?$/i;
+  const ENERGY_NUM = { ...NUM, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+    twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
   function parseActs(text) {
     const out = [];
     for (const line of lines2(text)) {
@@ -1773,6 +1777,9 @@
       effect = effect.replace(/\s*Activate only if you['’]ve paid or lost (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
       if (anyP) effect = effect.replace(/\s*Any player may activate this ability[^.]*\.?/gi, '').trim();
+      const en = cost.match(/(?:^|,\s*)(?:pay\s+)?(?:(\d+|[a-z]+(?:-[a-z]+)?)\s+)?((?:\{E\})+)(?=\s*(?:,|$))/i);
+      const enWords = en && en[1] ? en[1].toLowerCase().split('-') : [];
+      const payEnergy = en ? (enWords.length ? enWords.reduce((sum, w) => sum + (ENERGY_NUM[w] ?? +w), 0) : en[2].length / 3) : undefined;
       out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf: actIf2, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
         // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
         // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
@@ -1780,7 +1787,7 @@
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
         sacSelf: /sacrifice (?:CARDNAME|it|this (?:creature|artifact|enchantment|land|permanent|planeswalker))\b/i.test(cost),
-        payLife: +((cost.match(/pay (\d+) life/i) || [])[1] || 0),
+        payLife: +((cost.match(/pay (\d+) life/i) || [])[1] || 0), payEnergy,
       });
     }
     return out;
@@ -4887,7 +4894,7 @@
     }
     if (chk.delve) { const d = chk.delve;
       addMulti(s, pid, `Fouille de ${St().cardName(s, c)} : choisis de ${d.min} à ${d.max} carte(s) de ton cimetière à exiler (chacune paie {1}).`,
-        d.ids.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < d.max })), Object.assign({ op: 'delve', key: c.key }, d), c.key); }
+        d.ids.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < d.max })), Object.assign({ op: 'delve', key: c.key, cardId: id }, d), c.key); }
     const aura = /\bAura\b/.test(i.type);
     const perm = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type);
     const modeText = modeTxt || i.text;
@@ -6118,7 +6125,7 @@
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
-    if (base === 'Count$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
+    if (base === 'Count$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
     { const m = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/); if (m) return fgKnown(m[3]); } // Iridescent Hornbeetle
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
     if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
@@ -6268,6 +6275,7 @@
         && fgValid(s, Object.assign({}, me || {}, { ctrl: by, pid: by }), mm[3].trim(), { card: s.cards[e.id] }))
         .reduce((a, e) => a + e.n, 0);
     }
+    else if (base === 'TriggeredCard$CastTotalManaSpent') n = it.ctxCastSpent || 0;
     else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
     else if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') n = pst(s, you).lost || 0; // Essence Channeler
@@ -10581,7 +10589,8 @@
       }],
       // Marqueurs du joueur : expérience, énergie, rad
       [/^you get (NW|an?) experience counters?$/, (m) => { const p = s.players[ctrl]; p.pc = p.pc || {}; const n = fgPcN(s, ctrl, 'EXPERIENCE', /^an?$/.test(m[1]) ? 1 : N(m[1], it)); p.pc.xp = (p.pc.xp || 0) + n; pctr(s, ctrl, n); L(s, ctrl, `${pn(s, ctrl)} reçoit ${n} marqueur(s) expérience (total ${p.pc.xp}).`, [], 'sys'); }],
-      [/^(?:you )?get ((?:\{E\})+)(?: \(.*\))?$/, (m) => { const p = s.players[ctrl]; p.pc = p.pc || {}; const n = fgPcN(s, ctrl, 'ENERGY', m[1].length / 3); p.pc.energy = (p.pc.energy || 0) + n; pctr(s, ctrl, n); L(s, ctrl, `${pn(s, ctrl)} reçoit ${n} énergie (total ${p.pc.energy}).`, [], 'sys'); }],
+      [/^(?:you )?get (?:(\{E\}(?:\{E\})*)(?: \(.*\))?|an amount of \{E\}(?: \(energy counters\))? equal to the amount of mana spent to cast that spell)$/, (m) => { const amount = m[1] ? m[1].length / 3 : it.ctxCastSpent || 0; if (!amount) return;
+        const p = s.players[ctrl]; p.pc = p.pc || {}; const n = fgPcN(s, ctrl, 'ENERGY', amount); p.pc.energy = (p.pc.energy || 0) + n; pctr(s, ctrl, n); L(s, ctrl, `${pn(s, ctrl)} reçoit ${n} énergie (total ${p.pc.energy}).`, [], 'sys'); }],
       [/^(you|each opponent|each player|target player|target opponent) gets? (NW|an?) rad counters?$/, (m) => {
         const who = m[1] === 'you' ? [ctrl] : m[1] === 'each opponent' ? opps : m[1] === 'each player' ? living(s) : [tPlayer()].filter(Boolean);
         if (!who.length) return false; const n = /^an?$/.test(m[2]) ? 1 : N(m[2], it);
@@ -14633,6 +14642,10 @@
       }
     }
     const byCtrl = {};
+    // Garder le paiement de ce lancement même si le sort quitte la pile avant le déclencheur.
+    const castCard = /^(cast|oppcast|F:SpellCast|F:SpellCastT|F:SpellCastOrCopy|F:SpellAbilityCast)$/.test(ev)
+      && ctx.item && !ctx.item.copy && s.cards[ctx.item.cardId];
+    const ctxCastSpent = castCard ? castCard.castSpent || 0 : undefined;
     for (const { c, t, once } of found) {
       // « you may cast target instant or sorcery card from that player's graveyard » (Wrexial) : countTargets
       // retire les cibles « carte dans un cimetière » (choisies par la fenêtre du cimetière ailleurs), mais ici
@@ -14658,14 +14671,14 @@
       } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
-        runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, produced: ctx.produced, fgForce: true }, t.eff, c);
+        runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, ctxCastSpent, produced: ctx.produced, fgForce: true }, t.eff, c);
         continue;
       }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
-        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
@@ -15551,7 +15564,15 @@
       for (const x of pick) St().moveCard(s, ch.pid, x, { zone: 'exile' }, true);
       if (pick.length) L(s, ch.pid, `${pn(s, ch.pid)} exile ${pick.length} carte(s) de son cimetière (fouille) : ${pick.map((_, k) => '§' + k).join(', ')}.`, pick.map((x) => s.cards[x].key));
       const plan = planPay(s, ch.pid, o.cost, o.x, o.extra - pick.length);
-      if (plan.ok) { const paid = execPay(s, ch.pid, plan); expend(s, ch.pid, plan.spent); if (paid.length) L(s, ch.pid, `${pn(s, ch.pid)} paie le reste de §0 — engage : ${paid.join(', ')}.`, [o.key]); }
+      if (plan.ok) {
+        const paid = execPay(s, ch.pid, plan); expend(s, ch.pid, plan.spent);
+        const spell = s.stack.find((x) => x.cardId === o.cardId && x.kind === 'spell');
+        if (spell && s.cards[o.cardId]) {
+          s.cards[o.cardId].castSpent = plan.spent;
+          for (const x of s.stack) if (x.ctxSid === spell.sid && x.ctxCastSpent != null) x.ctxCastSpent = plan.spent;
+        }
+        if (paid.length) L(s, ch.pid, `${pn(s, ch.pid)} paie le reste de §0 — engage : ${paid.join(', ')}.`, [o.key]);
+      }
       else warn(s, ch.pid, 'Plus assez de mana pour payer le reste de §0.', [o.key]);
       return;
     }
@@ -18375,7 +18396,9 @@
     }
     const loyD = ab.loyalty != null ? ab.loyalty : ab.loyX ? -(opts.x || 0) : 0;
     if ((ab.loyalty !== undefined || ab.loyX) && (c.counters['loyauté'] || 0) + loyD < 0) return { ok: false, why: 'Pas assez de loyauté sur §0.' };
-    let manaPart = (ab.cost.match(/\{[^}]+\}/g) || []).filter((x) => x !== '{T}' && x !== '{Q}').join('');
+    if (ab.payEnergy != null && (!Number.isFinite(ab.payEnergy) || ((s.players[pid].pc || {}).energy || 0) < ab.payEnergy))
+      return { ok: false, why: Number.isFinite(ab.payEnergy) ? `Il faut au moins ${ab.payEnergy} énergie pour activer §0.` : 'Coût en énergie non reconnu.' };
+    let manaPart = (ab.cost.match(/\{[^}]+\}/g) || []).filter((x) => x !== '{T}' && x !== '{Q}' && !(ab.payEnergy != null && /^\{E\}$/i.test(x))).join('');
     // « Equipment you control have equip {0} as long as you control three or more artifacts » (Puresteel Paladin)
     let freeEquip = false; let eqLess = 0;
     if (ab.equip) {
@@ -18604,6 +18627,7 @@
           if (P3) {
             P3.pool = Object.assign({}, it.paySnap.pool || {});
             if (it.paySnap.life != null && P3.life < it.paySnap.life) P3.life = it.paySnap.life;
+            if (it.paySnap.energy != null) { P3.pc.energy = it.paySnap.energy; P3.enRem = it.paySnap.enRem; }
             for (const id of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id)) {
               if ((it.paySnap.tapped || []).includes(id)) continue;
               if (s.cards[id]) s.cards[id].tapped = false;
@@ -18722,7 +18746,15 @@
         if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }
         // « Activate only once each turn » : marquer l'activation (lu par activateCheck)
         if (ab.onceTurn) { c.actOnce = c.actOnce || {}; c.actOnce[a.idx] = t.n; }
-        if (zoneOf(s, a.id) === 'hand') { // coût « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your hand » (Emrakul)
+        const fromHand = zoneOf(s, a.id) === 'hand';
+        if (!fromHand && ab.payLife && fgStat(s, 'CantPayLife', { pid })) { warn(s, pid, `Tu ne peux pas payer de points de vie (effet de carte).`, [c.key]); return true; }
+        if (!fromHand && ab.payLife && p.life < ab.payLife) { warn(s, pid, `Il faut au moins ${ab.payLife} PV pour activer §0.`, [c.key]); return true; }
+        const enSnap = ab.payEnergy ? { energy: p.pc.energy, enRem: p.enRem } : null;
+        if (enSnap) {
+          p.pc.energy -= ab.payEnergy; energySpent(s, pid, ab.payEnergy);
+          L(s, pid, `${pn(s, pid)} paie ${ab.payEnergy} énergie (§0).`, [c.key], 'sys');
+        }
+        if (fromHand) { // coût « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your hand » (Emrakul)
           if (chk.plan) execPay(s, pid, chk.plan);
           const exSelf = /\bexile (?:CARDNAME|this card|~) from your hand\b/i.test(ab.cost);
           St().moveCard(s, pid, c.id, { zone: exSelf ? 'exile' : 'graveyard' }, true);
@@ -18736,11 +18768,9 @@
           return true;
         }
         const loyD = chk.loyD;
-        if (ab.payLife && fgStat(s, 'CantPayLife', { pid })) { warn(s, pid, `Tu ne peux pas payer de points de vie (effet de carte).`, [c.key]); return true; }
-        if (ab.payLife && p.life < ab.payLife) { warn(s, pid, `Il faut au moins ${ab.payLife} PV pour activer §0.`, [c.key]); return true; }
         let paid = [];
         // instantané : si le joueur annule au choix des cibles (« Sans cible »), on rend mana et permanents
-        const paySnap = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
+        const paySnap = { ...enSnap, pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         if (ab.craft) { // 702.167 Craft : choisir les permanents/cartes à exiler (≥ minimum), puis exiler la source et la renvoyer transformée
