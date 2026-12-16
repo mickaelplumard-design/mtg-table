@@ -18,13 +18,14 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 374 cartes automatisées sur 34 482** (88,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 463 cartes automatisées sur 34 482** (88,3 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 745 cartes automatisées sur 11 361** soit **94,6 %**, et **99 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 616 cartes bloquées, 0 sans fiche.
+  **10 785 cartes automatisées sur 11 361** soit **94,9 %**, et **99,1 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 576 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
 - Lot 557 : **Joraga Treespeaker** (3 decks) — aucun mana au niveau 0 ; du niveau 1 à 4, la carte devient 1/2 et produit {G}{G} ; à partir du niveau 5, elle devient 1/4 et accorde cette capacité aux elfes de son contrôleur, elle-même comprise. La capacité disparaît des autres elfes si le niveau redescend.
   Campagne 631 : **0 anomalie** avant/après, **1164 tests OK**. Mesure à bases identiques (HEAD 291d554) : decks **10 744 → 10 745 / 11 361**, corpus **30 373 → 30 374 / 34 482**, 0 régression.
 - Lot 556 : **Jaya's Phoenix** (3 decks) — le filtre Forge `Activated.Loyalty` copie la prochaine capacité de loyauté activée par son contrôleur ce tour-ci, sans repayer son coût. Une activation ordinaire ou adverse ne consomme pas le déclencheur différé.
