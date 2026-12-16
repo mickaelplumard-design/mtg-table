@@ -27289,5 +27289,74 @@ t('Arvinox, the Mind Flail : créature seulement avec trois permanents contrôl�
   return MT.Rules.isType(s, s.cards[id], 'Creature') || 'la condition déborde hors du champ de bataille';
 });
 
+// Imagecrafter : capacité {T} — type de créature choisi (Wall exclu par InvalidTypes$), la cible perd ses
+// anciens sous-types et les retrouve à la fin du tour (Animate Types$ ChosenType + RemoveCreatureTypes$).
+t('Imagecrafter : type choisi hors Wall, cible devient ce type jusqu’à la fin du tour', () => {
+  const dbI = Object.assign({}, db, {
+    imgT: { key: 'imgT', name: 'Imagecrafter', type: 'Creature — Human Wizard', cost: '{U}', cmc: 1, power: '1', toughness: '1',
+      text: '{T}: Choose a creature type other than Wall. Target creature becomes that type until end of turn.',
+      forge: 'Name:Imagecrafter\nA:AB$ ChooseType | Cost$ T | Defined$ You | Type$ Creature | InvalidTypes$ Wall | SubAbility$ DBAnimate | SpellDescription$ Choose a creature type other than Wall. Target creature becomes that type until end of turn.\nSVar:DBAnimate:DB$ Animate | ValidTgts$ Creature | Types$ ChosenType | RemoveCreatureTypes$ True' },
+    beaI: { key: 'beaI', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    walI: { key: 'walI', name: 'Wall of Omens', type: 'Creature — Wall', power: '0', toughness: '4', cmc: 2, text: 'Defender' }
+  });
+  const s = H.game(dbI);
+  const img = H.add(s, 'A', 'imgT', 'battlefield');
+  const bears = H.add(s, 'A', 'beaI', 'battlefield');
+  H.add(s, 'A', 'walI', 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: img, idx: 0 });
+  if (!s.stack.length) return 'activation refusée';
+  const it = s.stack[0]; const sid = it.sid || it.id;
+  H.act(s, 'A', { type: 'setTargets', sid, targets: [{ id: bears }] });
+  for (let i = 0; i < 20 && s.stack.length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch = (s.choices || []).find((c) => c.kind === 'pick');
+  if (!ch) return 'aucun choix de type demandé';
+  if ((ch.options || []).some((x) => String(x).toLowerCase() === 'wall')) return 'Wall proposé malgré InvalidTypes$';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Elf' });
+  H.resolve(s);
+  const ty = MT.Rules.info(dbI, s.cards[bears]).type;
+  if (!/\bElf\b/.test(ty) || /\bBear\b/.test(ty)) return 'type de la cible = ' + ty;
+  if (!MT.Rules.isCreature(dbI, s.cards[bears])) return 'la cible n’est plus une créature';
+  if (s.cards[img].tapped !== true) return 'Imagecrafter n’a pas été engagé';
+  H.nextTurn(s);
+  const ty2 = MT.Rules.info(dbI, s.cards[bears]).type;
+  if (!/\bBear\b/.test(ty2) || /\bElf\b/.test(ty2)) return 'type après la fin du tour = ' + ty2;
+  return (s.log || []).some((l) => /À faire à la main/.test(l.msg || '')) ? 'ligne ✋ produite' : true;
+});
+
+// Standardize : sort — choix de type (Wall exclu), AnimateAll sur toutes les créatures (chacune devient ce type).
+t('Standardize : chaque créature devient le type choisi, puis retrouve ses sous-types à la fin du tour', () => {
+  const dbS = Object.assign({}, db, {
+    stdT: { key: 'stdT', name: 'Standardize', type: 'Instant', cost: '{U}{U}', cmc: 2,
+      text: 'Choose a creature type other than Wall. Each creature becomes that type until end of turn.',
+      forge: 'Name:Standardize\nA:SP$ ChooseType | Defined$ You | Type$ Creature | InvalidTypes$ Wall | SubAbility$ DBAnimateAll | SpellDescription$ Choose a creature type other than Wall. Each creature becomes that type until end of turn.\nSVar:DBAnimateAll:DB$ AnimateAll | ValidCards$ Creature | Types$ ChosenType | RemoveCreatureTypes$ True' },
+    beaS: { key: 'beaS', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    walS: { key: 'walS', name: 'Wall of Omens', type: 'Creature — Wall', power: '0', toughness: '4', cmc: 2, text: 'Defender' },
+    mtnS: { key: 'mtnS', name: 'Mountain', type: 'Basic Land — Mountain', text: '' }
+  });
+  const s = H.game(dbS);
+  const bears = H.add(s, 'A', 'beaS', 'battlefield');
+  const wall = H.add(s, 'B', 'walS', 'battlefield');
+  const mtn = H.add(s, 'A', 'mtnS', 'battlefield');
+  const st = H.add(s, 'A', 'stdT', 'hand');
+  s.players.A.pool = { W: 0, U: 2, B: 0, R: 0, G: 0, C: 0 };
+  H.act(s, 'A', { type: 'cast', id: st });
+  if (!s.stack.length) return 'sort non lancé';
+  for (let i = 0; i < 20 && s.stack.length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch = (s.choices || []).find((c) => c.kind === 'pick');
+  if (!ch) return 'aucun choix de type demandé';
+  if ((ch.options || []).some((x) => String(x).toLowerCase() === 'wall')) return 'Wall proposé malgré InvalidTypes$';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Elf' });
+  H.resolve(s);
+  for (const id of [bears, wall]) {
+    const ty = MT.Rules.info(dbS, s.cards[id]).type;
+    if (!/\bElf\b/.test(ty) || /\b(Bear|Wall)\b/.test(ty)) return 'type de ' + s.cards[id].key + ' = ' + ty;
+    if (!MT.Rules.isCreature(dbS, s.cards[id])) return 'une créature a perdu son type Creature';
+  }
+  if (/\bElf\b/.test(MT.Rules.info(dbS, s.cards[mtn]).type)) return 'un terrain a reçu le type choisi';
+  H.nextTurn(s);
+  if (!/\bBear\b/.test(MT.Rules.info(dbS, s.cards[bears]).type) || !/\bWall\b/.test(MT.Rules.info(dbS, s.cards[wall]).type)) return 'types non rendus à la fin du tour';
+  return (s.log || []).some((l) => /À faire à la main/.test(l.msg || '')) ? 'ligne ✋ produite' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

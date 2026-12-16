@@ -6622,7 +6622,7 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
-    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
+    ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
@@ -7727,7 +7727,7 @@
         if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount) && !fgAmountOk(sc, p.Amount))) return 'dé';
         for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const m = e.match(/^(?:\d+(?:-\d+)?|Else):(\w+)$/); if (!m) return 'dé résultat'; const w = fgWhy(sc, m[1]); if (w) return 'dé: ' + w; }
       }
-      if (api === 'ChooseType' && (!/^(Creature|Card)$/.test(p.Type) || (p.Defined && p.Defined !== 'You'))) return 'type ' + p.Type;
+      if (api === 'ChooseType' && (!/^(Creature|Card)$/.test(p.Type) || (p.Defined && p.Defined !== 'You') || (p.InvalidTypes && !/^[A-Za-z][A-Za-z' -]*(,[A-Za-z][A-Za-z' -]*)*$/.test(p.InvalidTypes)))) return 'type ' + p.Type;
       if (api === 'Effect') { const e = fgEff(sc, p); if (typeof e === 'string') return 'effet ' + e; }
       if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard|Hand|Exile)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All|Any)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
       // « tu peux la mettre sur le champ de bataille engagée » : l'engagement et l'invite ne sont écrits que vers
@@ -9671,7 +9671,8 @@
               c.anim = Object.assign({}, c.anim, { p: pw, t: tw });
               continue;
             }
-            c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: temp, dur: p.Duration || '', replace: p.RemoveCardTypes === 'True' };
+            const tyAnim = String(p.Types || '').replace(/\bChosenType\b/g, (me && me.chosenType) || it.chosenType || '');
+            c.anim = { types: tyAnim, p: pw, t: tw, eot: temp, dur: p.Duration || '', replace: p.RemoveCardTypes === 'True' };
             if (asp) c.anim.bySource = me.id; // « for as long as CARDNAME remains on the battlefield » : rendu à son départ
             if (gStat && gStat.length) { // statique attachée par le script (mots-clés conditionnels : Restless Spire ; MustAttack : Carnage)
               const kwsSt = gStat.filter((x) => x.kws && x.kws.length);
@@ -9728,7 +9729,7 @@
               if (p.Keywords) L(s, ctrl, `§1 gagne ${String(p.Keywords).split(' & ').join(', ').toLowerCase()} (§0).`, [me.key, c.key]);
               continue;
             }
-            L(s, ctrl, `§1 devient ${pw != null ? pw + '/' + tw + ' ' : ''}${String(p.Types || '').replace(/,/g, ' ')}${p.Duration === 'Permanent' ? '' : asp ? ' tant que §0 reste sur le champ de bataille' : adur ? ' jusqu’à son prochain tour' : ' jusqu\'à la fin du tour'} (§0).`, [me.key, c.key]);
+            L(s, ctrl, `§1 devient ${pw != null ? pw + '/' + tw + ' ' : ''}${tyAnim.replace(/,/g, ' ')}${p.Duration === 'Permanent' ? '' : asp ? ' tant que §0 reste sur le champ de bataille' : adur ? ' jusqu’à son prochain tour' : ' jusqu\'à la fin du tour'} (§0).`, [me.key, c.key]);
           }
           break;
         }
@@ -10056,15 +10057,18 @@
           break;
         }
         case 'ChooseType': { // « Choose a creature type. … » : la suite de la chaîne attend le choix
+          const invT = String(p.InvalidTypes || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+          const okT = (x) => !invT.includes(String(x).toLowerCase());
           if (p.Type === 'Card') { // « As CARDNAME enters, choose a card type » (Serra's Emissary)
             const T = [['Artifact', 'artefact'], ['Battle', 'bataille'], ['Creature', 'créature'], ['Enchantment', 'enchantement'],
-              ['Instant', 'éphémère'], ['Land', 'terrain'], ['Planeswalker', 'planeswalker'], ['Sorcery', 'rituel']];
+              ['Instant', 'éphémère'], ['Land', 'terrain'], ['Planeswalker', 'planeswalker'], ['Sorcery', 'rituel']].filter((x) => okT(x[0]));
             addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de carte`, T.map((x) => x[0]),
               { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, null, T.map((x) => x[1]));
             return;
           }
           const sug = typeSuggestions(s, ctrl);
-          addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de créature`, sug.all, { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, sug.mine.length);
+          const allT = sug.all.filter(okT), mineT = sug.mine.filter(okT);
+          addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de créature`, allT, { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, mineT.length);
           return;
         }
         case 'Charm': { // modes choisis au lancement (it.modeSel), sinon à la résolution (les cibles des modes non choisis sont sautées)
