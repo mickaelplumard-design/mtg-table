@@ -23728,6 +23728,12 @@ for (const [effect, color, expected] of [
   ['Add one mana of the chosen color.', 'R', 1],
   ['Add {U} or one mana of the chosen color.', 'R', 1],
   ['Add {U} or one mana of the chosen color.', 'U', 1],
+  ['Add six {G}. Spend this mana only to cast creature spells or activate abilities of creatures.', 'G', 6],
+  ['Add four mana of the chosen color. Spend this mana only to cast monocolored spells of that color.', 'R', 4],
+  ["Add X mana in any combination of {U} and/or {R}, where X is CARDNAME's power.", 'U', 4],
+  ['Add X mana in any combination of colors, where X is the greatest power among creatures you control.', 'U', 4],
+  ['Add an amount of {G} equal to the greatest power among creatures you control.', 'G', 4],
+  ['Add X mana of any one color, where X is the greatest number of creatures you control that have a creature type in common.', 'G', 2],
 ]) t('Mana dynamique : ' + effect + ' → ' + expected + color, () => {
   const s = H.game({});
   function put(pid, key, type, text = '') {

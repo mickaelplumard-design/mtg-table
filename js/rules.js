@@ -3224,8 +3224,12 @@
   }
   // Activation explicite uniquement : une production nulle est valide, null reste un effet non géré.
   function variableMana(s, c, effect) {
-    const text = String(effect).trim().replace(/\.$/, '').replace(/’/g, "'");
+    const raw = String(effect).trim().replace(/’/g, "'");
+    let text = /^Choose a color\./i.test(raw) ? raw.replace(/\.$/, '') : raw.split(/\.\s+/)[0].replace(/\.$/, '');
     const units = (amount, colors) => Array.from({ length: Math.max(0, amount) }, () => colors.slice());
+    const num = (w) => /^\d+$/.test(String(w)) ? +w : ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[String(w).toLowerCase()] || 0);
+    const colors = (x) => [...new Set([...String(x).matchAll(/\{([WUBRGC])\}/gi)].map((z) => z[1].toUpperCase()))];
+    const devotion = (col) => { let n = 0; for (const o of bfCards(s)) if (o.ctrl === c.ctrl) for (const mm of String((s.db[o.key] || {}).cost || '').matchAll(/\{([^}]+)\}/g)) for (const ch of mm[1]) if (ch === col) n++; return n; };
     if (/^Choose a color\. Add an amount of mana of that color equal to the number of creatures you control of the chosen type$/i.test(text)) {
       const chosen = String(c.chosenType || '').toLowerCase();
       const count = chosen ? bfCards(s).filter((o) => o.ctrl === c.ctrl && isCreature(s.db, o) && (o.allTypes || kwOf(s, o).changeling
@@ -3233,15 +3237,51 @@
       return units(count, ALL5);
     }
     let m;
+    if ((m = text.match(/^Add (?:an amount of \{([WUBRGC])\} equal to|X mana in any combination of ([^,]+), where X is|X mana of any one color, where X is) CARDNAME's power$/i)))
+      return units(pt(s, c).p, m[1] ? [m[1].toUpperCase()] : m[2] ? colors(m[2]).length ? colors(m[2]) : ALL5 : ALL5);
+    if ((m = text.match(/^Add (one|two|three|four|five|six|seven|eight|nine|ten|\d+) \{([WUBRGC])\}$/i)))
+      return units(num(m[1]), [m[2].toUpperCase()]);
     if ((m = text.match(/^Add (?:\{([WUBRGC])\} or )?one mana of the chosen color$/i))) {
-      const colors = m[1] ? [m[1].toUpperCase()] : [];
-      if (ALL5.includes(c.chosenColor)) colors.push(c.chosenColor);
-      return colors.length ? [colors] : [];
+      const cs = m[1] ? [m[1].toUpperCase()] : []; if (ALL5.includes(c.chosenColor)) cs.push(c.chosenColor);
+      return cs.length ? [cs] : [];
+    }
+    if ((m = text.match(/^Add (one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?: mana)? of the chosen color$/i)))
+      return units(num(m[1]), c.chosenColor && ALL5.includes(c.chosenColor) ? [c.chosenColor] : []);
+    if ((m = text.match(/^Add (one|two|three|four|five|six|seven|eight|nine|ten|\d+) mana in any combination of (.+)$/i))) {
+      const cs = colors(m[2]); if (cs.length) return units(num(m[1]), cs);
+      if (/^colors$/i.test(m[2])) return units(num(m[1]), ALL5);
+    }
+    if ((m = text.match(/^Add (?:an amount of \{([WUBRGC])\} equal to|X mana in any combination of ([^,]+), where X is|X mana of any one color, where X is) (the .+|your devotion to [a-z]+)$/i))) {
+      const q = m[3].toLowerCase(); let n = null;
+      if (/^the greatest power among creatures you control( that entered this turn)?$/.test(q)) {
+        const list = bfCards(s).filter((o) => o.ctrl === c.ctrl && isCreature(s.db, o) && (!/entered this turn$/.test(q) || o.enteredN === (s.turn ? s.turn.n : -1)));
+        n = list.length ? Math.max(...list.map((o) => pt(s, o).p)) : 0;
+      } else if (/^the greatest toughness among other creatures you control$/.test(q)) {
+        const list = bfCards(s).filter((o) => o.ctrl === c.ctrl && o.id !== c.id && isCreature(s.db, o));
+        n = list.length ? Math.max(...list.map((o) => pt(s, o).t)) : 0;
+      } else if (/^the number of creatures you control with defender$/.test(q))
+        n = bfCards(s).filter((o) => o.ctrl === c.ctrl && isCreature(s.db, o) && kwOf(s, o).defender).length;
+      else if (/^the greatest number of creatures you control that have a creature type in common$/.test(q)) {
+        const counts = {}; for (const o of bfCards(s).filter((x) => x.ctrl === c.ctrl && isCreature(s.db, x))) {
+          const types = new Set((info(s.db, o).type.split(/\s+[—–-]\s+/)[1] || '').toLowerCase().split(/\s+/).filter(Boolean));
+          for (const t of types) counts[t] = (counts[t] || 0) + 1;
+        }
+        n = Math.max(0, ...Object.values(counts));
+      } else if ((m[4] = q.match(/^your devotion to (white|blue|black|red|green)$/)))
+        n = devotion({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[4][1]]);
+      if (n != null) return units(n, m[1] ? [m[1].toUpperCase()] : m[2] ? colors(m[2]).length ? colors(m[2]) : ALL5 : ALL5);
     }
     if ((m = text.match(/^Add \{([WUBRGC])\} for each (charge|\+1\/\+1) counter on CARDNAME$/i)))
       return units((c.counters || {})[m[2].toLowerCase()] || 0, [m[1].toUpperCase()]);
-    if ((m = text.match(/^Add (?:an amount of \{([WUBRGC])\} equal to|X mana of any one color, where X is) CARDNAME's power$/i)))
-      return units(pt(s, c).p, m[1] ? [m[1].toUpperCase()] : ALL5);
+    if ((m = text.match(/^Add \{([WUBRGC])\} for each (white|blue|black|red|green|colorless) creature card in your graveyard$/i))) {
+      const map = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      const n = (s.players[c.ctrl].zones.graveyard || []).filter((id) => {
+        const g = s.cards[id]; if (!g || !isCreature(s.db, g)) return false;
+        const cost = String((s.db[g.key] || {}).cost || '').toUpperCase();
+        return m[2].toLowerCase() === 'colorless' ? !/[WUBRG]/.test(cost) : cost.includes(map[m[2].toLowerCase()]);
+      }).length;
+      return units(n, [m[1].toUpperCase()]);
+    }
     if ((m = text.match(/^Add (?:\{([WUBRGC])\} for each|X mana of any one color, where X is the number of) (other )?(basic Swamp|Swamp|Locus|Elves|Elf|creatures?|enchantments?|planeswalkers?|artifacts?|Gates?|Food|Allies) (you control|on the battlefield)( with defender)?$/i))) {
       const filter = m[3].replace(/^Elves$/i, 'Elf').replace(/^Allies$/i, 'Ally');
       const count = bfCards(s).filter(o => (!m[2] || o.id !== c.id) && (/^on/i.test(m[4]) || o.ctrl === c.ctrl)
@@ -3251,6 +3291,7 @@
     }
     return null;
   }
+
   function parseManaEffect(e) {
     const s0 = String(e).split('.')[0].trim();
     let m;
@@ -3263,7 +3304,6 @@
     if (/ or /i.test(m[1])) return [syms];
     return syms.map((x) => [x]);
   }
-  // Unités de mana que produit une source en s'engageant ({T}: Add …), ou null.
   // Couleurs d'un permanent (d'après son coût de mana, ou la couleur indiquée pour les jetons)
   function permColors(s, o) {
     const extra = o.colAdd ? [...String(o.colAdd)] : []; // « is a black Zombie in addition to its other colors » (Liliana)
