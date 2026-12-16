@@ -199,7 +199,7 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 #modal .blk-title { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 600;
   background: var(--accent);
   border: 1px solid var(--accent);
-  color: #1b1407; border-radius: 6px; }
+  color: #fff; border-radius: 6px; }
 .dv-lh { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .dv-views { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .dv-views button { padding: 0 10px; }
@@ -1389,7 +1389,7 @@ html.touch .room-acts #roomSettingsBtn { padding: 0 8px; font-size: 15px; }
 .join-row { flex-wrap: wrap; }
 .join-row button { flex: 0 0 auto; }
 .blk-title { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; height: 34px; border: 1px solid var(--accent); border-radius: 6px;
-  background: var(--accent); color: #1b1407; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
 #importPanel .import-head h3 { font-size: inherit; }
 #room #homeTabs { display: flex; gap: 2px; margin: 0 0 0 auto; flex: none; }
 #room #homeTabs[hidden] { display: none; }
@@ -1442,7 +1442,7 @@ html.touch #topbar #gameVer.ver-chip { font-size: 10px; height: 18px; padding: 0
 .panel .blk-title { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 600;
   background: var(--accent);
   border: 1px solid var(--accent);
-  color: #1b1407; }
+  color: #fff; }
 /* Parties en cours : bordures neutres comme les autres blocs */
 .rooms-list li.mine { border: 1px solid #ffffff1f; }
 #room .rooms-list li { box-shadow: none; }
@@ -1463,7 +1463,7 @@ html.touch #topbar #gameVer.ver-chip { font-size: 10px; height: 18px; padding: 0
   display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 600;
   background: var(--accent);
   border: 1px solid var(--accent);
-  color: #1b1407; }
+  color: #fff; }
 #room .room-head h2.blk-title code#roomCode { padding: 0; border: 0; background: none; border-radius: 0; color: inherit; font-weight: 700; }
 #room .room-head #roomVer.ver-chip { height: 30px; padding: 0 12px; border-radius: 6px; font-weight: 400;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
