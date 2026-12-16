@@ -6287,8 +6287,8 @@
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
-    ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
+    ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
@@ -6452,7 +6452,7 @@
     if (fgxOk(base)) return true;
     // « Count$Compare Y GE20.20.Z » (Twenty-Toed Toad) : la branche vraie ET la branche fausse peuvent être un SVar
     { const m = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+|\w+)\.(\d+|\w+)$/); if (m) return [m[1], m[3], m[4], m[5]].every((x) => /^\d+$/.test(x) || ((d || 0) < 5 && fgAmountOk(sc, x, (d || 0) + 1))); }
-    if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
+    if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || base === 'Count$TriggerRememberAmount' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     if (base === 'Count$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn' || base === 'Count$TriggerRememberAmount') return true;
@@ -6648,7 +6648,8 @@
     else if (base === 'Revealed$CardPower') n = it.optPow || 0;
     else if (base === 'Count$RollResult') n = it.lastRoll || 0;
     else if (base === 'DungeonsCompleted$Amount') n = (s.players[you] && s.players[you].dunDone) || 0; // donjons terminés (aucun donjon joué ici → 0)
-    else if (base === 'Count$ResolvedThisTurn') n = ctx.resK || 1;
+    else if (base === 'Count$ResolvedThisTurn') n = ctx.resK || (it && it.resK) || 1;
+    else if (base === 'Count$TriggerRememberAmount') n = (it && it.trigAmt) || 0; // RememberSVarAmount du déclencheur immédiat (Rose Room Treasurer)
     else if (base === 'Count$TimesMutated') { const cc = me && (s.cards[me.id] || me); n = ((cc && cc.mutU) || []).length; } // Auspicious Starrix
     else if (base === 'Count$YourTurns') { const nT = s.turn ? (s.turn.n || 1) : 1; const ord = s.order || ['A', 'B']; const L = ord.length || 2; const cur = Math.max(0, ord.indexOf(s.turn && s.turn.pid)); const idx = ord.indexOf(you); n = idx < 0 ? 0 : Math.floor((nT - 1) / L) + (idx <= cur ? 1 : 0); } // Serra Avenger
     else if ((mm = base.match(/^Count\$MostCardName (.+)$/))) { const cnt = {}; for (const c of bfCards(s)) { if (!fgValid(s, me, mm[1], { card: c })) continue; const nm = (s.db[c.key] || {}).name || ''; cnt[nm] = (cnt[nm] || 0) + 1; } n = Math.max(0, ...Object.values(cnt)); } // Endless Atlas
@@ -7287,7 +7288,8 @@
           : p.UnlessSwitched
             ? ((/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))))
               || (!p.UnlessResolveSubs && /^PayLife<\d+>$/.test(uc)) // « You may pay N life. If you do, … » (Gix) : payer les PV ouvre l'effet, sans sous-capacité à déclencher
-              || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
+              || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
+              || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc) && /^You$/.test(String(p.UnlessPayer || '')))) // « you may pay {X}. When you do, … » (Rose Room Treasurer)
             : (!p.UnlessResolveSubs && unlPayOk);
         if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
@@ -7590,7 +7592,11 @@
 
   function forgeRun(s, it, sc, ref, ctx) {
     const ctrl = it.ctrl; const me = ctx.me;
-    if (!ctx.resK && me && s.cards[me.id]) { const cc = s.cards[me.id]; if (!cc.resT || cc.resT.n !== s.turn.n) cc.resT = { n: s.turn.n }; ctx.resK = cc.resT[ref] = (cc.resT[ref] || 0) + 1; } // Count$ResolvedThisTurn
+    if (!ctx.resK && me && s.cards[me.id]) { const cc = s.cards[me.id];
+      // Count$ResolvedThisTurn : compter UNE résolution par objet de pile ; une reprise après question
+      // (même objet `it`) garde le compteur déjà calculé au lieu de le réincrémenter.
+      if (it && it.resK != null) ctx.resK = it.resK;
+      else { if (!cc.resT || cc.resT.n !== s.turn.n) cc.resT = { n: s.turn.n }; ctx.resK = cc.resT[ref] = (cc.resT[ref] || 0) + 1; if (it) it.resK = ctx.resK; } }
     const opps = living(s).filter((q) => q !== ctrl);
     const cardOf = (id) => (id && s.cards[id] ? s.cards[id] : null);
     const onBf = (c) => c && zoneOf(s, c.id) === 'battlefield';
@@ -7869,8 +7875,8 @@
           // « Condition$ Blessing » (Ocelot Pride : jetons copiés seulement avec la bénédiction de la cité) : mot
           // de condition porté par le nœud, pas par un préfixe Condition… — faux, l'effet n'a pas lieu.
           cOk = p.Condition
-            ? fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti })
-            : fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti }, 'Condition', defs0);
+            ? fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti, resK: ctx.resK })
+            : fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti, resK: ctx.resK }, 'Condition', defs0);
         } catch (e) { cOk = true; }
         if (!cOk) continue;
       }
@@ -10008,7 +10014,8 @@
           const ex = fgNode(sc, p.Execute); const nT = ex && ex.ValidTgts ? (ex.TargetMax ? Math.max(1, fgAmount(s, it, sc, ex.TargetMax, ctx)) : 1) : 0;
           const tx = String(p.TriggerDescription || p.SpellDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
           const memT = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean).map((c) => c.id) : [];
-          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [] });
+          const trigAmt = p.RememberSVarAmount ? fgAmount(s, it, sc, p.RememberSVarAmount, ctx) : null; // Count$TriggerRememberAmount sur la capacité réflexive
+          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [] });
           L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
           break;
         }

@@ -25218,5 +25218,65 @@ t("Pia's Revolution : UnlessCost DamageYou<3> — l'adversaire ciblé subit 3 bl
   return true;
 });
 
+// Rose Room Treasurer : Alliance — 1re et 2e résolution du déclencheur dans le tour : un jeton Trésor ;
+// ensuite « you may pay {X}. When you do, CARDNAME deals X damage to any target » (ChooseNumber + ImmediateTrigger
+// avec UnlessCost X + RememberSVarAmount / Count$TriggerRememberAmount).
+t("Rose Room Treasurer : trésor aux deux premières résolutions, puis payer {X} pour infliger X blessures", () => {
+  const key = k('Rose Room Treasurer');
+  const tresCount = (s) => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && /Treasure/.test((s.db[c.key] || {}).name || '')).length;
+  const enterBears = (s, n) => { for (let i = 0; i < n; i++) { const b = H.add(s, 'A', k('Grizzly Bears'), 'hand'); H.act(s, 'A', { type: 'cast', id: b, free: true }); H.resolve(s); } };
+  const driveToChoice = (st) => {
+    for (let i = 0; i < 80; i++) {
+      if ((st.choices || []).length) return st.choices[0];
+      if (!st.stack.length) return null;
+      H.act(st, st.prio ? st.prio.pid : 'A', { type: 'pass' });
+    }
+    return null;
+  };
+  // 1) Deux premières résolutions du tour : deux jetons Trésor, aucune question posée
+  const s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  enterBears(s, 2);
+  if (tresCount(s) !== 2) return 'trésors après 2 résolutions = ' + tresCount(s) + ' (2 attendu)';
+  if ((s.choices || []).length) return 'une question a été posée aux deux premières résolutions';
+  // 2) 3e résolution : X = 2, payer {2}, cible B → 2 blessures ; aucun trésor de plus
+  H.lands(s, 'A', k('Mountain'), 3);
+  const bears0 = bfCardsOf(s, 'A').filter((c) => c && !c.token).length;
+  const b3 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: b3, free: true });
+  const chPick = driveToChoice(s);
+  if (!chPick || chPick.kind !== 'pick') return 'question du nombre X absente (' + (chPick && chPick.kind) + ')';
+  MT.Rules.action(s, chPick.pid, { type: 'choose', cid: chPick.cid, value: '2' });
+  const chAsk = (s.choices || [])[0];
+  if (!chAsk || chAsk.kind !== 'ask') return 'question « payer {X} » absente (' + (chAsk && chAsk.kind) + ')';
+  H.yes = true;
+  try { MT.Rules.action(s, chAsk.pid, { type: 'choose', cid: chAsk.cid, answer: true }); } finally { H.yes = true; }
+  const imm = (s.stack || []).find((x) => x.key === key);
+  if (!imm) return 'capacité réflexive (« When you do ») absente de la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: imm.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'B a ' + s.players.B.life + ' PV (18 attendu : 2 blessures)';
+  if (tresCount(s) !== 2) return 'la 3e résolution ne devait pas créer de trésor : ' + tresCount(s);
+  if (bfCardsOf(s, 'A').filter((c) => c && !c.token).length !== bears0 + 1) return 'créature entrée absente du champ';
+  // 3) Refus de payer : aucune blessure, pile vide et aucune question restante
+  const s2 = H.game(db);
+  H.add(s2, 'A', key, 'battlefield');
+  enterBears(s2, 2);
+  H.lands(s2, 'A', k('Mountain'), 3);
+  const b4 = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: b4, free: true });
+  const p2 = driveToChoice(s2);
+  if (!p2 || p2.kind !== 'pick') return 'question du nombre X absente au refus (' + (p2 && p2.kind) + ')';
+  MT.Rules.action(s2, p2.pid, { type: 'choose', cid: p2.cid, value: '2' });
+  const a2 = (s2.choices || [])[0];
+  if (!a2 || a2.kind !== 'ask') return 'question « payer {X} » absente au refus';
+  H.yes = false;
+  try { MT.Rules.action(s2, a2.pid, { type: 'choose', cid: a2.cid, answer: false }); } finally { H.yes = true; }
+  if ((s2.choices || []).length) return 'une question reste en attente après le refus';
+  H.resolve(s2);
+  if (s2.players.B.life !== 20) return 'B a ' + s2.players.B.life + ' PV après refus (20 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
