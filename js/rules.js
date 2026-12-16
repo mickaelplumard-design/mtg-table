@@ -1037,6 +1037,7 @@
   function fgKwKey(k) { k = String(k).trim(); let m; if (KW.includes(k.toLowerCase())) return k.toLowerCase();
     if (/^Protection from everything$/i.test(k) || /^Protection$/i.test(k)) return 'pro:all'; // « lose … protection … » (Shay Cormac)
     if (/^Protection:Player\.Opponent(?::.*)?$/i.test(k)) return 'pro:opponents'; // « You have protection from each of your opponents » (Absolute Virtue)
+    if (/^Protection:Player\./i.test(k)) return 'pro:player'; // protection d'un JOUEUR contre un joueur désigné (Noble Heritage : Protection:Player.PlayerUID_ChosenPlayerUID:ChosenPlayerName)
     if (/^Ward$/i.test(k)) return 'ward';
     if (/^Hexproof:CardColors$/i.test(k)) return 'hexFrom:cardColors'; // Tam : défense talismanique contre chacune de ses couleurs
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
@@ -2980,6 +2981,7 @@
     if (!s.players || !s.players[pid]) return false;
     if (s.players[pid].protAll) return true; // protection contre tout (jusqu'au prochain tour)
     if (byPid == null || byPid === pid) return false;
+    if (s.players[pid].protVs && s.players[pid].protVs.includes(byPid)) return true; // protection contre un joueur désigné (Noble Heritage)
     for (const o of bfCards(s)) {
       if (o.ctrl !== pid) continue; // le « You » de la statique désigne le contrôleur de la source
       for (const st of info(s.db, o).statics) {
@@ -6305,7 +6307,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -8019,7 +8021,7 @@
             case 'Valid Planeswalker.TriggeredDefender': { const pwq2 = tc && s.combat && s.combat.pw ? s.combat.pw[tc.id] : null; add(pwq2 && s.cards[pwq2] ? { card: s.cards[pwq2] } : null); break; }
             case 'TargetedAndYou': (tg.length ? tg : ctx.last || []).forEach((t) => add(t.pid ? { pid: t.pid } : { card: cardOf(t.id) })); add({ pid: ctrl }); break;
             case 'Player.Other': opps.forEach((q) => add({ pid: q })); break;
-            case 'Player.IsRemembered': if (ctx.remP) add({ pid: ctx.remP }); else for (const q of it.fgMemP || []) add({ pid: q }); break;
+            case 'Player.IsRemembered': case 'RememberedPlayer': if (ctx.remP) add({ pid: ctx.remP }); else for (const q of it.fgMemP || []) add({ pid: q }); break;
             case 'TriggeredCardController': add(tc ? { pid: tc.ctrl } : null); break;
             // « Defined$ CardController » (Xantcha) : le contrôleur de la carte source
             case 'CardController': add(me && me.ctrl ? { pid: me.ctrl } : null); break;
@@ -8221,6 +8223,20 @@
             const gone = rem.filter((c) => !(/withoutSuspend/i.test(String(p.Defined)) && c.suspended));
             for (const c of gone) if (/suspend/i.test(String(p.KW || ''))) c.suspended = true;
             if (gone.length) L(s, ctrl, `§1 gagne la suspension (${gone[0].counters && gone[0].counters.time || 0} marqueur(s) temps) (§0).`, [me.key, gone[0].key]);
+            break;
+          }
+          // « you gain protection from that player until your next turn » (Noble Heritage) : le mot-clé
+          // Protection:Player.… ne vise pas une créature mais le JOUEUR de Defined$ You. La source du
+          // joueur protégé est portée par DefinedKW$ RememberedController.Opponent (les contrôleurs des
+          // cartes retenues par l'effet en cours, dont on se protège).
+          if (api === 'Pump' && /^Protection:Player\./i.test(String(p.KW || '').trim())) {
+            const qs = players('You');
+            const who = p.DefinedKW && /^RememberedController\.Opponent$/i.test(String(p.DefinedKW).trim())
+              ? [...new Set((me.fgMem || []).map((id) => (cardOf(id) || s.cards[id] || {}).ctrl).filter((q) => q && s.players[q]))]
+              : (cardOf(me.id) || me).chosenPlayer ? [(cardOf(me.id) || me).chosenPlayer] : s.order.filter((q) => q !== ctrl);
+            for (const q of qs) { const pl = s.players[q]; if (!pl) continue; const vs = who.filter((x) => x !== q && s.players[x]); if (!vs.length) continue;
+              pl.protVs = [...new Set((pl.protVs || []).concat(vs))];
+              L(s, q, `${pn(s, q)} a la protection contre ${vs.map((x) => pn(s, x)).join(', ')} jusqu'à son prochain tour (ne peut pas être ciblé(e) ni blessé(e)).`, [], 'sys'); }
             break;
           }
           const list = api === 'PumpAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
@@ -10038,7 +10054,7 @@
           }
           const zns = String(p.ChoiceZone || 'Battlefield').split(',').map((z) => ZN[z.trim()]).filter(Boolean);
           const zn = zns[0] || ZN[p.ChoiceZone || 'Battlefield'];
-          const remChooser = /^Player\.IsRemembered$/.test(String(p.Defined || '')) ? (ctx.remP != null ? ctx.remP : ((it.fgMemP || [])[0] || null)) : null;
+          const remChooser = /^(?:Player\.IsRemembered|RememberedPlayer)$/.test(String(p.Defined || '')) ? (ctx.remP != null ? ctx.remP : ((it.fgMemP || [])[0] || null)) : null;
           const who0 = remChooser != null ? remChooser : /Triggered(Player|Activator|Target)/.test(String(p.Defined || '')) ? (it.ctxPid || (players('You')[0] || ctrl)) : (players('You')[0] || ctrl);
           const chooser = p.Defined ? who0 : (players('You')[0] || ctrl);
           const pool = zn === 'battlefield' && zns.length < 2 ? bfCards(s) : [].concat(...zns.flatMap((z) => z === 'battlefield' ? bfCards(s)
@@ -19688,6 +19704,7 @@
     const np = s.players[next];
     if (np.atkYou) np.atkYou = null; // « attacked you during their last turn » : effacé quand ce joueur commence son tour
     if (np.lifeLock || np.protAll) { np.lifeLock = null; np.protAll = false; L(s, next, `La protection de ${pn(s, next)} prend fin.`, [], 'sys'); }
+    if (np.protVs && np.protVs.length) { np.protVs = []; L(s, next, `La protection de ${pn(s, next)} contre ce joueur prend fin.`, [], 'sys'); } // Noble Heritage
     const back = np.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].phased && !s.cards[id].phaseHold);
     if (back.length) { for (const id of back) s.cards[id].phased = false; L(s, next, `${back.length} permanent(s) de ${pn(s, next)} reviennent (phasing).`, [], 'sys'); }
     enter(s, 'untap');

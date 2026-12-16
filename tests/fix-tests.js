@@ -25054,5 +25054,77 @@ t("Mishra's Factory : cible une créature Assembly-Worker (filtre composé) et l
   return true;
 });
 
+// Noble Heritage : statique Forge qui accorde aux créatures Commandant qu'on possède la capacité déclenchée
+// « à l'arrivée et au début de votre entretien, chaque joueur peut mettre deux marqueurs +1/+1 sur une créature
+// qu'il contrôle. Pour chaque adversaire qui fait ainsi, vous acquérez la protection contre ce joueur jusqu'à
+// votre prochain tour. » (RepeatEach / RememberedPlayer / DefinedKW$ RememberedController.Opponent).
+const nobleForge = `Name:Noble Heritage
+ManaCost:1 W
+Types:Legendary Enchantment Background
+S:Mode$ Continuous | Affected$ Creature.IsCommander+YouOwn | AddTrigger$ ETB & Upkeep | Description$ Commander creatures you own have "When this creature enters and at the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control. For each opponent who does, you gain protection from that player until your next turn." (You can't be targeted, dealt damage, or enchanted by anything controlled by that player.)
+SVar:ETB:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChoose | TriggerDescription$ When this creature enters and at the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control. For each opponent who does, you gain protection from that player until your next turn.
+SVar:Upkeep:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigChoose | Secondary$ True | TriggerDescription$ When this creature enters and at the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control. For each opponent who does, you gain protection from that player until your next turn.
+SVar:TrigChoose:DB$ RepeatEach | RepeatPlayers$ Player | RepeatSubAbility$ DBChoice | SubAbility$ DBPutCounter
+SVar:DBChoice:DB$ ChooseCard | Defined$ RememberedPlayer | Amount$ 1 | MinAmount$ 0 | Choices$ Creature.RememberedPlayerCtrl | RememberChosen$ True | AILogic$ OrzhovAdvokist
+SVar:DBPutCounter:DB$ PutCounterAll | Placer$ Controller | ValidCards$ Creature.IsRemembered | CounterType$ P1P1 | CounterNum$ 2 | SubAbility$ DBPump
+SVar:DBPump:DB$ Pump | Defined$ You | KW$ Protection:Player.PlayerUID_ChosenPlayerUID:ChosenPlayerName | DefinedKW$ RememberedController.Opponent | Duration$ UntilYourNextTurn | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True | ClearRemembered$ True
+Oracle:Commander creatures you own have "When this creature enters and at the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control. For each opponent who does, you gain protection from that player until your next turn."`;
+const nobleDb = Object.assign({}, db, {
+  fridayNoble: {
+    key: 'fridayNoble', name: 'Noble Heritage', type: 'Legendary Enchantment — Background', cost: '{1}{W}', cmc: 2,
+    text: 'Commander creatures you own have "When this creature enters and at the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control. For each opponent who does, you gain protection from that player until your next turn." (You can\'t be targeted, dealt damage, or enchanted by anything controlled by that player.)',
+    forge: nobleForge,
+  },
+});
+t("Noble Heritage : capacité accordée au commandant, compteurs optionnels par joueur, protection contre l'adversaire qui fait ainsi", () => {
+  const key = 'fridayNoble';
+  const cov = MT.Rules.coverage(nobleDb, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(nobleDb);
+  H.add(s, 'A', key, 'battlefield');
+  const cmd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[cmd].isCmd = true;
+  const plain = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  // Répond aux choix : values par joueur (une valeur absente = sélection par défaut), puis passe jusqu'à vider la pile.
+  const run = (picks) => {
+    for (let i = 0; i < 40 && (s.stack.length || (s.choices || []).length); i++) {
+      const ch = (s.choices || [])[0];
+      if (ch) {
+        if (ch.kind === 'multi') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: (picks[ch.pid] || ch.items.filter((x) => x.sel).map((x) => x.v)) });
+        else MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: true });
+        continue;
+      }
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  // 1. un non-commandant ne reçoit pas la capacité
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[plain], pid: 'A', from: 'hand', to: 'battlefield' });
+  if (s.stack.length) return 'un non-commandant a déclenché la capacité accordée';
+  // 2. à l'arrivée du commandant : A met 2 marqueurs sur son ours, B refuse
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[cmd], pid: 'A', from: 'command', to: 'battlefield' });
+  if (!s.stack.some((x) => x.fgSrcKey === key)) return 'le déclencheur ETB accordé n’est pas sur la pile';
+  run({ A: [cmd], B: [] });
+  if ((s.cards[cmd].counters || {})['+1/+1'] !== 2) return 'A aurait dû mettre 2 marqueurs +1/+1 sur son commandant : ' + JSON.stringify(s.cards[cmd].counters || {});
+  if ((s.cards[b1].counters || {})['+1/+1']) return 'B a refusé mais a reçu des marqueurs';
+  if ((s.players.A.protVs || []).length) return 'A ne doit pas se protéger (B n’a pas mis de marqueur) : ' + JSON.stringify(s.players.A.protVs);
+  // 3. entretien du commandant : A refuse, B met 2 marqueurs sur sa créature → A gagne la protection contre B
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  if (!s.stack.some((x) => x.fgSrcKey === key)) return 'le déclencheur d’entretien accordé ne s’est pas déclenché';
+  run({ A: [], B: [b1] });
+  if ((s.cards[b1].counters || {})['+1/+1'] !== 2) return 'B aurait dû mettre 2 marqueurs sur sa créature : ' + JSON.stringify(s.cards[b1].counters || {});
+  if (!(s.players.A.protVs || []).includes('B')) return 'A n’a pas la protection contre B : ' + JSON.stringify(s.players.A.protVs);
+  // la protection contre B : ses blessures sont prévenues, mais A blesse toujours B
+  MT.Rules.dealDamage(s, s.cards[b1], 'B', { pid: 'A' }, 3, false);
+  if (s.players.A.life !== 20) return 'les blessures de B devaient être prévenues (vie A = ' + s.players.A.life + ')';
+  MT.Rules.dealDamage(s, s.cards[cmd], 'A', { pid: 'B' }, 3, false);
+  if (s.players.B.life !== 17) return 'A doit pouvoir blesser B (vie B = ' + s.players.B.life + ')';
+  // 4. la protection tombe au début du prochain tour de A
+  for (let i = 0; i < 4 && !(s.turn.pid === 'A' && s.turn.n > 3); i++) H.nextTurn(s);
+  if ((s.players.A.protVs || []).length) return 'la protection devait expirer au début du tour suivant de A';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
