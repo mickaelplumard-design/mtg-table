@@ -4298,6 +4298,9 @@
     // (« the target of … » n'est pas non plus un contresort, cf. Untimely Malfunction).
     const tgtTxt = String(txt).replace(/\bexcept (?:it|they) has? this ability\b/gi, ' ').replace(/\b(?:a |an |the )?target of\b[^.]*/gi, ' ');
     const wantsSpell = stackOnly || changeTargetTxt || /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(tgtTxt);
+    // Texte qui nomme une capacité de la pile dans sa liste de cibles (« copy target instant spell, sorcery spell,
+    // activated ability, or triggered ability », Return the Favor) : les capacités doivent être proposées avec les sorts.
+    const wantsAbilTgt = /\btarget\b\s+(?:(?:instant or sorcery|instant|sorcery|activated or triggered|activated|triggered)\s+)?(?:spells?(?:,\s*(?:(?:instant or sorcery|instant|sorcery|activated or triggered|activated|triggered)\s+)?spells?)*,?\s*(?:or\s+)?(?:(?:activated or triggered|activated|triggered)\s+)?abilit(?:y|ies)|abilit(?:y|ies)|spell or ability)\b/i.test(tgtTxt);
     const vtgAlt = vtg ? String(vtg).split(',').map((x) => x.trim()).filter(Boolean) : [];
     const isStkAlt = (a) => /inZoneStack\b|^Spell\b/i.test(a);
     const alsoPerm = !stackOnly && (vtg ? (!wantsSpell || vtgAlt.some((a) => !isStkAlt(a))) : (!wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt)));
@@ -4351,7 +4354,7 @@
         }
         out.push({ sid: o.sid }); continue;
       }
-      if (/\bspell\b/i.test(txt) && !isSpell) continue; // « cible un sort » ne vise pas une capacité
+      if (/\bspell\b/i.test(txt) && !isSpell && !wantsAbilTgt) continue; // « cible un sort » ne vise pas une capacité
       const vtgStk2 = vtg ? vtgAlt.filter(isStkAlt) : [];
       if (vtgStk2.length) { const oc1 = o.cardId && s.cards[o.cardId]; if (!oc1 || !vtgStk2.some((a) => fgValid(s, src || (s.cards[it.srcId] || null), a, { card: oc1, tp: it.ctxPid, tgtPid: it.ctxTgt }))) continue; }
       const oc = o.cardId && s.cards[o.cardId]; const oty = oc ? info(s.db, oc).type : '';
@@ -4736,8 +4739,13 @@
       // « target creature that has an activated ability » (Pierre du forgemage) ne cible RIEN sur la pile :
       // le nom visé doit suivre « target » de près (au plus trois mots) pour qu'on parle d'un sort ou d'une capacité.
       const tgNoun = (n) => new RegExp('\\btarget\\b\\s+(?:[\\w\'’-]+\\s+){0,3}' + n + '\\b', 'i');
-      let onlySpell = /^Spell$/i.test(ttype) || (tgNoun('spells?').test(tTg) && !tgNoun('abilities?').test(tTg));
-      let wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || tgNoun('abilities?').test(tTg));
+      // « target instant spell, sorcery spell, activated ability, or triggered ability » (Return the Favor), « target spell,
+      // activated ability, or triggered ability » (Disallow) : la cible est un sort OU une capacité sur la pile — la
+      // détection par « target … ability » à distance courte échouait (virgules de la liste, singulier « ability »),
+      // et le retrait de « the target of » effaçait la clause « change the target of target spell or ability ».
+      const tgStackAbil0 = /\btarget\b\s+(?:(?:instant or sorcery|instant|sorcery|activated or triggered|activated|triggered)\s+)?(?:spells?(?:,\s*(?:(?:instant or sorcery|instant|sorcery|activated or triggered|activated|triggered)\s+)?spells?)*,?\s*(?:or\s+)?(?:(?:activated or triggered|activated|triggered)\s+)?abilit(?:y|ies)|abilit(?:y|ies)|spell or ability)\b/i.test(tTg);
+      let onlySpell = /^Spell$/i.test(ttype) || (tgNoun('spells?').test(tTg) && !tgStackAbil0 && !tgNoun('abilities?').test(tTg));
+      let wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || tgStackAbil0 || tgNoun('abilities?').test(tTg));
       // Repli sur le texte seul : script absent ou carte avec plusieurs capacités (le contresort restait jouable pile vide)
       if (!onlySpell && !wantAbil) {
         const tx0 = String(i.text || '').trim();
@@ -13194,7 +13202,8 @@
       [/^return (?:CARDNAME|this permanent|this creature) to (?:its owner's|your) hand$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       // Deflecting Swat, Bolt Bend… : le contrôleur de ce sort choisit les nouvelles cibles (bouton 🎯 sur la pile)
       [/^(?:you may )?(?:choose new targets for|change the targets? of) target (?:instant or sorcery )?(?:spell or ability|spell|ability|activated or triggered ability)(?: with a single target)?$/, () => {
-        const t = nextT(); if (!t || !t.sid) return false;
+        let t = nextT(); if (!t) t = (it.targets || []).slice(-1)[0]; // Spree à deux modes sur la même cible : la cible unique sert aux deux clauses
+        if (!t || !t.sid) return false;
         const o = s.stack.find((x) => x.sid === t.sid); if (!o) return;
         o.retarget = ctrl; o.needT = true; o.nT = o.nT || 1;
         L(s, ctrl, `🎯 ${pn(s, ctrl)} choisit de nouvelles cibles pour §0 (bouton « Choisir les cibles » sur la pile).`, [o.key], 'sys');
@@ -13291,9 +13300,15 @@
         if (!cands.length) return false;
         addPick(s, ctrl, 'Quelle capacité déclenchée copier ?', cands.map((x) => x.sid), { op: 'copyTrig' }, it.key, 0);
       }],
-      // Copier un sort : « copy target instant or sorcery spell (you control) », « copy that spell » (déclencheur de lancement)
-      [/^copy target (?:instant or sorcery |instant |sorcery )?spell(?: you control| an opponent controls)?\.?(?: You may choose new targets for (?:that|the) copy\.?)?$/, () => {
-        const t = nextT(); if (!t || !t.sid) return false; copySpell(s, ctrl, s.stack.find((x) => x.sid === t.sid));
+      // Copier un sort ou une capacité ciblé : « copy target instant or sorcery spell (you control) »,
+      // « copy target instant spell, sorcery spell, activated ability, or triggered ability » (Return the Favor, Spree),
+      // « copy that spell » (déclencheur de lancement) — la cible est déjà sur la pile (sort ou capacité).
+      [/^copy target (?:instant or sorcery |instant |sorcery |activated or triggered |activated |triggered )?(?:spell|ability)(?: you control| an opponent controls)?(?:, (?:instant or sorcery |instant |sorcery |activated or triggered |activated |triggered )?(?:spell|ability)(?: you control| an opponent controls)?)*(?:,? or (?:instant or sorcery |instant |sorcery |activated or triggered |activated |triggered )?(?:spell|ability)(?: you control| an opponent controls)?)?\.?(?: You may choose new targets for (?:that|the) copy\.?)?$/, () => {
+        let t = nextT(); if (!t) t = (it.targets || []).slice(-1)[0]; // Spree à deux modes sur la même cible : la cible unique sert aux deux clauses
+        if (!t || !t.sid) return false;
+        const o = (s.stack || []).find((x) => x.sid === t.sid);
+        if (!o) return false;
+        copySpell(s, ctrl, o);
       }],
       [/^copy (?:that spell|it)(?: (NW) times)?$/, (m) => {
         const n2 = m[1] ? N(m[1], it) : 1;

@@ -23938,5 +23938,59 @@ t('Destiny Spinner : terrain animate 2/2 Elemental trample et haste, sans ✋', 
   return true;
 });
 
+t('Return the Favor : Spree copie un sort ciblé (Lightning Bolt), sans ✋', () => {
+  const s = H.game(db);
+  for (const p of Object.values(s.players)) p.pool = { W: 5, U: 5, B: 5, R: 5, G: 5, C: 5 };
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  MT.Rules.action(s, 'B', { type: 'cast', id: bolt, free: true }, 'A');
+  const bIt = s.stack.find((x) => x.cardId === bolt || (!x.cardId && x.key === k('Lightning Bolt')));
+  MT.Rules.action(s, 'B', { type: 'setTargets', sid: bIt.sid, targets: [{ pid: 'A' }] }, 'A');
+  s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', k('Return the Favor'), 'hand');
+  const before = s.log.length;
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'castMode');
+  if (!ch) return 'choix de modes Spree absent';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: '0' }, 'A');
+  const st = s.stack.find((x) => x.kind === 'spell' && x.key === k('Return the Favor'));
+  if (!st || !st.needT) return 'le mode copie ne demande pas de cible';
+  const cands = MT.Rules.tgtCands(s, 'A', st.sid, 0) || [];
+  if (!cands.some((x) => x.sid === bIt.sid)) return 'le sort Lightning Bolt n’est pas proposé : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ sid: bIt.sid }] }, 'A');
+  H.resolve(s);
+  const logs = s.log.slice(before).map((l) => l.msg || '');
+  if (logs.some((m) => /À faire à la main/.test(m))) return 'ligne ✋ restante : ' + JSON.stringify(logs);
+  if (!logs.some((m) => /copie/i.test(m))) return 'aucune copie journalisée : ' + JSON.stringify(logs);
+  if (s.players.A.life !== 14) return 'PV de A = ' + s.players.A.life + ' (14 attendu : sort + copie)';
+  return true;
+});
+
+t('Return the Favor : Spree copie une capacité activée ciblée (Gelectrode), sans ✋', () => {
+  const s = H.game(db);
+  for (const p of Object.values(s.players)) p.pool = { W: 5, U: 5, B: 5, R: 5, G: 5, C: 5 };
+  const ge = H.add(s, 'A', k('Gelectrode'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: ge, idx: 0 }, 'A');
+  const ab = s.stack[s.stack.length - 1];
+  if (!ab || ab.kind !== 'ability') return 'capacité activée absente de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: ab.sid, targets: [{ pid: 'B' }] }, 'A');
+  const id = H.add(s, 'A', k('Return the Favor'), 'hand');
+  const before = s.log.length;
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'castMode');
+  if (!ch) return 'choix de modes Spree absent (capacité seule sur la pile)';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: '0' }, 'A');
+  const st = s.stack.find((x) => x.kind === 'spell' && x.key === k('Return the Favor'));
+  if (!st || !st.needT) return 'le mode copie ne demande pas de cible';
+  const cands = MT.Rules.tgtCands(s, 'A', st.sid, 0) || [];
+  if (!cands.some((x) => x.sid === ab.sid)) return 'la capacité activée n’est pas proposée : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ sid: ab.sid }] }, 'A');
+  H.resolve(s);
+  const logs = s.log.slice(before).map((l) => l.msg || '');
+  if (logs.some((m) => /À faire à la main/.test(m))) return 'ligne ✋ restante : ' + JSON.stringify(logs);
+  if (s.players.B.life !== 18) return 'PV de B = ' + s.players.B.life + ' (18 attendu : capacité + copie)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
