@@ -24248,5 +24248,58 @@ t("Dazzling Sphinx : exil jusqu'à un éphémère, lancer gratuit facultatif, le
 });
 
 
+// Escouade (squad) : coût additionnel payé N fois → N jetons copies ; 0 → aucun jeton.
+t("Escouade (squad) : payer le coût additionnel N fois crée N jetons copies", () => {
+  const text = "Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it.)\nOther creatures you control get +1/+1.";
+  const db2 = Object.assign({}, db, { squadG: { key: 'squadG', name: 'Ultramarines Honour Guard', nameFr: null, type: 'Creature — Astartes Warrior', text, cost: '{3}{W}', cmc: 4, power: '3', toughness: '3', forge: '' } });
+  const cov = MT.Rules.coverage(db2, 'squadG');
+  if ((cov.other || []).some((x) => /^Squad\b/.test(x))) return 'ligne Squad toujours gardée : ' + JSON.stringify(cov.other);
+  const setup = (pool) => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.players.A.pool = Object.assign({ W: 0, C: 0 }, pool);
+    const id = H.add(s, 'A', 'squadG', 'hand');
+    return { s, id };
+  };
+  // 1) 2 paiements choisis : 2 jetons copies, le coût additionnel est prélevé ({3}{W} + 2×{2} = {7}{W})
+  {
+    const { s, id } = setup({ W: 1, C: 7 });
+    H.act(s, 'A', { type: 'cast', id });
+    const ch = (s.choices || []).find((x) => x.op && x.op.op === 'squadCast');
+    if (!ch) return 'aucune question d’escouade : ' + JSON.stringify((s.choices || []).map((x) => x.op));
+    if (JSON.stringify(ch.options) !== JSON.stringify(['0', '1', '2'])) return 'options = ' + JSON.stringify(ch.options);
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, value: '2' });
+    H.resolve(s);
+    const bf = s.players.A.zones.battlefield;
+    const toks = bf.filter((x) => s.cards[x].token);
+    if (bf.length !== 3 || toks.length !== 2) return 'permanents=' + bf.length + ' jetons=' + toks.length + ' (3 et 2 attendus)';
+    if (toks.some((x) => s.cards[x].key !== 'tok:copy:squadG')) return 'clé de jeton inattendue : ' + toks.map((x) => s.cards[x].key).join(',');
+    if ((s.players.A.pool.W || 0) !== 0 || (s.players.A.pool.C || 0) !== 0) return 'mana restant : ' + JSON.stringify(s.players.A.pool);
+    if ((s.choices || []).length) return 'question restée en place : ' + JSON.stringify(s.choices.map((x) => x.op));
+  }
+  // 2) le joueur répond « Sans escouade » : coût de base seul, aucun jeton
+  {
+    const { s, id } = setup({ W: 1, C: 5 });
+    H.act(s, 'A', { type: 'cast', id });
+    const ch = (s.choices || []).find((x) => x.op && x.op.op === 'squadCast');
+    if (!ch) return 'aucune question d’escouade (option 0)';
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, value: '0' });
+    H.resolve(s);
+    const bf = s.players.A.zones.battlefield;
+    if (bf.length !== 1 || bf.some((x) => s.cards[x].token)) return 'jetons créés sur refus : ' + bf.length;
+    if ((s.players.A.pool.C || 0) !== 2 || (s.players.A.pool.W || 0) !== 0) return 'coût de base mal prélevé : ' + JSON.stringify(s.players.A.pool);
+  }
+  // 3) pas de mana pour le coût additionnel : aucune question, le sort part quand même
+  {
+    const { s, id } = setup({ W: 1, C: 3 });
+    H.act(s, 'A', { type: 'cast', id });
+    if ((s.choices || []).length) return 'question posée sans mana pour payer : ' + JSON.stringify(s.choices.map((x) => x.op));
+    H.resolve(s);
+    const bf = s.players.A.zones.battlefield;
+    if (bf.length !== 1 || bf.some((x) => s.cards[x].token)) return 'permanents=' + bf.length + ' après lancement sans escouade';
+  }
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

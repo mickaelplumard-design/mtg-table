@@ -5004,7 +5004,7 @@
   }
   const mvOf = (s, c) => { const i = info(s.db, c); return i.cmc != null ? i.cmc : ((s.db[c.key] || {}).cmc || 0); };
   function kickerCost(s, c) {
-    const m = c && c.key && info(s.db, c).text.match(/^(?:Multikicker|Kicker|Offspring) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
+    const m = c && c.key && info(s.db, c).text.match(/^(?:Multikicker|Kicker|Offspring|Squad) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
     return m ? m[1] : null;
   }
   function replicateAsk(s, pid, id, opts, costs, start) {
@@ -5043,6 +5043,23 @@
     if (chk.back) c.mdfcB = true;
     if (chk.way && chk.way.mayKey) mayMark(s, pid, chk.way.mayKey);
     if (chk.land) { playLand(s, pid, id, chk.via); if (fromEx) fire(s, 'playExile', { pid }); return null; }
+    // Escouade (squad) : coût additionnel facultatif payé autant de fois qu'on peut le payer.
+    if (chk.ok && !opts.free && !opts.copy && opts.kick == null && c && c.key && /^Squad \{/m.test(info(s.db, c).text || '')) {
+      const locSq = St().locate(s, id);
+      const sqCost = kickerCost(s, c);
+      if (locSq && locSq.zone === 'hand' && sqCost) {
+        let maxSq = 0;
+        for (let n = 1; n <= 12; n++) { if (castCheck(s, pid, id, Object.assign({}, opts, { kick: n })).ok) maxSq = n; else break; }
+        if (maxSq > 0) {
+          addPick(s, pid, `Escouade — ${St().cardName(s, c)} : payer ${sqCost} combien de fois ?`,
+            Array.from({ length: maxSq + 1 }, (_, k) => String(k)),
+            { op: 'squadCast', id, opts },
+            c.key, 0,
+            ['Sans escouade'].concat(Array.from({ length: maxSq }, (_, k) => `Escouade ×${k + 1} (+${sqCost})`)));
+          return null;
+        }
+      }
+    }
     // Compter le sort après le choix de ses coûts, pas à l'ouverture du dialogue de duplication.
     if (s.turn && !opts.copy) { s.spellT = s.spellT || {}; s.spellT[s.turn.n] = (s.spellT[s.turn.n] || 0) + 1; }
     if (chk.half != null) c.half = chk.half;
@@ -5191,7 +5208,7 @@
       else if ((m2 = ac.txt.match(/^discard (an?|one|two) ([a-z ]*?)cards?$/i))) addChoice(s, pid, 'discard', N(m2[1], {}), /land/.test(m2[2]) ? 'land' : null, why, null, item);
       else L(s, pid, `✋ À faire à la main pour §0 : « ${ac.txt} » (${why}).`, [c.key], 'manual');
     }
-    L(s, pid, `${pn(s, pid)} lance §0${chk.via ? ' ' + chk.via : ''}${opts.x ? ' (X = ' + opts.x + ')' : ''}${kicked ? ' avec kicker' : ''}${chk.tax ? ' (taxe +' + chk.tax + ')' : ''}${chk.adj ? ' (coût ' + (chk.adj > 0 ? '+' : '') + chk.adj + ')' : ''}${opts.free || chk.freeBy ? ' sans payer son coût' : ''}${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key], 'cast');
+    L(s, pid, `${pn(s, pid)} lance §0${chk.via ? ' ' + chk.via : ''}${opts.x ? ' (X = ' + opts.x + ')' : ''}${kicked ? (/^Squad \{/m.test(i.text || '') ? ' avec escouade ×' + c.kickN : ' avec kicker') : ''}${chk.tax ? ' (taxe +' + chk.tax + ')' : ''}${chk.adj ? ' (coût ' + (chk.adj > 0 ? '+' : '') + chk.adj + ')' : ''}${opts.free || chk.freeBy ? ' sans payer son coût' : ''}${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key], 'cast');
     if (modeIdx.length) L(s, pid, `${pn(s, pid)} choisit : « ${(modeLabels(s, { key: c.key, text: i.text }, msM, [modeIdx])[0] || modeIdx.join(', '))} » (§0).`, [c.key]);
     if (opts.force && !opts.byEffect) L(s, pid, `(lancé hors des règles normales : effet de carte)`, [], 'warn');
     if (chk.forced) L(s, pid, `✋ Lancé hors des règles (Maj) : ${chk.forced} Paie le coût toi-même si besoin.`, [], 'warn');
@@ -16362,6 +16379,11 @@
     }
     // Progéniture (offspring) payée : un jeton copie 1/1
     if (s.phase === 'game' && from === 'stack' && c.kicked && /^Offspring \{/m.test(i.text) && !c.token) { for (const tid of copyToken(s, c.ctrl, c, 1, '')) { const t = s.cards[tid]; t.setP = 1; t.setT = 1; } L(s, c.ctrl, `Progéniture : un jeton copie 1/1 de §0.`, [c.key]); }
+    // Escouade (squad) payée : un jeton copie par fois payée
+    if (s.phase === 'game' && from === 'stack' && c.kickN && !c.token && /^Squad \{/m.test(i.text || '')) {
+      const madeSq = copyToken(s, c.ctrl, c, c.kickN, '');
+      L(s, c.ctrl, `Escouade ×${c.kickN} : ${madeSq.length} jeton(s) copie(s) de §0.`, [c.key]);
+    }
     // Émeute (riot) : marqueur +1/+1 ou célérité (Rythme de la nature pour toutes les créatures non-jetons)
     if (s.phase === 'game' && isCreature(s.db, c) && (i.rmods.some((m) => m.k === 'riot') || (!c.token && !/^tok:/.test(c.key) && ruleMods(s, c.ctrl).riotAll)))
       addAsk(s, c.ctrl, `${St().cardName(s, c)} (émeute) : un marqueur +1/+1 ? (Non → la célérité)`, { op: 'riot', id: c.id }, c.key);
@@ -17063,6 +17085,13 @@
         c.gyExileLink = o.srcId ? { srcId: o.srcId, entry: o.entry } : null;
         L(s, ch.pid, `${pn(s, ch.pid)} exile §0 d’un cimetière.`, [c.key]);
       }
+      return true;
+    }
+    if (o.op === 'squadCast') {
+      if (!(ch.options || []).includes(String(value))) return false;
+      const sqN = Math.max(0, parseInt(value, 10) || 0);
+      s.choices = s.choices.filter((x) => x !== ch);
+      cast(s, ch.pid, o.id, Object.assign({}, o.opts, { kick: sqN > 0 ? sqN : false }));
       return true;
     }
     if (o.op === 'replicateCast') {
@@ -21007,7 +21036,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue; if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)?(?: tapped)? as a copy of|^Craft with\b|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)?(?: tapped)? as a copy of|^Craft with\b|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow|Squad) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
