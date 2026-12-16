@@ -590,6 +590,8 @@
   // Même ordre que le nuancier du moteur : les teintes franches d'abord (voir COLORS dans state.js).
   const HOME_COLORS = ['#CE8B5C', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#D6C36B', '#5DB36B', '#FF69B4',
     '#7DD3FC', '#5f8fb0', '#8a5a8f', '#A0522D', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
+  // Palette du menu ⚙ : les 12 teintes du salon puis les 4 teintes de sièges, toutes sur une ligne.
+  const MENU_COLORS = HOME_ROW.concat(HOME_COLORS.filter((c) => !HOME_ROW.includes(c)));
   // Anciennes teintes du nuancier remplacées (orange vif, jaune vif, violet vif).
   const PALETTE_REMAP = { '#FF8000': '#CE8B5C', '#FFD700': '#D6C36B', '#7F00FF': '#5DB36B' };
   try {
@@ -6626,13 +6628,13 @@
     // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
     const gr = LS.get('mt.txtSize', 'normal') === 'grand';
     items.push('-', { title: '🔠 Taille du texte' });
-    items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'La taille d’origine : journal et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
-    items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Agrandit le journal, les rappels, la pile et les fenêtres : plus lisible sur un grand écran ou un portable.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
+    items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'La taille d’origine : journal, listes du salon et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
+    items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Agrandit le journal, les rappels, la pile, les listes du salon et de la bibliothèque, et les fenêtres : plus lisible sur un grand écran ou de loin.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
     // Ma couleur : la palette du salon, utilisable aussi en cours de partie
     const myN = majPseudo((LS.get('mt.name', '') || '').trim());
     const curC = String(pendingColor || colorMemo(myN) || LS.get('mt.accent', '') || '').toLowerCase();
     items.push('-', { title: '🎨 Ma couleur' });
-    items.push({ colors: HOME_ROW.map((c) => ({ c, on: c.toLowerCase() === curC, fn: () => setMyColor(c) })) });
+    items.push({ colors: MENU_COLORS.map((c) => ({ c, on: c.toLowerCase() === curC, fn: () => setMyColor(c) })) });
     if (inGame) {
       items.push('-', { title: '▨ Hachures du tour en cours' });
       const hatch = LS.get('mt.hatch', 'all');
@@ -7153,6 +7155,7 @@
       return;
     }
     if (modal && modal.type === 'deckView') {
+      if (e.target.closest('details.dv-sec > summary button, details.dv-sec > summary a')) e.preventDefault();
       const fBtn = e.target.closest('[data-dvfmt]');
       if (fBtn) {
         if (Date.now() - fmtHoldAt < 900) return;
@@ -7182,7 +7185,7 @@
         toast(on ? 'Deck épinglé en favori.' : 'Deck retiré des favoris.');
         return;
       }
-      if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; renderModal(); return; }
+      if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; if (modal.edit) { modal.dvOpen = modal.dvOpen || {}; modal.dvOpen.list = true; } renderModal(); return; }
       if (e.target.closest('[data-dvren]')) {
         const h3 = e.currentTarget.querySelector('.mh h3');
         if (!h3) return;
@@ -7253,7 +7256,7 @@
         return;
       }
       const r = e.target.closest('.dv-r[data-key], .dv-th-item[data-key], .dv-card[data-key]');
-      if (r) { const back = { type: 'deckView', deck: modal.deck, static: true, edit: modal.edit }; openArts(r.dataset.key, back); return; }
+      if (r) { const back = { type: 'deckView', deck: modal.deck, static: true, edit: modal.edit, dvOpen: modal.dvOpen }; openArts(r.dataset.key, back); return; }
       return;
     }
     const card = e.target.closest('.grid .card[data-id]');
@@ -7583,9 +7586,51 @@
       };
       // Le badge « Combo » classe la stratégie ; les boucles sont visibles indépendamment du classement.
       const loops = an && !edit ? MT.Deck.infiniteCombos(dk.cards, db) : [];
-      const loopHtml = loops.length ? `<details class="dv-infinite">
-        <summary>♾️ Combos (${loops.length})</summary>
-        <div class="muted">Cartes présentes dans le deck. Vérifie les conditions avant de lancer une boucle. Le Bracket reste inchangé.</div>
+      // État déplié/replié des sections (mémorisé le temps de la fenêtre ouverte)
+      const dvOpen = modal.dvOpen || {};
+      const secOpen = (k, dflt) => ((k in dvOpen ? dvOpen[k] : !!dflt) ? ' open' : '');
+      // ---------- Upgrades EDHREC (js/edhrec-upgrades.js) ----------
+      const euNorm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      const euOwn = new Set();
+      for (const e of (dk.cards || [])) { const d = db[e.key] || {}; if (d.name) euOwn.add(euNorm(d.name)); if (d.nameFr) euOwn.add(euNorm(d.nameFr)); }
+      const euKey = (dk.cards || []).filter((e) => e.cmd).map((e) => String((db[e.key] || {}).name || e.key).split(' // ')[0]).map(euNorm).sort().join('|');
+      const eu = (MT.edhrecUpgrades && MT.edhrecUpgrades[euKey]) || null;
+      const euName = (e) => { const d = db[e.key] || {}; return d.nameFr || d.name || '?'; };
+      const euPct = (d) => String(Math.round((Number(d) || 0) * 10) / 10).replace('.', ',') + ' %';
+      const euSyn = (s) => { const v = Math.round((Number(s) || 0) * 100); return (v > 0 ? '+' : '') + v + ' %'; };
+      const euThumb = (img, nom) => `<span class="dv-th-item"${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''} title="${esc(nom)}">${img ? `<span class="dv-th"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}</span>`;
+      const euRow = (img, nom, s, d) => `<div class="dv-up-row">${euThumb(img, nom)}<span class="dv-up-n"><b>${esc(nom)}</b></span><span class="dv-up-s" title="Écart de synergie EDHREC avec ce commandant">Synergie <b>${euSyn(s)}</b></span><span class="dv-up-s" title="Part des decks de ce commandant qui jouent la carte">Inclus <b>${euPct(d)}</b></span></div>`;
+      let upBody = '';
+      if (!eu) upBody = `<div class="muted">${MT.edhrecUpgrades ? 'Pas encore de données EDHREC pour ce commandant.' : 'Suggestions EDHREC indisponibles.'}</div>`;
+      else {
+        const euSy = eu.sy.filter((x) => !euOwn.has(euNorm(x[0])));
+        const euPop = eu.pop.filter((x) => !euOwn.has(euNorm(x[0])) && !euSy.some((y) => euNorm(y[0]) === euNorm(x[0])));
+        const euSt = new Map(); for (const row of eu.st) euSt.set(euNorm(row[0]), [row[1], row[2]]);
+        const cuts = [];
+        for (const e of (dk.cards || [])) {
+          if (e.cmd) continue;
+          const d = db[e.key] || {};
+          if (/\bBasic\b/.test(d.type || '')) continue;
+          const r = euSt.get(euNorm(d.name)) || euSt.get(euNorm(d.nameFr));
+          if (!r) continue;
+          cuts.push({ key: e.key, nom: euName(e), s: r[0], d: r[1], score: r[1] - 100 * r[0] });
+        }
+        cuts.sort((x, y) => x.score - y.score);
+        const cutList = cuts.slice(0, 8);
+        upBody = '<div class="muted">D’après les decks EDHREC de ce commandant. Suggestions indicatives, à adapter à ta table.</div>';
+        if (euSy.length) upBody += `<div class="dv-up-g"><h4>🔥 Meilleures synergies avec le commandant</h4><div class="dv-up-list">${euSy.map((x) => euRow(x[2], x[1] || x[0], x[3], x[4])).join('')}</div></div>`;
+        if (euPop.length) upBody += `<div class="dv-up-g"><h4>📈 Les plus jouées avec ce commandant</h4><div class="dv-up-list">${euPop.map((x) => euRow(x[2], x[1] || x[0], x[3], x[4])).join('')}</div></div>`;
+        if (!euSy.length && !euPop.length) upBody += '<div class="muted">Ton deck joue déjà toutes les cartes recommandées par EDHREC pour ce commandant.</div>';
+        upBody += `<div class="dv-up-g"><h4>✂️ Cartes à retirer <span class="muted">(les moins jouées avec ce commandant)</span></h4>${cutList.length ? `<div class="dv-up-list">${cutList.map((c) => `<div class="dv-up-row">${roundThumb(c.key, c.nom, 1)}<span class="dv-up-n"><b>${esc(c.nom)}</b></span><span class="dv-up-s" title="Part des decks de ce commandant qui jouent la carte">Inclus <b>${euPct(c.d)}</b></span><span class="dv-up-s" title="Écart de synergie EDHREC avec ce commandant">Synergie <b>${euSyn(c.s)}</b></span></div>`).join('')}</div>` : '<div class="muted">Aucune carte du deck n’est assez peu jouée pour être proposée.</div>'}</div>`;
+        upBody += `<a class="dv-up-link" href="${esc(eu.u)}" target="_blank" rel="noopener noreferrer">Page EDHREC de ${esc(eu.n)} (anglais) ↗</a>`;
+      }
+      const upSec = `<details class="dv-sec dv-sec-up" data-dvsec="up"${secOpen('up')}>
+        <summary><span class="dv-sec-h"><span class="blk-title">⬆️ Upgrade</span><span class="dv-sec-r muted">selon EDHREC</span></span></summary>
+        <div class="dv-sec-c dv-up">${upBody}</div>
+      </details>`;
+      const loopSec = `<details class="dv-sec dv-sec-combo" data-dvsec="combo"${secOpen('combo')}>
+        <summary><span class="dv-sec-h"><span class="blk-title">♾️ Combos (${loops.length})</span></span></summary>
+        <div class="dv-sec-c">${loops.length ? `<div class="muted">Cartes présentes dans le deck. Vérifie les conditions avant de lancer une boucle. Le Bracket reste inchangé.</div>
         ${loops.map(r => {
           const pieces = r.keys.map((key, i) => ({ key, name: db[key].nameFr || db[key].name || r.cards[i] }));
           return `<details class="dv-loop"><summary><span class="dv-loop-head"><span class="dv-loop-names">${pieces.map(x => esc(x.name)).join(' + ')}</span><span class="dv-brd-cards dv-loop-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</span></span><span class="dv-loop-res">${esc(r.result)}</span></summary>
@@ -7594,39 +7639,43 @@
               <p><b>${r.once ? 'Déroulé' : 'Boucle'} :</b> ${esc(r.loop)}</p>
               ${r.id ? `<a href="https://commanderspellbook.com/combo/${encodeURIComponent(r.id)}/" target="_blank" rel="noopener noreferrer">Fiche Commander Spellbook (anglais) ↗</a>` : ''}
             </div></details>`;
-        }).join('')}
-      </details>` : '<div class="dv-infinite muted">♾️ Aucun combo reconnu dans le catalogue.</div>';
-      const anaHtml = an && !edit ? `<div class="dv-ana">
-        <div class="dv-ana-h"><span class="blk-title">📊 Analyse</span>${br ? `<span class="blk-title dv-brkt" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</div>
-        <div class="dv-ana-c">
-          <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
-          <span>Médiane <b>${mvTxt(an.medianWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.medianWithLands)})</span></span>
-          <span>Total <b>${mvTxt(an.totalMv)}</b></span>
-          <span class="muted">${an.spellCount} sorts · ${an.landCount} terrains</span>
-        </div>
-        <div class="dv-charts">
-          <div class="dv-curve">
-            <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
-            <div class="dv-bars">${cdata.map((v, i) => {
-              const h = v ? Math.max(5, Math.round(v / cmax * 64)) : 0;
-              return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
-            }).join('')}</div>
+        }).join('')}` : '<div class="muted">Aucun combo reconnu dans le catalogue.</div>'}</div>
+      </details>`;
+      const anaSec = an && !edit ? `<details class="dv-sec dv-sec-ana" data-dvsec="ana"${secOpen('ana')}>
+        <summary><span class="dv-sec-h"><span class="blk-title">📊 Analyse</span>${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</span></summary>
+        <div class="dv-sec-c">
+          <div class="dv-ana-c">
+            <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
+            <span>Médiane <b>${mvTxt(an.medianWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.medianWithLands)})</span></span>
+            <span>Total <b>${mvTxt(an.totalMv)}</b></span>
+            <span class="muted">${an.spellCount} sorts · ${an.landCount} terrains</span>
           </div>
-          ${ms ? `<div class="dv-pies">${manaPie('Production de mana', ms.production, 'Sources (terrains, rituels, artefacts, créatures) pouvant produire chaque couleur')}${manaPie('Manas sur les cartes', ms.pips, 'Nombre total de symboles de mana colorés dans les coûts des cartes (hybrides comptés pour moitié)')}</div>` : ''}
+          <div class="dv-charts">
+            <div class="dv-curve">
+              <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
+              <div class="dv-bars">${cdata.map((v, i) => {
+                const h = v ? Math.max(5, Math.round(v / cmax * 64)) : 0;
+                return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
+              }).join('')}</div>
+            </div>
+            ${ms ? `<div class="dv-pies">${manaPie('Production de mana', ms.production, 'Sources (terrains, rituels, artefacts, créatures) pouvant produire chaque couleur')}${manaPie('Manas sur les cartes', ms.pips, 'Nombre total de symboles de mana colorés dans les coûts des cartes (hybrides comptés pour moitié)')}</div>` : ''}
+          </div>
+          ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b>${selCards.length ? ` <span class="muted">· ${selCards.reduce((t, x) => t + (Number(x.n) || 0), 0)} carte(s)</span><div class="dv-sel-cards">${selCards.map((x) => roundThumb(x.key, x.name, x.n)).join('')}</div>` : ' <span class="muted">· aucune carte</span>'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
         </div>
-        ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b>${selCards.length ? ` <span class="muted">· ${selCards.reduce((t, x) => t + (Number(x.n) || 0), 0)} carte(s)</span><div class="dv-sel-cards">${selCards.map((x) => roundThumb(x.key, x.name, x.n)).join('')}</div>` : ' <span class="muted">· aucune carte</span>'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
-        ${br ? `<div class="dv-brd"><b>Bracket ${br.bracket} — ${esc(br.label)}</b> <span class="muted">estimation indicative · règles du 14 décembre 2026</span>
+      </details>` : '';
+      const brkSec = br && !edit ? `<details class="dv-sec dv-sec-brk" data-dvsec="brk"${secOpen('brk')}>
+        <summary><span class="dv-sec-h"><span class="blk-title dv-brkt" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span></span></summary>
+        <div class="dv-sec-c"><div class="dv-brd">
+          <div class="muted">Estimation indicative · règles du 14 décembre 2026</div>
           <ul>
             <li><div class="dv-brd-li"><span>Game Changers (${br.gcCount}) :</span>${brThumbs(br.gameChangers)}</div></li>
             <li><div class="dv-brd-li"><span>Permanent Fast Mana (${br.fastCount}) :</span>${brThumbs(br.fastMana)}</div></li>
             <li><div class="dv-brd-li"><span>Tours supplémentaires (${br.extraTurnCount}) :</span>${brThumbs(br.extraTurns)}</div></li>
             <li><div class="dv-brd-li"><span>Terrain denial massive (${br.massLandCount}) :</span>${brThumbs(br.massLandDenial)}</div></li>
-
           </ul>
           ${br.bracket <= 2 ? '<div class="muted">Les brackets 1 et 2 ont les mêmes restrictions : seul le thème ou l’intention les distingue.</div>' : ''}
-        </div>` : ''}
-        ${loopHtml}
-      </div>` : '';
+        </div></div>
+      </details>` : '';
       // Liste du deck : trois formats d'affichage (texte, miniatures rondes, cartes avec nom)
       let dvf = 'text';
       try { dvf = LS.get('mt.dvf', 'text') || 'text'; } catch (err) { dvf = 'text'; }
@@ -7645,8 +7694,9 @@
         const d = db[e.key] || {}; const nm = gName(e); const img = d.img || cardArt(e.key) || '';
         return `<div class="dv-card" data-key="${esc(e.key)}"${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''} title="Clic : changer l’illustration"><span class="dv-card-im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" draggable="false">` : '🃏'}${e.n > 1 ? `<b class="dv-th-n">${e.n}</b>` : ''}</span><span class="dv-card-n">${esc(nm)}</span></div>`;
       }).join('')}</div></div>`).join('');
-      const listHead = `<div class="dv-lh"><span class="blk-title">🃏 Liste du deck</span>${edit ? '' : `<span class="dv-views" role="group" aria-label="Format d’affichage de la liste du deck">${[['text', 'Texte', 'Voir le deck en format texte'], ['round', 'Miniatures', 'Voir le deck en format miniature (rond)'], ['card', 'Cartes', 'Voir le deck en format carte normal, avec le nom de la carte en dessous']].map(([k, l, t]) => `<button type="button" class="small ${dvf === k ? 'primary' : 'ghost'}" data-dvview="${k}" data-tip="${esc(t)}" title="${esc(t)}" aria-pressed="${dvf === k ? 'true' : 'false'}">${l}</button>`).join('')}</span>`}</div>`;
+      const listViews = `${edit ? '' : `<span class="dv-views" role="group" aria-label="Format d’affichage de la liste du deck">${[['text', 'Texte', 'Voir le deck en format texte'], ['round', 'Miniatures', 'Voir le deck en format miniature (rond)'], ['card', 'Cartes', 'Voir le deck en format carte normal, avec le nom de la carte en dessous']].map(([k, l, t]) => `<button type="button" class="small ${dvf === k ? 'primary' : 'ghost'}" data-dvview="${k}" data-tip="${esc(t)}" title="${esc(t)}" aria-pressed="${dvf === k ? 'true' : 'false'}">${l}</button>`).join('')}</span>`}`;
       const listHtml = dvf === 'round' ? `<div class="dv-groups">${roundGroups}</div>` : dvf === 'card' ? `<div class="dv-groups">${cardGroups}</div>` : `<div class="dv">${textGroups}</div>`;
+      const listSec = `<details class="dv-sec dv-sec-list" data-dvsec="list"${edit ? ' open' : secOpen('list')}>\n        <summary><span class="dv-sec-h"><span class="blk-title">🃏 Liste du deck</span>${listViews}</span></summary>\n        <div class="dv-sec-c">${listHtml}</div>\n      </details>`;
       const gapInfo = (MT.Rules && MT.Rules.coverage) ? auditDeck(dk.db || {}, dk.cards || []) : null;
       const gapCards = gapInfo ? (gapInfo.gaps || []) : [];
       let gapPopHtml = '';
@@ -7665,9 +7715,14 @@
         <span class="dv-acts">${duelBadge}${multiBadge}${gapWrap}<button type="button" class="small ghost dv-fav${estFavDeck ? ' on' : ''}" data-dvfav data-tip="${estFavDeck ? 'Retirer des favoris' : 'Épingler en favori'}" title="${estFavDeck ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${estFavDeck ? 'true' : 'false'}">⭐</button>${mine ? `<button class="small ghost" data-dvren data-tip="Renommer le deck" title="Renommer ce deck" aria-label="Renommer ce deck">📝</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit data-tip="${edit ? 'Terminer la modification' : 'Modifier le deck'}" title="${edit ? 'Terminer la modification' : 'Modifier ce deck'}" aria-label="${edit ? 'Terminer la modification' : 'Modifier ce deck'}">${edit ? '✓' : '🛠️'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel data-tip="${delArmed ? 'Confirmer la suppression' : 'Supprimer le deck'}" title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span><span class="dv-mh-brk" aria-hidden="true"></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
-        ${anaHtml}
-        ${listHead}
-        ${listHtml}</div>`;
+        ${listSec}
+        ${anaSec}
+        ${brkSec}
+        ${loopSec}
+        ${upSec}</div>`;
+      box.querySelectorAll('details.dv-sec').forEach((d) => {
+        d.addEventListener('toggle', () => { modal.dvOpen = modal.dvOpen || {}; modal.dvOpen[d.dataset.dvsec] = d.open; });
+      });
       box.onmouseover = null;
       const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }
       const placeFmt = (w) => {

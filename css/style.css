@@ -805,7 +805,7 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .opp-hand .mini { width: 12px; height: 17px; border-radius: 2px; background: #3c2a6b; border: 1px solid #c3802f88; }
 
 /* Menu contextuel, fenêtres */
-.ctx { position: fixed; z-index: 2000; background: #20262e; border: 1px solid #3c4552; border-radius: 8px; padding: 4px; min-width: 210px; max-width: calc(100vw - 12px); box-shadow: 0 10px 30px #000a; max-height: 80vh; overflow: auto; }
+.ctx { position: fixed; z-index: 2000; background: #20262e; border: 1px solid #3c4552; border-radius: 8px; padding: 4px; min-width: 210px; max-width: min(480px, calc(100vw - 12px)); box-shadow: 0 10px 30px #000a; max-height: 80vh; overflow: auto; }
 .ctx .it { padding: 6px 10px; border-radius: 5px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .ctx .it:hover { background: #2f3844; }
 .ctx .it.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
@@ -2849,3 +2849,47 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   #modal .dv-pie-li .pip.sym { width: 11px; height: 11px; flex-basis: 11px; }
   #modal .dv-pie-li b { font-size: 10px; }
 }
+
+/* ===== Gestion du deck : sections dépliables (Liste, Analyse, Bracket, Combos, Upgrade) ===== */
+details.dv-sec { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+details.dv-sec > summary { cursor: pointer; padding: 6px 0; list-style-position: outside; }
+details.dv-sec > summary > .dv-sec-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.dv-sec-h > .blk-title { flex: none; }
+.dv-sec-r { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.dv-sec-c { padding-top: 4px; }
+.dv-sec-c .dv-brd { margin-top: 0; padding-top: 0; border-top: 0; }
+.dv-sec-ana .dv-sec-h .dv-ana-mechs { flex: 1 1 160px; justify-content: center; }
+.dv-sec-list .dv-views { margin-left: auto; }
+/* Upgrades EDHREC */
+.dv-up > .muted:first-child { font-size: 12px; }
+.dv-up-g { margin-top: 10px; }
+.dv-up-g h4 { margin: 0 0 3px; font-size: 13px; }
+.dv-up-g h4 .muted { font-weight: 400; font-size: 12px; }
+.dv-up-list { display: flex; flex-direction: column; }
+.dv-up-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.dv-up-list > .dv-up-row:first-child { border-top: 0; }
+.dv-up-row .dv-th-item { flex: none; }
+.dv-up-row .dv-th { flex: 0 0 30px; width: 30px; height: 30px; }
+.dv-up-n { flex: 1 1 130px; min-width: 0; font-size: 13px; }
+.dv-up-s { flex: 0 0 auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.dv-up-s b { color: #eee; font-weight: 600; }
+.dv-up-link { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--accent); }
+/* Palette du menu ⚙ : toutes les teintes sur une seule ligne (PC et iPhone) */
+.ctx .menu-colpick { flex-wrap: nowrap; max-width: none; gap: 5px; padding: 4px 10px 8px; }
+.ctx .menu-colpick .sw { width: 22px; height: 22px; flex: 0 0 22px; }
+@media (max-width: 520px) {
+  .ctx .menu-colpick { gap: 3px; padding: 4px 6px 8px; }
+  .ctx .menu-colpick .sw { width: 18px; height: 18px; flex-basis: 18px; }
+}
+/* Grand texte : le salon (salle d'attente, bibliothèque, salles ouvertes) et la gestion du deck */
+html.txt-grand #room { --bf: 15px; --bh: 38px; --bh2: 34px; }
+html.txt-grand #room #playerList li .grow b { font-size: 17px; }
+html.txt-grand #room #playerList li .muted, html.txt-grand #room #playerList li .pinfo { font-size: 15px; }
+html.txt-grand #room #deckList li, html.txt-grand #room #roomsList li, html.txt-grand #room #statsList li { font-size: 15px; }
+html.txt-grand #room #deckList li, html.txt-grand #room #roomsList li, html.txt-grand #room #statsList li, html.txt-grand #room #playerList li { height: auto; min-height: 48px; }
+html.txt-grand #room .panel .muted, html.txt-grand #room #noRoom .muted { font-size: 14px; }
+html.txt-grand #room .status { font-size: 15px; }
+html.txt-grand #modal .dv-sec, html.txt-grand #modal .dv-r, html.txt-grand #modal .dv-g h4 { font-size: 15px; }
+html.txt-grand #modal .dv-up-n { font-size: 15px; }
+html.txt-grand #modal .dv-up-s, html.txt-grand #modal .dv-loop-res, html.txt-grand #modal .dv-ana-c { font-size: 14px; }
+html.txt-grand #modal .dv-loop-names { font-size: 15px; }
