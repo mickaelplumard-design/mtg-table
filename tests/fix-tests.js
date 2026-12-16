@@ -22071,6 +22071,140 @@ for (const withForge of [true, false]) {
     return s.players.B.life === life - 2 || 'la capacité de fin doit infliger deux blessures à l’adversaire';
   });
 }
+t('Friday : Hatchery Sliver — deux paiements de duplication donnent deux jetons', () => {
+  const s = H.game(db), key = k('Hatchery Sliver'), id = H.add(s, 'A', key, 'hand');
+  s.players.A.pool = { C: 3, G: 3 };
+  H.act(s, 'A', { type: 'cast', id });
+  for (let i = 0; i < 2; i++) {
+    const ch = (s.choices || []).find((q) => q.op && q.op.op === 'replicateCast');
+    if (!ch) return 'la duplication imprimée ne propose pas le paiement ' + (i + 1);
+    if (H.zone(s, id) !== 'hand' || s.players.A.pool.G !== 3) return 'le sort est payé avant la fin des choix';
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'pay' });
+  }
+  if (s.choices.length || s.players.A.pool.G || s.players.A.pool.C) return 'les trois coûts de {1}{G} ne sont pas payés';
+  H.resolve(s);
+  const copies = bfCardsOf(s, 'A').filter((c) => c.token && s.db[c.key].name === db[key].name);
+  return copies.length === 2 && H.zone(s, id) === 'battlefield' && s.players.A.castT.k === 1
+    ? true : `jetons : ${copies.length} ; zone de l’original : ${H.zone(s, id)}`;
+});
+
+t('Friday : Hatchery Sliver — le Slivoïde du contrôleur est dupliqué même si l’original est contré', () => {
+  const doubling = { key: 'replicate-doubler', name: 'Doubleur témoin', type: 'Enchantment', cost: '{2}{G}{G}',
+    text: 'If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.' };
+  const s = H.game(Object.assign({}, db, { [doubling.key]: doubling })), key = k('Predatory Sliver');
+  H.add(s, 'A', k('Hatchery Sliver'), 'battlefield');
+  H.add(s, 'A', doubling.key, 'battlefield');
+  const id = H.add(s, 'A', key, 'hand'), counter = H.add(s, 'B', k('Counterspell'), 'hand');
+  s.players.A.pool = { C: 2, G: 2 }; s.players.B.pool = { U: 2 };
+  H.act(s, 'A', { type: 'cast', id });
+  const ch = (s.choices || []).find((q) => q.op && q.op.op === 'replicateCast');
+  if (!ch) return 'la duplication accordée n’est pas proposée';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'pay' });
+  const original = s.stack.find((x) => x.cardId === id);
+  if (!original || s.players.A.pool.G || s.players.A.pool.C) return 'le coût de mana n’a pas été payé deux fois';
+  H.act(s, 'A', { type: 'pass' });
+  H.act(s, 'B', { type: 'cast', id: counter });
+  const cs = s.stack.find((x) => x.cardId === counter);
+  if (!cs) return 'le contresort témoin n’est pas lancé';
+  H.act(s, 'B', { type: 'setTargets', sid: cs.sid, targets: [{ sid: original.sid }] });
+  H.resolve(s);
+  const copies = bfCardsOf(s, 'A').filter((c) => c.token && s.db[c.key].name === db[key].name);
+  return copies.length === 1 && H.zone(s, id) === 'graveyard' ? true : `jetons : ${copies.length} ; zone de l’original : ${H.zone(s, id)}`;
+});
+
+t('Friday : Hatchery Sliver — octroi limité aux Slivoïdes du contrôleur et paiement facultatif', () => {
+  for (const [source, card, asked] of [['B', 'Predatory Sliver', false], ['A', 'Grizzly Bears', false], ['A', 'Predatory Sliver', true]]) {
+    const s = H.game(db), key = k(card), id = H.add(s, 'A', key, 'hand');
+    H.add(s, source, k('Hatchery Sliver'), 'battlefield');
+    s.players.A.pool = { C: 2, G: 2 };
+    H.act(s, 'A', { type: 'cast', id });
+    const ch = (s.choices || []).find((q) => q.op && q.op.op === 'replicateCast');
+    if (!!ch !== asked) return `Question inattendue ou manquante : ${source}, ${card}`;
+    if (ch) H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'skip' });
+    H.resolve(s);
+    if (H.zone(s, id) !== 'battlefield' || s.players.A.pool.G !== 1 || s.players.A.pool.C !== 1 || bfCardsOf(s, 'A').some((c) => c.token)) return 'le sort n’est pas arrivé seul au prix normal';
+  }
+  return true;
+});
+
+t('Friday : Hatchery Sliver — cascade propose la duplication payante et crée un jeton', () => {
+  const cs = { key: 'cascade-temoin', name: 'Cascade témoin', type: 'Creature — Elf', cost: '{3}', cmc: 3, power: '2', toughness: '2', text: 'Cascade' };
+  const s = H.game(Object.assign({}, db, { [cs.key]: cs }));
+  const key = k('Hatchery Sliver'), target = H.add(s, 'A', key, 'library'), src = H.add(s, 'A', cs.key, 'hand');
+  s.players.A.pool = { C: 4, G: 2 };
+  H.act(s, 'A', { type: 'cast', id: src });
+  for (let i = 0; i < 10 && !(s.choices || []).length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  const ask = (s.choices || []).find((q) => q.op && q.op.op === 'revealCast' && q.op.id === target);
+  if (!ask) return 'la cascade ne propose pas de lancer le Slivoïde';
+  H.act(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+  const ch = (s.choices || []).find((q) => q.op && q.op.op === 'replicateCast');
+  if (!ch) return 'la duplication n’est pas proposée sur un lancement par cascade';
+  if (H.zone(s, target) !== 'exile' || s.stack.some((x) => x.cardId === target)) return 'le sort est lancé avant la réponse sur la duplication';
+  const before = Object.assign({}, s.players.A.pool);
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'pay' });
+  if ((s.choices || []).some((q) => q.op && q.op.op === 'replicateCast')) return 'une 2e duplication est proposée sans mana suffisant';
+  const total0 = Object.values(before).reduce((a, b) => a + b, 0), total1 = Object.values(s.players.A.pool).reduce((a, b) => a + b, 0);
+  if (total0 - total1 !== 2) return 'coût {1}{G} non prélevé : ' + JSON.stringify(before) + ' → ' + JSON.stringify(s.players.A.pool);
+  H.resolve(s);
+  const copies = bfCardsOf(s, 'A').filter((c) => c.token && s.db[c.key].name === db[key].name);
+  return copies.length === 1 && H.zone(s, target) === 'battlefield' ? true : `jetons : ${copies.length} ; original : ${H.zone(s, target)}`;
+});
+
+t('Friday : Hatchery Sliver — cascade refuse la duplication sans rien payer', () => {
+  const cs = { key: 'cascade-temoin', name: 'Cascade témoin', type: 'Creature — Elf', cost: '{3}', cmc: 3, power: '2', toughness: '2', text: 'Cascade' };
+  const s = H.game(Object.assign({}, db, { [cs.key]: cs }));
+  const key = k('Hatchery Sliver'), target = H.add(s, 'A', key, 'library'), src = H.add(s, 'A', cs.key, 'hand');
+  s.players.A.pool = { C: 4, G: 2 };
+  H.act(s, 'A', { type: 'cast', id: src });
+  for (let i = 0; i < 10 && !(s.choices || []).length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  const ask = (s.choices || []).find((q) => q.op && q.op.op === 'revealCast' && q.op.id === target);
+  if (!ask) return 'la cascade ne propose pas de lancer le Slivoïde';
+  H.act(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+  const ch = (s.choices || []).find((q) => q.op && q.op.op === 'replicateCast');
+  if (!ch) return 'la duplication n’est pas proposée sur un lancement par cascade';
+  const before = Object.assign({}, s.players.A.pool);
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'skip' });
+  if (JSON.stringify(before) !== JSON.stringify(s.players.A.pool)) return 'le refus a tout de même prélevé du mana';
+  H.resolve(s);
+  const copies = bfCardsOf(s, 'A').filter((c) => c.token && s.db[c.key].name === db[key].name);
+  return copies.length === 0 && H.zone(s, target) === 'battlefield' ? true : `jetons : ${copies.length} ; original : ${H.zone(s, target)}`;
+});
+
+t('Friday : Hatchery Sliver — cascade avec mana insuffisant lance gratuitement sans proposer la duplication', () => {
+  const cs = { key: 'cascade-temoin', name: 'Cascade témoin', type: 'Creature — Elf', cost: '{3}', cmc: 3, power: '2', toughness: '2', text: 'Cascade' };
+  const s = H.game(Object.assign({}, db, { [cs.key]: cs }));
+  const key = k('Hatchery Sliver'), target = H.add(s, 'A', key, 'library'), src = H.add(s, 'A', cs.key, 'hand');
+  s.players.A.pool = { C: 3 };
+  H.act(s, 'A', { type: 'cast', id: src });
+  for (let i = 0; i < 10 && !(s.choices || []).length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  const ask = (s.choices || []).find((q) => q.op && q.op.op === 'revealCast' && q.op.id === target);
+  if (!ask) return 'la cascade ne propose pas de lancer le Slivoïde';
+  H.act(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+  if ((s.choices || []).some((q) => q.op && q.op.op === 'replicateCast')) return 'la duplication est proposée sans mana pour la payer';
+  if (!s.stack.some((x) => x.cardId === target)) return 'le sort gratuit n’est pas sur la pile';
+  H.resolve(s);
+  const copies = bfCardsOf(s, 'A').filter((c) => c.token && s.db[c.key].name === db[key].name);
+  return copies.length === 0 && H.zone(s, target) === 'battlefield' && Object.values(s.players.A.pool).every((x) => !x)
+    ? true : `jetons : ${copies.length} ; original : ${H.zone(s, target)} ; mana ${JSON.stringify(s.players.A.pool)}`;
+});
+
+t('Friday : Hatchery Sliver — annuler la duplication en cascade replace la carte sous la bibliothèque', () => {
+  const cs = { key: 'cascade-temoin', name: 'Cascade témoin', type: 'Creature — Elf', cost: '{3}', cmc: 3, power: '2', toughness: '2', text: 'Cascade' };
+  const s = H.game(Object.assign({}, db, { [cs.key]: cs }));
+  const key = k('Hatchery Sliver'), target = H.add(s, 'A', key, 'library'), src = H.add(s, 'A', cs.key, 'hand');
+  s.players.A.pool = { C: 4, G: 2 };
+  H.act(s, 'A', { type: 'cast', id: src });
+  for (let i = 0; i < 10 && !(s.choices || []).length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  const ask = (s.choices || []).find((q) => q.op && q.op.op === 'revealCast' && q.op.id === target);
+  if (!ask) return 'la cascade ne propose pas de lancer le Slivoïde';
+  H.act(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+  const ch = (s.choices || []).find((q) => q.op && q.op.op === 'replicateCast');
+  if (!ch) return 'la duplication n’est pas proposée sur un lancement par cascade';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'cancel' });
+  const lib = s.players.A.zones.library;
+  return !s.choices.length && H.zone(s, target) === 'library' && lib[lib.length - 1] === target
+    ? true : `zone ${H.zone(s, target)} ; fin de bibliothèque ${lib[lib.length - 1] === target}`;
+});
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

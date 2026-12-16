@@ -2228,6 +2228,8 @@
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
       if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
       if (/^Storm(?: \(|$)/.test(l)) out.push({ k: 'storm' });
+      if ((m = l.match(/^Replicate ((?:\{[^}]+\})+)\s*(?:\(|$)/i))) out.push({ k: 'replicate', cost: m[1] });
+      if ((m = l.match(/^Each (.+?) spell you cast has replicate\. The replicate cost is equal to its mana cost\.?\s*(?:\(|$)/i))) out.push({ k: 'replicateGrant', f: m[1] });
       if (/^Cascade(?: \(|\b)/i.test(l)) { const n0 = ((l.split('(')[0].match(/\bcascade\b/gi)) || []).length; for (let i = 0; i < Math.max(1, n0); i++) out.push({ k: 'cascade' }); } // « Cascade, cascade, cascade, cascade » (Apex Devastator) = 4 instances
       if (/^Extort(?: \(|$)/.test(l)) out.push({ k: 'extort' });
       { const af = l.match(/^Affinity for (\w+?)s?(?: \(|$)/i); if (af) out.push({ k: 'selfReduce', n: 1, what: af[1] + ' you control' }); }
@@ -4197,6 +4199,18 @@
     return n;
   };
   function spellCost(s, c) { return String(info(s.db, c).cost || '').split('//')[0].trim(); }
+  function replicateCosts(s, pid, c, way) {
+    if (way && way.hAlt && way.hAlt.morph) return [];
+    if (way && way.back) c = Object.assign({}, c, { back: true });
+    const i = info(s.db, c), out = i.rmods.filter((m) => m.k === 'replicate').map((m) => m.cost);
+    // Le coût accordé est le coût de mana du sort, pas son coût alternatif, ni le total après taxes/réductions.
+    const cost = spellCost(s, c);
+    if (cost) for (const o of bfCards(s)) {
+      if (o.ctrl !== pid || o.faceDown) continue;
+      for (const m of info(s.db, o).rmods) if (m.k === 'replicateGrant' && matchF(s, c, m.f)) out.push(cost);
+    }
+    return out;
+  }
 
   // Cartes doubles (« Dusk // Dawn ») : quelle moitié ? Aftermath : 1re moitié depuis la main, 2e depuis le cimetière.
   const isVeng = (d) => !!(d && d.layout === 'adventure' && d.faces && d.faces[1] && (/\bVengeance\b/.test(d.faces[1].type || '') || /Cast only from your graveyard/i.test(d.faces[1].text || '')));
@@ -4598,12 +4612,23 @@
       if (land && (s.players[pid].landsPlayed || 0) >= rm.lands) return { ok: false, why: rm.lands > 1 ? `Tu as déjà joué tes ${rm.lands} terrains ce tour-ci.` : 'Tu as déjà joué un terrain ce tour-ci.' };
     } else if (loc.zone === 'graveyard' && fb && !land && !way) flashback = true;
     if (land) return { ok: true, land: true, via, way };
-    if (way && way.lifeMV) { const mv = i.cmc || (s.db[c.key] || {}).cmc || 0; if (s.players[pid].life < mv) return { ok: false, why: `Il faut ${mv} PV pour lancer ce sort ainsi.` }; return { ok: true, plan: null, tax: 0, via, way, lifeMV: mv }; }
-    if (opts.free || (way && way.free)) return { ok: true, plan: null, tax: 0, via, flashback, way, freeBy: !opts.free && !(way && way.hAlt) };
+    const replCosts = opts.replicate != null ? replicateCosts(s, pid, c, way) : [];
+    if (opts.replicate != null && (!Array.isArray(opts.replicate) || opts.replicate.length > replCosts.length ||
+        opts.replicate.some((n) => !Number.isInteger(n) || n < 0 || n > 1000))) return { ok: false, why: 'Coût de duplication invalide.' };
+    const replExtra = (opts.replicate || []).map((n, j) => replCosts[j].repeat(n)).join('');
+    const freeCast = (r) => {
+      if (!replExtra) return Object.assign(r, { replCosts });
+      const only = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
+      const plan = planPay(s, pid, replExtra, opts.x || 0, 0, only && ((id) => only.has(id)), { spellCard: c, restrictedOk: c.owner !== pid });
+      return plan.ok && s.players[pid].life >= (r.lifeMV || 0) + (plan.life || 0)
+        ? Object.assign(r, { plan, replCosts }) : { ok: false, why: `Pas assez de mana ou de PV pour la duplication (${replExtra}).` };
+    };
+    if (way && way.lifeMV) { const mv = i.cmc || (s.db[c.key] || {}).cmc || 0; if (s.players[pid].life < mv) return { ok: false, why: `Il faut ${mv} PV pour lancer ce sort ainsi.` }; return freeCast({ ok: true, plan: null, tax: 0, via, way, lifeMV: mv }); }
+    if (opts.free || (way && way.free)) return freeCast({ ok: true, plan: null, tax: 0, via, flashback, way, freeBy: !opts.free && !(way && way.hAlt) });
     // « Vous pouvez lancer des sorts de Dragon sans payer leur coût de mana » (Dracogenèse…) — depuis la main.
-    if (loc.zone === 'hand' && rm.free.some((f) => matchF(s, c, f))) return { ok: true, plan: null, tax: 0, via, flashback, freeBy: true };
+    if (loc.zone === 'hand' && rm.free.some((f) => matchF(s, c, f))) return freeCast({ ok: true, plan: null, tax: 0, via, flashback, freeBy: true });
     // « If you control a commander, you may cast this spell without paying its mana cost » (Bouclier féroce, Riposte mortelle…)
-    if (loc.zone === 'hand' && i.rmods.some((m) => m.k === 'freeCmd') && bfCards(s).some((o) => o.ctrl === pid && o.isCmd)) return { ok: true, plan: null, tax: 0, via: '(tu contrôles un commandant)', flashback, freeBy: true };
+    if (loc.zone === 'hand' && i.rmods.some((m) => m.k === 'freeCmd') && bfCards(s).some((o) => o.ctrl === pid && o.isCmd)) return freeCast({ ok: true, plan: null, tax: 0, via: '(tu contrôles un commandant)', flashback, freeBy: true });
     const tax = loc.zone === 'command' ? 2 * (c.casts || 0) : 0;
     let adj = 0; const adjTxt = [];
     const fgOk = (m) => (!m.fg || fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c })) && fgRc(m);
@@ -4683,6 +4708,7 @@
     if (oc && oc.k === 'waterbend') cost = String(cost || '') + '{' + oc.n + '}';
     if (oc && oc.k === 'offspring') cost = String(cost || '') + oc.cost;
     if (oc && oc.k === 'defiler') cost = String(cost).replace('{G}', '');
+    if (replExtra) cost = String(cost || '') + replExtra;
     // « mana of any type can be spent » : les symboles de couleur se paient avec n'importe quel mana.
     if (way && way.anyMana) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
     if (fgConv(s, pid, c, 'Spell')) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
@@ -4725,8 +4751,9 @@
       for (const o of bfCards(s)) {
         if (o.ctrl !== pid) continue;
         const st = (info(s.db, o).statics || []).find((x) => x.scope === 'fgaltcost'); if (!st) continue;
-        const p2 = planPay(s, pid, st.cost, opts.x || 0, tax + adj + red, payEx, castOpt);
-        if (p2.ok) { plan = p2; cost = st.cost; if (!via) via = `en payant ${st.cost} à la place de son coût de mana`; }
+        const altCost = st.cost + replExtra;
+        const p2 = planPay(s, pid, altCost, opts.x || 0, tax + adj + red, payEx, castOpt);
+        if (p2.ok) { plan = p2; cost = altCost; if (!via) via = `en payant ${st.cost} à la place de son coût de mana`; }
         break;
       }
     }
@@ -4753,7 +4780,7 @@
       for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j)); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
     }
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.`, cost, adj, tax };
-    return { ok: true, plan, tax, via, flashback, adj, way, convoke, delve };
+    return { ok: true, plan, tax, via, flashback, adj, way, convoke, delve, replCosts };
   }
 
   // Cascade / découverte : exiler du dessus jusqu'à une carte non-terrain de valeur ≤ max, la lancer gratuitement (sinon en main pour découverte),
@@ -4776,12 +4803,27 @@
     const m = c && c.key && info(s.db, c).text.match(/^(?:Multikicker|Kicker|Offspring) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
     return m ? m[1] : null;
   }
+  function replicateAsk(s, pid, id, opts, costs, start) {
+    for (let j = start; j < costs.length; j++) {
+      const count = opts.replicate[j] || 0, next = costs.map((_, k) => (opts.replicate[k] || 0) + (k === j ? 1 : 0));
+      const test = castCheck(s, pid, id, Object.assign({}, opts, { replicate: next }));
+      if (!test.ok) continue;
+      addPick(s, pid, `Duplication (${St().cardName(s, s.cards[id])}) — capacité ${j + 1}/${costs.length} : payer ${costs[j]}${count ? ' une fois de plus (' + count + ' choisie(s))' : ''} ?`,
+        ['skip', 'pay', 'cancel'], { op: 'replicateCast', id, opts, costs, j, next }, s.cards[id].key, 0,
+        ['Continuer', `Payer ${costs[j]}`, 'Annuler le lancement']);
+      return true;
+    }
+    return false;
+  }
   function cast(s, pid, id, opts) {
     opts = opts || {};
-    // Compteur de sorts lancés par tour (« if no spells were cast last turn » — loups-garous)
-    if (s.turn && !opts.copy) { s.spellT = s.spellT || {}; s.spellT[s.turn.n] = (s.spellT[s.turn.n] || 0) + 1; }
+    // La duplication est un déclencheur de lancement (702.56a) : elle se propose aussi quand un effet
+    // lance le sort sans payer son coût de mana (cascade, rebond, suspension…), pas seulement depuis la main.
+    const askReplicate = opts.replicate == null && !opts.manual && !opts.copy;
+    if (askReplicate) opts = Object.assign({}, opts, { replicate: [] });
     let chk = castCheck(s, pid, id, opts);
     const c = s.cards[id];
+    if (askReplicate && chk.ok && chk.replCosts && replicateAsk(s, pid, id, opts, chk.replCosts, 0)) return null;
     // Maj enfoncée (action « manuelle ») : on passe outre les règles, sans rien payer automatiquement.
     if (!chk.ok && opts.manual && c && St().locate(s, id)) {
       const why = chk.why;
@@ -4797,6 +4839,8 @@
     if (chk.back) c.mdfcB = true;
     if (chk.way && chk.way.mayKey) mayMark(s, pid, chk.way.mayKey);
     if (chk.land) { playLand(s, pid, id, chk.via); if (fromEx) fire(s, 'playExile', { pid }); return null; }
+    // Compter le sort après le choix de ses coûts, pas à l'ouverture du dialogue de duplication.
+    if (s.turn && !opts.copy) { s.spellT = s.spellT || {}; s.spellT[s.turn.n] = (s.spellT[s.turn.n] || 0) + 1; }
     if (chk.half != null) c.half = chk.half;
     const loc = St().locate(s, id);
     const i = info(s.db, c);
@@ -4966,6 +5010,12 @@
     if (/\b(Instant|Sorcery)\b/.test(String(i.type || ''))) PC.castIS.k++;
     if (!s.castsT || s.castsT.n !== s.turn.n) s.castsT = { n: s.turn.n, ids: [] }; s.castsT.ids.push(c.id); (s.castsT.by = s.castsT.by || []).push(pid);
     fire(s, 'F:SpellCast', { pid, item, card: c, nthCast: PC.castT.k });
+    // 702.56 : autant de déclencheurs que d'occurrences payées, pas un déclencheur par paiement.
+    if (chk.replCosts) for (const n of opts.replicate || []) if (n > 0) {
+      pushItem(s, { kind: 'ability', trig: true, op: 'replicate', ctrl: pid, key: item.key, srcId: id,
+        text: `Duplication : ${n} copie(s) du sort.`, original: Object.assign({}, item), n });
+      L(s, pid, `Duplication de §0 : coût payé ${n} fois.`, [item.key], 'trigger');
+    }
     // Extorsion : pour chaque permanent avec extorsion, payer {W/B} pour drainer 1 PV à chaque adversaire
     for (const o of bfCards(s)) if (o.ctrl === pid && !o.faceDown) for (const m of info(s.db, o).rmods) if (m.k === 'extort' && planPay(s, pid, '{W/B}', 0, 0).ok)
       addAsk(s, pid, `Extorsion de ${St().cardName(s, o)} : payer {W/B} pour que chaque adversaire perde 1 PV (et tu les gagnes) ?`, { op: 'mayPay', it: { ctrl: pid, key: o.key, srcId: o.id, targets: [] }, srcId: o.id, life: 0, cost: '{W/B}', yes: 'each opponent loses 1 life. You gain ' + living(s).filter((q) => q !== pid).length + ' life', no: '' }, o.key);
@@ -5280,7 +5330,7 @@
       const prepTxt = it.from === 'prep' && it.text ? it.text : null;
       if (!prepTxt && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type)) {
         L(s, it.ctrl, `La copie de §0 se résout et devient un jeton.`, [it.key], 'resolve');
-        const ids = copyToken(s, it.ctrl, c, 1, it.nonLegendary ? "it isn't legendary" : '') || [];
+        const ids = copyToken(s, it.ctrl, c, 1, it.nonLegendary ? "it isn't legendary" : '', { fromSpell: true });
         // « RememberNewCard$ True » : le jeton copie reçoit maintenant l'Animate différé (« gains haste and "At
         // the beginning of the end step, sacrifice this permanent." », Nalfeshnee / Spider-Verse)
         if (it.fgAnimate && it.fgAnimate.ref && ids.length) {
@@ -5365,6 +5415,12 @@
         if (src && !src.token && /(?:^|\n)\s*(?:\.{1,3}\s*)?∞\s*—/.test(String(info(s.db, src).text || ''))) src.inf = (s.turn && s.turn.n) || 1; }
       // Capacité « ∞ — … » (La Pierre de l'Âme, Marvel) : une fois résolue, la carte porte une pastille ∞
       // pour qu'on voie qu'elle a servi (l'effet est un déclencheur d'entretien, rien ne le rappelait)
+      if (it.op === 'replicate') {
+        // Une duplication se résout même si l'original a quitté la pile (dernières informations connues).
+        const src = s.stack.find((x) => x.sid === it.original.sid) || it.original;
+        copySpell(s, it.ctrl, src, it.n);
+        return;
+      }
       if (it.op === 'cascade') return revealUntil(s, it.ctrl, it.max, it.key, 'cascade');
       if (it.op === 'ripple') { // Ripple N : révéler N, proposer les cartes de même nom, le reste au fond
         const pid = it.ctrl, P = s.players[pid], n = it.max;
@@ -5749,6 +5805,16 @@
     powerstone: { name: 'Powerstone', nameFr: 'Pierre de pouvoir', type: 'Token Artifact — Powerstone', typeFr: 'Jeton artefact — Pierre de pouvoir', text: "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell." },
     gold: { name: 'Gold', nameFr: 'Or', type: 'Token Artifact — Gold', typeFr: 'Jeton artefact — Or', text: 'Sacrifice this artifact: Add one mana of any color.' },
   };
+  function putToken(s, pid, key, tapped) {
+    const id = St().newCard(s, key, pid, { token: true });
+    if (etbExileUnpaid(s, s.cards[id], false, false)) { delete s.cards[id]; return null; }
+    s.cards[id].zT = s.turn ? s.turn.n : 0; // « jeton arrivé ce tour » (Ocelot Pride : ThisTurnEntered)
+    St().autoPlace(s, pid, s.cards[id]);
+    s.players[pid].zones.battlefield.push(id);
+    onEnter(s, s.cards[id], null);
+    if (tapped) s.cards[id].tapped = true;
+    return id;
+  }
   function makeTokens(s, pid, data, n, tapped, noEach, rdone) {
     if (!s.db[data.key]) { s.db[data.key] = data; s.dbRev++; }
     const tokOk = (o, p, key) => (!p.ValidPlayer || fgValid(s, o, p.ValidPlayer, { pid })) && (!p.ValidToken || fgValid(s, o, p.ValidToken, { card: { id: null, key, ctrl: pid, owner: pid, token: true } }));
@@ -5779,14 +5845,9 @@
     const adds = n > 0 ? fresh('tokAdd') : [];
     const ids = [];
     for (let k = 0; k < n; k++) {
-      const id = St().newCard(s, data.key, pid, { token: true });
-      if (etbExileUnpaid(s, s.cards[id], false, false)) { delete s.cards[id]; continue; }
+      const id = putToken(s, pid, data.key, tapped);
+      if (!id) continue;
       ids.push(id);
-      s.cards[id].zT = s.turn ? s.turn.n : 0; // « jeton arrivé ce tour » (Ocelot Pride : ThisTurnEntered)
-      St().autoPlace(s, pid, s.cards[id]);
-      s.players[pid].zones.battlefield.push(id);
-      onEnter(s, s.cards[id], null);
-      if (tapped) s.cards[id].tapped = true;
       fire(s, 'F:TokenCreated', { card: s.cards[id], pid });
     }
     s.lastTokIds = ids.slice();
@@ -5832,6 +5893,11 @@
       data.type = /loses all other card types/i.test(except) ? 'Token Artifact Food' : String(data.type || '').replace(/\bArtifact\b/, '').trim() + ' Artifact Food';
       data.text = ((data.text || '') + '\n{2}, {T}, Sacrifice this artifact: You gain 3 life.').trim();
       data.key = key + ':food'; s.db[data.key] = data;
+    }
+    // 608.3f : la copie d'un sort de permanent devient un jeton ; elle ne « crée » pas de jeton.
+    if (mods && mods.fromSpell) {
+      if (!s.db[data.key]) { s.db[data.key] = data; s.dbRev++; }
+      return Array.from({ length: n }, () => putToken(s, pid, data.key, false)).filter(Boolean);
     }
     const before = s.players[pid].zones.battlefield.length;
     makeTokens(s, pid, data, n);
@@ -15552,6 +15618,26 @@
       }
       return true;
     }
+    if (o.op === 'replicateCast') {
+      if (!ch.options.includes(value)) return false;
+      s.choices = s.choices.filter((x) => x !== ch);
+      if (value === 'cancel') {
+        // Duplication proposée sur un lancement venu d'un effet (cascade…) : annuler le lancement
+        // laisse la carte dans la zone où l'effet l'avait mise, comme un refus de « la lancer ? ».
+        const cc = s.cards[o.id], rm = o.opts && o.opts.revealMode;
+        if (cc && rm && zoneOf(s, cc.id) === 'exile') {
+          if (rm === 'suspend' || rm === 'rebound') L(s, ch.pid, `§0 reste en exil.`, [cc.key]);
+          else {
+            St().moveCard(s, ch.pid, cc.id, rm === 'cascade' ? { zone: 'library', pos: 'bottom' } : { zone: 'hand' }, true);
+            L(s, ch.pid, rm === 'cascade' ? `§0 va sous la bibliothèque.` : `§0 va dans la main de ${pn(s, ch.pid)}.`, [cc.key]);
+          }
+        }
+        return true;
+      }
+      const opts = value === 'pay' ? Object.assign({}, o.opts, { replicate: o.next }) : o.opts;
+      if (!replicateAsk(s, ch.pid, o.id, opts, o.costs, o.j + (value === 'skip' ? 1 : 0))) cast(s, ch.pid, o.id, opts);
+      return true;
+    }
     if (o.op === 'revChoose') { // choix d'une carte dans une main révélée : mémorisé sur la source
       const me = s.cards[o.src];
       if (me && s.cards[value]) { me.pickedId = value; me.revPid = o.q || me.revPid; L(s, ch.pid, `Carte désignée : §0.`, [s.cards[value].key], 'sys'); }
@@ -16726,7 +16812,7 @@
     if (o.op === 'fgTapUntap') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return; c.tapped = !!yes; L(s, ch.pid, `${pn(s, ch.pid)} ${yes ? 'engage' : 'dégage'} §0.`, [c.key], 'tap'); return; }
     if (o.op === 'revealCast') {
       const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'exile') return;
-      if (yes) { if (o.mode === 'suspend') c.suspHaste = true; cast(s, ch.pid, c.id, { free: true, force: true, byEffect: true }); return; }
+      if (yes) { if (o.mode === 'suspend') c.suspHaste = true; cast(s, ch.pid, c.id, { free: true, force: true, byEffect: true, revealMode: o.mode }); return; }
       if (o.mode === 'suspend' || o.mode === 'rebound') { L(s, ch.pid, `§0 reste en exil.`, [c.key]); return; }
       St().moveCard(s, ch.pid, c.id, o.mode === 'cascade' ? { zone: 'library', pos: 'bottom' } : { zone: 'hand' }, true);
       L(s, ch.pid, o.mode === 'cascade' ? `§0 va sous la bibliothèque.` : `§0 va dans la main de ${pn(s, ch.pid)}.`, [c.key]);
@@ -18568,6 +18654,7 @@
         it.targets = list; it.needT = false;
         { const sc0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] && info(s.db, s.cards[it.cardId]).text.match(/^Strive — This spell costs ((?:\{[^}]+\})+) more to cast for each target beyond the first/m); if (sc0 && list.length > 1) { const cost = sc0[1].repeat(list.length - 1); const plan = planPay(s, pid, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
           if (plan.ok) { const paid = execPay(s, pid, plan); L(s, pid, `${pn(s, pid)} paie ${cost} (effort, ${list.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${list.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
+        for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = list;
         const refs = []; const names = it.targets.map((x) => { if (x.pid) return pn(s, x.pid); if (x.id && s.cards[x.id]) { refs.push(s.cards[x.id].key); return '§' + (refs.length - 1); } if (x.sid) { const o = s.stack.find((y) => y.sid === x.sid); if (o) { refs.push(o.key); return '§' + (refs.length - 1) + ' (pile)'; } } return '?'; });
         refs.push(it.key);
         L(s, pid, `🎯 Cibles de §${refs.length - 1} : ${names.join(', ') || 'aucune'}.`, refs);
@@ -18592,6 +18679,7 @@
         const k = s.stack.findIndex((x) => x.sid === a.sid); if (k < 0) return true;
         const it = s.stack[k]; if (it.ctrl !== pid && pid !== hostPid) return true;
         s.stack.splice(k, 1);
+        if (it.kind === 'spell') s.stack = s.stack.filter((tr) => tr.op !== 'replicate' || tr.original.sid !== it.sid);
         // Annuler, c'est revenir en arrière : la carte repart en main et le mana payé est rendu (comme au ciblage)
         if (it.paySnap) {
           const P9 = s.players[it.ctrl];
