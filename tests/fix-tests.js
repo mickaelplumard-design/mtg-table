@@ -22319,5 +22319,34 @@ t('Friday : Altar of the Wretched — matériaux choisis et source exilés comme
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// Assaultron Dominator : à l'attaque d'une créature-artefact, paiement facultatif d'énergie puis CHOIX du marqueur
+t('Assaultron Dominator : paie 1 énergie puis choisit entre +1/+1, initiative et piétinement', () => {
+  const mk = () => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Assaultron Dominator'), 'battlefield');
+    const mite = H.add(s, 'A', k('Haywire Mite'), 'battlefield');
+    s.players.A.pc = { energy: 2 };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: mite, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 6 && s.stack.length && !(s.choices || []).length; i++) H.act(s, 'A', { type: 'pass' });
+    return { s, mite };
+  };
+  // 1. Paiement accepté, choix « Trample » : l'énergie baisse et seul le marqueur choisi est posé.
+  const { s, mite } = mk();
+  H.yes = true; H.pickValue = 'Trample'; H.resolve(s); H.pickValue = null;
+  const got = s.cards[mite].counters || {};
+  if (s.players.A.pc.energy !== 1) return 'énergie = ' + s.players.A.pc.energy + ' (1 attendu après paiement)';
+  if ((got.trample || 0) !== 1 || got['first strike'] || got['+1/+1']) return 'marqueurs = ' + JSON.stringify(got) + ' (seul trample attendu)';
+  // 2. Refus : rien n'est payé, aucun marqueur.
+  const r2 = mk();
+  H.yes = false; H.resolve(r2.s); H.yes = true;
+  const got2 = r2.s.cards[r2.mite].counters || {};
+  if (r2.s.players.A.pc.energy !== 2 || Object.keys(got2).length) return 'refus : énergie=' + r2.s.players.A.pc.energy + ', marqueurs=' + JSON.stringify(got2);
+  const cov = MT.Rules.coverage(db, k('Assaultron Dominator'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

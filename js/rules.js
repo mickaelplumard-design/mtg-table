@@ -6832,7 +6832,7 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -7395,6 +7395,13 @@
         if (drawC) { /* coût Draw<X/You> déjà payé : l'effet du nœud (Discard NumCards$ X) suit */ } else {
         const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
         const desc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140); const o0 = { op: 'fgCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti };
+        const peC = /^PayEnergy<([^>]+)>$/.exec(p.Cost || '');
+        if (peC) { // « you may pay {E}. If you do, … » : paiement facultatif d'énergie à la résolution
+          const nE = Math.max(0, fgAmount(s, it, sc, peC[1], ctx)); const plE = s.players[ctrl];
+          if (!plE || !nE || ((plE.pc || {}).energy || 0) < nE) return;
+          addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${nE} énergie ? (« ${desc} »)`, Object.assign(o0, { energy: nE }), it.key);
+          return;
+        }
         if (!lc) {
           if (/^\d+$/.test(p.Cost)) { const cost = '{' + p.Cost + '}'; if (planPay(s, ctrl, cost, 0, 0).ok) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${cost} ? (« ${desc} »)`, Object.assign(o0, { cost }), it.key); return; }
           // « you may pay {G/W}. If you do, … » (Emiel the Blessed) : coût de MANA écrit en symboles Forge
@@ -7869,7 +7876,16 @@
               cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: cands.length === 1 })), { op: 'distCtrPick', n: nd, ctr: kd, it }, me.key);
             return;
           }
-          const ks = String(p.CounterType).split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase()); const n = p.CounterNum ? amt('CounterNum') : 1;
+          const rawKs = String(p.CounterType || '').split(',').map((x) => x.trim()).filter(Boolean);
+          const n = p.CounterNum ? amt('CounterNum') : 1;
+          if (rawKs.length > 1) {
+            if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
+            for (const c of list) addPick(s, ctrl, `${St().cardName(s, me)} : choisis un marqueur pour ${St().cardName(s, c)}`, rawKs,
+              { op: 'fgPick', what: 'ctrlist', id: c.id, n, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, rawKs.map((x) => CTRL(FG_CTR[x] || x.toLowerCase())));
+            if (list.length) return;
+            break;
+          }
+          const ks = rawKs.map((x) => FG_CTR[x] || x.toLowerCase());
           if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id)); // Spectacular Showdown : goad des créatures marquées
           for (const c of list) { const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, n); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(k)} sur §1.`, [me.key, c.key]); }
           // CounterType2/CounterType3 : autres types de marqueurs posés sur les mêmes cartes (Kheru Goldkeeper :
@@ -17023,6 +17039,12 @@
     }
     if (o.op === 'fgCost') {
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (o.energy) { // coût « PayEnergy<N> » à la résolution (Assaultron Dominator)
+        const nE = yes ? o.energy : 0; const PE = s.players[ch.pid];
+        if (!(nE > 0) || !PE || (((PE.pc || {}).energy) || 0) < nE) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas d'énergie (§0).`, [ch.key]); return; }
+        PE.pc.energy -= nE; energySpent(s, ch.pid, nE); L(s, ch.pid, `${pn(s, ch.pid)} paie ${nE} énergie (§0).`, [ch.key], 'sys');
+        forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return;
+      }
       if (o.cost) { const plan = yes && planPay(s, ch.pid, o.cost, 0, 0); if (!plan || !plan.ok) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas ${o.cost} (§0).`, [ch.key]); return; }
         execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.cost} (§0).`, [ch.key]); forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return; }
       const n = yes ? o.life : 0; const P = s.players[ch.pid];
