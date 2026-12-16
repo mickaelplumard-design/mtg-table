@@ -26426,5 +26426,30 @@ t('Boreal Outrider : le mana neigeux dépensé doit avoir une couleur du sort', 
   return true;
 });
 
+t('Breaker of Armies : chaque bloqueur ne doit répondre qu’aux attaquants de son propre camp', () => {
+  const bdb = Object.assign({}, db, {
+    breaker: { name: 'Breaker of Armies', type: 'Creature — Eldrazi', cost: '{8}', power: '10', toughness: '8',
+      text: 'All creatures able to block Breaker of Armies do so.' },
+  });
+  const s = H.game3(bdb);
+  const breaker = H.add(s, 'A', 'breaker', 'battlefield');
+  const other = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const c = H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  const tapped = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.cards[tapped].tapped = true;
+  s.turn.step = 'blockers';
+  s.combat = { attackers: { [breaker]: 'B', [other]: 'C' }, blockers: {}, blocked: {}, pw: {},
+    pending: ['A'], decl: { B: 'A', C: 'A' }, declared: true };
+  H.act(s, 'A', { type: 'confirmBlock' });
+  if (!s.combat.pending.includes('A')) return 'le bloqueur disponible de B aurait dû être obligatoire';
+  H.act(s, 'A', { type: 'block', id: b, att: breaker });
+  if (s.combat.blockers[b] !== breaker) return 'blocage légal de B refusé';
+  H.act(s, 'A', { type: 'confirmBlock' });
+  if (s.combat.pending.length) return 'la créature de C est forcée de bloquer un attaquant qui attaque B';
+  if (!s.combat.blocked[breaker] || s.combat.blocked[other] || s.combat.blockers[c] || s.combat.blockers[tapped]) return 'blocages finaux incorrects';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

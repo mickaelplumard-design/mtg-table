@@ -2349,6 +2349,7 @@
       if ((m = l.match(/^([a-z ]*?)spells (your opponents cast )?cost \{(\d+)\} more to cast/i))) out.push({ k: 'tax', n: +m[3], f: m[1].trim(), opp: !!m[2] });
       if (/^You may cast CARDNAME from your graveyard/i.test(l)) out.push({ k: 'selfGy' });
       if (/^You may choose not to untap CARDNAME during your untap step\.?$/i.test(l)) out.push({ k: 'optUntap' }); // 502.4
+      if (/^All creatures able to block (?:CARDNAME|this creature) do so$/i.test(l)) out.push({ k: 'lureAll' });
       if ((m = l.match(/^You may cast ([a-z ]*?)spells(?: from your hand)? without paying their mana costs?/i))) out.push({ k: 'free', f: m[1].trim() });
       if ((m = l.match(/^Flashback[ —-]*((?:\{[^}]+\})+)/i))) out.push({ k: 'flashback', cost: m[1] });
       // Autres façons de lancer depuis le cimetière / l'exil
@@ -21340,7 +21341,7 @@
           const b = s.cards[id]; if (!b || b.tapped || !isCreature(s.db, b)) continue;
           const mb = b.mustBlock && s.turn && b.mustBlock.turn === s.turn.n && s.cards[b.mustBlock.att] && cb.attackers[b.mustBlock.att] ? s.cards[b.mustBlock.att] : null;
           if (mb && !blockedBy(s, id).includes(mb.id) && myDefs.indexOf(cb.attackers[mb.id]) >= 0 && canBlockAtt(s, b, mb)) { warn(s, pid, '§0 doit bloquer §1 si possible.', [b.key, mb.key]); return true; }
-          { const lure = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && myDefs.indexOf(cb.attackers[a.id]) >= 0 && /All creatures able to block CARDNAME do so/i.test(info(s.db, a).text) && canBlockAtt(s, b, a));
+          { const lure = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && cb.attackers[a.id] === b.ctrl && info(s.db, a).rmods.some((r) => r.k === 'lureAll') && canBlockAtt(s, b, a));
             if (lure.length && canBlockAny(s, b, b.ctrl) && !lure.some((a) => blockedBy(s, id).includes(a.id))) { warn(s, pid, '§0 doit bloquer §1 (toutes les créatures capables de la bloquer le font).', [b.key, lure[0].key]); return true; } }
           // « That creature must be blocked this combat if able » (Neyith of the Dire Hunt) : 509.1c, le défenseur
           // doit bloquer si un de ses bloqueurs disponibles le peut. Échappatoire après trois refus (joueur automatique).
