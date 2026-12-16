@@ -23503,5 +23503,32 @@ t('Deepwood Denizen : coût réduit par les marqueurs +1/+1 des créatures contr
   return true;
 });
 
+// Zur, Eternal Schemer : sort « base power and toughness » (Forge) contre « base power and base toughness » (Oracle) —
+// la capacité activée n'affiche plus « ✋ À faire à la main » et l'enchantement devient une créature 3/3 (valeur de mana)
+t('Zur, Eternal Schemer : enchantement non-Aura devient une créature de base P/T = valeur de mana, sans ✋', () => {
+  const s = H.game(db);
+  const zur = H.add(s, 'A', k('Zur, Eternal Schemer'), 'battlefield');
+  const ench = H.add(s, 'A', k('Rhystic Study'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'library');
+  s.players.A.pool = { W: 1, U: 0, B: 0, R: 0, G: 0, C: 1 };
+  H.act(s, 'A', { type: 'activate', id: zur, idx: 0 });
+  if (!s.stack.length) return 'activation refusée';
+  const it = s.stack[0]; const sid = it.sid || it.id;
+  H.act(s, 'A', { type: 'setTargets', sid, targets: [{ id: ench }] });
+  H.resolve(s);
+  MT.Rules.sba(s);
+  const c = s.cards[ench];
+  if (!MT.Rules.isCreature(db, c)) return 'enchantement pas devenu créature';
+  if (!/Enchantment/.test(MT.Rules.info(db, c).type)) return 'type Enchantment perdu : ' + MT.Rules.info(db, c).type;
+  const p = MT.Rules.pt(s, c);
+  if (p.p !== 3 || p.t !== 3) return 'P/T = ' + p.p + '/' + p.t + ' (3/3 attendu, valeur de mana 3)';
+  const kw = MT.Rules.kwOf(s, c);
+  if (!kw.deathtouch || !kw.lifelink || !kw.hexproof) return 'mots-clés manquants : ' + JSON.stringify(kw);
+  if (Object.keys(MT.Rules.kwOf(s, s.cards[bears])).length) return 'Grizzly Bears (non-enchantement) a reçu un mot-clé';
+  if ((s.log || []).some((l) => /À faire à la main/.test(l.msg || ''))) return 'ligne ✋ À faire à la main encore journalisée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

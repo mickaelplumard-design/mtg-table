@@ -7147,7 +7147,8 @@
       .replace(/\bshuffles (?:their|his or her|your) library\b/g, 'shuffles') // Varragoth : « shuffles their library and puts … » / « shuffles and puts … »
       .replace(/\bon top of (?:it|that library)\b/g, 'on top')
       .replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library') // Eladamri : « the top of your library » (Forge) = « the top card of your library » (Oracle)
-      .replace(/\buntap that creature\b/g, 'untap it'); // Zidane : « Untap it » (Oracle) / « Untap that creature » (Forge)
+      .replace(/\buntap that creature\b/g, 'untap it') // Zidane : « Untap it » (Oracle) / « Untap that creature » (Forge)
+      .replace(/\bbase power and toughness\b/g, 'base power and base toughness'); // Zur : « base power and toughness » (Forge) / « base power and base toughness » (Oracle)
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
     // La durée est déplacée d'une phrase à l'autre (« Until end of turn, each modified creature … a 7/5 » lu
     // « each modified creature … a 7/5 until end of turn », Sephiroth) : elle ne change pas l'effet.
@@ -7162,7 +7163,7 @@
     const A1 = noEq(A);
     const hadEq = A1 !== sd(A); // la description porte bien une quantité « equal to … »
     const qtyOk = (n) => hadEq && /\d/.test(n) && !A.includes(n) && A1.includes(noEq(n));
-    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of').replace(/\bbecome(s)?\b/g, 'become').replace(/\bor greater\b/g, 'or more').replace(/\bshuffles (?:their|his or her|your) library\b/g, 'shuffles').replace(/\bon top of (?:it|that library)\b/g, 'on top').replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library').replace(/\buntap that creature\b/g, 'untap it'); if (A.includes(n)) return false;
+    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of').replace(/\bbecome(s)?\b/g, 'become').replace(/\bor greater\b/g, 'or more').replace(/\bshuffles (?:their|his or her|your) library\b/g, 'shuffles').replace(/\bon top of (?:it|that library)\b/g, 'on top').replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library').replace(/\buntap that creature\b/g, 'untap it').replace(/\bbase power and toughness\b/g, 'base power and base toughness'); if (A.includes(n)) return false;
       if (hasDur(n) || qtyOk(n)) return false;
       // « … , where X is … » : Forge met souvent cette explication dans un SVar (Galadhrim Ambush) — la phrase est comprise
       const n2 = n.replace(/,?\s*where x is .+$/, '').trim(); return !(n2 && n2 !== n && (A.includes(n2) || hasDur(n2) || qtyOk(n2)));
