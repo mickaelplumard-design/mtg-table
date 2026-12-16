@@ -5596,6 +5596,8 @@
     if (!t) return false;
     if (t.pid) return s.players[t.pid] && !s.players[t.pid].lost;
     if (t.id) { const z = zoneOf(s, t.id); const tx = String((it2 && (it2.tText || it2.text)) || '');
+      const visits = it2 && it2.targetBfVisits;
+      if (visits && Object.hasOwn(visits, t.id) && (z !== 'battlefield' || (s.cards[t.id].bfVisit || 0) !== visits[t.id])) return false;
       return z === 'battlefield' || (!!it2 && /\bgraveyards?\b/i.test(tx) && z === 'graveyard') || (!!it2 && /\bexiled with\b/i.test(tx) && z === 'exile'); } // The Darkness Crystal : cible dans l'exil
     if (t.sid) return s.stack.some((x) => x.sid === t.sid);
     return false;
@@ -6249,7 +6251,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -7204,6 +7206,7 @@
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
+      if (p.CounterNumPerDefined != null && (!fgAmountOk(sc, p.CounterNumPerDefined) || p.CounterTypes || !p.CounterType || !/^[A-Za-z0-9 ]+$/.test(p.CounterType) || /^(EachFromSource|Experience|Energy)$/i.test(p.CounterType))) return 'qte CounterNumPerDefined';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (['CounterType', 'CounterType2', 'CounterType3', 'CounterTypes'].some((k) => p[k] && !String(p[k]).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase())))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
       if (api === 'Token' && (!fgTokenList(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
@@ -8242,7 +8245,16 @@
           // sur le sort exilé). Les cartes du champ de bataille gardent le chemin habituel.
           const remEx = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && zoneOf(s, c.id) === 'exile') : [];
           const remBf = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && onBf(c)) : [];
-          const list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : /^Remembered$/.test(String(p.Defined || '')) ? remBf : /^Targeted$/.test(String(p.Defined || '')) ? cards('Targeted').filter(onBf) : /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\b/.test(String(p.Defined || '')) ? defd(p.Defined).map((o) => o.card).filter((x) => x && onBf(x)) : cards('Self').filter(onBf);
+          const perDefined = p.CounterNumPerDefined != null;
+          let list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : /^Remembered$/.test(String(p.Defined || '')) ? remBf : /^Targeted$/.test(String(p.Defined || '')) ? cards('Targeted').filter(onBf) : /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\b/.test(String(p.Defined || '')) ? defd(p.Defined).map((o) => o.card).filter((x) => x && onBf(x)) : cards('Self').filter(onBf);
+          if (perDefined && p.ValidTgts && (!p.Defined || p.Defined === 'Targeted')) {
+            // Seulement les cibles de ce nœud encore légales, jamais les cibles du nœud précédent.
+            list = tg.filter((target) => target.id && targetOk(s, target, it)).map((target) => cardOf(target.id)).filter((c) => {
+              if (!c || !onBf(c) || cantTargetStatic(s, c, ctrl) || protects(s, c, me)) return false;
+              const kw = kwOf(s, c);
+              return !kw.shroud && (c.ctrl === ctrl || (!kw.hexproof && !hexFromBlocks(s, kw, me, c)));
+            });
+          } else if (perDefined && p.Defined !== 'Remembered') list = cards('Self').filter(onBf);
           if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
           // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
           // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
@@ -8298,7 +8310,9 @@
           }
           const ks = rawKs.map((x) => FG_CTR[x] || x.toLowerCase());
           if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id)); // Spectacular Showdown : goad des créatures marquées
-          for (const c of list) { const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, n); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(k)} sur §1.`, [me.key, c.key]); }
+          // La quantité est évaluée pour chaque destinataire avant la pose des marqueurs.
+          const amounts = perDefined ? list.map((c) => fgAmount(s, it, sc, p.CounterNumPerDefined, Object.assign({}, ctx, { me: c, src: c }))) : null;
+          for (const [i, c] of list.entries()) { const nn = amounts ? amounts[i] : n; if (amounts && nn <= 0) continue; const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, nn); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(k)} sur §1.`, [me.key, c.key]); }
           // CounterType2/CounterType3 : autres types de marqueurs posés sur les mêmes cartes (Kheru Goldkeeper :
           // deux +1/+1 ET un marqueur mot-clé « flying »).
           for (const suf of ['2', '3']) {
@@ -18787,6 +18801,7 @@
       pstAdd(s, c.owner, 'gy'); // cartes mises au cimetière ce tour (Fraying Sanity)
     }
     if (to === 'battlefield' && from !== 'battlefield') {
+      c.bfVisit = (c.bfVisit || 0) + 1; // 400.7 : de retour, le permanent n'est plus l'objet ciblé.
       c.enteredN = s.turn ? s.turn.n : 0; // « as long as it entered this turn » (Zurgo and Ojutai)
       onEnter(s, c, from); impendingEnter(s, c); offspringToken(s, c);
       // « escapes with N +1/+1 counters on it » (Chainweb Aracnir)
@@ -20337,8 +20352,12 @@
       }
       case 'setTargets': {
         const it = s.stack.find((x) => x.sid === a.sid); if (!it || (it.ctrl !== pid && it.retarget !== pid)) return true;
+        const requested = a.targets || [];
+        if (it.optionalTargets && !it.retarget && (requested.length > it.nT || new Set(requested.map((x) => x.id ? 'card:' + x.id : x.pid ? 'player:' + x.pid : 'stack:' + x.sid)).size !== requested.length)) {
+          warn(s, pid, `Choisis au plus ${it.nT} cibles distinctes pour §0.`, [it.key]); return true;
+        }
         // « Sans cible » sur une capacité qui EXIGE une cible = annuler l'activation : on rend le mana et les permanents payés
-        if (it.kind === 'ability' && !it.retarget && it.needT && (it.nT || 0) > 0 && !(a.targets || []).length && it.paySnap) {
+        if (it.kind === 'ability' && !it.retarget && !it.optionalTargets && it.needT && (it.nT || 0) > 0 && !requested.length && it.paySnap) {
           const P3 = s.players[it.ctrl];
           if (P3) {
             P3.pool = Object.assign({}, it.paySnap.pool || {});
@@ -20392,6 +20411,7 @@
           if (pa.length === 2 && !shareCreatureType(s, pa[0], pa[1])) { warn(s, pid, `§0 et §1 ne partagent aucun type de créature : ce n'est pas une paire légale.`, [pa[0].key, pa[1].key]); return false; }
         }
         it.targets = list; it.needT = false;
+        if (it.optionalTargets) it.targetBfVisits = Object.fromEntries(list.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
         { const sc0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] && info(s.db, s.cards[it.cardId]).text.match(/^Strive — (?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im); if (sc0 && list.length > 1) { const cost = sc0[1].repeat(list.length - 1); const plan = planPay(s, pid, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
           if (plan.ok) { const paid = execPay(s, pid, plan); L(s, pid, `${pn(s, pid)} paie ${cost} (effort, ${list.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${list.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
         for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = list;
@@ -20631,7 +20651,8 @@
             fire(s, 'F:BecomeMonstrous', { card: c, pid }); }
           return true;
         }
-        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX });
+        const optionalTargets = nT > 0 && /^[^.]*\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) target\b/i.test(ab.effect) && (ab.effect.match(/\btarget\b/gi) || []).length === 1;
+        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX });
         if (abItem) abItem.paySnap = paySnap;
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }

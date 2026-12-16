@@ -24766,5 +24766,46 @@ t('Infesting Radroach : les blessures de combat donnent autant de marqueurs rad 
     ? true : 'PV ou marqueurs rad incorrects : ' + s.players.B.life + ' / ' + s.players.B.rad;
 });
 
+const jaredCounters = 'Choose up to two target creatures. For each of them, put a number of +1/+1 counters on it equal to the number of colors it is.';
+const jaredDb = Object.assign({}, db, {
+  jared: { name: 'Jared Carthalion', type: 'Legendary Planeswalker — Jared', cost: '{W}{U}{B}{R}{G}', loyalty: '5', text: '−3: ' + jaredCounters,
+    forge: 'Name:Jared Carthalion\nA:AB$ PutCounter | Cost$ SubCounter<3/LOYALTY> | Planeswalker$ True | Defined$ Targeted | CounterType$ P1P1 | CounterNumPerDefined$ X | ValidTgts$ Creature | TargetMin$ 0 | TargetMax$ 2 | TgtPrompt$ Choose up to two target creatures | SpellDescription$ ' + jaredCounters + '\nSVar:X:Count$CardNumColors' },
+  jaredHybrid: { name: 'Témoin bicolore', type: 'Creature', cost: '{W/U}{W}', power: '2', toughness: '2', text: '' },
+  jaredColorless: { name: 'Témoin incolore', type: 'Artifact Creature', cost: '{2}', power: '2', toughness: '2', text: '' },
+});
+for (const mode of ['deux', 'zéro', 'incolore', 'cible partie', 'cible revenue', 'couleur changée', 'trop de cibles', 'doublon']) {
+  t('Jared Carthalion −3 : ' + mode, () => {
+    const s = H.game(jaredDb);
+    const src = H.add(s, 'A', 'jared', 'battlefield');
+    s.cards[src].counters = { loyauté: 5 };
+    const hybrid = H.add(s, 'A', 'jaredHybrid', 'battlefield');
+    const mono = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const colorless = H.add(s, 'A', 'jaredColorless', 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: src, idx: 0 });
+    const it = s.stack.find((x) => x.srcId === src);
+    if (!it || it.nT !== 2 || !it.needT) return 'la pile ne propose pas jusqu’à deux cibles';
+    if (s.cards[src].counters.loyauté !== 2) return 'le coût de loyauté n’a pas été payé';
+    const select = (...ids) => H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: ids.map((id) => ({ id })) });
+    if (mode === 'trop de cibles' || mode === 'doublon') {
+      select(...(mode === 'doublon' ? [hybrid, hybrid] : [hybrid, mono, colorless]));
+      if (!it.needT) return 'la sélection illégale a été acceptée';
+    }
+    if (mode === 'zéro') select();
+    else if (mode === 'incolore') select(colorless);
+    else select(hybrid, mono);
+    if (!s.stack.includes(it) || it.needT) return 'le choix légal a été refusé ou la capacité annulée';
+    if (mode === 'cible partie' || mode === 'cible revenue') MT.State._.moveCard(s, 'A', hybrid, { zone: 'exile' }, true);
+    if (mode === 'cible revenue') MT.State._.moveCard(s, 'A', hybrid, { zone: 'battlefield' }, true);
+    if (mode === 'couleur changée') s.cards[hybrid].colAdd = 'R';
+    H.resolve(s);
+    if (s.stack.length || s.log.some((e) => e.kind === 'manual')) return 'la capacité n’a pas été résolue automatiquement';
+    const ctr = (id) => ((s.cards[id] || {}).counters || {})['+1/+1'] || 0;
+    const none = ['zéro', 'incolore'].includes(mode);
+    const a = none || mode === 'cible partie' || mode === 'cible revenue' ? 0 : mode === 'couleur changée' ? 3 : 2;
+    return ctr(hybrid) === a && ctr(mono) === (none ? 0 : 1) && ctr(colorless) === 0 && s.cards[src].counters.loyauté === 2
+      ? true : `marqueurs incorrects : ${ctr(hybrid)}, ${ctr(mono)}, ${ctr(colorless)}`;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
