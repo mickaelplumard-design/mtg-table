@@ -23622,5 +23622,36 @@ t('Commander Liara Portyr : attaquer uniquement un planeswalker n’exile rien',
   return H.zone(s, top) === 'library' || 'viser un planeswalker ne compte pas comme attaquer son contrôleur';
 });
 
+// Capacité activée explicitement : le montant est calculé à la résolution, jamais mis en cache.
+for (const [effect, color, expected] of [
+  ['Add {B} for each Swamp you control.', 'B', 2],
+  ['Add {B} for each basic Swamp you control.', 'B', 1],
+  ['Add {G} for each Elf on the battlefield.', 'G', 3],
+  ['Add {G} for each Elf you control.', 'G', 2],
+  ['Add {C} for each charge counter on CARDNAME.', 'C', 3],
+  ['Add {G} for each +1/+1 counter on CARDNAME.', 'G', 2],
+  ['Add {R} for each planeswalker you control.', 'R', 0],
+  ["Add X mana of any one color, where X is CARDNAME's power.", 'U', 4],
+  ["Add an amount of {G} equal to CARDNAME's power.", 'G', 4],
+  ['Add X mana of any one color, where X is the number of enchantments you control.', 'B', 1],
+  ['Add one mana of the chosen color.', 'R', 1],
+  ['Add {U} or one mana of the chosen color.', 'R', 1],
+  ['Add {U} or one mana of the chosen color.', 'U', 1],
+]) t('Mana dynamique : ' + effect + ' → ' + expected + color, () => {
+  const s = H.game({});
+  function put(pid, key, type, text = '') {
+    s.db[key] = { key, name: key, type, power: '2', toughness: '2', text };
+    return H.add(s, pid, key, 'battlefield');
+  }
+  const id = put('A', 'Source', 'Creature — Elf', '{T}: ' + effect);
+  s.cards[id].counters = { charge: 3, '+1/+1': 2 }; s.cards[id].chosenColor = 'R';
+  put('A', 'Ally', 'Enchantment Creature — Elf'); put('B', 'Rival', 'Creature — Elf');
+  put('A', 'Basic', 'Basic Land — Swamp'); put('A', 'Dual', 'Land — Island Swamp'); put('B', 'Other', 'Basic Land — Swamp');
+  H.act(s, 'A', { type: 'activate', id, idx: 0, color });
+  const pool = s.players.A.pool || {};
+  if (!s.cards[id].tapped || (pool[color] || 0) !== expected || Object.values(pool).reduce((a,b) => a+b, 0) !== expected || s.log.some(l => l.kind === 'manual')) return JSON.stringify(pool) + H.log(s, 3);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

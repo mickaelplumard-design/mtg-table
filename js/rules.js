@@ -3218,6 +3218,29 @@
     }
     return out.size ? [...out] : null;
   }
+  // Activation explicite uniquement : une production nulle est valide, null reste un effet non géré.
+  function variableMana(s, c, effect) {
+    const text = String(effect).trim().replace(/\.$/, '').replace(/’/g, "'");
+    const units = (amount, colors) => Array.from({ length: Math.max(0, amount) }, () => colors.slice());
+    let m;
+    if ((m = text.match(/^Add (?:\{([WUBRGC])\} or )?one mana of the chosen color$/i))) {
+      const colors = m[1] ? [m[1].toUpperCase()] : [];
+      if (ALL5.includes(c.chosenColor)) colors.push(c.chosenColor);
+      return colors.length ? [colors] : [];
+    }
+    if ((m = text.match(/^Add \{([WUBRGC])\} for each (charge|\+1\/\+1) counter on CARDNAME$/i)))
+      return units((c.counters || {})[m[2].toLowerCase()] || 0, [m[1].toUpperCase()]);
+    if ((m = text.match(/^Add (?:an amount of \{([WUBRGC])\} equal to|X mana of any one color, where X is) CARDNAME's power$/i)))
+      return units(pt(s, c).p, m[1] ? [m[1].toUpperCase()] : ALL5);
+    if ((m = text.match(/^Add (?:\{([WUBRGC])\} for each|X mana of any one color, where X is the number of) (other )?(basic Swamp|Swamp|Locus|Elves|Elf|creatures?|enchantments?|planeswalkers?|artifacts?|Gates?|Food|Allies) (you control|on the battlefield)( with defender)?$/i))) {
+      const filter = m[3].replace(/^Elves$/i, 'Elf').replace(/^Allies$/i, 'Ally');
+      const count = bfCards(s).filter(o => (!m[2] || o.id !== c.id) && (/^on/i.test(m[4]) || o.ctrl === c.ctrl)
+        && (/^creatures?$/i.test(filter) ? isCreature(s.db, o) : matchF(s, o, filter) && (!/^(?:Swamp|basic Swamp|Locus|Gates?)$/i.test(filter) || matchF(s, o, 'land')))
+        && (!m[5] || kwOf(s, o).defender)).length;
+      return units(count, m[1] ? [m[1].toUpperCase()] : ALL5);
+    }
+    return null;
+  }
   function parseManaEffect(e) {
     const s0 = String(e).split('.')[0].trim();
     let m;
@@ -19304,7 +19327,7 @@
           return true;
         }
         if (ab.mana) {
-          let u = parseManaEffect(ab.effect);
+          let u = parseManaEffect(ab.effect) || variableMana(s, c, ab.effect);
           { const imp = manaImprintUnits(s, c, ab.effect); if (imp) u = imp; } // empreinte (« add {C}{C} instead »)
           // Capacité accordée plus forte (Goldspan Dragon : deux mana d'une même couleur) : le joueur prend toujours la meilleure
           if (ab.sacSelf && /^Add one mana of any color\.?$/i.test(ab.effect)) {
