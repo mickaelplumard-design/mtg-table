@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 179 cartes automatisées sur 34 482** (87,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 180 cartes automatisées sur 34 482** (87,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 621 cartes automatisées sur 11 368** soit **93,5 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 740 cartes bloquées, 7 sans fiche.
+  **10 622 cartes automatisées sur 11 368** soit **93,5 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 739 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 535 : **Kellan, the Kid** (4 decks) — le déclencheur « Whenever you cast a spell from anywhere other than your hand » est joué par lecture en bloc du texte Oracle (le script Forge de la copie locale a perdu sa sous-capacité `PlayLandIfNotCast`) : on peut lancer depuis sa main un permanent de valeur de mana égale ou inférieure à celle du sort déclencheur sans payer son coût ; si l'on ne le fait pas (« If you don't »), on peut poser un terrain de sa main sur le champ de bataille (refus possible aux deux étapes).
+  Mesure à bases identiques : decks **10 621 → 10 622 / 11 368**, corpus **30 179 → 30 180 / 34 482**, bloquées **740 → 739** (corpus 3987 → 3986), pondéré **98,7 %**, 0 régression, 1097 → 1098 tests.
 - Lot 534 : **Gisa, Glorious Resurrector** (4 decks) — le remplacement « If a creature an opponent controls would die, exile it instead » et le déclencheur d'entretien (les cartes exilées par Gisa reviennent sous votre contrôle) sont reconnus, et le mot-clé **décomposition** (`decayed`, ajouté à `KW`) est joué : la créature ne peut pas bloquer et, si elle attaque, elle est sacrifiée à la fin du combat.
   Mesure à bases identiques : decks **10 620 → 10 621 / 11 368**, corpus **30 178 → 30 179 / 34 482**, bloquées **741 → 740** (corpus 3988 → 3987), pondéré **98,7 %**, 0 régression, 1096 → 1097 tests.
 - Lot 533 : **Necrogen Communion** (4 decks) — la statique d'aura « Enchanted creature has toxic N » accorde le mot-clé avec sa valeur numérique (`kwN` dans la statique, valeur préservée par `kwOf` au lieu d'être écrasée par `true`) : la créature enchantée inflige 2 marqueurs poison en blessures de combat.
