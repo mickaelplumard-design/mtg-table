@@ -22780,5 +22780,51 @@ t('Gornog, the Red Reaper : la créature du joueur attaqué devient Coward, bloq
   return true;
 });
 
+// Grist, the Hunger Tide : +1 Forge (Repeat + RepeatCheckSVar) — jeton + meule, puis contre et répète tant
+// que la carte meulée est un Insecte ; la statique CDA le rend créature 1/1 Insecte hors du champ.
+t('Grist, the Hunger Tide : +1 meule et répète tant que la carte meulée est un Insecte', () => {
+  const key = k('Grist, the Hunger Tide');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db);
+  const g = H.add(s, 'A', key, 'battlefield');
+  s.cards[g].counters = { 'loyauté': 3 }; MT.Rules.sba(s);
+  const i1 = H.add(s, 'A', k('Caustic Caterpillar'), 'library');
+  const i2 = H.add(s, 'A', k('Duskshell Crawler'), 'library');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [i1, i2, bear];
+  H.act(s, 'A', { type: 'activate', id: g, idx: 0 });
+  if (!s.stack.length) return 'la capacité +1 ne va pas en pile';
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (toks.length !== 3) return 'jetons Insectes = ' + toks.length + ' (3 attendus : deux répétitions)';
+  if (s.players.A.zones.graveyard.length !== 3 || H.zone(s, bear) !== 'graveyard') return 'les 3 cartes doivent être meulées';
+  if (s.cards[g].counters['loyauté'] !== 6) return 'loyauté = ' + s.cards[g].counters['loyauté'] + ' (6 attendus : +1 coût, +1 par Insecte meulé)';
+  const s2 = H.game(db);
+  const g2 = H.add(s2, 'A', key, 'battlefield'); s2.cards[g2].counters = { 'loyauté': 3 }; MT.Rules.sba(s2);
+  const nb = H.add(s2, 'A', k('Grizzly Bears'), 'library'); const ni = H.add(s2, 'A', k('Caustic Caterpillar'), 'library');
+  s2.players.A.zones.library = [nb, ni];
+  H.act(s2, 'A', { type: 'activate', id: g2, idx: 0 }); H.resolve(s2);
+  const toks2 = s2.players.A.zones.battlefield.map((id) => s2.cards[id]).filter((c) => c.token);
+  if (toks2.length !== 1 || H.zone(s2, ni) !== 'library' || s2.cards[g2].counters['loyauté'] !== 4) return 'une carte non-Insecte doit arrêter la répétition (jetons=' + toks2.length + ', loyauté=' + s2.cards[g2].counters['loyauté'] + ')';
+  return true;
+});
+t("Grist, the Hunger Tide : hors du champ, il est une créature 1/1 Insecte (statique Forge ExcludeZone)", () => {
+  const key = k('Grist, the Hunger Tide');
+  const s = H.game(db);
+  const onBf = H.add(s, 'A', key, 'battlefield'); s.cards[onBf].counters = { 'loyauté': 6 }; MT.Rules.sba(s);
+  const inGy = H.add(s, 'A', key, 'graveyard');
+  const p = MT.Rules.pt(s, s.cards[inGy]);
+  if (p.p !== 1 || p.t !== 1) return 'au cimetière : ' + p.p + '/' + p.t + ' (1/1 attendu)';
+  const pb = MT.Rules.pt(s, s.cards[onBf]);
+  if (pb.p === 1 && pb.t === 1) return 'sur le champ de bataille, il ne doit pas être 1/1';
+  const acts = MT.Rules.info(db, s.cards[onBf]).acts;
+  const i5 = acts.findIndex((a) => a.loyalty === -5);
+  MT.Rules.action(s, 'A', { type: 'activate', id: onBf, idx: i5 }); H.resolve(s);
+  if (s.players.B.life !== 19) return 'le −5 doit compter Grist au cimetière comme carte de créature : B=' + s.players.B.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

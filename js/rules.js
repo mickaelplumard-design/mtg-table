@@ -466,7 +466,8 @@
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
       const stkT = stkAddedTypes(s, c);
-      const hasTy = (t) => new RegExp('\\b' + t + '\\b').test(i.type) || !!(stkT && new RegExp('\\b' + t + '\\b').test(stkT));
+      const outTy = fgOutTy(s, c);
+      const hasTy = (t) => new RegExp('\\b' + t + '\\b').test(String(i.type || '') + outTy) || !!(stkT && new RegExp('\\b' + t + '\\b').test(stkT));
       if (ty === 'Permanent' && /\b(Instant|Sorcery)\b/.test(i.type)) return false;
       if (ty === 'Token' && !c.token) return false;
       if (!/^(Card|Permanent|Token|SpellAbility)$/.test(ty) && !hasTy(ty) && !(kwOf(s, c).changeling && isCreature(s.db, c) && !/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Equipment|Aura|Vehicle)$/.test(ty))) return false;
@@ -505,8 +506,8 @@
         if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
         if (x === 'YouOwn') return c.owner === src.ctrl;
         if (x === 'nonLand') return !isType(s.db, c, 'Land');                                  // « Card.nonLand+Permanent »
-        if (x === 'nonCreature') return !isCreature(s.db, c);                                  // « Card.nonCreature » (Ranger-Captain of Eos)
-        if (x === 'Permanent') return ['Artifact', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Battle'].some((ty2) => isType(s.db, c, ty2));
+        if (x === 'nonCreature') return !hasTy('Creature');                                  // « Card.nonCreature » (Ranger-Captain of Eos)
+        if (x === 'Permanent') return ['Artifact', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Battle'].some((ty2) => hasTy(ty2) || isType(s.db, c, ty2));
         if (x === 'OppOwn') return c.owner !== src.ctrl;
         if (x === 'BottomLibrary') { const lib = s.players[c.owner] && s.players[c.owner].zones && s.players[c.owner].zones.library; return !!lib && lib.length > 0 && lib[lib.length - 1] === c.id; }
         if (x === 'IsRingbearer') { const P = s.players[c.ctrl]; return !!(c.ringB && P && P.ringB === c.id && zoneOf(s, c.id) === 'battlefield'); }
@@ -1252,7 +1253,8 @@
       const styOk = (p) => tyOk(p, true) && p.AddType && !p.RemoveType && !p.RemoveLandTypes && !p.RemoveCardTypes && !p.RemoveCreatureTypes && !p.RemoveAllAbilities && !p.SetColor
         && !p.AddAbility && !p.AddKeyword && !p.AddPower && !p.AddToughness && p.SetPower == null && p.SetToughness == null;
       // « ~'s power and toughness are each equal to … » (CDA) / « Equipped creature has base power and toughness 7/7 »
-      const cda = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && only(p, ['Mode', 'Affected', 'CharacteristicDefining', 'SetPower', 'SetToughness', 'Description', 'EffectZone'])
+      const cda = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && only(p, ['Mode', 'Affected', 'CharacteristicDefining', 'SetPower', 'SetToughness', 'AddType', 'ExcludeZone', 'Description', 'EffectZone'])
+        && (p.ExcludeZone == null || p.ExcludeZone === 'Battlefield') && (p.AddType == null || String(p.AddType).split(' & ').every((x) => /^[A-Z][a-z]+$/.test(x.trim())))
         && (p.CharacteristicDefining === 'True' ? (!p.Affected || p.Affected === 'Card.Self') && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))
           : safe(p.Affected) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))); // « Equipped creature has base power and toughness X/X, where X is your life total » (Aettir and Priwen)
       // « Your opponents can't cast spells during your turn » (CantBeCast)
@@ -2708,10 +2710,23 @@
     return r;
   }
   // Force / endurance fixées par une statique Forge (CDA de la carte, ou « base power and toughness N/N »)
+  // Types qu'une statique Forge « CharacteristicDefining » donne à sa propre carte HORS du champ de bataille
+  // (Grist, the Hunger Tide : « As long as CARDNAME isn't on the battlefield, it's a 1/1 Insect creature »).
+  function fgOutTy(s, c) {
+    if (!s || !s.players || !c || !c.id) return '';
+    const z = zoneOf(s, c.id);
+    if (z === 'battlefield' || (!z && !(s.stack || []).some((o) => o.cardId === c.id))) return '';
+    let out = '';
+    for (const st of info(s.db, c).statics) if (st.scope === 'fgcda' && st.fg.CharacteristicDefining === 'True' && st.fg.ExcludeZone === 'Battlefield' && st.fg.AddType) {
+      for (const x of String(st.fg.AddType).split(' & ')) if (/^[A-Z][a-z]+$/.test(x.trim())) out += ' ' + x.trim();
+    }
+    return out;
+  }
   function fgSetPT(s, c) {
     if (FX_IN || !s.players || !s.order) return null; let r = null; FX_IN++;
     try {
       for (const st of info(s.db, c).statics) if (st.scope === 'fgcda' && st.fg.CharacteristicDefining === 'True') {
+        if (st.fg.ExcludeZone === 'Battlefield' && zoneOf(s, c.id) === 'battlefield') continue;
         const a = (v) => fgAmount(s, { ctrl: c.ctrl }, st.sc, v, { me: c, src: c, lki: [] }); r = r || {};
         if (st.fg.SetPower) r.p = a(st.fg.SetPower); if (st.fg.SetToughness) r.t = a(st.fg.SetToughness);
       }
@@ -6016,7 +6031,7 @@
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
-    Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: ['Duration'],
+    Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
@@ -6918,7 +6933,8 @@
       if (api === 'Discard' && p.Mode && !/^(TgtChoose|Random|Hand|RevealYouChoose|YouChoose)$/.test(p.Mode)) return 'r15';
       if (api === 'Discard' && (p.DiscardValid || p.Mode === 'RevealYouChoose') && (p.Mode !== 'RevealYouChoose' || (p.NumCards && p.NumCards !== '1') || p.RememberDiscarded || (p.DiscardValid && !fgKnown(p.DiscardValid)))) return 'r15';
       for (const k of ['CheckSVar', 'ConditionCheckSVar']) if (p[k] != null && !fgAmountOk(sc, p[k])) return 'condition ' + p[k];
-      for (const k of ['SVarCompare', 'ConditionSVarCompare', 'PresentCompare', 'ConditionCompare']) if (p[k] != null && !(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p[k]) && (/\d$/.test(p[k]) || fgAmountOk(sc, p[k].slice(2))))) return 'comparaison ' + p[k];
+      for (const k of ['SVarCompare', 'ConditionSVarCompare', 'PresentCompare', 'ConditionCompare', 'RepeatSVarCompare']) if (p[k] != null && !(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p[k]) && (/\d$/.test(p[k]) || fgAmountOk(sc, p[k].slice(2))))) return 'comparaison ' + p[k];
+      if (p.RepeatCheckSVar != null && !fgAmountOk(sc, p.RepeatCheckSVar)) return 'condition ' + p.RepeatCheckSVar;
       for (const k of ['IsPresent', 'ConditionPresent', 'ValidPlayers']) if (p[k] != null && !fgKnown(p[k])) return 'filtre ' + p[k];
       for (const k of ['PresentZone', 'ConditionZone']) if (p[k] != null && !/^(Battlefield|Graveyard|Hand|Exile)$/.test(p[k])) return 'zone ' + p[k];
       if (p.ChangeValid != null && !fgKnown(p.ChangeValid)) return 'filtre ' + p.ChangeValid;
@@ -9743,6 +9759,17 @@
           break;
         }
         case 'Repeat': {
+          if (p.RepeatCheckSVar) { // « … puis répétez ce processus » tant que la condition Forge est remplie (Grist)
+            const cm = String(p.RepeatSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/);
+            for (let j = 0; j < 200; j++) {
+              const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx);
+              if (!cm) break;
+              const lv = fgAmount(s, it, sc, p.RepeatCheckSVar, ctx);
+              const rv = /^\d+$/.test(cm[2]) ? +cm[2] : fgAmount(s, it, sc, cm[2], ctx);
+              if (!fgCmp(lv, cm[1], rv)) break;
+            }
+            break;
+          }
           if (p.RepeatOptional === 'True') { // « you may repeat this process any number of times » (Ad Nauseam)
             addAsk(s, ctrl, `${St().cardName(s, me)} : répéter le processus ?`, { op: 'fgRepeat', srcId: me.id, ref: p.RepeatSubAbility, sub: p.SubAbility || null, it }, me.key);
             break;
