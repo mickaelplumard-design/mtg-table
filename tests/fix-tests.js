@@ -22348,5 +22348,43 @@ t('Assaultron Dominator : paie 1 énergie puis choisit entre +1/+1, initiative e
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// Bane of Bala Ged : à l'attaque, le joueur défendu exile deux permanents qu'il contrôle (le défenseur choisit)
+t('Bane of Bala Ged : à l’attaque, le joueur défendu exile deux permanents qu’il contrôle (il choisit)', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 42, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const bane = H.add(s, 'A', k('Bane of Bala Ged'), 'battlefield');
+  const mine = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b3 = H.add(s, 'B', k('Mountain'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bane, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 10 && !(s.choices || []).length; i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'fgExilePick');
+  if (!ch) return 'aucun choix d’exil proposé (pile=' + JSON.stringify((s.stack || []).map((x) => x.key || x.text)) + ', choix=' + JSON.stringify((s.choices || []).map((c) => c.pid + ':' + (c.op && c.op.op))) + ')';
+  if (ch.pid !== 'B') return 'la question doit être posée au joueur défendu (B), pas à ' + ch.pid;
+  const offered = ch.items.map((x) => x.v);
+  if (offered.includes(mine)) return 'un permanent de l’attaquant est proposé à l’exil';
+  if (![b1, b2, b3].every((x) => offered.includes(x))) return 'un permanent du défenseur manque parmi les choix';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, values: [b1, b3] });
+  H.resolve(s, 10);
+  if (H.zone(s, b1) !== 'exile' || H.zone(s, b3) !== 'exile') return 'les deux permanents choisis ne sont pas exilés : ' + H.zone(s, b1) + '/' + H.zone(s, b3);
+  if (H.zone(s, b2) !== 'battlefield') return 'le permanent non choisi a été exilé à tort';
+  if (H.zone(s, mine) !== 'battlefield') return 'un permanent de l’attaquant a été exilé';
+  // Un seul permanent chez le défenseur : tout ce qu'il contrôle est exilé, sans question.
+  const s2 = H.game(db); s2.turn = { pid: 'A', n: 43, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const bane2 = H.add(s2, 'A', k('Bane of Bala Ged'), 'battlefield');
+  const only = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: bane2, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  H.resolve(s2, 10);
+  if ((s2.choices || []).length) return 'aucune question ne doit être posée avec un seul permanent';
+  if (H.zone(s2, only) !== 'exile') return 'le seul permanent du défenseur n’est pas exilé';
+  const cov = MT.Rules.coverage(db, k('Bane of Bala Ged'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

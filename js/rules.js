@@ -6866,7 +6866,7 @@
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
       // Animate.LeaveBattlefield : seul « Exile » est exécuté (« if it would leave the battlefield, exile it instead »)
       if (api === 'Animate' && p.LeaveBattlefield != null && p.LeaveBattlefield !== 'Exile') return 'mode Animate.LeaveBattlefield';
-      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer'))) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || '')))) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ValidCards2', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -8205,6 +8205,40 @@
           const attTo = !p.AttachedTo ? null : p.AttachedTo === 'Self' ? me.id : /(EnchantedBy|EquippedBy)$/.test(p.AttachedTo) ? (cardOf(me.id) || me).attachedTo : ((defd(p.AttachedTo)[0] || {}).card || {}).id; // « … attached to enchanted creature / to CARDNAME »
           if (api === 'ChangeZone' && p.Defined === 'Parent') { const c = cardOf(me.id); if (!c) break; const l = St().locate(s, c.id); if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
             s.players[c.owner].zones.library.push(c.id); if (p.Shuffle === 'True') St().shuffleLib(s, c.owner); L(s, ctrl, `§0 est ${p.Shuffle === 'True' ? 'mélangé(e) dans' : 'mis(e) au-dessous de'} la bibliothèque de son propriétaire.`, [c.key]); break; }
+          // « defending player exiles two permanents they control » (Bane of Bala Ged), « target opponent exiles a
+          // creature they control » (Debt to the Kami, Doomfall), « each opponent chooses a creature they control
+          // and exiles it » (Sothera, the Supervoid) : ChangeZone du champ de bataille vers l'exil avec
+          // DefinedPlayer$ TriggeredDefendingPlayer / Targeted / Opponent — le joueur désigné choisit lui-même
+          // (Chooser$ DefendingPlayer/Targeted, ou You) les permanents qu'il contrôle à exiler.
+          if (api === 'ChangeZone' && from === 'battlefield' && to === 'exile' && p.ChangeType && !p.Defined
+            && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts)))
+            && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer || ''))
+            && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || ''))) {
+            const qs0 = [...new Set(defd(p.DefinedPlayer).map((o) => o.pid).filter((q) => q && s.players[q] && !s.players[q].lost))];
+            const nx = p.ChangeNum ? Math.max(1, amt('ChangeNum')) : 1;
+            const subX = p.SubAbility || null;
+            for (const q of qs0) {
+              const chooser = /^You$/.test(String(p.Chooser || '')) ? ctrl : q;
+              const ids = bfCards(s).filter((o) => o.ctrl === q && fgValid(s, me, fgNoRem(p.ChangeType), { card: o }));
+              if (!ids.length) { L(s, ctrl, `${pn(s, q)} ne contrôle aucun permanent « ${p.ChangeTypeDesc || p.ChangeType} » à exiler (§0).`, [me.key], 'sys'); continue; }
+              const fin = (picked) => {
+                let k = 0;
+                for (const id of picked) {
+                  const cc = s.cards[id]; if (!cc || zoneOf(s, id) !== 'battlefield' || cc.ctrl !== q) continue;
+                  St().moveCard(s, cc.owner || q, id, { zone: 'exile' }, true);
+                  if (p.RememberChanged === 'True' && me) me.fgMem = (me.fgMem || []).concat(id);
+                  L(s, q, `${pn(s, q)} exile §0.`, [cc.key]); k++;
+                }
+                if (!k) L(s, q, `${pn(s, q)} n’exile aucun permanent.`, [], 'sys');
+                if (subX && sc && sc.svar && sc.svar[subX]) { const fe = fgEntry(s, it); if (fe) forgeRun(s, it, fe.sc, subX, { me, src: me, lki: ctx.lki, ti: ctx.ti }); }
+              };
+              if (ids.length <= nx) { fin(ids.map((o) => o.id)); continue; }
+              addMulti(s, chooser, `${St().cardName(s, me)} : ${pn(s, chooser)}, choisis ${nx > 1 ? nx + ' permanents' : 'un permanent'} que tu contrôles à exiler.`,
+                ids.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })),
+                { op: 'fgExilePick', n: nx, q, ctrl, it, srcId: me.id, rest: subX, lki: ctx.lki, ti: ctx.ti, key: me.key }, me.key);
+            }
+            break;
+          }
           // « Return a land you control to its owner's hand » (Arid Archway, terrains karoo) : ChangeZone depuis
           // le champ de bataille avec un filtre ChangeType et SANS Defined ni ValidTgts — le joueur choisit le
           // permanent à renvoyer ; RememberLKI le retient pour la condition du nœud suivant.
@@ -15391,6 +15425,25 @@
       }
       action(s, ch.pid, { type: 'activate', id: src.id, idx: o.idx, x: o.x, craftIds: ids });
       return true;
+    }
+    if (o.op === 'fgExilePick') { // Bane of Bala Ged / Debt to the Kami : le joueur désigné exile N permanents qu'il contrôle
+      const q = o.q || ch.pid; const n = o.n || 1;
+      const valid = new Set((ch.items || []).map((x) => x.v).filter((v) => s.cards[v] && zoneOf(s, v) === 'battlefield' && s.cards[v].ctrl === q));
+      const ids = (Array.isArray(values) ? values : (values ? [values] : [])).filter((v) => valid.has(v));
+      const need = Math.min(n, valid.size);
+      if (ids.length < need) {
+        warn(s, ch.pid, `Il faut choisir ${need} permanent(s) à exiler.`, []);
+        addMulti(s, ch.pid, ch.q, (ch.items || []).filter((x) => valid.has(x.v)), ch.op, ch.key);
+        return;
+      }
+      let k = 0;
+      for (const id of ids.slice(0, n)) {
+        const cc = s.cards[id]; if (!cc) continue;
+        St().moveCard(s, cc.owner || q, id, { zone: 'exile' }, true);
+        L(s, q, `${pn(s, q)} exile §0.`, [cc.key]); k++;
+      }
+      if (o.rest && o.it) { const me = s.cards[o.srcId]; const fe = fgEntry(s, o.it); if (me && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
+      return;
     }
     if (o.op === 'fgHandExile') { // Nicol Bolas, God-Pharaoh : un adversaire exile N cartes de sa main (obligatoire)
       const q = ch.pid; const n = o.n || 1;
