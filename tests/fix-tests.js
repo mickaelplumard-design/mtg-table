@@ -26364,5 +26364,38 @@ t('Beatrix, Loyal General : au début du combat, ses équipements s’attachent 
   return true;
 });
 
+// Bloodlord of Vaasgoth : « Whenever you cast a Vampire creature spell, it gains bloodthirst 3. »
+// Animate | Defined$ TriggeredCardLKICopy | Keywords$ Bloodthirst:3 | Duration$ Permanent — refusé avant
+// (fgWhy « animate ») et le sort sur la pile est hors champ de bataille : le mot-clé doit le suivre à l'arrivée.
+const VAS_KEY = k('Vampire Nighthawk');
+const VAS_BL = 'vasbloodlord';
+const VAS_DB = Object.assign({}, db, {
+  [VAS_BL]: { key: VAS_BL, name: 'Bloodlord of Vaasgoth', type: 'Creature — Vampire Warrior', cost: '{3}{B}{B}', cmc: 5, power: '4', toughness: '4',
+    text: 'Bloodthirst 3 (If an opponent was dealt damage this turn, this creature enters with three +1/+1 counters on it.)\nFlying\nWhenever you cast a Vampire creature spell, it gains bloodthirst 3.',
+    forge: 'Name:Bloodlord of Vaasgoth\nK:Bloodthirst:3\nK:Flying\nT:Mode$ SpellCast | ValidCard$ Creature.Vampire | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ BloodPump | TriggerDescription$ Whenever you cast a Vampire creature spell, it gains bloodthirst 3.\nSVar:BloodPump:DB$ Animate | Defined$ TriggeredCardLKICopy | Keywords$ Bloodthirst:3 | Duration$ Permanent' },
+});
+t('Bloodlord of Vaasgoth : un sort de vampire gagne soif de sang 3 et arrive avec 3 marqueurs', () => {
+  const cov = MT.Rules.coverage(VAS_DB, VAS_BL);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const mk = (blesse) => {
+    const s = H.game(VAS_DB);
+    H.add(s, 'A', VAS_BL, 'battlefield');
+    const vamp = H.add(s, 'A', VAS_KEY, 'hand');
+    if (blesse) s.players.B.dmgT = s.turn.n;
+    H.act(s, 'A', { type: 'cast', id: vamp, free: true });
+    H.resolve(s);
+    return { s, vamp };
+  };
+  const a = mk(true);
+  if (H.zone(a.s, a.vamp) !== 'battlefield') return 'le vampire est resté en ' + H.zone(a.s, a.vamp);
+  const nA = ((a.s.cards[a.vamp] || {}).counters || {})['+1/+1'] || 0;
+  if (nA !== 3) return 'adversaire blessé : ' + nA + ' marqueur(s) +1/+1 (3 attendus)';
+  const b = mk(false);
+  const nB = ((b.s.cards[b.vamp] || {}).counters || {})['+1/+1'] || 0;
+  if (nB !== 0) return 'adversaire intact : ' + nB + ' marqueur(s) +1/+1 (0 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

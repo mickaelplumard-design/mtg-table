@@ -75,7 +75,7 @@
       }
       rest = src.replace(/protection from [^,]+/i, '');
     }
-    return out.concat([].concat(...String(rest).toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map((k) => k.trim()).map((k) => HIDDEN_KW[k] || (KW.includes(k) ? [k] : /^annihilator:\d+$/.test(k) ? [k] : [])))); // « Annihilator:2 » accordé (Flayer of Loyalties) : la clé garde son nombre, lue à l'attaque par kwAttack
+    return out.concat([].concat(...String(rest).toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map((k) => k.trim()).map((k) => HIDDEN_KW[k] || (KW.includes(k) ? [k] : /^(?:annihilator|bloodthirst):\d+$/.test(k) ? [k] : [])))); // « Annihilator:2 » (Flayer of Loyalties) / « Bloodthirst:3 » (Bloodlord of Vaasgoth) : la clé garde son nombre
   }
   // Protection : clés « pro:W/U/B/R/G/C/all/creatures/multi » dans les mots-clés (imprimés ou accordés via kwTemp)
   const PRO_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C', everything: 'all', creatures: 'creatures', multicolored: 'multi', 'all colors': 'colors', 'each color': 'colors' };
@@ -7540,7 +7540,7 @@
         && !(/^Valid\s+/i.test(String(p.Object).trim()) && fgKnown(String(p.Object).trim().replace(/^Valid\s+/i, '')))) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
-      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
+      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^(?:Enchant|Bloodthirst):/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
@@ -9431,7 +9431,9 @@
             if (!tg.length) return;
           }
           // Un Defined explicite sans résultat ne retombe pas sur la source.
-          let list = api === 'AnimateAll' ? all(p.ValidCards) : (p.Defined === 'Card.Self' ? defd('Self') : objs('Self')).map((o) => o.card).filter(onBf);
+          // Une carte « Defined$ TriggeredCardLKICopy » peut être un sort encore sur la pile (Bloodlord of Vaasgoth :
+          // « Whenever you cast a Vampire creature spell, it gains bloodthirst 3 ») : le mot-clé accordé la suit à l'arrivée.
+          let list = api === 'AnimateAll' ? all(p.ValidCards) : (p.Defined === 'Card.Self' ? defd('Self') : objs('Self')).map((o) => o.card).filter((c) => onBf(c) || (s.stack || []).some((x) => x && x.cardId === c.id));
           // « each creature target opponent controls … » (Curious Colossus, Polymorphist's Jest) : le
           // ValidTgts$ désigne le JOUEUR, les cartes concernées sont celles qu'il contrôle (sans ce
           // filtre, AnimateAll touchait toutes les créatures du champ de bataille).
@@ -9472,7 +9474,12 @@
               const kws = adur ? (c.anim.kws = []) : null;
               for (const k0 of String(p.Keywords).split(' & ')) { const k = k0.trim();
                 if (/^Enchant:/i.test(k)) { c.asAura = true; c.auraType = String(p.Types || '').includes('Aura') ? c.auraType : c.auraType; continue; }
-                if (kws) kws.push(k.toLowerCase()); else grantKw(c, k.toLowerCase()); // mots-clés durables : lus par kwOf via c.anim.kws (kwTemp est vidé au nettoyage)
+                const kl = k.toLowerCase();
+                if (kws) kws.push(kl); else grantKw(c, kl);
+                if (p.Duration === 'Permanent') { // octroi durable : conservé au passage sur le champ (pas seulement ce tour)
+                  if ((s.stack || []).some((x) => x && x.cardId === c.id)) c.enterKw = Object.assign({}, c.enterKw, { [kl]: true });
+                  else c.permKw = Object.assign({}, c.permKw, { [kl]: true });
+                }
               }
             }
             if (p.RemoveKeywords) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.RemoveKeywords)) c.kwTemp[k] = false; } // perd ces mots-clés jusqu'à la fin du tour
@@ -16814,6 +16821,7 @@
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
     c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
+    if (c.enterKw) { if (from === 'stack') c.permKw = Object.assign({}, c.permKw, c.enterKw); c.enterKw = null; } // octroi durable reçu comme sort (Animate Keywords$ Permanent)
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
     // « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types » (Displaced Dinosaurs)
@@ -16973,7 +16981,7 @@
       const others = bfCards(s).filter((o) => o.id !== c.id && un(o));
       if (/^Soulbond\b/m.test(i.text) && others.length) addPick(s, c.ctrl, `Engagement d'âme (${St().cardName(s, c)}) : associer à une autre créature ?`, others.map((o) => o.id).concat('none'), { op: 'pair', id: c.id }, c.key, 0, others.map((o) => St().cardName(s, o)).concat('Non'));
       else for (const o of others) if (/^Soulbond\b/m.test(info(s.db, o).text)) { addPick(s, c.ctrl, `Engagement d'âme (${St().cardName(s, o)}) : l'associer à ${St().cardName(s, c)} ?`, [c.id, 'none'], { op: 'pair', id: o.id }, o.key, 0, [St().cardName(s, c), 'Non']); break; } }
-    { const bt = s.phase === 'game' && i.text.match(/^Bloodthirst (\d+)(?: \(|$)/m); if (bt && living(s).some((q) => q !== c.ctrl && s.players[q].dmgT === s.turn.n)) addCtr(s, c, '+1/+1', +bt[1]); } // 702.54
+    { const bt = s.phase === 'game' && (i.text.match(/^Bloodthirst (\d+)(?: \(|$)/m) || (Object.keys(kwOf(s, c)).find((k) => /^bloodthirst:\d+$/.test(k)) || '').match(/^bloodthirst:(\d+)$/)); if (bt && living(s).some((q) => q !== c.ctrl && s.players[q].dmgT === s.turn.n)) addCtr(s, c, '+1/+1', +bt[1]); } // 702.54 (imprimé ou accordé : Bloodlord of Vaasgoth)
     { const md = s.phase === 'game' && i.text.match(/^Modular (\d+)(?: \(|$|\s)/m); // 702.43 : entre avec N marqueurs +1/+1
       if (md && +md[1] > 0) { const nn = +md[1]; addCtr(s, c, '+1/+1', nn); L(s, c.ctrl, `Modulaire ${nn} : §0 arrive avec ${nn} marqueur(s) +1/+1.`, [c.key]); } }
     if (s.phase === 'game' && /^Unleash(?: \(|$)/m.test(i.text)) { // 702.142 : arrivée facultative avec un marqueur +1/+1
