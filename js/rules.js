@@ -376,7 +376,9 @@
   function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*((?:DestinationZone|LibraryPosition)2|ValidCards2|Counter(?:Type|Num)[23]|[A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } if (p.ThisDefinedAndTgts && !p.Defined) p.Defined = p.ThisDefinedAndTgts; return p; }
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
   // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
-  const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '').replace(/;/g, ','); // « A;B » = A ou B
+  // Dans un filtre Forge, « ; » sépare deux alternatives (« A;B » = A ou B) SAUF dans un nom de carte :
+  // « namedStaff of Eden; Vault's Key » = nom contenant une virgule (Forge échappe la virgule par « ; »).
+  const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '').replace(/\bnamed[^,|+]*/g, (m) => m.replace(/;/g, '\u0001')).replace(/;/g, ',').replace(/\u0001/g, ';');
   function fgKnown(spec) {
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
@@ -21288,7 +21290,7 @@
     const sc = fgScript(db[key], i.name); const fgOk = (ref) => !!(sc && ref && fgChainOk(sc, ref));
     const spRef = sc && sc.abil.filter((p) => p.SP).length === 1 ? 'A#' + sc.abil.findIndex((p) => p.SP) : null;
     // ce que Forge ne décrit pas (coût alternatif, tempête…) reste « à la main »
-    const left = (ref, desc, items) => (fgOk(ref) ? fgLeft(sc, ref, desc, items) : items);
+    const left = (ref, desc, items) => (fgOk(ref) ? fgLeft(sc, ref, desc, items, i.name) : items);
     // Carte entièrement pilotée par son script Forge (tous ses déclencheurs et capacités acceptés) :
     // le texte Oracle n'est jamais lu, ses fragments ne sont donc pas des manques.
     // … et ses statiques doivent être réellement produites par le moteur : sinon la carte « joue »

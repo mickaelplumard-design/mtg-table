@@ -25423,5 +25423,39 @@ t("Sliver Gravemother : encore {valeur de mana} accordé aux Slivers du cimetiè
   return true;
 });
 
+// 1093. Staff of Eden, Vault's Key : déclencheur d'arrivée — met sur le champ de bataille sous ton
+// contrôle une carte de permanent légendaire ciblée d'un cimetière, qui n'est pas appelée
+// « Staff of Eden, Vault's Key » (filtre Forge `Permanent.Legendary+!namedStaff of Eden; Vault's Key`,
+// où « ; » est une virgule dans le nom et non une alternative).
+t("Staff of Eden, Vault's Key : ramène un permanent légendaire d'un cimetière, sous ton contrôle", () => {
+  const forge = "Name:Staff of Eden, Vault's Key\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChangeZone | TriggerDescription$ When CARDNAME enters, put target legendary permanent card not named Staff of Eden, Vault's Key from a graveyard onto the battlefield under your control.\nSVar:TrigChangeZone:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | ValidTgts$ Permanent.Legendary+!namedStaff of Eden; Vault's Key | GainControl$ True | ChangeNum$ 1 | Mandatory$ True | TgtPrompt$ Choose target legendary permanent card not named Staff of Eden, Vault's Key in a graveyard\nA:AB$ Draw | Cost$ T | NumCards$ Count$Valid Permanent.YouCtrl+YouDontOwn | SpellDescription$ Draw a card for each permanent you control but don't own.";
+  const db2 = Object.assign({}, db, {
+    teden: { key: 'teden', name: "Staff of Eden, Vault's Key", type: 'Legendary Artifact', cost: '{6}', cmc: 6,
+      text: "When Staff of Eden enters, put target legendary permanent card not named Staff of Eden, Vault's Key from a graveyard onto the battlefield under your control.\n{T}: Draw a card for each permanent you control but don't own.", forge },
+  });
+  const cov = MT.Rules.coverage(db2, 'teden');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const leg = H.add(s, 'B', k('Sliver Gravemother'), 'graveyard'); // légendaire, autre nom
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'graveyard'); // non légendaire
+  const dup = H.add(s, 'B', 'teden', 'graveyard'); // même nom que la source : exclu
+  const st = H.add(s, 'A', 'teden', 'hand');
+  H.act(s, 'A', { type: 'cast', id: st, free: true });
+  for (let i = 0; i < 4 && !s.stack.some((x) => x.trig); i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const it = s.stack.find((x) => x.trig);
+  if (!it) return 'le déclencheur d’arrivée n’a pas été posé sur la pile';
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid, 0) || []).map((x) => x.id);
+  if (!cands.includes(leg)) return 'la carte légendaire du cimetière n’est pas proposée : ' + JSON.stringify(cands);
+  if (cands.includes(bear)) return 'une carte non légendaire est proposée comme cible';
+  if (cands.includes(dup)) return 'une carte du même nom que la source est proposée comme cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: leg }] });
+  H.resolve(s);
+  if (H.zone(s, leg) !== 'battlefield') return 'la carte ciblée n’est pas sur le champ de bataille (' + H.zone(s, leg) + ')';
+  if (s.cards[leg].ctrl !== 'A') return 'la carte ramenée n’est pas sous le contrôle de A (' + s.cards[leg].ctrl + ')';
+  if (H.zone(s, st) !== 'battlefield') return 'Staff of Eden n’est pas resté sur le champ de bataille';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
