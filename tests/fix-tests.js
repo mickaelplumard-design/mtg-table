@@ -27504,5 +27504,37 @@ t('Hormagaunt Horde : vorace et Endless Swarm', () => {
   return true;
 });
 
+// 1095. Boxing Ring : déclencheur Fight (créature adverse de même valeur de mana), capacité {T} conditionnée par un combat ce tour-ci
+t('Boxing Ring : fight même valeur de mana, capacité conditionnée par le combat', () => {
+  const cov = MT.Rules.coverage(db, k('Boxing Ring'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const ring = H.add(s, 'A', k('Boxing Ring'), 'battlefield');
+  const retriever = H.add(s, 'B', k('Myr Retriever'), 'battlefield'); // cmc 2, 1/1
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield'); // cmc 4 : ne doit pas être proposé
+  // Avant tout combat : l'activation {T} est refusée (aucune créature ne s'est battue)
+  H.act(s, 'A', { type: 'activate', id: ring, idx: 0 });
+  if (s.cards[ring].tapped) return 'capacité activée sans créature qui s’est battue';
+  // Une créature de valeur de mana 2 arrive : le déclencheur ne propose que la créature adverse de même VD
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  MT.State._.moveCard(s, 'A', bear, { zone: 'battlefield' });
+  const it = (s.stack || [])[s.stack.length - 1];
+  if (!it || !/fights up to one target/i.test(String(it.text || ''))) return 'déclencheur absent : ' + JSON.stringify((s.stack || []).map((x) => x.text));
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid).map((x) => x.id);
+  if (!cands.includes(retriever)) return 'la créature de même VD n’est pas proposée : ' + JSON.stringify(cands);
+  if (cands.includes(giant) || cands.includes(bear)) return 'cible de VD différente ou créature alliée proposée : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: retriever }] });
+  H.resolve(s);
+  if (H.zone(s, retriever) !== 'graveyard') return 'la créature adverse aurait dû mourir : ' + H.zone(s, retriever);
+  if (H.zone(s, bear) !== 'battlefield') return 'la 2/2 aurait dû survivre : ' + H.zone(s, bear);
+  // Après le combat : l'activation est permise et crée un trésor
+  H.act(s, 'A', { type: 'activate', id: ring, idx: 0 });
+  if (!s.cards[ring].tapped) return 'capacité refusée après un combat';
+  H.resolve(s);
+  const tr = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && /Treasure/.test(String((s.db[c.key] || {}).name || '')));
+  return tr.length === 1 ? true : 'jeton trésor attendu, trouvé ' + tr.length;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

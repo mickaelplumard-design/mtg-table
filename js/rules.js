@@ -323,7 +323,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|sharesCreatureTypeWith Valid [A-Za-z.!+]+|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Valid [A-Za-z.!+]+|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -599,6 +599,7 @@
         if (x === 'IsCommander') return !!c.isCmd;
         if (x === 'YouDontCtrl') return (o.spellCtrl ?? c.ctrl) !== src.ctrl;
         if (x === 'attackedThisTurn') return !!s.turn && c.atkTurn === s.turn.n;
+        if (x === 'FoughtThisTurn') return !!s.turn && c.foughtTurn === s.turn.n;
         if (x === 'ActivePlayerCtrl') return !!s.turn && (c.ctrl === s.turn.pid || (zoneOf(s, c.id) !== 'battlefield' && c.owner === s.turn.pid)); // Fevered Visions : « the player's hand » = joueur actif
         if (x === 'ControlledBy Remembered') return !!(o.remP != null ? c.ctrl === o.remP : (src && (src.fgMemP || []).includes(c.ctrl))); // Chaos Defiler : permanent de l'adversaire retenu par RepeatEach
         if (x === 'ControlledBy TriggeredPlayer' || x === 'ControlledBy TriggeredActivator' || x === 'ControlledBy TriggeredTarget') return !!o.tp && c.ctrl === o.tp;
@@ -677,6 +678,11 @@
           return !!ref && St().cardName(s, ref) === St().cardName(s, c);
         }
         // « doesNotShareNameWith OtherYourBattlefield / YourGraveyard » (Guardian Project)
+        // « SharesCMCWith TriggeredCard » (Boxing Ring) : même valeur de mana que la carte déclencheuse
+        if ((m = x.match(/^SharesCMCWith (.+)$/))) {
+          const ref = m[1] === 'TriggeredCard' ? (o.trigId && s.cards[o.trigId]) : (src && s.cards[src.id]);
+          return !!ref && ((s.db[ref.key] || {}).cmc || 0) === ((s.db[c.key] || {}).cmc || 0);
+        }
         if ((m = x.match(/^doesNotShareNameWith (\w+)$/))) {
           const sc2 = m[1]; const nm0 = St().cardName(s, c); const who = (src && src.ctrl) || c.owner;
           let pool = [];
@@ -2007,6 +2013,7 @@
         : /Activate only if there are four or more permanent types among cards in your graveyard/i.test(effect) ? 'PermTypes' // types de PERMANENTS (Artifact, battle, creature, enchantment, land, planeswalker) : Matzalantli
         : /Activate only if there are four or more card types among cards in your graveyard/i.test(effect) ? 'Delirium' // Délire (Shifting Woodland)
         : /Activate only if you attacked this turn/i.test(effect) ? 'Raid'
+        : /Activate only if you control a creature that fought this turn/i.test(effect) ? 'Fought'
         : raidN ? 'RaidN'
         : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths'
         : /Activate only if you have the city['’]s blessing/i.test(effect) ? 'Blessing' : null;
@@ -2014,6 +2021,7 @@
       const actIf2 = enPaid ? 'EnergyPaid' : actIf, actN2 = enPaid ? (({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[enPaid.toLowerCase()] || +enPaid || 4) : undefined;
       effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more (?:card|permanent) types among cards in your graveyard|you have the city['’]s blessing)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
+      effect = effect.replace(/\s*Activate only if you control a creature that fought this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you attacked with (?:two|three|four|five|six|\d+) or more creatures this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you['’]ve paid or lost (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
@@ -4603,9 +4611,9 @@
         if (x.sid) { // cible sur la pile (« exile any number of target spells ») : on valide la CARTE du sort, pas l'objet de pile
           const so = (s.stack || []).find((o) => o.sid === x.sid);
           const oc = so && so.cardId && s.cards[so.cardId];
-          if (oc && !fgValid(s, src || (s.cards[it.srcId] || null), vtg, { card: oc, tp: it.ctxPid, tgtPid: it.ctxTgt }, it)) return false;
+          if (oc && !fgValid(s, src || (s.cards[it.srcId] || null), vtg, { card: oc, tp: it.ctxPid, tgtPid: it.ctxTgt, trigId: it.ctxId }, it)) return false;
         } else {
-          const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id], tp: it.ctxPid, tgtPid: it.ctxTgt }; // tp : « OwnedBy Player.TriggeredTarget » (Wrexial) ; tgtPid : Echoing Assault
+          const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id], tp: it.ctxPid, tgtPid: it.ctxTgt, trigId: it.ctxId }; // tp : « OwnedBy Player.TriggeredTarget » (Wrexial) ; tgtPid : Echoing Assault ; trigId : SharesCMCWith TriggeredCard
           if (!s.cards[x.id] && !x.pid) return false;
           if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo, it)) return false;
         }
@@ -7996,6 +8004,8 @@
     if (rest && fe) forgeRun(s, it, fe.sc, rest, { me, src: me, lki: lki || [], ti: ti || 0 });
   }
 
+  // « une créature s'est battue ce tour-ci » (Boxing Ring, FoughtThisTurn) : marqueur posé par tout combat (texte ou Forge)
+  function markFought(s, ...cs) { if (!s.turn) return; for (const c of cs) if (c) c.foughtTurn = s.turn.n; }
   function forgeRun(s, it, sc, ref, ctx) {
     const ctrl = it.ctrl; const me = ctx.me;
     if (!ctx.resK && me && s.cards[me.id]) { const cc = s.cards[me.id];
@@ -8308,7 +8318,7 @@
       if (p.ValidTgts && !gyT) {
         const max = p.TargetMax ? Math.max(1, fgAmount(s, it, sc, p.TargetMax, ctx)) : 1;
         tg = ctx.lki.slice(ctx.ti, ctx.ti + max); ctx.ti += tg.length; ctx.prevLast = ctx.last; ctx.last = tg;
-        tg = tg.filter((t) => t.sid || (t.pid ? fgValid(s, me, p.ValidTgts, { pid: t.pid }, it) : cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id) }, it)));
+        tg = tg.filter((t) => t.sid || (t.pid ? fgValid(s, me, p.ValidTgts, { pid: t.pid, trigId: it.ctxId }, it) : cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id), trigId: it.ctxId }, it)));
       }
       const defd = (def, dflt) => {
         const out = [];
@@ -11088,6 +11098,7 @@
           if (fs2.length < 2) break;
           const [a, b] = fs2; const pa = pt(s, a).p, pb = pt(s, b).p;
           dealDamage(s, a, a.ctrl, { id: b.id }, pa); dealDamage(s, b, b.ctrl, { id: a.id }, pb);
+          markFought(s, a, b);
           if (p.ReplaceDyingDefined === 'Targeted') for (const o of defd('Targeted')) { const c = o.card; if (c && s.cards[c.id] && zoneOf(s, c.id) === 'battlefield') c.dieExileT = s.turn ? s.turn.n : -1; }
           L(s, ctrl, `§0 et §1 se battent (${pa} / ${pb}).`, [a.key, b.key]);
           break;
@@ -12040,6 +12051,7 @@
         if (!a || !b || a.id === b.id) return false;
         const pa = pt(s, a).p, pb = pt(s, b).p;
         dealDamage(s, a, a.ctrl, { id: b.id }, pa); dealDamage(s, b, b.ctrl, { id: a.id }, pb);
+        markFought(s, a, b);
         L(s, ctrl, `§0 et §1 se battent (${pa} / ${pb}).`, [a.key, b.key]);
       }],
       [/^(target (?:creature|permanent|nonland permanent|artifact)(?: you control| you don't control)?|CARDNAME) phases out$/, (m) => {
@@ -15137,6 +15149,7 @@
         for (let k = 0; k < Math.min(tks.length, foes.length); k++) {
           const a = s.cards[tks[k]], b = s.cards[foes[k]]; if (!a || !b || zoneOf(s, a.id) !== 'battlefield' || zoneOf(s, b.id) !== 'battlefield') continue;
           const pa = pt(s, a).p, pb = pt(s, b).p; if (pb > 0) dealDamage(s, b, b.ctrl, { id: a.id }, pb); if (pa > 0) dealDamage(s, a, a.ctrl, { id: b.id }, pa);
+          markFought(s, a, b);
         }
         if (it.ezuriTok && it.ezuriTok.length) L(s, ctrl, 'Les jetons se battent chacun contre une créature adverse.', [it.key]);
       }],
@@ -15591,9 +15604,9 @@
       [/^target player scries x$/i, () => { const q = anyPid(); if (q) { const p = s.players[q]; p.peek = p.zones.library.slice(0, it.x || 0); } }],
       [/^target player mills x cards, where x is the amassed Army's power$/i, () => { const q = anyPid(); if (q) mill(s, q, it.x || 0); }],
       [/^the army you amassed deals 0 damage to each non-army creature$/i, () => {}],
-      [/^those creatures fight each other$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); if (ps.length >= 2) { const a = ps[0], b = ps[1]; const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); } }],
-      [/^it fights target creature an opponent controls$/i, () => { const a = itCard() || srcCard(); const b = tCard() || itCard(); if (a && b && a.id !== b.id) { const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); } }],
-      [/^it fights up to one target creature you don't control$/i, () => { const a = itCard() || srcCard(); const b = tCard(); if (a && b) { const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); } }],
+      [/^those creatures fight each other$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); if (ps.length >= 2) { const a = ps[0], b = ps[1]; const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); markFought(s, a, b); } }],
+      [/^it fights target creature an opponent controls$/i, () => { const a = itCard() || srcCard(); const b = tCard() || itCard(); if (a && b && a.id !== b.id) { const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); markFought(s, a, b); } }],
+      [/^it fights up to one target creature you don't control$/i, () => { const a = itCard() || srcCard(); const b = tCard(); if (a && b) { const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); markFought(s, a, b); } }],
       [/^triple target creature's power and toughness until end of turn$/i, () => { const c = tCard() || itCard(); if (c) { const q = pt(s, c); c.mods = (c.mods || []).concat({ p: 2 * q.p, t: 2 * q.t }); } }],
       [/^target creature gains vigilance and trample until end of turn$/i, () => { const c = tCard() || itCard(); if (c) { grantKw(c, 'vigilance'); grantKw(c, 'trample'); } }],
       [/^it gains haste$/i, () => { const c = itCard() || refCard(); if (c) grantKw(c, 'haste'); }],
@@ -20884,6 +20897,7 @@
       if (ab.myTurn && (!s.turn || s.turn.pid !== pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ton tour.' };
       if (ab.upkeepOnly && (!s.turn || s.turn.pid !== pid || s.turn.step !== 'upkeep')) return { ok: false, why: 'Cette capacité s’active seulement pendant ton étape d’entretien.' };
       if (ab.actIf === 'Raid' && !(s.turn && s.players[pid].atkTurn === s.turn.n)) return { ok: false, why: 'Raid : cette capacité ne s’active que si tu as attaqué ce tour-ci.' };
+      if (ab.actIf === 'Fought' && !(s.turn && bfCards(s).some((x) => x.ctrl === pid && x.foughtTurn === s.turn.n))) return { ok: false, why: 'Cette capacité ne s’active que si une créature que tu contrôles s’est battue ce tour-ci.' };
       if (ab.actIf === 'RaidN') { // Minas Tirith / Frostcliff Siege : « Activate only if you attacked with two or more creatures this turn »
         const need = ab.actN || 2, have = atkDeclared(s, pid);
         if (have < need) return { ok: false, why: `Raid : cette capacité ne s’active que si tu as attaqué avec au moins ${need} créatures ce tour-ci (${have} pour l’instant).` };
