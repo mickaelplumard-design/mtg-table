@@ -3067,7 +3067,7 @@
       else if (w === 'untapped') ok = !c.tapped;
       else if (w === 'card' || w === 'cards') ok = true;
       else {
-        ok = new RegExp('\\b' + w.replace(/s$/, '') + 's?\\b', 'i').test(i.type);
+        ok = new RegExp('\\b' + w.replace(/s$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?\\b', 'i').test(i.type);
         // Changelin : tous les types de créature
         if (!ok && /^[a-z]+$/.test(w) && !/^(creature|artifact|enchantment|land|planeswalker|instant|sorcery|battle|legendary|basic|token|snow|tribal|kindred)s?$/.test(w) && /\bCreature\b/.test(i.type) && /^Changeling(?: \(|$)/im.test(i.text)) ok = true;
       }
@@ -14614,6 +14614,7 @@
   // « Return target Dragon creature card from your graveyard to your hand » : même fenêtre que la recherche
   // (cartes valides surlignées, filtre « Valides » / « Tout »), mais dans le cimetière.
   function cardSpec(body) {
+    body = String(body || ''); // certains appels sans filtre (réordonner le dessus, fgShufOrDig) ne passent pas de « what »
     let mv = null, mm;
     if ((mm = body.match(/with (?:mana value|converted mana cost) (\d+|x) or (less|greater)/i))) mv = { n: +mm[1] || 0, op: mm[2].toLowerCase() };
     let pw = null;
@@ -18848,8 +18849,16 @@
     }
     let plan = null;
     // « This ability costs {1} less to activate for each legendary creature you control » (Boseiju, Otawara…)
-    let red = 0; const rm = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each (.+?) you control/i);
-    if (rm) red = +rm[1] * bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, rm[2])).length;
+    let red = 0;
+    const rmc = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each ([+-]?\d+\/[+-]?\d+|[A-Za-z]+) counters? on (.+?) you control/i);
+    if (rmc) {
+      const ck0 = /^\+1\/\+1$/.test(rmc[2]) ? '+1/+1' : /^-1\/-1$/.test(rmc[2]) ? '-1/-1' : rmc[2].toLowerCase();
+      red = +rmc[1] * bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, rmc[3]))
+        .reduce((a, o) => a + (((o.counters || {})[ck0]) || 0), 0);
+    } else {
+      const rm = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each (.+?) you control/i);
+      if (rm) red = +rm[1] * bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, rm[2])).length;
+    }
     { const g0 = parseCost(manaPart || '').generic || 0; const rc = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each ([a-z]+) counter on (?:this artifact|CARDNAME|it)/i);
       if (rc) red += Math.min(+rc[1] * ((c.counters && c.counters[rc[2].toLowerCase()]) || 0), g0); }
     { const rc = ab.effect.match(/This ability costs \{(\d+)\} less to activate if an opponent controls (\w+) or more nonbasic lands/i);

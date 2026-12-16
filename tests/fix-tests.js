@@ -23430,5 +23430,78 @@ t('Kellan, the Kid : lancer un permanent gratuit depuis la main, sinon poser un 
   return !s3.players.A.search ? true : 'la capacité s’est déclenchée sur un sort lancé depuis la main';
 });
 
+// Portent : le réordonnancement du dessus de la bibliothèque ne doit pas planter sans filtre « what »
+t('Portent : réordonner la bibliothèque du joueur ciblé (réponse « non » au mélange)', () => {
+  const s = H.game(db);
+  for (const n of ['Island', 'Forest', 'Mountain']) H.add(s, 'B', k(n), 'library');
+  s.players.A.pool = { W: 0, U: 1, B: 0, R: 0, G: 0, C: 0 };
+  const p = H.add(s, 'A', k('Portent'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: p });
+  if (!s.stack.length) return 'Portent n’a pas été lancé';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ pid: 'B' }] });
+  const oldYes = H.yes; H.yes = false;
+  try { H.resolve(s); } finally { H.yes = oldYes; }
+  if (s.players.B.zones.library.length !== 3) return 'bibliothèque de Bob = ' + s.players.B.zones.library.length + ' (3 attendue)';
+  if (!(s.log || []).some((l) => /regarde les 3 cartes du dessus/.test(l.msg || ''))) return 'aucune journalisation du réordonnancement';
+  if ((s.log || []).some((l) => /À faire à la main|Mana à ajouter/.test(l.msg || ''))) return 'ligne ✋ produite';
+  return true;
+});
+
+// Trickery Charm, mode « Look at the top four cards… » : startDig sans « what » ne doit plus lever d’exception
+t('Trickery Charm : mode 3 (regarder les 4 cartes du dessus) sans exception', () => {
+  const dbT = Object.assign({}, db, {
+    tcT: { key: 'tcT', name: 'Trickery Charm', type: 'Instant', cost: '{U}', cmc: 1,
+      text: 'Choose one —\n• Target creature gains flying until end of turn.\n• Target creature becomes the creature type of your choice until end of turn.\n• Look at the top four cards of your library, then put them back in any order.',
+      forge: 'Name:Trickery Charm\nA:SP$ Charm | Choices$ DBPump,DBChooseType,DBRearrange\nSVar:DBPump:DB$ Pump | ValidTgts$ Creature | KW$ Flying | SpellDescription$ Target creature gains flying until end of turn.\nSVar:DBChooseType:DB$ ChooseType | Type$ Creature | Defined$ You | SubAbility$ DBAnimate | SpellDescription$ Target creature becomes the creature type of your choice until end of turn.\nSVar:DBAnimate:DB$ Animate | ValidTgts$ Creature | Types$ ChosenType | RemoveCreatureTypes$ True\nSVar:DBRearrange:DB$ RearrangeTopOfLibrary | Defined$ You | NumCards$ 4 | SpellDescription$ Look at the top four cards of your library, then put them back in any order.' },
+    islT: { key: 'islT', name: 'Island', type: 'Basic Land — Island', text: '({T}: Add {U}.)' },
+    beaT: { key: 'beaT', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(dbT);
+  for (let i = 0; i < 4; i++) H.add(s, 'A', 'islT', 'library');
+  H.add(s, 'A', 'beaT', 'battlefield');
+  s.players.A.pool = { W: 0, U: 1, B: 0, R: 0, G: 0, C: 0 };
+  const ch = H.add(s, 'A', 'tcT', 'hand');
+  H.act(s, 'A', { type: 'cast', id: ch });
+  const c0 = (s.choices || []).find((c) => c.kind === 'pick');
+  if (!c0) return 'aucun choix de mode';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: c0.cid, value: '2' });
+  H.resolve(s);
+  if (s.players.A.zones.library.length !== 4) return 'bibliothèque de Micka = ' + s.players.A.zones.library.length + ' (4 attendue)';
+  if (!(s.log || []).some((l) => /regarde les 4 cartes du dessus/.test(l.msg || ''))) return 'aucune journalisation des 4 cartes regardées';
+  if ((s.log || []).some((l) => /À faire à la main|Mana à ajouter/.test(l.msg || ''))) return 'ligne ✋ produite';
+  return true;
+});
+
+// Deepwood Denizen : « coûts {1} de moins pour chaque marqueur +1/+1 sur les créatures que tu contrôles »
+t('Deepwood Denizen : coût réduit par les marqueurs +1/+1 des créatures contrôlées', () => {
+  const dbD = Object.assign({}, db, {
+    dwT: { key: 'dwT', name: 'Deepwood Denizen', type: 'Creature — Elf Warrior', cost: '{2}{G}', cmc: 3, power: '3', toughness: '2',
+      text: 'Vigilance\n{5}{G}, {T}: Draw a card. This ability costs {1} less to activate for each +1/+1 counter on creatures you control.',
+      forge: 'Name:Deepwood Denizen\nK:Vigilance\nA:AB$ Draw | Cost$ 5 G T | Defined$ You | NumCards$ 1 | ReduceCost$ X | SpellDescription$ Draw a card. This ability costs {1} less to activate for each +1/+1 counter on creatures you control.\nSVar:X:Count$Valid Creature.YouCtrl$CardCounters.P1P1' },
+    beaD: { key: 'beaD', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    islD: { key: 'islD', name: 'Island', type: 'Basic Land — Island', text: '({T}: Add {U}.)' }
+  });
+  const s = H.game(dbD);
+  const dd = H.add(s, 'A', 'dwT', 'battlefield');
+  const b1 = H.add(s, 'A', 'beaD', 'battlefield');
+  const b2 = H.add(s, 'A', 'beaD', 'battlefield');
+  H.add(s, 'A', 'islD', 'library');
+  // Sans marqueur : {5}{G} complet, donc {3}{G} ne suffit pas.
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 1, C: 3 };
+  H.act(s, 'A', { type: 'activate', id: dd, idx: 0 });
+  if (s.stack.length) return 'activation accordée sans les marqueurs';
+  if (s.cards[dd].tapped) return 'Deepwood Denizen engagé malgré le refus';
+  // Deux marqueurs +1/+1 → {3}{G} : l’activation doit passer et vider exactement la réserve.
+  s.cards[b1].counters = { '+1/+1': 1 };
+  s.cards[b2].counters = { '+1/+1': 1 };
+  const hand0 = s.players.A.zones.hand.length;
+  H.act(s, 'A', { type: 'activate', id: dd, idx: 0 });
+  if (!s.stack.length) return 'activation refusée avec deux marqueurs (+1/+1)';
+  if (s.players.A.pool.C !== 0 || s.players.A.pool.G !== 0) return 'réserve non vidée : ' + JSON.stringify(s.players.A.pool);
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'pioche = ' + (s.players.A.zones.hand.length - hand0) + ' (1 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
