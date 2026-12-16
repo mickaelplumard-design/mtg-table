@@ -2943,3 +2943,14 @@ html.txt-grand #modal .dv-up-s, html.txt-grand #modal .dv-loop-res, html.txt-gra
 }
 #room #createBtn:hover, #room #joinBtn:hover,
 #room #roomsList li > button.small[data-rjoin]:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+
+/* Titres de blocs : même taille de texte partout (13 px ; 15 px en grand texte, y compris
+   le code de salle, les titres de la fenêtre de deck et les compteurs .muted imbriqués). */
+html.txt-grand .blk-title,
+html.txt-grand #modal .blk-title,
+html.txt-grand #room .blk-title,
+html.txt-grand #room .room-head h2.blk-title,
+html.txt-grand #room .room-head h2.blk-title code#roomCode,
+html.txt-grand #room #deckPanel .blk-title { font-size: 15px; }
+html.txt-grand .blk-title .muted,
+html.txt-grand #room .panel .blk-title .muted { font-size: 15px; }
