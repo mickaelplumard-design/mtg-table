@@ -25333,5 +25333,60 @@ K:Madness:2 B PayLife<8>`;
   return true;
 });
 
+// 1091. Share the Spoils : chaque joueur peut jouer une carte exilée (au plus une par tour), avec
+// du mana de n'importe quelle couleur, et « When they do, exile the top card of their library ».
+t('Share the Spoils : cartes exilées jouables par le joueur actif, mana libre, une par tour, exil bonus', () => {
+  const forge = `Name:Share the Spoils
+T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters or an opponent loses the game, exile the top card of each player's library.
+T:Mode$ LosesGame | ValidPlayer$ Player.Opponent | TriggerZones$ Battlefield | Execute$ TrigExile | Secondary$ True | TriggerDescription$ When CARDNAME enters or an opponent loses the game, exile the top card of each player's library.
+SVar:TrigExile:DB$ Dig | DigNum$ 1 | ChangeNum$ All | Defined$ Player | DestinationZone$ Exile
+S:Mode$ Continuous | Affected$ Card.ExiledWithSource | MayPlay$ True | MayPlayLimit$ 1 | MayPlayIgnoreColor$ True | MayPlayPlayer$ ActivePlayer | EffectZone$ Battlefield | AffectedZone$ Exile | Description$ During each player's turn, that player may play a land or cast a spell from among cards exiled with CARDNAME, and they may spend mana as though it were mana of any color to cast that spell. When they do, exile the top card of their library.
+T:Mode$ SpellCast | ValidCard$ Card | ValidSA$ Spell.MayPlaySource | TriggerZones$ Battlefield | Execute$ TrigExileTop | Secondary$ True | TriggerDescription$ When they do, exile the top card of their library.
+T:Mode$ LandPlayed | ValidCard$ Land | ValidSA$ SpellAbility.MayPlaySource | TriggerZones$ Battlefield | Execute$ TrigExileTop | Secondary$ True | TriggerDescription$ When they do, exile the top card of their library.
+SVar:TrigExileTop:DB$ Dig | DigNum$ 1 | ChangeNum$ All | Defined$ TriggeredCardController | DestinationZone$ Exile`;
+  const db2 = Object.assign({}, db, {
+    tshare: { key: 'tshare', name: 'Share the Spoils', type: 'Enchantment', cost: '{1}{R}', cmc: 2,
+      text: "When this enchantment enters and whenever an opponent loses the game, exile the top card of each player's library.\nDuring each player's turn, that player may play a land or cast a spell from among cards exiled with this enchantment, and they may spend mana as though it were mana of any color to cast that spell. When they do, exile the top card of their library.", forge },
+    tdraw: { key: 'tdraw', name: 'Test Divination', type: 'Instant', cost: '{U}', cmc: 1, text: 'Draw a card.' },
+  });
+  { const cov = MT.Rules.coverage(db2, 'tshare');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps); }
+  const s = H.game(db2);
+  const bTop = H.add(s, 'B', 'tdraw', 'library');
+  const b2 = H.add(s, 'B', k('Mountain'), 'library');
+  H.add(s, 'B', k('Mountain'), 'library');
+  const aTop = H.add(s, 'A', k('Mountain'), 'library');
+  const a2 = H.add(s, 'A', k('Forest'), 'library');
+  H.add(s, 'A', k('Island'), 'library');
+  H.add(s, 'A', k('Island'), 'library');
+  const sh = H.add(s, 'A', 'tshare', 'hand');
+  H.act(s, 'A', { type: 'cast', id: sh, free: true }); H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(sh)) return 'Share the Spoils n’est pas sur le champ de bataille';
+  if (!s.players.B.zones.exile.includes(bTop)) return 'la carte du dessus de B n’est pas exilée à l’arrivée';
+  if (!s.players.A.zones.exile.includes(aTop)) return 'la carte du dessus de A n’est pas exilée à l’arrivée';
+  if (s.cards[bTop].exBy !== sh || s.cards[aTop].exBy !== sh) return 'lien ExiledWithSource absent';
+  // Pendant le tour de A, B (non actif) ne peut pas jouer la carte exilée
+  if (MT.Rules.castCheck(s, 'B', bTop).ok) return 'B peut jouer une carte exilée hors de son tour';
+  // A lance le sort exilé de B avec un mana d’une autre couleur ({U} payé avec {W})
+  s.players.A.pool = { W: 1, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  const ca = MT.Rules.castCheck(s, 'A', bTop);
+  if (!ca.ok) return 'A ne peut pas lancer la carte exilée de B : ' + ca.why;
+  H.act(s, 'A', { type: 'cast', id: bTop }); H.resolve(s);
+  if (H.zone(s, bTop) !== 'graveyard') return 'le sort exilé n’a pas été lancé (' + H.zone(s, bTop) + ')';
+  if (s.players.A.pool && Object.values(s.players.A.pool).some((n) => +n > 0)) return 'le mana {W} n’a pas été dépensé';
+  if (!s.players.A.zones.exile.includes(a2)) return '« When they do » n’a pas exilé le dessus de la bibliothèque de A';
+  // Limite : une seule carte par tour et par joueur
+  if (MT.Rules.castCheck(s, 'A', aTop).ok) return 'A peut jouer une 2e carte exilée dans le même tour';
+  // Tour de B : B (qui ne contrôle pas Share) joue le terrain exilé de A ; le déclencheur exile le dessus de SA bibliothèque
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const cb = MT.Rules.castCheck(s, 'B', aTop);
+  if (!cb.ok || !cb.land) return 'B ne peut pas jouer le terrain exilé : ' + cb.why;
+  H.act(s, 'B', { type: 'cast', id: aTop }); H.resolve(s);
+  if (H.zone(s, aTop) !== 'battlefield') return 'le terrain exilé n’arrive pas sur le champ de bataille';
+  if (!s.players.B.zones.exile.includes(b2)) return '« When they do » (terrain) n’a pas exilé le dessus de la bibliothèque de B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

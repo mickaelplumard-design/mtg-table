@@ -739,7 +739,7 @@
       && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(x.trim().replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
-      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?ManaAbility)?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia)
+      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
       && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
       && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
@@ -795,6 +795,21 @@
       if (!mine.length || !mine.every(ok)) continue;
       for (const p of mine) out.push({ ev: 'F:' + p.Mode, fg: p, f: {}, cond: 'To solve — ' + line, eff: line, text: raw, fgx: p.Execute, fgOpt: !!p.OptionalDecider, fgDesc: p.TriggerDescription, fgSolve: true });
     }
+    // Déclencheur Forge dont la phrase est intégrée à un paragraphe qui ne commence pas par
+    // « When » (Share the Spoils : « During each player's turn, … When they do, exile … ») :
+    // la description Forge correspond à une phrase interne du texte, pas à la ligne entière.
+    { const sents = [];
+      for (const raw0 of lines2(text)) for (const p0 of String(raw0).split(/(?<=[.!?])\s+(?=(?:When|Whenever|At)\b)/i)) { const s0 = stripName(p0.trim()); if (/^(?:When|Whenever|At)\b[^,]*?,/.test(s0)) sents.push(s0); }
+      for (const p of fts) {
+        if (!p.TriggerDescription || used.has(p) || !ok(p) || !p.Execute) continue;
+        const d0 = fgNorm(stripName(String(p.TriggerDescription)));
+        const s0 = sents.find((x) => fgNorm(x) === d0); if (!s0) continue;
+        const m0 = s0.match(/^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i); if (!m0) continue;
+        const ev0 = 'F:' + (p.Mode === 'SpellCast' && p.TargetsValid ? 'SpellCastT' : p.Mode);
+        if (trig.some((x) => String(x.text || '').includes(s0)) || out.some((x) => x.ev === ev0 && x.fgx === p.Execute && x.text === s0)) continue;
+        used.add(p);
+        out.push({ ev: ev0, fg: p, f: {}, cond: m0[1], eff: m0[2], text: s0, fgx: p.Execute, fgOpt: !!p.OptionalDecider, fgDesc: p.TriggerDescription });
+      } }
     return trig.filter((t) => !replaced.has(t.text)).concat(out);
   }
   // Capacités activées : la ligne « A:AB$ … | SpellDescription$ … » qui correspond à l'effet (entrée « A#n »)
@@ -1340,10 +1355,11 @@
         && only(p, ['Mode', 'Affected', 'RemoveKeyword', 'CantHaveKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'Secondary']) && safe(p.Affected) && safe(p.IsPresent) && cmp2(p.PresentCompare)
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '')
         && [p.RemoveKeyword, p.CantHaveKeyword].filter(Boolean).every((v) => String(v).split(' & ').every((k) => fgKwKey(k) || KW.includes(k.trim().toLowerCase())));
-      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayPlayDontGrantZonePermissions', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
+      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayPlayDontGrantZonePermissions', 'MayPlayPlayer', 'MayPlayIgnoreColor', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
       const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(?:Graveyard|Exile|Library|Hand|Command)(?:,(?:Graveyard|Exile|Library|Hand|Command))*$/.test(p.AffectedZone || '')
         && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
         && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|0)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
+        && /^(ActivePlayer|You)?$/.test(p.MayPlayPlayer || '') && /^(True)?$/.test(p.MayPlayIgnoreColor || '')
         && (!p.ValidAfterStack || (/^Spell(\.[A-Za-z0-9+_]+)?$/.test(p.ValidAfterStack) && fgKnown('Card' + p.ValidAfterStack.replace(/^Spell/, '')))) && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar));
       const zkw = (p) => p.Mode === 'Continuous' && p.AddKeyword && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Condition', 'EffectZone', 'Description', 'CheckSVar', 'SVarCompare', '__desc']) && /^(Hand|Graveyard|Exile|Stack)$/.test(p.AffectedZone || '')
         && fgKnown(String(p.Affected || '').replace(/\+wasCastFrom(Hand|Exile|Graveyard)/g, '')) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield)?$/.test(p.EffectZone || '') && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar))
@@ -1717,6 +1733,8 @@
           if (!/^\d+$/.test(ms[2])) { const dsrc = s.db[c.key] || {}; rhs = fgAmount(s, { ctrl: c.ctrl, src: c, me: c }, fgScript(dsrc, dsrc.name) || { svar: {} }, ms[2], { src: c, me: c }); }
           return fgCmp((o && o.castSpent) || 0, ms[1] || 'EQ', rhs);
         })) return false;
+        // « When they do » (Share the Spoils) : le sort a été lancé grâce à une permission MayPlay de CETTE source
+        if (/MayPlaySource/.test(String(p.ValidSA || '')) && !(o && o.fgMaySrc && o.fgMaySrc === c.id)) return false;
         r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid }); break;
       case 'Phase': r = fgStepList(p).includes(ctx.step) && vc('ValidPlayer', { pid: s.turn.pid }) && (!p.DelayedTriggerDefinedPlayer || p.DelayedTriggerDefinedPlayer !== 'Targeted' || (c.fgMemP || []).includes(s.turn.pid)) && (!p.CheckDefinedPlayer || fgCond(s, c, null, { CheckDefinedPlayer: p.CheckDefinedPlayer }, { ctrl: c.ctrl }, {}, '')); break;
       case 'Discarded': case 'Sacrificed': case 'SacrificedOnce': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }); break;
@@ -1745,7 +1763,8 @@
           : !ctx.ability && (x === 'Spell' || (!!o && isType(s.db, o, x)))))); break;
       case 'Always': { const m = String(p.LifeAmount || '').match(/^(\w\w)(\d+)$/); // déclencheur d'état : pas de nouveau tant qu'il est sur la pile
         r = !s.stack.some((x) => x.srcId === c.id && x.text === t.eff) && (!m || fgCmp(s.players[c.ctrl].life, m[1], +m[2])); break; }
-      case 'LandPlayed': case 'Cycled': case 'Milled': case 'MilledAll': case 'MilledOnce': case 'DiscardedAll': r = vc('ValidCard', { card: o }) && vc('ValidCards', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }); break;
+      case 'LandPlayed': case 'Cycled': case 'Milled': case 'MilledAll': case 'MilledOnce': case 'DiscardedAll': r = vc('ValidCard', { card: o }) && vc('ValidCards', { card: o }) && vc('ValidPlayer', { pid: ctx.pid })
+        && (!/MayPlaySource/.test(String(p.ValidSA || '')) || !!(o && o.fgMaySrc && o.fgMaySrc === c.id)); break;
       case 'TapsForMana': r = vc('ValidCard', { card: o }) && vc('Activator', { pid: ctx.pid }) && (p.Produced == null || p.Produced === 'Any' || String(p.Produced).split(' ').some((x) => (ctx.produced || []).includes(x))); break;
       case 'ManaAdded': {
         // « Whenever a land's ability causes you to add … of the chosen color » (Caged Sun) : déclencheur statique
@@ -4562,16 +4581,19 @@
     }
     const ZN = { graveyard: 'Graveyard', exile: 'Exile', library: 'Library' };
     if (ZN[loc.zone] && !(loc.zone === 'library' && (loc.pid !== pid || loc.i !== 0))) for (const [o, fp, sc, j] of fgMays(s)) {
-      if (!fp.MayPlay || !String(fp.AffectedZone || '').split(',').includes(ZN[loc.zone]) || o.ctrl !== pid || (fp.Condition === 'PlayerTurn' && !my)) continue;
+      if (!fp.MayPlay || !String(fp.AffectedZone || '').split(',').includes(ZN[loc.zone]) || (fp.Condition === 'PlayerTurn' && !my)) continue;
+      // « During each player's turn, that player may play … » (Share the Spoils : MayPlayPlayer$ ActivePlayer)
+      if (o.ctrl !== pid && !(fp.MayPlayPlayer === 'ActivePlayer' && my)) continue;
       if (fp.MayPlayDontGrantZonePermissions === 'True') continue; // permission de zone déjà accordée ailleurs (le gratuit est traité par fgMayFree)
       if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
       if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
       if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
       const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
+      const anyMana = fp.MayPlayIgnoreColor === 'True' || fp.MayPlayIgnoreType === 'True';
       // Créatures face cachée que je peux retourner face visible (mue / méga mue / déguisement)
       out.push({ raiseCtr: (function () { const mm = /RemoveAnyCounter<(\d+)\/Any\/Creature>/i.exec(String(fp.RaiseCost || '')); return mm ? +mm[1] : 0; })(),
-        raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null });
+        raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyMana, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null, maySrc: o.id });
     }
     return out;
   }
@@ -5122,7 +5144,7 @@
     const fromEx = (St().locate(s, id) || {}).zone === 'exile';
     if (chk.back) c.mdfcB = true;
     if (chk.way && chk.way.mayKey) mayMark(s, pid, chk.way.mayKey);
-    if (chk.land) { playLand(s, pid, id, chk.via); if (fromEx) fire(s, 'playExile', { pid }); return null; }
+    if (chk.land) { if (chk.way && chk.way.maySrc) c.fgMaySrc = chk.way.maySrc; playLand(s, pid, id, chk.via); if (c) delete c.fgMaySrc; if (fromEx) fire(s, 'playExile', { pid }); return null; }
     // Escouade (squad) : coût additionnel facultatif payé autant de fois qu'on peut le payer.
     if (chk.ok && !opts.free && !opts.copy && opts.kick == null && c && c.key && /^Squad \{/m.test(info(s.db, c).text || '')) {
       const locSq = St().locate(s, id);
@@ -5302,6 +5324,7 @@
       for (const q of living(s)) if (q !== pid) { loseLife(s, q, 1); L(s, q, `${pn(s, q)} perd 1 point de vie (${St().cardName(s, t2)} équipée par ${St().cardName(s, o)}).`, [t2.key, o.key], 'life'); }
     }
     if (!/\bCreature\b/.test(i.type)) for (const o of bfCards(s)) if (o.ctrl === pid && kwOf(s, o).prowess) { o.mods = (o.mods || []).concat({ p: 1, t: 1 }); L(s, pid, `Prouesse : §0 gagne +1/+1.`, [o.key]); }
+    if (way && way.maySrc) c.fgMaySrc = way.maySrc; // « When they do » (Share the Spoils) : lu par le déclencheur SpellCast
     { const stkT = stkAddedTypes(s, c); const tyC = i.type + (stkT ? ' ' + stkT : '');
       fire(s, 'cast', { pid, item, type: tyC });
       fire(s, 'oppcast', { pid, item, type: tyC }); }
@@ -5312,6 +5335,7 @@
     if (/\b(Instant|Sorcery)\b/.test(String(i.type || ''))) PC.castIS.k++;
     if (!s.castsT || s.castsT.n !== s.turn.n) s.castsT = { n: s.turn.n, ids: [] }; s.castsT.ids.push(c.id); (s.castsT.by = s.castsT.by || []).push(pid);
     fire(s, 'F:SpellCast', { pid, item, card: c, nthCast: PC.castT.k });
+    if (c) delete c.fgMaySrc;
     // 702.56 : autant de déclencheurs que d'occurrences payées, pas un déclencheur par paiement.
     if (chk.replCosts) for (const n of opts.replicate || []) if (n > 0) {
       pushItem(s, { kind: 'ability', trig: true, op: 'replicate', ctrl: pid, key: item.key, srcId: id,
