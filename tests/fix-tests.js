@@ -22602,5 +22602,31 @@ t('Cleaver Skaab : sacrifie un autre zombie et crée deux jetons copies de la cr
   return true;
 });
 
+// Dawnglade Regent : « As long as you're the monarch, permanents you control have hexproof. »
+// (Forge S:Mode$ Continuous | Affected$ Permanent.YouCtrl | AddKeyword$ Hexproof | Condition$ Monarch).
+// « Monarch » manquait dans les conditions admises par forgeStatics et dans fgCond : la statique était ignorée.
+t("Dawnglade Regent : monarque → tous ses permanents ont hexproof, sinon aucun", () => {
+  const key = k('Dawnglade Regent');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', key, 'hand');
+  const land = H.add(s, 'A', k('Island'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.monarch = 'B';
+  if (MT.Rules.kwOf(s, s.cards[bears]).hexproof) return 'hexproof accordé sans être le monarque';
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Dawnglade Regent pas sur le champ de bataille : ' + H.zone(s, id);
+  if (s.monarch !== 'A') return 'A n’est pas devenu le monarque : ' + s.monarch;
+  for (const x of [id, land, bears]) if (!MT.Rules.kwOf(s, s.cards[x]).hexproof) return 'permanent sans hexproof : ' + s.db[s.cards[x].key].name;
+  if (MT.Rules.kwOf(s, s.cards[foe]).hexproof) return 'la créature adverse a aussi reçu hexproof';
+  s.monarch = 'B';
+  if (MT.Rules.kwOf(s, s.cards[bears]).hexproof) return 'hexproof conservé après avoir perdu la monarchie';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
