@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 140 cartes automatisées sur 34 482** (87,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 164 cartes automatisées sur 34 482** (87,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 603 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 758 cartes bloquées, 7 sans fiche.
+  **10 613 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 748 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 526 : **Wrenn and Realmbreaker** (5 decks) et **Nissa, Vital Force** (2 decks) — l'animation Forge `Animate` accepte `Duration$ UntilYourNextTurn` : le permanent reste animé au tour adverse (mots-clés gardés dans `c.anim.kws`, lus par `kwOf`) et l'animation retombe au début du tour suivant de son contrôleur (`newTurn`) ; la meule qui retient les cartes meulées accepte `ChangeZone Origin$ Graveyard,Exile` vers la main filtré sur `Card.Permanent+IsRemembered` ; l'emblème `MayPlay$ True` sur `Card.Permanent+YouOwn` en zone cimetière autorise à jouer les terrains et lancer les sorts de permanent depuis son cimetière (`P2.gyCastPerm`, lu par `altWays`, emblème affiché). 10 cartes de decks débloquées, 0 perte.
+  Mesure à bases identiques : decks **10 603 → 10 613 / 11 368** (93,3 → 93,4 %), corpus **30 140 → 30 164 / 34 482**, bloquées **758 → 748** (corpus 4026 → 4002), pondéré **98,7 %**, 0 régression, 1083 → 1086 tests.
 - Lot 525 : **Drana and Linvala** (8 decks) — la statique Forge `GainsAbilitiesOf$ Creature.OppCtrl` (capacités activées des créatures adverses recopiées, via `fgGainActs`) et `ManaConversion$ AnyType->AnyColor` (le mana de n'importe quelle couleur paie les coûts colorés des capacités recopiées) sont reconnues ; la statique `CantBeActivated` existante empêche bien les adversaires d'activer leurs propres capacités. Vérifié avec Forge : la capacité recopiée d'une créature adverse part sur la pile et se règle avec un mana bleu pour un coût `{R}`, et l'activation est refusée côté adversaire.
   Mesure à bases identiques : decks **10 602 → 10 603 / 11 368**, corpus **30 139 → 30 140 / 34 482**, bloquées **759 → 758** (corpus 4027 → 4026), pondéré **98,7 %**, 0 régression, 1082 → 1083 tests.
 - Lot 524 : **Varragoth, Bloodsky Sire** (9 decks) — la capacité Boast (Forge `Boast$ True`, accepté sur un nœud de capacité) fait chercher au joueur ciblé une carte dans sa bibliothèque, la mélange puis la met au-dessus (`ChangeZone | Origin$ Library | Destination$ Library | LibraryPosition$ 0`, `Chooser$ Targeted`) ; **Sigurd, Jarl of Ravensthorpe** (1 deck) se débloque au passage (`AddOrRemoveCounter` avec `Boast$ True`). Vérifié avec Forge : la carte choisie est bien au-dessus de la bibliothèque de la cible, les autres restent mélangées, et l'activation est refusée si la créature n'a pas attaqué.
