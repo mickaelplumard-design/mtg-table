@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 067 cartes automatisées sur 34 482** (87,2 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 134 cartes automatisées sur 34 482** (87,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 569 cartes automatisées sur 11 368** soit **93,0 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 792 cartes bloquées, 7 sans fiche.
+  **10 598 cartes automatisées sur 11 368** soit **93,3 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 763 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Intégration Friday du 16/12 (15 lots, 23 tests ajoutés) : **Hatchery Sliver**, **Aetherflux Conduit**, **Altar of the Wretched**, **Assaultron Dominator**, **Bane of Bala Ged**, **Bello, Bard of the Brambles**, **Boggart Mischief**, **Cayth, Famed Mechanist**, **Chandra, Acolyte of Flame**, **Cleaver Skaab**, **Dawnglade Regent**, **Dihada, Binder of Wills**, **Doors of Durin**, **Forgotten Creation**, **Gornog, the Red Reaper**.
+  Mesure à bases identiques : decks **10 569 → 10 598 / 11 368** (93,0 → 93,3 %), corpus **30 067 → 30 134 / 34 482** (87,2 → 87,4 %), bloquées **792 → 763** (corpus 4099 → 4032), pondéré **98,5 → 98,6 %**, 0 régression, 1055 → 1078 tests.
 - Lot 521 : **Chandra, Legacy of Fire** (3 decks) — le 0 retire un marqueur loyauté de chacun des permanents choisis, sans ciblage, puis exile autant de cartes jouables ce tour-ci. Le +1 produit son mana rouge à la résolution de la capacité, d’après les planeswalkers alors contrôlés. Vérifié avec Forge et avec le texte Oracle.
   Mesure à bases identiques : decks **10 568 → 10 569 / 11 368**, corpus **30 065 → 30 067 / 34 482**, aucune perte. L’actualisation des bases avait ramené les chiffres du lot précédent de 10 618 à 10 568 côté decks et de 30 133 à 30 065 côté corpus, avant tout effet de ce lot.
 - Lot 520 : **Cemetery Prowler** (3 decks) — à son arrivée ou à l’attaque, son contrôleur choisit une carte à exiler dans n’importe quel cimetière, sans la cibler. Ses sorts coûtent {1} de moins par type de carte distinct partagé avec les cartes encore exilées par ce permanent. Vérifié avec et sans Forge : paiement réel, aucun type compté deux fois et aucun lien conservé au relancement du Prowler.
