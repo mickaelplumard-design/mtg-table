@@ -6203,6 +6203,8 @@
     // « RememberObjects$ ValidExile Card.ExiledWithSource+nonLand » (Court of Locthwain) : les cartes d'une zone
     // correspondant au filtre Forge (même forme que Defined$ ValidExile …)
     if (/^Valid(Graveyard|Hand|Exile|Library) /.test(sx)) return fgKnown(sx.replace(/^\w+ /, ''));
+    // « RememberObjects$ Valid Creature.OppCtrl » (Taunt from the Rampart) : les permanents du champ correspondant au filtre
+    if (/^Valid /.test(sx)) return fgKnown(sx.replace(/^Valid /, ''));
     // « Defined$ AttachedBy TriggeredCardLKICopy » (Reality Acid, Parallax Dementia) : le permanent
     // auquel la carte déclencheuse était attachée
     if (/^AttachedBy /.test(sx)) return fgDefOk(sx.replace(/^AttachedBy /, ''));
@@ -6933,6 +6935,13 @@
         && only(st, ['Mode', 'ValidCard', 'Caster', 'Description'])) out.push({ k: 'noCastOpp', st });
       // « For each planeswalker you control, you may activate one of its loyalty abilities once this turn » (The Chain Veil)
       else if (st.Mode === 'NumLoyaltyAct' && /^(?:1|True)$/.test(st.Additional || '') && only(st, ['Mode', 'ValidCard', 'Additional', 'Description'])) out.push({ k: 'loyX', st });
+      // « Until your next turn, those creatures can't block. » (Taunt from the Rampart) : mot-clé caché Forge
+      // (AddHiddenKeyword$ CARDNAME can't block.) accordé aux cartes mémorisées par l'effet.
+      else if (st.Mode === 'Continuous' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '')
+        && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddHiddenKeyword', 'Description', 'Secondary'])
+        && /^cardname can['’]t block\.?$/i.test(String(st.AddHiddenKeyword || '').trim()))
+        out.push({ k: 'kwMem', st, kws: ['cantBlock'] });
       // « As long as CARDNAME remains on the battlefield, that creature is also goaded. » (Hot Pursuit) :
       // statique Continuous Goad$ True portée par l'effet sur la carte mémorisée, tant que l'hôte reste en jeu.
       else if (st.Mode === 'Continuous' && st.Goad === 'True' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '')
@@ -9450,7 +9459,7 @@
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean) : [];
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour" };
-          for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0 } of ef) { const st = st0 || { tp };
+          for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, kws: kws0 } of ef) { const st = st0 || { tp };
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const af = String(st.Affected || ''); const cr = /^Creature/.test(af); const perm = /Permanent/.test(af); // « Permanent » : terrains et sorts de permanent (Wrenn and Realmbreaker)
               if (du === null) { P2.gyCastPerm = { f: cr ? 'creature' : perm ? 'permanent' : '', land: perm || /Land/.test(af) }; // emblème permanent : survit au tour
                 const id = 'c' + s.nextId++; s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgCont: [st], counters: {}, mods: [], kwTemp: {} }; s.fgEmb = (s.fgEmb || []).concat(id); } // emblème affiché (pastille) et conservé
@@ -9531,6 +9540,11 @@
               L(s, ctrl, `${pn(s, ctrl)} peut activer une capacité de loyauté supplémentaire de chaque planeswalker qu'il contrôle ce tour-ci (§0).`, [me.key]);
             }
             if (k === 'unb') for (const c of rem.filter(onBf)) { c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; L(s, ctrl, `§1 ne peut pas être bloqué(e) ce tour-ci (§0).`, [me.key, c.key]); }
+            if (k === 'kwMem') for (const c of rem.filter(onBf)) { // « Until your next turn, those creatures can't block » (Taunt from the Rampart)
+              if (until === 'turn') { c.kwTemp = Object.assign({}, c.kwTemp, { cantBlock: true }); }
+              else { c.lmods = (c.lmods || []).concat({ kw: kws0 || st.kws || [], pid: ctrl, until, n: s.turn ? s.turn.n : 0 }); }
+              L(s, ctrl, `§1 ne peut pas bloquer ${until && until !== 'turn' ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key, c.key]);
+            }
             if (k === 'cbCol') { // « ne peut pas être bloquée par les créatures de la couleur choisie » (Skrelv)
               const chc = String((cardOf(me.id) || me).chosenColor || '');
               const col = FG_COLOR[chc] || FG_COLOR[chc.charAt(0).toUpperCase() + chc.slice(1).toLowerCase()] || (/^[WUBRG]$/i.test(chc) ? chc.toUpperCase() : null);

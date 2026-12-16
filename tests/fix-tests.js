@@ -23891,6 +23891,29 @@ t('Marqueurs conditionnels : esprit et créature-artefact', () => {
   return sc['+1/+1'] === 1 && !ac['+1/+1'] ? true : JSON.stringify({ sc, ac });
 });
 
+t('Taunt from the Rampart : provoque les créatures adverses et les empêche de bloquer jusqu’au prochain tour', () => {
+  const key = k('Taunt from the Rampart');
+  const s = H.game(db);
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const id = H.add(s, 'A', key, 'hand');
+  const before = s.log.length;
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  const logs = s.log.slice(before).map((l) => l.msg || '');
+  if (logs.some((m) => /À faire à la main/.test(m))) return 'ligne manuelle restante : ' + JSON.stringify(logs);
+  if (!(s.cards[theirs].goads || []).some((g) => g.by === 'A')) return 'créature adverse non provoquée : ' + JSON.stringify(s.cards[theirs].goads);
+  if ((s.cards[mine].goads || []).length) return 'créature alliée provoquée à tort';
+  if (MT.Rules.canBlockAny(s, s.cards[theirs], 'B')) return 'la créature provocée peut encore bloquer';
+  if (!MT.Rules.canBlockAny(s, s.cards[mine], 'A')) return 'la créature alliée ne peut plus bloquer (effet trop large)';
+  H.nextTurn(s); // tour de B : l'effet tient
+  if (!MT.Rules.kwOf(s, s.cards[theirs]).cantBlock) return 'l’interdiction de bloquer est tombée au tour de l’adversaire';
+  H.nextTurn(s); // retour au tour de A : l'effet expire
+  if ((s.cards[theirs].goads || []).some((g) => g.by === 'A')) return 'provocation encore active au tour suivant de A';
+  if (MT.Rules.kwOf(s, s.cards[theirs]).cantBlock) return 'interdiction de bloquer encore active au tour suivant de A';
+  return true;
+});
+
 t('Destiny Spinner : terrain animate 2/2 Elemental trample et haste, sans ✋', () => {
   const key = k('Destiny Spinner');
   const s = H.game(db);
