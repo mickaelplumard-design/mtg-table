@@ -25457,5 +25457,36 @@ t("Staff of Eden, Vault's Key : ramène un permanent légendaire d'un cimetière
   return true;
 });
 
+// Teysa, Opulent Oligarch : déclencheur de fin de tour — enquête pour chaque adversaire qui a perdu
+// des points de vie ce tour-ci (Forge `Num$ PlayerCountRegisteredOpponents$HasPropertyLostLifeThisTurn`).
+t("Teysa, Opulent Oligarch : enquête pour chaque adversaire ayant perdu des PV ce tour-ci", () => {
+  const forge = "Name:Teysa, Opulent Oligarch\nManaCost:1 W B\nTypes:Legendary Creature Human Advisor\nPT:2/3\nK:Deathtouch\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigInvestigate | TriggerDescription$ At the beginning of your end step, investigate for each opponent who lost life this turn.\nSVar:TrigInvestigate:DB$ Investigate | Num$ PlayerCountRegisteredOpponents$HasPropertyLostLifeThisTurn\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Clue.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigToken | ActivationLimit$ 1 | TriggerDescription$ Whenever a Clue you control is put into a graveyard from the battlefield, create a 1/1 white and black Spirit creature token with flying. This ability triggers only once each turn.\nSVar:TrigToken:DB$ Token | TokenScript$ wb_1_1_spirit_flying";
+  const db2 = Object.assign({}, db, {
+    teysaop: { key: 'teysaop', name: 'Teysa, Opulent Oligarch', type: 'Legendary Creature — Human Advisor', cost: '{1}{W}{B}', cmc: 3, power: '2', toughness: '3',
+      text: "Deathtouch\nAt the beginning of your end step, investigate for each opponent who lost life this turn.\nWhenever a Clue you control is put into a graveyard from the battlefield, create a 1/1 white and black Spirit creature token with flying. This ability triggers only once each turn.", forge },
+  });
+  const cov = MT.Rules.coverage(db2, 'teysaop');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db2);
+  const id = H.add(s, 'A', 'teysaop', 'battlefield');
+  const clues = () => s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c && c.token && /clue/i.test(c.key || '')).length;
+  // 1. personne n'a perdu de PV : le déclencheur se pose mais n'enquête pas (0 indice)
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (clues() !== 0) return 'aucun adversaire n’a perdu de PV mais un indice a été créé : ' + clues();
+  // 2. B seul perd 2 PV : un seul indice
+  MT.Rules.dealDamage(s, s.cards[id], 'A', { pid: 'B' }, 2, false);
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (clues() !== 1) return 'B a perdu des PV : 1 indice attendu, obtenu ' + clues();
+  // 3. C perd 1 PV aussi : deux indices de plus (un par adversaire)
+  MT.Rules.dealDamage(s, s.cards[id], 'A', { pid: 'C' }, 1, false);
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (clues() !== 3) return 'B et C ont perdu des PV : 2 indices attendus en plus (3 au total), obtenu ' + clues();
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

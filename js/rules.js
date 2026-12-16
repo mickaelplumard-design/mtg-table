@@ -6513,6 +6513,7 @@
     { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon ; Lost Monarch : un joueur blessé par un Zombie
     if (/^PlayerCountOpponents\$Condition(GE|LE|EQ|GT|LT)\d+ (CardsDrawn|ThisTurnEntered_Battlefield_Land(?:\.YouCtrl)?)$/.test(base)) return true; // Smuggler's Share : adversaires ayant pioché / fait arriver des terrains ce tour-ci
     if (/^PlayerCountDefinedTriggeredPlayer\$HasPropertyattackedYouTheirCurrentTurn$/.test(base)) return true; // Faramir : le joueur du déclencheur différé t'a-t-il attaqué ce tour ?
+    if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertyLostLifeThisTurn$/.test(base)) return true; // Teysa, Opulent Oligarch : « investigate for each opponent who lost life this turn »
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
     if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
@@ -6767,6 +6768,11 @@
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
     else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn') { const P = s.players[you]; n = P && s.turn && P.sacTn === s.turn.n ? P.sacN || 0 : 0; }
+    else if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertyLostLifeThisTurn$/.test(base)) {
+      // Teysa, Opulent Oligarch : nombre de joueurs (adversaires par défaut) qui ont perdu des PV ce tour-ci
+      const grp = base.slice('PlayerCount'.length, base.indexOf('$'));
+      n = living(s).filter((q) => (grp === 'Players' || grp === 'DefinedRegistered' || q !== you) && (pst(s, q).lost || 0) > 0).length;
+    }
     else if (base === 'PlayerCountOpponents$Amount') n = living(s).filter((q) => q !== you).length;
     else if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') { // Great Unclean One : « for each opponent who has less life than you »
       const myLife = (s.players[you] || {}).life || 0;
@@ -10535,7 +10541,8 @@
         case 'Poison': for (const q of players('You')) { const n = fgPcN(s, q, 'POISON', amt('Num')); s.players[q].poison = (s.players[q].poison || 0) + n; pctr(s, q, n); L(s, q, `${pn(s, q)} reçoit ${n} marqueur(s) poison (§0).`, [me.key], 'life'); } break;
         case 'Scry': case 'Surveil': case 'Investigate': {
           const n = api === 'Scry' ? amt('ScryNum') : amt(api === 'Surveil' ? 'Amount' : 'Num');
-          applyEffects(s, Object.assign({}, it, { targets: [] }), api === 'Investigate' ? Array(Math.max(1, n)).fill('Investigate.').join(' ') : `${api} ${n}.`, me);
+          if (api === 'Investigate' && n <= 0) break; // rien à enquêter
+          applyEffects(s, Object.assign({}, it, { targets: [] }), api === 'Investigate' ? Array(Math.max(0, n)).fill('Investigate.').join(' ') : `${api} ${n}.`, me);
           break;
         }
         case 'Mana': {
