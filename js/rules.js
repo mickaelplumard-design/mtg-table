@@ -4191,8 +4191,9 @@
     const ttP = ttype.split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean);
     // « TargetType$ Instant.singleTarget,Sorcery.singleTarget » (Hydroelectric Specimen) : un sort de ce TYPE sur la pile
     const stT = ttP.filter((x) => /^(Instant|Sorcery)$/.test(x));
-    const stackOnly = ttP.length > 0 && ttP.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x));
-    const singleT = /\.singleTarget\b|\bsingleTarget\b/.test(ttype);
+    const changeTargetTxt = /\bchange (?:a |an |the )?target of target\b|\bchoose new targets for target (?:instant or sorcery )?(?:spell|ability)/i.test(String(txt));
+    const stackOnly = (ttP.length > 0 && ttP.every((x) => /^(Spell|SpellAbility|SpellOrAbility|Activated|Triggered|Instant|Sorcery)$/.test(x))) || changeTargetTxt;
+    const singleT = /\.singleTarget\b|\bsingleTarget\b/.test(ttype) || /\bwith a single target\b/i.test(String(txt));
     const moveFromFirst = /^(?:move a counter from target permanent you control|d[ée]place (?:un|une) marqueur (?:d'un|du) permanent cibl[ée] que tu contr[oô]les)/i.test(String(txt));
     // « cible un artefact qu'un joueur contrôle ET une carte d'artefact dans le cimetière de ce joueur »
     // (Goblin Welder) : deux passes ordonnées — le permanent d'abord, la carte du cimetière ensuite.
@@ -4254,7 +4255,7 @@
     // « except it has this ability » (Thespian's Stage) parle de la CAPACITÉ de la copie, pas d'une cible : on la retire du test
     // (« the target of … » n'est pas non plus un contresort, cf. Untimely Malfunction).
     const tgtTxt = String(txt).replace(/\bexcept (?:it|they) has? this ability\b/gi, ' ').replace(/\b(?:a |an |the )?target of\b[^.]*/gi, ' ');
-    const wantsSpell = stackOnly || /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(tgtTxt);
+    const wantsSpell = stackOnly || changeTargetTxt || /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(tgtTxt);
     const vtgAlt = vtg ? String(vtg).split(',').map((x) => x.trim()).filter(Boolean) : [];
     const isStkAlt = (a) => /inZoneStack\b|^Spell\b/i.test(a);
     const alsoPerm = !stackOnly && (vtg ? (!wantsSpell || vtgAlt.some((a) => !isStkAlt(a))) : (!wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt)));
@@ -4286,10 +4287,10 @@
       if (tvt && !fgTgtOk(s, o, tvt, it.ctrl || pid)) continue;
       const isSpell = o.kind === 'spell' && !o.copy;
       if (stackOnly) { // cible sur la pile : seuls les types autorisés par TargetType$ (un sort / une capacité activée / déclenchée)
-        if (isSpell ? !(ttP.includes('Spell') || stT.length) : !(o.trig ? ttP.includes('Triggered') : ttP.includes('Activated'))) continue;
+        if (ttP.length && (isSpell ? !(ttP.includes('Spell') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility') || stT.length) : !(o.trig ? (ttP.includes('Triggered') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility')) : (ttP.includes('Activated') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility'))))) continue;
         // « Instant.singleTarget » : un sort de ce type, avec UNE seule cible (Hydroelectric Specimen)
         if (isSpell && stT.length) { const oc0 = o.cardId && s.cards[o.cardId]; const ty0 = oc0 ? info(s.db, oc0).type : ''; if (!stT.some((z) => new RegExp('\\b' + z + '\\b').test(ty0))) continue; }
-        if (isSpell && singleT && (o.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length !== 1) continue;
+        if (singleT && (o.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length !== 1) continue;
         // « Copy target … ability you control from an enchantment source » (Weaver of Harmony) : le
         // ValidTgts du script porte sur la CARTE SOURCE de la capacité, et « .YouCtrl » sur son contrôleur.
         if (!isSpell && api0 === 'CopySpellAbility') {
@@ -13057,6 +13058,13 @@
       }],
       // « Target instant or sorcery card in your graveyard gains flashback until end of turn » (Mage de Snapcaster)
       [/^target ([a-z ]+?) card in your graveyard gains flashback until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'fb' }, it); }],
+      [/^return target spell to its owner's hand$/i, () => {
+        const t = nextT(); if (!t || !t.sid) return false;
+        const idx = (s.stack || []).findIndex((x) => x.sid === t.sid); const o = idx >= 0 ? s.stack[idx] : null;
+        if (!o || o.kind !== 'spell' || !o.cardId || !s.cards[o.cardId]) return false;
+        const c = s.cards[o.cardId]; s.stack.splice(idx, 1); St().placeCard(s, c.id, c.owner, 'hand');
+        L(s, ctrl, `§0 est renvoyé dans la main de son propriétaire.`, [c.key]);
+      }],
       [/^return target .+? to (?:its|their) owner's hand$/, () => { const c = tCard(); if (!c) return false; St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       [/^return (?:CARDNAME|this permanent|this creature) to (?:its owner's|your) hand$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       // Deflecting Swat, Bolt Bend… : le contrôleur de ce sort choisit les nouvelles cibles (bouton 🎯 sur la pile)

@@ -4292,6 +4292,51 @@ for (const mode of ['jeu', 'cimetière', 'nouvel objet']) t('Bloodghast : touche
   return H.zone(s, id) === (mode === 'nouvel objet' ? 'graveyard' : 'battlefield') && !s.log.some(l => l.kind === 'manual') || H.log(s, 4).join(' / ');
 });
 
+t('Bolt Bend : ne propose que des sorts/abilités sur la pile et changement de cible effectif', () => {
+  const s = H.game(db);
+  const aBear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bBear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.turn.pid = 'B'; s.turn.step = 'main1'; s.prio = { pid: 'B', passed: [] };
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  const bi = s.stack.find(x => x.cardId === bolt);
+  if (!bi) return 'Foudre non lancée';
+  H.act(s, 'B', { type: 'setTargets', sid: bi.sid, targets: [{ id: aBear }] });
+  for (let i = 0; i < 4 && s.prio.pid !== 'A'; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  const bb = H.add(s, 'A', k('Bolt Bend'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bb, free: true });
+  const bdi = s.stack.find(x => x.cardId === bb);
+  if (!bdi) return 'Bolt Bend non lancé';
+  const cands = MT.Rules.tgtCands(s, 'A', bdi.sid, []) || [];
+  if (cands.length !== 1 || cands[0].sid !== bi.sid) return 'candidats = ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: bdi.sid, targets: [{ sid: bi.sid }] });
+  for (let i = 0; i < 8 && s.stack.includes(bi) && !bi.retarget; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  if (!bi.retarget) return 'retarget non armé';
+  H.act(s, 'A', { type: 'setTargets', sid: bi.sid, targets: [{ id: bBear }] });
+  H.resolve(s);
+  return !s.stack.length && (s.players.B.life === 17 || H.zone(s, bBear) === 'graveyard') && s.players.A.life === 20 && H.zone(s, aBear) === 'battlefield' || 'résultat : ' + JSON.stringify({ lifeB: s.players.B.life, lifeA: s.players.A.life, log: H.log(s, 6) });
+});
+t('Reprieve : renvoie le sort ciblé dans la main de son propriétaire et pioche', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Island'), 'library');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const aBear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.turn.pid = 'B'; s.turn.step = 'main1'; s.prio = { pid: 'B', passed: [] };
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  const bi = s.stack.find(x => x.cardId === bolt);
+  if (!bi) return 'Foudre non lancée';
+  H.act(s, 'B', { type: 'setTargets', sid: bi.sid, targets: [{ id: aBear }] });
+  for (let i = 0; i < 4 && s.prio.pid !== 'A'; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  const rep = H.add(s, 'A', k('Reprieve'), 'hand'), hand0 = s.players.A.zones.hand.length;
+  H.act(s, 'A', { type: 'cast', id: rep, free: true });
+  const ri = s.stack.find(x => x.cardId === rep);
+  if (!ri) return 'Reprieve non lancé';
+  H.act(s, 'A', { type: 'setTargets', sid: ri.sid, targets: [{ sid: bi.sid }] });
+  H.resolve(s);
+  return H.zone(s, bolt) === 'hand' && s.players.B.zones.hand.includes(bolt) && !s.stack.length && s.players.A.zones.hand.length === hand0 && H.zone(s, aBear) === 'battlefield' || 'résultat : ' + JSON.stringify({ zone: H.zone(s, bolt), handA: s.players.A.zones.hand.length, log: H.log(s, 7) });
+});
+
 // 296. Clash (Paperfin Rascal) : chacun révèle le dessus, le coût converti le plus élevé gagne
 t('Clash : gagne avec la carte la plus chère, perd sinon', () => {
   const essai = (topA) => {
