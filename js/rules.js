@@ -3957,7 +3957,20 @@
   function fgPlay(s, pid, ids, o) {
     for (const id of ids) {
       const c = s.cards[id]; if (!c || !St().locate(s, id)) continue;
-      const n0 = s.stack.length; cast(s, pid, id, { free: o.free, force: true, byEffect: true, copy: !!o.copy });
+      // PlayCost$ PayEnergy<X> : coût alternatif en énergie (Amped Raptor) — lance la carte sans mana,
+      // en payant X énergie (X = valeur de mana de la carte jouée pour « ConvertedManaCost »).
+      let free = o.free;
+      if (o.energy != null || o.payExpr) {
+        let nE = o.energy;
+        if (nE == null) { const pm = /^PayEnergy<([^>]+)>$/.exec(String(o.payExpr).trim()); const arg = pm && String(pm[1]).trim();
+          nE = !arg ? -1 : /^ConvertedManaCost$/i.test(arg) ? ((s.db[c.key] || {}).cmc || 0) : (/^\d+$/.test(arg) ? +arg : -1); }
+        if (nE < 0) continue;
+        const P = s.players[pid];
+        if ((((P && P.pc) || {}).energy || 0) < nE) { L(s, pid, `${pn(s, pid)} n'a pas assez d'énergie pour jouer §0 (${nE} {E} requis).`, [c.key], 'sys'); continue; }
+        if (nE > 0) { P.pc = P.pc || {}; P.pc.energy -= nE; energySpent(s, pid, nE); L(s, pid, `${pn(s, pid)} paie ${nE} énergie pour jouer §0.`, [c.key], 'sys'); }
+        free = true;
+      }
+      const n0 = s.stack.length; cast(s, pid, id, { free, force: true, byEffect: true, copy: !!o.copy });
       const it2 = s.stack.length > n0 ? s.stack[s.stack.length - 1] : null;
       if (it2 && it2.cardId === id && o.exile) it2.flashback = true;
       if (it2 && o.copy) it2.fgCopy = true; // c'est une COPIE lancée, pas un sort lancé (707.10)
@@ -6405,7 +6418,7 @@
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
-    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC'],
+    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
@@ -6650,6 +6663,7 @@
     if (m[2] === 'VoteNum') return true; // nombre de voix (Vote StoreVoteNum)
     if (m[2] === 'Wins') return true; // gains d'une série « flip a coin until you lose » (FlipCoin), lu par NumCopies$ Wins
     if (m[2] === 'OddResults' || m[2] === 'EvenResults') return true; // dés impairs / pairs du dernier RollDice (Clown Car)
+    if (m[2] === 'ConvertedManaCost') return true; // valeur de mana de la carte concernée (PlayCost$ PayEnergy<ConvertedManaCost>)
     if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) return true; // X payé (Memory Deluge) — sauf si un SVar X décrit la valeur
     const e = sc.svar[m[2]]; if (e == null) return false;
     const [base, ...ops] = String(e).split('/');
@@ -6695,6 +6709,11 @@
     if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) { const xx = it ? (it.x != null ? it.x : it.xPaid) : 0; return sign * (xx || 0); }
     if (m[2] === 'OddResults') return sign * (it.lastOdd || 0);
     if (m[2] === 'EvenResults') return sign * (it.lastEven || 0);
+    if (m[2] === 'ConvertedManaCost') { // valeur de mana de la carte concernée (ctx.payCard : carte en cours de jeu)
+      const cc = (ctx && ctx.payCard) || (it && it.cardId && s.cards[it.cardId]) || (ctx && (ctx.me || ctx.src)) || null;
+      const c0 = cc && (s.cards[cc.id] || cc);
+      return sign * (c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0);
+    }
     if (m[2] === 'CastTotalManaSpent') { const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); return sign * ((cc && cc.castSpent) || 0); }
     { const me0 = ctx && (ctx.me || ctx.src); const c0 = me0 && (s.cards[me0.id] || me0); if (c0 && c0.fgSv && c0.fgSv[m[2]] != null) return sign * c0.fgSv[m[2]]; } // StoreSVar
     const [base, ...ops] = String(sc.svar[m[2]]).split('/'); let n = 0;
@@ -7449,6 +7468,8 @@
       if (api === 'Play' && p.WithTotalCMC != null && (!/^\d+$/.test(p.WithTotalCMC) || p.ValidZone !== 'Exile' || p.ValidSA !== 'Spell'
         || p.Optional !== 'True' || p.WithoutManaCost !== 'True' || p.Amount !== 'All' || p.SubAbility
         || !prev || fgApi(prev) !== 'Dig' || prev.Defined !== 'You' || prev.ChangeNum !== 'All' || prev.DestinationZone !== 'Exile' || prev.RememberChanged !== 'True')) return 'param Play.WithTotalCMC';
+      // Coût alternatif de jeu : seule la forme PayEnergy<X> est appliquée (Amped Raptor : énergie = valeur de mana)
+      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); if (!pc || !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
       if (api === 'AddPhase' && !((p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
@@ -10210,19 +10231,30 @@
           if (p.ValidSA) { const rest = String(p.ValidSA).replace(/^Spell\.?/, ''); for (let j = cands.length - 1; j >= 0; j--) if (isType(s.db, cands[j], 'Land') || (rest && !fgValid(s, me, 'Card.' + rest, { card: cands[j], x: pX }))) cands.splice(j, 1); }
           if (!cands.length) break;
           const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
+          // PlayCost$ PayEnergy<X> : coût alternatif payé en énergie au lieu du coût de mana (Amped Raptor).
+          const pce = p.PlayCost ? /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()) : null;
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True', exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
               Object.assign(o, { budget, zone: zn }), me.key);
             return;
           }
+          if (pce) { o.payExpr = 'PayEnergy<' + pce[1] + '>'; if (cands.length === 1) o.energy = fgAmount(s, it, sc, pce[1], Object.assign({}, ctx, { payCard: cands[0] })); }
           if (cands.length === 1 && n >= 1) {
             // Optional$ True : « you may cast … without paying its mana cost » (Sunbird's Invocation). La question est
             // posée ici et la suite de la chaîne repart à la réponse (acceptée ou refusée) : le reste des cartes révélées
             // doit partir au fond dans les deux cas.
-            if (p.Optional === 'True') { addAsk(s, whoP, `${St().cardName(s, me)} : lancer §0 ${p.WithoutManaCost === 'True' ? 'sans payer son coût' : 'depuis la bibliothèque'} ?`, { op: 'fgPlayAsk', id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key); return; }
+            if (p.Optional === 'True') {
+              let payTxt = p.WithoutManaCost === 'True' ? 'sans payer son coût' : 'depuis la bibliothèque';
+              if (pce) {
+                const nE0 = o.energy != null ? o.energy : fgAmount(s, it, sc, pce[1], Object.assign({}, ctx, { payCard: cands[0] }));
+                if ((((s.players[whoP] || {}).pc || {}).energy || 0) < nE0) { L(s, whoP, `${pn(s, whoP)} n'a pas assez d'énergie pour lancer §0 (${nE0} {E} requis).`, [cands[0].key], 'sys'); break; }
+                payTxt = `en payant ${nE0} énergie`;
+              }
+              addAsk(s, whoP, `${St().cardName(s, me)} : lancer §0 ${payTxt} ?`, { op: 'fgPlayAsk', id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key); return;
+            }
             fgPlay(s, whoP, [cands[0].id], o); break;
           }
           addMulti(s, whoP, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${o.free ? 'lancer sans payer son coût' : 'jouer'}.`,

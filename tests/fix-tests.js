@@ -26044,5 +26044,52 @@ t('Achilles Davenport : freerunning {U}{B} après blessure d’un Assassin, autr
   return true;
 });
 
+// 515. Amped Raptor : à l'arrivée 2 énergies ; si lancé depuis la main, exil jusqu'à une carte non-terrain,
+// puis « you may cast that card by paying an amount of {E} equal to its mana value » (PlayCost$ PayEnergy<ConvertedManaCost>).
+t('Amped Raptor : 2 énergies, exil jusqu’à non-terrain, lancement payé en énergie (sans mana)', () => {
+  const key = k('Amped Raptor');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const essai = (yes, nonlandKey) => {
+    const s = H.game(db);
+    const libLand = H.add(s, 'A', k('Forest'), 'library'); // terrain révélé puis exilé
+    const libCard = H.add(s, 'A', k(nonlandKey), 'library'); // non-terrain trouvé (valeur de mana = coût en énergie)
+    const libBelow = H.add(s, 'A', k('Island'), 'library'); // reste en bibliothèque
+    const raptor = H.add(s, 'A', key, 'hand');
+    const y0 = H.yes; H.yes = yes;
+    H.act(s, 'A', { type: 'cast', id: raptor, free: true });
+    H.resolve(s);
+    H.yes = y0;
+    return { s, libLand, libCard, libBelow, raptor };
+  };
+  // accepté : 2 énergies gagnées, 2 payées pour Grizzly Bears (valeur de mana 2) → 0 ; la créature arrive en jeu
+  const a = essai(true, 'Grizzly Bears');
+  const en = () => (a.s.players.A.pc || {}).energy || 0;
+  if (H.zone(a.s, a.raptor) !== 'battlefield') return 'Amped Raptor n’est pas arrivé en jeu';
+  if (H.zone(a.s, a.libLand) !== 'exile') return 'le terrain révélé n’est pas exilé : ' + H.zone(a.s, a.libLand);
+  if (H.zone(a.s, a.libCard) !== 'battlefield') return 'la carte jouée en payant l’énergie n’est pas arrivée en jeu : ' + H.zone(a.s, a.libCard);
+  if (en() !== 0) return 'énergie après paiement = ' + en() + ' (0 attendu : 2 gagnées, 2 payées)';
+  if (!a.s.players.A.zones.library.includes(a.libBelow)) return 'la carte sous la trouvée a quitté la bibliothèque';
+  // refus : aucune énergie payée, la carte reste en exil, 2 énergies conservées
+  const b = essai(false, 'Grizzly Bears');
+  const enB = () => (b.s.players.A.pc || {}).energy || 0;
+  if (H.zone(b.s, b.libCard) !== 'exile') return 'refus : la carte a quitté l’exil (' + H.zone(b.s, b.libCard) + ')';
+  if (enB() !== 2) return 'refus : énergie = ' + enB() + ' (2 attendues)';
+  // énergie insuffisante (Acidic Slime, valeur de mana 5 > 2 disponibles) : pas de question, carte laissée en exil
+  const c = essai(true, 'Acidic Slime');
+  if (H.zone(c.s, c.libCard) !== 'exile') return 'énergie insuffisante : la carte a été lancée (' + H.zone(c.s, c.libCard) + ')';
+  if (((c.s.players.A.pc || {}).energy || 0) !== 2) return 'énergie insuffisante : énergie = ' + ((c.s.players.A.pc || {}).energy || 0) + ' (2 attendues)';
+  // arrivée sans lancement depuis la main : 2 énergies mais aucune carte exilée
+  const d = H.game(db);
+  const dLand = H.add(d, 'A', k('Forest'), 'library');
+  const dRaptor = H.add(d, 'A', key, 'hand');
+  MT.State._.moveCard(d, 'A', dRaptor, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(d);
+  if (H.zone(d, dLand) !== 'library') return 'arrivée hors lancement : la bibliothèque a été exilée (' + H.zone(d, dLand) + ')';
+  if (((d.players.A.pc || {}).energy || 0) !== 2) return 'arrivée hors lancement : énergie = ' + ((d.players.A.pc || {}).energy || 0) + ' (2 attendues)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
