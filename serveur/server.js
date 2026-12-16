@@ -352,11 +352,15 @@ function nomPublic(n) {
   const s = String(n || '').trim();
   return (s.replace(/\s*\(admin\)\s*$/i, '').trim() || s).toLowerCase();
 }
+function estAdminNom(n) {
+  const s = String(n || '').trim();
+  return /\(admin\)/i.test(s) || nomPublic(s) === 'micka';
+}
 // L'hote d'une sauvegarde : celui qui l'a poussee (uid du cookie), le pseudo hote (même sans
-// cookie, autre appareil), ou un admin « (admin) ». Sert a autoriser la suppression.
+// cookie, autre appareil), ou un admin (« (admin) » ou Micka). Sert a autoriser la suppression.
 function estHoteSave(r, qui) {
   if (!r || !qui) return false;
-  if (/\(admin\)/i.test(String(qui.nom || ''))) return true;
+  if (estAdminNom(qui.nom)) return true;
   if (r.uid && qui.uid && r.uid === qui.uid) return true;
   return !!nomPublic(qui.nom) && nomPublic(qui.nom) === nomPublic(r.host);
 }

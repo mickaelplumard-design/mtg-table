@@ -455,10 +455,12 @@
 
   // ---------- Accueil ----------
   const nameInput = $('#nameInput');
-  nameInput.value = majPseudo(LS.get('mt.name', ''));
+  // Le champ de connexion reste vide : le dernier pseudo n'est pas réécrit automatiquement
+  // (retour depuis la salle d'attente ou après une mise à jour).
   // Pseudo déjà connu ici : on rafraîchit la fiche serveur (et le cookie) sans rien demander.
   // Le cas « aucun pseudo en local » est traité plus bas, avec la fiche du cookie.
-  if (MT.Srv && nameInput.value) MT.Srv.garderProfil(nameInput.value, LS.get('mt.accent', '') || '');
+  { const connu = majPseudo(LS.get('mt.name', ''));
+    if (MT.Srv && connu) MT.Srv.garderProfil(connu, LS.get('mt.accent', '') || ''); }
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
   function homeTab(t) {
@@ -477,6 +479,8 @@
   // Couleur retenue pour un pseudo (comparaison insensible à la casse et aux espaces)
   // Forme « publique » d'un pseudo : la mention (admin) ne compte pas pour la couleur
   const pubKey = (n) => norm(pubN(String(n || '')));
+  // « Micka » est toujours administrateur, avec ou sans la mention « (admin) »
+  const estAdminNom = (n) => /\s*\(admin\)\s*$/i.test(String(n || '')) || pubKey(n) === 'micka';
   function colorMemo(name) {
     if (!name) return '';
     const m = LS.get('mt.colors', {}) || {};
@@ -625,6 +629,7 @@
     const lien = String(qs.get('join') || '').toUpperCase().trim();
     const accueilVoulu = !!(qs.get('r') || qs.get('accueil')); // « Quitter » mène ici : on respecte
     const entrer = () => {
+      if (!nameInput.value.trim() && pseudo()) nameInput.value = majPseudo(pseudo());
       const lr0 = LS.get('mt.lastroom', null);
       const lr = (memoire && memoire.code) ? { code: memoire.code, role: (lr0 && lr0.code === memoire.code ? lr0.role : 'host') } : lr0;
       if ((lien || (lr && lr.code)) && $('#codeInput')) $('#codeInput').value = lien || lr.code;
@@ -656,9 +661,8 @@
     // Aucun pseudo local : le cookie du serveur peut nous reconnaître (autre PC, navigateur nettoyé)
     if (!MT.Srv || !MT.Srv.profil) return;
     MT.Srv.profil().then((p) => {
-      if (!p || !p.name) return; // jamais vu : l'écran de connexion reste la bonne porte d'entrée
+      if (!p || !p.name || accueilVoulu) return; // jamais vu, ou retour volontaire à la connexion : on ne réécrit pas le pseudo
       LS.set('mt.name', p.name);
-      nameInput.value = p.name;
       if (p.color) { try { LS.set('mt.accent', p.color); rememberColor(p.name, p.color); } catch (e) { /* ignore */ } }
       try { refreshHomeColors(); } catch (e) { /* ignore */ }
       if (marque() || lien || !accueilVoulu) lancer();
@@ -991,7 +995,7 @@
       const where = paused ? `Tour ${st && st.turn ? st.turn.n : (g.turn || 1)}` : 'Salon';
       // Suis-je joueur de cette partie ? (l'hôte qui reprend sa partie joue, il n'est pas spectateur)
       const meKey = pubKey(LS.get('mt.name', ''));
-      const estAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
+      const estAdmin = estAdminNom(LS.get('mt.name', ''));
       const estHote = g.hote === true || (!!host && !!meKey && pubKey(host) === meKey);
       const cannotPlay = paused && !!meKey && !names.some((n) => {
         const t = String(n); return pubKey(t) === meKey || pubKey(t.replace(/\s*\([^)]*\)\s*$/, '')) === meKey;
@@ -1033,7 +1037,7 @@
       const hostedByMe = !!meKey && !!r.host && pubKey(String(r.host)) === meKey;
       // Suis-je déjà joueur de cette partie ? (« Reprendre » plutôt que « Rejoindre »)
       const inPlayers = (r.players || []).some((n) => meKey && pubKey(String(n)) === meKey);
-      const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
+      const isAdmin = estAdminNom(LS.get('mt.name', ''));
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> ${DOT} ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">${DOT} ${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], colsOf(r))}</span></span>
@@ -2551,8 +2555,11 @@
       leaveArmed = 0; b.textContent = 'Quitter';
       // Seul CE bouton déconnecte (cookie effacé, pseudo oublié) : les autres « Quitter » de
       // l'interface ramènent simplement à l'accueil en gardant l'identité.
-      try { if (MT.Srv && MT.Srv.deconnecter) MT.Srv.deconnecter(); } catch (e) { /* ignore */ }
-      leave(true); return;
+      let fin = null;
+      try { if (MT.Srv && MT.Srv.deconnecter) fin = MT.Srv.deconnecter(); } catch (e) { /* ignore */ }
+      // Laisse le temps d'effacer le cookie serveur avant de recharger l'écran de connexion
+      Promise.race([Promise.resolve(fin).catch(() => {}), new Promise((r) => setTimeout(r, 700))]).then(() => leave(true));
+      return;
     }
     // Libellé de confirmation, toujours court et identique depuis la salle d'attente : « Confirmer ? »
     leaveArmed = Date.now(); b.textContent = 'Confirmer ?';
@@ -6828,7 +6835,9 @@
     ];
   }
   document.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    const h = document.getElementById('home');
+    const surConnexion = !!(h && !h.hidden);
+    if (!surConnexion && e.target.closest('input, textarea, [contenteditable="true"]')) return;
     e.preventDefault();
     if (!V || V.phase !== 'game') return;
     // « Annuler » : le menu de l'annulation (dernière action / tout le tour)
