@@ -6241,7 +6241,7 @@
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -6925,7 +6925,7 @@
       // corpus l'utilisent) : « tu peux jouer les cartes mémorisées (ce tour-ci) ». Sans cette reconnaissance,
       // fgWhy refusait « effet statique Play » et la carte retombait sur la lecture du texte, clauses
       // conditionnelles comprises (Bonehoard Dracosaur : les deux jetons restaient « à faire à la main »).
-      if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null }); continue; }
+      if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null, impHost: p.ImprintOnHost === 'True' }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
       // « Creatures your opponents control block this turn if able » (Brutal Hordechief) : statique MustBlock portée
       // par l'effet sur un filtre de créatures (aucune carte mémorisée), lue par confirmBlock.
@@ -8359,7 +8359,7 @@
         } break;
         case 'Cleanup':
           if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; }
-          if (p.ClearImprinted) (cardOf(me.id) || me).fgImp = []; // Mimic Vat : les anciennes empreintes retournent au cimetière
+          if (p.ClearImprinted) { const hsC = cardOf(me.id) || me; for (const oid of (hsC.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id) oc.mayPlay = null; } hsC.fgImp = []; } // Mimic Vat : les anciennes empreintes retournent au cimetière
           if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
           if (p.ClearChosenColor === 'True') { (cardOf(me.id) || me).chosenColor = null; } // Skrelv : la couleur choisie ne sert plus
           break;
@@ -9571,7 +9571,7 @@
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean) : [];
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour" };
-          for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, kws: kws0 } of ef) { const st = st0 || { tp };
+          for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, impHost: impHost0, kws: kws0 } of ef) { const st = st0 || { tp };
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const af = String(st.Affected || ''); const cr = /^Creature/.test(af); const perm = /Permanent/.test(af); // « Permanent » : terrains et sorts de permanent (Wrenn and Realmbreaker)
               if (du === null) { P2.gyCastPerm = { f: cr ? 'creature' : perm ? 'permanent' : '', land: perm || /Land/.test(af) }; // emblème permanent : survit au tour
                 const id = 'c' + s.nextId++; s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgCont: [st], fgTrig: [], counters: {}, mods: [], kwTemp: {} }; s.fgEmb = (s.fgEmb || []).concat(id); } // emblème affiché (pastille) et conservé
@@ -9586,6 +9586,10 @@
               for (const q of ps0) s.players[q].noGainT = nn;
               L(s, ctrl, `Les adversaires de ${pn(s, ctrl)} ne peuvent pas gagner de points de vie ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys'); continue; }
             if (k === 'may') for (const c of rem) {
+              // « ImprintOnHost$ True » (Unstable Amulet) : l'effet empreint les cartes mémorisées sur l'hôte ; une
+              // nouvelle empreinte (ou le départ de l'hôte, qui vide fgImp) annule la permission de jouer les précédentes.
+              const hImp = impHost0 ? (cardOf(me.id) || me) : null;
+              if (hImp) { for (const oid of (hImp.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id && oid !== c.id) oc.mayPlay = null; } }
               const zMay = String(st.AffectedZone || 'Exile').split(',').map((x) => x.trim().toLowerCase());
               if (!zMay.includes(zoneOf(s, c.id)) || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
               // « its owner may cast it » (EffectOwner$ TargetedOwner) : la permission appartient au
@@ -9601,10 +9605,11 @@
                 // la couche temporaire s'ajoute sans écraser la permission permanente.
                 prev.freeT = { n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim, limKey };
               } else {
-                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, zones: zMay, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
+                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, zones: zMay, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null, impHost: impHost0 ? me.id : undefined };
               }
               L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
             }
+            if (impHost0) (cardOf(me.id) || me).fgImp = rem.map((c) => c.id);
             // « Chaque adversaire qui pioche ne peut pas t'attaquer lors de SON prochain tour » (The Second Doctor) :
             // les cartes piochées sont retenues (RememberDrawn$ True) → leur propriétaire est l'adversaire concerné.
             if (k === 'noAtkDr') {
@@ -18706,6 +18711,8 @@
       // The Ozolith : on garde une trace des marqueurs de la carte qui quitte le champ de bataille
       if (from === 'battlefield' && c && c.counters && Object.keys(c.counters).length) { c.lkiCounters = Object.assign({}, c.counters); fire(s, 'leavesBf', { card: c }); }
       if (from === 'battlefield' && c) fire(s, 'selfLeaves', { card: c, to: to.zone }); // « quand il quitte le champ de bataille »
+      // Unstable Amulet (ImprintOnHost) : la permission de jouer accordée par l'empreinte de l'hôte tombe avec lui.
+      if (from === 'battlefield' && c && c.fgImp && c.fgImp.length) { for (const iid of c.fgImp) { const oc = s.cards[iid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === c.id) oc.mayPlay = null; } c.fgImp = []; }
       // Ugin, the Ineffable : le jeton Esprit rend la carte exilée à son contrôleur quand il quitte le champ de bataille
       if (from === 'battlefield' && c && c.uLink && c.uLink.length) {
         const back = c.uLink.filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');

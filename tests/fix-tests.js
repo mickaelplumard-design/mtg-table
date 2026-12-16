@@ -24428,5 +24428,48 @@ t('Colossal Rattlewurm : flash tant qu’on contrôle un Desert (refusé sinon)'
   return true;
 });
 
+// Unstable Amulet : carte exilée jouable jusqu'au prochain exil (ImprintOnHost), puis permission retirée ; départ de l'hôte.
+t('Unstable Amulet : carte exilée jouable jusqu’au prochain exil, puis permission retirée (et départ de l’hôte)', () => {
+  const cov = MT.Rules.coverage(db, k('Unstable Amulet'));
+  if ((cov.other || []).length || (cov.manual || []).length || (cov.trigUnknown || []).length) return 'ligne non couverte : ' + JSON.stringify(cov);
+  const mk = (lib) => {
+    const s = H.game(db); H.yes = true;
+    for (let i = 0; i < 4; i++) H.add(s, 'B', k('Island'), 'library');
+    s.turn = { pid: 'A', n: 7, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const m1 = H.add(s, 'A', k('Mountain'), 'battlefield');
+    const m2 = H.add(s, 'A', k('Mountain'), 'battlefield');
+    const am = H.add(s, 'A', k('Unstable Amulet'), 'hand');
+    for (const n of lib) H.add(s, 'A', k(n), 'library');
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Mountain'), 'library');
+    H.act(s, 'A', { type: 'tapMana', id: m1 }); H.act(s, 'A', { type: 'tapMana', id: m2 });
+    H.act(s, 'A', { type: 'cast', id: am }); H.resolve(s);
+    return { s, am, m1 };
+  };
+  // A) arrivée → 2 énergies ; la carte exilée se joue depuis l'exil (déclencheur « hors de la main » : 1 blessure)
+  { const { s, am, m1 } = mk(['Lightning Bolt']);
+    if (H.zone(s, am) !== 'battlefield') return 'Unstable Amulet n’est pas arrivé sur le champ';
+    if (!s.players.A.pc || s.players.A.pc.energy !== 2) return 'énergie à l’arrivée = ' + JSON.stringify(s.players.A.pc) + ' (2 attendu)';
+    const bolt = s.players.A.zones.library[0];
+    H.act(s, 'A', { type: 'activate', id: am, idx: 0 }); H.resolve(s);
+    if (H.zone(s, bolt) !== 'exile' || !s.cards[bolt].mayPlay) return 'la carte du dessus n’est pas exilée jouable : ' + H.zone(s, bolt);
+    s.cards[m1].tapped = false; H.act(s, 'A', { type: 'tapMana', id: m1 });
+    H.act(s, 'A', { type: 'cast', id: bolt });
+    for (const it of s.stack) if (it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    H.resolve(s);
+    if (s.players.B.life !== 16) return 'PV de B après éclair + déclencheur = ' + s.players.B.life + ' (16 attendu)'; }
+  // B) deuxième exil : la nouvelle carte est jouable, la première reste exilée sans permission ; l'hôte parti, plus rien
+  { const { s, am } = mk(['Lightning Bolt', 'Grizzly Bears']);
+    const [c1, c2] = s.players.A.zones.library.slice(0, 2);
+    H.act(s, 'A', { type: 'activate', id: am, idx: 0 }); H.resolve(s);
+    if (H.zone(s, c1) !== 'exile' || !s.cards[c1].mayPlay) return 'premier exil sans permission';
+    s.cards[am].tapped = false; s.players.A.pc.energy = 2;
+    H.act(s, 'A', { type: 'activate', id: am, idx: 0 }); H.resolve(s);
+    if (H.zone(s, c2) !== 'exile' || !s.cards[c2].mayPlay) return 'second exil sans permission';
+    if (s.cards[c1].mayPlay) return 'la première carte reste jouable après un autre exil';
+    MT.State._.moveCard(s, 'A', am, { zone: 'graveyard' });
+    if (s.cards[c2].mayPlay) return 'la permission de jouer survit au départ de l’hôte'; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
