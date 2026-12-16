@@ -1197,6 +1197,15 @@
       const selfX = (p) => p.Mode === 'ReduceCost' && p.ValidCard === 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(All|Hand|Stack)?$/.test(p.EffectZone || '')
         && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Amount', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k)) && costC(p) && fgAmountOk(sc, p.Amount || '1');
       if (mine.length && mine.every(selfX)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgSelfReduce', amt: p.Amount || '1', sc, fp: p }); continue; }
+      // « This spell costs {W}{U} more to cast for each target beyond the first » (Officious Interrogation, Fireball) :
+      // S:Mode$ RaiseCost | ValidCard$ Card.Self | Amount$ IncreaseCost | Relative$ True [| Cost$ W U]
+      // Le supplément est payé à la sélection des cibles (setTargets), comme l'effort.
+      const forgeCostStr = (v) => { const t = String(v == null ? '1' : v).trim().split(/\s+/).filter(Boolean); const out = t.map((w) => /^\d+$/.test(w) ? '{' + w + '}' : /^[WUBRGC]+$/.test(w) ? w.split('').map((x) => '{' + x + '}').join('') : null);
+        return out.length && out.every((x) => x) ? out.join('') : null; };
+      const selfTax = (p) => p.Mode === 'RaiseCost' && p.ValidCard === 'Card.Self' && (p.Type == null || p.Type === 'Spell') && p.Relative === 'True' && p.Amount === 'IncreaseCost'
+        && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Amount', 'Relative', 'Cost', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'].includes(k))
+        && costC(p) && /^(All)?$/.test(p.EffectZone || '') && sc.svar.IncreaseCost === 'TargetedObjects$Amount/Minus.1' && forgeCostStr(p.Cost);
+      if (mine.length && mine.every(selfTax)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'tgtTax', cost: forgeCostStr(p.Cost), sc, fp: p }); continue; }
       // « The first creature spell you cast each turn costs {2} less to cast and can be cast as though it had flash »
       // (Radagast) : l'Oracle réunit une ReduceCost et une CastWithFlash Forge sur la même ligne — les deux sont traitées.
       const flashS = (p) => p.Mode === 'CastWithFlash' && (p.Caster || 'You') === 'You' && (!p.ValidSA || p.ValidSA === 'Spell')
@@ -15657,6 +15666,7 @@
       // ===== Campagne 631 : lot 8 =====
       [/^"$/i, () => {}],
       [/^strive — CARDNAME costs .* more to cast for each target beyond the first$/i, () => {}],
+      [/^CARDNAME costs (?:\{[^}]+\})+ more to cast for each target beyond the first$/i, () => {}], // Forge RaiseCost Relative (Officious Interrogation, Fireball) : payé à la sélection des cibles
       [/^choose any number of target opponents$/i, () => {}],
       [/^choose any number of target creatures you control$/i, () => {}],
       [/^choose any number of target creatures, planeswalkers, and\/or players$/i, () => {}],
@@ -20968,7 +20978,11 @@
           } }
         it.targets = list; it.needT = false;
         if (it.optionalTargets || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(list.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
-        { const sc0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] && info(s.db, s.cards[it.cardId]).text.match(/^Strive — (?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im); if (sc0 && list.length > 1) { const cost = sc0[1].repeat(list.length - 1); const plan = planPay(s, pid, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
+        { const card0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] ? s.cards[it.cardId] : null;
+          const tt0 = card0 && info(s.db, card0).rmods.find((m) => m.k === 'tgtTax'); // « coûte {W}{U} de plus par cible au-delà de la première » (Forge RaiseCost Relative)
+          const sc0 = !tt0 && card0 && info(s.db, card0).text.match(/^(?:Strive — )?(?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im);
+          const perT = tt0 ? tt0.cost : sc0 && sc0[1];
+          if (perT && list.length > 1) { const cost = perT.repeat(list.length - 1); const plan = planPay(s, pid, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
           if (plan.ok) { const paid = execPay(s, pid, plan); L(s, pid, `${pn(s, pid)} paie ${cost} (effort, ${list.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${list.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
         for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = list;
         const refs = []; const names = it.targets.map((x) => { if (x.pid) return pn(s, x.pid); if (x.id && s.cards[x.id]) { refs.push(s.cards[x.id].key); return '§' + (refs.length - 1); } if (x.sid) { const o = s.stack.find((y) => y.sid === x.sid); if (o) { refs.push(o.key); return '§' + (refs.length - 1) + ' (pile)'; } } return '?'; });

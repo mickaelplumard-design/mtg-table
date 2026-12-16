@@ -26582,5 +26582,60 @@ t('Kopala, Warden of Waves : sorts et capacités adverses ciblant un Merfolk co�
   return true;
 });
 
+t('Officious Interrogation : {W}{U} de plus par cible au-delà de la première, payé à la sélection des cibles', () => {
+  const s = H.game3(db);
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { W: 2, U: 2 };
+  const id = H.add(s, 'A', k('Officious Interrogation'), 'hand');
+  H.act(s, 'A', { type: 'cast', id });
+  const st = s.stack.find((x) => x.kind === 'spell');
+  if (!st) return 'le sort n’est pas sur la pile : ' + H.log(s, 4).join(' / ');
+  if (s.players.A.pool.W !== 1 || s.players.A.pool.U !== 1) return 'coût de base faux : ' + JSON.stringify(s.players.A.pool);
+  H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ pid: 'B' }, { pid: 'C' }] });
+  if (s.players.A.pool.W !== 0 || s.players.A.pool.U !== 0) return 'supplément par cible non payé : ' + JSON.stringify(s.players.A.pool);
+  H.resolve(s);
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token && /clue/i.test(String((s.db[c.key] || {}).type || '')));
+  if (toks.length !== 3) return 'jetons Indice = ' + toks.length + ' (3 attendus : créatures de B et C) | log=' + H.log(s, 5).join(' / ');
+  // une seule cible : aucun supplément
+  const s1 = H.game(db);
+  H.add(s1, 'B', k('Grizzly Bears'), 'battlefield');
+  s1.players.A.pool = { W: 1, U: 1 };
+  const id1 = H.add(s1, 'A', k('Officious Interrogation'), 'hand');
+  H.act(s1, 'A', { type: 'cast', id: id1 });
+  const st1 = s1.stack.find((x) => x.kind === 'spell');
+  if (!st1) return 'sort non lancé (1 cible)';
+  H.act(s1, 'A', { type: 'setTargets', sid: st1.sid, targets: [{ pid: 'B' }] });
+  if (s1.players.A.pool.W !== 0 || s1.players.A.pool.U !== 0) return 'supplément payé sans cible au-delà de la première : ' + JSON.stringify(s1.players.A.pool);
+  H.resolve(s1);
+  if (bfCardsOf(s1, 'A').filter((c) => c.token).length !== 1) return 'jetons (1 cible) = ' + bfCardsOf(s1, 'A').filter((c) => c.token).length;
+  // pas de mana pour le supplément : cibles refusées, pas de résolution
+  const s2 = H.game3(db);
+  s2.players.A.pool = { W: 1, U: 1 };
+  const id2 = H.add(s2, 'A', k('Officious Interrogation'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: id2 });
+  const st2 = s2.stack.find((x) => x.kind === 'spell');
+  if (!st2) return 'sort non lancé (refus)';
+  H.act(s2, 'A', { type: 'setTargets', sid: st2.sid, targets: [{ pid: 'B' }, { pid: 'C' }] });
+  if ((st2.targets || []).length) return 'cibles conservées sans payer le supplément';
+  if (!/Effort : il faut/.test(H.log(s2, 6).join(' / '))) return 'refus non journalisé : ' + H.log(s2, 6).join(' / ');
+  return true;
+});
+
+t('Fireball : {1} de plus par cible au-delà de la première (Forge RaiseCost Relative)', () => {
+  const s = H.game3(db);
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { R: 4 };
+  const id = H.add(s, 'A', k('Fireball'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, x: 2 });
+  const st = s.stack.find((x) => x.kind === 'spell');
+  if (!st) return 'le sort n’est pas sur la pile : ' + H.log(s, 4).join(' / ');
+  const before = s.players.A.pool.R;
+  H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ id: H.add(s, 'B', k('Hill Giant'), 'battlefield') }, { id: H.add(s, 'C', k('Hill Giant'), 'battlefield') }] });
+  const spent = before - s.players.A.pool.R;
+  if (spent !== 1) return 'supplément Fireball = ' + spent + ' (1 attendu) | pool=' + JSON.stringify(s.players.A.pool);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

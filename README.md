@@ -18,14 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 466 cartes automatisées sur 34 482** (88,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 467 cartes automatisées sur 34 482** (88,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 786 cartes automatisées sur 11 361** soit **94,9 %**, et **99,1 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 575 cartes bloquées, 0 sans fiche.
+  **10 787 cartes automatisées sur 11 361** soit **94,9 %**, et **99,1 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 574 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
 - Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
+- Lot 559 : **Officious Interrogation** (3 decks) — « This spell costs {W}{U} more to cast for each target beyond the first. » : la statique Forge `RaiseCost` sur la carte elle-même (`ValidCard$ Card.Self | Amount$ IncreaseCost | Relative$ True`, `Cost$ W U`) est reconnue ; le supplément ({W}{U} par cible au-delà de la première, ou {1} pour Fireball) est payé à la sélection des cibles, comme l'effort : deux cibles coûtent {W}{U} de plus, une seule rien, et sans mana le sort ne garde pas ses cibles.
+  Campagne 631 : **0 anomalie** avant/après, **1254 tests OK**. Mesure à bases identiques (HEAD 78a88c1) : decks **10 786 → 10 787 / 11 361**, corpus **30 466 → 30 467 / 34 482**, 0 régression.
 - Lot 558 : **Kopala, Warden of Waves** (3 decks) — « Spells your opponents cast that target a Merfolk you control cost {2} more to cast. Abilities your opponents activate that target a Merfolk you control cost {2} more to activate. » : les statiques Forge `RaiseCost` sont reconnues avec `ValidTarget` (filtre de type de créature contrôlée, `Activator$ Player.Opponent`) pour les sorts **et** les capacités ; la cible n'étant connue qu'à la sélection des cibles, le supplément y est réellement payé (comme l'effort), la capacité étant annulée avec remboursement du mana et des permanents s'il ne peut pas l'être. Un sort ou une capacité qui cible une autre créature (ou un Merfolk adverse) ne paie rien.
   Campagne 631 : **0 anomalie** avant/après, **1252 tests OK**. Mesure à bases identiques (HEAD 31bf89b) : decks **10 785 → 10 786 / 11 361**, corpus **30 463 → 30 466 / 34 482**, 0 régression.
 - Lot 557 : **Joraga Treespeaker** (3 decks) — aucun mana au niveau 0 ; du niveau 1 à 4, la carte devient 1/2 et produit {G}{G} ; à partir du niveau 5, elle devient 1/4 et accorde cette capacité aux elfes de son contrôleur, elle-même comprise. La capacité disparaît des autres elfes si le niveau redescend.
