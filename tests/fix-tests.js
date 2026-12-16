@@ -25646,5 +25646,56 @@ t("Urabrask, Heretic Praetor : la 1re pioche de l'adversaire est remplacée par 
   return true;
 });
 
+t('Vizier of the Menagerie : dépense n’importe quel type de mana uniquement pour ses sorts de créature', () => {
+  const viz = 'vizier:mana', drone = 'vizier:colorless', noncreature = 'vizier:noncreature';
+  const db2 = Object.assign({}, db, {
+    [viz]: { key: viz, name: 'Vizier of the Menagerie', type: 'Creature — Snake Cleric', cost: '{3}{G}', power: '3', toughness: '4',
+      text: 'You may look at the top card of your library any time.\nYou may cast creature spells from the top of your library.\nYou can spend mana of any type to cast creature spells.',
+      forge: [
+        'Name:Vizier of the Menagerie',
+        'S:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | MayLookAt$ You | Description$ You may look at the top card of your library any time.',
+        'S:Mode$ Continuous | Affected$ Creature.TopLibrary+YouCtrl+nonLand | AffectedZone$ Library | MayPlay$ True | Description$ You may cast creature spells from the top of your library.',
+        'S:Mode$ ManaConvert | ValidPlayer$ You | ValidCard$ Creature.YouCtrl | ValidSA$ Spell | ManaConversion$ AnyType->AnyType | Description$ You may spend mana as though it were mana of any type to cast creature spells.',
+      ].join('\n') },
+    [drone]: { key: drone, name: 'Test Drone', type: 'Creature — Eldrazi', cost: '{C}', power: '2', toughness: '2', text: '{G}: You gain 1 life.' },
+    [noncreature]: { key: noncreature, name: 'Test Artifact', type: 'Artifact', cost: '{C}', text: '' },
+  });
+  const s = H.game(db2);
+  const source = H.add(s, 'A', viz, 'battlefield');
+  const artifact = H.add(s, 'A', noncreature, 'hand');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const id = H.add(s, 'A', drone, 'hand');
+  const opponent = H.add(s, 'B', drone, 'hand');
+  const noMana = (r) => !r.ok && /Pas assez de mana/.test(r.why || '');
+  s.players.A.pool = { C: 1 };
+  if (!noMana(MT.Rules.castCheck(s, 'A', bear))) return 'un mana ne doit pas payer les deux symboles du sort';
+  s.players.A.pool.C = 2;
+  H.act(s, 'A', { type: 'cast', id: bear });
+  if (!s.stack.some((it) => it.cardId === bear) || s.players.A.pool.C !== 0) return 'la créature du dessus doit être lancée et payée avec deux manas incolores';
+  H.resolve(s);
+  s.turn.pid = 'B'; s.prio = { pid: 'B', passed: [] }; s.players.B.pool = { R: 1 };
+  if (!noMana(MT.Rules.castCheck(s, 'B', opponent))) return 'l’adversaire ne doit pas bénéficier de la permission';
+  s.turn.pid = 'A'; s.prio = { pid: 'A', passed: [] }; s.players.A.pool = { R: 1 };
+  if (!noMana(MT.Rules.castCheck(s, 'A', artifact))) return 'le sort non-créature doit encore exiger un mana incolore';
+  const chk = MT.Rules.castCheck(s, 'A', id);
+  if (!chk.ok || chk.plan.cols.join() !== 'R') return 'le symbole {C} doit accepter du rouge, qui doit rester du rouge dépensé';
+  H.act(s, 'A', { type: 'cast', id }); H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield' || s.players.A.pool.R !== 0) return 'le paiement rouge doit être débité et la créature résolue';
+  s.players.A.pool = { R: 1 };
+  if (MT.Rules.activateCheck(s, 'A', id, 0).ok) return 'la capacité activée doit encore exiger du vert';
+  MT.State._.moveCard(s, 'B', opponent, { zone: 'exile' }, true);
+  s.cards[opponent].mayPlay = { pid: 'A', until: 'turn', n: s.turn.n };
+  s.players.A.pool.R = 0;
+  H.lands(s, 'A', k('Mountain'), 1);
+  const land = s.players.A.zones.battlefield.find((cid) => s.cards[cid].key === k('Mountain'));
+  H.act(s, 'A', { type: 'cast', id: opponent }); H.resolve(s);
+  if (H.zone(s, opponent) !== 'battlefield' || s.cards[opponent].ctrl !== 'A' || !s.cards[land].tapped)
+    return 'une montagne doit payer le {C} d’une créature adverse lancée sous notre contrôle';
+  s.players.A.pool.R = 1;
+  MT.State._.moveCard(s, 'A', source, { zone: 'graveyard' }, true);
+  const next = H.add(s, 'A', drone, 'hand');
+  return noMana(MT.Rules.castCheck(s, 'A', next)) || 'la permission doit disparaître lorsque sa source quitte le champ';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

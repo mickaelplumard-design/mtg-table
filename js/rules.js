@@ -497,7 +497,7 @@
           const op = m[1].toUpperCase();
           return op === 'LE' ? v <= num : op === 'LT' ? v < num : op === 'GE' ? v >= num : op === 'GT' ? v > num : v === num;
         }
-        if (x === 'YouCtrl') return c.ctrl === src.ctrl || (zoneOf(s, c.id) !== 'battlefield' && c.owner === src.ctrl); // hors du champ, « tu contrôles » = tu possèdes
+        if (x === 'YouCtrl') return o.spellCtrl != null ? o.spellCtrl === src.ctrl : c.ctrl === src.ctrl || (zoneOf(s, c.id) !== 'battlefield' && c.owner === src.ctrl); // hors du champ, « tu contrôles » = tu possèdes, sauf pour un sort
         // 700.4 : un permanent est MODIFIÉ s'il a au moins un marqueur, s'il est équipé, ou s'il est enchanté
         // par une aura que son contrôleur contrôle (Akki Battle Squad, Sephiroth, « for each modified creature »).
         if (x === 'modified') {
@@ -517,7 +517,7 @@
         if (x === 'wasCastFromYourGraveyard') return c.castFrom === 'graveyard' || (c.owner === src.ctrl && zoneOf(s, c.id) === 'graveyard') || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'graveyard');
         if (x === 'wasCastFromTheirHand') return !!c.castHand || zoneOf(s, c.id) === 'hand' || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand'); // Drannith Magistrate : « can't cast from anywhere other than their hands » (négation lue par fgNoCast)
         if (x === 'CastSa Spell.ManaFromTreasure') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.treSpent); // mana de Trésor dépensé pour lancer ce sort (Rain of Riches)
-        if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
+        if (x === 'OppCtrl') return (o.spellCtrl ?? c.ctrl) !== src.ctrl;
         if (x === 'YouOwn') return c.owner === src.ctrl;
         if (x === 'nonLand') return !isType(s.db, c, 'Land');                                  // « Card.nonLand+Permanent »
         if (x === 'nonCreature') return !hasTy('Creature');                                  // « Card.nonCreature » (Ranger-Captain of Eos)
@@ -581,7 +581,7 @@
         // hors de FG_PROP : la reconnaître basculerait des dizaines de cartes sur leur déclencheur Forge.
         if ((m = x.match(/^inRealZone\s+(Battlefield|Graveyard|Exile|Hand|Library)$/i))) return zoneOf(s, c.id) === m[1].toLowerCase();
         if (x === 'IsCommander') return !!c.isCmd;
-        if (x === 'YouDontCtrl') return c.ctrl !== src.ctrl;
+        if (x === 'YouDontCtrl') return (o.spellCtrl ?? c.ctrl) !== src.ctrl;
         if (x === 'attackedThisTurn') return !!s.turn && c.atkTurn === s.turn.n;
         if (x === 'ActivePlayerCtrl') return !!s.turn && (c.ctrl === s.turn.pid || (zoneOf(s, c.id) !== 'battlefield' && c.owner === s.turn.pid)); // Fevered Visions : « the player's hand » = joueur actif
         if (x === 'ControlledBy Remembered') return !!(o.remP != null ? c.ctrl === o.remP : (src && (src.fgMemP || []).includes(c.ctrl))); // Chaos Defiler : permanent de l'adversaire retenu par RepeatEach
@@ -1097,7 +1097,8 @@
     // et une Description Forge peut réunir plusieurs capacités séparées par « ,,, » (paliers Station).
     const TYW = new Set(String((d && d.type) || '').split(/[^A-Za-z]+/).filter((w) => w.length > 2).map((w) => w.toLowerCase()));
     const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, ' ').replace(/\bthat opponent\b/gi, 'that player'))
-      .replace(/\bthis ([a-z]+)\b/g, (m0, w0) => (TYW.has(w0) ? 'cardname' : m0)); // War's Toll : Description « that player », Oracle « that opponent »
+      .replace(/\bthis ([a-z]+)\b/g, (m0, w0) => (TYW.has(w0) ? 'cardname' : m0)) // War's Toll : Description « that player », Oracle « that opponent »
+      .replace(/^you may spend mana as though it were mana of any type to cast /, 'you can spend mana of any type to cast ');
     // Description « STATION 1+ … » : le préfixe de palier n'est pas dans la ligne Oracle (déjà découpée « N+ | … »)
     const dSegs = (p) => String((p && (p.Description || p.__desc)) || '').split(/\s*,,,\s*/).map((x) => x.replace(/^\s*STATION\s+\d+\+\s*/i, ''));
     for (const p of sc.stat) if (p.AffectedDefined === 'Self' && !p.Affected) { p.Affected = 'Card.Self'; delete p.AffectedDefined; }
@@ -1340,7 +1341,7 @@
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^(\d+|All)$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
-        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
+        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->Any(?:Color|Type)$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
         CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
         CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner))*$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
@@ -1349,6 +1350,7 @@
       const simple = (p) => {
         const modes = fgModes(p);
         if (!modes.every((m) => SIMPLE[m])) return false;
+        if (modes.includes('ManaConvert') && p.ManaConversion === 'AnyType->AnyType' && p.ValidSA !== 'Spell') return false;
         const cles = [...new Set([].concat(...modes.map((m) => SIMPLE[m].split('|'))))];
         const xs = Object.assign({}, ...modes.map((m) => SIMPLE_X[m] || {}));
         return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare'])
@@ -2969,8 +2971,12 @@
     return out;
   }
   const fgForPid = (s, mode, pid) => fgStatsAll(s, mode).filter(([o, p]) => fgValid(s, o, p.ValidPlayer || 'You', { pid }));
-  const fgConv = (s, pid, c, sa) => fgStatsAll(s, 'ManaConvert').some(([o, p]) => fgValid(s, o, p.ValidPlayer || 'Player', { pid }) && (!p.ValidCard || fgValid(s, o, p.ValidCard, { card: c })) && (!p.ValidSA || p.ValidSA === sa))
+  const fgConv = (s, pid, c, sa, conversion = 'AnyType->AnyColor') => fgStatsAll(s, 'ManaConvert').some(([o, p]) =>
+    (p.ManaConversion || 'AnyType->AnyColor') === conversion && fgValid(s, o, p.ValidPlayer || 'Player', { pid })
+    && (!p.ValidCard || fgValid(s, o, p.ValidCard, { card: c, spellCtrl: sa === 'Spell' && conversion === 'AnyType->AnyType' ? pid : null }))
+    && (!p.ValidSA || p.ValidSA === sa))
     || (!!c && c.ctrl === pid && sa === 'Activated' && (info(s.db, c).statics || []).some((st) => st.gainConv)); // « …ses capacités : tu peux payer le mana comme si c'était du mana de n'importe quelle couleur » (Drana and Linvala)
+  const spellManaAnyType = (s, pid, c) => fgConv(s, pid, c, 'Spell', 'AnyType->AnyType');
   function fgNoCast(s, pid, c) {
     // La source de l'interdiction est un permanent du champ de bataille… ou la carte elle-même :
     // « You can't cast CARDNAME unless … » (Rakdos, Lord of Riots) s'applique depuis la main.
@@ -3612,10 +3618,13 @@
       // retient qu'il faut la sacrifier (plan.sacs) — sinon elle ne servait qu'à l'activation manuelle.
       const su = sacManaUnits(s, c); if (su) su.forEach((o) => units.push({ src: id, o, sac: 1 }));
     }
+    // Permission de paiement : le type réellement produit/dépensé ne change pas (Convergence, Solarisation).
+    const anyType = !!(opt && opt.spendAnyType);
+    const matches = (sym, u) => anyType || u.o.some((col) => sym.o.includes(col));
     const used = units.map(() => false);
     const assign = [];
     let life = 0, steps = 0;
-    const syms = req.sym.slice().sort((a, b) => units.filter((u) => u.o.some((c) => a.o.includes(c))).length - units.filter((u) => u.o.some((c) => b.o.includes(c))).length);
+    const syms = anyType ? req.sym : req.sym.slice().sort((a, b) => units.filter((u) => matches(a, u)).length - units.filter((u) => matches(b, u)).length);
     // Ordre d'utilisation : réserve, puis artefacts, puis terrains d'une seule couleur, de 2, de 3…, puis créatures.
     const srcRank = {};
     const rankOf = (id) => {
@@ -3661,7 +3670,7 @@
         return true;
       }
       const sym = syms[k];
-      const cands = units.map((u, i) => i).filter((i) => !used[i] && units[i].o.some((c) => sym.o.includes(c))).sort((a, b) => score(units[a]) - score(units[b]));
+      const cands = units.map((u, i) => i).filter((i) => !used[i] && matches(sym, units[i])).sort((a, b) => score(units[a]) - score(units[b]));
       for (const i of cands) {
         used[i] = true; assign[k] = i;
         const g2 = units[i].src && !srcUse[units[i].src] ? actG(units[i].src) : 0;
@@ -3705,7 +3714,9 @@
     // need[src] : couleurs exigées de chaque source (symbole coloré ou mana laissé en réserve) → choix de la capacité de mana (manaRider)
     const need = {};
     const nd = (src, o) => (need[src] = need[src] || []).push(o);
-    syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.src) nd(u.src, sym.o.filter((c) => u.o.includes(c))); });
+    syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.src) {
+      const cols = sym.o.filter((c) => u.o.includes(c)); nd(u.src, cols.length ? cols : [u.o[0]]);
+    } });
     units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { leftover.push(u.o[0]); nd(u.src, [u.o[0]]); } });
     const cols = new Set(); syms.forEach((sym, k) => { const u = units[assign[k]]; if (u) cols.add(sym.o.find((x) => u.o.includes(x)) || u.o[0]); }); units.forEach((u, i) => { if (used[i] && !assign.includes(i)) cols.add(u.o[0]); });
     // Sources à sacrifier (capacité de mana auto-sacrificielle) effectivement employées par ce plan
@@ -5038,8 +5049,8 @@
     if (oc && oc.k === 'defiler') cost = String(cost).replace('{G}', '');
     if (replExtra) cost = String(cost || '') + replExtra;
     // « mana of any type can be spent » : les symboles de couleur se paient avec n'importe quel mana.
-    if (way && way.anyMana) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
-    if (fgConv(s, pid, c, 'Spell')) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
+    const spendAnyType = !land && spellManaAnyType(s, pid, c);
+    if (!spendAnyType && ((way && way.anyMana) || fgConv(s, pid, c, 'Spell'))) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
     const mRes = (/\bManaRestriction\$\s*(\w+)/.exec(((s.db[c.key] || {}).forge) || '') || [])[1];
     // Réduction « Spells you cast that target a creature cost {N} less » (Killian, Ink Duelist)
     let red = 0;
@@ -5067,7 +5078,7 @@
       for (const col of 'WUBRG') { const n0 = String(cost); const nx = n0.replace('{' + col + '}', ''); if (nx !== n0) cost = nx; }
     }
     // Mana « restreint » (Vermine voleuse) : autorisé seulement si le sort n'appartient pas au lanceur
-    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid), spellCard: c };
+    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid), spellCard: c, spendAnyType };
     // Paiement manuel : le joueur a choisi les sources à engager (les autres ne servent pas à ce sort)
     const payOnly = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
     const payEx = payOnly ? ((id) => payOnly.has(id) && (!mRes || isType(s.db, s.cards[id], mRes))) : (mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
@@ -5094,7 +5105,7 @@
       const max = Math.min(gy.length, Math.max(0, pc.generic + (opts.x || 0) * pc.x + tax + adj));
       let min = plan.ok ? 0 : -1;
       for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, payEx, castOpt); if (p2.ok) { plan = p2; min = j; } }
-      if (max > 0 && min >= 0) delve = { ids: gy, min, max, cost, x: opts.x || 0, extra: tax + adj };
+      if (max > 0 && min >= 0) delve = { ids: gy, min, max, cost, x: opts.x || 0, extra: tax + adj, spendAnyType };
     }
     const cvk = i.rmods.some((m) => m.k === 'convoke'), imp = i.rmods.some((m) => m.k === 'improvise')
       || !!(s.players[pid] && s.turn && s.players[pid].improviseT === s.turn.n); // « the next spell you cast this turn has improvise » (Archway of Innovation)
@@ -5106,7 +5117,7 @@
       const U = mine.filter(free).sort(byMana), W = wbd ? mine.filter((o) => !free(o) && (isCreature(s.db, o) || isType(s.db, o, 'Artifact'))).sort(byMana) : [];
       const cre = U.concat(W.slice(0, wbd ? oc.n : 0)).map((o) => o.id); // waterbend {N} : au plus N permanents de plus
       const gen = parseCost(cost).generic + (opts.x || 0) * parseCost(cost).x + tax + adj;
-      for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j)); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
+      for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j), { spendAnyType }); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
     }
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.`, cost, adj, tax };
     return { ok: true, plan, tax, via, flashback, adj, way, convoke, delve, replCosts };
@@ -17287,7 +17298,7 @@
       for (const y of ch.items) if (pick.length < o.min && !pick.includes(y.v) && gy.includes(y.v)) pick.push(y.v);
       for (const x of pick) St().moveCard(s, ch.pid, x, { zone: 'exile' }, true);
       if (pick.length) L(s, ch.pid, `${pn(s, ch.pid)} exile ${pick.length} carte(s) de son cimetière (fouille) : ${pick.map((_, k) => '§' + k).join(', ')}.`, pick.map((x) => s.cards[x].key));
-      const plan = planPay(s, ch.pid, o.cost, o.x, o.extra - pick.length);
+      const plan = planPay(s, ch.pid, o.cost, o.x, o.extra - pick.length, undefined, { spendAnyType: o.spendAnyType });
       if (plan.ok) {
         const paid = execPay(s, ch.pid, plan); expend(s, ch.pid, plan.spent);
         const spell = s.stack.find((x) => x.cardId === o.cardId && x.kind === 'spell');
