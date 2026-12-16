@@ -7489,7 +7489,7 @@
       // Le badge « Combo » classe la stratégie ; les boucles sont visibles indépendamment du classement.
       const loops = an && !edit ? MT.Deck.infiniteCombos(dk.cards, db) : [];
       const loopHtml = loops.length ? `<details class="dv-infinite">
-        <summary>♾️ Combos infinis (${loops.length})</summary>
+        <summary>♾️ Combos (${loops.length})</summary>
         <div class="muted">Cartes présentes dans le deck. Vérifie les conditions avant de lancer une boucle. Le Bracket reste inchangé.</div>
         ${loops.map(r => {
           const pieces = r.keys.map((key, i) => ({ key, name: db[key].nameFr || db[key].name || r.cards[i] }));
@@ -7497,11 +7497,11 @@
             <div class="dv-steps">
               <div class="dv-brd-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</div>
               <p><b>Conditions :</b> ${esc(r.setup)}</p>
-              <p><b>Boucle :</b> ${esc(r.loop)}</p>
+              <p><b>${r.once ? 'Déroulé' : 'Boucle'} :</b> ${esc(r.loop)}</p>
               ${r.id ? `<a href="https://commanderspellbook.com/combo/${encodeURIComponent(r.id)}/" target="_blank" rel="noopener noreferrer">Fiche Commander Spellbook (anglais) ↗</a>` : ''}
             </div></details>`;
         }).join('')}
-      </details>` : '<div class="dv-infinite muted">♾️ Aucune boucle infinie reconnue dans le catalogue.</div>';
+      </details>` : '<div class="dv-infinite muted">♾️ Aucun combo reconnu dans le catalogue.</div>';
       const anaHtml = an && !edit ? `<div class="dv-ana">
         <div class="dv-ana-h"><span class="blk-title">📊 Analyse</span>${br ? `<span class="blk-title dv-brkt" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</div>
         <div class="dv-ana-c">

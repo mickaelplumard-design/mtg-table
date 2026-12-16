@@ -2,8 +2,8 @@
 // Ne pas déduire une boucle d’un simple résultat « infinite » (ex. meuler toute une bibliothèque).
 (function () {
   const recipes = [];
-  function recipe(result, setup, loop, variants) {
-    for (const [id, ...cards] of variants) recipes.push({ id, cards, result, setup, loop });
+  function recipe(result, setup, loop, variants, once) {
+    for (const [id, ...cards] of variants) recipes.push({ id, cards, result, setup, loop, once: !!once });
   }
   const face = name => String(name || '').split(' // ')[0].replace(/’/g, "'").trim().toLowerCase();
   window.MT.Deck.infiniteCombos = (cards, db) => {
@@ -40,7 +40,7 @@
       ["3000-4871", "Chatterfang, Squirrel General", "Pitiless Plunderer"],
     ]);
   recipe("Copies de sort et drain de vie",
-    "Le permanent qui réagit aux copies de sorts est en jeu et la Chaîne en main. Tu risques de perdre ta main.",
+    "Le permanent avec sorcellerie en jeu et la Chaîne en main. Tu risques de perdre ta main.",
     "Lance la Chaîne en te ciblant. À sa résolution, défausse-toi puis choisis de la copier en te ciblant encore. Même main vide, tu peux continuer. Chaque copie déclenche le drain de vie : laisse-le se résoudre avant la copie suivante.", [
       ["326-2522", "Chain of Smog", "Witherbloom Apprentice"],
       ["326-613", "Chain of Smog", "Professor Onyx"],
@@ -53,7 +53,7 @@
       ["2896-4846", "Worldgorger Dragon", "Necromancy"],
     ]);
   recipe("Sacrifices, relances et drain",
-    "Au moins 2 PV et la Marchande en jeu : elle est elle-même un zombie. Joue pendant ta phase principale, pile vide. Avec Sephiroth, utilise sa face avant ou son emblème.",
+    "Au moins 2 PV et la Marchande en jeu : il est elle-même un zombie. Joue pendant ta phase principale, pile vide. Avec Sephiroth, utilise sa face avant ou son emblème.",
     "Paie 1 PV et sacrifie le Rampeur à la Marchande pour créer un Trésor. Sacrifie le Trésor pour un mana noir et relance le Rampeur du cimetière. La troisième carte rembourse le PV et fait perdre de la vie à la mort, au lancement ou au retour de la créature. Recommence.", [
       ["1385-2577-5670", "Warren Soultrader", "Gravecrawler", "Zulaport Cutthroat"],
       ["2577-3025-5670", "Warren Soultrader", "Gravecrawler", "Bastion of Remembrance"],
@@ -64,7 +64,7 @@
     ]);
   recipe("Retours du Squelette et drain de vie",
     "Les quatre permanents en jeu, au moins 2 PV. Pour Sephiroth, face avant ou emblème.",
-    "Paie 1 PV et sacrifie le Squelette à la Marchande. La Marchande et le Pillard créent deux Trésors au total, tandis que le drain compense le PV payé. Sacrifie les deux Trésors pour payer {1}{B} et ramener le Squelette engagé. Tu peux le sacrifier à nouveau.", [
+    "Paie 1 PV et sacrifie le Squelette à la Marchande. La Marchande et le Pillard créent chacun un Trésor, tandis que le drain compense le PV payé. Sacrifie les deux Trésors pour payer {1}{B} et ramener le Squelette engagé. Tu peux le sacrifier à nouveau.", [
       ["1580-2842-4871-5670", "Warren Soultrader", "Pitiless Plunderer", "Reassembling Skeleton", "Blood Artist"],
       ["1385-1580-4871-5670", "Warren Soultrader", "Pitiless Plunderer", "Reassembling Skeleton", "Zulaport Cutthroat"],
       ["1580-4871-5670-6578", "Warren Soultrader", "Pitiless Plunderer", "Reassembling Skeleton", "Sephiroth, Fabled SOLDIER"],
@@ -115,7 +115,7 @@
       ["914-4499", "Dockside Extortionist", "Emiel the Blessed"],
     ]);
   recipe("Drain de vie en boucle",
-    "Les deux permanents sont en jeu. Gagne des PV ou fais perdre des PV à un adversaire pour démarrer.",
+    "Les deux permanents en jeu. Gagne des PV ou fais perdre des PV à un adversaire pour démarrer.",
     "La perte de vie adverse te fait gagner autant de PV. Ce gain déclenche l’autre carte, qui fait perdre des PV à un ou plusieurs adversaires. Cette nouvelle perte relance le premier effet. Sans intervention, la boucle continue tant qu’il reste des adversaires affectés.", [
       ["314-6191", "Bloodthirsty Conqueror", "Vito, Thorn of the Dusk Rose"],
       ["690-6191", "Bloodthirsty Conqueror", "Sanguine Bond"],
@@ -173,7 +173,7 @@
       ["3417-3799", "Ill-Tempered Loner", "Stuffy Doll"],
     ]);
   recipe("Soldats et arrivées en boucle",
-    "Abdel a déjà exilé l’Ange ou le Gardien. Le Pisteur est en main.",
+    "Abdel a déjà exilé l’Ange ou le Gardien. Le traqueur est en main.",
     "Fais exiler Abdel par le Pisteur. La créature libérée exile puis ramène le Pisteur. Abdel revient dès le départ du Pisteur. Résous son arrivée avant celle du Pisteur : exile à nouveau la créature libérée et crée un Soldat. Fais ensuite exiler Abdel par le Pisteur et recommence.", [
       ["372-1090-6966", "Abdel Adrian, Gorion's Ward", "All-Fates Stalker", "Restoration Angel"],
       ["372-2781-6966", "Abdel Adrian, Gorion's Ward", "All-Fates Stalker", "Felidar Guardian"],
@@ -364,5 +364,178 @@
     "Le Nid enchante un terrain de base dégagé. L’autre enchantement est sur le champ de bataille.",
     "Engage le terrain pour créer un Écureuil. Engage ce jeton pour payer la capacité de l’autre enchantement et dégager le terrain de base. Le mal d’invocation ne gêne pas car la capacité appartient à l’enchantement. Recommence : les Écureuils utilisés restent engagés.", [
       ["515-2757", "Squirrel Nest", "Earthcraft"],
+    ]);
+  recipe("Dégâts et perte de vie en masse",
+    "Un adversaire a une bibliothèque au moins aussi grande que son total de vie. {4}{B}{B}{B} disponible.",
+    "Lance Regard dans l’abîme sur cet adversaire : il pioche la moitié de sa bibliothèque et perd la moitié de ses PV, arrondie au supérieur. L’archer orque inflige 1 blessure à l’adversaire à chaque carte ainsi piochée : il perd la partie.", [
+      ["1561-3862", "Orcish Bowmasters", "Peer into the Abyss"],
+    ], true);
+  recipe("Perte de vie massive",
+    "Un adversaire a une bibliothèque au moins égale à la moitié de son total de vie. {4}{B}{B}{B} disponible.",
+    "Lance Regard dans l’abîme sur un adversaire : pour chaque carte qu’il pioche, Sheoldred lui fait perdre 2 PV. Il pioche la moitié de sa bibliothèque, donc perd au moins autant de vie que son total de départ et quitte la partie.", [
+      ["1561-2498", "Peer into the Abyss", "Sheoldred, the Apocalypse"],
+    ], true);
+  recipe("Dégâts en masse",
+    "L’Ancien dragon d’or peut attaquer sans être bloqué et la Tempête de dragons est en jeu.",
+    "L’Ancien dragon d’or inflige ses blessures de combat : tu lances un d20 et crées autant de Dragon féerique 1/1 (qui sont aussi des dragons). Chaque dragon qui arrive déclenche la Tempête, qui inflige autant de blessures que tu contrôles de dragons. Répartis-les sur les créatures et les joueurs adverses.", [
+      ["2855-5982", "Ancient Gold Dragon", "Dragon Tempest"],
+    ], true);
+  recipe("Pioche et dégâts infinis",
+    "Les deux créatures sont en jeu et tu as un moyen de piocher une carte (ou de blesser le Corps de connaissances).",
+    "Pioche une carte : Niv-Mizzet inflige 1 blessure au Corps de connaissances. Le Corps pioche autant de cartes que de blessures reçues, ce qui déclenche Niv-Mizzet à nouveau. Tu peux diriger les blessures vers un adversaire pour arrêter la boucle ou le tuer.", [
+      ["700-2353", "Body of Knowledge", "Niv-Mizzet, Parun"],
+      ["700-4971", "Body of Knowledge", "Niv-Mizzet, the Firemind"],
+    ]);
+  recipe("Marqueurs -1/-1 infinis",
+    "Un moyen d’infliger des blessures non de combat à une créature adverse.",
+    "Tente d’infliger au moins 1 blessure non de combat à une créature adverse : à la place, elle reçoit autant de marqueurs -1/-1. Tout ne fera qu’un déclenche et inflige autant de blessures à une cible ; vise encore une créature adverse pour répéter, ou un adversaire pour le tuer.", [
+      ["691-2390", "All Will Be One", "Everlasting Torment"],
+    ]);
+  recipe("Marqueurs -1/-1 et drain infinis",
+    "Une autre créature à sacrifier, un adversaire qui contrôle une créature, et au moins 2 PV.",
+    "Paie 1 PV et sacrifie une autre créature à Yawgmoth pour mettre un marqueur -1/-1 et piocher. Hapatra crée un jeton Serpent 1/1 ; l’Araignée obélisque fait perdre 1 PV à chaque adversaire et t’en fait gagner 1, ce qui rembourse le PV payé. Sacrifie le Serpent au tour suivant.", [
+      ["53-2228-4279", "Hapatra, Vizier of Poisons", "Yawgmoth, Thran Physician", "Obelisk Spider"],
+    ]);
+  recipe("Meule de sa propre bibliothèque",
+    "Tu as plus de cartes en main que ta taille de main maximale (7).",
+    "À ta phase de nettoyage, défausse Dakmor Salvage. Le Monstre de Gitrog déclenche, meule 2 cartes et te fait revenir Dakmor en main ; comme tu es encore au-dessus de ta main maximale, tu dois le défausser de nouveau et recommencer. Chaque terrain meulé te fait piocher une carte.", [
+      ["250-779", "Dakmor Salvage", "The Gitrog Monster"],
+    ]);
+  recipe("Meule complète",
+    "Les deux permanents sont en jeu et {4}{U}{U} disponible.",
+    "Lance Overture (la face sort de Jidoor) en ciblant un adversaire : il meule la moitié de sa bibliothèque, arrondie à l’inférieur. Bruvac double ce nombre : toute sa bibliothèque part au cimetière.", [
+      ["95-6590", "Jidoor, Aristocratic Capital", "Bruvac the Grandiloquent"],
+    ], true);
+  recipe("Meule complète",
+    "Les deux permanents sont en jeu et {4}{U}{U} disponible.",
+    "Lance Cacophonie affolante avec la mise à niveau ({4}{U}{U}) : chaque adversaire meule la moitié de sa bibliothèque, arrondie au supérieur. Bruvac double ce nombre : toutes les bibliothèques partent au cimetière.", [
+      ["95-5080", "Maddening Cacophony", "Bruvac the Grandiloquent"],
+    ], true);
+  recipe("Meule complète",
+    "Le Monument est en jeu, encore dégagé et sa capacité d’épuisement n’a pas été activée. {6}{U}{U}{U}{U} disponible.",
+    "Lance Overture : chaque adversaire meule la moitié de sa bibliothèque, arrondie à l’inférieur. Active ensuite la capacité d’épuisement du Monument de Riverchurn ({2}{U}{U}, engage-le) : chaque joueur meule autant de cartes que son cimetière en contient, ce qui vide le reste de sa bibliothèque.", [
+      ["6285-6590", "Jidoor, Aristocratic Capital", "Riverchurn Monument"],
+    ], true);
+  recipe("Meule complète",
+    "Le Monument est en jeu, encore dégagé et sa capacité d’épuisement n’a pas été activée. {6}{U}{U}{U}{U} disponible.",
+    "Lance Cacophonie affolante avec la mise à niveau ({4}{U}{U}) : chaque adversaire meule la moitié de sa bibliothèque, arrondie au supérieur. Active la capacité d’épuisement du Monument de Riverchurn ({2}{U}{U}, engage-le) : chaque joueur meule autant de cartes que son cimetière en contient, ce qui vide le reste de sa bibliothèque.", [
+      ["5080-6285", "Maddening Cacophony", "Riverchurn Monument"],
+    ], true);
+  recipe("Meule complète",
+    "Les deux permanents sont en jeu et {4}{U}{U} disponible.",
+    "Lance Cut Your Losses en ciblant un adversaire : il meule la moitié de sa bibliothèque, arrondie à l’inférieur. Bruvac double ce nombre : toute sa bibliothèque part au cimetière.", [
+      ["95-1861", "Cut Your Losses", "Bruvac the Grandiloquent"],
+    ], true);
+  recipe("Meule complète",
+    "Bruvac et le Gobeur de flotte sont en jeu et la créature peut attaquer.",
+    "Attaque avec le Gobeur de flotte : sa capacité d’attaque fait meuler la moitié de la bibliothèque d’un adversaire, arrondie au supérieur. Bruvac double ce nombre : toute la bibliothèque part au cimetière.", [
+      ["95-1848", "Fleet Swallower", "Bruvac the Grandiloquent"],
+    ], true);
+  recipe("Meule complète",
+    "Bruvac et le Briseur d’esprit sont en jeu et la créature peut attaquer.",
+    "Attaque avec le Briseur d’esprit : sa capacité d’attaque fait meuler la moitié de sa bibliothèque à chaque adversaire, arrondie au supérieur. Bruvac double ce nombre : toutes les bibliothèques partent au cimetière.", [
+      ["95-5230", "Terisian Mindbreaker", "Bruvac the Grandiloquent"],
+    ], true);
+  recipe("Meule complète",
+    "Les deux permanents sont en jeu et {3}{U}{U} disponible.",
+    "Lance Traumatisme sur un adversaire : il meule la moitié de sa bibliothèque, arrondie à l’inférieur. Bruvac double ce nombre : toute sa bibliothèque part au cimetière.", [
+      ["95-781", "Traumatize", "Bruvac the Grandiloquent"],
+    ], true);
+  recipe("Meule complète",
+    "Fraying Sanity enchante un adversaire. {4}{U}{U} disponible.",
+    "Lance Cut Your Losses sur l’adversaire enchanté : il meule la moitié de sa bibliothèque, arrondie à l’inférieur. Au début de ton étape de fin, Fraying Sanity lui fait meuler autant de cartes qu’il en est entré dans son cimetière ce tour-ci : il meule le reste de sa bibliothèque.", [
+      ["464-1861", "Fraying Sanity", "Cut Your Losses"],
+    ], true);
+  recipe("Meule complète",
+    "Fraying Sanity enchante un adversaire et le Gobeur de flotte peut attaquer.",
+    "Attaque avec le Gobeur de flotte : l’adversaire enchanté meule la moitié de sa bibliothèque, arrondie au supérieur. Au début de ton étape de fin, Fraying Sanity lui fait meuler autant de cartes qu’il en est entré dans son cimetière ce tour-ci : il meule le reste de sa bibliothèque.", [
+      ["464-1848", "Fraying Sanity", "Fleet Swallower"],
+    ], true);
+  recipe("Meule complète",
+    "Fraying Sanity enchante un adversaire. {4}{U}{U} disponible.",
+    "Lance Overture en ciblant l’adversaire enchanté : il meule la moitié de sa bibliothèque, arrondie à l’inférieur. Au début de ton étape de fin, Fraying Sanity lui fait meuler autant de cartes qu’il en est entré dans son cimetière ce tour-ci : il meule le reste de sa bibliothèque.", [
+      ["464-6590", "Fraying Sanity", "Jidoor, Aristocratic Capital"],
+    ], true);
+  recipe("Meule complète",
+    "Fraying Sanity enchante un adversaire et le Briseur d’esprit peut attaquer.",
+    "Attaque avec le Briseur d’esprit : chaque adversaire meule la moitié de sa bibliothèque, arrondie au supérieur. Au début de ton étape de fin, Fraying Sanity fait meuler à l’adversaire enchanté autant de cartes qu’il en est entré dans son cimetière ce tour-ci : il meule le reste de sa bibliothèque.", [
+      ["464-5230", "Fraying Sanity", "Terisian Mindbreaker"],
+    ], true);
+  recipe("Meule complète",
+    "Fraying Sanity enchante un adversaire. {3}{U}{U} disponible.",
+    "Lance Traumatisme sur l’adversaire enchanté : il meule la moitié de sa bibliothèque, arrondie à l’inférieur. Au début de ton étape de fin, Fraying Sanity lui fait meuler autant de cartes qu’il en est entré dans son cimetière ce tour-ci : il meule le reste de sa bibliothèque.", [
+      ["464-781", "Fraying Sanity", "Traumatize"],
+    ], true);
+  recipe("Meule complète",
+    "Le Monument est dégagé, sa capacité d’épuisement n’a pas été activée et {6}{U}{U}{U}{U} est disponible.",
+    "Lance Cut Your Losses sur un adversaire : il meule la moitié de sa bibliothèque, arrondie au supérieur. Active la capacité d’épuisement du Monument ({2}{U}{U}, engage-le) : chaque joueur meule autant de cartes que son cimetière en contient, ce qui vide le reste de la bibliothèque visée.", [
+      ["1861-6285", "Cut Your Losses", "Riverchurn Monument"],
+    ], true);
+  recipe("Meule complète",
+    "Le Monument est dégagé, sa capacité d’épuisement n’a pas été activée, et le Gobeur de flotte peut attaquer. {2}{U}{U} disponible.",
+    "Attaque avec le Gobeur de flotte : un adversaire meule la moitié de sa bibliothèque, arrondie au supérieur. Active la capacité d’épuisement du Monument ({2}{U}{U}, engage-le) : chaque joueur meule autant de cartes que son cimetière en contient, ce qui vide le reste de la bibliothèque visée.", [
+      ["1848-6285", "Fleet Swallower", "Riverchurn Monument"],
+    ], true);
+  recipe("Meule complète",
+    "Le Monument est dégagé, sa capacité d’épuisement n’a pas été activée, et le Briseur d’esprit peut attaquer. {2}{U}{U} disponible.",
+    "Attaque avec le Briseur d’esprit : chaque adversaire meule la moitié de sa bibliothèque, arrondie au supérieur. Active la capacité d’épuisement du Monument ({2}{U}{U}, engage-le) : chaque joueur meule autant de cartes que son cimetière en contient, ce qui vide le reste de sa bibliothèque.", [
+      ["5230-6285", "Terisian Mindbreaker", "Riverchurn Monument"],
+    ], true);
+  recipe("Meule complète",
+    "Le Monument est dégagé, sa capacité d’épuisement n’a pas été activée et {5}{U}{U}{U}{U} est disponible.",
+    "Lance Traumatisme sur un adversaire : il meule la moitié de sa bibliothèque, arrondie à l’inférieur. Active la capacité d’épuisement du Monument ({2}{U}{U}, engage-le) : chaque joueur meule autant de cartes que son cimetière en contient, ce qui vide le reste de sa bibliothèque.", [
+      ["781-6285", "Traumatize", "Riverchurn Monument"],
+    ], true);
+  recipe("Pioche et trésors infinis",
+    "Au moins trois adversaires et un moyen de payer {3}{U} (les adversaires ne doivent pas pouvoir payer la Dîme).",
+    "Active le Maître des esprits ({3}{U}) : chaque joueur pioche une carte. La Dîme écrasante crée un Trésor pour chaque adversaire qui ne paie pas {2}. Avec Xorn, chaque déclenchement crée un Trésor de plus ; avec le Dragon aux écailles d’or, chaque Trésor sacrifié donne deux manas. Sacrifie assez de Trésors pour payer {3}{U} et recommencer : chaque boucle force tous les joueurs à piocher.", [
+      ["184-3809-4682", "Faerie Mastermind", "Smothering Tithe", "Goldspan Dragon"],
+      ["184-4682-5184", "Faerie Mastermind", "Smothering Tithe", "Xorn"],
+    ]);
+  recipe("Tempête et meule infinies",
+    "Au moins six autres cartes dans ta main ou ton cimetière, et Faille du monde souterrain en jeu.",
+    "Sacrifie le Diamant de l’œil de lion en défaussant ta main pour {U}{U}{U}, puis relance-le depuis le cimetière par l’Échappée (coût 0 + exil de 3 cartes). Lance Gel cérébral par l’Échappée : sa tempête le copie une fois de plus à chaque itération et meule ta bibliothèque. Chaque carte meulée alimente les itérations suivantes. Attention : la boucle meule ta propre bibliothèque ; elle ne fait gagner qu’avec un effet qui en tire parti.", [
+      ["1368-3518-4856", "Lion's Eye Diamond", "Underworld Breach", "Brain Freeze"],
+    ]);
+  recipe("Tempête et meule infinies",
+    "Au moins six autres cartes dans ta main ou ton cimetière (plus quatre si Gel cérébral y est).",
+    "Sacrifie le Pétale de lotus pour {U}, relance-le par l’Échappée (exile 3 autres cartes) et recommence une fois pour deux manas bleus. Lance ensuite Gel cérébral par l’Échappée : la tempête le copie et meule les cartes qui alimentent les itérations suivantes. Attention : la boucle meule ta propre bibliothèque ; elle ne fait gagner qu’avec un effet qui en tire parti.", [
+      ["1368-1414-4856", "Lotus Petal", "Underworld Breach", "Brain Freeze"],
+    ]);
+  recipe("Mana et pioche infinis",
+    "Les trois permanents sont en jeu et {1} disponible.",
+    "Lance l’artefact mana pour {1} : le Chaton déplaceur fait clignoter Téferi, qui revient avec sa loyauté initiale. Engage l’artefact pour son mana, puis active la capacité de Téferi qui renvoie l’artefact en main. Relance l’artefact et recommence : tu accumules du mana et des pioches.", [
+      ["1170-2364-4761", "Teferi, Time Raveler", "Displacer Kitten", "Mana Vault"],
+      ["1170-4761-5034", "Teferi, Time Raveler", "Displacer Kitten", "Sol Ring"],
+    ]);
+  recipe("Perte de vie massive",
+    "Les deux permanents sont en jeu et {5}{W} disponible.",
+    "Lance le Phare de l’immortalité : tu doubles ton total de vie (tu gagnes autant de PV que ton total actuel) et le sort retourne dans ta bibliothèque. Vito fait perdre à un adversaire autant de PV que tu en as gagné : il perd ton total de vie de départ.", [
+      ["314-4996", "Vito, Thorn of the Dusk Rose", "Beacon of Immortality"],
+    ], true);
+  recipe("Perte de vie massive",
+    "Les deux permanents sont en jeu et {5}{W} disponible.",
+    "Lance le Phare de l’immortalité : tu doubles ton total de vie (tu gagnes autant de PV que ton total actuel) et le sort retourne dans ta bibliothèque. Enduring Tenacity fait perdre à un adversaire autant de PV que tu en as gagné : il perd ton total de vie de départ.", [
+      ["4996-5755", "Beacon of Immortality", "Enduring Tenacity"],
+    ], true);
+  recipe("Pioche et drain infinis",
+    "Les deux créatures sont en jeu et tu as un moyen de piocher une carte.",
+    "Pioche une carte : Queza fait perdre 1 PV à un adversaire et t’en fait gagner 1. Le Reaver Drogskol déclenche sur ce gain de vie et te fait piocher une carte. Recommence : il te faut plus de cartes en bibliothèque que le total de PV adverses.", [
+      ["444-1786", "Drogskol Reaver", "Queza, Augur of Agonies"],
+    ]);
+  recipe("Pioche et gain de vie infinis",
+    "Les deux créatures sont en jeu et tu as un moyen de piocher une carte.",
+    "Pioche une carte : Sheoldred te fait gagner 2 PV. Le Reaver Drogskol te fait piocher une carte. Recommence.", [
+      ["444-2498", "Drogskol Reaver", "Sheoldred, the Apocalypse"],
+    ]);
+  recipe("Pioche et drain infinis",
+    "Les deux créatures sont en jeu et tu as un moyen de piocher une carte.",
+    "Pioche une carte : Queza te fait gagner 1 PV et un adversaire en perd 1. Niv-Mizzet te fait payer 1 PV pour piocher une carte. Recommence.", [
+      ["1786-8192", "Niv-Mizzet, Ghost Counsel", "Queza, Augur of Agonies"],
+    ]);
+  recipe("Pioche et gain de vie infinis",
+    "Les deux créatures sont en jeu et tu as un moyen de piocher une carte.",
+    "Pioche une carte : Sheoldred te fait gagner 2 PV. Niv-Mizzet te fait payer 2 PV pour piocher deux cartes : Sheoldred déclenche deux fois et tu gagnes 4 PV. Recommence.", [
+      ["2498-8192", "Niv-Mizzet, Ghost Counsel", "Sheoldred, the Apocalypse"],
     ]);
 })();
