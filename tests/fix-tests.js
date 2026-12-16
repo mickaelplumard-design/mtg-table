@@ -27060,5 +27060,45 @@ t('Tivit / Ballot Broker : vote facultatif supplémentaire (AdditionalOptionalVo
   return true;
 });
 
+// 569. Zada / Mirrorwing : « copy that spell for each other creature you control that the spell could target »
+t('Zada, Hedron Grinder / Mirrorwing Dragon : copie du sort pour chaque autre créature ciblable', () => {
+  for (const nm of ['Zada, Hedron Grinder', 'Mirrorwing Dragon']) {
+    const cv = MT.Rules.coverage(db, k(nm)); const gp = [].concat(cv.manual || [], cv.trigUnknown || [], cv.other || []);
+    if (gp.length) return nm + ' couverture : ' + JSON.stringify(gp);
+  }
+  // Zada : Shock sur Zada → une copie sur Grizzly Bears et une sur Hill Giant (les créatures de A), pas l'Elfe de B
+  const s = H.game(db);
+  const zada = H.add(s, 'A', k('Zada, Hedron Grinder'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const elf = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const sh = H.add(s, 'A', k('Shock'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sh, free: true });
+  if (!(s.stack || []).length) return 'Shock n’a pas été lancé';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: zada }] });
+  H.resolve(s);
+  if ((s.cards[zada].damage || 0) !== 2) return 'Zada : ' + (s.cards[zada].damage || 0) + ' blessure(s) (2 attendues)';
+  if (H.zone(s, bear) !== 'graveyard') return 'Grizzly Bears devrait être morte (2/2, 2 blessures) : ' + H.zone(s, bear);
+  if ((s.cards[giant].damage || 0) !== 2) return 'Hill Giant : ' + (s.cards[giant].damage || 0) + ' blessure(s) (2 attendues)';
+  if (H.zone(s, elf) !== 'battlefield' || (s.cards[elf].damage || 0) !== 0) return 'l’Elfe de B ne devrait pas être touché';
+  // Mirrorwing : B lance Shock sur le dragon de A → copies contrôlées par B sur SES autres créatures ciblables
+  const s2 = H.game(db);
+  const drag = H.add(s2, 'A', k('Mirrorwing Dragon'), 'battlefield');
+  const ours = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant2 = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  const elf2 = H.add(s2, 'B', k('Llanowar Elves'), 'battlefield');
+  const sh2 = H.add(s2, 'B', k('Shock'), 'hand');
+  s2.prio = { pid: 'B', passed: [] };
+  H.act(s2, 'B', { type: 'cast', id: sh2, free: true });
+  if (!(s2.stack || []).length) return 'Shock (B) n’a pas été lancé';
+  H.act(s2, 'B', { type: 'setTargets', sid: s2.stack[s2.stack.length - 1].sid, targets: [{ id: drag }] });
+  H.resolve(s2);
+  if ((s2.cards[drag].damage || 0) !== 2) return 'Mirrorwing : ' + (s2.cards[drag].damage || 0) + ' blessure(s) (2 attendues)';
+  if ((s2.cards[ours].damage || 0) !== 0 || H.zone(s2, ours) !== 'battlefield') return 'la créature de A ne devrait pas être touchée';
+  if ((s2.cards[giant2].damage || 0) !== 2) return 'Hill Giant de B : ' + (s2.cards[giant2].damage || 0) + ' blessure(s) (2 attendues)';
+  if (H.zone(s2, elf2) !== 'graveyard') return 'l’Elfe de B devrait être morte (copie) : ' + H.zone(s2, elf2);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
