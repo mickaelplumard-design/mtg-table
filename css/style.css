@@ -673,8 +673,12 @@ html.touch .room-head { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; margin
 html.touch .room-head .status:empty { display: none; } /* sinon une ligne vide épaissit le bandeau */
 /* Téléphone : nom du site, version, bug et Quitter sur UNE ligne ; le code de la salle passe dessous */
 html.touch .room-head .rh-top { display: flex; align-items: center; gap: 8px; flex: 1 0 100%; min-width: 0; }
-html.touch .room-head .brand-mini { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html.touch .room-head .brand-mini { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 html.touch .room-head .brand-mini { font-size: 14px; gap: 5px; }
+@media (max-width: 519px) {
+  html.touch .room-head .rh-top { gap: 5px; }
+  html.touch .room-head .brand-mini { font-size: 13px; gap: 4px; }
+}
 html.touch .room-head .brand-mini img { width: 20px; height: 20px; }
 html.touch #roomVer.ver-chip { font-size: 10px; height: 18px; padding: 0 5px; white-space: nowrap; flex: none; }
 html.touch .room-acts { margin-left: auto; gap: 4px; }
@@ -1031,6 +1035,7 @@ body:has(#game:not([hidden])) #verTag { display: none; } /* en partie : la versi
 h1.brand { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .brand-mini { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: var(--text, #eee); text-decoration: none; white-space: nowrap; }
 .brand-mini span { color: var(--accent); }
+.brand-mini > .brand-txt { color: var(--text, #eee); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-mini img { filter: drop-shadow(0 2px 5px #0008); }
 .brand-mini:hover { opacity: .85; }
 #roomCode { cursor: pointer; }
@@ -2670,8 +2675,11 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 .gc-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
 
 /* Grands écrans : Jouer et Statistiques côte à côte (même hauteur), Salles ouvertes en dessous,
-   puis le bloc Game Changers occupe l'espace restant. L'ordre iPhone ne change pas. */
-@media (min-width: 1100px) {
+   puis le bloc Game Changers occupe l'espace restant. L'ordre iPhone ne change pas.
+   1760 px : sous cette largeur, le bloc Jouer coupé en deux colonnes rognait « Moderne »,
+   les libellés de Mulligan et « Troll 2 têtes » ; on garde la colonne unique jusqu'à ce que
+   toutes les bulles tiennent. */
+@media (min-width: 1760px) {
   #room .room-col:first-child {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: max-content max-content minmax(170px, 1fr);
@@ -2684,8 +2692,8 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
   #room #roomsBox #roomsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; }
   #room #gcBox { grid-column: 1 / -1; grid-row: 3; min-height: 150px; overflow: hidden; }
 }
-/* Écrans intermédiaires (801–1099 px) : pas de côte à côte, mais le nouveau bloc reste sous les statistiques. */
-@media (min-width: 801px) and (max-width: 1099px) {
+/* Écrans intermédiaires (801–1759 px) : pas de côte à côte, mais le nouveau bloc reste sous les statistiques. */
+@media (min-width: 801px) and (max-width: 1759px) {
   #room .room-col:first-child { display: flex; flex-direction: column; overflow-y: auto; }
   #room .room-col:first-child > .panel { flex: 0 0 auto; }
   #room #roomsBox #roomsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; }
@@ -2954,3 +2962,15 @@ html.txt-grand #room .room-head h2.blk-title code#roomCode,
 html.txt-grand #room #deckPanel .blk-title { font-size: 15px; }
 html.txt-grand .blk-title .muted,
 html.txt-grand #room .panel .blk-title .muted { font-size: 15px; }
+
+/* iPhone portrait : une partie en cours montre deux joueurs et leurs commandants ; la ligne
+   s'agrandit sur deux lignes plutôt que de couper le second pseudo et sa miniature. */
+@media (max-width: 519px) {
+  html.touch #room #roomsList li:has(.cmdart) { height: auto; min-height: 44px; }
+  html.touch #room #roomsList li:has(.cmdart) > .grow {
+    white-space: normal; overflow: hidden; text-overflow: clip; line-height: 1.2;
+  }
+  html.touch #roomsList li:has(.cmdart) .plg { white-space: nowrap; }
+  html.touch #roomsList li:has(.cmdart) .cmdart { width: 24px; height: 24px; margin: 0 4px 0 0; }
+  html.touch #roomsList li:has(.cmdart) .vs { margin: 0 3px; }
+}

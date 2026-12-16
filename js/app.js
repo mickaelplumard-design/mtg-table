@@ -1030,7 +1030,7 @@
     const plTxtGame = (r) => {
       const list = Array.isArray(r.pl) && r.pl.length ? r.pl : (r.players || []).map((n) => ({ n, c: '' }));
       if (!list.length) return '-';
-      return list.map((x) => {
+      return list.map((x, xi) => {
         const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '');
         const cs = String(x.c || '').split('|');
         // Nouvelle annonce : ks/is contient tous les commandants (partenaires compris).
@@ -1048,8 +1048,8 @@
           if (!art && i === 0 && !key && imgs[0]) art = artResolue('', imgs[0]);
           dots += cmdDot(cs[i] || '', art, key);
         }
-        return dots + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>`;
-      }).join('<span class="vs">vs</span>');
+        return `<span class="plg">${xi ? '<span class="vs">vs</span>' : ''}${dots}<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span></span>`;
+      }).join('');
     };
     // Joueurs d'une partie complète (état sauvegardé ou partie en cours) avec leurs commandants :
     // sert aux parties enregistrées et à la partie en pause dans la salle où je suis.
@@ -1899,7 +1899,7 @@
           ${b('Duel', duel)}
           ${b('Multi', !duel)}
           <button type="button" class="fmt soon ro" disabled title="Moderne : mode à définir ensemble (pas encore jouable)">🚫 Moderne</button>
-          <button type="button" class="fmt soon ro" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll à deux têtes</button>
+          <button type="button" class="fmt soon ro" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll 2 têtes</button>
         </div>
         <div class="fmt-line">
           <div class="fmt-row two">
@@ -1925,7 +1925,7 @@
             <button type="button" id="fmtDuel" class="fmt on">Duel</button>
             <button type="button" id="fmtMulti" class="fmt">Multi</button>
             <button type="button" id="fmtModern" class="fmt soon" disabled title="Moderne : mode à définir ensemble (pas encore jouable)">🚫 Moderne</button>
-            <button type="button" id="fmtTroll" class="fmt soon" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll à deux têtes</button>
+            <button type="button" id="fmtTroll" class="fmt soon" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll 2 têtes</button>
           </div>
           <div class="fmt-line">
             <div class="fmt-row two">
