@@ -5867,7 +5867,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -5887,7 +5887,7 @@
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
-    RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
+    RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
@@ -14715,7 +14715,7 @@
         const sc2 = fgScript(s.db[c.key], (s.db[c.key] || {}).name);
         if (sc2 && sc2.svar[fm[1]] && fgChainOk(sc2, fm[1])) {
           c.etbDone = true;
-          forgeRun(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, targets: [], text: '', fgRef: fm[1] }, sc2, fm[1], { me: c, src: c, lki: [], ti: 0 });
+          forgeRun(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, targets: [], text: '', fgRef: fm[1], x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : 0)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : 0)) }, sc2, fm[1], { me: c, src: c, lki: [], ti: 0 });
         }
       }
     }
@@ -19136,6 +19136,10 @@
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
       if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up|Mutate)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l) || /^(?:Bloodthirst|Unleash|Renown)\b/i.test(l)) continue;
+      // Remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>) : sa SpellDescription EST la ligne du script
+      // (Neverwinter Hydra : « As CARDNAME enters, roll X d6… »), exécutée par onEnter quand la chaîne est comprise.
+      if (sc) { const em = /^K:ETBReplacement:Other:(\w+)$/m.exec(String((db[key] || {}).forge || ''));
+        if (em) { const a = fgParams(sc.svar[em[1]] || ''); if (a.SpellDescription && nrmT(a.SpellDescription) === nrmT(l) && !fgWhy(sc, em[1])) continue; } }
       out.other.push(l);
     }
     if (fgScripted) { out.manual.length = 0; out.trigUnknown.length = 0; out.other.length = 0; } // script complet : rien à signaler

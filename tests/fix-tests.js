@@ -21811,5 +21811,33 @@ t('Scion of Draco : absent, ses créatures ne gagnent rien', () => {
   return (!kwG.trample && !kwW.vigilance) ? true : 'mots-clés accordés sans la source : ' + JSON.stringify([kwG, kwW]);
 });
 
+// Lot 516 : Neverwinter Hydra — « As CARDNAME enters, roll X d6. It enters with a number of +1/+1 counters
+// on it equal to the total of those results. » : le remplacement d'arrivée Forge (K:ETBReplacement:Other)
+// était refusé (paramètres ETB$ de RollDice/PutCounter inconnus) et X du lancement n'était pas transmis.
+t('Neverwinter Hydra : X=3 dés → marqueurs +1/+1 égaux au total, X=0 → aucun marqueur', () => {
+  const key = k('Neverwinter Hydra');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const R0 = Math.random;
+  try {
+    Math.random = () => 0.5; // d6 = 4
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 81, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.stack = []; s.choices = [];
+    const id = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true, x: 3 });
+    H.resolve(s);
+    if (H.zone(s, id) !== 'battlefield') return 'pas sur le champ (' + H.zone(s, id) + ')';
+    const n = (s.cards[id].counters || {})['+1/+1'] || 0;
+    if (n !== 12) return 'marqueurs ' + n + ' (12 attendus : 3 × 4)';
+    const s0 = H.game(db); s0.phase = 'game'; s0.turn = { pid: 'A', n: 82, step: 'main1' }; s0.prio = { pid: 'A', passed: [] }; s0.stack = []; s0.choices = [];
+    const id0 = H.add(s0, 'A', key, 'hand');
+    H.act(s0, 'A', { type: 'cast', id: id0, free: true, x: 0 });
+    H.resolve(s0);
+    const n0 = (s0.cards[id0].counters || {})['+1/+1'] || 0;
+    if (n0 !== 0) return 'X=0 : ' + n0 + ' marqueur(s) posé(s)';
+    return true;
+  } finally { Math.random = R0; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
