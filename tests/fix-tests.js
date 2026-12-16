@@ -22628,5 +22628,44 @@ t("Dawnglade Regent : monarque → tous ses permanents ont hexproof, sinon aucun
   return true;
 });
 
+// Dihada, Binder of Wills : le −3 (« Reveal the top four cards… put any number of legendary cards into
+// your hand and the rest into your graveyard. Create a Treasure token for each card put into your graveyard
+// this way. ») — Forge Dig | RememberRevealed$ True refusé (paramètre Dig.RememberRevealed inconnu) et
+// TokenAmount$ X = Count$ValidGraveyard Card.IsRemembered : seules les cartes révélées doivent être retenues.
+t("Dihada, Binder of Wills : le −3 retient les cartes révélées et crée un trésor par carte au cimetière", () => {
+  const key = k('Dihada, Binder of Wills');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const dih = H.add(s, 'A', key, 'battlefield');
+  s.cards[dih].counters.loyauté = 5;
+  MT.Rules.sba(s);
+  const leg1 = H.add(s, 'A', k('Toski, Bearer of Secrets'), 'library');
+  const leg2 = H.add(s, 'A', k('Brago, King Eternal'), 'library');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const hill = H.add(s, 'A', k('Hill Giant'), 'library');
+  const lib = s.players.A.zones.library;
+  for (const id of s.players.A.zones.library.slice()) { const j = lib.indexOf(id); lib.splice(j, 1); }
+  lib.unshift(leg1, leg2, bear, hill); // hill, bear, leg2, leg1 → dessus : leg1, leg2, bear, hill
+  const idx = MT.Rules.info(db, s.cards[dih]).acts.findIndex((a) => a.loyalty === -3);
+  if (idx < 0) return 'capacité −3 introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: dih, idx });
+  const top = s.stack[s.stack.length - 1];
+  if (!top) return 'la capacité −3 n’est pas allée sur la pile';
+  H.resolve(s, 30);
+  if (!s.players.A.searching) return 'aucune fenêtre de choix de cartes ouverte';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: leg1 }); // une seule légendaire choisie (l’autre part au cimetière)
+  MT.Rules.action(s, 'A', { type: 'endLook' });
+  H.resolve(s, 30);
+  const chosen = leg1, other = leg2;
+  if (H.zone(s, chosen) !== 'hand') return 'la légendaire choisie n’est pas en main : ' + H.zone(s, chosen);
+  for (const x of [other, bear, hill]) if (H.zone(s, x) !== 'graveyard') return 'carte non défaussée au cimetière : ' + s.db[s.cards[x].key].name + ' → ' + H.zone(s, x);
+  const tres = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /Treasure/.test((s.db[c.key] || {}).name || '')).length;
+  if (tres !== 3) return 'trésors créés = ' + tres + ' (3 attendus : 3 cartes au cimetière)';
+  if (s.cards[dih].counters.loyauté !== 2) return 'loyauté de Dihada = ' + s.cards[dih].counters.loyauté + ' (2 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

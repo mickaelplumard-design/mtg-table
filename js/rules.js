@@ -6002,7 +6002,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
@@ -9114,6 +9114,7 @@
             }
             const digAtkPid = p.Attacking === 'True' ? ((s.combat && s.combat.attackers && s.combat.attackers[me.id]) || it.ctxPid || Object.keys((s.combat && s.combat.attackers) || {}).map((x) => s.combat.attackers[x]).find((q2) => s.players[q2] && q2 !== ctrl) || null) : null;
             if (p.ChangeNum === 'Any') { // « You may put any number of Equipment cards from among them onto the battlefield » (Gilgamesh)
+              if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top); // cartes révélées retenues (Dihada : « pour chaque carte mise au cimetière ainsi »)
               const valid = top.filter((id) => fgValid(s, me, p.ChangeValid || 'Card', { card: s.cards[id] }));
               const restR = p.RestRandomOrder === 'True' ? 'bottom' : rest;
               if (!valid.length) {
@@ -9122,7 +9123,7 @@
                 if (p.SubAbility) { const fe0 = fgEntry(s, it); if (fe0) forgeRun(s, it, fe0.sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti }); }
                 break;
               }
-              startDig(s, ctrl, top, { what: 'card', n: valid.length, dest: p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : p.DestinationZone === 'Hand' ? 'hand' : 'top', rest: restR, reveal: p.Reveal === 'True', fg: p.ChangeValid || null, libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: me.id, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
+              startDig(s, ctrl, top, { what: 'card', n: valid.length, dest: p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : p.DestinationZone === 'Library' ? 'top' : 'hand', rest: restR, reveal: p.Reveal === 'True', fg: p.ChangeValid || null, libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: me.id, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
               return;
             }
             if (p.ChangeNum === 'All') {
@@ -9138,6 +9139,7 @@
                 me.fgImp = [...new Set([...(me.fgImp || []), ...exiled])];
                 for (const id of exiled) s.cards[id].exBy = me.id;
               }
+              if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top);
               { // journal : nommer le joueur et accorder le singulier (« exile la carte du dessus »)
                 const verb = p.DestinationZone === 'Exile' ? 'exile' : libTop || libBot ? 'regarde et remet' : 'révèle';
                 const quoi = `${top.length > 1 ? 'les ' + top.length + ' cartes' : 'la carte'} du dessus`;
@@ -9147,6 +9149,7 @@
             }
             if (libPids.length > 1 && qi > 0) break; // fouille AVEC choix : une fenêtre par joueur n'existe pas (aucune carte du corpus)
             const wait = !!p.RememberChanged || (!!p.SubAbility && (libTop || libBot)); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
+            if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top);
             startDig(s, ctrl, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
           }
