@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 133 cartes automatisées sur 34 482** (87,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 067 cartes automatisées sur 34 482** (87,2 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 618 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 743 cartes bloquées, 7 sans fiche.
+  **10 569 cartes automatisées sur 11 368** soit **93,0 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 792 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 521 : **Chandra, Legacy of Fire** (3 decks) — le 0 retire un marqueur loyauté de chacun des permanents choisis, sans ciblage, puis exile autant de cartes jouables ce tour-ci. Le +1 produit son mana rouge à la résolution de la capacité, d’après les planeswalkers alors contrôlés. Vérifié avec Forge et avec le texte Oracle.
+  Mesure à bases identiques : decks **10 568 → 10 569 / 11 368**, corpus **30 065 → 30 067 / 34 482**, aucune perte. L’actualisation des bases avait ramené les chiffres du lot précédent de 10 618 à 10 568 côté decks et de 30 133 à 30 065 côté corpus, avant tout effet de ce lot.
 - Lot 520 : **Cemetery Prowler** (3 decks) — à son arrivée ou à l’attaque, son contrôleur choisit une carte à exiler dans n’importe quel cimetière, sans la cibler. Ses sorts coûtent {1} de moins par type de carte distinct partagé avec les cartes encore exilées par ce permanent. Vérifié avec et sans Forge : paiement réel, aucun type compté deux fois et aucun lien conservé au relancement du Prowler.
   Mesure : decks **10 617 → 10 618 / 11 368**, corpus **30 132 → 30 133 / 34 482**, bloquées **744 → 743** (corpus 4033 → 4032), gain 1 carte (3 decks), 0 perte.
 - Lot 519 : **Bumi, Unleashed** (3 decks) — les blessures de combat à un joueur dégagent les terrains de son contrôleur et ajoutent un combat où seules les créatures-terrain peuvent attaquer. La restriction est attachée à ce combat, non au tour entier ni aux autres combats supplémentaires. Vérifié avec le script Forge et avec le texte Oracle, même si Bumi a quitté le champ de bataille entre-temps.
