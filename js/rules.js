@@ -6842,7 +6842,7 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -7307,6 +7307,17 @@
           const dsc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
           addAsk(s, ctrl, `${St().cardName(s, me)} : ${sacC[3] || 'sacrifier ' + nSac + ' permanent(s)'} ? (« ${dsc} »)`,
             { op: 'fgSacCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, sac: sacC[2], nSac, done: 0 }, it.key);
+          return;
+        }
+        // « you may blight N. If you do, … » (Boggart Mischief, Sourbread Auntie) : coût payé à la résolution
+        const blightC = /^Blight<(\d+)>$/.exec(p.Cost || '');
+        if (blightC) {
+          const nBl = +blightC[1];
+          const candsBl = bfCards(s).filter((cc) => cc && cc.ctrl === ctrl && isCreature(s.db, cc));
+          if (!candsBl.length) return; // aucune créature à affaiblir : coût non payé, « If you do » n'a pas lieu
+          const dscBl = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : blight ${nBl} (mettre ${nBl} marqueur(s) -1/-1 sur une de tes créatures) ? (« ${dscBl} »)`,
+            { op: 'fgBlightCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, blight: nBl }, it.key);
           return;
         }
         // « you may pay {1} and discard a card » (Conspiracy Theorist) : coût mixte mana + défausse
@@ -16274,6 +16285,14 @@
       fgForageSacFood(s, ch.pid, value, o, ch.key);
       return true;
     }
+    if (o.op === 'fgBlightPick') { // créature choisie pour le coût « Blight<N> » : marqueurs -1/-1 puis la suite
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
+      const cc = s.cards[value]; if (!cc || zoneOf(s, value) !== 'battlefield' || cc.ctrl !== ch.pid) return false;
+      const got = addCtr(s, cc, '-1/-1', o.blight || 1);
+      L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [ch.key, cc.key]);
+      forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+      return true;
+    }
     if (o.op === 'fgCost') {
       // Toute réponse doit CONSOMMER la question, y compris « je ne paie pas » : sinon le choix reste
       // en attente et se réarme indéfiniment (« you may pay any amount of life » à X = 0).
@@ -17070,6 +17089,15 @@
       }
       if (canEx) fgForageExileAsk(s, ch.pid, Object.assign({ op: 'fgForageExile' }, base), ch.key);
       else fgForageFoodAsk(s, ch.pid, Object.assign({ op: 'fgForageFood' }, base), ch.key);
+      return;
+    }
+    if (o.op === 'fgBlightCost') { // « you may blight N » : choisir la créature qui recevra les marqueurs -1/-1
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne blight pas (§0).`, [ch.key]); return; }
+      const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ch.pid && isCreature(s.db, cc)).map((cc) => cc.id);
+      if (!cands.length) { L(s, ch.pid, `Aucune créature à affaiblir pour §0.`, [ch.key], 'sys'); return; }
+      const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
+      addPick(s, ch.pid, `§0 : blight ${o.blight} sur quelle créature ?`, cands, { op: 'fgBlightPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, blight: o.blight }, ch.key, 0, cands.map(nm));
       return;
     }
     if (o.op === 'fgBeholdCost') { // coût « Behold<1/Dragon> » (Sarkhan, Dragon Ascendant)

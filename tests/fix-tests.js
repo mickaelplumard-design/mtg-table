@@ -22430,5 +22430,58 @@ t('Bello, Bard of the Brambles : artefacts/enchantements >= 4 deviennent 4/4 Él
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// Boggart Mischief : coût Forge « Blight<1> » payé à la résolution d'un déclencheur (« you may blight 1.
+// If you do, create two 1/1 black and red Goblin creature tokens »), puis déclencheur de mort des Gobelins.
+t('Boggart Mischief : blight 1 facultatif (coût Forge) → deux Gobelins ; mort d’un Gobelin → drain de vie', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'boggart-mischief-test';
+  db2[key] = { key, name: 'Boggart Mischief', nameFr: null, img: null, type: 'Kindred Enchantment — Goblin',
+    text: 'When this enchantment enters, you may blight 1. If you do, create two 1/1 black and red Goblin creature tokens. (To blight 1, put a -1/-1 counter on a creature you control.)\nWhenever a Goblin creature you control dies, each opponent loses 1 life and you gain 1 life.',
+    cost: '{2}{B}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null,
+    forge: 'Name:Boggart Mischief\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When this enchantment enters, you may blight 1. If you do, create two 1/1 black and red Goblin creature tokens. (To blight 1, put a -1/-1 counter on a creature you control.)\nSVar:TrigToken:AB$ Token | Cost$ Blight<1> | TokenAmount$ 2 | TokenScript$ br_1_1_goblin | TokenOwner$ You\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.Goblin+YouCtrl | TriggerZones$ Battlefield | Execute$ TrigLoseLife | TriggerDescription$ Whenever a Goblin creature you control dies, each opponent loses 1 life and you gain 1 life.\nSVar:TrigLoseLife:DB$ LoseLife | Defined$ Player.Opponent | LifeAmount$ 1 | SubAbility$ DBGainLife\nSVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 1' };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // Accepté : une créature reçoit un marqueur -1/-1 et deux jetons Gobelins 1/1 arrivent.
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bm = H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  H.yes = true; H.pickValue = bear;
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[bm], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s, 12);
+  H.pickValue = null;
+  if (((s.cards[bear].counters || {})['-1/-1'] || 0) !== 1) return 'marqueurs -1/-1 sur la créature = ' + JSON.stringify(s.cards[bear].counters);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && MT.Rules.isType(s, s.cards[c.id], 'Goblin'));
+  if (toks.length !== 2) return 'jetons Gobelins = ' + toks.length + ' (2 attendus)';
+  // Mort d'un Gobelin : chaque adversaire perd 1 PV, le contrôleur en gagne 1.
+  const pA = s.players.A.life, pB = s.players.B.life;
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', s.cards[toks[0].id], 2, false);
+  MT.Rules.sba(s);
+  H.resolve(s, 12);
+  if (s.players.B.life !== pB - 1) return 'adversaire à ' + s.players.B.life + ' PV (' + (pB - 1) + ' attendu)';
+  if (s.players.A.life !== pA + 1) return 'contrôleur à ' + s.players.A.life + ' PV (' + (pA + 1) + ' attendu)';
+  // Refus : aucun marqueur, aucun jeton.
+  const s2 = H.game(db2);
+  const bm2 = H.add(s2, 'A', key, 'battlefield');
+  const bear2 = H.add(s2, 'A', k('Hill Giant'), 'battlefield');
+  H.yes = false;
+  MT.Rules._fg.fire(s2, 'F:ChangesZone', { card: s2.cards[bm2], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s2, 12);
+  H.yes = true;
+  if (((s2.cards[bear2].counters || {})['-1/-1'] || 0) !== 0) return 'refus : des marqueurs -1/-1 ont été posés';
+  const toks2 = s2.players.A.zones.battlefield.filter((id) => s2.cards[id] && s2.cards[id].token);
+  if (toks2.length !== 0) return 'refus : ' + toks2.length + ' jeton(s) créé(s)';
+  // Aucune créature à affaiblir : le coût n'est pas payable, pas de jeton.
+  const s3 = H.game(db2);
+  const bm3 = H.add(s3, 'A', key, 'battlefield');
+  H.yes = true;
+  MT.Rules._fg.fire(s3, 'F:ChangesZone', { card: s3.cards[bm3], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s3, 12);
+  const toks3 = s3.players.A.zones.battlefield.filter((id) => s3.cards[id] && s3.cards[id].token);
+  if (toks3.length !== 0) return 'sans créature : ' + toks3.length + ' jeton(s) créé(s)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
