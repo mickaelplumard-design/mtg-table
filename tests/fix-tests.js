@@ -25848,5 +25848,36 @@ t('Nesting Grounds : une seule cible sur deux ne résout pas la capacité, deux 
   return true;
 });
 
+t('Rite of Flame : {R}{R} puis {R} par carte « Rite of Flame » dans tous les cimetières', () => {
+  const run = (dbx, label) => {
+    const s = H.game(dbx);
+    H.add(s, 'A', k('Rite of Flame'), 'graveyard');
+    H.add(s, 'B', k('Rite of Flame'), 'graveyard');
+    H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+    const me = H.add(s, 'A', k('Rite of Flame'), 'hand');
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'cast', id: me, free: true });
+    H.resolve(s);
+    const R = (s.players.A.pool || {}).R || 0;
+    if (R !== 4) return `${label} : mana R=${R} (4 attendus : 2 + 2 copies)`;
+    if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return `${label} : aucune ✋ attendue : ` + JSON.stringify(s.log.slice(-3).map((e) => e.msg));
+    // Sans copie au cimetière, la carte n’ajoute que ses deux {R} de base.
+    const s2 = H.game(dbx);
+    const me2 = H.add(s2, 'A', k('Rite of Flame'), 'hand');
+    s2.prio = { pid: 'A', passed: [] };
+    H.act(s2, 'A', { type: 'cast', id: me2, free: true });
+    H.resolve(s2);
+    const R2 = (s2.players.A.pool || {}).R || 0;
+    if (R2 !== 2) return `${label} : sans copie, mana R=${R2} (2 attendus)`;
+    return true;
+  };
+  const r1 = run(db, 'texte Oracle');
+  if (r1 !== true) return r1;
+  // Texte seul (sans script Forge), avec le nom remplacé par CARDNAME comme dans l’analyse.
+  const dbC = Object.assign({}, db); const kk = k('Rite of Flame');
+  dbC[kk] = Object.assign({}, db[kk], { forge: undefined, text: 'Add {R}{R}, then add {R} for each card named CARDNAME in each graveyard.' });
+  return run(dbC, 'sans Forge');
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -14399,6 +14399,20 @@
           } else if ((mm = t.match(/^\{([WUBRGC])\} for each tapped land your opponents control$/i))) {
             const col = mm[1].toUpperCase(); const n = bfCards(s).filter((o) => o.ctrl !== ctrl && isType(s.db, o, 'Land') && o.tapped).length;
             if (n > 0) u = Array.from({ length: n }, () => [col]); else { L(s, ctrl, `${pn(s, ctrl)} ajoute 0 mana à sa réserve.`, [], 'sys'); return; }
+          } else if ((mm = t.match(/^\{([WUBRGC])\} for each card named (.+?) in (?:each|all) graveyards?$/i))) {
+            // « Add {R} for each card named CARDNAME in each graveyard » (Rite of Flame) : compte dans TOUS les cimetières
+            const col = mm[1].toUpperCase();
+            const meC = src || (it.srcId && s.cards[it.srcId]) || (it.key && s.db[it.key] ? { key: it.key } : null);
+            const want = /^cardname$/i.test(mm[2].trim()) ? ((s.db[meC && meC.key] || {}).name || '') : mm[2].trim();
+            const wn = fgNorm(want); let n = 0;
+            if (wn) for (const q of Object.keys(s.players || {})) {
+              const P = s.players[q]; if (!P || !P.zones) continue;
+              for (const id of P.zones.graveyard || []) {
+                const gc = s.cards[id], gd = gc && (s.db[gc.key] || {});
+                if (gd.name && fgNorm(gd.name) === wn) n++;
+              }
+            }
+            if (n > 0) u = Array.from({ length: n }, () => [col]); else { L(s, ctrl, `${pn(s, ctrl)} ajoute 0 mana à sa réserve.`, [], 'sys'); return; }
           }
         }
         if (!u) {
