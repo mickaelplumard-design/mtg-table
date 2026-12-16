@@ -6390,7 +6390,7 @@
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
-    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
+    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
@@ -7539,6 +7539,8 @@
       if (api === 'MoveCounter' && ((p.Source && !String(p.Source).split(' & ').every((x) => fgDefOk(x))) || (p.ValidSource && !fgKnown(p.ValidSource)) || (p.CounterNum && p.CounterNum !== 'All' && p.CounterNum !== 'Any' && !fgAmountOk(sc, p.CounterNum)))) return 'marqueurs déplacés';
       if (api === 'Counter' && p.Destination && !/^(Exile|Hand|Library|Graveyard)$/.test(p.Destination)) return 'contresort zone';
       if (api === 'Pump' && p.Duration && !/^(Permanent|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) return 'durée ' + p.Duration;
+      // « KWChoice$ First Strike,Vigilance,Lifelink » (Angelic Skirmisher) : un mot-clé choisi parmi la liste
+      if (api === 'Pump' && p.KWChoice != null && (!String(p.KWChoice).trim() || !String(p.KWChoice).split(',').every((k) => k.trim() && fgKwArr(k.trim()).length))) return 'mot-clé ' + p.KWChoice;
       if (api === 'Mana' && !/^([WUBRGC]( [WUBRGC])*|Any|Combo Any|Combo [WUBRG]( [WUBRG])+|Chosen(Color)?)$/.test(p.Produced || '')) return 'mana ' + p.Produced;
       // Mana restreint : seule la forme « This mana can't be spent to cast nonartifact spells » (Karn, Legacy
       // Reforged) est appliquée — et seulement pour une production d'une seule couleur, le marquage se faisant
@@ -8411,6 +8413,17 @@
         case 'LoseLife': for (const q of players('You')) { const n = amt('LifeAmount'); loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV (§0).`, [me.key], 'life'); } break;
         case 'Mill': for (const q of players('You')) { const n = amt('NumCards'); const top = s.players[q].zones.library.slice(0, n); mill(s, q, n); if (p.RememberMilled) me.fgMem = (me.fgMem || []).concat(top.filter((id) => zoneOf(s, id) === 'graveyard')); } break;
         case 'Pump': case 'PumpAll': {
+          // « KWChoice$ First Strike,Vigilance,Lifelink » (Angelic Skirmisher) : le contrôleur choisit la capacité
+          // accordée à Defined$ jusqu'à la fin du tour ; la réponse reprend ce même nœud avec le choix posé.
+          if (api === 'Pump' && p.KWChoice) {
+            const ks = String(p.KWChoice).split(',').map((x) => x.trim()).filter(Boolean);
+            if (!(it.fgKwSel && ks.includes(it.fgKwSel))) {
+              const fr = (k) => fgKwArr(k).map((x) => KW_FR[x] || x).join(' / ') || k;
+              addPick(s, ctrl, `${St().cardName(s, me)} : choisis une capacité`, ks, { op: 'fgPumpKW', srcId: me.id, it, ref: name, lki: ctx.lki || [], ti: ctx.ti || 0 }, it.key, 0, ks.map(fr));
+              return;
+            }
+          }
+          const kwP = api === 'Pump' && p.KWChoice ? it.fgKwSel : p.KW;
           // « … gains suspend » (Taigam, Master Opportunist) : la carte visée est en EXIL, la suspension s'y pose
           // (c.suspended, lu par l'entretien qui retire les marqueurs temps). Aucun effet de force/endurance ici.
           if (api === 'Pump' && /Exile/i.test(String(p.PumpZone || ''))) {
@@ -8437,7 +8450,7 @@
           const list = api === 'PumpAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
           // Mots-clés accordés, avec leur valeur : « Toxic:2 » garde le nombre, « Hexproof:ChosenColor »
           // (Skrelv, Defector Mite) prend la couleur choisie à la source avant d'être traduit en clé.
-          const kwTxt = p.KW ? String(p.KW).replace(/\bChosenColor\b/g, (cardOf(me.id) || me).chosenColor || '') : '';
+          const kwTxt = kwP ? String(kwP).replace(/\bChosenColor\b/g, (cardOf(me.id) || me).chosenColor || '') : '';
           const kwMap = fgKwMap(kwTxt);
           // « double its power until end of turn » (Death Kiss) : X = la force actuelle de chaque carte
           const isDbl = (v) => /^double$/i.test(String(v || ''));
@@ -8448,16 +8461,16 @@
           for (const c of list) {
             const a1 = dblA ? Math.max(0, pt(s, c).p) : a, d1 = dblD ? Math.max(0, pt(s, c).t) : d;
             // mot-clé caché « HIDDEN This card doesn't untap during your next untap step. » (Mur de givre)
-            if (p.KW && /doesn't untap during (?:your|its controller['’]s) next untap step/i.test(String(p.KW))) c.skipUntap = (c.skipUntap || 0) + 1;
+            if (kwP && /doesn't untap during (?:your|its controller['’]s) next untap step/i.test(String(kwP))) c.skipUntap = (c.skipUntap || 0) + 1;
             // « That creature must be blocked this combat if able » (Neyith of the Dire Hunt) : blocage obligatoire
             // pour le défenseur, lu par confirmBlock (drapeau du tour, comme mustBlockT mais côté attaquant).
-            if (p.KW && /must be blocked (?:this combat )?if able/i.test(String(p.KW))) c.mustBeBlockedT = s.turn ? s.turn.n : 0;
+            if (kwP && /must be blocked (?:this combat )?if able/i.test(String(kwP))) c.mustBeBlockedT = s.turn ? s.turn.n : 0;
             if (long) { c.lmods = (c.lmods || []).concat({ p: a1, t: d1, kw: Object.keys(kwMap), pid: ctrl, until: pdu, n: s.turn ? s.turn.n : 0 }); continue; }
-            if (a1 || d1) c.mods = (c.mods || []).concat({ p: a1, t: d1 }); if (p.KW) { c.kwTemp = c.kwTemp || {}; Object.assign(c.kwTemp, kwMap); }
+            if (a1 || d1) c.mods = (c.mods || []).concat({ p: a1, t: d1 }); if (kwP) { c.kwTemp = c.kwTemp || {}; Object.assign(c.kwTemp, kwMap); }
             if (p.CounterType) { const ck = FG_CTR[p.CounterType] || String(p.CounterType).toLowerCase(); const cn = p.CounterNum ? amt('CounterNum') : 1; const got = addCtr(s, c, ck, cn); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(ck)} sur §1.`, [me.key, c.key]); }
           }
           const fA = fA0, fD = fD0;
-          if (list.length && (fA || fD || p.KW)) L(s, ctrl, `${list.length > 1 ? list.length + ' créatures gagnent' : '§1 gagne'} ${fA || fD ? (fA < 0 ? '' : '+') + fA + '/' + (fD < 0 ? '' : '+') + fD : ''}${p.KW ? ' ' + String(p.KW).toLowerCase() : ''} ${!long ? "jusqu'à la fin du tour" : pdu === 'yourTurn' ? 'jusqu’à son prochain tour' : pdu === 'next' ? 'jusqu’à la fin de son prochain tour' : 'définitivement'} (§0).`, [me.key, list[0].key]);
+          if (list.length && (fA || fD || kwP)) L(s, ctrl, `${list.length > 1 ? list.length + ' créatures gagnent' : '§1 gagne'} ${fA || fD ? (fA < 0 ? '' : '+') + fA + '/' + (fD < 0 ? '' : '+') + fD : ''}${kwP ? ' ' + String(kwP).toLowerCase() : ''} ${!long ? "jusqu'à la fin du tour" : pdu === 'yourTurn' ? 'jusqu’à son prochain tour' : pdu === 'next' ? 'jusqu’à la fin de son prochain tour' : 'définitivement'} (§0).`, [me.key, list[0].key]);
           break;
         }
         case 'PutCounter': case 'PutCounterAll': {
@@ -18390,6 +18403,15 @@
         if (value[0] === '+') { const got = addCtr(s, c, k, o.n); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(k)} ajouté(s) sur §1.`, [ch.key, c.key]); }
         else if (!ctrLocked(s, c, k)) { const m = Math.min(o.n, (c.counters || {})[k] || 0); if (m) { c.counters[k] -= m; if (!c.counters[k]) delete c.counters[k]; fire(s, 'F:CounterRemoved', { card: c, ctr: k, dmg: m }); L(s, ch.pid, `§0 : ${m} marqueur(s) ${CTRL(k)} retiré(s) de §1.`, [ch.key, c.key]); } } }
       if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
+    if (o.op === 'fgPumpKW') { // Pump | KWChoice$ … : mot-clé choisi accordé aux créatures définies jusqu'à la fin du tour
+      if (!(ch.options || []).includes(String(value))) return false;
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!me || !fe) return false;
+      const lab = (ch.labels || [])[ch.options.indexOf(String(value))] || String(value);
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit « ${lab} » (§0).`, [ch.key]);
+      o.it.fgKwSel = String(value);
+      try { forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); } finally { delete o.it.fgKwSel; }
       return true;
     }
     if (o.op === 'fgType') {

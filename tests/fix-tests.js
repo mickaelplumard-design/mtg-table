@@ -26091,5 +26091,32 @@ t('Amped Raptor : 2 énergies, exil jusqu’à non-terrain, lancement payé en �
   return true;
 });
 
+// 516. Angelic Skirmisher : au début de chaque combat, choix parmi initiative, vigilance ou lien de vie ;
+// les créatures que tu contrôles gagnent la capacité choisie jusqu'à la fin du tour (Pump | KWChoice$ Forge)
+t('Angelic Skirmisher : capacité choisie accordée aux créatures alliées jusqu’à la fin du tour', () => {
+  const AK = 'test:angelic-skirmisher';
+  const db2 = Object.assign({}, db);
+  db2[AK] = { key: AK, name: 'Test Angelic Skirmisher', type: 'Creature — Angel', power: '4', toughness: '4', cmc: 6, cost: '{4}{W}{W}', layout: 'normal',
+    text: 'Flying\nAt the beginning of each combat, choose first strike, vigilance, or lifelink. Creatures you control gain that ability until end of turn.',
+    forge: 'Name:Test Angelic Skirmisher\nK:Flying\nT:Mode$ Phase | Phase$ BeginCombat | TriggerZones$ Battlefield | Execute$ TrigChoose | TriggerDescription$ At the beginning of each combat, choose first strike, vigilance or lifelink. Creatures you control gain that ability until end of turn.\nSVar:TrigChoose:DB$ Pump | Defined$ Valid Creature.YouCtrl | KWChoice$ First Strike,Vigilance,Lifelink' };
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 5, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', AK, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  const y0 = H.pickValue; H.pickValue = 'Lifelink';
+  H.resolve(s);
+  H.pickValue = y0;
+  if ((s.choices || []).length) return 'la question du choix de capacité reste en place';
+  const mine = MT.Rules.kwOf(s, s.cards[bear]);
+  if (!mine.lifelink) return 'la créature alliée n’a pas gagné le lien de vie choisi (kw=' + JSON.stringify(mine) + ')';
+  if (MT.Rules.kwOf(s, s.cards[theirs]).lifelink) return 'une créature adverse a gagné la capacité';
+  if (MT.Rules.kwOf(s, s.cards[bear]).vigilance) return 'la créature a gagné une autre capacité que celle choisie';
+  H.nextTurn(s);
+  if (MT.Rules.kwOf(s, s.cards[bear]).lifelink) return 'le lien de vie n’a pas expiré à la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
