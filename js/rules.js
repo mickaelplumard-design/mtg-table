@@ -1717,6 +1717,7 @@
     }
     return out.join('\n');
   }
+  const WALKER_MANA_PER_WALKER = /^add \{([WUBRGC])\} for each planeswalker you control\.?$/i;
   function parseActs(text) {
     const out = [];
     for (const line of lines2(text)) {
@@ -1773,7 +1774,9 @@
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
       if (anyP) effect = effect.replace(/\s*Any player may activate this ability[^.]*\.?/gi, '').trim();
       out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf: actIf2, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
-        cost, effect, tap: /\{T\}/.test(cost), mana: /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
+        // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
+        // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
+        cost, effect, tap: /\{T\}/.test(cost), mana: !(loy && WALKER_MANA_PER_WALKER.test(effect)) && /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
         sacSelf: /sacrifice (?:CARDNAME|it|this (?:creature|artifact|enchantment|land|permanent|planeswalker))\b/i.test(cost),
@@ -5892,7 +5895,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
@@ -6264,7 +6267,7 @@
       const flt = mm[1]; const anyCtrl = /(?:YouCtrl|OppCtrl|YouOwn|OppOwn|ControlledBy |OwnedBy |\bOther\b)/.test(flt);
       n = bfCards(s).filter((c) => s.turn && c.atkTurn === s.turn.n && (anyCtrl || c.ctrl === you) && fgValid(s, me, flt, { card: c })).length;
     }
-    else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
+    else if (base === 'Count$RememberedNumber') n = ctx.rememberedNumber ?? ((me && me.fgSv && me.fgSv.RememberedNumber) || 0);
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
     else if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) { // carte retenue par le déclencheur immédiat (Cait Sith)
@@ -6735,6 +6738,10 @@
       // Dig.SkipReorder : n'a de sens que quand le reste part au cimetière ou en exil (pas de réordonnancement
       // possible). Pour une bibliothèque, l'ordre compte : Expressive Iteration garde donc la lecture du texte.
       if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '')) return 'param Dig.SkipReorder';
+      if (api === 'Dig' && p.Imprint != null) {
+        const next = p.SubAbility && fgNode(sc, p.SubAbility);
+        if (p.Imprint !== 'True' || p.ChangeNum !== 'All' || p.DestinationZone !== 'Exile' || p.ExileFaceDown || !next || next.DB !== 'Effect' || next.RememberObjects !== 'Imprinted') return 'param Dig.Imprint';
+      }
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent|Delirium|Blessing)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
       if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
@@ -8939,6 +8946,11 @@
                 me.fgMem = (me.fgMem || []).concat(got);
                 if (p.DestinationZone === 'Exile') ctx.digExiled = got;
               }
+              if (p.Imprint === 'True') {
+                const exiled = got.filter((id) => zoneOf(s, id) === 'exile');
+                me.fgImp = [...new Set([...(me.fgImp || []), ...exiled])];
+                for (const id of exiled) s.cards[id].exBy = me.id;
+              }
               { // journal : nommer le joueur et accorder le singulier (« exile la carte du dessus »)
                 const verb = p.DestinationZone === 'Exile' ? 'exile' : libTop || libBot ? 'regarde et remet' : 'révèle';
                 const quoi = `${top.length > 1 ? 'les ' + top.length + ' cartes' : 'la carte'} du dessus`;
@@ -9149,6 +9161,11 @@
         }
         case 'RemoveCounter': {
           const k = FG_CTR[p.CounterType] || String(p.CounterType || '').toLowerCase();
+          if (p.Choices === 'Permanent.YouCtrl' && p.CounterNum === '1' && p.ChoiceOptional === 'True' && p.RememberAmount === 'True') {
+            ctx.rememberedNumber = 0;
+            if (chooseCounterRemoval(s, ctrl, me.key, k, { it, srcId: me.id, rest: p.SubAbility, lki: ctx.lki, ti: ctx.ti })) return;
+            break;
+          }
           // « Defined$ ReplacedTarget / Self » : on retire sur les permanents désignés (pas seulement la source)
           // « Remove any number of counters from among permanents » (Eventide's Shadow) : le joueur choisit
           const anyN = String(p.CounterNum || '') === 'Any';
@@ -9900,6 +9917,18 @@
     ceremonieNext(s, it, srcId);
   }
   function applyEffects(s, it, text, src) {
+    if (/^remove a loyalty counter from each of any number of permanents you control\.\s+exile that many cards from the top of your library\.\s+you may play them this turn\.?$/i.test(String(text).trim())) {
+      if (!it.dry) chooseCounterRemoval(s, it.ctrl, it.key, 'loyauté', null);
+      return;
+    }
+    const walkerMana = String(text).trim().match(WALKER_MANA_PER_WALKER);
+    if (walkerMana) {
+      if (!it.dry) {
+        const n = bfCards(s).filter((c) => c.ctrl === it.ctrl && isType(s.db, c, 'Planeswalker')).length;
+        if (n) applyEffects(s, it, `Add ${`{${walkerMana[1].toUpperCase()}}`.repeat(n)}.`, src);
+      }
+      return;
+    }
     { const hm = !it.dry && String(text || '').trim().match(HELM_RE); if (hm) return helmRun(s, it, src); } // Helm of Obedience
     // Spelunking : la phrase combinée pioche + pose un terrain depuis la main n'était pas découpée par le moteur,
     // la pioche passait sans la pose. Traitée en bloc, avec le bonus conditionnel « caverne » de la même carte.
@@ -15100,6 +15129,13 @@
     s.nextCid = (s.nextCid || 0) + 1;
     s.choices.push({ cid: 'h' + s.nextCid, pid, kind: 'multi', q, items, op, key, n: 1 });
   }
+  function chooseCounterRemoval(s, pid, key, ctr, forge) {
+    const items = bfCards(s).filter((c) => c.ctrl === pid && (c.counters || {})[ctr] > 0 && !ctrLocked(s, c, ctr))
+      .map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c) }));
+    if (!items.length) return false;
+    addMulti(s, pid, `Retirer un marqueur ${CTRL(ctr)} de chacun des permanents choisis (zéro ou plus).`, items, { op: 'removeCounterEach', ctr, forge }, key);
+    return true;
+  }
   const PCTR_FR2 = { xp: 'expérience', energy: 'énergie', rad: 'rad', ticket: 'ticket' };
   // Prolifération : candidats = permanents avec des marqueurs et joueurs avec poison / marqueurs de joueur
   function startProliferate(s, pid, key) { const k = 2 ** fgRepls(s, 'prolif').filter(([o]) => o.ctrl === pid).length; for (let j = 0; j < k; j++) proliferate1(s, pid, key); }
@@ -15195,6 +15231,29 @@
       return;
     }
     const o = ch.op || {};
+    if (o.op === 'removeCounterEach') {
+      const pid = ch.pid, { ctr, forge } = o;
+      const allowed = new Set(ch.items.map((x) => x.v));
+      let n = 0;
+      for (const id of new Set(Array.isArray(values) ? values : [])) {
+        const c = s.cards[id];
+        if (!allowed.has(id) || !c || c.ctrl !== pid || zoneOf(s, id) !== 'battlefield' || !((c.counters || {})[ctr] > 0) || ctrLocked(s, c, ctr)) continue;
+        if (!--c.counters[ctr]) delete c.counters[ctr]; // CounterRemoved est émis par sba.
+        L(s, pid, `§0 : un marqueur ${CTRL(ctr)} retiré de §1.`, [ch.key, c.key]);
+        n++;
+      }
+      if (forge) {
+        const fe = fgEntry(s, forge.it);
+        if (fe && forge.rest) forgeRun(s, forge.it, fe.sc, forge.rest, { me: fe.card, src: fe.card, lki: forge.lki, ti: forge.ti, rememberedNumber: n });
+      } else for (const id of s.players[pid].zones.library.slice(0, n)) {
+        St().moveCard(s, pid, id, { zone: 'exile' }, true);
+        if (zoneOf(s, id) !== 'exile') continue;
+        const c = s.cards[id];
+        c.mayPlay = { pid, until: 'turn', n: s.turn.n, land: true };
+        L(s, pid, `${pn(s, pid)} exile §1 et peut la jouer ce tour-ci (§0).`, [ch.key, c.key]);
+      }
+      return true;
+    }
     if (o.op === 'craft') { // 702.167 : exil des cartes choisies + la source revient transformée sous le contrôle de son propriétaire
       const src = s.cards[o.srcId]; if (!src || zoneOf(s, o.srcId) !== 'battlefield') return true;
       const min = o.min || 4; const cands = craftCands(s, ch.pid, src); const valid = new Set(cands.map((x) => x.id));

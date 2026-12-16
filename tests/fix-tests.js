@@ -21991,5 +21991,86 @@ for (const withForge of [true, false]) t(`Cemetery Prowler (${withForge ? 'Forge
   return true;
 });
 
+const chandra521 = {
+  name: 'Chandra, Legacy of Fire', type: 'Legendary Planeswalker — Chandra', cost: '{3}{R}{R}', loyalty: '3',
+  text: 'At the beginning of your end step, Chandra deals X damage to each opponent, where X is the number of planeswalkers you control.\n+1: Add {R} for each planeswalker you control.\n0: Remove a loyalty counter from each of any number of permanents you control. Exile that many cards from the top of your library. You may play them this turn.',
+  forge: [
+    'Name:Chandra, Legacy of Fire',
+    'T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDealDamage | TriggerDescription$ At the beginning of your end step, CARDNAME deals X damage to each opponent, where X is the number of planeswalkers you control.',
+    'SVar:TrigDealDamage:DB$ DealDamage | Defined$ Opponent | NumDmg$ X',
+    'SVar:X:Count$Valid Planeswalker.YouCtrl',
+    'A:AB$ Mana | Cost$ AddCounter<1/LOYALTY> | Produced$ R | Amount$ X | Planeswalker$ True | SpellDescription$ Add {R} for each planeswalker you control.',
+    'A:AB$ RemoveCounter | Cost$ AddCounter<0/LOYALTY> | Choices$ Permanent.YouCtrl | CounterType$ LOYALTY | CounterNum$ 1 | ChoiceOptional$ True | Planeswalker$ True | SubAbility$ DBExile | RememberAmount$ True | SpellDescription$ Remove a loyalty counter from each of any number of permanents you control. Exile that many cards from the top of your library. You may play them this turn.',
+    'SVar:DBExile:DB$ Dig | Defined$ You | DigNum$ Z | ChangeNum$ All | DestinationZone$ Exile | Imprint$ True | SubAbility$ DBEffect',
+    'SVar:DBEffect:DB$ Effect | StaticAbilities$ STPlay | ForgetOnMoved$ Exile | RememberObjects$ Imprinted | SubAbility$ DBCleanup',
+    'SVar:STPlay:Mode$ Continuous | Affected$ Card.IsRemembered | MayPlay$ True | AffectedZone$ Exile | Description$ You may play them this turn.',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True',
+    'SVar:Z:Count$RememberedNumber',
+  ].join('\n'),
+};
+for (const withForge of [true, false]) {
+  const fixture = Object.assign({}, db, {
+    chandra521: Object.assign({}, chandra521, { forge: withForge ? chandra521.forge : '' }),
+    walker521: { name: 'Planeswalker de test', type: 'Planeswalker', loyalty: '4', text: '' },
+  });
+  t(`Chandra (${withForge ? 'Forge' : 'Oracle'}) : zéro ou un marqueur par permanent choisi, puis exil jouable ce tour`, () => {
+    const s = H.game(fixture); s.choices = [];
+    const chandra = H.add(s, 'A', 'chandra521', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const empty = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const enemy = H.add(s, 'B', 'walker521', 'battlefield');
+    s.cards[chandra].counters = { 'loyauté': 3 };
+    s.cards[bear].counters = { 'loyauté': 2, '+1/+1': 1 };
+    s.cards[enemy].counters = { 'loyauté': 4 };
+    MT.Rules.sba(s);
+    const land = H.add(s, 'A', k('Forest'), 'library');
+    const spell = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const third = H.add(s, 'A', k('Plains'), 'library');
+    s.players.A.zones.library = [land, spell, third];
+    H.act(s, 'A', { type: 'activate', id: chandra, idx: 1 });
+    if (!s.stack.length || s.stack[0].needT || s.choices.length) return 'la capacité doit aller en pile sans cibler';
+    if (withForge) s.stack[0].fgForce = true;
+    for (let i = 0; i < 10 && s.stack.length && !s.choices.length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const choice = s.choices.find((c) => c.kind === 'multi');
+    if (!choice || choice.items.map(({ v }) => v).sort().join() !== [chandra, bear].sort().join()) return 'choix limité aux permanents contrôlés portant un marqueur manquant';
+    if (!!choice.op.forge !== withForge) return 'la voie attendue (Forge ou Oracle) n’a pas été utilisée';
+    H.act(s, 'A', { type: 'choose', cid: choice.cid, values: [chandra, bear, bear, empty, enemy] });
+    if (s.choices.length || s.cards[chandra].counters['loyauté'] !== 2 || s.cards[bear].counters['loyauté'] !== 1 || s.cards[bear].counters['+1/+1'] !== 1 || s.cards[enemy].counters['loyauté'] !== 4) return 'mauvais retrait de marqueurs';
+    if (H.zone(s, land) !== 'exile' || H.zone(s, spell) !== 'exile' || H.zone(s, third) !== 'library') return 'exactement les deux premières cartes doivent être exilées';
+    s.players.A.pool = { G: 2 };
+    if (!MT.Rules.castCheck(s, 'A', spell).ok) return 'le sort exilé n’est pas lançable avec son mana';
+    H.act(s, 'A', { type: 'cast', id: land });
+    if (H.zone(s, land) !== 'battlefield') return 'le terrain exilé n’est pas jouable';
+    H.add(s, 'B', k('Forest'), 'library');
+    H.nextTurn(s);
+    if (s.cards[spell].mayPlay || H.zone(s, spell) !== 'exile') return 'la permission doit expirer sans déplacer la carte';
+    H.nextTurn(s);
+    s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+    const fifth = H.add(s, 'A', k('Forest'), 'library');
+    H.act(s, 'A', { type: 'activate', id: chandra, idx: 1 });
+    if (!s.stack.length) return 'activation suivante manquante';
+    if (withForge) s.stack[0].fgForce = true;
+    H.resolve(s);
+    return H.zone(s, fifth) === 'library' && s.cards[bear].counters['loyauté'] === 1 || 'choisir zéro ne doit rien retirer ni exiler';
+  });
+  t(`Chandra (${withForge ? 'Forge' : 'Oracle'}) : +1 compte les planeswalkers à la résolution, puis blessures à l’étape de fin`, () => {
+    const s = H.game(fixture);
+    const src = H.add(s, 'A', 'chandra521', 'battlefield');
+    const ally = H.add(s, 'A', 'walker521', 'battlefield');
+    const departing = H.add(s, 'A', 'walker521', 'battlefield');
+    const enemy = H.add(s, 'B', 'walker521', 'battlefield');
+    for (const id of [src, ally, departing, enemy]) s.cards[id].counters = { 'loyauté': 3 };
+    H.act(s, 'A', { type: 'activate', id: src, idx: 0 });
+    if (s.stack.length !== 1 || (s.players.A.pool || {}).R || s.cards[src].counters['loyauté'] !== 4) return 'le +1 doit ajouter la loyauté et aller en pile sans produire de mana immédiat';
+    MT.State._.moveCard(s, 'A', departing, { zone: 'graveyard' }, true);
+    H.resolve(s);
+    if (s.players.A.pool.R !== 2) return 'le +1 doit produire deux manas rouges';
+    const life = s.players.B.life;
+    MT.Rules.enter(s, 'end');
+    H.resolve(s);
+    return s.players.B.life === life - 2 || 'la capacité de fin doit infliger deux blessures à l’adversaire';
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
