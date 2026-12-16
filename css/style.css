@@ -2781,3 +2781,35 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   cursor: default;
   pointer-events: none;
 }
+
+/* ---------- Gestion du deck sur téléphone (iPhone) : tout se replie au lieu de déborder ----------
+   Safari agrandit la modale si un enfant flex refuse de rétrécir (les 8 bulles d'action sur une
+   seule ligne) : la largeur de la modale est bornée et les groupes passent à la ligne. */
+#modalWrap { grid-template-columns: minmax(0, 1fr); }
+#modal { min-width: 0; max-width: 100%; }
+#modal .mb { min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 560px) {
+  #modal .dv-mh { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  #modal .dv-mh h3 { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+  #modal .dv-acts { flex: 1 1 100%; width: 100%; max-width: 100%; min-width: 0; margin-left: 0;
+    flex-wrap: wrap; justify-content: flex-start; gap: 5px; }
+  #modal .dv-acts > button, #modal .dv-acts > .dv-fmt-wrap { flex: 0 0 var(--dv-w); width: var(--dv-w); min-width: 0; }
+  #modal .dv-acts > button[data-close] { flex: 0 0 auto; width: auto; min-width: 92px; }
+  #modal .dv-ana-h { min-width: 0; max-width: 100%; gap: 5px 6px; }
+  #modal .dv-ana-c { min-width: 0; max-width: 100%; }
+  #modal .dv-ana-c > span { min-width: 0; max-width: 100%; }
+  #modal .dv-lh { min-width: 0; max-width: 100%; }
+  #modal .dv-views { flex: 1 1 100%; width: 100%; margin-left: 0; gap: 6px; }
+  #modal .dv-views button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+  #modal .dv-charts, #modal .dv-curve, #modal .dv-pies, #modal .dv-brd, #modal .dv-sel { min-width: 0; max-width: 100%; }
+  #modal .dv-ctabs { min-width: 0; max-width: 100%; }
+  #modal .dv-pies { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; width: 100%; }
+  #modal .dv-pie-box { width: auto; min-width: 0; padding: 4px 5px 5px; }
+  #modal .dv-pie-row { gap: 4px; min-width: 0; }
+  #modal .dv-pie-c { flex: 0 0 52px; width: 52px; height: 52px; }
+  #modal .dv-pie { width: 52px; height: 52px; }
+  #modal .dv-pie-l { min-width: 0; }
+  #modal .dv-pie-li { gap: 2px; font-size: 10px; }
+  #modal .dv-pie-li .pip.sym { width: 11px; height: 11px; flex-basis: 11px; }
+  #modal .dv-pie-li b { font-size: 10px; }
+}
