@@ -26526,5 +26526,61 @@ t('Copie avec deux déclencheurs : le jeton est exilé au lancement suivant', ()
   return !s.players.A.zones.battlefield.includes(tok.id) || 'jeton encore présent';
 });
 
+t('Kopala, Warden of Waves : sorts et capacités adverses ciblant un Merfolk coûtent {2} de plus', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Kopala, Warden of Waves'), 'battlefield');
+  const mer = H.add(s, 'A', k("Kiora's Follower"), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bMer = H.add(s, 'B', k("Kiora's Follower"), 'battlefield');
+  s.turn.pid = 'B'; s.turn.step = 'main1'; s.prio = { pid: 'B', passed: [] };
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const boltA = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const c1 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: mer }], force: true });
+  const c2 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: bear }], force: true });
+  const c3 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: bMer }], force: true });
+  const c4 = MT.Rules.castCheck(s, 'A', boltA, { targets: [{ id: mer }], force: true });
+  if (c1.adj !== 2) return 'Foudre adverse sur le merfolk : adj=' + c1.adj + ' (2 attendu)';
+  if (c2.adj !== 0) return 'Foudre adverse sur une non-merfolk : adj=' + c2.adj + ' (0 attendu)';
+  if (c3.adj !== 0) return 'Foudre sur son propre merfolk : adj=' + c3.adj + ' (0 attendu)';
+  if (c4.adj !== 0) return 'Foudre de A sur son merfolk : adj=' + c4.adj + ' (0 attendu)';
+  // Paiement réel : la Foudre coûte {R}, puis {2} à la sélection de la cible merfolk (3 montagnes engagées au total)
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Mountain'), 'battlefield');
+  H.act(s, 'B', { type: 'cast', id: bolt });
+  const bi = s.stack.find((x) => x.cardId === bolt);
+  if (!bi) return 'Foudre non lancée';
+  H.act(s, 'B', { type: 'setTargets', sid: bi.sid, targets: [{ id: mer }] });
+  const tappedB = bfCardsOf(s, 'B').filter((c) => c.tapped && /Mountain/.test(String((s.db[c.key] || {}).type || ''))).length;
+  if (tappedB !== 3) return 'montagnes engagées = ' + tappedB + ' (3 attendues)' + ' | log=' + H.log(s, 4).join(' / ');
+  if (!s.log.some((e) => /taxe de Kopala/i.test(String(e.msg || '')))) return 'taxe non journalisée : ' + H.log(s, 5).join(' / ');
+  // Capacité activée : {T} d'un Kiora's Follower adverse qui cible le merfolk → {2} en plus à la sélection de la cible
+  const fol = H.add(s, 'B', k("Kiora's Follower"), 'battlefield');
+  const idx = MT.Rules.info(s.db, s.cards[fol]).acts.findIndex((a) => /untap/i.test(String(a.effect || a.text || '')));
+  if (idx < 0) return 'capacité « untap » introuvable';
+  for (let i = 0; i < 2; i++) H.add(s, 'B', k('Mountain'), 'battlefield');
+  const chkA = MT.Rules.activateCheck(s, 'B', fol, idx, {});
+  if (!chkA.ok) return 'activation refusée : ' + chkA.why;
+  H.act(s, 'B', { type: 'activate', id: fol, idx });
+  const ai = s.stack.find((x) => x.kind === 'ability' && x.srcId === fol);
+  if (!ai) return 'capacité non activée';
+  H.act(s, 'B', { type: 'setTargets', sid: ai.sid, targets: [{ id: mer }] });
+  const tappedB2 = bfCardsOf(s, 'B').filter((c) => c.tapped && /Mountain/.test(String((s.db[c.key] || {}).type || ''))).length;
+  if (tappedB2 !== 5) return 'montagnes engagées après capacité = ' + tappedB2 + ' (5 attendues)' + ' | log=' + H.log(s, 4).join(' / ');
+  // Sans mana pour la taxe : la capacité est annulée, le permanent rendu et le merfolk intact
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Kopala, Warden of Waves'), 'battlefield');
+  const mer2 = H.add(s2, 'A', k("Kiora's Follower"), 'battlefield');
+  const fol2 = H.add(s2, 'B', k("Kiora's Follower"), 'battlefield');
+  s2.turn.pid = 'B'; s2.turn.step = 'main1'; s2.prio = { pid: 'B', passed: [] };
+  const idx2 = MT.Rules.info(s2.db, s2.cards[fol2]).acts.findIndex((a) => /untap/i.test(String(a.effect || a.text || '')));
+  H.act(s2, 'B', { type: 'activate', id: fol2, idx: idx2 });
+  const ai2 = s2.stack.find((x) => x.kind === 'ability' && x.srcId === fol2);
+  if (!ai2) return 'capacité non activée (sans mana)';
+  H.act(s2, 'B', { type: 'setTargets', sid: ai2.sid, targets: [{ id: mer2 }] });
+  if (s2.stack.length) return 'capacité maintenue faute de mana pour la taxe : ' + JSON.stringify(s2.stack.map((x) => x.key));
+  if (s2.cards[fol2].tapped) return 'Kiora\'s Follower resté engagé après annulation';
+  if (!s2.log.some((e) => /taxe de Kopala/i.test(String(e.msg || '')))) return 'annulation non journalisée : ' + H.log(s2, 5).join(' / ');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

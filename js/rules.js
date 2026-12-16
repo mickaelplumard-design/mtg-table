@@ -1189,10 +1189,10 @@
         && sc.svar.AffectedX === 'Count$TypesSharedWith ValidExile Card.ExiledWithSource';
       const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && [p.SVarCompare, p.PresentCompare].every((v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
       const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell'].includes(k))
-        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player|Player\.Opponent)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         // « … that target enchanted creature » (Strong Back) : la cible de la réduction est la créature enchantée
         // par la source. La réduction est alors subordonnée à la cible choisie (voir castCheck0, tgtOk).
-        && (!p.ValidTarget || /^(?:Creature|Permanent)\.EnchantedBy$/.test(p.ValidTarget));
+        && (!p.ValidTarget || /^(?:Creature|Permanent)\.EnchantedBy$/.test(p.ValidTarget) || (p.Mode === 'RaiseCost' && safeC(p.ValidTarget))); // Kopala : « … that target a Merfolk you control »
       // « This spell costs {X} less to cast, where X is … » (Ghalta, The Great Henge) : montant variable, calculé au lancement
       const selfX = (p) => p.Mode === 'ReduceCost' && p.ValidCard === 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(All|Hand|Stack)?$/.test(p.EffectZone || '')
         && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Amount', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k)) && costC(p) && fgAmountOk(sc, p.Amount || '1');
@@ -1207,7 +1207,19 @@
         out.lines.push(l);
         for (const p of mine) { if (flashS(p)) { out.statics.push({ scope: 'fg:CastWithFlash', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
           const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: linkedTypeCost(p) || /^\d+$/.test(p.Amount || '1') ? null : p.Amount, sharedExileTypes: linkedTypeCost(p), f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null };
-          out.rmods.push(p.Mode === 'ReduceCost' ? Object.assign({ k: 'reduce', other: false, all: p.Activator !== 'You' }, x) : Object.assign({ k: 'tax', opp: p.Activator === 'Opponent' }, x)); }
+          if (p.Mode === 'RaiseCost') out.statics.push({ scope: 'player', fg: p, sc, raiseTax: true, p: 0, t: 0, kw: [] }); // statique produite (taxe ciblée : Kopala)
+          out.rmods.push(p.Mode === 'ReduceCost' ? Object.assign({ k: 'reduce', other: false, all: p.Activator !== 'You' }, x) : Object.assign({ k: 'tax', opp: /^(Opponent|Player\.Opponent)$/.test(p.Activator || '') }, x)); }
+        continue;
+      }
+      // « Les capacités que tes adversaires activent qui ciblent un X que tu contrôles coûtent {N} de plus » (Kopala) :
+      // statique lue à la sélection des cibles (setTargets), la cible n'étant connue qu'à ce moment-là.
+      const raiseAb = (p) => p.Mode === 'RaiseCost' && p.Type === 'Ability' && /^(Opponent|Player\.Opponent)$/.test(p.Activator || '')
+        && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k))
+        && costC(p) && /^\d+$/.test(p.Amount || '1') && p.ValidTarget && safeC(p.ValidTarget)
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.Relative == null || p.Relative === 'True');
+      if (mine.length && mine.every(raiseAb)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, raiseAbTax: { n: +(p.Amount || 1), vt: p.ValidTarget }, p: 0, t: 0, kw: [] });
         continue;
       }
       // « Les capacités activées des artefacts que tu contrôles coûtent {1} de moins » (Forensic Gadgeteer) :
@@ -5077,7 +5089,12 @@
       const nn = m.sharedExileTypes ? sharedExileTypeCount(s, s.cards[m.srcId], i.type) : m.n * kk;
       if (nn) { adj -= nn; adjTxt.push('−' + nn); }
     }
-    for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
+    const taxTgtOk = (m) => { if (!m.vt) return true; // taxe ciblée (« … that target a Merfolk you control », Kopala) : seulement si une cible correspond
+      const srcC = s.cards[m.srcId];
+      const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
+      if (!tgs.length) return false; // cible pas encore connue : pas de taxe à l'aveugle (elle est payée à la sélection des cibles)
+      return tgs.some((t) => fgValid(s, srcC || { ctrl: pid }, m.vt, { card: t })); };
+    for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m) && taxTgtOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
     const exileCut = PC0.exileCut;
     if (loc.zone === 'exile' && exileCut && s.turn && exileCut.tn === s.turn.n) { adj -= exileCut.n; adjTxt.push('−' + exileCut.n); }
     // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci
@@ -5351,6 +5368,7 @@
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
     const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, kickN: c.kickN, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined });
     if (item && opts.copy) item.fgCopy = true; // copie lancée par un effet (Arcane Bombardment) : pas un sort LANCÉ (707.10)
+    if (item && opts.targets && opts.targets.length) item.taxTgtPaid = true; // taxe ciblée déjà comptée par castCheck (cibles fournies)
     if (item && treSpent) item.treSpent = true;
     if (item) item.paySnap = paySnapS;
     // Mercurial Spelldancer : « when you next cast an instant or sorcery spell this turn, copy that spell »
@@ -20909,6 +20927,45 @@
           warn(s, pid, `Il manque ${miss} cible${miss > 1 ? 's' : ''} pour §0 (${list.length}/${it.nT}).`, [it.key]);
           return true;
         }
+        // Taxe ciblée (Kopala, Warden of Waves) : « Spells your opponents cast that target a Merfolk you control cost {2} more » /
+        // « Abilities your opponents activate that target a Merfolk you control cost {2} more ». La cible n'est connue qu'ici :
+        // le supplément est payé à la sélection des cibles (comme l'effort), la capacité étant annulée s'il n'est pas payable.
+        { const tgcs = list.map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
+          let taxTgt = 0, taxSrc = null;
+          if (tgcs.length && !it.retarget) {
+            if (it.kind === 'spell' && !it.copy && !it.taxTgtPaid) {
+              for (const o of bfCards(s)) { if (o.ctrl === it.ctrl) continue;
+                for (const st of info(s.db, o).statics) if (st.raiseTax && st.fg && st.fg.ValidTarget) {
+                  if (tgcs.some((t) => fgValid(s, o, st.fg.ValidTarget, { card: t }))) { taxTgt += +(st.fg.Amount || 1); taxSrc = o; } } }
+            } else if (it.kind === 'ability' && !it.trig) {
+              for (const o of bfCards(s)) { if (o.ctrl === it.ctrl) continue;
+                for (const st of info(s.db, o).statics) if (st.raiseAbTax) {
+                  if (tgcs.some((t) => fgValid(s, o, st.raiseAbTax.vt, { card: t }))) { taxTgt += (st.raiseAbTax.n || 0); taxSrc = o; } } }
+            }
+          }
+          if (taxTgt > 0) {
+            const plan = planPay(s, it.ctrl, '{' + taxTgt + '}', 0, 0);
+            if (!plan.ok) {
+              if (it.kind === 'ability') {
+                s.stack = s.stack.filter((x) => x !== it);
+                const P3 = s.players[it.ctrl];
+                if (P3) { P3.pool = Object.assign({}, (it.paySnap && it.paySnap.pool) || {}); P3.poolSnow = { ...((it.paySnap && it.paySnap.poolSnow) || {}) };
+                  if (it.paySnap && it.paySnap.life != null && P3.life < it.paySnap.life) P3.life = it.paySnap.life;
+                  if (it.paySnap && it.paySnap.energy != null) { P3.pc.energy = it.paySnap.energy; P3.enRem = it.paySnap.enRem; }
+                  for (const id of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id)) {
+                    if (((it.paySnap && it.paySnap.tapped) || []).includes(id)) continue;
+                    if (s.cards[id]) s.cards[id].tapped = false;
+                  } }
+                if (it.paySnap) undoSacs(s, it.paySnap);
+                warn(s, it.ctrl, `Taxe de ${St().cardName(s, taxSrc)} : il faut {${taxTgt}} de plus pour cibler §0. Capacité de §1 annulée, mana et permanents rendus.`, [tgcs[0].key, it.key]);
+                return true;
+              }
+              warn(s, it.ctrl, `Taxe de ${St().cardName(s, taxSrc)} : il faut {${taxTgt}} de plus pour cibler §0.`, [tgcs[0].key]);
+              it.targets = []; it.needT = true; return false;
+            }
+            const paid = execPay(s, it.ctrl, plan);
+            L(s, it.ctrl, `${pn(s, it.ctrl)} paie {${taxTgt}} (taxe de ${St().cardName(s, taxSrc)})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [taxSrc.key], 'cast');
+          } }
         it.targets = list; it.needT = false;
         if (it.optionalTargets || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(list.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
         { const sc0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] && info(s.db, s.cards[it.cardId]).text.match(/^Strive — (?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im); if (sc0 && list.length > 1) { const cost = sc0[1].repeat(list.length - 1); const plan = planPay(s, pid, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
