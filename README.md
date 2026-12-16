@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 096 cartes automatisées sur 34 482** (87,3 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 100 cartes automatisées sur 34 482** (87,3 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 608 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 753 cartes bloquées, 7 sans fiche.
+  **10 609 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 752 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 513 : **Tuktuk Scrapper** (3 decks ; débloque aussi Acolyte Hybrid, Cosmic Horror et Sylvan Primordial au corpus) — déclencheur « Whenever this creature or another Ally you control enters, you may destroy target artifact. If that artifact is put into a graveyard this way, this creature deals damage to that artifact's controller equal to the number of Allies you control. » : le paramètre Forge `RememberDestroyed$ True` est accepté pour `DB$ Destroy` (jusqu'ici réservé à `DestroyAll`) et la carte réellement mise au cimetière est mémorisée (`me.fgMem`), si bien que le `DealDamage | Defined$ TargetedController | ConditionCheckSVar$ Y` (`Y: Remembered$Amount`) qui suit ne part que si l'artefact a bien été détruit.
+  Vérifié : l'artefact adverse est proposé comme cible (pas la créature), détruit, et son contrôleur subit 2 blessures avec Tuktuk + un autre Allié ; refuser le « you may » laisse l'artefact en place et ne blesse personne ; carte comptée automatisée par `coverage`.
+  Mesure : decks **10 608 → 10 609 / 11 368**, corpus **30 096 → 30 100 / 34 482**, bloquées **753 → 752**, gain 1 carte (3 decks), 0 perte.
 - Lot 512 : **Winter Orb** (3 decks) — statique conditionnelle « As long as CARDNAME is untapped, players can't untap more than one land during their untap steps. » : `parseStatics` produit la statique (`untapOneLand` / `needsUntapped`) et l'étape de dégagement ne compte qu'un terrain par joueur tant qu'un permanent porteur de cette statique est **dégagé** au début de l'étape (même plafond que Winter Moon, mais sur tous les terrains et conditionné à l'état du permanent).
   Vérifié : orbe dégagé, un seul des deux terrains engagés se dégage ; orbe engagé (il ne se dégage pas ce tour), les deux se dégagent ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 607 → 10 608 / 11 368**, corpus **30 095 → 30 096 / 34 482**, bloquées **754 → 753**, gain 1 carte (3 decks), 0 perte.
