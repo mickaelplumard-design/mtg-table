@@ -1235,8 +1235,9 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
 .dv-acts > button[data-close] { flex: 0 0 auto; width: auto; min-width: 92px; }
 .dv-acts button { justify-content: center; padding-left: 0; padding-right: 0; }
 .dv-acts button[data-dvgaps], .dv-acts button[data-dvdel], .dv-acts button[data-dvfav], .dv-acts button[data-dvren], .dv-acts button[data-dvedit] { padding: 0; font-size: 15px; line-height: 1; }
-.dv-acts button[data-dvfav].on { background: #ffd700; border-color: #ffd700; color: #1b1b1b; }
-.dv-acts .dv-fmt-wrap > button.dv-fmt { flex: 0 0 100%; width: 100%; min-width: 0; padding: 0; font-size: 12px; font-weight: 600; }
+.dv-acts button[data-dvfav].on { background: color-mix(in srgb, #d8b24a 24%, transparent); border-color: #d8b24a; color: #1b1b1b; }
+.dv-acts .dv-fmt-wrap > button { flex: 0 0 100%; width: 100%; min-width: 0; padding: 0; }
+.dv-acts .dv-fmt-wrap > button.dv-fmt { font-size: 12px; font-weight: 600; }
 .dv-acts button.dv-fmt.legal { color: #7dffa8; border-color: #7dffa8; background: color-mix(in srgb, #7dffa8 12%, transparent); }
 .dv-acts button.dv-fmt.illegal { color: #ff8a8a; border-color: #ff8a8a; background: color-mix(in srgb, #ff8a8a 12%, transparent); }
 .dv-fmt-wrap { position: relative; display: inline-flex; }
@@ -1247,6 +1248,11 @@ html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop {
 .dv-fmt-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; }
 .dv-fmt-row .dv-th { flex: 0 0 36px; }
 .dv-fmt-ok { display: block; font-size: 12px; }
+.dv-gap-pop { width: min(380px, 84vw); }
+.dv-gap-msg { display: block; margin: 0 0 5px; font-size: 12.5px; line-height: 1.35; }
+.dv-gap-pop .dv-fmt-row { align-items: flex-start; }
+.dv-gap-pop .dv-fmt-row i { color: #c9c9c9; }
+.dv-gap-pop .dv-fmt-row .grow { min-width: 0; }
 .mh .by { font-size: 13px; font-weight: 400; }
 .mh .by b { color: #d9c08a; font-weight: 600; }
 #deckPanel .deck-list li { padding: 7px 8px; gap: 7px; }

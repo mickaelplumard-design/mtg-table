@@ -7027,14 +7027,6 @@
       if (cmBtn) { modal.curveMode = cmBtn.dataset.dvcm; modal.curveSel = null; renderModal(); return; }
       const barBtn = e.target.closest('[data-dvb]');
       if (barBtn) { const idx = +barBtn.dataset.dvb; modal.curveSel = modal.curveSel === idx ? null : idx; renderModal(); return; }
-      if (e.target.closest('[data-dvgaps]')) {
-        const d = modal.deck;
-        if (!MT.Rules || !MT.Rules.coverage) { toast('Le moteur n’est pas encore chargé.'); return; }
-        const back = Object.assign({}, modal);
-        gapReport = Object.assign({ name: d.name }, auditDeck(d.db || {}, d.cards || []));
-        openModal({ type: 'gaps', from: back });
-        return;
-      }
       const favBtn = e.target.closest('[data-dvfav]');
       if (favBtn) {
         const on = toggleFav(modal.deck.id);
@@ -7459,8 +7451,22 @@
           ${br.bracket <= 2 ? '<div class="muted">Les brackets 1 et 2 ont les mêmes restrictions : seul le thème ou l’intention les distingue.</div>' : ''}
         </div>` : ''}
       </div>` : '';
+      const gapInfo = (MT.Rules && MT.Rules.coverage) ? auditDeck(dk.db || {}, dk.cards || []) : null;
+      const gapCards = gapInfo ? (gapInfo.gaps || []) : [];
+      let gapPopHtml = '';
+      if (!gapInfo) gapPopHtml = '<span class="muted">Le moteur n’est pas encore chargé.</span>';
+      else {
+        gapPopHtml = `<b class="dv-fmt-tit">🔍 Automatisation — ${esc(dk.name)}</b><span class="dv-gap-msg"><b>${gapInfo.ok}/${gapInfo.total} cartes jouées entièrement.</b>${gapCards.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : gapCards.length ? ` Les ${gapCards.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</span>`;
+        if (gapCards.length) gapPopHtml += gapCards.map((x) => {
+          const def = x.img || ((dk.db || {})[x.k] || {}).img || '';
+          const saved = x.k ? (artCloud(x.k) || (LS.get('mt.arts', {}) || {})[x.k] || {}).img : '';
+          const img = saved || def;
+          return `<span class="dv-fmt-row">${img ? `<span class="dv-th" data-zimg="${esc(img)}" data-img="${esc(img)}"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}<span class="grow"><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></span></span>`;
+        }).join('');
+      }
+      const gapWrap = `<span class="dv-fmt-wrap"><button type="button" class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button><span class="dv-fmt-pop dv-gap-pop" role="tooltip"><span class="dv-fmt-box">${gapPopHtml}</span></span></span>`;
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
-        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${duelBadge}${multiBadge}<button type="button" class="small ghost dv-fav${estFavDeck ? ' on' : ''}" data-dvfav title="${estFavDeck ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${estFavDeck ? 'true' : 'false'}">⭐</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck" aria-label="Renommer ce deck">✏️</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit title="${edit ? 'Terminer la modification' : 'Modifier ce deck'}" aria-label="${edit ? 'Terminer la modification' : 'Modifier ce deck'}">${edit ? '✓' : '🛠️'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
+        <span class="dv-acts">${duelBadge}${multiBadge}${gapWrap}<button type="button" class="small ghost dv-fav${estFavDeck ? ' on' : ''}" data-dvfav title="${estFavDeck ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${estFavDeck ? 'true' : 'false'}">⭐</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck" aria-label="Renommer ce deck">📝</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit title="${edit ? 'Terminer la modification' : 'Modifier ce deck'}" aria-label="${edit ? 'Terminer la modification' : 'Modifier ce deck'}">${edit ? '✓' : '🛠️'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         ${anaHtml}
@@ -7468,7 +7474,7 @@
       box.onmouseover = null;
       const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }
       const placeFmt = (w) => {
-        const pop = w.querySelector('.dv-fmt-pop'), b = w.querySelector('.dv-fmt'); if (!pop || !b) return;
+        const pop = w.querySelector('.dv-fmt-pop'), b = w.querySelector('.dv-fmt') || w.querySelector('button'); if (!pop || !b) return;
         const br = b.getBoundingClientRect(), wr = w.getBoundingClientRect();
         const modalRect = (document.getElementById('modal') || document.documentElement).getBoundingClientRect();
         const pw = pop.offsetWidth || Math.min(320, innerWidth * 0.8);
@@ -7479,7 +7485,7 @@
         pop.style.left = (left - wr.left) + 'px'; pop.style.transform = 'none';
       };
       box.querySelectorAll('.dv-fmt-wrap').forEach((w) => {
-        const b = w.querySelector('.dv-fmt');
+        const b = w.querySelector('.dv-fmt') || w.querySelector('button');
         const open = () => {
           box.querySelectorAll('.dv-fmt-wrap.open').forEach((x) => { if (x !== w) x.classList.remove('open'); });
           w.classList.add('open'); placeFmt(w);
