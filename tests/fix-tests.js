@@ -24980,5 +24980,39 @@ t("Lich's Mastery : chaque PV perdu exile un permanent ou une carte de la main/c
   return true;
 });
 
+// Master of Predicaments : « choose a card in your hand. That player guesses whether the card's mana value is
+// greater than 4. If the player guessed wrong, you may cast the card without paying its mana cost. »
+t("Master of Predicaments : deviner la valeur de mana, lancement gratuit si erreur", () => {
+  const forge = `Name:Master of Predicaments
+K:Flying
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigGuess | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, choose a card in your hand. That player guesses whether the card's mana value is greater than 4. If the player guessed wrong, you may cast the card without paying its mana cost.
+SVar:TrigGuess:DB$ ChooseCard | Mandatory$ True | ChoiceZone$ Hand | Defined$ You | Choices$ Card.YouOwn | AILogic$ RandomNonLand | SubAbility$ DBGuess
+SVar:DBGuess:DB$ GenericChoice | Defined$ TriggeredTarget | Choices$ GuessGreaterThanFour,GuessNotGreaterThanFour | AILogic$ Random | ShowChoice$ True | Guess$ True
+SVar:GuessGreaterThanFour:DB$ Play | Controller$ You | Defined$ ChosenCard | Optional$ True | WithoutManaCost$ True | ConditionDefined$ ChosenCard | ConditionPresent$ Card.cmcLE4+nonLand | ConditionCompare$ GE1 | SpellDescription$ That card's mana value is greater than 4
+SVar:GuessNotGreaterThanFour:DB$ Play | Controller$ You | Defined$ ChosenCard | Optional$ True | WithoutManaCost$ True | ValidSA$ Spell | ConditionDefined$ ChosenCard | ConditionPresent$ Card.cmcGT4+nonLand | ConditionCompare$ GE1 | SpellDescription$ That card's mana value is not greater than 4`;
+  const fixture = {
+    key: 'fridayPredicaments', name: 'Master of Predicaments', type: 'Creature — Sphinx', cost: '{3}{U}{U}', cmc: 5, power: '5', toughness: '4',
+    text: "Flying\nWhenever this creature deals combat damage to a player, choose a card in your hand. That player guesses whether the card's mana value is greater than 4. If the player guessed wrong, you may cast the card without paying its mana cost.",
+    forge,
+  };
+  const run = (handName, guess) => {
+    const s = H.game(Object.assign({}, db, { fridayPredicaments: fixture }));
+    const mp = H.add(s, 'A', 'fridayPredicaments', 'battlefield');
+    const card = H.add(s, 'A', k(handName), 'hand');
+    s.combat = { attackers: { [mp]: 'B' }, pw: {}, blockers: {}, declared: true }; s.cards[mp].atkTurn = s.turn.n;
+    H.yes = true; H.multiValues = [card]; H.pickValue = guess;
+    try { MT.Rules._combatDamage(s, false); H.resolve(s); } finally { H.multiValues = null; H.pickValue = null; H.yes = true; }
+    return { s, card, zone: H.zone(s, card) };
+  };
+  let r = run('Hill Giant', 'GuessGreaterThanFour');
+  if (r.zone !== 'battlefield' || r.s.cards[r.card].ctrl !== 'A') return 'cmc 4 + mauvaise devinette : zone ' + r.zone;
+  if (!r.s.log.some((e) => /Bob choisit/.test(e.msg))) return 'le joueur blessé (Bob) n’a pas été celui qui devine';
+  r = run('Silumgar, the Drifting Death', 'GuessGreaterThanFour');
+  if (r.zone !== 'hand') return 'cmc 6 + bonne devinette : la carte devait rester en main (zone ' + r.zone + ')';
+  r = run('Silumgar, the Drifting Death', 'GuessNotGreaterThanFour');
+  if (r.zone !== 'battlefield') return 'cmc 6 + mauvaise devinette : zone ' + r.zone;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

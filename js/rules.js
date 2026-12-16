@@ -6289,7 +6289,7 @@
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
@@ -10189,8 +10189,10 @@
             const d1 = /^Discard<(\d+)\/Card>$/.exec(uc1); if (d1) return `Défausser ${d1[1]} carte(s)`;
             const s1 = /^Sac<(\d+)\/([^/>]+)/.exec(uc1); if (s1) return `Sacrifier ${/^Creature$/i.test(s1[2]) ? 'une créature' : s1[2].replace(/\./g, ' ').toLowerCase()}`;
             return String(nd.SpellDescription || r).replace(/CARDNAME/g, St().cardName(s, me)); };
-          // « ValidTgts$ Opponent » (Indulgent Tormentor, Combustible Gearhulk) : c'est l'adversaire CIBLÉ qui choisit
-          const tpT = (tg.find((t) => t && t.pid) || {}).pid;
+          // « ValidTgts$ Opponent » (Indulgent Tormentor, Combustible Gearhulk) : c'est l'adversaire CIBLÉ qui choisit ;
+          // « Defined$ TriggeredTarget » (Master of Predicaments) : le joueur ciblé par le déclencheur (ctx.lki)
+          // ou, pour un déclencheur de blessures, le joueur blessé (ctxPid)
+          const tpT = (tg.find((t) => t && t.pid) || (ctx.lki || []).find((t) => t && t.pid) || (it.targets || []).find((t) => t && t.pid) || (it.ctxPid && s.players[it.ctxPid] ? { pid: it.ctxPid } : {}) || {}).pid;
           addPick(s, tpT || (/Opponent/i.test(String(p.Defined || '')) ? (opps[0] || ctrl) : (players('You')[0] || ctrl)), `${St().cardName(s, me)} : choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: tg, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
           return;
         }
