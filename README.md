@@ -18,15 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 136 cartes automatisées sur 34 482** (87,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 137 cartes automatisées sur 34 482** (87,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 599 cartes automatisées sur 11 368** soit **93,3 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 762 cartes bloquées, 7 sans fiche.
+  **10 600 cartes automatisées sur 11 368** soit **93,3 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 761 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
-- Lot 522 : **Grist, the Hunger Tide** (13 decks) — le +1 utilise la répétition conditionnelle Forge (`RepeatCheckSVar` / `RepeatSVarCompare`) : tant que la carte meulée est un Insecte, il pose un marqueur de loyauté et recommence (jeton + meule à chaque tour). La statique `CharacteristicDefining` avec `ExcludeZone$ Battlefield` le rend créature 1/1 Insecte hors du champ (`fgOutTy` pour les types lus par `fgValid`, `fgSetPT` pour la force/endurance), y compris dans les filtres Forge et les comptages de cartes de créature au cimetière. Vérifié avec Forge.
-  Mesure à bases identiques : decks **10 598 → 10 599 / 11 368**, corpus **30 134 → 30 136 / 34 482**, bloquées **763 → 762** (corpus 4032 → 4030), pondéré **98,6 %**, 0 régression, 1078 → 1080 tests.
+- Lot 523 : **Rooftop Storm** (6 decks) — la statique Forge `AlternativeCost` avec un filtre de carte (`ValidCard$ Creature.Zombie`) et un coût `{0}` est reconnue : les sorts de créature Zombie se lancent à `{0}` sans terrain, les autres créatures restent bloquées. Vérifié avec Forge.
+  Mesure à bases identiques : decks **10 599 → 10 600 / 11 368**, corpus **30 136 → 30 137 / 34 482**, bloquées **762 → 761** (corpus 4030 → 4029), pondéré **98,6 %**, 0 régression, 1080 → 1081 tests.
 - Intégration Friday du 16/12 (15 lots, 23 tests ajoutés) : **Hatchery Sliver**, **Aetherflux Conduit**, **Altar of the Wretched**, **Assaultron Dominator**, **Bane of Bala Ged**, **Bello, Bard of the Brambles**, **Boggart Mischief**, **Cayth, Famed Mechanist**, **Chandra, Acolyte of Flame**, **Cleaver Skaab**, **Dawnglade Regent**, **Dihada, Binder of Wills**, **Doors of Durin**, **Forgotten Creation**, **Gornog, the Red Reaper**.
   Mesure à bases identiques : decks **10 569 → 10 598 / 11 368** (93,0 → 93,3 %), corpus **30 067 → 30 134 / 34 482** (87,2 → 87,4 %), bloquées **792 → 763** (corpus 4099 → 4032), pondéré **98,5 → 98,6 %**, 0 régression, 1055 → 1078 tests.
 - Lot 521 : **Chandra, Legacy of Fire** (3 decks) — le 0 retire un marqueur loyauté de chacun des permanents choisis, sans ciblage, puis exile autant de cartes jouables ce tour-ci. Le +1 produit son mana rouge à la résolution de la capacité, d’après les planeswalkers alors contrôlés. Vérifié avec Forge et avec le texte Oracle.
