@@ -1804,23 +1804,24 @@
       // La couleur du salon reste celle de MON joueur, même quand l'écran joue le 2ᵉ joueur (même ordinateur)
       const ownPid = (net && net.localPids && net.localPids()[0]) || PID;
       const meP = V && V.players && V.players[ownPid];
+      // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
+      // Aussi en cours de partie : l'invité qui a choisi sa couleur après le lancement la gardait pour lui
+      // seul et son pseudo restait neutre sur les autres appareils. Fait avant de lire la couleur du salon :
+      // l'action d'état redessine le salon, et la couleur recalculée ensuite est bien la nouvelle.
+      if (meP && meP.name && ownPid === PID) {
+        const key = ((net && net.code) || '') + '|' + meP.name;
+        if (colorAppliedFor !== key) {
+          const want = colorMemo(meP.name);
+          const has = String(meP.color || '').toLowerCase();
+          if (!want || has === String(want).toLowerCase() || (colorTries[key] || 0) >= 4) colorAppliedFor = key;
+          else { colorTries[key] = (colorTries[key] || 0) + 1; act({ type: 'setColor', color: want }); }
+        }
+      }
       if (roomEl) {
         // La couleur retenue pour ce pseudo passe avant celle de l'état (et s'applique dès l'écran créer/rejoindre)
         const myName = (meP && meP.name) || LS.get('mt.name', '') || '';
         const memoCol = colorMemo(myName);
         const col = (ownPid ? pcol(ownPid) : '') || memoCol || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
-        // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
-        // Aussi en cours de partie : l'invité qui a choisi sa couleur après le lancement la gardait pour lui
-        // seul et son pseudo restait neutre sur les autres appareils.
-        if (meP && meP.name && ownPid === PID) {
-          const key = ((net && net.code) || '') + '|' + meP.name;
-          if (colorAppliedFor !== key) {
-            const want = colorMemo(meP.name);
-            const has = String(meP.color || '').toLowerCase();
-            if (!want || has === String(want).toLowerCase() || (colorTries[key] || 0) >= 4) colorAppliedFor = key;
-            else { colorTries[key] = (colorTries[key] || 0) + 1; act({ type: 'setColor', color: want }); }
-          }
-        }
         // Nouvelle salle : on rafraîchit tout de suite « Parties en cours » (sinon il faut attendre 20 s)
         const rcNow = ((document.querySelector('#roomCode') || {}).textContent || '').trim();
         if (rcNow && rcNow !== lastRoomCode) { lastRoomCode = rcNow; setTimeout(() => { try { refreshRooms(); } catch (e) { /* pas prêt */ } }, 300); }
