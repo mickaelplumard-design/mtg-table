@@ -7038,7 +7038,33 @@
         return;
       }
       if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; renderModal(); return; }
-      if (e.target.closest('[data-dvren]')) { const nm = prompt('Nouveau nom du deck :', modal.deck.name || ''); if (nm && nm.trim() && nm.trim() !== modal.deck.name) { deckEditSave({ name: nm.trim().slice(0, 80) }); renderDeckList(); toast('Deck renommé.'); } return; }
+      if (e.target.closest('[data-dvren]')) {
+        const h3 = e.currentTarget.querySelector('.mh h3');
+        if (!h3) return;
+        const deja = h3.querySelector('.dv-ren-in');
+        if (deja) { try { deja.focus(); deja.select(); } catch (err) { /* ignore */ } return; }
+        const dk0 = modal.deck;
+        const by = h3.querySelector('.by');
+        const byHtml = by ? by.outerHTML : '';
+        h3.innerHTML = `<span class="dv-ren"><input id="dvRenIn" class="dv-ren-in" type="text" maxlength="80" value="${esc(dk0.name || '')}" aria-label="Nouveau nom du deck" autocomplete="off"><button type="button" class="small primary dv-ren-ok" title="Valider le nouveau nom" aria-label="Valider le nouveau nom">✓</button></span>${byHtml ? ' ' + byHtml : ''}`;
+        const inp = h3.querySelector('#dvRenIn'), okB = h3.querySelector('.dv-ren-ok');
+        const valider = () => {
+          if (!modal || modal.type !== 'deckView' || !modal.deck || modal.deck.id !== dk0.id) return;
+          const v = String(inp.value || '').trim();
+          if (v.length < 1) { toast('Le nom doit contenir au moins 1 caractère.'); try { inp.focus(); } catch (err) { /* ignore */ } return; }
+          if (v === dk0.name) { renderModal(); return; }
+          deckEditSave({ name: v.slice(0, 80) });
+          renderDeckList();
+          toast('Deck renommé.');
+        };
+        inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); valider(); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); renderModal(); }
+        });
+        okB.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); valider(); });
+        try { inp.focus(); inp.select(); } catch (err) { /* ignore */ }
+        return;
+      }
       const dvDel = e.target.closest('[data-dvdel]');
       if (dvDel) {
         const d = modal.deck;
