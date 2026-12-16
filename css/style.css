@@ -217,6 +217,11 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 .dv-th-item { position: relative; display: inline-flex; flex: none; }
 .dv-th { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; border: 1px solid #ffffff40; background: #0b0d12; cursor: pointer; }
 .dv-th:hover { border-color: var(--accent); }
+.deck-list li .dcmd:hover:not(.none):not(:disabled) { border-color: var(--accent); }
+#playerList .pcmd:hover:not(.none) { border-color: var(--accent); }
+#roomsList .cmdart:hover { box-shadow: 0 0 0 1px var(--accent), 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.gap-art:hover, .gc-art:hover { border-color: var(--accent); }
+.chip.cmdd:hover .cmdav { border-color: var(--accent); }
 .dv-th img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; pointer-events: none; }
 .dv-th.none { color: var(--muted); font-size: 15px; }
 .dv-th-n { position: absolute; top: -4px; right: -4px; z-index: 2; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--accent); color: #10141a; font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; }
@@ -1254,9 +1259,9 @@ html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop {
 .dv-gap-pop .dv-fmt-row i { color: #c9c9c9; }
 .dv-gap-pop .dv-fmt-row .grow { min-width: 0; }
 .mh .by { font-size: 13px; font-weight: 400; }
-.mh h3 .dv-ren { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
-.mh h3 .dv-ren-in { width: min(340px, 48vw); min-width: 120px; max-width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 6px; background: #10131a; color: inherit; font: inherit; }
-.mh h3 .dv-ren-ok { flex: 0 0 34px; width: 34px; min-width: 34px; height: 32px; min-height: 32px; padding: 0; justify-content: center; }
+.mh h3 .dv-ren { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; flex: 0 1 auto; }
+.mh h3 .dv-ren-in { width: clamp(110px, 30vw, 220px); min-width: 0; max-width: 100%; height: 30px; padding: 0 7px; border: 1px solid var(--accent); border-radius: 6px; background: #10131a; color: inherit; font: inherit; font-size: 14px; font-weight: 700; }
+.mh h3 .dv-ren-ok { flex: 0 0 30px; width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; justify-content: center; font-size: 14px; }
 .mh .by b { color: #d9c08a; font-weight: 600; }
 #deckPanel .deck-list li { padding: 7px 8px; gap: 7px; }
 #deckPanel .deck-list li > button.small { padding: 3px 7px; font-size: 11.5px; }
