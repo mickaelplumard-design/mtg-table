@@ -285,7 +285,7 @@
       // Room : la moitié lancée est la porte déverrouillée (sans lancer : les deux restent verrouillées)
       { const dd = s.db[c.key] || {}; if (from.zone !== 'battlefield' && /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1) {
           c.doors = [c.half === 0, c.half === 1]; if (c.half == null) c.doors = [false, false]; } }
-      if (from.zone !== 'battlefield') { c.tapped = false; c.back = !!to.back; } // « return it to the battlefield transformed »
+      if (from.zone !== 'battlefield') { c.tapped = !!to.tapped; c.back = !!to.back; } // état d'arrivée, avant les remplacements et déclencheurs
       if (to.x != null) { c.x = clamp(to.x); c.y = clamp(to.y); } else autoPlace(s, dest, c);
     }
     if (to.zone === 'exile' && to.exileLook) { c.faceDown = true; c.exileLook = to.exileLook; }

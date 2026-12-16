@@ -27807,5 +27807,45 @@ t('Assimilation Aegis : copie la créature exilée uniquement pendant cet attach
   return true;
 });
 
+t('Lot 590 : Averna, the Chaos Bloom — choix d’un terrain de cette cascade avant le sort', () => {
+  const a = { name: 'Averna, the Chaos Bloom', type: 'Legendary Creature — Elemental Shaman', cost: '{G}{U}{R}', cmc: 3, power: '4', toughness: '2', text: 'As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped. (Do this after the last card is exiled but before deciding whether to cast a nonland card.)' };
+  const cs = { name: 'Témoin cascade', type: 'Creature — Elf', cost: '{3}', cmc: 3, power: '2', toughness: '2', text: 'Cascade' };
+  for (const [owner, hasHit, take] of [['A', true, true], ['A', true, false], ['A', false, true], ['B', true, false]]) {
+    const s = H.game({ ...db, averna590: a, cascade590: cs });
+    const z = s.players.A.zones;
+    z.library.length = 0;
+    s.choices = [];
+    H.add(s, owner, 'averna590', 'battlefield');
+    const first = H.add(s, 'A', k('Forest'), 'library');
+    const second = H.add(s, 'A', k('Island'), 'library');
+    const outside = H.add(s, 'A', k('Mountain'), 'exile');
+    const hit = hasHit ? H.add(s, 'A', k('Grizzly Bears'), 'library') : null;
+    z.library.splice(0, z.library.length, first, second, ...(hit ? [hit] : []));
+    const src = H.add(s, 'A', 'cascade590', 'hand');
+    s.players.A.landsPlayed = 1;
+    s.players.A.pool = { C: 3 };
+    H.act(s, 'A', { type: 'cast', id: src });
+    for (let i = 0; i < 10 && !s.choices.length && s.prio && s.stack.some((x) => x.op === 'cascade'); i++) H.act(s, s.prio.pid, { type: 'pass' });
+    if (owner === 'A') {
+      const land = s.choices.find((q) => q.kind === 'pick' && q.options.includes(second));
+      if (!land) return 'la cascade ne propose pas de mettre un terrain exilé en jeu';
+      if (!land.options.includes(first) || land.options.includes(outside) || land.options.includes(hit) || s.choices.some((q) => q.op?.op === 'revealCast')) return 'choix du terrain hors lot ou demandé après le sort';
+      const skip = land.options.find((v) => v !== first && v !== second);
+      if (!skip) return 'prendre un terrain doit rester facultatif';
+      H.act(s, 'A', { type: 'choose', cid: land.cid, value: take ? second : skip });
+    }
+    const spell = s.choices.find((q) => q.op?.op === 'revealCast');
+    if (!!spell !== hasHit) return 'le choix du sort doit suivre le choix du terrain si un sort a été trouvé';
+    const castHit = hasHit && take;
+    if (spell) H.act(s, 'A', { type: 'choose', cid: spell.cid, answer: castHit });
+    if (castHit && !s.stack.some((x) => x.cardId === hit)) return 'le sort trouvé doit pouvoir être lancé gratuitement';
+    H.resolve(s);
+    if (s.choices.length || H.zone(s, outside) !== 'exile' || H.zone(s, first) !== 'library' || (hit && H.zone(s, hit) !== (castHit ? 'battlefield' : 'library'))) return 'cartes déplacées hors du lot ou cascade non terminée';
+    if (H.zone(s, second) !== (take ? 'battlefield' : 'library') || (take && !s.cards[second].tapped) || s.players.A.landsPlayed !== 1) return 'le terrain choisi doit arriver engagé sans consommer de pose de terrain';
+    if (s.log.some((entry) => /✋/.test(entry.msg))) return 'intervention manuelle pendant la cascade';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

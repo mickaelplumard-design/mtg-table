@@ -2509,6 +2509,7 @@
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
       if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
       if (/^Storm(?: \(|$)/.test(l)) out.push({ k: 'storm' });
+      if (/^As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped(?:\.|$)/i.test(l)) out.push({ k: 'cascadeLand' });
       if ((m = l.match(/^Replicate ((?:\{[^}]+\})+)\s*(?:\(|$)/i))) out.push({ k: 'replicate', cost: m[1] });
       if ((m = l.match(/^Each (.+?) spell you cast has replicate\. The replicate cost is equal to its mana cost\.?\s*(?:\(|$)/i))) out.push({ k: 'replicateGrant', f: m[1] });
       if (/^Cascade(?: \(|\b)/i.test(l)) { const n0 = ((l.split('(')[0].match(/\bcascade\b/gi)) || []).length; for (let i = 0; i < Math.max(1, n0); i++) out.push({ k: 'cascade' }); } // « Cascade, cascade, cascade, cascade » (Apex Devastator) = 4 instances
@@ -5422,7 +5423,23 @@
       const c = s.cards[id]; if (c && !isType(s.db, c, 'Land') && mvOf(s, c) <= max) { hit = c; break; }
     }
     L(s, pid, `${mode === 'cascade' ? 'Cascade' : 'Découverte ' + max} de §0 : ${ex.length} carte(s) exilée(s)${hit ? ', on trouve §1' : ', rien trouvé'}.`, [srcKey].concat(hit ? [hit.key] : []));
-    for (const id of ex.filter((x) => !hit || x !== hit.id).sort(() => Math.random() - 0.5)) St().moveCard(s, pid, id, { zone: 'library', pos: 'bottom' }, true);
+    const sources = mode === 'cascade' ? bfCards(s).filter((c) => c.ctrl === pid && info(s.db, c).rmods.some((m) => m.k === 'cascadeLand')).map((c) => c.key) : [];
+    continueReveal(s, pid, { ex, hitId: hit && hit.id, max, mode, sources });
+  }
+  function continueReveal(s, pid, o) {
+    const { ex, hitId, max, mode, sources } = o;
+    if (sources.length) {
+      const lands = ex.filter((id) => zoneOf(s, id) === 'exile' && isType(s.db, s.cards[id], 'Land'));
+      if (lands.length) {
+        const [key, ...next] = sources;
+        addPick(s, pid, 'Cascade : mettre un terrain exilé de cette façon sur le champ de bataille engagé ?', lands.concat('none'),
+          { ...o, op: 'cascadeLand', sources: next }, key, lands.length,
+          lands.map((id) => St().cardName(s, s.cards[id])).concat('Ne prendre aucun terrain'));
+        return;
+      }
+    }
+    const hit = hitId && zoneOf(s, hitId) === 'exile' ? s.cards[hitId] : null;
+    for (const id of ex.filter((x) => x !== hitId && zoneOf(s, x) === 'exile').sort(() => Math.random() - 0.5)) St().moveCard(s, pid, id, { zone: 'library', pos: 'bottom' }, true);
     s.lastDisc = { pid, key: hit ? hit.key : null, id: hit ? hit.id : null, max: max };
     if (hit) addAsk(s, pid, `${St().cardName(s, hit)} : la lancer sans payer son coût ? (Non → ${mode === 'cascade' ? 'dessous de la bibliothèque' : 'dans ta main'})`, { op: 'revealCast', id: hit.id, mode }, hit.key);
   }
@@ -18015,6 +18032,16 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'cascadeLand') {
+      if (!ch.options.includes(value)) return false;
+      if (value !== 'none' && o.ex.includes(value) && zoneOf(s, value) === 'exile' && isType(s.db, s.cards[value], 'Land')) {
+        const c = s.cards[value];
+        St().moveCard(s, ch.pid, value, { zone: 'battlefield', pid: ch.pid, tapped: true }, true);
+        if (zoneOf(s, value) === 'battlefield') L(s, ch.pid, `Cascade : ${pn(s, ch.pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé' : ''}.`, [c.key]);
+      }
+      continueReveal(s, ch.pid, o);
+      return true;
+    }
     if (o.op === 'clashFoe' || o.op === 'clashPlace') {
       if (!ch.options.includes(value)) return false;
       if (o.op === 'clashFoe') revealClash(s, o, value);
