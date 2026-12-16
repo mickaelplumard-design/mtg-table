@@ -518,6 +518,7 @@
     if (MT.Srv) { try { MT.Srv.garderProfil(nm, c); } catch (e) { /* hors ligne */ } }
     try {
       colorAppliedFor = '';
+      for (const k in colorTries) delete colorTries[k];
       if (net && net.code) renderRoom();
     } catch (e) { /* pas en salle */ }
     try { if (V && V.phase === 'game') renderGame(); } catch (e) { /* pas en partie */ }
@@ -1816,7 +1817,7 @@
           if (colorAppliedFor !== key) {
             const want = colorMemo(meP.name);
             const has = String(meP.color || '').toLowerCase();
-            if (!want || has === want || (colorTries[key] || 0) >= 4) colorAppliedFor = key;
+            if (!want || has === String(want).toLowerCase() || (colorTries[key] || 0) >= 4) colorAppliedFor = key;
             else { colorTries[key] = (colorTries[key] || 0) + 1; act({ type: 'setColor', color: want }); }
           }
         }
@@ -1839,7 +1840,7 @@
             const key = ((net && net.code) || '') + '|' + p.name;
             if (colorAppliedFor !== key) continue;
           }
-          if (String(colorMemo(p.name)) !== String(p.color)) rememberColor(p.name, String(p.color));
+          if (String(colorMemo(p.name) || '').toLowerCase() !== String(p.color || '').toLowerCase()) rememberColor(p.name, String(p.color));
         }
         // Noms colorés : on redessine bibliothèque et statistiques quand joueurs ou couleurs changent
         const sig = (V && V.order ? V.order : []).map((pid) => { const p = V.players[pid] || {}; return (p.name || '') + ':' + (p.color || ''); }).join('|');
