@@ -26719,5 +26719,38 @@ t('Shaman en-Kor : la prochaine blessure d’une source choisie contre une créa
   return true;
 });
 
+// 561. Satoru Umezawa : ninjutsu {2}{U}{B} accordé aux créatures en main + déclencheur de fouille une fois par tour
+t('Satoru Umezawa : ninjutsu accordé en main, déclencheur « top three » une seule fois par tour', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'ecombat' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Satoru Umezawa'), 'battlefield');
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const nj = H.add(s, 'A', k('Hill Giant'), 'hand');
+  const c1 = H.add(s, 'A', k('Island'), 'library');
+  const c2 = H.add(s, 'A', k('Forest'), 'library');
+  const c3 = H.add(s, 'A', k('Mountain'), 'library');
+  s.players.A.pool = { C: 2, U: 1, B: 1 };
+  s.combat = { attackers: { [atk]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+  MT.Rules.sba(s);
+  const chk = MT.Rules.specialCheck(s, 'A', nj, 'ninjutsu');
+  if (!chk.ok) return 'ninjutsu non accordé à la créature en main : ' + chk.why;
+  MT.Rules.action(s, 'A', { type: 'special', id: nj, kind: 'ninjutsu' });
+  H.resolve(s, 30);
+  if (!s.players.A.zones.battlefield.includes(nj)) return 'le ninja n’est pas arrivé';
+  if (!s.players.A.searching) return 'déclencheur « look at the top three » non déclenché';
+  if ((s.players.A.peek || []).length !== 3) return 'cartes regardées = ' + (s.players.A.peek || []).length + ' (3 attendues)';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: c2 });
+  if (!(s.players.A.zones.hand || []).includes(c2)) return 'la carte choisie n’est pas allée en main';
+  const lib = s.players.A.zones.library || [];
+  if (lib.length !== 2 || !lib.includes(c1) || !lib.includes(c3)) return 'le reste n’est pas au-dessous : ' + JSON.stringify(lib);
+  // Une seule fois par tour : un deuxième ninjutsu ne déclenche plus la fouille
+  s.players.A.pool = { C: 2, U: 1, B: 1 };
+  const chk2 = MT.Rules.specialCheck(s, 'A', atk, 'ninjutsu');
+  if (!chk2.ok) return 'second ninjutsu refusé : ' + chk2.why;
+  MT.Rules.action(s, 'A', { type: 'special', id: atk, kind: 'ninjutsu' });
+  H.resolve(s, 30);
+  if (s.players.A.searching) return 'le déclencheur s’est déclenché deux fois dans le même tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -753,7 +753,7 @@
       && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(x.trim().replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
-      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
+      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
       && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
       && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
@@ -1841,7 +1841,10 @@
         break; }
       case 'Taps': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: o && o.ctrl }) && (p.Attacker !== 'True' || !!ctx.attacker); break;
       case 'Untaps': case 'Transformed': case 'Mutates': case 'BecomesCrewed': case 'BecomeMonstrous': r = vc('ValidCard', { card: o }); break;
-      case 'SpellCastOrCopy': case 'SpellCopy': case 'AbilityCast': r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid }); break;
+      case 'SpellCastOrCopy': case 'SpellCopy': case 'AbilityCast': r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid })
+        && (p.ValidSA == null || String(p.ValidSA).split(',').every((x) => { const m = x.trim().match(/^(?:SpellAbility|Activated|Spell)(?:\.(!)?(ManaAbility|Ninjutsu|Loyalty))?$/); if (!m) return false;
+          if (m[2] === 'Ninjutsu') return m[1] ? !ctx.ninjutsu : !!ctx.ninjutsu;
+          if (m[2] === 'ManaAbility') return !!m[1]; return true; })); break;
       case 'Countered': r = vc('ValidCard', { card: o }) && (p.ValidSA !== 'Spell' || !!ctx.spell) && (!/YouCtrl$/.test(p.ValidCause || '') || ctx.pid === c.ctrl) && (!/OppCtrl$/.test(p.ValidCause || '') || (ctx.pid != null && ctx.pid !== c.ctrl)); break;
       case 'ChangesController': r = vc('ValidCard', { card: o }) && vc('ValidOriginalController', { pid: ctx.prev }); break;
       case 'BecomesTargetOnce': r = vc('ValidTarget', { card: o }) && (p.ValidSource === 'Spell' ? !!ctx.spell : p.ValidSource === 'Activated' ? !ctx.spell : vc('ValidSource', ctx.other ? { card: ctx.other } : null)); break;
@@ -5760,7 +5763,7 @@
     }
     const paid = execPay(s, pid, chk.plan);
     const eng = paid && paid.length ? ' — engage : ' + paid.join(', ') : '';
-    if (kind === 'ninjutsu') { const un = ninUnbl(s, pid); addPick(s, pid, `${St().cardName(s, c)} : ninjutsu — renvoie dans ta main une créature attaquante non bloquée`, un, { op: 'ninja', id }, c.key, null, un.map((a) => St().cardName(s, s.cards[a]))); return; }
+    if (kind === 'ninjutsu') { fire(s, 'F:AbilityCast', { card: c, pid, ninjutsu: true }); const un = ninUnbl(s, pid); addPick(s, pid, `${St().cardName(s, c)} : ninjutsu — renvoie dans ta main une créature attaquante non bloquée`, un, { op: 'ninja', id }, c.key, null, un.map((a) => St().cardName(s, s.cards[a]))); return; }
     // Cyclage, exhumer, embaumer, éterniser : capacités activées (défausse / exil = coût), l'effet va sur la pile
     if (kind === 'reinforce') { const m = info(s.db, c).rmods.find((x) => x.k === 'reinforce'); St().moveCard(s, pid, id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} défausse §0 (renfort)${eng}.`, [c.key]); // 702.77
       pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: `Put ${m.n === 1 ? 'a +1/+1 counter' : m.n + ' +1/+1 counters'} on target creature.`, cond: 'renfort', needT: true, nT: 1, targets: [] }); fire(s, 'oppdiscard', { pid, card: c }); if (s.prio) startPrio(s, pid); return; }
@@ -19605,6 +19608,7 @@
     if (n === 'Affinity' && /^[A-Z][a-z]+$/.test(a || '') && b == null) return 'Affinity for ' + a.toLowerCase() + 's';
     if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }
     if (n === 'Unearth' && /^[0-9WUBRGCX ]+$/.test(a || '') && b == null) return 'Unearth ' + fgMc(a); // Solemn Doomguide
+    if (n === 'Ninjutsu' && a && /^[0-9WUBRGCX ]+$/.test(a) && b == null) return 'Ninjutsu ' + fgMc(a); // Satoru Umezawa
     if (n === 'Encore') { // Sliver Gravemother : Encore:X:XAlternative$ Number$ConvertedManaCost → coût = valeur de mana
       const dyn = String(b || '');
       if (/ConvertedManaCost/.test(dyn) || /^(X|ConvertedManaCost)$/.test(a || '')) return 'Encore {%MV}';
