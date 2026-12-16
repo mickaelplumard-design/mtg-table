@@ -4181,9 +4181,17 @@
   const MODE_FR = { one: 'un mode', two: 'deux modes', three: 'trois modes', four: 'quatre modes', five: 'cinq modes', six: 'six modes', 'one or both': 'un mode ou les deux', 'one or more': 'un ou plusieurs modes', 'any number': 'les modes voulus', 'up to one': 'au plus un mode', 'up to two': 'jusqu’à deux modes' };
   function castMode(s, it) { const ms = modeSpec(it.text, { s, pid: it.ctrl, opts: it }); if (!ms) return;
     let sets = ms.sets; if (ms.mcost.length || ms.esc || ms.entwine) sets = sets.filter((x) => !modeCost(ms, x) || planPay(s, it.ctrl, modeCost(ms, x), 0, 0).ok);
+    const canSkip = it.trig && ms.how === 'up to one';
+    if (canSkip) sets = sets.filter((xs) => xs.every((k) => {
+      const m = ms.bullets[k].match(RETURN_STACK_SPELL);
+      return !m || s.stack.some((o) => returnSpellTarget(it, o, !!m[1]));
+    }));
+    if (canSkip && !sets.length) { it.modeSel = []; it.nT = 0; it.needT = false; return; }
     if (!sets.length) { L(s, it.ctrl, `Aucun mode payable pour §0.`, [it.key], 'warn'); return; }
     it.modePend = true; it.needT = false;
-    addPick(s, it.ctrl, `${St().cardName(s, { key: it.key })} : choisis ${MODE_FR[ms.how] || ms.howFr}`, sets.map((x) => x.join(',')), { op: 'castMode', sid: it.sid, costs: sets.map((x) => modeCost(ms, x)) }, it.key, null, modeLabels(s, it, ms, sets)); }
+    const values = sets.map((x) => x.join(',')), labels = modeLabels(s, it, ms, sets);
+    if (canSkip) { values.push('none'); labels.push('Aucun mode'); }
+    addPick(s, it.ctrl, `${St().cardName(s, { key: it.key })} : choisis ${MODE_FR[ms.how] || ms.howFr}`, values, { op: 'castMode', sid: it.sid, costs: sets.map((x) => modeCost(ms, x)) }, it.key, null, labels); }
   // Choix des modes proposé AVANT le paiement (même menu que le kicker / les aventures).
   // Chaque entrée donne le coût supplémentaire du mode et dit si le coût total (base + mode) est payable.
   function castModeChoices(s, pid, id, opts) {
@@ -4336,6 +4344,16 @@
     const A = creatureTypesOf(s, a), B = creatureTypesOf(s, b);
     return A.includes('*') || B.includes('*') || A.some((x) => B.includes(x));
   };
+  const RETURN_STACK_SPELL = /^return target spell( you don['’]t control)? to its owner['’]s hand\.?$/i;
+  const returnSpellTarget = (it, o, otherCtrl) => o.kind === 'spell' && o.sid !== it.sid && (!otherCtrl || o.ctrl !== it.ctrl);
+  function returnStackSpell(s, it, sid, otherCtrl) {
+    const i = s.stack.findIndex((o) => o.sid === sid && returnSpellTarget(it, o, otherCtrl));
+    if (i < 0) return;
+    const [o] = s.stack.splice(i, 1);
+    const c = o.cardId && s.cards[o.cardId];
+    if (c) St().placeCard(s, c.id, c.owner, 'hand');
+    L(s, it.ctrl, c ? `§0 est renvoyé(e) de la pile dans la main de son propriétaire.` : `La copie de §0 quitte la pile.`, [o.key], 'sys');
+  }
   function tgtCands(s, pid, sid, picked) {
     const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return [];
     // `picked` : nombre de cibles déjà choisies, ou la LISTE des cibles choisies (app.js) — la liste sert à
@@ -4343,6 +4361,8 @@
     const chosen = Array.isArray(picked) ? picked : [];
     const nPicked = Array.isArray(picked) ? chosen.length : (picked || 0);
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
+    const bounce = String(txt || '').trim().match(RETURN_STACK_SPELL);
+    if (bounce) return s.stack.filter((o) => returnSpellTarget(it, o, !!bounce[1])).map((o) => ({ sid: o.sid }));
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
     let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, perP = false;
@@ -13599,6 +13619,7 @@
       }],
       // « Target instant or sorcery card in your graveyard gains flashback until end of turn » (Mage de Snapcaster)
       [/^target ([a-z ]+?) card in your graveyard gains flashback until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'fb' }, it); }],
+      [RETURN_STACK_SPELL, (m) => { const t = nextT(); if (t && t.sid) returnStackSpell(s, it, t.sid, !!m[1]); }],
       [/^return target (?:spell or nonland permanent an opponent controls|spell) to its owner's hand$/i, () => {
         const t = nextT(); if (!t) return false;
         if (!t.sid) {
@@ -18040,7 +18061,7 @@
     }
     if (o.op === 'castMode') { const it = s.stack.find((x) => x.sid === o.sid); if (!it) return true; const v = String(value); const k = (ch.options || []).indexOf(v); if (k < 0) return false;
       const cost = (o.costs || [])[k]; if (cost) { const plan = planPay(s, ch.pid, cost, 0, 0); if (!plan.ok) { warn(s, ch.pid, `Pas assez de mana pour ${cost}.`); return false; } const paid = execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${cost} pour les modes de §0${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); }
-      const ms = modeSpec(it.text); const idx = v.split(',').map(Number).filter((j) => ms && ms.bullets[j] != null);
+      const ms = modeSpec(it.text); const idx = v === 'none' ? [] : v.split(',').map(Number).filter((j) => ms && ms.bullets[j] != null);
       it.modeSel = idx; it.tText = idx.map((j) => ms.bullets[j]).join('\n'); it.nT = countTargets(it.tText); it.needT = it.nT > 0; delete it.modePend;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${(ch.labels || [])[k] || v} » (§0).`, [it.key]); return true; }
     if (o.op === 'mode') {
@@ -20554,6 +20575,10 @@
       case 'setTargets': {
         const it = s.stack.find((x) => x.sid === a.sid); if (!it || (it.ctrl !== pid && it.retarget !== pid)) return true;
         const requested = a.targets || [];
+        const bounce = String(it.tText || it.text || '').trim().match(RETURN_STACK_SPELL);
+        if (!a.manual && bounce && requested.length && (requested.length !== 1 || !requested[0] || !s.stack.some((o) => o.sid === requested[0].sid && returnSpellTarget(it, o, !!bounce[1])))) {
+          warn(s, pid, `Choisis un sort légal sur la pile pour §0.`, [it.key]); return true;
+        }
         if (it.optionalTargets && !it.retarget && (requested.length > it.nT || new Set(requested.map((x) => x.id ? 'card:' + x.id : x.pid ? 'player:' + x.pid : 'stack:' + x.sid)).size !== requested.length)) {
           warn(s, pid, `Choisis au plus ${it.nT} cibles distinctes pour §0.`, [it.key]); return true;
         }

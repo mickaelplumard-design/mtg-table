@@ -25697,5 +25697,65 @@ t('Vizier of the Menagerie : dépense n’importe quel type de mana uniquement p
   return noMana(MT.Rules.castCheck(s, 'A', next)) || 'la permission doit disparaître lorsque sa source quitte le champ';
 });
 
+t('Hullbreaker Horror : renvoie un sort adverse en main, même incontrable', () => {
+  const horror = 'test:hullbreaker', spell = 'test:hullbreaker-spell';
+  const modes = "Choose up to one —\n• Return target spell you don't control to its owner's hand.\n• Return target nonland permanent to its owner's hand.";
+  const forge = [
+    'Name:Hullbreaker Horror',
+    'T:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ You | Execute$ TrigCharm | TriggerZones$ Battlefield | TriggerDescription$ Whenever you cast a spell, ABILITY',
+    'SVar:TrigCharm:DB$ Charm | Choices$ ControlReturn,ControlBounce | MinCharmNum$ 0',
+    "SVar:ControlReturn:DB$ ChangeZone | ValidTgts$ Card.YouDontCtrl | TargetType$ Spell | TgtPrompt$ Select target spell you don't control | TgtZone$ Stack | Origin$ Stack | Destination$ Hand | SpellDescription$ Return target spell you don't control to its owner's hand.",
+    "SVar:ControlBounce:DB$ ChangeZone | ValidTgts$ Permanent.nonLand | TgtPrompt$ Select target nonland permanent | TgtZone$ Battlefield | Origin$ Battlefield | Destination$ Hand | SpellDescription$ Return target nonland permanent to its owner's hand.",
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    [horror]: { name: 'Hullbreaker Horror', type: 'Creature — Kraken Horror', power: '7', toughness: '8', text: 'Whenever you cast a spell, ' + modes, forge },
+    [spell]: { name: 'Test spell', type: 'Instant', cost: '{R}', text: "This spell can't be countered.\nYou gain 3 life." },
+  });
+  for (const effect of ['card', 'copy', 'none', 'permanent']) {
+    const fixture = effect === 'copy' ? Object.assign({}, db2, { [horror]: Object.assign({}, db2[horror], { forge: undefined }) }) : db2;
+    const s = H.game(fixture);
+    const source = H.add(s, 'A', horror, 'battlefield');
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const own = H.add(s, 'A', spell, 'hand');
+    let target, foe;
+    if (effect === 'card' || effect === 'copy') {
+      foe = H.add(s, 'A', spell, 'exile');
+      s.cards[foe].mayPlay = { pid: 'B', until: 'turn', n: s.turn.n };
+      s.prio = { pid: 'B', passed: [] };
+      H.act(s, 'B', { type: 'cast', id: foe, free: true });
+      target = s.stack.find((x) => x.cardId === foe);
+      if (!target || target.ctrl !== 'B') return 'B doit contrôler sur la pile le sort dont A est propriétaire';
+      if (effect === 'copy') {
+        MT.Rules._apply(s, { key: spell, ctrl: 'B', targets: [{ sid: target.sid }] }, 'Copy target spell.', null);
+        target = s.stack.find((x) => x.kind === 'spell' && x.copy);
+        if (!target) return 'la copie adverse est absente de la pile';
+      }
+    }
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'cast', id: own, free: true });
+    const ownItem = s.stack.find((x) => x.cardId === own), tr = s.stack.find((x) => x.key === horror && x.trig);
+    const mode = s.choices.find((ch) => (ch.options || []).includes('1'));
+    if (!ownItem || !tr || !mode) return 'le lancement doit déclencher le choix de mode';
+    if (mode.options.includes('0') !== !!target) return 'le mode sort ne doit être proposé que si un sort de l’adversaire est en pile';
+    H.act(s, 'A', { type: 'choose', cid: mode.cid, value: target ? '0' : effect === 'none' ? 'none' : '1' });
+    if (target) {
+      const cands = MT.Rules.tgtCands(s, 'A', tr.sid, 0);
+      if (!cands.some((x) => x.sid === target.sid) || cands.some((x) => !x.sid || x.sid === ownItem.sid || x.sid === tr.sid)) return 'seuls les sorts hors de notre contrôle sont des cibles';
+      H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ sid: ownItem.sid }] });
+      if (!tr.needT || tr.targets.length) return 'le choix d’un sort que tu contrôles doit être refusé';
+      H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ sid: target.sid }] });
+    } else if (effect === 'permanent') {
+      H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ id: bear }] });
+    }
+    H.resolve(s);
+    if (effect === 'card' && (!s.players.A.zones.hand.includes(foe) || s.players.B.life !== 20)) return 'le sort adverse incontrable doit revenir en main chez son propriétaire sans se résoudre';
+    if (effect === 'copy' && (s.players.B.life !== 23 || H.zone(s, foe) !== 'graveyard')) return 'la copie quitte la pile sans se résoudre et l’original se résout';
+    if (effect === 'none' && (H.zone(s, source) !== 'battlefield' || H.zone(s, bear) !== 'battlefield')) return 'aucun mode ne doit déplacer de permanent';
+    if (effect === 'permanent' && !s.players.B.zones.hand.includes(bear)) return 'le mode permanent non-terrain doit encore fonctionner';
+    if (s.players.A.life !== 23 || s.stack.length || s.choices.length || s.log.some((x) => x.msg.includes('✋'))) return 'le sort déclencheur doit encore se résoudre sans anomalie ni choix en attente : ' + effect;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
