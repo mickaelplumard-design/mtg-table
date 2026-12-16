@@ -6809,7 +6809,7 @@
     if (fgxOk(base)) return true;
     // « Count$Compare Y GE20.20.Z » (Twenty-Toed Toad) : la branche vraie ET la branche fausse peuvent être un SVar
     { const m = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+|\w+)\.(\d+|\w+)$/); if (m) return [m[1], m[3], m[4], m[5]].every((x) => /^\d+$/.test(x) || ((d || 0) < 5 && fgAmountOk(sc, x, (d || 0) + 1))); }
-    if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || base === 'Count$TriggerRememberAmount' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
+    if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || base === 'Count$TriggerRememberAmount' || base === 'Count$YourSpeed' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     if (base === 'Count$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn' || base === 'Count$TriggerRememberAmount') return true;
@@ -7189,6 +7189,7 @@
     else if ((mm = base.match(/^Count\$YourCounters(Experience|Poison|Energy)$/))) { const P = s.players[you] || {}; n = mm[1] === 'Poison' ? P.poison || 0 : mm[1] === 'Energy' ? (P.pc || {}).energy || 0 : (P.pc || {}).xp || 0; }
     else if ((mm = base.match(/^Count\$CountersRemovedThisTurn ([A-Z0-9]+) (?:You|Player)$/))) { const P = s.players[you] || {}; n = mm[1] === 'ENERGY' ? ((P.enRem && s.turn && P.enRem.n === s.turn.n) ? P.enRem.c : 0) : 0; }
     else if (base === 'Count$YourStartingLife') n = s.startLife || 20;
+    else if (base === 'Count$YourSpeed') n = (s.players[you] || {}).speed || 0;
     else if ((mm = base.match(/^Count\$ManaPool:(\w+)$/))) { const pool = (s.players[you] || {}).pool || {}; const k = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' }[mm[1]]; n = k ? pool[k] || 0 : Object.values(pool).reduce((a, x) => a + (+x || 0), 0); }
     else if ((mm = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+|\w+)\.(\d+|\w+)$/))) {
       // « Compare Y GE20.20.Z » (Twenty-Toed Toad) : les deux issues peuvent être un SVar, pas seulement un nombre

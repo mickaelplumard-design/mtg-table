@@ -27688,5 +27688,38 @@ t('Ozai, the Phoenix King : piétinement, célérité et maîtrise du feu 4 sur 
   return true;
 });
 
+// 1101. The Speed Demon : « you draw X cards and lose X life, where X is your speed »
+// (Count$YourSpeed n'était pas une quantité connu de fgAmount : le déclencheur de fin de tour
+// ne piochait rien et ne faisait perdre aucun PV — Forge refusait la chaîne sur « qte Count$YourSpeed »)
+t('The Speed Demon : à l’étape de fin, pioche X cartes et perd X PV où X est la vitesse', () => {
+  const fx = { key: 'speed-demon-test', name: 'The Speed Demon', type: 'Legendary Creature — Demon', cost: '{3}{B}{B}',
+    cmc: 5, power: '5', toughness: '5',
+    text: 'Flying, trample\nStart your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\nAt the beginning of your end step, you draw X cards and lose X life, where X is your speed.',
+    forge: 'Name:The Speed Demon\nK:Flying\nK:Trample\nK:Start your engines\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ At the beginning of your end step, you draw X cards and lose X life, where X is your speed.\nSVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ Count$YourSpeed | SubAbility$ DBLoseLife\nSVar:DBLoseLife:DB$ LoseLife | Defined$ You | LifeAmount$ Count$YourSpeed' };
+  const db2 = Object.assign({}, db, { 'speed-demon-test': fx });
+  const cov = MT.Rules.coverage(db2, 'speed-demon-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn.pid = 'A';
+  H.add(s, 'A', 'speed-demon-test', 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.speed = 3;
+  const hand0 = s.players.A.zones.hand.length, life0 = s.players.A.life;
+  MT.Rules.enter(s, 'end');
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand0 + 3) return 'cartes piochées = ' + (s.players.A.zones.hand.length - hand0) + ' (3 attendues, vitesse 3)';
+  if (s.players.A.life !== life0 - 3) return 'PV perdus = ' + (life0 - s.players.A.life) + ' (3 attendus, vitesse 3)';
+  // vitesse nulle : aucune pioche, aucune perte de vie (X = 0)
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn.pid = 'A';
+  H.add(s2, 'A', 'speed-demon-test', 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s2, 'A', k('Grizzly Bears'), 'library');
+  const h2 = s2.players.A.zones.hand.length, l2 = s2.players.A.life;
+  MT.Rules.enter(s2, 'end');
+  H.resolve(s2);
+  if (s2.players.A.zones.hand.length !== h2) return 'vitesse 0 : cartes piochées = ' + (s2.players.A.zones.hand.length - h2) + ' (0 attendues)';
+  if (s2.players.A.life !== l2) return 'vitesse 0 : PV perdus = ' + (l2 - s2.players.A.life) + ' (0 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
