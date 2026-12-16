@@ -2855,7 +2855,7 @@ details.dv-sec { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--
 details.dv-sec > summary { position: relative; cursor: pointer; padding: 6px 0; list-style: none; }
 details.dv-sec > summary::-webkit-details-marker { display: none; }
 /* Flèche maison (triangle) pour maîtriser son décalage : 2 px à droite de la flèche native */
-details.dv-sec > summary::before { content: ''; position: absolute; left: -14px; top: 50%; margin-top: -4px; width: 0; height: 0;
+details.dv-sec > summary::before { content: ''; position: absolute; left: -11px; top: 50%; margin-top: -4px; width: 0; height: 0;
   border-left: 7px solid #e8ebef; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .12s; }
 details.dv-sec[open] > summary::before { transform: rotate(90deg); }
 details.dv-sec > summary > .dv-sec-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
