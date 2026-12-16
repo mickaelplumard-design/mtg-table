@@ -2202,6 +2202,12 @@
       { const g = grantLine(l); if (g) { out.push(g); continue; } }
       { const m0 = l.match(/^As long as enchanted permanent is an Equipment, it has "([^"]+)"$/i); if (m0) { out.push({ scope: 'you', p: 0, t: 0, kw: [], grant: { sel: { att: 'aura', eqHost: true }, txt: [m0[1]], kw: [] } }); continue; } } // Rune of Mortality / Rune of Might
       let m;
+      if ((m = l.match(/^CARDNAME gets ([+-]\d+)\/([+-]\d+) for each opponent whose life total is less than half their starting life total$/i))) {
+        out.push({ scope: 'self', perOppHalfLife: true, p: +m[1], t: +m[2], kw: [] }); continue;
+      }
+      if ((m = l.match(/^As long as an opponent['’]s life total is less than half their starting life total, CARDNAME has (indestructible)$/i))) {
+        out.push({ scope: 'self', perOppHalfLife: true, p: 0, t: 0, kw: [m[1].toLowerCase()] }); continue;
+      }
       if (/^As (?:CARDNAME|this Aura) is turned face up, you may attach it to a creature$/i.test(l)) { out.push({ scope: 'flipAttach' }); continue; } // Gift of Doom
       if (/^During your turn, each creature assigns combat damage equal to its toughness rather than its power$/i.test(l)) { out.push({ scope: 'all', duringTurn: true, p: 0, t: 0, kw: ['toughDmg'] }); continue; } // Baldin, Century Herdmaster
       if ((m = l.match(/^Each creature you control(?: with (\w+))? assigns combat damage equal to its toughness rather than its power( and can attack as though it didn't have \w+)?$/i))) {
@@ -2777,6 +2783,14 @@
     for (const o of bfCards(s)) {
       for (const st of info(s.db, o).statics) {
         let ok = false;
+        if (st.perOppHalfLife) {
+          if (o.id !== c.id) continue;
+          // Comparer sans arrondir : 10 PV sont sous la moitié de 21 PV de départ.
+          const n = living(s).filter((pid) => pid !== o.ctrl && 2 * s.players[pid].life < (s.startLife ?? 20)).length;
+          if (cre) { r.p += st.p * n; r.t += st.t * n; }
+          if (n) for (const k of st.kw) r.kw[k] = true;
+          continue;
+        }
         if (st.condEntered) { // « has hexproof as long as it entered this turn » (Zurgo and Ojutai)
           if (o !== c) continue;
           if (c.enteredN == null || c.enteredN !== (s.turn && s.turn.n)) continue;

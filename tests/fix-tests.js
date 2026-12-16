@@ -27167,5 +27167,30 @@ t('Akroma, Vision of Ixidor : +1/+1 par mot-clé distinct présent à la résolu
   return stats(ally, 2) || 'le bonus persiste au tour suivant';
 });
 
+t('Anya, Merciless Angel : bonus par adversaire sous la moitié exacte et indestructible tant qu’il en reste un', () => {
+  const anya = { name: 'Anya, Merciless Angel', type: 'Legendary Creature — Angel', power: '4', toughness: '4',
+    text: "Flying\nAnya gets +3/+3 for each opponent whose life total is less than half their starting life total.\nAs long as an opponent's life total is less than half their starting life total, Anya has indestructible." };
+  const s = H.game3({ ...db, anya });
+  s.startLife = 40;
+  const id = H.add(s, 'A', 'anya', 'battlefield');
+  const check = (n, ind) => {
+    const { p, t } = MT.Rules.pt(s, s.cards[id]);
+    return p === n && t === n && !!MT.Rules.kwOf(s, s.cards[id]).indestructible === ind
+      ? true : `${n}/${n}, indestructible=${ind} attendu ; ${p}/${t}, indestructible=${!!MT.Rules.kwOf(s, s.cards[id]).indestructible} obtenu`;
+  };
+  s.players.A.life = 1; s.players.B.life = 20; s.players.C.life = 21;
+  if (check(4, false) !== true) return check(4, false);
+  s.players.C.life = 19;
+  if (check(7, true) !== true) return check(7, true);
+  s.players.B.life = 19;
+  if (check(10, true) !== true) return check(10, true);
+  s.players.C.lost = true;
+  if (check(7, true) !== true) return check(7, true);
+  s.players.B.life = 20;
+  if (check(4, false) !== true) return check(4, false);
+  s.startLife = 21; s.players.B.life = 10;
+  return check(7, true);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
