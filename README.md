@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 348 cartes automatisées sur 34 482** (88,0 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 349 cartes automatisées sur 34 482** (88,0 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 735 cartes automatisées sur 11 361** soit **94,5 %**, et **99 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 626 cartes bloquées, 0 sans fiche.
+  **10 736 cartes automatisées sur 11 361** soit **94,5 %**, et **99 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 625 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 551 : **Displaced Dinosaurs** (3 decks) — « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. » : remplacement d'arrivée Forge (`R:Event$ Moved` + `DB$ Clone | Defined$ ReplacedCard | CloneTarget$ ReplacedCard | SetPower$ 7 | SetToughness$ 7 | AddTypes$ Creature & Dinosaur`) reconnu (`etbBecome`) et appliqué à l'arrivée sur les permanents historiques (artefact, légendaire, Saga) du contrôleur ; les permanents non historiques et adverses restent inchangés.
+  Campagne 631 : **0 anomalie**, **1158 tests OK**. Mesure à bases identiques (HEAD 1be16e1) : decks **10 735 → 10 736 / 11 361** (99 % pondéré), corpus **30 348 → 30 349 / 34 482**, 0 régression.
 - Lot 550 : **Ultramarines Honour Guard** (3 decks) et **Galadhrim Brigade** (2 decks) — Escouade (squad) : « As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it. » : le coût additionnel est proposé au lancement (autant de fois qu'on peut le payer), réellement prélevé, et l'arrivée crée autant de jetons copies de la créature ; même mécanique débloquée pour Arco-Flagellant et Imperial Hullbreachers (corpus).
   Campagne 631 : **0 anomalie**, **1157 tests OK**. Mesure à bases identiques (HEAD 121802c) : decks **10 733 → 10 735 / 11 361** (99 % pondéré), corpus **30 344 → 30 348 / 34 482**, 0 régression.
 - Lot 549 : **Dazzling Sphinx** (3 decks) — « Whenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way on the bottom of their library in a random order. » : `DigUntil` accepte `Defined$ TriggeredTarget` (le joueur blessé), `Play` applique aussi son filtre `Valid$` quand il vient de `Defined$` et honore `ForgetPlayed`, et `ChangeZoneAll` renvoie les cartes retenues au-dessous de la bibliothèque dans un ordre aléatoire ; même mécanique débloquée pour Mirko Vosk, Mind Drinker et Black Widow, Super Spy.

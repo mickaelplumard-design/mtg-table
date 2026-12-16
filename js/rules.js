@@ -889,6 +889,14 @@
       if (p.Event === 'Moved' && p.Destination === 'Battlefield' && p.ValidCard && !/\bSelf\b/.test(p.ValidCard) && fgKnown(p.ValidCard) && Object.keys(p).every((k) => ['Event', 'ValidCard', 'Destination', 'ReplacementResult', 'ReplaceWith', 'ActiveZones', 'Description'].includes(k))
         && b && b.DB === 'Untap' && b.ETB === 'True' && b.Defined === 'ReplacedCard' && Object.keys(b).every((k) => ['DB', 'ETB', 'Defined', 'StackDescription'].includes(k))) return { k: 'etbUntap' }; }
     const body = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null;
+    // « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types » (Displaced Dinosaurs)
+    if (p.Event === 'Moved' && p.Destination === 'Battlefield' && p.ValidCard && p.ValidCard !== 'Card.Self' && !/\bSelf\b/.test(p.ValidCard) && fgKnown(p.ValidCard)
+      && only(['ValidCard', 'Destination', 'Layer']) && /^(Copy)?$/.test(p.Layer || '')
+      && body && body.DB === 'Clone' && body.Defined === 'ReplacedCard' && body.CloneTarget === 'ReplacedCard'
+      && /^\d+$/.test(body.SetPower || '') && /^\d+$/.test(body.SetToughness || '')
+      && body.AddTypes && /^[A-Za-z &]+$/.test(body.AddTypes)
+      && Object.keys(body).every((k) => ['DB', 'Defined', 'CloneTarget', 'SetPower', 'SetToughness', 'AddTypes', 'StackDescription'].includes(k)))
+      return { k: 'etbBecome', p: +body.SetPower, t: +body.SetToughness, types: String(body.AddTypes).split(' & ').map((x) => x.trim()).filter(Boolean).join(',') };
     // « If damage would be dealt to that creature, prevent that damage and put that many +1/+1 counters on it » (Gatta and Luzzu)
     if (p.Event === 'DamageDone' && p.Prevent === 'True' && only(['Event', 'Prevent', 'ActiveZones', 'ValidTarget', 'ReplaceWith', 'Description']) && p.ValidTarget && fgKnown(String(p.ValidTarget).split(',').filter((a) => !/^(Emblem|Player)\b/.test(a.trim())).join(',') || 'Card') && body && body.DB === 'PutCounter' && /^(ReplacedTarget|Self|Enchanted|Equipped)$/.test(body.Defined || '') && FG_CTR[body.CounterType] && Object.keys(body).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum'].includes(k))) {
       const cn = String(sc.svar[body.CounterNum] || body.CounterNum || '');
@@ -16278,6 +16286,11 @@
     c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
+    // « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types » (Displaced Dinosaurs)
+    if (s.phase === 'game') for (const [o, p, r] of fgRepls(s, 'etbBecome')) {
+      if (o.id === c.id || !fgValid(s, o, p.ValidCard, { card: c })) continue;
+      c.anim = { types: [c.anim && c.anim.types, r.types].filter(Boolean).join(','), p: r.p, t: r.t };
+    }
     const i = info(s.db, c);
     // Vesuvan Shapeshifter : choix de la créature copiée à l'arrivée
     if (s.phase === 'game' && c.ctrl && i.statics.some((st) => st.vesuvan)) vesuvanPick(s, c);

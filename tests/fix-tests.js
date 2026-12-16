@@ -24301,5 +24301,43 @@ t("Escouade (squad) : payer le coût additionnel N fois crée N jetons copies", 
 });
 
 
+// Displaced Dinosaurs : un permanent historique que tu contrôles entre → 7/7 Dinosaur créature en plus de ses autres types.
+t('Displaced Dinosaurs : permanent historique qui entre → 7/7 Dinosaur en plus', () => {
+  const cov = MT.Rules.coverage(db, k('Displaced Dinosaurs'));
+  if ((cov.other || []).length || (cov.manual || []).length) return 'ligne toujours non couverte : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  H.add(s, 'A', k('Displaced Dinosaurs'), 'battlefield');
+  const cast = (pid, name) => {
+    s.turn = { pid, n: 3, step: 'main1' }; s.prio = { pid, passed: [] };
+    const id = H.add(s, pid, k(name), 'hand');
+    H.act(s, pid, { type: 'cast', id, free: true });
+    H.resolve(s);
+    return id;
+  };
+  // 1) artefact non-créature historique : devient 7/7 Dinosaur, reste artefact
+  const ring = cast('A', 'Sol Ring');
+  if (H.zone(s, ring) !== 'battlefield') return 'Sol Ring pas en jeu : ' + H.zone(s, ring);
+  const rc = s.cards[ring];
+  if (!MT.Rules.isType(s, rc, 'Dinosaur') || !MT.Rules.isType(s, rc, 'Creature') || !MT.Rules.isType(s, rc, 'Artifact')) return 'types Sol Ring = ' + MT.Rules._info(s.db, rc).type;
+  let p = MT.Rules.pt(s, rc); if (p.p !== 7 || p.t !== 7) return 'Sol Ring ' + p.p + '/' + p.t + ' (7/7 attendu)';
+  // 2) créature légendaire historique : 7/7 Dinosaur aussi
+  const brago = cast('A', 'Brago, King Eternal');
+  const bc = s.cards[brago];
+  if (!MT.Rules.isType(s, bc, 'Dinosaur')) return 'Brago types = ' + MT.Rules._info(s.db, bc).type;
+  p = MT.Rules.pt(s, bc); if (p.p !== 7 || p.t !== 7) return 'Brago ' + p.p + '/' + p.t + ' (7/7 attendu)';
+  // 3) permanent non historique : inchangé
+  const bear = cast('A', 'Grizzly Bears');
+  const gc = s.cards[bear];
+  if (MT.Rules.isType(s, gc, 'Dinosaur')) return 'Grizzly Bears transformée à tort : ' + MT.Rules._info(s.db, gc).type;
+  p = MT.Rules.pt(s, gc); if (p.p !== 2 || p.t !== 2) return 'Grizzly Bears ' + p.p + '/' + p.t;
+  // 4) artefact historique adverse : le remplacement ne s'applique qu'aux tiens
+  const ringB = cast('B', 'Sol Ring');
+  if (H.zone(s, ringB) !== 'battlefield') return 'Sol Ring B pas en jeu : ' + H.zone(s, ringB);
+  const rbc = s.cards[ringB];
+  if (MT.Rules.isType(s, rbc, 'Creature')) return 'Sol Ring adverse transformé : ' + MT.Rules._info(s.db, rbc).type;
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
