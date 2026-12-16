@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 373 cartes automatisées sur 34 482** (88,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 374 cartes automatisées sur 34 482** (88,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 744 cartes automatisées sur 11 361** soit **94,6 %**, et **99 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 617 cartes bloquées, 0 sans fiche.
+  **10 745 cartes automatisées sur 11 361** soit **94,6 %**, et **99 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 616 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 557 : **Joraga Treespeaker** (3 decks) — aucun mana au niveau 0 ; du niveau 1 à 4, la carte devient 1/2 et produit {G}{G} ; à partir du niveau 5, elle devient 1/4 et accorde cette capacité aux elfes de son contrôleur, elle-même comprise. La capacité disparaît des autres elfes si le niveau redescend.
+  Campagne 631 : **0 anomalie** avant/après, **1164 tests OK**. Mesure à bases identiques (HEAD 291d554) : decks **10 744 → 10 745 / 11 361**, corpus **30 373 → 30 374 / 34 482**, 0 régression.
 - Lot 556 : **Jaya's Phoenix** (3 decks) — le filtre Forge `Activated.Loyalty` copie la prochaine capacité de loyauté activée par son contrôleur ce tour-ci, sans repayer son coût. Une activation ordinaire ou adverse ne consomme pas le déclencheur différé.
   Campagne 631 : **0 anomalie**, **1163 tests OK**. Mesure à bases identiques (HEAD ec3b576) : decks **10 743 → 10 744 / 11 361** (99 % pondéré), corpus **30 372 → 30 373 / 34 482**, 0 régression.
 - Lot 555 : **Unstable Amulet** (3 decks) — « {T}, Pay {E}{E}: Exile the top card of your library. You may play it until you exile another card with this artifact. » : le paramètre Forge `ImprintOnHost$ True` est reconnu et appliqué (la permission de jouer la carte exilée est attachée à l'hôte, tombe quand il quitte le champ de bataille ou qu'une autre carte est exilée par lui) ; l'arrivée donne bien 2 marqueurs d'énergie, lancer depuis l'exil déclenche bien la blessure « hors de la main ». Même paramètre débloqué pour deux autres cartes du corpus.

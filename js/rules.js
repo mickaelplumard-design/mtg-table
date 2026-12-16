@@ -1095,7 +1095,8 @@
         trs.push({ ev: 'F:' + (tp.Mode === 'SpellCast' && tp.TargetsValid ? 'SpellCastT' : tp.Mode), fg: tp, f: {}, cond: '', eff: tp.TriggerDescription || n, text: tp.TriggerDescription || n, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription }); }
       return trs; };
     for (const l of lines2(text).flatMap((x) => (/^As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
-      if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || /^[^:"]{1,90}:/.test(l)) continue;
+      const levelRow = l.match(/^LEVEL\s+(\d+)(?:\s*[-–]\s*(\d+)|\+)\s+[\d*]+\/[\d*]+\s+.*\{T\}: Add\b/i);
+      if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || (!levelRow && /^[^:"]{1,90}:/.test(l))) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
       if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && FG_PREFER.has(p.Mode) && dSegs(p).some((x) => strip(x) === strip(l))) && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) continue;
       let mine = sc.stat.filter((p) => p.Description && dSegs(p).some((x) => strip(x) === strip(l))); const mineD = sc.stat.filter((p) => !p.Description && p.__desc && dSegs(p).some((x) => strip(x) === strip(l)));
@@ -1351,6 +1352,30 @@
         && only(p, ['Mode', 'Affected', 'AffectedDefined', 'SetPower', 'SetToughness', 'AddKeyword', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone'])
         && /^(Card\.Self|Self)$/i.test(String(p.Affected || 'Self')) && (p.PresentCompare == null || p.PresentCompare === 'EQ1')
         && /counters_GE\d+_LEVEL/i.test(String(p.IsPresent)) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v)) && kwOk(p.AddKeyword);
+      const manaStatic = (p) => {
+        const units = String(p.AddAbility).split(' & ').map((n) => { const a = manaAb(n); return { cols: prodCols(a.Produced), n: +(a.Amount || 1) }; });
+        return { scope: 'fgmana', fg: p, sc, cols: [...new Set(units.flatMap((u) => u.cols))], units, p: 0, t: 0, kw: [] };
+      };
+      if (levelRow && mine.length) {
+        // Le bloc Force/Endurance sans Description peut précéder le bloc d’octroi du même palier.
+        const cond = 'Card.Self+counters_GE' + levelRow[1] + '_LEVEL' + (levelRow[2] ? '+counters_LE' + levelRow[2] + '_LEVEL' : '');
+        const pts = [], grants = [];
+        for (const p of [...new Set([...mine, ...sc.stat.filter((x) => !x.Description && x.IsPresent === cond && lvl(x))])]) {
+          if (p.IsPresent !== cond) continue;
+          const { AddAbility, ...ptOnly } = p;
+          if (lvl(ptOnly)) {
+            if (AddAbility) {
+              if (p.Affected !== 'Card.Self' || (p.EffectZone && p.EffectZone !== 'Battlefield') || !String(AddAbility).split(' & ').every(manaAb)) continue;
+              grants.push(manaStatic(p));
+            }
+            pts.push({ scope: 'fglvl', fg: p, sc, p: 0, t: 0, kw: [] });
+            if (p.AddKeyword) pts.push({ scope: 'fglvlkw', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) });
+          } else if (p.Affected && !p.AddKeyword && mab(p)) grants.push(manaStatic(p));
+        }
+        if (grants.length && pts.length && mine.every((p) => [...grants, ...pts].some((st) => st.fg === p))) {
+          out.lines.push(l); out.statics.push(...pts, ...grants); continue;
+        }
+      }
       // « You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast »
       // (Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation) : coût alternatif offert au lancement.
       // « You may pay {0} rather than pay the mana cost for Zombie creature spells you cast » (Rooftop Storm) :
@@ -1424,9 +1449,7 @@
           if (cb(p)) out.statics.push({ scope: 'fgcb', fg: p, sc, p: 0, t: 0, kw: [] });
           else if (top(p)) out.rmods.push({ k: 'fgTop', fg: topF(p.Affected), lifeMV: !!p.MayPlayAltManaCost });
           else {
-            const cols = new Set(); const units = [];
-            for (const n of String(p.AddAbility).split(' & ')) { const a = manaAb(n); const cs = prodCols(a.Produced); cs.forEach((x) => cols.add(x)); units.push({ cols: cs, n: +(a.Amount || 1) }); }
-            out.statics.push({ scope: 'fgmana', fg: p, sc, cols: [...cols], units, p: 0, t: 0, kw: [] });
+            out.statics.push(manaStatic(p));
             if (p.AddKeyword) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => k.trim().toLowerCase()) });
           }
         }
@@ -1795,7 +1818,12 @@
       const hd = L[i].match(/^\s*(LEVEL\s+\d+(?:\s*[-–]\s*\d+)?\+?)\s*\.?\s*$/i);
       if (hd) { const nx = L[i + 1];
         // « LEVEL 1-3 » + « 4/4 » → « LEVEL 1-3 4/4 » : c'est la Description des statiques Forge par palier
-        if (nx && /^\s*(?:\*|\d+)\s*\/\s*(?:\*|\d+)\b/.test(nx)) { out.push(hd[1].replace(/\s+/g, ' ') + ' ' + nx.trim()); i++; }
+        if (nx && /^\s*(?:\*|\d+)\s*\/\s*(?:\*|\d+)\b/.test(nx)) {
+          let row = hd[1].replace(/\s+/g, ' ') + ' ' + nx.trim(); i++;
+          // Une capacité de mana dans le bloc ne doit jamais être lue comme une activation sans condition.
+          if (/^(?:\{T\}: Add\b|[^"\n]+ you control have "\{T\}: Add\b)/i.test((L[i + 1] || '').trim())) row += ' ' + L[++i].trim();
+          out.push(row);
+        }
         continue; }
       out.push(L[i]);
     }
@@ -1807,6 +1835,7 @@
   function parseActs(text) {
     const out = [];
     for (const line of lines2(text)) {
+      if (/^LEVEL\s+\d/i.test(line)) continue; // le mana d'un palier est conditionné par la statique Forge
       // « Equip {2} », mais aussi les formes restreintes : « Equip worthy {1} » (Mjöllnir),
       // « Equip legendary creature {2} », « Equip Halfling {1} », « Equip Citizen {2} »…
       // La restriction part dans l'effet (« … to target worthy creature you control ») : c'est le
@@ -21099,6 +21128,7 @@
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
+      if (/^LEVEL\b.*\{T\}: Add\b/i.test(l)) { out.other.push(l); continue; } // un palier de mana non adopté n’est pas structurel
       if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up|Mutate)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l) || /^(?:Bloodthirst|Unleash|Renown)\b/i.test(l)) continue;
       // Remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>) : sa SpellDescription EST la ligne du script
       // (Neverwinter Hydra : « As CARDNAME enters, roll X d6… »), exécutée par onEnter quand la chaîne est comprise.

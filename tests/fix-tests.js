@@ -8366,6 +8366,38 @@ t('Leveler : Beastbreaker of Bala Ged grandit par palier', () => {
   return true;
 });
 
+t('Joraga Treespeaker : le mana suit le palier et ne profite qu’aux elfes contrôlés', () => {
+  const db2 = Object.assign({}, db, {
+    jt: { name: 'Joraga Treespeaker', type: 'Creature — Elf Druid', cost: '{G}', power: '1', toughness: '1',
+      text: 'Level up {1}{G}\nLEVEL 1-4\n1/2\n{T}: Add {G}{G}.\nLEVEL 5+\n1/4\nElves you control have "{T}: Add {G}{G}."',
+      forge: 'Name:Joraga Treespeaker\nK:Level up:1 G\n'
+        + 'S:Mode$ Continuous | AffectedDefined$ Self | SetPower$ 1 | SetToughness$ 2 | AddAbility$ ABMana | IsPresent$ Card.Self+counters_GE1_LEVEL+counters_LE4_LEVEL | Description$ LEVEL 1-4 1/2 {T}: Add {G}{G}.\n'
+        + 'SVar:ABMana:AB$ Mana | Cost$ T | Produced$ G | Amount$ 2 | SpellDescription$ Add {G}{G}.\n'
+        + 'S:Mode$ Continuous | AffectedDefined$ Self | SetPower$ 1 | SetToughness$ 4 | IsPresent$ Card.Self+counters_GE5_LEVEL\n'
+        + 'S:Mode$ Continuous | Affected$ Elf.YouCtrl | AddAbility$ ABMana | IsPresent$ Card.Self+counters_GE5_LEVEL | Description$ LEVEL 5+ 1/4 Elves you control have "{T}: Add {G}{G}."' },
+    elf: { name: 'Elfe témoin', type: 'Creature — Elf', power: '1', toughness: '1' },
+    human: { name: 'Humain témoin', type: 'Creature — Human', power: '1', toughness: '1' },
+  });
+  const s = H.game(db2);
+  const jt = H.add(s, 'A', 'jt', 'battlefield');
+  const ally = H.add(s, 'A', 'elf', 'battlefield');
+  const foe = H.add(s, 'B', 'elf', 'battlefield');
+  const human = H.add(s, 'A', 'human', 'battlefield');
+  if (MT.Rules.info(s.db, s.cards[jt]).acts.some((a) => a.mana)) return 'une capacité imprimée de palier est activable sans condition';
+  const tap = (pid, id) => {
+    const c = s.cards[id]; c.tapped = false; c.sick = false;
+    const before = (s.players[pid].pool || {}).G || 0;
+    H.act(s, pid, { type: 'tapMana', id, color: 'G' });
+    return ((s.players[pid].pool || {}).G || 0) - before;
+  };
+  for (const [level, toughness, self, elf] of [[0, 1, 0, 0], [1, 2, 2, 0], [4, 2, 2, 0], [5, 4, 2, 2], [4, 2, 2, 0]]) {
+    s.cards[jt].counters = { level };
+    const got = [tap('A', jt), tap('A', ally), tap('A', human), tap('B', foe), MT.Rules.pt(s, s.cards[jt]).t];
+    if (got.join() !== [self, elf, 0, 0, toughness].join()) return `niveau ${level} : ${got.join()} au lieu de ${[self, elf, 0, 0, toughness].join()}`;
+  }
+  return true;
+});
+
 t('« Any player may activate this ability » : un adversaire peut l’activer', () => {
   // Excavation / Aether Storm : la phrase finale n'est pas un effet, et n'importe quel joueur peut payer
   const db2 = Object.assign({}, db, {
