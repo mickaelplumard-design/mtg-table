@@ -150,7 +150,7 @@
 
   // ---------- Petits utilitaires ----------
   let toastT;
-  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+  function toast(msg, illustration = false) { const t = $('#toast'); t.classList.toggle('art-count', illustration === true); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone();
     // Accueil : le bouton « Entrer » suit le champ, et le curseur va dans le champ s'il est vide
@@ -6038,7 +6038,7 @@
     }
     pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
     if (net) act({ type: 'setArt', key, img: p.def ? null : p.img, imgBack: p.def ? null : p.imgBack });
-    toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
+    toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`, true);
   }
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

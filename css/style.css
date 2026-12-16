@@ -828,6 +828,9 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000d; padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 3000; }
 #toast.on { opacity: 1; }
+/* Devant le zoom et son fond, sans intercepter les gestes. */
+#toast.art-count { z-index: 3002; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box;
+  bottom: max(20px, env(safe-area-inset-bottom, 0px)); text-align: center; overflow-wrap: anywhere; }
 .kbd { font-size: 11px; color: var(--muted); }
 button.primary .kbd { color: #5a3f0c; }
 
