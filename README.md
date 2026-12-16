@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 355 cartes automatisées sur 34 482** (88,0 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 365 cartes automatisées sur 34 482** (88,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 740 cartes automatisées sur 11 361** soit **94,5 %**, et **99 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 621 cartes bloquées, 0 sans fiche.
+  **10 741 cartes automatisées sur 11 361** soit **94,5 %**, et **99 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 620 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 553 : **Master of Cruelties** (3 decks) — « This creature can only attack alone. Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1. This creature assigns no combat damage this combat. » : le déclencheur Forge `AttackerUnblocked` accepte le paramètre singulier `ValidDefender$ Player`, `SetLife` honore `Defined$ TriggeredDefender` (et plus seulement « You »), la durée `UntilHostLeavesPlayOrEndOfCombat` et la statique `AssignNoCombatDamage` (la source n'assigne pas ses blessures de combat) sont reconnues ; même mécanique débloquée pour Dwarven Vigilantes, Farrel's Zealot, Keeper of Tresserhorn, le cycle Laccolith, Lim-Dûl's Paladin et Rysorian Badger (corpus).
+  Campagne 631 : **0 anomalie**, **1160 tests OK**. Mesure à bases identiques (HEAD 4c52512) : decks **10 740 → 10 741 / 11 361** (99 % pondéré), corpus **30 355 → 30 365 / 34 482**, 0 régression.
 - Lot 552 : **Merchant Raiders** (3 decks) — « Whenever this creature or another Pirate you control enters, tap up to one target creature. That creature doesn't untap during its controller's untap step for as long as you control this creature. » : la durée Forge `AsLongAsControl` est reconnue (l'emblème reste tant que la source est sur le champ et contrôlée par le même joueur, et s'efface dès qu'elle le quitte), `ForgetOnMoved$ Battlefield` oublie une carte qui a quitté le champ, et un emblème ne rejoue plus les déclencheurs de la carte source (`fgTrig: []`) ; même mécanique débloquée pour Gwen Stacy, Lightning, Security Sergeant, Shipbreaker Kraken (decks) et Dungeon Geists, Victor Mancha, Runaway (corpus).
   Campagne 631 : **0 anomalie**, **1159 tests OK**. Mesure à bases identiques (HEAD a7838a4) : decks **10 736 → 10 740 / 11 361** (99 % pondéré), corpus **30 349 → 30 355 / 34 482**, 0 régression.
 - Lot 551 : **Displaced Dinosaurs** (3 decks) — « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. » : remplacement d'arrivée Forge (`R:Event$ Moved` + `DB$ Clone | Defined$ ReplacedCard | CloneTarget$ ReplacedCard | SetPower$ 7 | SetToughness$ 7 | AddTypes$ Creature & Dinosaur`) reconnu (`etbBecome`) et appliqué à l'arrivée sur les permanents historiques (artefact, légendaire, Saga) du contrôleur ; les permanents non historiques et adverses restent inchangés.

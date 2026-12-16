@@ -24375,5 +24375,20 @@ t('Merchant Raiders : pirate entrant → créature engagée qui ne se dégage pl
   return true;
 });
 
+// Master of Cruelties : attaque non bloquée → PV du défenseur à 1 et aucune blessure de combat assignée.
+t('Master of Cruelties : attaque non bloquée → PV du défenseur à 1, aucune blessure de combat', () => {
+  const cov = MT.Rules.coverage(db, k('Master of Cruelties'));
+  if ((cov.other || []).length || (cov.manual || []).length || (cov.trigUnknown || []).length) return 'ligne non couverte : ' + JSON.stringify(cov);
+  const s = H.game(db); s.phase = 'game';
+  s.turn = { pid: 'A', n: 120, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const mc = H.add(s, 'A', k('Master of Cruelties'), 'battlefield');
+  s.players.B.life = 30;
+  attackUnblocked(s, mc);
+  if (s.players.B.life !== 1) return 'PV de B = ' + s.players.B.life + ' (1 attendu après le déclencheur)';
+  MT.Rules._combatDamage(s, false);
+  if (s.players.B.life !== 1) return 'les blessures de combat ont été assignées : PV de B = ' + s.players.B.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -288,7 +288,7 @@
   // Seuls les modes et paramètres connus sont acceptés : un déclencheur Forge non compris est ignoré (comme avant).
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
-    'ValidAttackingPlayer', 'ValidDefenders',
+    'ValidAttackingPlayer', 'ValidDefenders', 'ValidDefender',
     'IsPresent', 'PresentCompare', 'PresentZone', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
@@ -1634,12 +1634,15 @@
     let r;
     switch (p.Mode) {
       case 'ChangesZone': case 'ChangesZoneAll': r = zoneIn(p.Origin, ctx.from) && zoneIn(p.Destination, ctx.to) && vc('ValidCard', { card: o }) && vc('ValidCards', { card: o }); break;
-      case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': case 'AttackerUnblockedOnce': r = vc('ValidCard', { card: o }) && (p.ValidAttackingPlayer == null || vc('ValidAttackingPlayer', { pid: o.ctrl })) && (p.ValidDefenders == null || (() => {
+      case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': case 'AttackerUnblockedOnce': r = vc('ValidCard', { card: o }) && (p.ValidAttackingPlayer == null || vc('ValidAttackingPlayer', { pid: o.ctrl })) && ((p.ValidDefenders == null && p.ValidDefender == null) || (() => {
         // « ValidDefenders$ You » (Coveted Jewel) : le défenseur de CETTE attaquante est bien le contrôleur de la source
+        // « ValidDefender$ Player » (Master of Cruelties) : le défenseur est un joueur (pas un planeswalker), singulier Forge
         const cb2 = s.combat || {}; const dd = (cb2.attackers || {})[o.id];
-        const dp = dd && s.players[dd] ? dd : (cb2.pw && cb2.pw[o.id] && s.cards[cb2.pw[o.id]] ? s.cards[cb2.pw[o.id]].ctrl : null);
+        const isPw = !!(cb2.pw && cb2.pw[o.id]);
+        const dp = dd && s.players[dd] ? dd : (isPw && s.cards[cb2.pw[o.id]] ? s.cards[cb2.pw[o.id]].ctrl : null);
         if (dp == null) return false;
-        return String(p.ValidDefenders).split(',').some((x) => { const v = x.trim();
+        return String(p.ValidDefenders == null ? p.ValidDefender : p.ValidDefenders).split(',').some((x) => { const v = x.trim();
+          if (v === 'Player') return !!s.players[dp] && !isPw;
           if (v === 'You' || v === 'Self') return dp === c.ctrl;
           if (v === 'Opponent') return dp !== c.ctrl;
           return fgValid(s, c, v, { pid: dp }); });
@@ -6862,7 +6865,7 @@
   function fgChainOk(sc, ref) { return !fgWhy(sc, ref); }
   // Raison du refus (texte court) ou null si toute la chaîne est comprise
   // Effet Forge (DB$ Effect) : statiques temporaires traduites vers les mécanismes du site
-  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', UntilEndOfCombat: 'turn', Permanent: null, UntilHostLeavesPlay: null, AsLongAsControl: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn' };
+  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', UntilEndOfCombat: 'turn', Permanent: null, UntilHostLeavesPlay: null, AsLongAsControl: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn', UntilHostLeavesPlayOrEndOfCombat: 'turn' };
   let FG_EFF_D = 0;
   // Paramètres de déclencheur d'un nœud DelayedTrigger
   const fgDelT = (p) => { const o = {}; for (const k of Object.keys(p)) if (FG_PARAMS.has(k) && k !== 'TriggerDescription') o[k] = p[k]; o.TriggerDescription = p.TriggerDescription || p.SpellDescription || ''; return o; };
@@ -7007,6 +7010,10 @@
       else if (st.Mode === 'Continuous' && st.Goad === 'True' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '')
         && (st.AffectedZone || 'Battlefield') === 'Battlefield' && dur === 'UntilHostLeavesPlay' && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'Goad', 'Description', 'Secondary'])) out.push({ k: 'goadHost', st });
+      // « EFFECTSOURCE assigns no combat damage this turn/combat » (Master of Cruelties) : la source de l'effet
+      // n'assignera pas ses blessures de combat.
+      else if (st.Mode === 'AssignNoCombatDamage' && /^(?:Card|Creature|Permanent)\.EffectSource$/.test(String(st.ValidCard || ''))
+        && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'noDmg', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -9598,6 +9605,10 @@
                 ? `${pn(s, o.pid)} : ses créatures ne peuvent pas attaquer ${pn(s, ctrl)} ni ses planeswalkers ${DUR[until] || 'ce tour-ci'} (§0).`
                 : `${pn(s, o.pid)} ne paie pas : ses créatures ne peuvent pas attaquer ce que protège §0 ce tour-ci.`, [me.key]);
             }
+            if (k === 'noDmg') { // « EFFECTSOURCE assigns no combat damage this combat » (Master of Cruelties)
+              me.noCombatDmgT = s.turn.n;
+              L(s, ctrl, `§0 ne va pas assigner de blessures de combat ce tour-ci.`, [me.key], 'sys');
+            }
             if (k === 'noAtkTmp') for (const q of living(s).filter((x) => x !== ctrl)) {
               // « Creatures can't attack you this combat » (Champions of Minas Tirith) : restriction sans carte
               // mémorisée, portée sur chaque adversaire — ses créatures ne peuvent plus viser le contrôleur de l'effet.
@@ -9746,7 +9757,7 @@
         }
         case 'Shuffle': for (const q of players('You')) { St().shuffleLib(s, q); L(s, q, `${pn(s, q)} mélange sa bibliothèque (§0).`, [me.key]); } break;
         case 'LosesGame': for (const q of players('You')) { if (fgRepls(s, 'loss').some(([o, rp, r]) => !r.life && fgValid(s, o, rp.ValidPlayer, { pid: q }))) { L(s, q, `${pn(s, q)} ne peut pas perdre la partie.`, [me.key], 'sys'); continue; } s.players[q].lost = true; L(s, q, `☠ ${pn(s, q)} perd la partie (§0).`, [me.key], 'sys'); } break;
-        case 'SetLife': for (const q of players('You')) { const n = amt('LifeAmount'); s.players[q].life = n; L(s, q, `${pn(s, q)} a maintenant ${n} PV (§0).`, [me.key], 'life'); } break;
+        case 'SetLife': for (const q of players(p.Defined || 'You')) { const n = amt('LifeAmount'); s.players[q].life = n; L(s, q, `${pn(s, q)} a maintenant ${n} PV (§0).`, [me.key], 'life'); } break;
         case 'ExchangeTextBox': { const cs = cards('Targeted').filter(onBf); if (cs.length !== 2) break; const [a, b] = cs; const ka = a.txtKey || a.copyOf || a.key, kb = b.txtKey || b.copyOf || b.key;
           a.txtKey = kb; b.txtKey = ka; if (p.Duration === 'AsLongAsInPlay') { a.txtBy = me.id; b.txtBy = me.id; } else { a.txtBy = null; b.txtBy = null; }
           L(s, ctrl, `Les boîtes de texte de §0 et §1 sont échangées${p.Duration === 'AsLongAsInPlay' ? ' tant que §2 reste sur le champ de bataille' : ''}.`, [a.key, b.key, me.key]); break; }
