@@ -25388,5 +25388,40 @@ SVar:TrigExileTop:DB$ Dig | DigNum$ 1 | ChangeNum$ All | Defined$ TriggeredCardC
   return true;
 });
 
+// 1092. Sliver Gravemother : statique de zone — chaque carte Sliver de créature de ton cimetière a
+// l'encore {X} où X est sa valeur de mana (Encore:X:XAlternative$ Number$ConvertedManaCost), activable
+// depuis le cimetière : exilée au paiement, un jeton copie attaquant avec célérité par adversaire.
+t("Sliver Gravemother : encore {valeur de mana} accordé aux Slivers du cimetière, payé et activé", () => {
+  const key = k('Sliver Gravemother');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 60, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  const blur = H.add(s, 'A', k('Blur Sliver'), 'graveyard'); // valeur de mana 3
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const oppSliver = H.add(s, 'B', k('Blur Sliver'), 'graveyard');
+  MT.Rules.sba(s);
+  const z = s.cards[blur].zKw || [];
+  if (!z.includes('Encore {3}')) return 'zKw du Sliver = ' + JSON.stringify(z);
+  const rm = MT.Rules.info(s.db, s.cards[blur]).rmods.find((x) => x.k === 'encore');
+  if (!rm || rm.cost !== '{3}') return 'encore lu = ' + JSON.stringify(rm);
+  if ((s.cards[bear].zKw || []).length) return 'un non-Sliver a reçu le mot-clé : ' + JSON.stringify(s.cards[bear].zKw);
+  if ((s.cards[oppSliver].zKw || []).length) return 'le Sliver d’un adversaire a reçu l’encore';
+  if (MT.Rules.specialCheck(s, 'A', bear, 'encore').ok) return 'encore accepté sur une créature sans le mot-clé';
+  for (const l of [H.add(s, 'A', k('Mountain'), 'battlefield'), H.add(s, 'A', k('Mountain'), 'battlefield'), H.add(s, 'A', k('Mountain'), 'battlefield')]) H.act(s, 'A', { type: 'tapMana', id: l });
+  const scb = MT.Rules.specialCheck(s, 'A', blur, 'encore');
+  if (!scb.ok) return 'encore refusé sur un Sliver du cimetière : ' + JSON.stringify(scb);
+  MT.Rules.action(s, 'A', { type: 'special', id: blur, kind: 'encore' });
+  H.resolve(s);
+  if (H.zone(s, blur) !== 'exile') return 'Sliver non exilé par l’encore : ' + H.zone(s, blur);
+  if (s.players.A.pool && Object.values(s.players.A.pool).some((n) => +n > 0)) return 'le coût {3} n’a pas été dépensé';
+  const jetons = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && String(c.key).startsWith('tok:encore:'));
+  if (jetons.length !== 1) return 'jetons créés = ' + jetons.length + ' (1 adversaire attendu)';
+  if (!MT.Rules.kwOf(s, jetons[0]).haste) return 'le jeton copie n’a pas la célérité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -19189,6 +19189,11 @@
     if (n === 'Affinity' && /^[A-Z][a-z]+$/.test(a || '') && b == null) return 'Affinity for ' + a.toLowerCase() + 's';
     if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }
     if (n === 'Unearth' && /^[0-9WUBRGCX ]+$/.test(a || '') && b == null) return 'Unearth ' + fgMc(a); // Solemn Doomguide
+    if (n === 'Encore') { // Sliver Gravemother : Encore:X:XAlternative$ Number$ConvertedManaCost → coût = valeur de mana
+      const dyn = String(b || '');
+      if (/ConvertedManaCost/.test(dyn) || /^(X|ConvertedManaCost)$/.test(a || '')) return 'Encore {%MV}';
+      if (/CardManaCost/.test(dyn) || a === 'CardManaCost') return 'Encore %C';
+      if (a && /^[0-9WUBRGC ]+$/.test(a) && b == null) return 'Encore ' + fgMc(a); }
     return null; }
   const ZKW_Z = { hand: 'Hand', graveyard: 'Graveyard', exile: 'Exile', stack: 'Stack' };
   // « wasCast… » : pour une carte pas encore lancée (main, cimetière, exil), on vérifie comme si elle l'était
@@ -19201,7 +19206,7 @@
       for (const [o, st] of src) { const p = st.fg; if (!(p.AffectedZone === ZKW_Z[z] || (p.AffectedZone === 'Stack' && z !== 'stack')) || (p.Condition === 'PlayerTurn' && (!s.turn || s.turn.pid !== o.ctrl))) continue;
         const own = Object.assign({}, c, { ctrl: z === 'stack' ? c.ctrl : c.owner });
         const spec = zkwSpec(p.Affected, z); if (!spec || !fgValid(s, o, spec, { card: own }) || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
-        for (const k of String(p.AddKeyword).split(' & ')) { const l = zkwTxt(k); if (l) out.push(l.replace('%C', String(d.cost || '').split('//')[0].trim() || '{0}')); } }
+        for (const k of String(p.AddKeyword).split(' & ')) { const l = zkwTxt(k); if (l) out.push(l.replace('%C', String(d.cost || '').split('//')[0].trim() || '{0}').replace('%MV', String(d.cmc == null ? 0 : d.cmc))); } }
       const v = out.length ? out : null; if (JSON.stringify(v) !== JSON.stringify(c.zKw || null)) c.zKw = v; }
   }
   function fgTypes(s) {
