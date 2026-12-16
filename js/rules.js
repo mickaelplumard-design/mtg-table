@@ -7127,6 +7127,12 @@
     }
     return [...new Set(types(type))].filter((t) => shared.has(t)).length;
   }
+  // Coût simple payé à la résolution d'un déclencheur : retirer N marqueurs de la source.
+  // Les variantes X et celles qui désignent un autre permanent ne passent pas ce parseur.
+  function fgSubCounterCost(cost) {
+    const m = /^SubCounter<([1-9]\d*)\/([A-Z][A-Z0-9_]*)>$/.exec(cost || '');
+    return m && { n: +m[1], k: fgCtrNames(m[2])[0] };
+  }
   function fgWhy(sc, ref) {
     const api0 = (p) => fgApi(p) + '.' + p.Cost;
     const seen = new Set(); if (!fgNode(sc, ref)) return 'noeud ' + ref;
@@ -7142,7 +7148,8 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      const subCtrCost = seen.size === 1 && fgSubCounterCost(p.Cost) && sc.trig.some((t) => t.Execute === ref && t.OptionalDecider === 'You');
+      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -7544,6 +7551,9 @@
     const onBf = (c) => c && zoneOf(s, c.id) === 'battlefield';
     for (let p = fgNode(sc, ref), name = ref; p; name = p.SubAbility, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (ctx.stopSub && name === ctx.stopSub) return; // « si vous payez, faites ceci » : la suite ne s'applique qu'au refus
+      const subCtr = it.trig && name === ref && fgSubCounterCost(p.Cost);
+      const payFrom = subCtr && cardOf(me.id);
+      if (subCtr && (!onBf(payFrom) || payFrom.phased || ((payFrom.counters || {})[subCtr.k] || 0) < subCtr.n || ctrLocked(s, payFrom, subCtr.k))) return;
       // « You may … » (Optional, ou OptionalDecider du déclencheur pour le premier effet) — sauf « you may choose new targets ».
       // Sauf aussi le Dig « regarde la carte du dessus, tu peux la mettre en jeu engagée » : le cas `Dig` pose sa
       // propre question courte et gère le refus (DestinationZone2), une question générique en plus ferait doublon.
@@ -7609,11 +7619,23 @@
           try { const rem = defd('Remembered') || []; if (rem.some((o) => o.card && zoneOf(s, o.card.id) === 'graveyard')) thing = 'la carte défaussée'; } catch (e) { /* pas de mémorisé */ }
         }
         if (!thing) thing = String(p.DefinedDesc || '').trim() || 'cette carte';
-        const q = /^Discard<\d+\/Hand>$/.test(String(p.Cost || '')) ? `${St().cardName(s, me)} : défausser toute sa main ?`
+        const q = subCtr ? `${St().cardName(s, me)} : retirer ${subCtr.n} marqueur(s) ${CTRL(subCtr.k)} ?`
+          : /^Discard<\d+\/Hand>$/.test(String(p.Cost || '')) ? `${St().cardName(s, me)} : défausser toute sa main ?`
           : verb && thing ? `Voulez-vous ${verb} ${thing} ?`
           : `${St().cardName(s, me)} : « ${frSentence(s, me && me.key, it.text || '') || String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
         addAsk(s, ctrl, q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
         return;
+      }
+      if (subCtr) {
+        if (!ctx.ok) return; // le retrait n'a lieu qu'après la réponse affirmative à fgMay
+        const { k, n } = subCtr;
+        payFrom.counters[k] -= n;
+        const left = payFrom.counters[k];
+        if (!left) delete payFrom.counters[k];
+        if (payFrom.ctrSeen && payFrom.ctrSeen[k] > left) payFrom.ctrSeen[k] = left; // retrait déjà signalé ici, pas une seconde fois dans sba
+        fire(s, 'F:CounterRemoved', { card: payFrom, pid: payFrom.ctrl, ctr: k, dmg: n });
+        L(s, ctrl, `${n} marqueur(s) ${CTRL(k)} retiré(s) de §0 (coût).`, [payFrom.key]);
+        ctx.cpaid = name;
       }
       ctx.ok = false;
       // « you may pay N life / any amount of life. If you do, … » : coût payé à la résolution d'une capacité déclenchée (Necrodominance, Niv-Mizzet, Ghost Counsel)
@@ -8088,7 +8110,9 @@
       const amt = (k) => fgAmount(s, it, sc, p[k], ctx);
       // le joueur défendu du déclencheur, pour les filtres « ControlledBy TriggeredDefendingPlayer » (Silumgar)
       const dpT = (it && it.ctxTgt) || (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null) || null;
-      const all = (spec) => bfCards(s).filter((c) => fgValid(s, me, spec, { card: c, dp: dpT, tp: it.ctxPid, x: it.x, trigId: it.ctxId, tgs: (it.targets || []).map((t) => t && t.id).filter(Boolean) }));
+      // Le déclencheur conserve son contrôleur même si sa source a changé de camp avant le paiement.
+      const allSrc = subCtr && me.ctrl !== ctrl ? Object.assign({}, me, { ctrl }) : me;
+      const all = (spec) => bfCards(s).filter((c) => fgValid(s, allSrc, spec, { card: c, dp: dpT, tp: it.ctxPid, x: it.x, trigId: it.ctxId, tgs: (it.targets || []).map((t) => t && t.id).filter(Boolean) }));
       const ZN = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Command: 'command', Stack: 'stack' };
       switch (api) {
         case 'Draw': { let who = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : players('You');

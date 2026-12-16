@@ -24649,5 +24649,54 @@ t('Grishnákh, Brash Instigator : cible filtrée par l’Armée amassée, contr�
   return true;
 });
 
+const hydraText = 'This creature enters with X +1/+1 counters on it.\nAt the beginning of combat on your turn, you may remove a +1/+1 counter from this creature. If you do, put a +1/+1 counter on each other creature you control.';
+const hydraDb = Object.assign({}, db, { guidingHydra: {
+  name: 'Guiding Hydra', type: 'Creature — Hydra Horror', power: '1', toughness: '0', cost: '{X}{W}', cmc: 1, text: hydraText,
+  forge: [
+    'Name:Guiding Hydra', 'ManaCost:X W', 'Types:Creature Hydra Horror', 'PT:1/0',
+    'K:etbCounter:P1P1:X', 'SVar:X:Count$xPaid',
+    'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | OptionalDecider$ You | Execute$ TrigPump | TriggerDescription$ ' + hydraText.split('\n')[1],
+    'SVar:TrigPump:AB$ PutCounterAll | Cost$ SubCounter<1/P1P1> | ValidCards$ Creature.Other+YouCtrl | CounterType$ P1P1 | CounterNum$ 1',
+  ].join('\n'),
+} });
+for (const mode of ['oui', 'non', 'aucun marqueur', 'source retirée', 'contrôle changé']) {
+  t('Guiding Hydra : coût de début de combat — ' + mode, () => {
+    const s = H.game(hydraDb);
+    const id = H.add(s, 'A', 'guidingHydra', 'hand');
+    const allies = [H.add(s, 'A', k('Grizzly Bears'), 'battlefield'), H.add(s, 'A', k('Hill Giant'), 'battlefield')];
+    const enemy = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const n = (cid) => (s.cards[cid].counters || {})['+1/+1'] || 0;
+    s.players.A.pool = { W: 1, C: 2 };
+    H.act(s, 'A', { type: 'cast', id, x: 2 });
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(id) || n(id) !== 2) return 'l’Hydre ne s’est pas résolue avec deux marqueurs';
+    // Garder l’Hydre en vie à zéro marqueur, pour tester un coût impayable et non une source absente.
+    if (mode === 'aucun marqueur') { delete s.cards[id].counters['+1/+1']; s.cards[id].mods = [{ p: 0, t: 1 }]; }
+    MT.Rules._fg.enter(s, 'bcombat');
+    if (!s.stack.some((it) => it.trig && it.srcId === id)) return 'le déclencheur de début de combat ne s’est pas levé';
+    if (mode === 'source retirée') MT.State._.moveCard(s, 'A', id, { zone: 'exile' }, true);
+    if (mode === 'contrôle changé') {
+      s.players.A.zones.battlefield = s.players.A.zones.battlefield.filter((cid) => cid !== id);
+      s.players.B.zones.battlefield.push(id);
+      s.cards[id].ctrl = 'B';
+    }
+    for (let i = 0; i < 12 && s.stack.length && !(s.choices || []).length; i++) {
+      MT.Rules.action(s, s.prio.pid, { type: 'pass' });
+    }
+    const ch = (s.choices || [])[0];
+    const paid = mode === 'oui' || mode === 'contrôle changé';
+    if (paid || mode === 'non') {
+      if (!ch || ch.kind !== 'ask' || ch.pid !== 'A') return 'le choix de payer manque';
+      if (n(id) !== 2 || allies.some((cid) => n(cid))) return 'un marqueur a bougé avant la réponse';
+      MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: paid });
+    } else if (ch) return 'un coût impayable a été proposé';
+    if ((s.choices || []).length || s.stack.length) return 'le choix ou la capacité n’a pas été consommé';
+    if (allies.some((cid) => n(cid) !== (paid ? 1 : 0)) || n(enemy)) return 'marqueurs incorrects sur les autres créatures';
+    if (s.log.some((e) => e.msg.includes('À faire à la main'))) return 'une partie de la capacité reste manuelle';
+    const want = paid ? 1 : mode === 'non' ? 2 : 0;
+    return n(id) === want ? true : 'marqueurs restants sur l’Hydre : ' + n(id) + ', attendu ' + want;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
