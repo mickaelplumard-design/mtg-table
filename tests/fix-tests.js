@@ -23856,6 +23856,40 @@ t('Living Death : exil, sacrifice puis retour des créatures sans ✋', () => {
   const okZ = z(aBf) === 'graveyard' && z(bBf) === 'graveyard' && z(aGy) === 'battlefield' && z(bGy) === 'battlefield';
   return !manual && okZ ? true : `manual=${manual}, zones=${z(aBf)},${z(bBf)},${z(aGy)},${z(bGy)}, log=${JSON.stringify(log)}`;
 });
+t('Marqueurs : +1/+1 sur créature attaquante, autre créature, artefact et doublement', () => {
+  const data = Object.assign({}, db, {
+    srcCtr: { key: 'srcCtr', name: 'Source', type: 'Artifact', power: null, toughness: null, text: '' },
+    artCtr: { key: 'artCtr', name: 'Artefact témoin', type: 'Artifact', power: null, toughness: null, text: '' },
+  });
+  const s = H.game(data);
+  const src = H.add(s, 'A', 'srcCtr', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const art = H.add(s, 'A', 'artCtr', 'battlefield');
+  const apply = (text, targets, key) => MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'srcCtr', targets, srcId: src }, text, s.cards[src]);
+  apply('put a +1/+1 counter on target attacking creature', [{ id: bear }]);
+  apply('put a +1/+1 counter on target creature you control other than Source', [{ id: bear }]);
+  apply('put a charge counter on target artifact', [{ id: art }]);
+  apply('double the number of each kind of counter on target permanent', [{ id: art }]);
+  s.players.A.pc = { energy: 2, xp: 1 };
+  apply('double the number of each kind of counter you have', []);
+  const bc = s.cards[bear].counters || {}, ac = s.cards[art].counters || {};
+  return (bc['+1/+1'] === 2 && ac.charge === 2 && s.players.A.pc.energy === 4 && s.players.A.pc.xp === 2) ? true : JSON.stringify({ bc, ac, pc: s.players.A.pc });
+});
+t('Marqueurs conditionnels : esprit et créature-artefact', () => {
+  const data = Object.assign({}, db, {
+    spiritT: { key: 'spiritT', name: 'Esprit témoin', type: 'Creature — Spirit', power: '1', toughness: '1', text: '' },
+    artT: { key: 'artT', name: 'Artefact témoin', type: 'Artifact', power: null, toughness: null, text: '' },
+    srcM: { key: 'srcM', name: 'Source', type: 'Creature', power: '1', toughness: '1', text: '' },
+  });
+  const s = H.game(data);
+  const src = H.add(s, 'A', 'srcM', 'battlefield');
+  const sp = H.add(s, 'A', 'spiritT', 'battlefield');
+  const ar = H.add(s, 'A', 'artT', 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'srcM', targets: [{ id: sp }], ctxId: sp, srcId: src }, "if it's a Spirit, put a +1/+1 counter on it", s.cards[src]);
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'srcM', targets: [{ id: ar }], ctxId: ar, srcId: src }, "if it's an artifact creature, put a +1/+1 counter on it", s.cards[src]);
+  const sc = s.cards[sp].counters || {}, ac = s.cards[ar].counters || {};
+  return sc['+1/+1'] === 1 && !ac['+1/+1'] ? true : JSON.stringify({ sc, ac });
+});
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

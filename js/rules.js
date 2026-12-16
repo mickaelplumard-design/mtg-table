@@ -11644,11 +11644,49 @@
         L(s, ctrl, `§0 devient un artefact Trésor (plus une créature, sans ses autres capacités).`, [c.key]);
       }],
       // « Put a +1/+1 counter on target creature [you control]. » (très courant, absent jusqu'ici)
-      [/^(?:put|you put) (a|an|one|two|three|four|five|x|\d+) ([+-]\d+\/[+-]\d+) counters? on (?:up to (?:one|two) )?target (?:creature|permanent)(?: you control| an opponent controls)?\.?$/i, (m) => {
+      [/^(?:put|you put) (a|an|one|two|three|four|five|x|\d+) ([+-]\d+\/[+-]\d+) counters? on (?:up to (?:one|two) )?target (?:attacking )?(?:creature|permanent)(?: you control| an opponent controls)?(?: other than .+)?\.?$/i, (m) => {
         const c = tCard(); if (!c) return false;
         const n = N(m[1], it); if (!(n > 0)) return;
         const got = addCtr(s, c, m[2], n);
         L(s, ctrl, `${got} marqueur(s) ${CTRL(m[2])} sur §0.`, [c.key]);
+      }],
+      // Guide of Souls : « put two +1/+1 counters and a flying counter on target attacking creature »
+      [/^put (two|three|four|five|\d+) ([+-]\d+\/[+-]\d+) counters? and (a|an|one) ([a-z]+) counters? on target attacking creature\.?$/i, (m) => {
+        const t = tCard(); if (!t) return false;
+        const a = addCtr(s, t, m[2], N(m[1], it))
+; const b = addCtr(s, t, m[4].toLowerCase(), 1);
+        L(s, ctrl, `§0 reçoit ${N(m[1], it)} marqueur(s) ${CTRL(m[2])} et 1 marqueur ${m[4]}.`, [t.key]);
+      }],
+      // Déclencheurs conditionnels sur le type de la cible
+      [/^if it['’]s a Spirit, put a \+1\/\+1 counter on it\.?$/i, () => {
+        const t = itCard() || tCard(); if (!t) return false;
+        if (!/\bSpirit\b/i.test(info(s.db, t).type)) { L(s, ctrl, `§0 n'est pas un esprit : pas de marqueur.`, [t.key], 'sys'); return; }
+        const got = addCtr(s, t, '+1/+1', 1); L(s, ctrl, `§0 reçoit ${got} marqueur(s) +1/+1.`, [t.key]);
+      }],
+      [/^if it['’]s an artifact creature, put a \+1\/\+1 counter on it\.?$/i, () => {
+        const t = itCard() || tCard(); if (!t) return false;
+        if (!/\bArtifact\b/i.test(info(s.db, t).type) || !isCreature(s.db, t)) { L(s, ctrl, `§0 n'est pas une créature-artefact : pas de marqueur.`, [t.key], 'sys'); return; }
+        const got = addCtr(s, t, '+1/+1', 1); L(s, ctrl, `§0 reçoit ${got} marqueur(s) +1/+1.`, [t.key]);
+      }],
+      // Earthbender Ascension : condition sur les marqueurs de la source
+      [/^if it has (one|two|three|four|five|\d+) or more ([a-z]+) counters on it, put (a|an|one|two|three|\d+) ([+-]\d+\/[+-]\d+) counters? on target creature you control\.?$/i, (m) => {
+        const me = (it.srcId && s.cards[it.srcId]) || src; if (!me) return false;
+        const cur = (me.counters || {})[m[2].toLowerCase()] || 0;
+        if (cur < N(m[1], it)) { L(s, ctrl, `§0 n'a que ${cur} marqueur(s) ${m[2]} : pas de marqueur.`, [me.key], 'sys'); return; }
+        const t = tCard(); if (!t) return false;
+        const got = addCtr(s, t, m[4], N(m[3], it)); L(s, ctrl, `§0 reçoit ${got} marqueur(s) ${CTRL(m[4])}.`, [t.key]);
+      }],
+      [/^double the number of each kind of counter you have\.?$/i, () => {
+        const p = s.players[ctrl]; let any = false;
+        p.pc = p.pc || {}; for (const k of Object.keys(p.pc)) if (typeof p.pc[k] === 'number' && p.pc[k] > 0) { p.pc[k] *= 2; any = true; }
+        if (p.poison > 0) { p.poison *= 2; any = true; }
+        L(s, ctrl, any ? `${pn(s, ctrl)} double ses marqueurs.` : `${pn(s, ctrl)} n'a aucun marqueur à doubler.`, [], any ? 'effect' : 'sys');
+      }],
+      // Aetheric Amplifier : doubler tous les marqueurs d'un permanent
+      [/^double the number of each kind of counter on target permanent\.?$/i, () => {
+        const t = tCard(); if (!t) return false;
+        let any = false; for (const k of Object.keys(t.counters || {})) { const n = t.counters[k] || 0; if (n > 0) { t.counters[k] = n * 2; any = true; } }
+        L(s, ctrl, any ? `§0 double ses marqueurs.` : `§0 n'a aucun marqueur à doubler.`, [t.key], any ? 'effect' : 'sys');
       }],
       // Persistent Constrictor : l'adversaire perd 1 PV et tu poses un marqueur -1/-1 sur une de ses créatures
       [/^(?:they lose (\d+) life and )?you put a (?:-1\/-1 )?counter on up to one target creature they control\.?$/i, (m) => {
@@ -13787,7 +13825,7 @@
         L(s, ctrl, `§0 est choisie (elle attaque ${pn(s, ctrl)}).`, [t.key], 'sys');
       }],
       // « put a +1/+1 counter on it / that creature / each creature you control »
-      [/^put (a|an|one|two|three|NW) ([+-]1\/[+-]1|[a-z]+) counters? on (it|that creature|target creature you control|target creature|each other creature you control|each creature you control)$/, (m) => {
+      [/^put (a|an|one|two|three|NW) ([+-]1\/[+-]1|[a-z]+) counters? on (it|that creature|target creature you control|target creature|target attacking creature|target artifact|target permanent|each other creature you control|each creature you control)$/, (m) => {
         const n = N(m[1], it); const k = m[m.length - 2]; const who = m[m.length - 1];
         const list = /^each/.test(who) ? creaturesOf(ctrl).filter((c) => !(/other/.test(who) && src && c.id === src.id)) : /^target/.test(who) ? [tCard()] : [who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : itCard()];
         if (!list.length || !list[0]) return false;
