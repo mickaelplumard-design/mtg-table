@@ -27626,5 +27626,27 @@ t('Maze of Ith : dégage l’attaquante et prévient ses blessures de combat (à
   return true;
 });
 
+// 1099. Urza, Chief Artificer : Affinity for artifact creatures (réduction par créature-artefact, pas par créature)
+t('Urza, Chief Artificer : affinité pour les créatures-artefacts (coût réduit, créature non-artefact non comptée)', () => {
+  const cov = MT.Rules.coverage(db, k('Urza, Chief Artificer'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const urza = H.add(s, 'A', k('Urza, Chief Artificer'), 'hand');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Ornithopter'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ck = MT.Rules.castCheck(s, 'A', urza, { force: true });
+  if (ck.adj !== -3) return 'réduction attendue −3 (3 créatures-artefacts), obtenue ' + ck.adj;
+  const pl = H.add(s, 'A', k('Plains'), 'battlefield');
+  const is = H.add(s, 'A', k('Island'), 'battlefield');
+  const sw = H.add(s, 'A', k('Swamp'), 'battlefield');
+  for (const l of [pl, is, sw]) H.act(s, 'A', { type: 'tapMana', id: l });
+  H.act(s, 'A', { type: 'cast', id: urza });
+  if (s.players.A.zones.hand.includes(urza)) return 'Urza non lancé avec {W}{U}{B} (reste en main)';
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(urza)) return 'Urza n’arrive pas sur le champ de bataille';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
