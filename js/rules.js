@@ -6382,7 +6382,7 @@
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
-    RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
+    RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
@@ -6411,7 +6411,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -7488,7 +7488,7 @@
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
-      if (api === 'RepeatEach') { const nmodes = [p.RepeatPlayers, p.RepeatCards, p.RepeatTypesFrom].filter(Boolean).length; if (!p.RepeatSubAbility || nmodes !== 1) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|TargetedAndYou|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; if (p.RepeatTypesFrom) { const m = /^Valid(Library|Graveyard|Hand|Exile|Battlefield|Permanent)\s+(.+)$/.exec(String(p.RepeatTypesFrom).trim()); if (!m || !fgKnown(m[2])) return 'filtre ' + p.RepeatTypesFrom; } const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
+      if (api === 'RepeatEach') { const nmodes = [p.RepeatPlayers, p.RepeatCards, p.RepeatTypesFrom, p.DefinedCards].filter(Boolean).length; if (!p.RepeatSubAbility || nmodes !== 1) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|TargetedAndYou|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; if (p.DefinedCards && !String(p.DefinedCards).split(' & ').every((x) => /^(?:DirectRemembered|RememberedLKI?|Targeted)$/.test(x.trim()) || /^Remembered\.[A-Za-z0-9_+.-]+$/.test(x.trim()))) return 'repeat ' + p.DefinedCards; if (p.RepeatTypesFrom) { const m = /^Valid(Library|Graveyard|Hand|Exile|Battlefield|Permanent)\s+(.+)$/.exec(String(p.RepeatTypesFrom).trim()); if (!m || !fgKnown(m[2])) return 'filtre ' + p.RepeatTypesFrom; } const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
       // AddTriggers$ / AddSVars$ (Delina, Wild Mage) : le jeton copié reçoit un déclencheur du script
       if (api === 'CopyPermanent' && (p.AddTriggers || p.AddSVars)) {
@@ -8121,6 +8121,10 @@
               if (t.sid) { const y0 = s.stack.find((z) => z.sid === t.sid); if (y0 && y0.ctrl && s.players[y0.ctrl]) add({ pid: y0.ctrl }); }
             }); break;
             case 'RememberedOwner': case 'RememberedController': (me.fgMem || []).map((id) => cardOf(id) || s.cards[id]).filter(Boolean).forEach((c) => add({ pid: d0 === 'RememberedOwner' ? c.owner : c.ctrl })); break;
+            // « ImprintedController » dans une boucle RepeatEach: UseImprinted$ True (Curse of the Swine, Descent of the
+            // Dragons) : le contrôleur de la carte retenue, tel qu'il était avant le changement de zone (lkiCtrl).
+            case 'ImprintedController': { const cid0 = ctx.impC || ctx.remC; const cc0 = cid0 && (cardOf(cid0) || s.cards[cid0]);
+              const q0 = cc0 ? (cc0.lkiCtrl != null ? cc0.lkiCtrl : cc0.ctrl) : null; add(q0 && s.players[q0] ? { pid: q0 } : null); break; }
             case 'TargetedOwner': (tg.length ? tg : ctx.last || []).filter((t) => t.id).forEach((t) => add({ pid: t.owner })); break;
             // « Defined$ ThisTargetedPlayer » / ThisTargetedCard (Prismari Command, Charm) : la cible du NŒUD lui-même
             // (`tg`, rempli par son ValidTgts), sans repli sur la cible parente contrairement à « Targeted ».
@@ -8568,7 +8572,7 @@
           const j = mine()[0]; if (j) { const got = addCtr(s, j, FG_CTR.LOYALTY, N); L(s, ctrl, `§0 reçoit ${got} marqueur(s) loyauté (renforcement).`, [j.key]); }
           break;
         }
-        case 'Destroy': { const seenC = new Set(); for (const c of cards('Self').filter(onBf)) { if (p.TargetsForEachPlayer === 'True') { if (seenC.has(c.ctrl)) continue; seenC.add(c.ctrl); } destroy(s, c.id, ctrl); if (p.RememberLKI || (p.RememberDestroyed && zoneOf(s, c.id) !== 'battlefield')) me.fgMem = (me.fgMem || []).concat([c.id]); } break; } // TargetsForEachPlayer : une cible par joueur ; RememberLKI / RememberDestroyed : la carte détruite reste mémorisée pour la suite (Noxious Gearhulk, Tuktuk Scrapper)
+        case 'Destroy': { const seenC = new Set(); for (const c of cards('Self').filter(onBf)) { if (p.TargetsForEachPlayer === 'True') { if (seenC.has(c.ctrl)) continue; seenC.add(c.ctrl); } if (p.RememberLKI) c.lkiCtrl = c.ctrl; destroy(s, c.id, ctrl); if (p.RememberLKI || (p.RememberDestroyed && zoneOf(s, c.id) !== 'battlefield')) me.fgMem = (me.fgMem || []).concat([c.id]); } break; } // TargetsForEachPlayer : une cible par joueur ; RememberLKI / RememberDestroyed : la carte détruite reste mémorisée pour la suite (Noxious Gearhulk, Tuktuk Scrapper)
         case 'DestroyAll': { const l = all(p.ValidCards); for (const c of l) destroy(s, c.id, ctrl); if (p.RememberDestroyed) me.fgMem = (me.fgMem || []).concat(l.filter((c) => zoneOf(s, c.id) !== 'battlefield').map((c) => c.id)); break; }
         case 'Untap':         if (p.UntapType) { // « untap a creature you control » : le joueur choisit (exactement N si UntapExactly)
           const n = p.Amount ? amt('Amount') : 1; const cands = all(p.UntapType).filter(onBf); if (!cands.length) break;
@@ -8749,6 +8753,7 @@
               const z = zoneOf(s, c.id); if (p.Origin && p.Origin !== 'All' && ZN[p.Origin] && z !== ZN[p.Origin]) continue;
               const pid2 = p.GainControl === 'True' ? ctrl : c.owner;
               (it._ctrlById = it._ctrlById || {})[c.id] = c.ctrl;
+              if (p.RememberLKI === 'True') { c.lkiCtrl = c.ctrl; me.fgMem = (me.fgMem || []).concat(c.id); }
               St().moveCard(s, ctrl, c.id, to === 'battlefield' ? { zone: 'battlefield', pid: pid2 } : to === 'library' ? { zone: to, pos: p.LibraryPosition === '-1' ? 'bottom' : null } : { zone: to }, true);
               if (p.Tapped === 'True') c.tapped = true;
               // « … with two additional +1/+1 counters on it » (The Darkness Crystal)
@@ -8882,6 +8887,7 @@
             const done = (v) => {
               const c = s.cards[v]; if (!c || zoneOf(s, v) !== 'battlefield') return;
               const srcCard = cardOf(me.id) || me;
+              if (p.RememberLKI === 'True') c.lkiCtrl = c.ctrl;
               St().moveCard(s, ctrl, v, { zone: to === 'hand' ? 'hand' : to }, true);
               if (remId) srcCard.fgMem = (srcCard.fgMem || []).concat(v);
               L(s, ctrl, `§0 retourne dans la main de ${pn(s, c.owner || ctrl)}.`, [c.key]);
@@ -9393,7 +9399,13 @@
         }
         case 'RepeatEach': { // « For each opponent, … » : la sous-capacité est jouée une fois par joueur (ou carte), « Remembered » = celui-ci
           if (p.ClearRememberedBeforeLoop === 'True') me.fgMem = [];
-          const each = p.RepeatPlayers ? defd(p.RepeatPlayers).filter((o) => o.pid).map((o) => ({ remP: o.pid })) : p.RepeatTypesFrom ? (() => {
+          const each = p.RepeatPlayers ? defd(p.RepeatPlayers).filter((o) => o.pid).map((o) => ({ remP: o.pid })) : p.DefinedCards ? (() => {
+            const spec = String(p.DefinedCards).trim();
+            const rmL = /^Remembered\.(.+)$/.exec(spec);
+            const poolD = rmL ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean).filter((c) => fgValid(s, me, rmL[1], { card: c }))
+              : defd(spec).map((o) => o.card).filter(Boolean);
+            return poolD.map((c) => ({ remC: c.id, impC: c.id }));
+          })() : p.RepeatTypesFrom ? (() => {
             const mT = /^Valid(Library|Graveyard|Hand|Exile|Battlefield|Permanent)\s+(.+)$/.exec(String(p.RepeatTypesFrom).trim());
             if (!mT) return [];
             const zT = mT[1].toLowerCase();

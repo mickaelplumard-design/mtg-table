@@ -25944,5 +25944,32 @@ t('Prismari Command : destruction d’artefact et blessures, cible par Defined$ 
   return true;
 });
 
+t('Curse of the Swine : exil de X créatures ciblées, chaque contrôleur crée un jeton 2/2 Boar', () => {
+  const s = H.game(db);
+  const spell = H.add(s, 'A', k('Curse of the Swine'), 'hand');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  // Créature possédée par A mais contrôlée par B : le jeton doit aller à B (contrôleur au moment de l’exil).
+  const stolen = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.players.A.zones.battlefield.splice(s.players.A.zones.battlefield.indexOf(stolen), 1);
+  s.players.B.zones.battlefield.push(stolen); s.cards[stolen].ctrl = 'B';
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: spell, free: true, x: 2 });
+  const it = (s.stack || []).find((x) => x.cardId === spell || x.key === k('Curse of the Swine'));
+  if (!it) return 'le sort n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: mine }, { id: stolen }] });
+  H.resolve(s);
+  if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-4).map((e) => e.msg));
+  if (H.zone(s, mine) !== 'exile' || H.zone(s, stolen) !== 'exile') return 'créatures non exilées : ' + H.zone(s, mine) + ' / ' + H.zone(s, stolen);
+  const toksOf = (pid) => s.players[pid].zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  const ta = toksOf('A'), tb = toksOf('B');
+  if (ta.length !== 1 || tb.length !== 1) return 'jetons attendus 1 chez A et 1 chez B : A=' + ta.length + ' B=' + tb.length;
+  for (const [label, tok] of [['A', ta[0]], ['B', tb[0]]]) {
+    const d = s.db[tok.key] || {};
+    if (!/Boar/i.test(String(d.name || '') + ' ' + String(d.type || ''))) return 'jeton de ' + label + ' inattendu : ' + JSON.stringify(d.name) + ' / ' + d.type;
+    if (String(d.power) !== '2' || String(d.toughness) !== '2') return 'force/endurance du jeton de ' + label + ' = ' + d.power + '/' + d.toughness;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
