@@ -22925,5 +22925,76 @@ t('Drana and Linvala : capacités des créatures adverses recopiées, payables a
   return true;
 });
 
+// Lot 526. Wrenn and Realmbreaker : animation « jusqu'à ton prochain tour » (+1), meule qui prend un
+// permanent parmi les cartes meulées (−2), et emblème qui autorise terrains et sorts de permanent depuis
+// le cimetière (−7). Même animation pour Nissa, Vital Force (UntilYourNextTurn).
+t('Wrenn and Realmbreaker : +1 anime un terrain 3/3 Élémental jusqu’au prochain tour de son contrôleur', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const wr = H.add(s, 'A', k('Wrenn and Realmbreaker'), 'battlefield'); s.cards[wr].counters = { loyauté: 10 };
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.Rules.action(s, 'A', { type: 'activate', id: wr, idx: 0 }, 'A');
+  const it = (s.stack || []).find((x) => x.srcId === wr);
+  if (!it) return 'la capacité +1 n’est pas allée sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: land }] }, 'A');
+  H.resolve(s);
+  const c = s.cards[land], ty = MT.Rules.info(s.db, c).type, p3 = MT.Rules.pt(s, c), kw = MT.Rules.kwOf(s, c);
+  if (!/\bCreature\b/.test(ty) || !/\bLand\b/.test(ty)) return 'type = ' + ty + ' (créature-terrain attendu)';
+  if (p3.p !== 3 || p3.t !== 3) return 'terrain ' + p3.p + '/' + p3.t + ' (3/3 attendu)';
+  if (!kw.vigilance || !kw.hexproof || !kw.haste) return 'mots-clés = ' + JSON.stringify(Object.keys(kw));
+  H.nextTurn(s);
+  if (s.turn.pid !== 'B') return 'tour = ' + s.turn.pid + ' (B attendu)';
+  const p4 = MT.Rules.pt(s, s.cards[land]);
+  if (!MT.Rules.isType(s, s.cards[land], 'Creature') || p4.p !== 3) return 'animation perdue au tour de B : ' + p4.p + '/' + p4.t;
+  if (!MT.Rules.kwOf(s, s.cards[land]).hexproof) return 'hexproof perdu au tour de B';
+  H.nextTurn(s);
+  if (s.turn.pid !== 'A') return 'tour = ' + s.turn.pid + ' (A attendu)';
+  if (MT.Rules.isType(s, s.cards[land], 'Creature')) return 'le terrain est encore une créature au tour suivant de A';
+  return true;
+});
+
+t('Wrenn and Realmbreaker : −2 meule 3 cartes et met un permanent meulé dans la main', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const wr = H.add(s, 'A', k('Wrenn and Realmbreaker'), 'battlefield'); s.cards[wr].counters = { loyauté: 10 };
+  s.players.A.zones.library = [];
+  const perm = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const inst = H.add(s, 'A', k('Lightning Bolt'), 'library');
+  const autre = H.add(s, 'A', k('Hill Giant'), 'library');
+  MT.Rules.action(s, 'A', { type: 'activate', id: wr, idx: 1 }, 'A');
+  H.multiValues = [perm];
+  H.resolve(s);
+  H.multiValues = null;
+  if (!s.players.A.zones.hand.includes(perm)) return 'le permanent meulé n’est pas en main (main = ' + JSON.stringify(s.players.A.zones.hand) + ')';
+  const gy = s.players.A.zones.graveyard;
+  if (!gy.includes(inst) || !gy.includes(autre)) return 'les cartes meulées ne sont pas toutes au cimetière';
+  if (s.players.A.zones.library.length !== 0) return 'bibliothèque : ' + s.players.A.zones.library.length + ' carte(s) restante(s)';
+  return true;
+});
+
+t('Wrenn and Realmbreaker : l’emblème permet de lancer un permanent et de jouer un terrain depuis le cimetière', () => {
+  const mk = () => { const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const wr = H.add(s, 'A', k('Wrenn and Realmbreaker'), 'battlefield'); s.cards[wr].counters = { loyauté: 10 };
+    return { s, wr }; };
+  // sans emblème : refus
+  { const { s } = mk(); const b0 = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    if (MT.Rules.castCheck(s, 'A', b0).ok) return 'une créature du cimetière est lançable sans emblème'; }
+  const { s, wr } = mk();
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const land = H.add(s, 'A', k('Forest'), 'graveyard');
+  MT.Rules.action(s, 'A', { type: 'activate', id: wr, idx: 2 }, 'A'); H.resolve(s);
+  if (!(s.fgEmb || []).length) return 'aucun emblème créé';
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.stack = []; s.choices = [];
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 2, C: 0 }; s.players.A.landsPlayed = 0;
+  const ck = MT.Rules.castCheck(s, 'A', bear);
+  if (!ck.ok) return 'la créature du cimetière reste illançable avec l’emblème : ' + ck.why;
+  MT.Rules.action(s, 'A', { type: 'cast', id: bear }, 'A'); H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature lancée depuis le cimetière n’est pas arrivée en jeu';
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.stack = [];
+  const ckl = MT.Rules.castCheck(s, 'A', land);
+  if (!ckl.ok) return 'le terrain du cimetière n’est pas jouable : ' + ckl.why;
+  MT.Rules.action(s, 'A', { type: 'cast', id: land }, 'A');
+  if (!s.players.A.zones.battlefield.includes(land)) return 'le terrain joué depuis le cimetière n’est pas arrivé en jeu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

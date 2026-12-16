@@ -2913,6 +2913,7 @@
     // Mots-clés accordés par une statique de texte (équipement, aura) : lus via fx(); FX_IN évite la récursion
     if (!FX_IN && s.players && s.order && c && c.id) { try { const fr = fx(s, c); if (fr && fr.kw) for (const k in fr.kw) lk[k] = true; } catch (e) {} } for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */
     const outK = Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {});
+    for (const kk of (c.anim && c.anim.kws) || []) outK[kk] = true; // mots-clés d'une animation « jusqu'à ton prochain tour » (hors kwTemp vidé en fin de tour)
     // Mots-clés d'une statique attachée par Animate (staticAbilities$ : Restless Spire « During your turn, … first strike »)
     for (const q of (c.anim && c.anim.stKws) || []) {
       const on = !q.cond || (q.cond === 'PlayerTurn' ? !!(s.turn && s.turn.pid === c.ctrl) : !!(s.turn && s.turn.pid !== c.ctrl));
@@ -4301,7 +4302,7 @@
     const mpAny = !!(mp0 && mp0.anyMana) || !!(ft && ft.anyMana);
     const mpMayKey = ft && ft.lim ? ft.limKey : (mp && mp.lim ? mp.limKey : undefined);
     if (loc.zone === 'graveyard') {
-      if (own && land && rm.gyLands) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
+      if (own && land && (rm.gyLands || (p.gyCastPerm && p.gyCastPerm.land))) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
       if (!own || land) { if (mp0 && (!land || mp0.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter, cost: mp0.cost, mayKey: mpMayKey }); return out; }
       if (rmk('selfGy')) out.push({ alt: 'selfGy', via: 'depuis son cimetière' });
@@ -4316,7 +4317,10 @@
       const di = rmk('disturb'); if (di) out.push({ alt: 'disturb', via: 'avec perturbation (face arrière)', cost: di.cost, back: true });
       const hz = rmk('harmonize'); if (hz) out.push({ alt: 'harmonize', via: 'avec harmonisation', cost: hz.cost, exileAfter: true });
       // « you may cast spells from your graveyard this turn » (Walk-In Closet) : effet temporaire, pas une statique de carte
-      if (p.gyCastTmp && p.gyCastTmp.n === (s.turn ? s.turn.n : -1) && !land && (!p.gyCastTmp.f || matchF(s, c, p.gyCastTmp.f)) && !(p.gyCastTmp.lim && (p.gyCastTmp.used || 0) >= p.gyCastTmp.lim)) out.push({ alt: 'gyCast', via: 'depuis son cimetière (ce tour-ci)' });
+      { const gyP = (o) => !!o && (!o.f || (o.f === 'creature' ? isCreature(s.db, c) : o.f === 'permanent' ? !/\b(Land|Instant|Sorcery)\b/.test(i.type) : matchF(s, c, o.f)));
+        if (p.gyCastTmp && p.gyCastTmp.n === (s.turn ? s.turn.n : -1) && !land && gyP(p.gyCastTmp) && !(p.gyCastTmp.lim && (p.gyCastTmp.used || 0) >= p.gyCastTmp.lim)) out.push({ alt: 'gyCast', via: 'depuis son cimetière (ce tour-ci)' });
+        // Permission permanente (emblème de Wrenn and Realmbreaker : terrains et sorts de permanent depuis le cimetière)
+        if (p.gyCastPerm && !land && gyP(p.gyCastPerm)) out.push({ alt: 'gyCast', via: 'depuis son cimetière' }); }
       for (const g of rm.gyCast) {
         if (g.once && !my) continue;
         if (g.once && (p.gyUsed || {})[g.srcId] === s.turn.n) continue;
@@ -6718,8 +6722,8 @@
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(?:Exile|Graveyard)(?:,(?:Exile|Graveyard))*$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
-      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
-        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer
+      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)|Card\.Permanent\+YouOwn)$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer ; emblème « paysages et sorts de permanent depuis le cimetière » (Wrenn and Realmbreaker)
       // « EFFECTSOURCE can't be blocked this turn » : durée implicite quand l'effet est exilé au départ du champ (Jin Sakai)
       else if (st.Mode === 'CantBlockBy' && /^(Card|Creature)\.IsRemembered$/.test(st.ValidAttacker || '') && only(st, ['Mode', 'ValidAttacker', 'Description']) && p.RememberObjects && (eot || p.ExileOnMoved === 'Battlefield')) out.push({ k: 'unb', st });
       // « EFFECTSOURCE can't be blocked this turn except by creatures with haste » (Gingerbrute) : restriction
@@ -6928,7 +6932,7 @@
       if (api === 'Token' && (!fgTokenList(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
       if (api === 'ChangeZone' || api === 'ChangeZoneAll') {
         const Z = /^(Battlefield|Graveyard|Hand|Library|Exile|Command|Stack)$/;
-        const multiO = api === 'ChangeZone' && (/^(Hand|Graveyard)(,(Hand|Graveyard))+$/.test(p.Origin || '') || p.Origin === 'Command') && /^(Battlefield|Hand)$/.test(p.Destination || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // « from your hand and/or graveyard » (Worldsoul's Rage, Dread Tiller)
+        const multiO = api === 'ChangeZone' && (/^(Hand|Graveyard)(,(Hand|Graveyard))+$/.test(p.Origin || '') || /^(?:Graveyard|Exile),(?:Graveyard|Exile)$/.test(p.Origin || '') || p.Origin === 'Command') && /^(Battlefield|Hand)$/.test(p.Destination || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // « from your hand and/or graveyard » (Worldsoul's Rage, Dread Tiller) ; « from among the milled cards » (Wrenn and Realmbreaker)
         const nbo = api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer || '') && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // Nicol Bolas, Dragon-God : chaque adversaire exile de sa main ou un permanent
         if (!(multiO || nbo || Z.test(p.Origin || '') || (api === 'ChangeZone' && p.Defined === 'Parent' && p.Origin === 'Stack' && p.Destination === 'Library') || (api === 'ChangeZone' && p.Defined && (!p.Origin || p.Origin === 'All' || String(p.Origin || '').split(',').every((z) => Z.test(z.trim()))))) || !Z.test(p.Destination || '')) return 'r12';
         // Recherche (zone cachée) : seulement bibliothèque → main / champ de bataille / cimetière, avec ChangeType
@@ -7037,7 +7041,7 @@
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
-      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
+      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
@@ -8756,20 +8760,23 @@
           const pw = p.Power != null ? amt('Power') : null, tw = p.Toughness != null ? amt('Toughness') : null;
           const asp = p.Duration === 'AsLongAsInPlay', gActs = p.Abilities ? fgAnimActs(sc, p.Abilities) : null;
           const gStat = p.staticAbilities ? fgAnimStatics(sc, p.staticAbilities) : null;
+          const adur = p.Duration === 'UntilYourNextTurn'; // « jusqu'à ton prochain tour » (Nissa, Wrenn and Realmbreaker) : survit au nettoyage de fin de tour
           for (const c of list) {
-            c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: p.Duration !== 'Permanent' && !asp, replace: p.RemoveCardTypes === 'True' };
+            c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: !adur && p.Duration !== 'Permanent' && !asp, replace: p.RemoveCardTypes === 'True' };
+            if (adur) c.anim.dur = { until: 'yourTurn', pid: ctrl, n: s.turn ? s.turn.n : 0 };
             if (asp) c.anim.bySource = me.id; // « for as long as CARDNAME remains on the battlefield » : rendu à son départ
             if (gStat && gStat.length) c.anim.stKws = gStat; // statique attachée par le script (mots-clés conditionnels : Restless Spire)
-            c.animT = p.Duration !== 'Permanent' && !asp; // animation temporaire retirée au nettoyage de fin de tour
+            c.animT = !adur && p.Duration !== 'Permanent' && !asp; // animation temporaire retirée au nettoyage de fin de tour
             if (gActs && gActs.length) c.anim.acts = gActs; // capacités accordées (Abilities$ : trésor « {T}, Sacrifice … »)
             if (p.RemoveCreatureTypes === 'True') c.anim.rmCre = true; // « … becomes a green Elk creature » : les sous-types d'origine disparaissent (Oko)
             if (p.RemoveAllAbilities === 'True') c.anim.noAb = true; // 613.1f : perd toutes ses capacités (Oko)
             if (p.Colors && p.OverwriteColors === 'True') c.anim.cols = String(p.Colors).split(',').map((x) => FG_COLOR[x.trim()] || x.trim()).join(''); // couleur fixée (613.1d)
             if (p.AddAllCreatureTypes === 'True') c.anim.allTypes = true; // « … and gain all creature types » (Mirror Entity)
             if (p.Keywords) { // « Enchant:Creature.IsRemembered:… » : la carte devient une aura (Necromancy)
+              const kws = adur ? (c.anim.kws = []) : null;
               for (const k0 of String(p.Keywords).split(' & ')) { const k = k0.trim();
                 if (/^Enchant:/i.test(k)) { c.asAura = true; c.auraType = String(p.Types || '').includes('Aura') ? c.auraType : c.auraType; continue; }
-                grantKw(c, k.toLowerCase());
+                if (kws) kws.push(k.toLowerCase()); else grantKw(c, k.toLowerCase()); // mots-clés durables : lus par kwOf via c.anim.kws (kwTemp est vidé au nettoyage)
               }
             }
             if (p.RemoveKeywords) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.RemoveKeywords)) c.kwTemp[k] = false; } // perd ces mots-clés jusqu'à la fin du tour
@@ -8802,7 +8809,7 @@
               if (p.Keywords) L(s, ctrl, `§1 gagne ${String(p.Keywords).split(' & ').join(', ').toLowerCase()} (§0).`, [me.key, c.key]);
               continue;
             }
-            L(s, ctrl, `§1 devient ${pw != null ? pw + '/' + tw + ' ' : ''}${String(p.Types || '').replace(/,/g, ' ')}${p.Duration === 'Permanent' ? '' : asp ? ' tant que §0 reste sur le champ de bataille' : ' jusqu\'à la fin du tour'} (§0).`, [me.key, c.key]);
+            L(s, ctrl, `§1 devient ${pw != null ? pw + '/' + tw + ' ' : ''}${String(p.Types || '').replace(/,/g, ' ')}${p.Duration === 'Permanent' ? '' : asp ? ' tant que §0 reste sur le champ de bataille' : adur ? ' jusqu’à son prochain tour' : ' jusqu\'à la fin du tour'} (§0).`, [me.key, c.key]);
           }
           break;
         }
@@ -9268,7 +9275,11 @@
           const rem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean) : [];
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour" };
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0 } of ef) { const st = st0 || { tp };
-            if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const cr = /^Creature/.test(String(st.Affected || '')); P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: cr ? 'creature' : '', lim: +st.MayPlayLimit || 0, used: 0 }; L(s, ctrl, `${pn(s, ctrl)} peut lancer ${cr ? 'des sorts de créature' : 'des sorts'} depuis son cimetière ce tour-ci${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, [], 'sys'); } continue; }
+            if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const af = String(st.Affected || ''); const cr = /^Creature/.test(af); const perm = /Permanent/.test(af); // « Permanent » : terrains et sorts de permanent (Wrenn and Realmbreaker)
+              if (du === null) { P2.gyCastPerm = { f: cr ? 'creature' : perm ? 'permanent' : '', land: perm || /Land/.test(af) }; // emblème permanent : survit au tour
+                const id = 'c' + s.nextId++; s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgCont: [st], counters: {}, mods: [], kwTemp: {} }; s.fgEmb = (s.fgEmb || []).concat(id); } // emblème affiché (pastille) et conservé
+              else P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: cr ? 'creature' : perm ? 'permanent' : '', land: perm, lim: +st.MayPlayLimit || 0, used: 0 };
+              L(s, ctrl, `${pn(s, ctrl)} ${du === null ? 'obtient un emblème : il peut' : 'peut'} ${perm ? 'jouer des terrains et ' : ''}lancer ${cr ? 'des sorts de créature' : perm ? 'des sorts de permanent' : 'des sorts'} depuis son cimetière${du === null ? '' : ' ce tour-ci'}${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, du === null ? [me.key] : [], 'sys'); } continue; }
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
             // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
             if (k === 'lifeLock') { const pl = s.players[ctrl]; if (pl) { pl.lifeLock = { life: pl.life, until: 'turn' }; L(s, ctrl, `Jusqu'à la fin du tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer (§0).`, [me.key], 'sys'); } continue; }
@@ -18207,6 +18218,8 @@
     if (s.fgEmb) s.fgEmb = s.fgEmb.filter((id) => { const e = s.cards[id] && s.cards[id].emblem; return e && !((e.until === 'turn' && old.n >= e.n) || (e.until === 'next' && old.pid === s.cards[id].ctrl && old.n > e.n) || (e.until === 'yourTurn' && next === s.cards[id].ctrl)); });
     if (s.fgEff) s.fgEff = s.fgEff.filter((e) => !(e.until === 'turn' && old.n >= e.n) && !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === (e.exp || e.pid)));
     for (const c of bfCards(s)) if (c.lmods) { c.lmods = c.lmods.filter((e) => !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === e.pid)); if (!c.lmods.length) c.lmods = null; }
+    // Animation « jusqu'à ton prochain tour » (Nissa, Wrenn and Realmbreaker) : elle prend fin au début du tour suivant de son contrôleur
+    for (const c of bfCards(s)) if (c.anim && c.anim.dur && c.anim.dur.until === 'yourTurn' && next === c.anim.dur.pid) { c.anim = null; c.animT = false; }
     // Copie « jusqu'à ton prochain tour » (Taskmaster) : elle s'efface au début du prochain tour de son contrôleur
     for (const c of bfCards(s)) if (c.cloneDur && next === c.cloneDur.pid) {
       c.cloneDur = null; c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; c.copyName = null; c.copyTy = null; c.nonLeg = false; c.permKw = null; c.copySetPT = false; c.setP = null; c.setT = null;
