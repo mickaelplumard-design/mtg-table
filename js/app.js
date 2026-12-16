@@ -7486,6 +7486,22 @@
           <div class="dv-pie-row"><div class="dv-pie-c">${total ? `<svg class="dv-pie" viewBox="0 0 100 100" role="img" aria-label="${esc(title)}">${svg}</svg>` : '<span class="muted">—</span>'}</div>
           <div class="dv-pie-l">${leg || '<span class="muted">aucun</span>'}</div></div></div>`;
       };
+      // Le badge « Combo » classe la stratégie ; les boucles sont visibles indépendamment du classement.
+      const loops = an && !edit ? MT.Deck.infiniteCombos(dk.cards, db) : [];
+      const loopHtml = loops.length ? `<details class="dv-infinite">
+        <summary>♾️ Combos infinis (${loops.length})</summary>
+        <div class="muted">Cartes présentes dans le deck. Vérifie les conditions avant de lancer une boucle. Le Bracket reste inchangé.</div>
+        ${loops.map(r => {
+          const pieces = r.keys.map((key, i) => ({ key, name: db[key].nameFr || db[key].name || r.cards[i] }));
+          return `<details class="dv-loop"><summary>${pieces.map(x => esc(x.name)).join(' + ')}<span>${esc(r.result)}</span></summary>
+            <div class="dv-steps">
+              <div class="dv-brd-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</div>
+              <p><b>Conditions :</b> ${esc(r.setup)}</p>
+              <p><b>Boucle :</b> ${esc(r.loop)}</p>
+              ${r.id ? `<a href="https://commanderspellbook.com/combo/${encodeURIComponent(r.id)}/" target="_blank" rel="noopener noreferrer">Fiche Commander Spellbook (anglais) ↗</a>` : ''}
+            </div></details>`;
+        }).join('')}
+      </details>` : '<div class="dv-infinite muted">♾️ Aucune boucle infinie reconnue dans le catalogue.</div>';
       const anaHtml = an && !edit ? `<div class="dv-ana">
         <div class="dv-ana-h"><span class="blk-title">📊 Analyse</span>${br ? `<span class="blk-title dv-brkt" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</div>
         <div class="dv-ana-c">
@@ -7511,10 +7527,11 @@
             <li><div class="dv-brd-li"><span>Permanent Fast Mana (${br.fastCount}) :</span>${brThumbs(br.fastMana)}</div></li>
             <li><div class="dv-brd-li"><span>Tours supplémentaires (${br.extraTurnCount}) :</span>${brThumbs(br.extraTurns)}</div></li>
             <li><div class="dv-brd-li"><span>Terrain denial massive (${br.massLandCount}) :</span>${brThumbs(br.massLandDenial)}</div></li>
-            <li>Combos à deux cartes : non vérifiés automatiquement.</li>
+
           </ul>
           ${br.bracket <= 2 ? '<div class="muted">Les brackets 1 et 2 ont les mêmes restrictions : seul le thème ou l’intention les distingue.</div>' : ''}
         </div>` : ''}
+        ${loopHtml}
       </div>` : '';
       // Liste du deck : trois formats d'affichage (texte, miniatures rondes, cartes avec nom)
       let dvf = 'text';

@@ -282,6 +282,14 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 .dv-brd { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.4; }
 .dv-brd ul { margin: 4px 0 0; padding-left: 16px; }
 .dv-brd li { margin: 2px 0; }
+.dv-infinite { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.dv-infinite summary { cursor: pointer; padding: 7px 0; font-weight: 600; }
+.dv-infinite > summary, .dv-infinite a, .dv-loop summary span { color: var(--accent); }
+.dv-loop { margin-top: 5px; border-top: 1px solid var(--line); }
+.dv-loop summary span { display: block; font-size: 12px; font-weight: 500; }
+.dv-steps { padding-bottom: 6px; }
+.dv-steps p { margin: 5px 0; }
+.dv-steps a { font-size: 12px; }
 .dv-brd-li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .dv-brd-cards { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dv-brd-cards .dv-th { flex-basis: 30px; width: 30px; height: 30px; }
