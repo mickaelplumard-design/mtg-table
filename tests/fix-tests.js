@@ -24698,5 +24698,73 @@ for (const mode of ['oui', 'non', 'aucun marqueur', 'source retirée', 'contrôl
   });
 }
 
+const radroachText = "Flying\nThis creature can't block.\nWhenever this creature deals combat damage to a player, they get that many rad counters.\nWhenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand.";
+const radroachDb = Object.assign({}, db, { radroach: {
+  name: 'Infesting Radroach', type: 'Creature — Insect Mutant', power: '2', toughness: '2', cost: '{2}{B}', cmc: 3, text: radroachText,
+  forge: [
+    'Name:Infesting Radroach', 'K:Flying', "S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.",
+    'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | Execute$ TrigRadiation | CombatDamage$ True | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, they get that many rad counters.',
+    'SVar:TrigRadiation:DB$ Radiation | Defined$ TriggeredTarget | Num$ X', 'SVar:X:TriggerCount$DamageAmount',
+    'T:Mode$ Milled | ValidPlayer$ Opponent | OptionalDecider$ You | ValidCard$ Card.nonLand | TriggerZones$ Graveyard | Execute$ TrigReturn | PresentZone$ Graveyard | IsPresent$ Card.StrictlySelf | TriggerDescription$ Whenever an opponent mills a nonland card, if CARDNAME is in your graveyard, you may return it to your hand.',
+    'SVar:TrigReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand',
+  ].join('\n'),
+} });
+for (const mode of ['oui', 'non', 'exilée', 'revenue au cimetière', 'sur le champ', 'terrain meulé', 'meule personnelle']) {
+  t('Infesting Radroach : retour après la meule — ' + mode, () => {
+    const s = H.game(radroachDb);
+    const id = H.add(s, 'A', 'radroach', mode === 'sur le champ' ? 'battlefield' : 'graveyard');
+    const autre = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    const q = mode === 'meule personnelle' ? 'A' : 'B';
+    const milled = H.add(s, q, k(mode === 'terrain meulé' ? 'Forest' : 'Hill Giant'), 'library');
+    MT.Rules._apply(s, { kind: 'spell', ctrl: q, targets: [] }, 'You mill a card.');
+    if (!s.players[q].zones.graveyard.includes(milled)) return 'la carte témoin n’a pas été meulée';
+    const triggers = !['sur le champ', 'terrain meulé', 'meule personnelle'].includes(mode);
+    if (s.stack.filter((it) => it.trig && it.srcId === id).length !== Number(triggers)) return 'nombre de déclencheurs incorrect';
+    if (mode === 'exilée' || mode === 'revenue au cimetière') MT.State._.moveCard(s, 'A', id, { zone: 'exile' }, true);
+    if (mode === 'revenue au cimetière') MT.State._.moveCard(s, 'A', id, { zone: 'graveyard' }, true);
+    for (let i = 0; i < 12 && s.stack.length && !(s.choices || []).length; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (mode === 'oui' || mode === 'non') {
+      if (!ch || ch.kind !== 'ask' || ch.pid !== 'A' || H.zone(s, id) !== 'graveyard') return 'le retour n’est pas proposé au propriétaire avant tout déplacement';
+      H.act(s, 'A', { type: 'choose', cid: ch.cid, answer: mode === 'oui' });
+    } else if (ch) return 'un retour impossible est proposé';
+    if (s.stack.length || (s.choices || []).length) return 'pile ou choix non consommé';
+    if (s.log.some((e) => e.kind === 'manual')) return 'la résolution est restée manuelle';
+    if (H.zone(s, autre) !== 'graveyard') return 'une autre carte a été déplacée';
+    const veux = { oui: 'hand', exilée: 'exile', 'sur le champ': 'battlefield' }[mode] || 'graveyard';
+    return H.zone(s, id) === veux ? true : 'zone : ' + H.zone(s, id) + ' au lieu de ' + veux;
+  });
+}
+
+t('Infesting Radroach : deux cartes non-terrain meulées, deux déclencheurs mais un seul retour', () => {
+  const s = H.game(radroachDb);
+  const id = H.add(s, 'A', 'radroach', 'graveyard');
+  H.add(s, 'B', k('Grizzly Bears'), 'library');
+  H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'B', k('Hill Giant'), 'library');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', targets: [] }, 'You mill three cards.');
+  if (s.stack.filter((it) => it.trig && it.srcId === id).length !== 2) return 'un déclencheur attendu par carte non-terrain';
+  let questions = 0;
+  for (let i = 0; i < 24 && (s.stack.length || (s.choices || []).length); i++) {
+    const ch = (s.choices || [])[0];
+    if (!ch) H.act(s, s.prio.pid, { type: 'pass' });
+    else if (ch.kind === 'ask') { questions++; H.act(s, ch.pid, { type: 'choose', cid: ch.cid, answer: true }); }
+    else if (ch.kind === 'order') H.answer(s);
+    else return 'choix inattendu : ' + ch.kind;
+  }
+  return questions === 1 && H.zone(s, id) === 'hand' && !s.stack.length && !(s.choices || []).length
+    ? true : 'un seul retour devait être proposé et résolu';
+});
+
+t('Infesting Radroach : les blessures de combat donnent autant de marqueurs rad au joueur blessé', () => {
+  const s = H.game(radroachDb);
+  const id = H.add(s, 'A', 'radroach', 'battlefield');
+  s.combat = { attackers: { [id]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s, false);
+  H.resolve(s);
+  return s.players.B.life === 18 && s.players.B.rad === 2 && !s.players.A.rad
+    ? true : 'PV ou marqueurs rad incorrects : ' + s.players.B.life + ' / ' + s.players.B.rad;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

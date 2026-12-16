@@ -6346,7 +6346,16 @@
   }
   const fgApi = (p) => p.DB || p.SP || p.AB;
   // Nœud d'une chaîne : nom de SVar, ou « A#n » (n-ième ligne A:)
-  function fgNode(sc, ref) { if (/^A#\d+$/.test(ref)) return sc.abil[+ref.slice(2)] || null; return sc.svar[ref] ? fgParams(sc.svar[ref]) : null; }
+  const fgGySelfPresent = (p) => p && p.TriggerZones === 'Graveyard' && p.PresentZone === 'Graveyard'
+    && p.IsPresent === 'Card.StrictlySelf' && !p.PresentCompare && p.NoResolvingCheck !== 'True';
+  function fgNode(sc, ref) {
+    if (/^A#\d+$/.test(ref)) return sc.abil[+ref.slice(2)] || null;
+    const p = sc.svar[ref] ? fgParams(sc.svar[ref]) : null;
+    // Sans cible ni filtre, ce retour désigne la source dont la présence est exigée par le déclencheur.
+    if (p && p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Hand'
+      && Object.keys(p).length === 3 && sc.trig.some((t) => t.Execute === ref && fgGySelfPresent(t))) p.Defined = 'Self';
+    return p;
+  }
   // Quantité : nombre, X payé, puissance de la cible, compte de permanents… (null si non compris)
   const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|Twice|HalfUp|HalfDown|Negative|Abs|LimitMax\.\d+|LimitMin\.\d+)$/;
   // Statistiques du tour par joueur (PV perdus / gagnés, cartes défaussées…)
@@ -7464,6 +7473,8 @@
     L(s, it.ctrl, `§0 arrive sur le champ de bataille sous le contrôle de ${pn(s, it.ctrl)}.`, [c2.key]);
   }
   function runEffects(s, it, text, src) {
+    // Un nouvel objet au cimetière (même carte physique) ne satisfait pas le « si » du déclencheur.
+    if (it.gyVisit != null && (!src || zoneOf(s, src.id) !== 'graveyard' || (src.gyVisit || 0) !== it.gyVisit)) return;
     { const gm = !it.giftDone && !it.dry && String(text || '').match(GIFT_RE);
       if (gm && it.giftAsk) return giftRun(s, { it, text, srcId: src ? src.id : null, gift: gm[1] }, it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null); // promesse faite au lancement
       if (gm) return addAsk(s, it.ctrl, `${St().cardName(s, src || { key: it.key })} : promettre « ${gm[1]} » à un adversaire ?`, { op: 'gift', it, text, srcId: src ? src.id : null, gift: gm[1] }, it.key); }
@@ -7621,6 +7632,8 @@
         if (!thing) thing = String(p.DefinedDesc || '').trim() || 'cette carte';
         const q = subCtr ? `${St().cardName(s, me)} : retirer ${subCtr.n} marqueur(s) ${CTRL(subCtr.k)} ?`
           : /^Discard<\d+\/Hand>$/.test(String(p.Cost || '')) ? `${St().cardName(s, me)} : défausser toute sa main ?`
+          : p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Hand' && p.Defined === 'Self'
+            ? `${St().cardName(s, me)} : reprendre cette carte en main ?`
           : verb && thing ? `Voulez-vous ${verb} ${thing} ?`
           : `${St().cardName(s, me)} : « ${frSentence(s, me && me.key, it.text || '') || String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
         addAsk(s, ctrl, q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
@@ -16164,6 +16177,7 @@
       }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
+        gyVisit: fgGySelfPresent(t.fg) ? (c.gyVisit || 0) : undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
         ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
@@ -18768,7 +18782,10 @@
     if (s.phase !== 'game') return;
     if (from !== to) c.zoneRev = (c.zoneRev || 0) + 1; // 400.7 : même id technique, nouvel objet
     if (from === 'exile' && to !== 'exile' && c.gyExileLink) delete c.gyExileLink;
-    if (to === 'graveyard' && from !== 'graveyard' && c) pstAdd(s, c.owner, 'gy'); // cartes mises au cimetière ce tour (Fraying Sanity)
+    if (to === 'graveyard' && from !== 'graveyard' && c) {
+      c.gyVisit = (c.gyVisit || 0) + 1;
+      pstAdd(s, c.owner, 'gy'); // cartes mises au cimetière ce tour (Fraying Sanity)
+    }
     if (to === 'battlefield' && from !== 'battlefield') {
       c.enteredN = s.turn ? s.turn.n : 0; // « as long as it entered this turn » (Zurgo and Ojutai)
       onEnter(s, c, from); impendingEnter(s, c); offspringToken(s, c);
