@@ -24543,5 +24543,44 @@ t('Jaya’s Phoenix : copie une seule capacité de loyauté de son contrôleur, 
   return true;
 });
 
+// Exhibition Tidecaller : « Opus — Whenever you cast an instant or sorcery spell, target player mills three
+// cards. If five or more mana was spent to cast that spell, that player mills ten cards instead. » — Forge
+// SVar:X:Count$Compare Y GE5.10.3 + SVar:Y:TriggeredCard$CastTotalManaSpent : le montant vient du mana
+// réellement prélevé au lancement (et non de la valeur de mana du sort).
+t("Exhibition Tidecaller : cinq manas dépensés → meule dix cartes, sinon trois", () => {
+  const key = 'x:exhibition-tidecaller';
+  const card = { key, name: 'Exhibition Tidecaller', type: 'Creature', power: 2, toughness: 2, cost: '{2}{U}{U}', cmc: 4,
+    text: 'Opus — Whenever you cast an instant or sorcery spell, target player mills three cards. If five or more mana was spent to cast that spell, that player mills ten cards instead.',
+    forge: 'Name:Exhibition Tidecaller\nT:Mode$ SpellCast | ValidCard$ Instant,Sorcery | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigMill | TriggerDescription$ Opus — Whenever you cast an instant or sorcery spell, target player mills three cards. If five or more mana was spent to cast that spell, that player mills ten cards instead.\nSVar:TrigMill:DB$ Mill | NumCards$ X | ValidTgts$ Player\nSVar:X:Count$Compare Y GE5.10.3\nSVar:Y:TriggeredCard$CastTotalManaSpent' };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const run = (spellName, taps) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const sp = H.add(s, 'A', k(spellName), 'hand');
+    for (let i = 0; i < 20; i++) H.add(s, 'B', k('Island'), 'library');
+    const lands = H.lands(s, 'A', k('Mountain'), taps);
+    for (const l of lands) H.act(s, 'A', { type: 'tapMana', id: l });
+    const before = s.players.B.zones.library.length;
+    H.act(s, 'A', { type: 'cast', id: sp, targets: [{ pid: 'B' }] });
+    const it = s.stack.find((x) => x.kind === 'ability');
+    if (!it) return { err: 'déclencheur non levé' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    H.resolve(s, 60);
+    return { milled: before - s.players.B.zones.library.length };
+  };
+  // 5 manas dépensés ({4}{R} payé avec 5 montagnes) → dix cartes
+  let r = run('Overwhelming Victory', 5);
+  if (r.err) return r.err;
+  if (r.milled !== 10) return '5 manas dépensés → ' + r.milled + ' carte(s) meulée(s) (10 attendues)';
+  // 1 mana dépensé ({R}) → trois cartes
+  r = run('Lightning Bolt', 1);
+  if (r.err) return r.err;
+  if (r.milled !== 3) return '1 mana dépensé → ' + r.milled + ' carte(s) meulée(s) (3 attendues)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
