@@ -6727,6 +6727,7 @@
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') return true; // Great Unclean One : adversaires ayant moins de PV que vous
     if (base === 'PlayerCountHasLost$Amount') return true;                   // Hot Pursuit : « if two or more players have lost the game »
+    if (base === 'PlayerCountDefinedTriggeredSourceController$LifeTotal') return true; // Celestial Mantle : « double its controller's life total »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/); if (m) return true; } // Skrelv's Hive : « Corrupted — tant qu'un adversaire a trois marqueurs poison »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/); if (m) return fgKnown(m[2]); } // Émérite de la trêve : « if an opponent controls more creatures than you »
     if (base === 'Revealed$CardPower') return true;
@@ -6882,6 +6883,10 @@
       n = living(s).filter((q) => q !== you && cmpf(cntP(q), thr)).length;
     }
     else if (base === 'PlayerCountHasLost$Amount') n = s.order.filter((q) => s.players[q] && s.players[q].lost).length; // Hot Pursuit
+    else if (base === 'PlayerCountDefinedTriggeredSourceController$LifeTotal') { // Celestial Mantle : PV du contrôleur de la source du déclencheur
+      const cs = (it && it.ctxId && s.cards[it.ctxId]) || (it && it.ctxSrcs && it.ctxSrcs[0] && s.cards[it.ctxSrcs[0]]) || null;
+      const qs = cs && cs.ctrl ? cs.ctrl : (me && me.ctrl);
+      n = qs && s.players[qs] ? (s.players[qs].life || 0) : 0; }
     else if (base === 'Discarded$Amount') n = (it && it.discCnt) || 0; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;
     else if (base === 'Sacrificed$CardToughness') n = (s.lastSac && s.lastSac.tou) || 0;

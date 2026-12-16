@@ -26988,5 +26988,38 @@ t('Heartstone : {1} de moins sur les capacités activées des créatures, tous j
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 567. Celestial Mantle : « Whenever enchanted creature deals combat damage to a player, double its controller's life total. »
+const DB_MANTLE = Object.assign({}, db, {
+  'test-celestial-mantle': { key: 'test-celestial-mantle', name: 'Celestial Mantle', type: 'Enchantment — Aura', cost: '{3}{W}{W}{W}', cmc: 6, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null,
+    text: "Enchant creature\nEnchanted creature gets +3/+3.\nWhenever enchanted creature deals combat damage to a player, double its controller's life total.",
+    forge: "Name:Celestial Mantle\nK:Enchant:Creature\nSVar:AttachAILogic:Pump\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddPower$ 3 | AddToughness$ 3 | Description$ Enchanted creature gets +3/+3.\nT:Mode$ DamageDone | ValidSource$ Card.AttachedBy | ValidTarget$ Player | Execute$ TrigSetLife | CombatDamage$ True | TriggerDescription$ Whenever enchanted creature deals combat damage to a player, double its controller's life total.\nSVar:TrigSetLife:DB$ SetLife | Defined$ TriggeredSourceController | LifeAmount$ X\nSVar:X:PlayerCountDefinedTriggeredSourceController$LifeTotal/Twice" },
+});
+t('Celestial Mantle : les blessures de combat doublent le total de vie du contrôleur de la créature enchantée', () => {
+  const s = H.game(DB_MANTLE); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const mantle = H.add(s, 'A', 'test-celestial-mantle', 'battlefield');
+  s.cards[mantle].attachedTo = bear; s.cards[bear].attached = [mantle];
+  MT.Rules.sba(s);
+  const pv = MT.Rules.pt(s, s.cards[bear]);
+  if (pv.p !== 5 || pv.t !== 5) return `créature enchantée ${pv.p}/${pv.t} (5/5 attendu)`;
+  // 5 blessures de combat à B : B passe à 15, puis le déclencheur double la vie de A (contrôleur de la créature enchantée)
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 5, true);
+  H.resolve(s);
+  if (s.players.B.life !== 15) return 'vie de B après blessures : ' + s.players.B.life + ' (15 attendu)';
+  if (s.players.A.life !== 40) return 'vie de A non doublée : ' + s.players.A.life + ' (40 attendu)';
+  // deuxieme touche : 40 → 80 (la valeur est relue à chaque résolution, pas figée)
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 5, true);
+  H.resolve(s);
+  if (s.players.A.life !== 80) return 'deuxième déclenchement : ' + s.players.A.life + ' (80 attendu)';
+  // sans attache (la créature n'est plus enchantée), aucun déclenchement
+  s.cards[mantle].attachedTo = null; s.cards[bear].attached = []; MT.Rules.sba(s);
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 5, true);
+  H.resolve(s);
+  if (s.players.A.life !== 80) return 'déclenchement sans enchantement : ' + s.players.A.life;
+  const cov = MT.Rules.coverage(DB_MANTLE, 'test-celestial-mantle');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
