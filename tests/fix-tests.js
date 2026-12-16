@@ -9694,6 +9694,51 @@ t('Frostcliff Siege : le mode se choisit à l’arrivée et s’applique aussit�
   return p.p === 3 && kw.trample && kw.haste ? true : `Temur → ${p.p}/${p.t} ${JSON.stringify(Object.keys(kw))}`;
 });
 
+t('Glacierwood Siege : couverture et mode Temur (éphémère lancé → cible meule quatre cartes)', () => {
+  const key = k('Glacierwood Siege');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const db2 = Object.assign({}, db, { 'test:instantdraw': { key: 'test:instantdraw', name: 'Test Éphémère', type: 'Instant', cost: '{U}', cmc: 1, text: 'Draw a card.' } });
+  const run = (mode) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 46, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const sie = H.add(s, 'A', key, 'battlefield'); s.cards[sie].chosenMode = mode;
+    for (let i = 0; i < 12; i++) H.add(s, 'B', k('Island'), 'library');
+    const sp = H.add(s, 'A', 'test:instantdraw', 'hand');
+    const before = s.players.B.zones.library.length;
+    H.act(s, 'A', { type: 'cast', id: sp, free: true });
+    const it = (s.stack || []).find((x) => x.kind === 'ability');
+    if (!it) return { milled: 0 };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    H.resolve(s, 40);
+    return { milled: before - s.players.B.zones.library.length };
+  };
+  const tem = run('Temur'); if (tem.err) return tem.err;
+  if (tem.milled !== 4) return 'Temur : ' + tem.milled + ' carte(s) meulée(s) (4 attendues)';
+  const sul = run('Sultai'); if (sul.err) return sul.err;
+  if (sul.milled !== 0) return 'Sultai : ' + sul.milled + ' carte(s) meulée(s) (0 attendue)';
+  return true;
+});
+
+t('Glacierwood Siege : mode Sultai joue les terrains de son cimetière (pas en Temur)', () => {
+  const key = k('Glacierwood Siege');
+  const run = (mode) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 47, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const sie = H.add(s, 'A', key, 'battlefield'); s.cards[sie].chosenMode = mode;
+    const land = H.add(s, 'A', k('Mountain'), 'graveyard');
+    const chk = MT.Rules.castCheck(s, 'A', land);
+    if (!chk.ok || !chk.land) return { ok: false, why: chk.why };
+    H.act(s, 'A', { type: 'cast', id: land });
+    return { ok: true, zone: H.zone(s, land) };
+  };
+  const sul = run('Sultai');
+  if (!sul.ok) return 'Sultai : terrain du cimetière refusé (' + sul.why + ')';
+  if (sul.zone !== 'battlefield') return 'Sultai : terrain en ' + sul.zone + ' (champ de bataille attendu)';
+  const tem = run('Temur');
+  if (tem.ok) return 'Temur : terrain du cimetière accepté à tort';
+  return true;
+});
+
 t('Inspiring Leader : la statique accordée par « Commander creatures you own have … » ne s’applique que si un commandant est en jeu', () => {
   const db2 = Object.assign({}, db, {
     'test:insp': { key: 'test:insp', name: 'Inspiring Leader', type: 'Creature — Human Advisor', cost: '{2}{W}', cmc: 3, power: 1, toughness: 1,

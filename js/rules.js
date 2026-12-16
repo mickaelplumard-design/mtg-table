@@ -1379,7 +1379,7 @@
         if (!only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddStaticAbility', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])) return null;
         if (!safe(p.Affected)) return null;
         const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
-        return hp && ok(hp) ? hp : null; };
+        return hp && (ok(hp) || may(hp)) ? hp : null; };
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
       const tyOk = (p, stk) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && (stk ? /^(Battlefield|Stack)(,(Battlefield|Stack))*$/.test(p.AffectedZone || '') : /^(All|Battlefield)?$/.test(p.AffectedZone || '')) && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && (!p.AffectedDefined || /^(Self|Card\.Self)$/i.test(String(p.AffectedDefined).trim())) && (!p.AddAbility || String(p.AddAbility).split(' & ').every((n) => { const a = fgParams(sc.svar[String(n).trim()] || ''); return a && a.AB && a.SpellDescription; })) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (p.SetColor && p.EffectZone === 'All'))
@@ -1545,7 +1545,8 @@
       if (mine.length && mine.every(harm)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgharm', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every(harmRef)) { out.lines.push(l); for (const p of mine) { const hp = harmRef(p); out.statics.push({ scope: 'fgharm', fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: [] }); } continue; }
       if (mine.length && mine.every(staticRef)) { out.lines.push(l); for (const p of mine) { const hp = staticRef(p);
-        out.statics.push({ scope: 'fg', fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: String(hp.AddKeyword || '').split(' & ').filter(Boolean).map(fgKwKey).filter(Boolean) }); } continue; }
+        const sc1 = (hp.MayPlay === 'True' || (hp.MayLookAt && !hp.MayPlay)) ? 'fgmay' : 'fg';
+        out.statics.push({ scope: sc1, fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: String(hp.AddKeyword || '').split(' & ').filter(Boolean).map(fgKwKey).filter(Boolean) }); } continue; }
       // « You control enchanted creature » (Control Magic, Confiscate, Binding Grasp, Treachery) :
       // contrôle continu tant que l'aura est attachée — rendu au détachement par ctrlTmp (sba).
       // (la normalisation ligne 691 a déjà transformé AffectedDefined$ Enchanted en Affected$ Creature.EnchantedBy)
@@ -3325,7 +3326,9 @@
   }
   // Règles modifiées pour un joueur, d'après les permanents en jeu.
   // Statiques « fgmay » actives : [source, paramètres, script, index] (sur le champ, ou dans le cimetière / l'exil si EffectZone le dit)
-  function fgMays(s) { const out = []; const zs = (o, z) => { const st = info(s.db, o).statics; st.forEach((x, j) => { if (x.scope === 'fgmay' && (x.fg.EffectZone || 'Battlefield') === z) out.push([o, x.fg, x.sc, j]); }); };
+  function fgMays(s) { const out = []; const zs = (o, z) => { const st = info(s.db, o).statics; st.forEach((x, j) => { if (x.scope === 'fgmay' && (x.fg.EffectZone || 'Battlefield') === z) {
+    if (x.cond) { try { if (!fgValid(s, o, x.cond, { card: o })) return; } catch (e) { return; } } // enveloppe conditionnée (mode choisi : Glacierwood Siege)
+    out.push([o, x.fg, x.sc, j]); } }); };
     for (const o of bfCards(s)) zs(o, 'Battlefield');
     for (const q of s.order || []) for (const z of ['graveyard', 'exile']) for (const id of s.players[q].zones[z]) { const o = s.cards[id]; const fs2 = o && String((s.db[o.key] || {}).forge || ''); if (fs2 && /MayPlay\$/.test(fs2) && new RegExp('EffectZone\\$ ' + (z === 'graveyard' ? 'Graveyard' : 'Exile')).test(fs2)) zs(Object.assign({}, o, { ctrl: o.owner }), z === 'graveyard' ? 'Graveyard' : 'Exile'); }
     return out; }
@@ -4767,7 +4770,18 @@
     if (loc.zone === 'graveyard') {
       if (own && land && (rm.gyLands || (p.gyCastPerm && p.gyCastPerm.land))) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
-      if (!own || land) { if (mp0 && (!land || mp0.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter, cost: mp0.cost, mayKey: mpMayKey }); return out; }
+      if (!own || land) { if (mp0 && (!land || mp0.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter, cost: mp0.cost, mayKey: mpMayKey }); for (const [o, fp, sc0, j] of fgMays(s)) {
+          if (!fp.MayPlay || !String(fp.AffectedZone || '').split(',').includes('Graveyard') || (fp.Condition === 'PlayerTurn' && !my)) continue;
+          if (o.ctrl !== pid && !(fp.MayPlayPlayer === 'ActivePlayer' && my)) continue;
+          if (fp.MayPlayDontGrantZonePermissions === 'True') continue;
+          if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
+          if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
+          if (!fgCond(s, o, sc0, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+          const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
+          const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
+          const anyMana = fp.MayPlayIgnoreColor === 'True' || fp.MayPlayIgnoreType === 'True';
+          out.push({ alt: 'fgmay', via: `depuis son cimetière (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyMana, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null, maySrc: o.id });
+        } return out; }
       if (rmk('selfGy')) {
         // « You may cast CARDNAME from your graveyard using its warp ability » (Timeline Culler) :
         // la permission ouvre le coût de warp, pas un lancement au coût de mana normal.
