@@ -26880,5 +26880,31 @@ t('Slicer, Hired Muscle : entretien adverse refusé → conversion (face verso)'
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 564. Throatseeker : les ninjas attaquants NON BLOQUÉS ont lien de vie (filtre Forge « unblocked »)
+const THROAT_KEY = 'test-throatseeker';
+const THROAT_FORGE = 'Name:Throatseeker\nS:Mode$ Continuous | Affected$ Ninja.attacking+unblocked+YouCtrl | AddKeyword$ Lifelink | Description$ Unblocked attacking Ninjas you control have lifelink.';
+const DB_THROAT = Object.assign({}, db, {
+  [THROAT_KEY]: { key: THROAT_KEY, name: 'Throatseeker', type: 'Creature — Vampire Ninja', cost: '{2}{B}', cmc: 3, power: '3', toughness: '2',
+    text: 'Unblocked attacking Ninjas you control have lifelink.', forge: THROAT_FORGE },
+  'test-ninja': { key: 'test-ninja', name: 'Test Ninja', type: 'Creature — Human Ninja', cost: '{1}{B}', cmc: 2, power: '2', toughness: '2', text: '', forge: '' },
+});
+t('Throatseeker : ninja attaquant non bloqué → lien de vie ; bloqué → rien', () => {
+  const s = H.game(DB_THROAT); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'combat' };
+  H.add(s, 'A', THROAT_KEY, 'battlefield');
+  const nj = H.add(s, 'A', 'test-ninja', 'battlefield');
+  const other = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: { [nj]: 'B' }, blockers: {}, pw: {} };
+  MT.Rules.sba(s);
+  const kw1 = MT.Rules.kwOf(s, s.cards[nj]);
+  if (!kw1.lifelink) return 'ninja attaquant non bloqué : pas de lien de vie';
+  if (MT.Rules.kwOf(s, s.cards[other]).lifelink) return 'une créature non-ninja a reçu lien de vie à tort';
+  s.combat.blockers[nj] = other;
+  const kw2 = MT.Rules.kwOf(s, s.cards[nj]);
+  if (kw2.lifelink) return 'ninja bloqué : lien de vie à tort';
+  const cov = MT.Rules.coverage(DB_THROAT, THROAT_KEY);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
