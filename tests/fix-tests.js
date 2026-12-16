@@ -27377,5 +27377,24 @@ t('Shadow of Mortality : {13}{B}{B} réduit de (PV de départ − PV) tant que P
   return true;
 });
 
+// Edgewalker : réduction colorée seule (ReduceCost Color$ W B | IgnoreGeneric$ True).
+t('Edgewalker : les sorts de Clerc coûtent {W}{B} de moins (réduction colorée seule)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Edgewalker'), 'battlefield');
+  const cleric = H.add(s, 'A', k('Auriok Champion'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  if (MT.Rules.castCheck(s, 'A', cleric, { force: true }).ok) return 'sans mana, le Clerc ne devrait pas être lançable';
+  s.players.A.pool.W = 1;
+  const c1 = MT.Rules.castCheck(s, 'A', cleric, { force: true });
+  if (!c1.ok) return 'avec {W}, Auriok Champion ({W}{W}) devrait coûter {W} : ' + c1.why;
+  H.act(s, 'A', { type: 'cast', id: cleric });
+  if (!s.stack.some((x) => x.cardId === cleric)) return 'sort non lancé';
+  if ((s.players.A.pool.W || 0) !== 0) return 'mana blanc non prélevé';
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.players.A.pool.G = 1;
+  if (MT.Rules.castCheck(s, 'A', bear, { force: true }).ok) return 'une créature non Clerc ne doit pas profiter de la réduction';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1226,8 +1226,8 @@
         && sc.svar.AffectedX === 'Count$TypesSharedWith ValidExile Card.ExiledWithSource';
       const cmpV = (v) => v == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(v) && (/^\d+$/.test(v.slice(2)) || fgAmountOk(sc, v.slice(2))));
       const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmpV(p.SVarCompare) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
-      const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell'].includes(k))
-        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player|Player\.Opponent)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+      const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell', 'Color', 'IgnoreGeneric'].includes(k))
+        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && (p.Color == null || /^[WUBRG ]+$/.test(String(p.Color))) && (p.IgnoreGeneric == null || p.IgnoreGeneric === 'True') && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player|Player\.Opponent)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         // « … that target enchanted creature » (Strong Back) : la cible de la réduction est la créature enchantée
         // par la source. La réduction est alors subordonnée à la cible choisie (voir castCheck0, tgtOk).
         && (!p.ValidTarget || /^(?:Creature|Permanent)\.EnchantedBy$/.test(p.ValidTarget) || (p.Mode === 'RaiseCost' && safeC(p.ValidTarget))); // Kopala : « … that target a Merfolk you control »
@@ -1253,7 +1253,7 @@
       if (mine.length && mine.every((p) => cost(p) || flashS(p)) && mine.some(cost)) {
         out.lines.push(l);
         for (const p of mine) { if (flashS(p)) { out.statics.push({ scope: 'fg:CastWithFlash', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
-          const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: linkedTypeCost(p) || /^\d+$/.test(p.Amount || '1') ? null : p.Amount, sharedExileTypes: linkedTypeCost(p), f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null };
+          const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: linkedTypeCost(p) || /^\d+$/.test(p.Amount || '1') ? null : p.Amount, sharedExileTypes: linkedTypeCost(p), f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null, colors: p.Color ? String(p.Color).replace(/\s+/g, '') : null };
           if (p.Mode === 'RaiseCost') out.statics.push({ scope: 'player', fg: p, sc, raiseTax: true, p: 0, t: 0, kw: [] }); // statique produite (taxe ciblée : Kopala)
           out.rmods.push(p.Mode === 'ReduceCost' ? Object.assign({ k: 'reduce', other: false, all: p.Activator !== 'You' }, x) : Object.assign({ k: 'tax', opp: /^(Opponent|Player\.Opponent)$/.test(p.Activator || '') }, x)); }
         continue;
@@ -5198,7 +5198,7 @@
     // « If you control a commander, you may cast this spell without paying its mana cost » (Bouclier féroce, Riposte mortelle…)
     if (loc.zone === 'hand' && i.rmods.some((m) => m.k === 'freeCmd') && bfCards(s).some((o) => o.ctrl === pid && o.isCmd)) return freeCast({ ok: true, plan: null, tax: 0, via: '(tu contrôles un commandant)', flashback, freeBy: true });
     const tax = loc.zone === 'command' ? 2 * (c.casts || 0) : 0;
-    let adj = 0; const adjTxt = [];
+    let adj = 0; const adjTxt = []; let colorCut = null;
     const fgOk = (m) => (!m.fg || fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c })) && fgRc(m);
     const PC0 = s.players[pid]; const firstSp = !(PC0.castT && s.turn && PC0.castT.n === s.turn.n && PC0.castT.k > 0);
     function fgRc(m) { const o = s.cards[m.srcId]; if (!m.fp || !o) return true;
@@ -5220,6 +5220,7 @@
       const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       return tgs.length ? tgs.some((t) => t.id === host.id) : true; };
     for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f) && fgOk(m) && tgtOk(m)) {
+      if (m.colors) { (colorCut = colorCut || []).push(...m.colors); continue; } // réduction de mana coloré (Edgewalker : « {W}{B} de moins »)
       const kk = m.per === 'oppLostLife' ? living(s).reduce((a, q) => a + (q === pid ? 0 : (pst(s, q).lost || 0)), 0) : 1;
       const nn = m.sharedExileTypes ? sharedExileTypeCount(s, s.cards[m.srcId], i.type) : m.n * kk;
       if (nn) { adj -= nn; adjTxt.push('−' + nn); }
@@ -5256,6 +5257,8 @@
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     let cost = way && way.cost && !opts.aftermath ? way.cost : (opts.force && flashback && fb ? fb.cost : spellCost(s, c));
+    // Réduction colorée Forge (Color$ … | IgnoreGeneric$ True, ex. Edgewalker) : retire un symbole par couleur
+    if (colorCut) for (const col of colorCut) { const n0 = String(cost); const nx = n0.replace('{' + col + '}', ''); if (nx !== n0) { cost = nx; adjTxt.push('−{' + col + '}'); } }
     { // Sort à modes (Tiered, Spree, « Choisissez un mode ») : le coût du mode choisi s'ajoute au coût de base
       const msC = opts.modeSel && modeSpec(i.text);
       if (msC) { const ix = (Array.isArray(opts.modeSel) ? opts.modeSel : String(opts.modeSel).split(',')).map(Number).filter((k) => msC.bullets[k] != null);
