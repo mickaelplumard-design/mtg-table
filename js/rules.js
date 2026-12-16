@@ -805,7 +805,9 @@
         const r = sc.abil.map((p, j) => [j, p.AB && !/^Mana/.test(p.AB) && p.SpellDescription ? Math.max(...ds(p).map((x) => sim(x, e2))) : 0]).sort((a, b) => b[1] - a[1]);
         if (r.length && r[0][1] >= 0.75 && (r.length < 2 || r[1][1] < r[0][1] - 0.1) && !acts.some((o) => o !== a && o.fgx === 'A#' + r[0][0])) k = r[0][0]; }
       if (k < 0) { const ks = sc.abil.map((p, j) => (p.AB && !/^Mana$/.test(p.AB) && p.SpellDescription && ds(p).some((x) => x.length > 8 && e2.startsWith(x)) ? j : -1)).filter((j) => j >= 0); if (ks.length === 1) k = ks[0]; }
-      if (k >= 0) a.fgx = 'A#' + k;
+      if (k >= 0) { a.fgx = 'A#' + k; // « Exhaust$ True » (Bitter Work) : une seule activation par tour, comme « Activate only once each turn »
+        if (sc.abil[k].Exhaust === 'True') a.onceTurn = true;
+        if (sc.abil[k].PlayerTurn === 'True') a.myTurn = true; }
     }
     return acts;
   }
@@ -1749,7 +1751,7 @@
       const anyP = /any player may activate this ability/i.test(effect); // « Any player may activate this ability. »
       const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy;
       const myTurn = /Activate only during your turn/i.test(effect);
-      const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen)
+      const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect) || /^Exhaust\b/i.test(cost); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen) ; « Exhaust — {4}: … » (Bitter Work)
       const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
       const raidN = (effect.match(/Activate only if you attacked with (two|three|four|five|six|\d+) or more creatures this turn/i) || [])[1]; // Minas Tirith, Frostcliff Siege
       const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent'
@@ -5864,7 +5866,7 @@
     Attach: ['Object', 'Choices', 'ChoiceTitle'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
-    Earthbend: ['Num'],
+    Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],

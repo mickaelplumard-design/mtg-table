@@ -21619,5 +21619,48 @@ t('Feline Sovereign : cible chez le joueur blessé seulement, puis destruction',
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// Bitter Work : l'Exhaust (une seule activation par tour) et « Earthbend 4 » (terrain → créature 0/0 avec 4 marqueurs)
+t('Bitter Work : Exhaust — Earthbend 4 (terrain créature 0/0 + 4 marqueurs), une seule activation par tour', () => {
+  const s = H.game(db);
+  const bw = H.add(s, 'A', k('Bitter Work'), 'battlefield');
+  const lands = H.lands(s, 'A', k('Forest'), 5);
+  for (const l of lands) H.act(s, 'A', { type: 'tapMana', id: l });
+  const target = lands[0];
+  if (!MT.Rules.activateCheck(s, 'A', bw, 0, {}).ok) return 'la capacité devrait être activable';
+  H.act(s, 'A', { type: 'activate', id: bw, idx: 0 });
+  if (!(s.stack || []).length) return 'la capacité ne part pas sur la pile';
+  H.pickValue = target; H.resolve(s); H.pickValue = null;
+  const c = s.cards[target];
+  if (!MT.Rules.isType(s, c, 'Creature')) return 'le terrain n’est pas devenu une créature';
+  if (!MT.Rules.isType(s, c, 'Land')) return 'le terrain a perdu son type Terrain';
+  const p = MT.Rules.pt(s, c);
+  if (p.p !== 4 || p.t !== 4) return `4/4 attendu, ${p.p}/${p.t} obtenu`;
+  if ((c.counters['+1/+1'] || 0) !== 4) return 'marqueurs +1/+1 = ' + JSON.stringify(c.counters);
+  if (!MT.Rules.kwOf(s, c).haste) return 'la créature n’a pas la célérité';
+  const again = MT.Rules.activateCheck(s, 'A', bw, 0, {});
+  if (again.ok) return 'la capacité doit être refusée après une activation (Exhaust)';
+  if (!/une fois par tour/.test(again.why || '')) return 'refus inattendu : ' + again.why;
+  const cov = MT.Rules.coverage(db, k('Bitter Work'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
+// Bitter Work : déclencheur d'attaque « une ou plusieurs créatures de force 4 ou plus »
+t('Bitter Work : attaque avec une créature de force 4+ pioche, une force 2 ne déclenche pas', () => {
+  const attackWith = (s, id) => { s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false }; H.act(s, 'A', { type: 'attack', id, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' }); };
+  for (const [name, want] of [['Astral Dragon', 1], ['Grizzly Bears', 0]]) {
+    const s = H.game(db); s.turn = { pid: 'A', n: 60, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Bitter Work'), 'battlefield');
+    const c = H.add(s, 'A', k(name), 'battlefield');
+    const lib = H.add(s, 'A', k('Forest'), 'library'); s.players.A.zones.library = [lib];
+    const h0 = s.players.A.zones.hand.length;
+    attackWith(s, c);
+    H.resolve(s);
+    const got = s.players.A.zones.hand.length - h0;
+    if (got !== want) return `${name} : ${want} pioche(s) attendue(s), ${got} obtenue(s)`;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
