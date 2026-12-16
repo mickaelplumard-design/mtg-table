@@ -27021,5 +27021,44 @@ t('Celestial Mantle : les blessures de combat doublent le total de vie du contr�
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 568. Tivit / Ballot Broker : « While voting, you may vote an additional time. » (statique Forge AdditionalOptionalVote)
+t('Tivit / Ballot Broker : vote facultatif supplémentaire (AdditionalOptionalVote) et vote forcé (AdditionalVote)', () => {
+  for (const nm of ['Tivit, Seller of Secrets', 'Ballot Broker']) {
+    const cv = MT.Rules.coverage(db, k(nm)); const gp = [].concat(cv.manual || [], cv.trigUnknown || [], cv.other || []);
+    if (gp.length) return nm + ' couverture : ' + JSON.stringify(gp);
+  }
+  const clues = (s) => s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c && c.token && /clue/i.test(c.key || '')).length;
+  // variante de Tivit sans sa propre statique, pour isoler Ballot Broker / Brago's Representative
+  const tv0 = db[k('Tivit, Seller of Secrets')];
+  const tvNo = Object.assign({}, tv0, { key: 'test-tivit-novote',
+    text: tv0.text.split('\n').filter((l) => !/^While voting/i.test(l)).join('\n'),
+    forge: tv0.forge.split('\n').filter((l) => !/AdditionalOptionalVote/.test(l)).join('\n') });
+  const db2 = Object.assign({}, db, { 'test-tivit-novote': tvNo });
+  const run = (voteKey, broker, yes, d = db) => {
+    const s = H.game(d); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const prevYes = H.yes, prevPick = H.pickValue; H.yes = yes; H.pickValue = 'DBEvidence';
+    try {
+      if (broker) H.add(s, 'A', broker, 'battlefield');
+      const tv = H.add(s, 'A', voteKey, 'hand');
+      H.act(s, 'A', { type: 'cast', id: tv, free: true });
+      H.resolve(s);
+      return clues(s);
+    } finally { H.yes = prevYes; H.pickValue = prevPick; }
+  };
+  let n = run('test-tivit-novote', null, true, db2);
+  if (n !== 2) return 'sans statique de vote supplémentaire : ' + n + ' indice(s) (2 attendus)';
+  n = run(k('Tivit, Seller of Secrets'), null, false);
+  if (n !== 2) return 'Tivit sans vote supplémentaire (refus) : ' + n + ' indice(s) (2 attendus)';
+  n = run(k('Tivit, Seller of Secrets'), null, true);
+  if (n !== 3) return 'Tivit vote supplémentaire accepté : ' + n + ' indice(s) (3 attendus)';
+  n = run('test-tivit-novote', k('Ballot Broker'), false, db2);
+  if (n !== 2) return 'Ballot Broker, refus : ' + n + ' indice(s) (2 attendus)';
+  n = run('test-tivit-novote', k('Ballot Broker'), true, db2);
+  if (n !== 3) return 'Ballot Broker, accepté : ' + n + ' indice(s) (3 attendus)';
+  n = run('test-tivit-novote', k("Brago's Representative"), false, db2);
+  if (n !== 3) return "Brago's Representative (vote forcé) : " + n + ' indice(s) (3 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

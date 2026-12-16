@@ -18,14 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 495 cartes automatisées sur 34 482** (88,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 498 cartes automatisées sur 34 482** (88,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 800 cartes automatisées sur 11 361** soit **95,1 %**, et **99,1 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 561 cartes bloquées, 0 sans fiche.
+  **10 803 cartes automatisées sur 11 361** soit **95,1 %**, et **99,1 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 558 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
 - Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
+- Lot 568 : **Tivit, Seller of Secrets** et **Ballot Broker** (3 emplacements de deck) — « While voting, you may vote an additional time. » : la statique Forge `Continuous | Affected$ You | AdditionalOptionalVote$ 1` est reconnue (`fg:AdditionalOptionalVote`) et lue par le vote (`voteNext`/`voteAfter`) : le votant contrôle la statique, une question « Voter une fois de plus ? » lui est posée après son vote, et un refus rend la main au votant suivant. La variante forcée `AdditionalVote$ 1` (« you get an additional vote ») enchaîne le vote supplémentaire sans question (bonus hors réserve : Brago's Representative). Tests d'effet : 2 indices sans statique ou après refus, 3 indices après acceptation, 3 indices avec AdditionalVote.
+  Campagne 631 : **0 anomalie** avant/après sur les 3 cartes testées, **1267 tests OK**. Mesure à bases identiques (HEAD 7571748) : decks **10 800 → 10 803 / 11 361** (95,1 %, pondéré 99,1 %), corpus **30 495 → 30 498 / 34 482**, 0 régression.
 - Lot 567 : **Celestial Mantle** (2 decks) — « Whenever enchanted creature deals combat damage to a player, double its controller's life total. » : le SVar Forge `PlayerCountDefinedTriggeredSourceController$LifeTotal/Twice` est reconnu (`fgBaseOk`) et évalué (`fgAmount`) comme le total de vie du contrôleur de la source du déclencheur, doublé à la résolution ; le déclencheur `DamageDone | ValidSource$ Card.AttachedBy | CombatDamage$ True` et `SetLife | Defined$ TriggeredSourceController` s'enchaînent.
   Campagne 631 : **0 anomalie** avant/après, **1266 tests OK**. Mesure à bases identiques (HEAD abd7453) : decks **10 799 → 10 800 / 11 361** (95,1 %, pondéré 99,1 %), corpus **30 494 → 30 495 / 34 482**, 0 régression.
 - Lot 566 : **Heartstone** (2 decks) — « Activated abilities of creatures cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana. » : la statique Forge `ReduceCost | ValidCard$ Creature | Type$ Ability | Amount$ 1 | MinMana$ 1` est reconnue sans `.YouCtrl` ni `Activator$ You` (réduction globale, tous joueurs, `actReduceAll`), appliquée dans `activateCheck` avec le plancher d'un mana.

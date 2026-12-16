@@ -1520,6 +1520,13 @@
       // « Players have no maximum hand size » (Anvil of Bogardan) / « You have no maximum hand size » (Reliquary Tower)
       const noMax = (p) => p.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(p.Affected || '') && p.SetMaxHandSize === 'Unlimited' && only(p, ['Mode', 'Affected', 'SetMaxHandSize', 'Description', 'EffectZone']) && (p.EffectZone || 'Battlefield') === 'Battlefield';
       if (mine.length && mine.every(noMax)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'nomax', who: p.Affected }); continue; }
+      // « While voting, you may vote an additional time. » (Ballot Broker, Tivit, The Valeyard) /
+      // « While voting, you get an additional vote. » (Brago's Representative) : statiques Forge lues par voteNext.
+      const voteAdd = (p) => p.Mode === 'Continuous' && /^(You|Player)$/.test(String(p.Affected || ''))
+        && only(p, ['Mode', 'Affected', 'AdditionalOptionalVote', 'AdditionalVote', 'Description', 'EffectZone'])
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && ((p.AdditionalOptionalVote && !p.AdditionalVote && /^\d+$/.test(p.AdditionalOptionalVote)) || (p.AdditionalVote && !p.AdditionalOptionalVote && /^\d+$/.test(p.AdditionalVote)));
+      if (mine.length && mine.every(voteAdd)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: p.AdditionalVote ? 'fg:AdditionalVote' : 'fg:AdditionalOptionalVote', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every(gyEsc)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgEscape', fg: p.Affected, n: +p.AddKeyword.match(/ExileFromGrave<(\d+)/)[1] }); continue; }
       if (mine.length && mine.every(gyRetr)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgRetrace', fg: p.Affected, turnOnly: p.Condition === 'PlayerTurn' }); continue; }
       if (mine.length && mine.every(sacMana)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgSacMana', fg: p, sc, n: sacMana(p), p: 0, t: 0, kw: [] }); continue; }
@@ -4116,10 +4123,32 @@
     if (again > 0 && isType(s.db, top, 'Land')) explore(s, pid, c, again - 1);
   }
   // Conspirer (701.50) : piocher N, défausser N ; un marqueur +1/+1 par carte non-terrain défaussée
+  // Votes supplémentaires (701.38) : « While voting, you may vote an additional time. » (AdditionalOptionalVote,
+  // Ballot Broker, Tivit) et « While voting, you get an additional vote. » (AdditionalVote, Brago's Representative).
+  function voteExtra(s, pid) {
+    let opt = 0, forced = 0;
+    for (const [o, p] of fgStatsAll(s, 'AdditionalVote')) if (fgValid(s, o, p.Affected || 'You', { pid })) forced += +(p.AdditionalVote || 1);
+    for (const [o, p] of fgStatsAll(s, 'AdditionalOptionalVote')) if (fgValid(s, o, p.Affected || 'You', { pid })) opt += +(p.AdditionalOptionalVote || 1);
+    return { opt, forced };
+  }
+  function votePick(s, v, pid) {
+    const me = s.cards[v.srcId];
+    addPick(s, pid, `Vote (${me ? St().cardName(s, me) : ''})${v.msg ? ' — ' + v.msg : ''}`, v.opts, { op: 'fgVote', v }, v.it.key, 0, v.labels);
+  }
+  function voteAfter(s, v, pid) {
+    if (v.cur !== pid) return voteNext(s, v);
+    if (v.forcedLeft > 0) { v.forcedLeft--; return votePick(s, v, pid); }
+    if (v.optLeft > 0) { v.optLeft--; addAsk(s, pid, `Voter une fois de plus ? (${v.msg || (s.cards[v.srcId] ? St().cardName(s, s.cards[v.srcId]) : 'vote')})`, { op: 'fgVoteMore', v }, v.it.key); return; }
+    v.cur = null; v.i++; voteNext(s, v);
+  }
   // Vote (Forge Vote) : chaque joueur vote à son tour (en commençant par le contrôleur), puis les options gagnantes sont faites
   function voteNext(s, v) {
+    if (v.i < v.voters.length) {
+      const pid = v.voters[v.i]; v.cur = pid;
+      const ex = voteExtra(s, pid); v.forcedLeft = ex.forced; v.optLeft = ex.opt;
+      votePick(s, v, pid); return;
+    }
     const me = s.cards[v.srcId]; const fe = me && fgEntry(s, v.it);
-    if (v.i < v.voters.length) { addPick(s, v.voters[v.i], `Vote (${me ? St().cardName(s, me) : ''})${v.msg ? ' — ' + v.msg : ''}`, v.opts, { op: 'fgVote', v }, v.it.key, 0, v.labels); return; }
     const cnt = {}; for (const [, x] of v.votes) cnt[x] = (cnt[x] || 0) + 1; const max = Math.max(0, ...Object.values(cnt)); const win = v.opts.filter((x) => max > 0 && cnt[x] === max);
     L(s, v.it.ctrl, `🗳 Résultat du vote : ${win.map((x) => v.labels[v.opts.indexOf(x)]).join(', ')} (${max} voix).`, [], 'sys');
     fire(s, 'F:Vote', { pid: v.it.ctrl, votes: v.votes.slice() });
@@ -18563,7 +18592,7 @@
     if (o.op === 'giftTo') { const q = value; if (!s.players[q]) return false; giftRun(s, o, q); return true; }
     if (o.op === 'demoOpp') { const it = s.stack.find((x) => x.sid === o.sid); if (it && s.players[value]) copySpell(s, value, it, 1); return true; }
     if (o.op === 'fgVote') { const v = o.v; const val = v.opts.find((x) => String(x) === String(value)); if (val == null) return false;
-      v.votes.push([ch.pid, val]); L(s, ch.pid, `🗳 ${pn(s, ch.pid)} vote pour « ${v.labels[v.opts.indexOf(val)]} ».`, [], 'sys'); v.i++; voteNext(s, v); return true; }
+      v.votes.push([ch.pid, val]); L(s, ch.pid, `🗳 ${pn(s, ch.pid)} vote pour « ${v.labels[v.opts.indexOf(val)]} ».`, [], 'sys'); voteAfter(s, v, ch.pid); return true; }
     if (o.op === 'cuStep') { const c = s.cards[o.id]; if (!c || !(ch.options || []).includes(String(value))) return false; const sp = o.sp;
       if (sp.unit === 'gy2') {
         if (o.gy === null) { const q = String(value); const ids = s.players[q].zones.graveyard.slice(); return addPick(s, ch.pid, `Entretien cumulatif : première carte du cimetière de ${pn(s, q)} à mettre au-dessous de sa bibliothèque`, ids, Object.assign({}, o, { gy: q, first: null }), c.key, 0, ids.map((x) => St().cardName(s, s.cards[x]))), true; }
@@ -18767,6 +18796,12 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'fgVoteMore') { // vote supplémentaire facultatif (Ballot Broker, Tivit)
+      const v = ch.op.v;
+      if (yes) votePick(s, v, ch.pid);
+      else { L(s, ch.pid, `🗳 ${pn(s, ch.pid)} ne vote pas une fois de plus.`, [], 'sys'); v.cur = null; v.i++; voteNext(s, v); }
+      return true;
+    }
     if (ch.op && ch.op.op === 'fgOptDraw') { // « chacun de ses adversaires peut piocher » (Heartwood Storyteller)
       const o = ch.op; const it0 = o.it; const st = it0 && it0.fgODr; if (!st) return true;
       const me = s.cards[o.srcId] || s.cards[st.srcId]; const q = o.q; st.i++;
