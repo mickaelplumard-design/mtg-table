@@ -23576,5 +23576,51 @@ t('Aang, Swift Savior : airbende une créature du champ de bataille', () => {
   return true;
 });
 
+t('Commander Liara Portyr : deux joueurs attaqués exilent deux cartes et réduisent tous les lancements depuis l’exil', () => {
+  const s = H.game3(db);
+  H.add(s, 'A', k('Commander Liara Portyr'), 'battlefield');
+  const ids = Array.from({ length: 3 }, () => H.add(s, 'A', k('Grizzly Bears'), 'battlefield'));
+  const spell = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const land = H.add(s, 'A', k('Forest'), 'library');
+  const third = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [spell, land, third];
+  const other = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+  s.cards[other].mayPlay = { pid: 'A', until: 'forever' };
+  const hand = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.combat = { attackers: { [ids[0]]: 'B', [ids[1]]: 'B', [ids[2]]: 'C' }, pw: {}, blockers: {} };
+  MT.Rules._fg.fire(s, 'youAttack', { pid: 'A', ids });
+  if (!s.stack.length) return 'déclencheur d’attaque absent';
+  H.resolve(s);
+  if (H.zone(s, spell) !== 'exile' || H.zone(s, land) !== 'exile' || H.zone(s, third) !== 'library') return 'deux cartes exactement doivent être exilées';
+  s.combat = null;
+  s.turn.step = 'main2'; s.prio = { pid: 'A', passed: [] };
+  if (MT.Rules.castCheck(s, 'A', land).ok) return 'la permission ne permet pas de jouer le terrain';
+  if (MT.Rules.castCheck(s, 'A', hand).adj !== 0 || MT.Rules.castCheck(s, 'A', other).adj !== -2) return 'la remise doit porter sur chaque sort lancé depuis l’exil, jamais sur la main';
+  const view = Object.assign(MT.State.viewFor(s, 'A'), { db });
+  if (MT.Rules.castCheck(view, 'A', spell).adj !== -2) return 'la remise n’est pas visible par le joueur';
+  s.players.A.pool = { G: 1 };
+  H.act(s, 'A', { type: 'cast', id: spell });
+  if (!s.stack.some((it) => it.cardId === spell) || s.players.A.pool.G !== 0) return 'le sort doit partir avec le seul mana vert, réellement dépensé';
+  H.resolve(s);
+  s.turn.n++;
+  if (MT.Rules.castCheck(s, 'A', other).adj !== 0) return 'la remise survit au changement de tour';
+  return true;
+});
+
+t('Commander Liara Portyr : attaquer uniquement un planeswalker n’exile rien', () => {
+  const s = H.game3(db);
+  H.add(s, 'A', k('Commander Liara Portyr'), 'battlefield');
+  const id = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const walker = H.add(s, 'B', k('Professor Onyx'), 'battlefield');
+  s.cards[walker].counters.loyauté = 5;
+  const top = H.add(s, 'A', k('Forest'), 'library');
+  s.players.A.zones.library = [top];
+  s.combat = { attackers: { [id]: 'B' }, pw: { [id]: walker }, blockers: {} };
+  MT.Rules._fg.fire(s, 'youAttack', { pid: 'A', ids: [id] });
+  if (!s.stack.length) return 'déclencheur absent malgré l’attaque du planeswalker';
+  H.resolve(s);
+  return H.zone(s, top) === 'library' || 'viser un planeswalker ne compte pas comme attaquer son contrôleur';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

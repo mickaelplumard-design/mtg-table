@@ -4756,6 +4756,8 @@
       if (nn) { adj -= nn; adjTxt.push('−' + nn); }
     }
     for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
+    const exileCut = PC0.exileCut;
+    if (loc.zone === 'exile' && exileCut && s.turn && exileCut.tn === s.turn.n) { adj -= exileCut.n; adjTxt.push('−' + exileCut.n); }
     // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci
     for (const m of (rm.turnCut || [])) {
       const cols = String(m.cols || ''); const cc = String((s.db[c.key] || {}).colors || String((s.db[c.key] || {}).cost || '').replace(/[^WUBRG]/g, ''));
@@ -10328,6 +10330,24 @@
     if (sp) sp.kellanLand = true; // « Ne rien prendre » → la phrase « If you don't » s'applique
   }
   function applyEffects(s, it, text, src) {
+    // La remise et la permission partagent X ; la remise vaut même si la bibliothèque est vide.
+    if (/^spells you cast from exile this turn cost \{X\} less to cast, where X is the number of players being attacked\.\s+exile the top X cards of your library\.\s+until end of turn, you may cast spells from among those exiled cards\.?$/i.test(String(text).trim())) {
+      if (it.dry || !s.combat) return;
+      const { attackers = {}, pw = {} } = s.combat;
+      const n = new Set(Object.keys(attackers).filter((id) => !pw[id] && s.players[attackers[id]] && !s.players[attackers[id]].lost).map((id) => attackers[id])).size;
+      if (!n) return;
+      const pid = it.ctrl, tn = s.turn.n;
+      const p = s.players[pid];
+      p.exileCut = { tn, n: n + (p.exileCut && p.exileCut.tn === tn ? p.exileCut.n : 0) };
+      L(s, pid, `Les sorts lancés depuis l’exil par ${pn(s, pid)} coûtent {${n}} de moins ce tour-ci (§0).`, [it.key]);
+      for (const id of p.zones.library.slice(0, n)) {
+        St().moveCard(s, pid, id, { zone: 'exile' }, true);
+        if (zoneOf(s, id) !== 'exile') continue;
+        s.cards[id].mayPlay = { pid, until: 'turn', n: tn, land: false, zones: ['exile'] };
+        L(s, pid, `§0 est exilée ; ses sorts peuvent être lancés ce tour-ci.`, [s.cards[id].key]);
+      }
+      return;
+    }
     { const km = String(text || '').trim().match(/^you may cast an? permanent spell with equal or lesser mana value from your hand without paying its mana cost\.\s*if you don['’]t, you may put a land card from your hand onto the battlefield\.?$/i);
       if (km) { if (!it.dry) kellanCast(s, it); return; } }
     if (/^remove a loyalty counter from each of any number of permanents you control\.\s+exile that many cards from the top of your library\.\s+you may play them this turn\.?$/i.test(String(text).trim())) {
