@@ -23130,5 +23130,48 @@ t('Delina, Wild Mage : 15—20 redemande de relancer et le refus arrête la bouc
   return true;
 });
 
+// Persistent Marshstalker : « Threshold — Whenever you attack with one or more Rats, if there are seven or more
+// cards in your graveyard, you may pay {2}{B}. If you do, return this card from your graveyard to the battlefield
+// tapped and attacking. » — le script Forge n'a pas Defined$ (r13 : cible hors de la source) : la carte elle-même
+// revient quand le déclencheur vient du cimetière (TriggerZones$ Graveyard).
+t('Persistent Marshstalker : seuil + Rats → revient engagée et attaquante (ou reste au cimetière si refus)', () => {
+  const setup = (gyOthers) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 73, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const pm = H.add(s, 'A', k('Persistent Marshstalker'), 'graveyard');
+    for (let i = 0; i < gyOthers; i++) H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    const rat = H.add(s, 'A', k('Typhoid Rats'), 'battlefield');
+    for (const l of ['Swamp', 'Swamp', 'Swamp']) H.add(s, 'A', k(l), 'battlefield');
+    s.combat = { attackers: { [rat]: 'B' }, blockers: {}, blocked: {}, pw: {}, declared: true };
+    return { s, pm, rat };
+  };
+  // 1) seuil atteint (7 cartes au cimetière) et paiement accepté
+  {
+    const { s, pm, rat } = setup(6);
+    MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'A', ids: [rat] });
+    if (!s.stack.length) return 'aucun déclencheur (seuil atteint)';
+    H.yes = true; H.resolve(s); H.yes = true;
+    const c = s.cards[pm];
+    if (!s.players.A.zones.battlefield.includes(pm)) return 'la carte est restée au cimetière';
+    if (!c.tapped) return 'la carte n’arrive pas engagée';
+    if (s.combat.attackers[pm] !== 'B') return 'la carte n’est pas attaquante : ' + JSON.stringify(s.combat.attackers);
+  }
+  // 2) seuil non atteint (6 cartes au cimetière) : aucun déclencheur
+  {
+    const { s, rat } = setup(5);
+    MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'A', ids: [rat] });
+    if (s.stack.length) return 'déclencheur posé sous le seuil (6 cartes)';
+  }
+  // 3) seuil atteint mais le joueur refuse de payer : la carte reste au cimetière, la question est consommée
+  {
+    const { s, pm, rat } = setup(6);
+    MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'A', ids: [rat] });
+    if (!s.stack.length) return 'aucun déclencheur (refus)';
+    H.yes = false; H.resolve(s); H.yes = true;
+    if (s.players.A.zones.battlefield.includes(pm)) return 'la carte revient malgré le refus de payer';
+    if ((s.choices || []).length) return 'la question de paiement est restée en attente';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

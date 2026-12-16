@@ -6942,7 +6942,7 @@
           || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && /IsRemembered/.test(p.ChangeType || '')) // Xenagos, the Reveler : « any number of creature and/or land cards from among them » (exilés puis retenus)
           || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType) // empreinte : « exile a colorless card with mana value 7 or greater from your hand » (Ugin's Labyrinth)
           || (p.Origin === 'Exile' && p.Destination === 'Graveyard' && /ExiledWithSource/.test(p.ChangeType || '')); // Currency Converter : carte exilée avec la source → cimetière
-        const selfGy = api === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && p.ActivationZone === 'Graveyard' && /Return CARDNAME/i.test(p.SpellDescription || ''); // Razorlash Transmogrant : la carte elle-même revient
+        const selfGy = api === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && ((p.ActivationZone === 'Graveyard' && /Return CARDNAME/i.test(p.SpellDescription || '')) || (!p.ChangeType && (sc.trig || []).some((tp) => tp.Execute === ref && /(?:^|,)\s*Graveyard\s*(?:,|$)/.test(String(tp.TriggerZones || ''))))); // Razorlash Transmogrant (activée) ; Persistent Marshstalker, Nemesis Phoenix, Otharri (déclencheur depuis le cimetière) : la carte elle-même revient
         const selfCmd = api === 'ChangeZone' && p.Origin === 'Command' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Command' && /from the command zone/i.test(p.SpellDescription || ''); // Derevi : « {1}{G}{W}{U} : Put CARDNAME onto the battlefield from the command zone. »
         if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy && !selfCmd && !fgAnyGraveExile(p)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
@@ -8364,6 +8364,9 @@
             break;
           }
           if (api === 'ChangeZone' && from === 'battlefield' && !p.Defined && !p.ValidTgts) p = Object.assign({}, p, { Defined: 'Self' }); // « Exile this Saga, then return it transformed »
+          // « Return CARDNAME from your graveyard to the battlefield » sans Defined$ (Persistent Marshstalker, Nemesis Phoenix,
+          // Otharri) : la carte déplacée est la source elle-même, qui se trouve dans le cimetière.
+          if (api === 'ChangeZone' && from === 'graveyard' && to === 'battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && me && zoneOf(s, me.id) === 'graveyard') p = Object.assign({}, p, { Defined: 'Self' });
           if (api === 'ChangeZone' && from === 'graveyard' && /IsRemembered/.test(p.ChangeType || '')) { // « Return a creature card put into a graveyard this way » (Danse Macabre) : choix parmi les cartes retenues
             const n = p.ChangeNum ? amt('ChangeNum') : 1; const spec = fgNoRem(p.ChangeType);
             const ids = ((me && me.fgMem) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard' && fgValid(s, me, spec, { card: s.cards[id] }));
@@ -8556,8 +8559,12 @@
               // Attacking$ True : la carte arrive « engagée et attaquante » (Phoenix Chick revient du cimetière
               // pendant ton attaque). Le défenseur est celui des attaquantes déjà déclarées du même joueur.
               if (p.Attacking === 'True' && s.combat) {
-                const tp = (s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt || it.ctxPid
-                  || Object.keys(s.combat.attackers || {}).map((x) => s.combat.attackers[x]).find((q) => s.players[q] && q !== ctrl) || null;
+                // Le défenseur des attaquantes déjà déclarées passe avant ctxPid : pour un déclencheur « vous attaquez »
+                // (AttackersDeclared), ctxPid est le joueur ATTAQUANT (Persistent Marshstalker attaquait donc son propre
+                // contrôleur au lieu du défenseur).
+                const tp = (s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt
+                  || Object.keys(s.combat.attackers || {}).map((x) => s.combat.attackers[x]).find((q) => s.players[q] && q !== ctrl)
+                  || (it.ctxPid && it.ctxPid !== ctrl ? it.ctxPid : null) || null;
                 if (tp && s.players[tp]) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[c.id] = tp; }
               }
               // « return it to the battlefield face down … It's a Forest land » (Yedora)
