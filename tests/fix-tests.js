@@ -21733,5 +21733,45 @@ t('Tuktuk Scrapper : refuser le « you may » laisse l’artefact en place', () 
   return true;
 });
 
+// Lot 514 : Iridescent Hornbeetle — « create a 1/1 green Insect creature token for each +1/+1 counter
+// you've put on creatures under your control this turn » (SVar Count$CountersAddedThisTurn P1P1 You
+// Creature.YouCtrl) : la quantité n'était pas reconnue, la carte restait « ✋ à faire à la main ».
+// On retient par joueur, pour le tour en cours, chaque pose de marqueurs ; le compte filtre par type
+// et par « créature que le joueur contrôle ».
+t('Iridescent Hornbeetle : un jeton Insect par marqueur +1/+1 mis ce tour sur ses créatures', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 51, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  H.add(s, 'A', k('Iridescent Hornbeetle'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.addCtr(s, s.cards[bear], '+1/+1', 2);
+  MT.Rules._fg.addCtr(s, s.cards[giant], '+1/+1', 1); // créature adverse : ne compte pas
+  MT.Rules._fg.addCtr(s, s.cards[bear], '-1/-1', 1); // autre type de marqueur : ne compte pas
+  const before = s.players.A.zones.battlefield.length;
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+  H.resolve(s);
+  const after = s.players.A.zones.battlefield.length;
+  if (after - before !== 2) return 'jetons créés : ' + (after - before) + ' (2 attendus)';
+  const cov = MT.Rules.coverage(db, k('Iridescent Hornbeetle'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne encore à faire à la main : ' + JSON.stringify(gaps) : true;
+});
+
+// … sans marqueur mis ce tour, aucun jeton.
+t('Iridescent Hornbeetle : aucun marqueur ce tour, aucun jeton', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 52, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  H.add(s, 'A', k('Iridescent Hornbeetle'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._fg.addCtr(s, s.cards[H.add(s, 'A', k('Llanowar Elves'), 'battlefield')], '+1/+1', 1);
+  // le marqueur datait du tour précédent : on repart d'un tour neuf
+  s.turn = { pid: 'A', n: 53, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  const before = s.players.A.zones.battlefield.length;
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+  H.resolve(s);
+  const after = s.players.A.zones.battlefield.length;
+  return after === before ? true : 'des jetons ont été créés sans marqueur mis ce tour';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

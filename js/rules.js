@@ -5655,6 +5655,9 @@
         L(s, c.ctrl, `⚡ ${St().cardName(s, c)} : ${want}ᵉ marqueur ${(typeof CTRL === 'function' ? CTRL(t.nth.ctr) : t.nth.ctr)} posé.`, [c.key], 'trigger');
       }
     }
+    if (n > 0 && s.turn && s.players && s.players[s.resCtrl != null ? s.resCtrl : c.ctrl]) { // historique du tour : qui a mis quels marqueurs sur quelle carte (Iridescent Hornbeetle)
+      const whoC = s.resCtrl != null ? s.resCtrl : c.ctrl; const T = pst(s, whoC); if (T.n != null) (T.ctrAdd = T.ctrAdd || []).push({ id: c.id, ctr: k, n });
+    }
     if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n });
       // « if you put a counter on a creature this turn » (Lasting Tarfire) : on retient pour qui
       if (s.turn && /\bCreature\b/.test(String((s.db[c.key] || {}).type || ''))) { s.ctrOn = s.ctrOn || {}; const tn = s.turn.n; (s.ctrOn[tn] = s.ctrOn[tn] || {})[c.ctrl] = true; } }
@@ -6028,6 +6031,7 @@
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     if (base === 'Count$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
+    { const m = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/); if (m) return fgKnown(m[3]); } // Iridescent Hornbeetle
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
     if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
     if (base === 'Count$LifeOppsLostThisTurn') return true; // Rakdos, Lord of Riots
@@ -6167,6 +6171,15 @@
       n = (c && (!s.turn || s.lastSac.turn === s.turn.n) && fgValid(s, me, mm[1], { card: c })) ? 1 : 0; }
     else if (base === 'Count$TotalDamageDoneByThisTurn') { const T = s.dmgByTurn; n = (T && s.turn && T.n === s.turn.n && it && it.srcId) ? (T.by[it.srcId] || 0) : 0; }
     else if (base === 'Count$CastTotalManaSpent') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; } // mana total dépensé pour lancer le sort
+    else if ((mm = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/))) {
+      // « pour chaque marqueur +1/+1 que vous avez mis sur des créatures que vous contrôlez ce tour » (Iridescent Hornbeetle)
+      const ck2 = /^P1P1$/i.test(mm[1]) ? '+1/+1' : /^M1M1$/i.test(mm[1]) ? '-1/-1' : mm[1].toLowerCase();
+      const by = /^You$/i.test(mm[2]) ? you : (/^TriggeredPlayer$/i.test(mm[2]) ? (it.ctxPid || (ctx && ctx.pid) || you) : mm[2]);
+      const T2 = pst(s, by);
+      n = (T2.ctrAdd || []).filter((e) => e.ctr === ck2 && s.cards[e.id]
+        && fgValid(s, Object.assign({}, me || {}, { ctrl: by, pid: by }), mm[3].trim(), { card: s.cards[e.id] }))
+        .reduce((a, e) => a + e.n, 0);
+    }
     else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
     else if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') n = pst(s, you).lost || 0; // Essence Channeler
