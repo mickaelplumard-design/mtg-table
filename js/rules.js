@@ -850,6 +850,15 @@
       && only(['ValidTarget', 'PreventionEffect', 'AlwaysReplace']) && b0 && b0.DB === 'Mill' && b0.Defined === 'ReplacedTarget'
       && Object.keys(b0).every((k) => ['DB', 'Defined', 'NumCards'].includes(k))
       && String(sc.svar[b0.NumCards] || b0.NumCards || '') === 'ReplaceCount$DamageAmount/Twice') return { k: 'dmgMill', mult: 2 };
+    // « If damage would be dealt to CARDNAME, prevent that damage. When damage is prevented this way,
+    // CARDNAME deals that much damage to any other target. » (Phyrexian Vindicator)
+    if (p.Event === 'DamageDone' && p.PreventionEffect === 'True' && p.ValidTarget === 'Card.Self'
+      && only(['ValidTarget', 'PreventionEffect']) && b0 && b0.DB === 'ImmediateTrigger' && b0.Execute && b0.RememberSVarAmount
+      && String(sc.svar[b0.RememberSVarAmount] || b0.RememberSVarAmount) === 'ReplaceCount$DamageAmount') {
+      const ex = sc.svar[b0.Execute] ? fgParams(sc.svar[b0.Execute]) : null;
+      if (ex && ex.DB === 'DealDamage' && ex.NumDmg && String(sc.svar[ex.NumDmg] || ex.NumDmg) === 'Count$TriggerRememberAmount'
+        && fgChainOk(sc, b0.Execute)) return { k: 'dmg', prevent: true, refl: { ref: b0.Execute, text: String(b0.TriggerDescription || p.Description || '') } };
+    }
     // « If damage would be dealt to ~, prevent it and remove that many / a +1/+1 counter(s) from it » (Protean Hydra, Unbreathing Horde)
     if (p.Event === 'DamageDone' && p.PreventionEffect === 'True' && only(['ValidTarget', 'PreventionEffect', 'AlwaysReplace']) && /^Card\.Self(\+counters_GE1_[A-Z0-9]+)?$/.test(p.ValidTarget || '') && b0 && b0.DB === 'RemoveCounter' && /^(Self|ReplacedTarget)$/.test(b0.Defined) && FG_CTR[b0.CounterType]
       && Object.keys(b0).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum', 'RememberAmount', 'SubAbility'].includes(k))) {
@@ -5657,7 +5666,16 @@
     const nPre = n; const replD = src ? fgRepls(s, 'dmg').filter(([o, p, r]) => !(noPrev && (r.prevent || r.minus || r.keep || r.cap != null)) && (!r.cond || fgCond(s, o, r.cond.sc, r.cond, {}, { me: o, src: o, lki: [] })) && (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (!p.ValidTarget || fgValid(s, o, p.ValidTarget, tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] }))
       && (!p.IsCombat || (p.IsCombat === 'True') === !!combat)) : [];
     if (src) n = fgApplyN(n, replD);
-    if (n <= 0) { if (tgt.id && zoneOf(s, tgt.id) === 'battlefield') for (const [, , rr] of replD) if (rr.ctr) { const tc = s.cards[tgt.id]; if (tc && !ctrLocked(s, tc, rr.ctr)) addCtr(s, tc, rr.ctr, rr.num != null ? rr.num : nPre); } L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []); return prev(); }
+    if (n <= 0) { if (tgt.id && zoneOf(s, tgt.id) === 'battlefield') for (const [, , rr] of replD) if (rr.ctr) { const tc = s.cards[tgt.id]; if (tc && !ctrLocked(s, tc, rr.ctr)) addCtr(s, tc, rr.ctr, rr.num != null ? rr.num : nPre); }
+      L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []);
+      const reflR = replD.find(([, , rr]) => rr && rr.refl); // « When damage is prevented this way, CARDNAME deals that much damage to any other target »
+      if (reflR) { const o0 = reflR[0], rx = reflR[2].refl;
+        if (o0 && o0.id && zoneOf(s, o0.id) === 'battlefield') {
+          const tx = String(rx.text || '').replace(/CARDNAME/g, St().cardName(s, o0));
+          pushItem(s, { kind: 'ability', trig: true, srcId: o0.id, key: o0.key, ctrl: o0.ctrl, text: tx, fgRef: rx.ref, fgForce: true, trigAmt: nPre, cond: 'blessures prévenues', needT: true, nT: 1, targets: [] });
+          L(s, o0.ctrl, `⚡ Capacité déclenchée de §0 (blessures prévenues).`, [o0.key], 'trigger');
+        } }
+      return prev(); }
     if (tgt.id && !noPrev) { const tc = s.cards[tgt.id]; // marqueur bouclier : prévient les blessures, puis disparaît (732.x)
       if (((tc.counters || {}).shield || 0) > 0 && zoneOf(s, tgt.id) === 'battlefield' && !ctrLocked(s, tc, 'shield')) {
         tc.counters.shield--; if (!tc.counters.shield) delete tc.counters.shield;
@@ -6194,7 +6212,7 @@
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
-    if (base === 'Count$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
+    if (base === 'Count$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn' || base === 'Count$TriggerRememberAmount') return true;
     { const m = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/); if (m) return fgKnown(m[3]); } // Iridescent Hornbeetle
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
     if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
@@ -6421,6 +6439,7 @@
       n = bfCards(s).filter((c) => s.turn && c.atkTurn === s.turn.n && (anyCtrl || c.ctrl === you) && fgValid(s, me, flt, { card: c })).length;
     }
     else if (base === 'Count$RememberedNumber') n = ctx.rememberedNumber ?? ((me && me.fgSv && me.fgSv.RememberedNumber) || 0);
+    else if (base === 'Count$TriggerRememberAmount') n = (it && it.trigAmt) || 0; // montant retenu par le déclencheur immédiat (§ blessures prévenues)
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
     else if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) { // carte retenue par le déclencheur immédiat (Cait Sith)

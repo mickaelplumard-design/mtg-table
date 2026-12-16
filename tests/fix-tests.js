@@ -23173,5 +23173,34 @@ t('Persistent Marshstalker : seuil + Rats → revient engagée et attaquante (ou
   return true;
 });
 
+// Phyrexian Vindicator : les blessures qui lui sont infligées sont prévenues et il inflige autant de blessures
+// à une autre cible (déclencheur immédiat Forge RememberSVarAmount → Count$TriggerRememberAmount).
+t('Phyrexian Vindicator : prévention et renvoi des blessures à une autre cible', () => {
+  const key = k('Phyrexian Vindicator');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 5, step: 'main1' };
+  const vind = H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const attacker = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const lA = s.players.A.life; const lB = s.players.B.life;
+  MT.Rules.dealDamage(s, s.cards[attacker], 'B', { id: vind }, 4, false);
+  MT.Rules.sba(s);
+  if ((s.cards[vind].damage || 0) !== 0) return 'blessures non prévenues : ' + s.cards[vind].damage;
+  if (H.zone(s, vind) !== 'battlefield') return 'la créature a quitté le champ de bataille';
+  const it = (s.stack || []).find((x) => x.trig);
+  if (!it) return 'aucun déclencheur posé';
+  if (!it.needT) return 'le déclencheur ne demande pas de cible';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (cands.some((x) => x.id === vind)) return 'la créature elle-même est proposée comme cible';
+  if (!cands.some((x) => x.id === bear) || !cands.some((x) => x.pid === 'B')) return 'cibles manquantes : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== lB - 4) return 'B a ' + s.players.B.life + ' PV (' + (lB - 4) + ' attendus)';
+  if (s.players.A.life !== lA) return 'A a perdu des PV : ' + s.players.A.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
