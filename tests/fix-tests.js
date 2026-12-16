@@ -22386,5 +22386,49 @@ t('Bane of Bala Ged : à l’attaque, le joueur défendu exile deux permanents q
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// Bello, Bard of the Brambles : pendant TON tour, chaque artefact non-Équipement et enchantement non-Aura de valeur
+// de mana >= 4 devient une créature 4/4 Élémentaire (en plus) avec indestructible, célérité, et le déclencheur de pioche
+t('Bello, Bard of the Brambles : artefacts/enchantements >= 4 deviennent 4/4 Élémentaire, indestructibles et hastes, et piochent aux blessures', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bello = H.add(s, 'A', k('Bello, Bard of the Brambles'), 'battlefield');
+  const lotus = H.add(s, 'A', k('Gilded Lotus'), 'battlefield');   // artefact mv5
+  const dynamo = H.add(s, 'A', k('Thran Dynamo'), 'battlefield');  // artefact mv4
+  const barbs = H.add(s, 'A', k('Manabarbs'), 'battlefield');      // enchantement mv4
+  const umbra = H.add(s, 'A', k('Bear Umbra'), 'battlefield');     // aura mv4 : non concernée
+  const axe = H.add(s, 'A', k('Leyline Axe'), 'battlefield');      // équipement mv4 : non concerné
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');        // artefact mv1 : non concerné
+  MT.Rules.sba(s);
+  for (const [id, nom] of [[lotus, 'Gilded Lotus'], [dynamo, 'Thran Dynamo'], [barbs, 'Manabarbs']]) {
+    const c = s.cards[id], p = MT.Rules.pt(s, c), kw = MT.Rules.kwOf(s, c);
+    if (!MT.Rules.isType(s, c, 'Creature')) return nom + ' n’est pas devenu une créature';
+    if (!MT.Rules.isType(s, c, 'Elemental')) return nom + ' n’est pas Élémentaire';
+    if (nom !== 'Manabarbs' && !MT.Rules.isType(s, c, 'Artifact')) return nom + ' a perdu son type Artefact';
+    if (p.p !== 4 || p.t !== 4) return nom + ' : ' + p.p + '/' + p.t + ' (4/4 attendu)';
+    if (!kw.indestructible || !kw.haste) return nom + ' sans indestructible/célérité : ' + JSON.stringify(kw);
+  }
+  for (const [id, nom] of [[umbra, 'Bear Umbra'], [axe, 'Leyline Axe'], [ring, 'Sol Ring']]) {
+    if (MT.Rules.isType(s, s.cards[id], 'Creature')) return nom + ' est devenu une créature à tort';
+  }
+  // Déclencheur accordé : blessures de combat d'un permanent devenu créature → pioche (pendant le tour de A)
+  const lib0 = s.players.A.zones.library.length, hand0 = s.players.A.zones.hand.length;
+  H.add(s, 'A', k('Mountain'), 'library'); H.add(s, 'A', k('Mountain'), 'library');
+  const lib1 = s.players.A.zones.library.length;
+  MT.Rules.dealDamage(s, s.cards[lotus], 'A', { pid: 'B' }, 4, true);
+  H.resolve(s, 8);
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'aucune carte piochée sur blessure de combat (main ' + hand0 + ' → ' + s.players.A.zones.hand.length + ')';
+  if (s.players.A.zones.library.length !== lib1 - 1) return 'la pioche ne sort pas de la bibliothèque';
+  // Hors de TON tour, la statique s'éteint : plus créature, et le déclencheur ne se déclenche plus.
+  s.turn = { pid: 'B', n: 51, step: 'main1' }; MT.Rules.sba(s);
+  if (MT.Rules.isType(s, s.cards[lotus], 'Creature')) return 'Gilded Lotus reste une créature pendant le tour de B';
+  if (MT.Rules.isType(s, s.cards[barbs], 'Creature')) return 'Manabarbs reste une créature pendant le tour de B';
+  const hand2 = s.players.A.zones.hand.length;
+  MT.Rules.dealDamage(s, s.cards[lotus], 'A', { pid: 'B' }, 4, true);
+  H.resolve(s, 8);
+  if (s.players.A.zones.hand.length !== hand2) return 'le déclencheur a piocher hors du tour de son contrôleur';
+  const cov = MT.Rules.coverage(db, k('Bello, Bard of the Brambles'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

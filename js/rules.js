@@ -1019,6 +1019,8 @@
     // ValidCard d'une réduction de coût : la valeur de mana comparée est évaluée par fgValid au lancement
     // (« Card.cmcGE7 » — It That Heralds the End, Thryx), seules les comparaisons de force/endurance restent refusées.
     const safeC = (spec) => spec == null || (fgKnown(String(spec).replace(/^Card\.Self$/, 'Card')) && (!/(power|toughness)(GE|LE|EQ|GT|LT)|Power|Toughness/.test(spec) || /^Creature\.powerLTtoughness$/.test(String(spec))));
+    // Filtre avec seuil de valeur de mana (« cmcGE4 », Bello) : la valeur de mana est un fait imprimé, sans récursion fx → pt.
+    const safeT = (spec) => spec == null || (fgKnown(String(spec).replace(/^Card\.Self$/, 'Card')) && !/(power|toughness)(GE|LE|EQ|GT|LT)|Power|Toughness/.test(spec));
     const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && (p.Affected === 'You' || safe(p.Affected)) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
@@ -1431,16 +1433,24 @@
         // « Equipped/Enchanted creature gets +2/+2 and has “…” » : la statique Forge porte aussi le P/T et les mots-clés
         if (gab[k].p || gab[k].t || (gab[k].kw || []).length) out.statics.push({ scope: 'att', fg: mine[k], sc, att: gab[k].att, p: gab[k].p, t: gab[k].t, kw: gab[k].kw || [] });
       } continue; }
-      const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'])
+      const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'AddType', 'SetPower', 'SetToughness', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'])
         && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
-        && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && safeT(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && (p.AddType == null || String(p.AddType).split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || /^[A-Z][a-z]+$/.test(x.trim())))
+        && (p.SetPower == null || /^\d+$/.test(p.SetPower) || fgAmountOk(sc, p.SetPower)) && (p.SetToughness == null || /^\d+$/.test(p.SetToughness) || fgAmountOk(sc, p.SetToughness))
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && cmp2(p.PresentCompare))) return null;
         const trs = []; for (const n of String(p.AddTrigger).split(' & ')) { const v = sc.svar[n.trim()]; const tp = v && fgParams(v); if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) return null;
           trs.push({ ev: 'F:' + (tp.Mode === 'SpellCast' && tp.TargetsValid ? 'SpellCastT' : tp.Mode), fg: tp, f: {}, cond: '', eff: tp.TriggerDescription || n, text: tp.TriggerDescription || n, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription }); }
         return trs; };
       grantTFn = grantT;
-      if (mine.length && mine.every(grantT)) { out.lines.push(l); for (const p of mine) { out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: grantT(p), p: 0, t: 0, kw: [] });
-        if (p.AddPower || p.AddToughness || p.AddKeyword) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: p.AddKeyword ? String(p.AddKeyword).split(' & ').map(fgKwKey) : [] }); } continue; }
+      if (mine.length && mine.every(grantT)) { out.lines.push(l); for (const p of mine) {
+        // Statique qui accorde aussi un type / une force-endurance fixée (Bello, Bard of the Brambles :
+        // « … is a 4/4 Elemental creature in addition to its other types and has indestructible, haste, and “…” ») :
+        // la partie type/force/mots-clés passe par fgty (tyMod), la capacité déclenchée par fgtrig.
+        const tyP = p.AddType || p.SetPower != null || p.SetToughness != null;
+        out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: grantT(p), p: 0, t: 0, kw: [] });
+        if (tyP) out.statics.push({ scope: 'fgty', fg: p, sc, p: 0, t: 0, kw: [] });
+        if (p.AddPower || p.AddToughness || (p.AddKeyword && !tyP)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: p.AddKeyword ? String(p.AddKeyword).split(' & ').map(fgKwKey) : [] }); } continue; }
       // « Treasures you control are Equipment in addition to their other types and have "Equipped creature gets +2/+0,"
       // equip Pirate {1}, and equip {3}. » (Gemcutter Buccaneer) : statique qui ajoute un type, accorde des capacités
       // d'équipement (AddKeyword$ Equip:…, restrictions comprises) et une statique référencée (AddStaticAbility$).
