@@ -23530,5 +23530,51 @@ t('Zur, Eternal Schemer : enchantement non-Aura devient une créature de base P/
   return true;
 });
 
+
+// Aang, Swift Savior : « When this creature enters, airbend up to one other target creature or spell. »
+// Filtre Forge « Creature.Other,Card.inZoneStack » + TgtZone$ Battlefield,Stack : la créature du champ et le sort
+// sur la pile sont proposés, et airbender un sort l'exile de la pile avec le lancement pour {2} de son propriétaire.
+t('Aang, Swift Savior : airbende une créature du champ ou un sort de la pile (exil + lancement pour {2})', () => {
+  const K2 = k('Aang, Swift Savior // Aang and La, Ocean\'s Fury');
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 70, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bears, free: true });
+  if (!s.stack.some((x) => x.kind === 'spell' && x.cardId === bears)) return 'le sort de créature n’est pas sur la pile';
+  const spellSid = s.stack.find((x) => x.kind === 'spell' && x.cardId === bears).sid;
+  const ally = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aangg = H.add(s, 'A', K2, 'hand');
+  MT.State._.moveCard(s, 'A', aangg, { zone: 'battlefield', pid: 'A' }, true);
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.sid === spellSid) return 'aucun déclencheur d’arrivée sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0) || [];
+  if (!cands.some((x) => x.sid === spellSid)) return 'le sort sur la pile n’est pas proposé comme cible';
+  if (!cands.some((x) => x.id === ally)) return 'la créature du champ n’est pas proposée comme cible';
+  if (cands.some((x) => x.id === aangg)) return 'Aang se propose lui-même (le texte dit « other »)';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ sid: spellSid }] });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'exile') return 'le sort airbendé n’est pas en exil (zone : ' + H.zone(s, bears) + ')';
+  if (s.stack.some((x) => x.kind === 'spell' && x.cardId === bears)) return 'le sort est resté sur la pile';
+  if (s.cards[bears].mayPlay && s.cards[bears].mayPlay.cost === '{2}') return true;
+  return 'permis de lancement pour {2} absent : ' + JSON.stringify(s.cards[bears].mayPlay || null);
+});
+
+// Aang, Swift Savior : cibler une créature du champ l’exile (son propriétaire la lance pour {2}).
+t('Aang, Swift Savior : airbende une créature du champ de bataille', () => {
+  const K2 = k('Aang, Swift Savior // Aang and La, Ocean\'s Fury');
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 71, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const victim = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const aangg = H.add(s, 'A', K2, 'hand');
+  MT.State._.moveCard(s, 'A', aangg, { zone: 'battlefield', pid: 'A' }, true);
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'aucun déclencheur d’arrivée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: victim }] });
+  H.resolve(s);
+  if (H.zone(s, victim) !== 'exile') return 'la créature airbendée n’est pas en exil';
+  if (!s.cards[victim].mayPlay || s.cards[victim].mayPlay.cost !== '{2}') return 'permis de lancement pour {2} absent : ' + JSON.stringify(s.cards[victim].mayPlay || null);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
