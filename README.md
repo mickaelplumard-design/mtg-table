@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 177 cartes automatisées sur 34 482** (87,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 178 cartes automatisées sur 34 482** (87,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 619 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 742 cartes bloquées, 7 sans fiche.
+  **10 620 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 741 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 533 : **Necrogen Communion** (4 decks) — la statique d'aura « Enchanted creature has toxic N » accorde le mot-clé avec sa valeur numérique (`kwN` dans la statique, valeur préservée par `kwOf` au lieu d'être écrasée par `true`) : la créature enchantée inflige 2 marqueurs poison en blessures de combat.
+  Mesure à bases identiques : decks **10 619 → 10 620 / 11 368**, corpus **30 177 → 30 178 / 34 482**, bloquées **742 → 741** (corpus 3989 → 3988), pondéré **98,7 %**, 0 régression, 1095 → 1096 tests.
 - Lot 532 : **Eladamri, Korvecdal** (4 decks ; débloque aussi B'Elanna Torres, Scrapper et Sidequest: Catch a Fish au corpus) — le coût d'activation Forge « Tap two untapped creatures you control » (`tapXType<2/Creature>`) est payé : `activateCheck` refuse l'activation quand les créatures dégagées manquent, et le joueur choisit les deux créatures à engager (la source engagée pour `{T}` exclue) avant que la capacité n'aille sur la pile. Le choix Forge `ChooseCard` accepte désormais plusieurs zones à la fois (`ChoiceZone$ Hand,Library`), la propriété `inZoneHand`/`inZoneLibrary` et le paramètre `PlayerTurn` ; `Choices$ Card.TopLibrary+YouOwn` ne propose que la carte du sommet de la bibliothèque et `Reveal$ True` journalise « révèle ». Vérifié : coût payé (mana, source et deux créatures engagées), choix entre une carte de la main et le dessus de la bibliothèque, créature révélée mise au champ de bataille, non-créature laissée en main, refus faute de deux créatures dégagées sans rien engager.
   Mesure à bases identiques : decks **10 618 → 10 619 / 11 368**, corpus **30 174 → 30 177 / 34 482**, bloquées **743 → 742** (corpus 3992 → 3989), pondéré **98,7 %**, 0 régression, 1093 → 1095 tests.
 - Lot 531 : **Carnage, Crimson Chaos** (4 decks) — l'animation Forge `Animate | staticAbilities$ <SVar>` accepte une statique `Mode$ MustAttack` sur la carte animée (`ValidCreature$ Card.Self`), et le `Triggers$` déjà reconnu accorde ici « When this creature deals combat damage to a player, sacrifice it ». Vérifié : la créature renvoyée du cimetière (value de mana ≤ 3) doit attaquer au combat (combat refusé sans elle) et se sacrifie après avoir infligé 2 blessures de combat à un joueur (adversaire 20 → 18 PV).
