@@ -2616,8 +2616,8 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 #gcBox .gc-tabs button { height: 34px; min-height: 34px; padding: 0 7px; font-size: 13px; font-weight: 700; line-height: 1; border-radius: 6px;
   border: 1px solid #3a434f; background: transparent; color: var(--text); }
 #gcBox .gc-tabs button:hover { background: #ffffff10; color: #fff; }
-#gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, #3a434f); }
+#gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+  border-color: #3a434f; font-weight: 600; }
 #gcCards { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
 .gc-filters { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: none; }
 /* Même flèche vers le bas pour tous les filtres du salon (Coût, Types, Couleurs, Decks de …) */
