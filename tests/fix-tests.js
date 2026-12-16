@@ -22564,5 +22564,43 @@ t('Chandra, Acolyte of Flame : deux jetons Élémentaires avec célérité, sacr
   return true;
 });
 
+// Cleaver Skaab : « {3}, {T}, Sacrifice another Zombie: Create two tokens that are copies of the sacrificed creature. »
+// (Forge A:AB$ CopyPermanent | Defined$ Sacrificed | NumCopies$ 2). « Sacrificed » manquait dans FG_DEF/defd,
+// et la carte sacrifiée n'était pas retenue sur l'objet de pile (sacIds) : la capacité copiait la carte elle-même.
+t('Cleaver Skaab : sacrifie un autre zombie et crée deux jetons copies de la créature sacrifiée', () => {
+  const key = k('Cleaver Skaab');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const sk = H.add(s, 'A', key, 'battlefield');
+  const zom = H.add(s, 'A', k("Stitcher's Supplier"), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.lands(s, 'A', k('Island'), 3);
+  H.act(s, 'A', { type: 'activate', id: sk, idx: 0 });
+  const ch = (s.choices || []).find((x) => x.kind === 'sacrifice');
+  if (!ch) return 'aucun choix de sacrifice proposé';
+  // Seul un autre zombie convient : Cleaver Skaab (soi-même) et Grizzly Bears sont refusés.
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, id: sk });
+  if (!(s.choices || []).includes(ch)) return 'la capacité accepte de se sacrifier elle-même';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, id: bear });
+  if (!(s.choices || []).includes(ch)) return 'Grizzly Bears accepté comme coût de sacrifice';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, id: zom });
+  if (H.zone(s, zom) !== 'graveyard') return 'le zombie n’est pas sacrifié : ' + H.zone(s, zom);
+  if (!s.cards[sk].tapped) return 'Cleaver Skaab n’est pas engagé par le coût {T}';
+  if (!s.stack[0]) return 'capacité non empilée après le sacrifice';
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && c.ctrl === 'A');
+  if (toks.length !== 2) return 'jetons copies = ' + toks.length + ' (2 attendus)';
+  for (const tk of toks) {
+    const d = s.db[tk.key] || {};
+    if (d.name !== "Stitcher's Supplier") return 'le jeton n’est pas une copie de Stitcher’s Supplier : ' + d.name;
+    if (!MT.Rules.isType(s, tk, 'Zombie')) return 'le jeton n’est pas un Zombie';
+  }
+  if (toks[0].id === toks[1].id) return 'un seul jeton au lieu de deux';
+  if (H.zone(s, zom) !== 'graveyard') return 'le zombie sacrifié a changé de zone : ' + H.zone(s, zom);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
