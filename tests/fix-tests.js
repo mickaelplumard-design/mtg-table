@@ -21527,5 +21527,46 @@ t('Kwende, Pride of Femeref : les créatures avec initiative que vous contrôlez
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// Lot 508. Guidelight Matrix — « Target Mount you control becomes saddled until end of turn. »
+// (AB$ AlterAttribute | Attributes$ Saddled, qui manquait dans la liste blanche de fgWhy et dans le
+// gestionnaire AlterAttribute ; l'état `c.saddled` et son effacement au nettoyage existaient déjà).
+const gmCard = {
+  key: 'gm557', name: 'Guidelight Matrix', type: 'Artifact', cost: '{2}', cmc: 2,
+  text: 'When this artifact enters, draw a card.\n{2}, {T}: Target Mount you control becomes saddled until end of turn. Activate only as a sorcery.\n{2}, {T}: Target Vehicle you control becomes an artifact creature until end of turn.',
+  forge: 'Name:Guidelight Matrix\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDraw | TriggerDescription$ When this artifact enters, draw a card.\nSVar:TrigDraw:DB$ Draw\nA:AB$ AlterAttribute | Cost$ 2 T | ValidTgts$ Mount.YouCtrl | TgtPrompt$ Select target Mount you control | SorcerySpeed$ True | Attributes$ Saddled | SpellDescription$ Target Mount you control becomes saddled until end of turn. Activate only as a sorcery.\nA:AB$ Animate | Cost$ 2 T | ValidTgts$ Vehicle.YouCtrl | TgtPrompt$ Select target Vehicle you control | Types$ Artifact,Creature | SpellDescription$ Target Vehicle you control becomes an artifact creature until end of turn.',
+};
+const mountTestCard = { key: 'mount557', name: 'Test Mount', type: 'Creature — Mount', power: '2', toughness: '4', cost: '{2}{W}', cmc: 3, text: '' };
+
+t('Guidelight Matrix : selle une monture ciblée jusqu’à la fin du tour', () => {
+  const db2 = Object.assign({}, db, { gm557: gmCard, mount557: mountTestCard });
+  const s = H.game(db2); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (const id of H.lands(s, 'A', k('Forest'), 2)) MT.Rules.action(s, 'A', { type: 'tapMana', id });
+  const gm = H.add(s, 'A', 'gm557', 'battlefield');
+  const m1 = H.add(s, 'A', 'mount557', 'battlefield');
+  const m2 = H.add(s, 'A', 'mount557', 'battlefield');
+  const foe = H.add(s, 'B', 'mount557', 'battlefield');
+  MT.Rules.action(s, 'A', { type: 'activate', id: gm, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'aucune capacité sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: m1 }] });
+  let guard = 0;
+  while (guard++ < 20 && (s.stack.length || (s.choices || []).length)) {
+    const ch = (s.choices || [])[0];
+    if (ch) { if (ch.kind === 'ask') MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: false }); else H.answer(s); }
+    else MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!s.cards[m1].saddled) return 'la monture ciblée n’est pas sellée';
+  if (s.cards[m2].saddled) return 'une autre monture ne doit pas être sellée';
+  if (s.cards[foe].saddled) return 'une monture adverse ne doit pas être sellée';
+  if (!s.cards[gm].tapped) return 'Guidelight Matrix ne s’est pas engagé';
+  // « jusqu'à la fin du tour » : l'état disparaît au nettoyage
+  H.nextTurn(s);
+  if (s.cards[m1].saddled) return 'la monture reste sellée après le tour';
+  const cov = MT.Rules.coverage(db2, 'gm557');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

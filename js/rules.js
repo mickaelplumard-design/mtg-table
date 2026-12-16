@@ -6729,7 +6729,7 @@
       for (const k of ['DigNum', 'Num', 'ScryNum', 'Multiplier', 'WithCountersAmount']) if (!fgAmountOk(sc, p[k])) return 'qte ' + p[k];
       if (api === 'Charm') { const ch = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean); if (ch.length < 2) return 'charm'; for (const x of ch) { const w = fgWhy(sc, x); if (w) return 'mode: ' + w; } if (p.CharmNum && !/^\d+$/.test(p.CharmNum)) return 'charm num'; }
       if (api === 'TwoPiles') { if (p.Zone && p.Zone !== 'Battlefield') return 'tas ' + p.Zone; if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards; if (!/^(You|Opponent)?$/.test(p.Separator || '') || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui'; for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; } }
-      if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted|Harnessed)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
+      if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted|Harnessed|Saddled)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
       if (api === 'Vote') for (const x of [...String(p.Choices || '').split(','), p.VoteSubAbility, p.VoteTiedAbility].map((y) => String(y || '').trim()).filter(Boolean)) { if (!sc.svar[x]) return 'vote ' + x; const w = fgWhy(sc, x); if (w) return 'vote: ' + w; }
       if (p.UnlessCost != null) {
         // « Vous pouvez payer ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
@@ -9507,7 +9507,8 @@
             else if (at === 'Prepared') c.prepared = on;
             else if (at === 'Plotted') { if (zoneOf(s, c.id) !== 'exile') continue; c.plotted = on ? s.turn.n : 0; }
             else if (at === 'Harnessed') c.harnessed = on;
-            L(s, ctrl, `§0 : ${{ Suspected: on ? 'devient suspect(e)' : 'n’est plus suspect(e)', Solved: 'affaire résolue', Prepared: on ? 'devient prêt(e)' : 'n’est plus prêt(e)', Plotted: 'est préparé(e) (plot)', Harnessed: on ? 'est harnaché(e) : sa capacité ∞ est active' : 'n’est plus harnaché(e)' }[at]}.`, [c.key]); }
+            else if (at === 'Saddled' && onBf(c)) { c.saddled = on; if (on) fire(s, 'F:BecomesSaddled', { card: c, pid: ctrl }); }
+            L(s, ctrl, `§0 : ${{ Suspected: on ? 'devient suspect(e)' : 'n’est plus suspect(e)', Solved: 'affaire résolue', Prepared: on ? 'devient prêt(e)' : 'n’est plus prêt(e)', Plotted: 'est préparé(e) (plot)', Harnessed: on ? 'est harnaché(e) : sa capacité ∞ est active' : 'n’est plus harnaché(e)', Saddled: on ? 'est sellé(e) jusqu’à la fin du tour' : 'n’est plus sellé(e)' }[at]}.`, [c.key]); }
           break; }
         case 'ChooseEvenOdd': { // Extinction Event : « Choose odd or even »
           addPick(s, ctrl, `${St().cardName(s, me)} : pair ou impair ?`, ['even', 'odd'], { op: 'evenOdd', it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, me.key, 0,
