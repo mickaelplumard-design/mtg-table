@@ -6454,6 +6454,8 @@
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
+    const mTF = /^Targeted\.(.+)$/.exec(sx); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible, si c'est une créature
+    if (mTF) return fgKnown(mTF[1]);
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
     const mIR = /^(.+)\+IsRemembered$/.exec(sx);
     if (mIR) return fgDefOk(mIR[1]);
@@ -7535,7 +7537,7 @@
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
-      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
+      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
@@ -8275,7 +8277,9 @@
             case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); (me.fgMemP || []).forEach((q) => { if (s.players[q]) add({ pid: q }); }); break;
             case 'Remembered': case 'RememberedCard': case 'RememberedLKI': case 'DirectRemembered': if (ctx.remP) add({ pid: ctx.remP }); else if (ctx.remC) add({ card: cardOf(ctx.remC) }); else (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); break;
             case 'Enchanted': case 'Equipped': add(me.attachedTo ? { card: cardOf(me.attachedTo) } : null); break;
-            default: { const vm = d0.match(/^Valid(Graveyard|Hand|Exile)? (.+)$/); if (!vm) break; // « ValidGraveyard Creature.YouOwn » : tous les objets correspondants
+            default: { const mTF = /^Targeted\.(.+)$/.exec(d0); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible parente filtrée par un type
+              if (mTF) { for (const o of defd('Targeted')) if (o.card && fgValid(s, me, mTF[1], { card: o.card })) add(o); break; }
+              const vm = d0.match(/^Valid(Graveyard|Hand|Exile)? (.+)$/); if (!vm) break; // « ValidGraveyard Creature.YouOwn » : tous les objets correspondants
               const z = { Graveyard: 'graveyard', Hand: 'hand', Exile: 'exile' }[vm[1]];
               (z ? [].concat(...s.order.map((q) => s.players[q].zones[z])).map((id) => s.cards[id]) : bfCards(s)).filter((c) => c && fgValid(s, me, vm[2], { card: c })).forEach((c) => add({ card: c })); }
           }
@@ -9409,16 +9413,20 @@
             if (tps.length) list = list.filter((c) => tps.includes(c.ctrl));
           }
           const pw = p.Power != null ? amt('Power') : null, tw = p.Toughness != null ? amt('Toughness') : null;
-          const asp = p.Duration === 'AsLongAsInPlay', gActs = p.Abilities ? fgAnimActs(sc, p.Abilities) : null;
+          const asp = p.Duration === 'AsLongAsInPlay', durY = p.Duration === 'UntilYourNextTurn';
+          const temp = p.Duration !== 'Permanent' && !asp && !durY; // temporaire : retiré au nettoyage de fin de tour
+          const gActs = p.Abilities ? fgAnimActs(sc, p.Abilities) : null;
           const gStat = p.staticAbilities ? fgAnimStatics(sc, p.staticAbilities) : null;
           const adur = p.Duration === 'UntilYourNextTurn'; // « jusqu'à ton prochain tour » (Nissa, Wrenn and Realmbreaker) : survit au nettoyage de fin de tour
+          const PT_KEYS = ['DB', 'Defined', 'Power', 'Toughness', 'Duration', 'IfDesc', 'SpellDescription', 'SubAbility'];
           for (const c of list) {
-            // Une sous-capacité qui ne fixe que la F/E ne doit pas effacer l'ajout de type du nœud précédent.
-            if (p.Defined === 'Targeted.nonVehicle' && Object.keys(p).every((k) => ['DB', 'Defined', 'Power', 'Toughness', 'IfDesc', 'SpellDescription', 'SubAbility'].includes(k)) && c.animT && c.anim && pw != null && tw != null) {
+            // Une sous-capacité qui ne fixe que la F/E ne doit pas effacer l'ajout de type du nœud précédent
+            // (Katsumasa, Tezzeret, Azure Beastbinder : « If it's a creature, it also has base power and toughness 2/2 »).
+            if (c.anim && pw != null && tw != null && (c.animT || c.animDur) && (c.anim.dur || '') === (p.Duration || '') && Object.keys(p).every((k) => PT_KEYS.includes(k))) {
               c.anim = Object.assign({}, c.anim, { p: pw, t: tw });
               continue;
             }
-            c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: p.Duration !== 'Permanent' && !asp, replace: p.RemoveCardTypes === 'True' };
+            c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: temp, dur: p.Duration || '', replace: p.RemoveCardTypes === 'True' };
             if (asp) c.anim.bySource = me.id; // « for as long as CARDNAME remains on the battlefield » : rendu à son départ
             if (gStat && gStat.length) { // statique attachée par le script (mots-clés conditionnels : Restless Spire ; MustAttack : Carnage)
               const kwsSt = gStat.filter((x) => x.kws && x.kws.length);
@@ -9427,6 +9435,7 @@
               if (mdSt.length) c.anim.stModes = mdSt;
             }
             c.animT = !adur && p.Duration !== 'Permanent' && !asp; // animation temporaire retirée au nettoyage de fin de tour
+            if (durY) c.animDur = { pid: ctrl, n: s.turn ? s.turn.n : 0 }; // « until your next turn » : rendu au début du prochain tour du contrôleur
             if (gActs && gActs.length) c.anim.acts = gActs; // capacités accordées (Abilities$ : trésor « {T}, Sacrifice … »)
             if (p.RemoveCreatureTypes === 'True') c.anim.rmCre = true; // « … becomes a green Elk creature » : les sous-types d'origine disparaissent (Oko)
             if (p.RemoveAllAbilities === 'True') c.anim.noAb = true; // 613.1f : perd toutes ses capacités (Oko)
@@ -20015,6 +20024,11 @@
     // Copie « jusqu'à ton prochain tour » (Taskmaster) : elle s'efface au début du prochain tour de son contrôleur
     for (const c of bfCards(s)) if (c.cloneDur && next === c.cloneDur.pid) {
       c.cloneDur = null; c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; c.copyName = null; c.copyTy = null; c.nonLeg = false; c.permKw = null; c.copySetPT = false; c.setP = null; c.setT = null;
+      L(s, c.ctrl, `§0 reprend son apparence.`, [c.key], 'sys');
+    }
+    // Animation « jusqu'à ton prochain tour » (Azure Beastbinder) : rendue au début du prochain tour de son contrôleur
+    for (const c of bfCards(s)) if (c.animDur && next === c.animDur.pid) {
+      c.animDur = null; c.animT = false; c.anim = null; c.permKw = null;
       L(s, c.ctrl, `§0 reprend son apparence.`, [c.key], 'sys');
     }
     if (s.mind) mindEnd(s);

@@ -26281,5 +26281,51 @@ t('Aven Courier : copie un type de marqueur existant, sans doubler celui déjà 
   return true;
 });
 
+// Azure Beastbinder : « Whenever this creature attacks, up to one target artifact, creature, or planeswalker
+// an opponent controls loses all abilities until your next turn. If it's a creature, it also has base power
+// and toughness 2/2 until your next turn. » — Animate UntilYourNextTurn (refusé avant : 'animate'), Defined$
+// Targeted.Creature, et sous-nœud qui ne fixe que la F/E sans effacer RemoveAllAbilities.
+t('Azure Beastbinder : la cible perd ses capacités et devient 2/2 jusqu’au prochain tour du contrôleur', () => {
+  const cov = MT.Rules.coverage(db, k('Azure Beastbinder'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const az = H.add(s, 'A', k('Azure Beastbinder'), 'battlefield');
+  const elf = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const stone = H.add(s, 'B', k('Mind Stone'), 'battlefield');
+  if (MT.Rules.info(s.db, s.cards[elf]).acts.length !== 1 || !MT.Rules.info(s.db, s.cards[stone]).acts.length) return 'les permanents de test n’ont pas leurs capacités avant l’effet';
+  s.combat = { attackers: {}, pw: {} };
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[az], pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  const it = s.stack[s.stack.length - 1];
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((o) => o.id);
+  if (!cands.includes(elf) || !cands.includes(stone) || cands.includes(az)) return 'cibles proposées : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: elf }] });
+  H.resolve(s);
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  const p1 = MT.Rules.pt(s, s.cards[elf]);
+  if (p1.p !== 2 || p1.t !== 2) return `après l’effet : ${p1.p}/${p1.t} (2/2 attendu)`;
+  if (MT.Rules.info(s.db, s.cards[elf]).acts.length || String(MT.Rules.info(s.db, s.cards[elf]).text).trim()) return 'la créature a gardé ses capacités : « ' + MT.Rules.info(s.db, s.cards[elf]).text + ' »';
+  if (!s.cards[elf].animDur) return 'la durée « jusqu’à ton prochain tour » n’est pas enregistrée';
+  H.nextTurn(s); MT.Rules.sba(s);
+  const p2 = MT.Rules.pt(s, s.cards[elf]);
+  if (p2.p !== 2 || p2.t !== 2 || MT.Rules.info(s.db, s.cards[elf]).acts.length) return 'l’effet a été rendu avant le prochain tour du contrôleur';
+  H.nextTurn(s); MT.Rules.sba(s);
+  const p3 = MT.Rules.pt(s, s.cards[elf]);
+  if (p3.p !== 1 || p3.t !== 1 || MT.Rules.info(s.db, s.cards[elf]).acts.length !== 1) return `au prochain tour du contrôleur : ${p3.p}/${p3.t}, ${MT.Rules.info(s.db, s.cards[elf]).acts.length} capacité(s) (1/1 et 1 capacité attendues)`;
+  // Un artefact non-créature perd ses capacités sans recevoir de force/endurance (« If it's a creature »).
+  const s2 = H.game(db);
+  const az2 = H.add(s2, 'A', k('Azure Beastbinder'), 'battlefield');
+  const stone2 = H.add(s2, 'B', k('Mind Stone'), 'battlefield');
+  s2.combat = { attackers: {}, pw: {} };
+  MT.Rules._fg.fire(s2, 'F:Attacks', { card: s2.cards[az2], pid: 'A' });
+  const it2 = s2.stack[s2.stack.length - 1];
+  H.act(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: stone2 }] });
+  H.resolve(s2);
+  if (MT.Rules.info(s2.db, s2.cards[stone2]).acts.length) return 'l’artefact ciblé a gardé ses capacités';
+  if (s2.cards[stone2].anim && (s2.cards[stone2].anim.p != null || s2.cards[stone2].anim.t != null)) return 'l’artefact non-créature a reçu une force/endurance';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
