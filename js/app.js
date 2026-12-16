@@ -6828,9 +6828,9 @@
     ];
   }
   document.addEventListener('contextmenu', (e) => {
-    if (!V || V.phase !== 'game') return;
-    if (e.target.closest('input, textarea')) return;
+    if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
     e.preventDefault();
+    if (!V || V.phase !== 'game') return;
     // « Annuler » : le menu de l'annulation (dernière action / tout le tour)
     if (e.target.closest('[data-top="undo"]')) { showMenu(e.clientX, e.clientY, undoMenu()); return; }
     const ctr = e.target.closest('.ctr');
