@@ -205,9 +205,6 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 .dv-views button { padding: 0 10px; }
 .dv-groups .dv-g { margin-bottom: 14px; }
 .dv-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
-/* Combo ouvert : miniatures dans le déroulé, petites de l'en-tête masquées pour éviter le doublon */
-.dv-loop-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
-details.dv-loop[open] > summary .dv-loop-cards { display: none; }
 .dv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; align-items: start; margin-top: 4px; }
 .dv-card { min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
 .dv-card-im { position: relative; width: 100%; aspect-ratio: 488 / 680; border-radius: 6px; overflow: hidden; border: 1px solid #ffffff40; background: #0b0d12; display: grid; place-items: center; color: var(--muted); font-size: 22px; }
@@ -289,10 +286,14 @@ details.dv-loop[open] > summary .dv-loop-cards { display: none; }
 .dv-infinite summary { cursor: pointer; padding: 7px 0; font-weight: 600; }
 .dv-infinite > summary, .dv-infinite a, .dv-loop summary .dv-loop-res { color: var(--accent); }
 .dv-loop { margin-top: 5px; border-top: 1px solid var(--line); }
+details.dv-loop > summary { position: relative; list-style: none; cursor: pointer; padding: 2px 0 0; }
+details.dv-loop > summary::-webkit-details-marker { display: none; }
+/* Flèche maison centrée sur la première ligne de miniatures (36 px) */
+details.dv-loop > summary::before { content: ''; position: absolute; left: -11px; top: 16px; width: 0; height: 0;
+  border-left: 7px solid #e8ebef; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .12s; }
+details.dv-loop[open] > summary::before { transform: rotate(90deg); }
 .dv-loop summary .dv-loop-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
-.dv-loop summary .dv-loop-names { flex: 1 1 120px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text); }
-.dv-loop summary .dv-loop-cards { flex: 0 0 auto; gap: 4px; }
-.dv-loop summary .dv-loop-cards .dv-th { flex-basis: 26px; width: 26px; height: 26px; }
+.dv-loop summary .dv-loop-cards { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 0 0 auto; }
 .dv-loop summary .dv-loop-res { display: block; font-size: 12px; font-weight: 500; }
 .dv-steps { padding-bottom: 6px; }
 .dv-steps p { margin: 5px 0; }
@@ -2902,7 +2903,6 @@ html.txt-grand #room .status { font-size: 15px; }
 html.txt-grand #modal .dv-sec, html.txt-grand #modal .dv-r, html.txt-grand #modal .dv-g h4 { font-size: 15px; }
 html.txt-grand #modal .dv-up-n { font-size: 15px; }
 html.txt-grand #modal .dv-up-s, html.txt-grand #modal .dv-loop-res, html.txt-grand #modal .dv-ana-c { font-size: 14px; }
-html.txt-grand #modal .dv-loop-names { font-size: 15px; }
 
 /* Choix actif (onglets, formats, filtres de vue) : fond accent léger, bord accent et fin liseré
    bas — moins flashy que l'accent plein, réservé aux noms de blocs. */
@@ -2927,3 +2927,18 @@ html.txt-grand #modal .dv-loop-names { font-size: 15px; }
 #modal .mh .dv-acts > button[data-close] { background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
 #modal .mh .dv-acts > button[data-close]:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+
+/* Miniature au survol dans « Salles ouvertes » : le liseré dépasse de 2 px, on lui laisse
+   de la place dans la ligne (sinon overflow:hidden du .grow le coupait en haut et en bas). */
+#roomsList li .grow:has(.cmdart) { padding: 3px 4px; margin: -3px -4px; }
+/* Boutons « Rejoindre » (liste et code) et « Créer la salle » : skin des choix actifs */
+#room #createBtn, #room #joinBtn,
+#room #roomsList li > button.small[data-rjoin] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+#room #createBtn:hover, #room #joinBtn:hover,
+#room #roomsList li > button.small[data-rjoin]:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }

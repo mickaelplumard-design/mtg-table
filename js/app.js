@@ -7633,9 +7633,8 @@
         <div class="dv-sec-c">${loops.length ? `<div class="muted">Cartes présentes dans le deck. Vérifie les conditions avant de lancer une boucle. Le Bracket reste inchangé.</div>
         ${loops.map(r => {
           const pieces = r.keys.map((key, i) => ({ key, name: db[key].nameFr || db[key].name || r.cards[i] }));
-          return `<details class="dv-loop"><summary><span class="dv-loop-head"><span class="dv-loop-names">${pieces.map(x => esc(x.name)).join(' + ')}</span><span class="dv-brd-cards dv-loop-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</span></span><span class="dv-loop-res">${esc(r.result)}</span></summary>
+          return `<details class="dv-loop"><summary><span class="dv-loop-head"><span class="dv-loop-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</span></span><span class="dv-loop-res">${esc(r.result)}</span></summary>
             <div class="dv-steps">
-              <div class="dv-loop-thumbs">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</div>
               <p><b>Conditions :</b> ${esc(r.setup)}</p>
               <p><b>${r.once ? 'Déroulé' : 'Boucle'} :</b> ${esc(r.loop)}</p>
               ${r.id ? `<a href="https://commanderspellbook.com/combo/${encodeURIComponent(r.id)}/" target="_blank" rel="noopener noreferrer">Fiche Commander Spellbook (anglais) ↗</a>` : ''}
