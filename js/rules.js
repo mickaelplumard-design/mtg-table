@@ -3479,6 +3479,20 @@
     if (!has) return [[m[1].replace(/[{}]/g, '')]];
     return [...m[2].matchAll(/\{([^}]+)\}/g)].map((x) => [x[1]]);
   }
+  // « Add one mana of any of the exiled card's colors. » (Chrome Mox, Pit of Offerings) :
+  // couleurs des cartes exilées AVEC la source (empreinte Forge fgImp ou lien exBy).
+  // null si la phrase n'est pas de ce type ; [] si elle l'est mais qu'aucune carte exilée n'a de couleur.
+  function manaExiledColors(s, c, effect) {
+    const m = String(effect || '').match(/(?:^|\n)\s*add (one|two|three|\d+) mana of any of the exiled cards?['’]s colors?\.?\s*$/im);
+    if (!m) return null;
+    const n = ({ one: 1, two: 2, three: 3 })[String(m[1]).toLowerCase()] || +m[1] || 1;
+    const ids = new Set(c.fgImp || []);
+    for (const id of Object.keys(s.cards || {})) { const o = s.cards[id]; if (o && o.exBy === c.id) ids.add(id); }
+    const cols = new Set();
+    for (const id of ids) { const o = s.cards[id]; if (!o || zoneOf(s, id) !== 'exile') continue; for (const x of permColors(s, o)) cols.add(x); }
+    if (!cols.size) return [];
+    return Array.from({ length: n }, () => [...cols]);
+  }
   function manaUnits0(s, c) {
     if (c && c.fdForest) return [['G']]; // face cachée « terrain Forêt » (Yedora) : {T} : ajouter {G}
     if (!c || !c.key || c.faceDown) return null;
@@ -3501,10 +3515,13 @@
     }
     { const rf = fgReflect(s, c); if (rf !== undefined) return rf; }
     if (i.manaU !== undefined) return fgManaMerge(s, c, i.manaU);
-    let units = null; const single = new Set();
+    let units = null; const single = new Set(); let dyn = false;
     for (const ab of i.acts) {
       if (!ab.mana || !/^(?:\{\d+\},)?\{T\}$/.test(ab.cost.replace(/\s/g, ''))) continue; // « {T} » ou « {N}, {T} » (cachets)
-      let u = parseManaEffect(ab.effect); if (!u) continue;
+      let u = parseManaEffect(ab.effect);
+      if (!u) { const ex = manaExiledColors(s, c, ab.effect); if (ex !== null) { u = ex; dyn = true; } }
+      if (!u) continue;
+      if (!u.length) continue; // phrase reconnue mais aucune carte exilée colorée : aucun mana, pas d'anomalie
       // « Add one mana of any color in your commander's color identity. » (Tour de commandant)
       if (/commander['’]s color identity/i.test(ab.effect + ' ' + (i.text || ''))) { const ci = cmdrIdentity(s, c.ctrl); if (ci && ci.length) u = u.map((x) => (x.filter((k) => ci.includes(k)).length ? x.filter((k) => ci.includes(k)) : x)); }
       if (u.length === 1) u[0].forEach((x) => single.add(x)); else if (!units) units = u;
@@ -3516,7 +3533,7 @@
     if (!units && single.size) units = [[...single]];
     // Tour de commandant : le résultat dépend du commandant → jamais mis en cache (le cache de `info` est
     // partagé entre parties et figerait les couleurs de la première)
-    if (!/commander['’]s color identity/i.test(String(i.text || ''))) i.manaU = units;
+    if (!dyn && !/commander['’]s color identity/i.test(String(i.text || ''))) i.manaU = units;
     return fgManaMerge(s, c, units);
   }
   // Forge ManaReflected (« Add one mana of any type/color that a land you control / an opponent controls could produce ») : undefined si la carte n'en a pas
@@ -12391,7 +12408,7 @@
         const P = s.players[ctrl]; if (!P) return false;
         const cands = P.zones.hand.filter((id) => s.cards[id] && !isType(s.db, s.cards[id], 'Artifact') && !isType(s.db, s.cards[id], 'Land'));
         if (!cands.length) return false;
-        addPick(s, ctrl, `Exiler une carte non-artefact et non-terrain de ta main ?`, cands.concat('none'), { op: 'exileHandPick' },
+        addPick(s, ctrl, `Exiler une carte non-artefact et non-terrain de ta main ?`, cands.concat('none'), { op: 'exileHandPick', srcId: it.srcId || it.ctxId || null },
           it.key, 0, cands.map((id) => St().cardName(s, s.cards[id])).concat('Non, ne rien exiler'));
       }],
       // « Each opponent attacking that player does the same » (Curse of Opulence) : un jeton Or pour chaque attaquant adverse
@@ -17880,6 +17897,11 @@
       const card = s.cards[value];
       if (!card) return false;
       St().moveCard(s, ch.pid, card.id, { zone: 'exile' }, true);
+      const src = o.srcId && s.cards[o.srcId];
+      if (src && zoneOf(s, src.id) === 'battlefield') { // carte exilée AVEC la source (Chrome Mox : empreinte)
+        src.fgImp = (src.fgImp || []).filter((x) => x !== card.id).concat(card.id);
+        card.exBy = src.id;
+      }
       L(s, ch.pid, `§0 est exilée de la main.`, [card.key]);
       return true;
     }
@@ -20794,6 +20816,7 @@
         if (ab.mana) {
           let u = parseManaEffect(ab.effect) || variableMana(s, c, ab.effect);
           { const imp = manaImprintUnits(s, c, ab.effect); if (imp) u = imp; } // empreinte (« add {C}{C} instead »)
+          { const ex = manaExiledColors(s, c, ab.effect); if (ex !== null) u = ex; } // « n'importe laquelle des couleurs de la carte exilée »
           // Capacité accordée plus forte (Goldspan Dragon : deux mana d'une même couleur) : le joueur prend toujours la meilleure
           if (ab.sacSelf && /^Add one mana of any color\.?$/i.test(ab.effect)) {
             const n = Math.max(1, ...bfCards(s).map((o) => Math.max(0, ...info(s.db, o).statics.filter((st) => st.scope === 'fgSacMana' && fgValid(s, o, st.fg.Affected, { card: c })).map((st) => st.n))));
@@ -20801,6 +20824,7 @@
           }
           const got = u ? addMana(s, pid, u, a.color || 'W', c) : '';
           L(s, pid, `${p.name} active §0${got ? ' : ' + got : ''}${ab.payLife ? ' (paie ' + ab.payLife + ' PV)' : ''}.`, [c.key], 'tap');
+          if (u && !u.length) L(s, pid, `§0 ne produit aucun mana : aucune carte exilée n'a de couleur.`, [c.key], 'sys');
           if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid, card: c }); }
           if (!u) L(s, pid, `✋ Mana à ajouter à la main : « ${ab.effect} »`, [], 'manual');
           return true;

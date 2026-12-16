@@ -25757,5 +25757,35 @@ t('Hullbreaker Horror : renvoie un sort adverse en main, même incontrable', () 
   return true;
 });
 
+t('Chrome Mox : la carte exilée donne sa couleur, sans elle aucun mana et aucune ✋', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  const mox = H.add(s, 'A', k('Chrome Mox'), 'hand');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: mox, free: true });
+  H.pickValue = bear; H.yes = true;
+  for (let j = 0; j < 12 && ((s.choices || []).length || (s.stack || []).length); j++) H.resolve(s, 1);
+  H.pickValue = null; H.yes = true;
+  if (H.zone(s, mox) !== 'battlefield') return 'Chrome Mox n’est pas arrivé sur le champ de bataille';
+  if (H.zone(s, bear) !== 'exile') return 'la carte de la main n’a pas été exilée';
+  if (s.cards[bear].exBy !== mox) return 'la carte exilée n’est pas liée à Chrome Mox (exBy=' + s.cards[bear].exBy + ')';
+  const u0 = MT.Rules.manaUnits(s, s.cards[mox]);
+  if (JSON.stringify(u0) !== JSON.stringify([['G']])) return 'mana de la carte exilée : ' + JSON.stringify(u0);
+  MT.Rules.action(s, 'A', { type: 'activate', id: mox, idx: 0, color: 'G' }, 'A');
+  if (s.players.A.pool.G !== 1) return 'le mana vert de la carte exilée n’est pas produit : ' + JSON.stringify(s.players.A.pool);
+  const mox2 = H.add(s, 'A', k('Chrome Mox'), 'battlefield');
+  MT.Rules.sba(s); MT.Rules.after(s);
+  if (MT.Rules.manaUnits(s, s.cards[mox2]) !== null) return 'sans carte exilée, Chrome Mox ne doit produire aucun mana';
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  s.cards[mox2].tapped = false;
+  const before = s.log.length;
+  MT.Rules.action(s, 'A', { type: 'activate', id: mox2, idx: 0, color: 'G' }, 'A');
+  const logs = s.log.slice(before).map((e) => e.msg);
+  if (logs.some((m) => /Mana à ajouter à la main|✋/.test(m))) return 'anomalie manuelle sur la capacité sans carte exilée : ' + JSON.stringify(logs);
+  if (Object.values(s.players.A.pool).some((n) => n)) return 'aucun mana ne doit être produit sans carte exilée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
