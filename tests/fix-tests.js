@@ -22483,5 +22483,50 @@ t('Boggart Mischief : blight 1 facultatif (coût Forge) → deux Gobelins ; mort
   return true;
 });
 
+// Cayth, Famed Mechanist : statique Forge « Other nontoken creatures you control have fabricate 1. »
+// (AddKeyword$ Fabricate:1) → toute autre créature non-jeton contrôlée par le joueur reçoit fabrication 1
+// à l'arrivée (+1/+1 ou Servo), un jeton n'en bénéficie pas.
+t('Cayth, Famed Mechanist : fabrication 1 accordée aux autres créatures non-jetons', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'cayth-test';
+  db2[key] = { key, name: 'Cayth, Famed Mechanist', nameFr: null, img: null, type: 'Legendary Creature — Dwarf Artificer',
+    text: 'Fabricate 1 (When this creature enters, put a +1/+1 counter on it or create a 1/1 colorless Servo artifact creature token.)\nOther nontoken creatures you control have fabricate 1.\n{2}, {T}: Choose one —\n• Populate.\n• Proliferate.',
+    cost: '{1}{U}{R}{W}', cmc: 4, power: '3', toughness: '3', loyalty: null, layout: 'normal', faces: null,
+    forge: 'Name:Cayth, Famed Mechanist\nK:Fabricate:1\nS:Mode$ Continuous | Affected$ Creature.Other+!token+YouCtrl | AddKeyword$ Fabricate:1 | Description$ Other nontoken creatures you control have fabricate 1.\nA:AB$ Charm | Cost$ 2 T | Choices$ DBPopulate,DBProliferate\nSVar:DBPopulate:DB$ CopyPermanent | Populate$ True | SpellDescription$ Populate.\nSVar:DBProliferate:DB$ Proliferate | SpellDescription$ Proliferate.' };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // Un autre non-jeton entre : la statique lui accorde fabrication 1 → question, puis +1/+1 (oui).
+  H.yes = true;
+  try {
+    const s = H.game(db2);
+    const cayth = H.add(s, 'A', key, 'battlefield');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'hand');
+    MT.State._.moveCard(s, 'A', giant, { zone: 'battlefield', pid: 'A' }, true);
+    H.resolve(s, 8);
+    if (((s.cards[giant].counters || {})['+1/+1'] || 0) !== 1) return 'marqueurs +1/+1 sur Hill Giant = ' + JSON.stringify(s.cards[giant].counters) + ' (1 attendu)';
+    // Non : N Servos 1/1 ; le jeton n'a pas fabrication (Affected !token).
+    H.yes = false;
+    const bear = H.add(s, 'A', k('Hill Giant'), 'hand');
+    MT.State._.moveCard(s, 'A', bear, { zone: 'battlefield', pid: 'A' }, true);
+    H.resolve(s, 8);
+    H.yes = true;
+    if (((s.cards[bear].counters || {})['+1/+1'] || 0) !== 0) return 'refus : des marqueurs +1/+1 ont été posés';
+    const servos = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && MT.Rules.isType(s, s.cards[c.id], 'Servo'));
+    if (servos.length !== 1) return 'jetons Servo = ' + servos.length + ' (1 attendu)';
+    if (Object.keys(MT.Rules.kwOf(s, servos[0])).some((x) => /^fabricate:/.test(x))) return 'le jeton Servo a reçu fabrication à tort';
+    // La créature de Cayth elle-même n'entre pas dans « other » et aucune question parasite ne reste en attente.
+    if ((s.choices || []).length) return 'questions restantes : ' + s.choices.length;
+    // Own fabricate : Cayth entre et reçoit sa propre question de fabrication.
+    const s2 = H.game(db2);
+    const c2 = H.add(s2, 'A', key, 'hand');
+    H.yes = true;
+    MT.State._.moveCard(s2, 'A', c2, { zone: 'battlefield', pid: 'A' }, true);
+    H.resolve(s2, 8);
+    if (((s2.cards[c2].counters || {})['+1/+1'] || 0) !== 1) return 'Cayth : fabrication 1 propre non appliquée';
+  } finally { H.yes = true; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

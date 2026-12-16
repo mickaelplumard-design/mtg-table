@@ -1007,6 +1007,7 @@
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
     if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver
+    if ((m = k.match(/^Fabricate:(\d+)$/i))) return 'fabricate:' + m[1]; // Cayth : « Other nontoken creatures you control have fabricate 1 »
     if ((m = k.match(/^Firebending:(\d+)$/i))) return 'firebend:' + m[1]; // 702.188 : mot-clé accordé (Pump KW$)
     if ((m = k.match(/^Protection:([A-Z][a-z]+)(?::[a-z ]+)?$/)) && proType(m[1])) return 'pro:' + proType(m[1]); // Protection:Assassin, Protection:Instant:instants
     return null; }
@@ -15116,7 +15117,10 @@
     if (etbTap) c.tapped = true;
     if (c.tapped && /\bLand\b/.test(i.type) && ruleMods(s, c.ctrl).landsUntapped) c.tapped = false; // « Lands you control enter untapped »
     // Fabrication N : N marqueurs +1/+1, ou N Servos 1/1
-    { const fb = s.phase === 'game' && i.rmods.find((m) => m.k === 'fabricate'); if (fb) addAsk(s, c.ctrl, `${St().cardName(s, c)} (fabrication ${fb.n}) : ${fb.n} marqueur(s) +1/+1 ? (Non → ${fb.n} Servo(s) 1/1)`, { op: 'fabricate', id: c.id, n: fb.n }, c.key); }
+    { const fb = i.rmods.find((m) => m.k === 'fabricate');
+      const fgK = fb ? null : Object.keys(kwOf(s, c)).map((x) => /^fabricate:(\d+)$/.exec(x)).find(Boolean);
+      const fbn = fb ? fb.n : fgK ? +fgK[1] : 0;
+      if (s.phase === 'game' && fbn) addAsk(s, c.ctrl, `${St().cardName(s, c)} (fabrication ${fbn}) : ${fbn} marqueur(s) +1/+1 ? (Non → ${fbn} Servo(s) 1/1)`, { op: 'fabricate', id: c.id, n: fbn }, c.key); }
     // Évolution : une autre créature plus grande arrive sous ton contrôle → un marqueur +1/+1
     if (s.phase === 'game' && isCreature(s.db, c)) { const q = pt(s, c); for (const o of bfCards(s)) if (o.id !== c.id && o.ctrl === c.ctrl && isCreature(s.db, o) && info(s.db, o).rmods.some((m) => m.k === 'evolve')) { const w = pt(s, o); if (q.p > w.p || q.t > w.t) { addCtr(s, o, '+1/+1', 1); L(s, o.ctrl, `Évolution : §0 reçoit un marqueur +1/+1 (§1 est plus grande).`, [o.key, c.key]); } } }
     if (/Planeswalker/.test(i.type) && i.loyalty != null && !c.counters['loyauté']) c.counters['loyauté'] = num(i.loyalty);
