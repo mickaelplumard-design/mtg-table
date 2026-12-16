@@ -27648,5 +27648,45 @@ t('Urza, Chief Artificer : affinité pour les créatures-artefacts (coût rédui
   return true;
 });
 
+// 1100. Ozai, the Phoenix King : ligne de mots-clés mixte « Trample, firebending 4, haste »
+// (firebending N dans une liste de mots-clés : parseKw produisait {} pour toute la ligne, donc ni piétinement,
+// ni célérité, ni maîtrise du feu ; une ligne « Firebending N » seule reste lue par kwRules, sans doublon)
+t('Ozai, the Phoenix King : piétinement, célérité et maîtrise du feu 4 sur une ligne de mots-clés mixte', () => {
+  const cov = MT.Rules.coverage(db, k('Ozai, the Phoenix King'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 84, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const oz = H.add(s, 'A', k('Ozai, the Phoenix King'), 'battlefield');
+  const kw0 = MT.Rules.kwOf(s, s.cards[oz]);
+  if (!kw0.trample || !kw0.haste || !kw0['firebend:4']) return 'mots-clés manquants : ' + JSON.stringify(Object.keys(kw0));
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: oz, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s, 30);
+  const r = (s.players.A.pool || {}).R || 0;
+  if (r !== 4) return 'manas rouges ajoutés = ' + r + ' (4 attendus, pas de double déclenchement)';
+  if (s.players.A.fbKeep !== 4) return 'fbKeep = ' + s.players.A.fbKeep + ' (4 attendu)';
+  // « If you would lose unspent mana, that mana becomes red instead. » : le mana blanc non dépensé devient rouge
+  s.turn.step = 'main1'; s.players.A.pool = { W: 2, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  MT.Rules.emptyPools(s, 'A');
+  if ((s.players.A.pool || {}).R !== 2) return 'mana non dépensé non converti en rouge : ' + JSON.stringify(s.players.A.pool);
+  // Statique « flying and indestructible as long as you have six or more unspent mana »
+  s.players.A.pool = { W: 2, U: 2, B: 2, R: 0, G: 0, C: 0 }; MT.Rules.sba(s);
+  const kw6 = MT.Rules.kwOf(s, s.cards[oz]);
+  if (!kw6.flying || !kw6.indestructible) return '6 manas non dépensés : flying/indestructible absents : ' + JSON.stringify(Object.keys(kw6));
+  s.players.A.pool = { W: 1, U: 1, B: 1, R: 0, G: 0, C: 0 }; MT.Rules.sba(s);
+  const kw3 = MT.Rules.kwOf(s, s.cards[oz]);
+  if (kw3.flying || kw3.indestructible) return 'moins de six manas : flying/indestructible accordés à tort';
+  // Ligne « Firebending 3 » seule (Mai and Zuko) : toujours un seul déclenchement (pas de doublon avec kwAttack)
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 84, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const mz = H.add(s2, 'A', k('Mai and Zuko'), 'battlefield');
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: mz, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  H.resolve(s2, 30);
+  if (((s2.players.A.pool || {}).R || 0) !== 3) return 'Mai and Zuko : rouges = ' + ((s2.players.A.pool || {}).R || 0) + ' (3 attendus, une seule fois)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

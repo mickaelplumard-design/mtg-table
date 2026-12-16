@@ -96,8 +96,9 @@
     for (const line of text.split('\n')) {
       if (/^warp(?:\s|—|–|-)/i.test(line)) { kw.warp = true; continue; } // Warp—{B}, Pay 2 life. : coût additionnel non-mana
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
-      const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|freerunning|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+$)/.test(p);
+      const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|freerunning|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+|firebending \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
+        const fb = p.match(/^firebending (\d+)$/); if (fb && !/^firebending\b/i.test(line.trim())) kw['firebend:' + fb[1]] = true; // 702.188 dans une ligne de mots-clés (« Trample, firebending 4, haste ») ; une ligne « Firebending N » seule reste traduite par kwRules
         const tx = p.match(/^toxic (\d+)$/); if (tx) kw.toxic = (+kw.toxic || 0) + +tx[1]; // Toxique N (702.164)
         const md = p.match(/^modular (\d+)$/); if (md) kw.modular = +md[1]; // Modulaire N (702.43)
         const lw = p.match(/^(plains|island|swamp|mountain|forest|desert|nonbasic land|legendary land|snow land|artifact land)walk$/); if (lw) kw['walk:' + lw[1]] = true; // traversée de terrain (702.14)
