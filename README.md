@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 073 cartes automatisées sur 34 482** (87,2 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 091 cartes automatisées sur 34 482** (87,3 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 602 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 759 cartes bloquées, 7 sans fiche.
+  **10 605 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 756 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 509 : **Putrid Imp** (3 decks ; débloque aussi Clawing Torment et Treefolk Umbra, 1 et 2 decks, et 15 cartes du corpus) — statique « Threshold — Tant qu'il y a au moins sept cartes dans votre cimetière, CARDNAME gagne +1/+1 et ne peut pas bloquer. » : la ligne Oracle réunit deux `S:Mode$` Forge de même `Description` (une `Continuous` qui donne +1/+1, une simple `CantBlock` avec `Condition$ Threshold`). `forgeStatics` acceptait la ligne seulement si toutes ses statiques passaient `ok()` (bonus) ; il les accepte maintenant aussi quand l'une est une statique simple (`simple()`), chacune étant produite avec sa portée (`fg` / `fg:CantBlock`) et sa condition évaluée par `fgStat`.
+  Vérifié : à six cartes au cimetière la créature est 1/1 et peut bloquer ; à sept elle est 2/2 et ne peut plus bloquer ; carte comptée automatisée par `coverage`.
+  Mesure : decks **10 602 → 10 605 / 11 368**, corpus **30 073 → 30 091 / 34 482**, bloquées **759 → 756**, gain 3 cartes (6 decks), 0 perte.
 - Lot 508 : **Guidelight Matrix** (3 decks ; débloque aussi Alacrian Armory et Kolodin, Triumph Caster, 1 deck chacun) — « Target Mount you control becomes saddled until end of turn. » : `AB$ AlterAttribute | Attributes$ Saddled` ajouté à la liste blanche de `fgWhy` et au gestionnaire `AlterAttribute` (l'état `c.saddled`, l'événement `F:BecomesSaddled` et son effacement au nettoyage existaient déjà pour le mot-clé Saddle).
   Vérifié : l'activation « {2}, {T} » engage le permanent et ne selle que la monture ciblée (une autre monture et une monture adverse restent non sellées) ; l'état disparaît à la fin du tour ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 599 → 10 602 / 11 368**, corpus **30 070 → 30 073 / 34 482**, bloquées **762 → 759**, gain 3 cartes (5 decks), 0 perte.
