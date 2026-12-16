@@ -13,6 +13,7 @@ const MAX_SAVE = 8 * 1024 * 1024; // un etat de partie complet (plateau, cimetie
 const MAX_DECK = 900 * 1024;      // un deck = liste + fiches de cartes
 const MAX_DECKS = 8 * 1024 * 1024;
 const MAX_PAR_MINUTE = Math.max(10, Number(process.env.MTG_QUOTA) || 60); // par IP (MTG_QUOTA pour les tests)
+const NTFY_SALLES = process.env.MTG_NTFY || 'https://ntfy.sh/mtgtable-fr-v1-salles-k7q2'; // topic public des salles ouvertes
 
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 const db = new DatabaseSync(DB_FILE);
@@ -405,6 +406,24 @@ const traiter = async (req, res) => {
     req.on('close', echec);
     res.on('error', echec);
     return;
+  }
+
+  // ---- Annonces des salles : le navigateur ne peut plus publier directement sur ntfy (origine refusée).
+  // Le serveur relaie l'annonce (même corps JSON) sur le topic public ; la lecture reste inchangée.
+  if (req.method === 'POST' && url.pathname === '/api/annonce') {
+    let b;
+    try { b = JSON.parse(await corps(req, 16 * 1024)); } catch (e) { return refus(res, e); }
+    const info = (b && typeof b === 'object' && !Array.isArray(b)) ? Object.assign({}, b) : null;
+    if (!info) return envoyer(res, 400, { ok: false, err: 'annonce invalide' });
+    info.code = String(info.code || '').toUpperCase();
+    if (!/^[A-Z0-9]{4,6}$/.test(info.code)) return envoyer(res, 400, { ok: false, err: 'annonce invalide' });
+    const corpsAnnonce = JSON.stringify(info);
+    if (corpsAnnonce.length > 12000) return envoyer(res, 413, { ok: false, err: 'annonce trop longue' });
+    try {
+      const r = await fetch(NTFY_SALLES, { method: 'POST', body: corpsAnnonce, headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(5000) });
+      if (!r.ok) return envoyer(res, 502, { ok: false, err: 'relais indisponible' });
+    } catch (e) { return envoyer(res, 502, { ok: false, err: 'relais indisponible' }); }
+    return envoyer(res, 200, { ok: true });
   }
 
   if (req.method === 'GET' && url.pathname === '/api/health') {

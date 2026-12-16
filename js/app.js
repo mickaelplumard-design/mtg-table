@@ -507,6 +507,78 @@
     const myName = LS.get('mt.name', '') || '';
     if (!myName || pubKey(name) === pubKey(myName)) LS.set('mt.accent', col);
   }
+  // Couleur choisie depuis le menu ⚙ : mémorisée pour ce pseudo et appliquée tout de suite à mon siège
+  function setMyColor(col) {
+    const c = PALETTE_REMAP[String(col || '').toUpperCase()] || String(col || '');
+    if (!/^#[0-9a-f]{6}$/i.test(c)) return;
+    const nm = majPseudo((LS.get('mt.name', '') || '').trim());
+    if (nm.length < 2) { pendingColor = c; LS.set('mt.accent', c); return; }
+    rememberColor(nm, c); LS.set('mt.accent', c);
+    try { refreshHomeColors(); } catch (e) { /* accueil déjà refermé */ }
+    if (MT.Srv) { try { MT.Srv.garderProfil(nm, c); } catch (e) { /* hors ligne */ } }
+    try {
+      colorAppliedFor = '';
+      if (net && net.code) renderRoom();
+    } catch (e) { /* pas en salle */ }
+    try { if (V && V.phase === 'game') renderGame(); } catch (e) { /* pas en partie */ }
+  }
+  // Couleurs d'affichage : si plusieurs joueurs ont choisi la même, chacun reçoit une teinte voisine
+  // (calcul déterministe d'après l'ordre de la table : même résultat sur tous les écrans).
+  let effColSig = '', effColMap = {};
+  function tintHex(hex, k) {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return hex;
+    const r = parseInt(m[1].slice(0, 2), 16) / 255, g = parseInt(m[1].slice(2, 4), 16) / 255, b = parseInt(m[1].slice(4, 6), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    let h = 0, sat = 0;
+    if (mx !== mn) {
+      const d = mx - mn;
+      sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      if (mx === r) h = (g - b) / d + (g < b ? 6 : 0); else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    h = (h + k * 0.085) % 1;
+    const dl = [0, 0.18, -0.16, 0.30, -0.26, 0.12, -0.11, 0.24, -0.22][k] || (k % 2 ? 0.14 : -0.14);
+    const nl = Math.max(0.32, Math.min(0.80, l + dl));
+    const ns = Math.max(0.42, Math.min(1, sat * (k % 2 ? 0.82 : 1.08)));
+    const q = nl < 0.5 ? nl * (1 + ns) : nl + ns - nl * ns, p0 = 2 * nl - q;
+    const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p0 + (q - p0) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p0 + (q - p0) * (2 / 3 - t) * 6 : p0; };
+    const x = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
+    return '#' + x(f(h + 1 / 3)) + x(f(h)) + x(f(h - 1 / 3));
+  }
+  function effColorsMap() {
+    if (!V || !V.players) return {};
+    const ids = (V.order && V.order.length) ? V.order : Object.keys(V.players);
+    const sig = ids.map((q) => (V.players[q] || {}).color || '').join(',') + '|' + ids.join(',');
+    if (sig === effColSig) return effColMap;
+    effColSig = sig; effColMap = {};
+    const used = new Set(), cnt = {};
+    for (const q of ids) {
+      const p = V.players[q]; if (!p) continue;
+      const base = String(p.color || '').toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(base)) { effColMap[q] = p.color || ''; continue; }
+      let col = base;
+      if (used.has(col)) {
+        let k = cnt[base] || 1, guard = 0;
+        do { col = tintHex(base, k); k++; guard++; } while (used.has(col) && guard < 20);
+        cnt[base] = k;
+      }
+      used.add(col); effColMap[q] = col;
+    }
+    return effColMap;
+  }
+  // Couleur affichée d'un joueur (par identifiant interne, ou par objet joueur)
+  function pcol(pid) {
+    if (!V || !V.players || !V.players[pid]) return '';
+    return effColorsMap()[pid] || V.players[pid].color || '';
+  }
+  function pcolOf(p) {
+    if (!p) return '';
+    if (V && V.players) {
+      for (const q of (V.order && V.order.length ? V.order : Object.keys(V.players))) if (V.players[q] === p) return pcol(q);
+    }
+    if (p.name && V && V.players) for (const q of (V.order || [])) { const x = V.players[q]; if (x && norm(x.name || '') === norm(p.name)) return pcol(q); }
+    return String(p.color || '');
+  }
   homeTab(qs.get('join') ? 'join' : 'create');
 
   // Choix de la couleur dès l'écran du pseudo (elle colore aussi cette page)
@@ -1710,7 +1782,7 @@
         // La couleur retenue pour ce pseudo passe avant celle de l'état (et s'applique dès l'écran créer/rejoindre)
         const myName = (meP && meP.name) || LS.get('mt.name', '') || '';
         const memoCol = colorMemo(myName);
-        const col = memoCol || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
+        const col = (ownPid ? pcol(ownPid) : '') || memoCol || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
         // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
         // Aussi en cours de partie : l'invité qui a choisi sa couleur après le lancement la gardait pour lui
         // seul et son pseudo restait neutre sur les autres appareils.
@@ -1757,8 +1829,8 @@
       const local = locals.includes(pid); // un siège que je joue depuis cet appareil
       // Siège en cours : sa cellule prend sa couleur (et pas celle du salon) — c'est celle qu'on révise
       const on = local && pid === viewSeat;
-      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}${on ? ' on' : ''}"${local ? ` data-seat="${esc(pid)}" style="--seat:${esc(p.color || '')}"` : ''}>
-        <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b></span>
+      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}${on ? ' on' : ''}"${local ? ` data-seat="${esc(pid)}" style="--seat:${esc(pcol(pid) || p.color || '')}"` : ''}>
+        <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(pcol(pid) || p.color || 'inherit')}"`}>${esc(p.name)}</b></span>
 
         ${p.deck ? (() => {
           const lib = p.deck.id ? MT.Lib.get(p.deck.id) : null;
@@ -2137,7 +2209,7 @@
     // plus de texte « joué par … » dans la bibliothèque)
     const inUse = {}; if (V) for (const pid of V.order) {
       const p = V.players[pid];
-      if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: p.color || nameColor(p.name) || '' });
+      if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: pcol(pid) || p.color || nameColor(p.name) || '' });
     }
     // Les decks du filtre choisi (Mes decks / Tous / Decks de …), puis la recherche par-dessus :
     // « aucun résultat » et « pas encore de deck » ne sont pas la même chose.
@@ -2209,7 +2281,7 @@
     const inUse = {};
     if (V) for (const pid of V.order) {
       const p = V.players[pid];
-      if (p && p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: p.color || nameColor(p.name) || '' });
+      if (p && p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: pcol(pid) || p.color || nameColor(p.name) || '' });
     }
     for (const li of document.querySelectorAll('#deckList li[data-deck]')) {
       const pris = inUse[li.dataset.deck];
@@ -3645,7 +3717,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${pcolOf(o)}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -3667,14 +3739,14 @@
     const shown = [main].concat(others.filter((q) => q !== main));
     const inOrder = (V.order || []).filter((q) => V.players[q] && shown.includes(q));
     const list = inOrder.length > 1 ? inOrder : shown;
-    const c1 = V.players[list[0]].color || '#8a8a8a';
-    const c2 = list[1] && V.players[list[1]] ? V.players[list[1]].color : c1;
+    const c1 = pcol(list[0]) || '#8a8a8a';
+    const c2 = list[1] && V.players[list[1]] ? (pcol(list[1]) || c1) : c1;
     hud.style.setProperty('--c1', c1); hud.style.setProperty('--c2', c2);
     const keep = {}; [...hud.querySelectorAll('.hudP')].forEach((d) => { const w = d.querySelector('.hwrap'); if (w && w.scrollLeft) keep[d.dataset.hud] = w.scrollLeft; });
     // « Deuz joueurs sur un écran » : la bulle d'un siège joué ici devient une commande de changement de vue
     const loc = soloOn() ? net.localPids() : [];
     const viewable = (pid) => loc.includes(pid) && pid !== PID;
-    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}${V.prio && V.prio.pid === pid && !V.winner ? ' prio' : ''}${viewable(pid) ? ' canview' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
+    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}${V.prio && V.prio.pid === pid && !V.winner ? ' prio' : ''}${viewable(pid) ? ' canview' : ''}" data-hud="${pid}" style="--pc:${pcol(pid)}">${headHTML(pid, pid === main)}</div>`).join('');
     Object.keys(keep).forEach((pid) => { const w = hud.querySelector(`.hudP[data-hud="${pid}"] .hwrap`); if (w) w.scrollLeft = keep[pid]; });
     // Posé en direct (la délégation rate parfois l'appui sur iPhone) : un clic sur la bulle montre la vue
     // de ce siège, sauf s'il tombe sur une commande de la bulle.
@@ -3728,7 +3800,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${pcolOf(o)}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator; // le spectateur voit toutes les mains
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -3739,7 +3811,7 @@
     // le cimetière et l'exil séparés.
     const cmds = cmdersOf([pid]);
     const partner = cmds.length > 1 && cmds.every((c) => z.command.includes(c.id));
-    return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
+    return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${pcol(pid) || p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
         <div class="zcol${zcolOff(pid) ? ' off' : ''}${partner ? ' partner' : ''}"${mine ? ' id="myZcol"' : ''}>
@@ -3917,7 +3989,7 @@
   // Un SEUL passage (alternation triée du plus long au plus court) : avec des remplacements
   // successifs, « Micka » venait se réinsérer dans « Micka (2) » déjà coloré et prenait sa couleur.
   function colorPlayerNames(html) {
-    const ps = ((V && V.order) || []).map((q) => V.players[q])
+    const ps = ((V && V.order) || []).map((q) => { const p = V.players[q]; return p ? { name: p.name, color: pcol(q) || p.color } : null; })
       .filter((p) => p && p.name && p.color && String(p.name).trim().length >= 2)
       .sort((a, b) => String(b.name).length - String(a.name).length);
     if (!ps.length) return String(html);
@@ -3967,7 +4039,7 @@
       let msg = manaTxt(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
       // La main du journal est celle à peau claire (✋🏻), pas la main jaune par défaut.
       msg = msg.replace(/\u270B(?!\u{1F3FB})/gu, '\u270B\u{1F3FB}');
-      if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
+      if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? pcol(l.pid) : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
       else msg = colorPlayerNames(msg); // y compris les lignes système : le pseudo garde sa couleur
       return `<div class="l ${l.kind}">${msg}</div>`;
     }).join('');
@@ -4725,6 +4797,13 @@
   })();
   $('#sideBugBtn').onclick = () => $('#bugTab').click(); // en partie : le bouton flottant est caché, celui-ci le remplace
   { const rb = $('#roomBugBtn'); if (rb) rb.onclick = () => $('#bugTab').click(); } // salon : bouton dans le bandeau du haut
+  // ⚙ du salon : même menu que la roue crantée en jeu (texte, zoom, couleur)
+  { const rs = $('#roomSettingsBtn'); if (rs) {
+      let at = 0;
+      const ouvrir = () => { const r = rs.getBoundingClientRect(); openOptionsMenu(r.left, r.bottom + 4); };
+      rs.onclick = () => { if (Date.now() - at < 700) return; ouvrir(); };
+      rs.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'touch') return; at = Date.now(); ev.preventDefault(); ouvrir(); });
+    } }
   // Lexique complet : nos définitions (MT.LEXICON) + tous les mots de smfcorp.net (MT.LEXICON_SMF_ALL), sans doublons
   var lexAll = null; // var : renderLex peut être appelé avant cette ligne (onglet restauré au démarrage)
   function lexEntries() {
@@ -5060,9 +5139,9 @@
       const sel = targeting && targeting.list.some((x) => x.sid === it.sid);
       const raw = String(it.text || '').replace(/CARDNAME/g, '~');
       const txt = spText(it);
-      return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
+      return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? pcolOf(p) : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
-        <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="sowner" style="color:${esc((p && p.color) || '#9aa4b2')}">· ${esc(p ? p.name : '')}</span>
+        <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="sowner" style="color:${esc(p ? pcolOf(p) : '#9aa4b2')}">· ${esc(p ? p.name : '')}</span>
           <div class="stext">${manaTxt(txt)}</div>
           ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
           ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
@@ -5190,7 +5269,7 @@
       if (selAtk && V.cards[selAtk]) {
         big = true;
         h = `<div>⚔ Qui attaque <b>${esc(cname(V.cards[selAtk].key))}</b> ?</div>
-          <div class="row">${opts.map((o) => { const pc = (!o.pw && V.players[o.v] && V.players[o.v].color) || ''; return `<button class="${o.pw ? '' : 'primary'}${pc ? ' pdef' : ''}"${pc ? ` style="--pc:${pc}"` : ''} data-atkdef="${esc(o.v)}">${o.pw ? '🌟 ' : '👤 '}${esc(o.l)}</button>`; }).join('')}<button class="ghost" data-atkdef="">Annuler</button></div>
+          <div class="row">${opts.map((o) => { const pc = (!o.pw && V.players[o.v] && (pcol(o.v) || V.players[o.v].color)) || ''; return `<button class="${o.pw ? '' : 'primary'}${pc ? ' pdef' : ''}"${pc ? ` style="--pc:${pc}"` : ''} data-atkdef="${esc(o.v)}">${o.pw ? '🌟 ' : '👤 '}${esc(o.l)}</button>`; }).join('')}<button class="ghost" data-atkdef="">Annuler</button></div>
           <div class="muted" style="font-size:13px">Tu peux aussi cliquer directement sur le planeswalker adverse.</div>`;
       } else h = ''; // plus de phrase d'explication : le bouton « Suivant » dit quoi faire
     } else if (blockMode()) h = '';
@@ -6484,39 +6563,7 @@
       } case 'more': {
         // Appui au doigt : le premier passage vient de pointerdown, le second est le clic du navigateur
         if (moreBypass === 1) moreBypass = 2; else if (moreBypass === 2) { moreBypass = 0; break; }
-        const r = b.getBoundingClientRect();
-        const items = [{ title: '⚙ Options' }];
-        // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
-        if (V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
-        items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
-        // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
-        const gr = LS.get('mt.txtSize', 'normal') === 'grand';
-        items.push('-', { title: '🔠 Taille du texte' });
-        items.push({ check: !gr, cls: 'radio', label: 'Normale', hint: 'La taille d’origine : journal et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
-        items.push({ check: gr, cls: 'radio', label: 'Grande', hint: 'Agrandit le journal, les rappels, la pile et les fenêtres : plus lisible sur un grand écran ou un portable.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
-        items.push('-', { title: '▨ Hachures du tour en cours' });
-        const hatch = LS.get('mt.hatch', 'all');
-        items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
-        items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
-        items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
-        // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
-        items.push({ label: '↺ Rétablir l’affichage (zoom de la page)', fn: () => resetPageZoom() });
-        // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
-        items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
-        items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
-        // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
-        const modeNow = (me() && me().pmode) || 'auto';
-        const full = modeNow === 'full', idle = modeNow === 'idle';
-        const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
-        items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi' });
-        items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
-        items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
-        items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
-        // La section « Partie » (recommencer / salon / abandonner / quitter) a été retirée :
-        // ces commandes sont déjà dans le bandeau du haut.
-        // `true` : menu stable — un rafraîchissement de l'état le refermait aussitôt.
-        // 700 ms : sur iPhone le clic du même appui arrive après l'ouverture et refermait le menu.
-        setTimeout(() => showMenu(r.left, r.bottom + 4, items, true, 700), 0);
+        const r = b.getBoundingClientRect(); openOptionsMenu(r.left, r.bottom + 4);
         break;
       }
       case 'leave': leave(); break;
@@ -6556,14 +6603,62 @@
         const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${manaTxt(r.label)}</button>`; }).join('');
         return `<div class="row"><span>${manaTxt(it.label)}</span>${btns}</div>`;
       }
+      if (it.colors) {
+        return `<div class="menu-colpick">${it.colors.map((c) => { menuItems.push(c.fn); return `<span class="sw${c.on ? ' on' : ''}" role="button" tabindex="0" data-mi="${menuItems.length - 1}" style="--c:${esc(c.c)}" title="Choisir cette couleur · ${esc(c.c)}" aria-label="Choisir la couleur ${esc(c.c)}"></span>`; }).join('')}</div>`;
+      }
       menuItems.push(it.fn);
       if (it.check != null) return `<div class="it chk ${it.check ? 'on' : ''} ${it.cls || ''}" data-mi="${menuItems.length - 1}"><span class="cbx"></span><span>${manaTxt(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
       return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}">${it.html || manaTxt(it.label)}</div>`;
     }).join('');
     menu.hidden = false;
     const r = menu.getBoundingClientRect();
-    menu.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
-    menu.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+    menu.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 8)) + 'px';
+    menu.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  }
+  // Menu ⚙ : le même dans le bandeau de la partie et dans celui du salon (texte, zoom, couleur).
+  // En salon, seules les options utiles hors partie sont proposées.
+  function optionsItems() {
+    const inGame = !!(V && V.phase === 'game' && me());
+    const items = [{ title: '⚙ Options' }];
+    // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
+    if (inGame && V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
+    items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+    // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
+    const gr = LS.get('mt.txtSize', 'normal') === 'grand';
+    items.push('-', { title: '🔠 Taille du texte' });
+    items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'La taille d’origine : journal et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
+    items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Agrandit le journal, les rappels, la pile et les fenêtres : plus lisible sur un grand écran ou un portable.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
+    // Ma couleur : la palette du salon, utilisable aussi en cours de partie
+    const myN = majPseudo((LS.get('mt.name', '') || '').trim());
+    const curC = String(pendingColor || colorMemo(myN) || LS.get('mt.accent', '') || '').toLowerCase();
+    items.push('-', { title: '🎨 Ma couleur' });
+    items.push({ colors: HOME_ROW.map((c) => ({ c, on: c.toLowerCase() === curC, fn: () => setMyColor(c) })) });
+    if (inGame) {
+      items.push('-', { title: '▨ Hachures du tour en cours' });
+      const hatch = LS.get('mt.hatch', 'all');
+      items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
+      items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
+      items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
+      // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
+      items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
+      items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
+      // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
+      const modeNow = (me() && me().pmode) || 'auto';
+      const full = modeNow === 'full', idle = modeNow === 'idle';
+      const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
+      items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi' });
+      items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
+      items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
+      items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
+    }
+    // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
+    items.push('-', { label: '↺ Rétablir l’affichage (zoom de la page)', fn: () => resetPageZoom() });
+    return items;
+  }
+  function openOptionsMenu(x, y) {
+    // `true` : menu stable — un rafraîchissement de l'état le refermait aussitôt.
+    // 700 ms : sur iPhone le clic du même appui arrive après l'ouverture et refermait le menu.
+    setTimeout(() => showMenu(x, y, optionsItems(), true, 700), 0);
   }
   menu.addEventListener('click', (e) => {
     const it = e.target.closest('[data-mi]'); if (!it) return;
@@ -7216,7 +7311,7 @@
   // Bulle de rappel de la carte source (même présentation que la fenêtre de cibles) : vignette + nom + texte
   function tgreCard(key, who) {
     const d = key ? (DB[key] || null) : null; if (!d) return '';
-    const col = (who && who.color) || '#888';
+    const col = pcolOf(who) || '#888';
     const txt = String(d.textFr || d.text || '').replace(/\s*\n+\s*/g, ' · ').trim();
     return `<div class="tgre"><div class="sitem" data-key="${esc(key)}" style="--pc:${esc(col)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(key))}</b>${who ? ` <span class="sowner" style="color:${esc(col)}">· ${esc(who.name || '')}</span>` : ''}<div class="stext">${manaTxt(txt.slice(0, 300))}</div></div></div></div>`;
   }
@@ -7235,7 +7330,7 @@
       if (!targeting) { closeModal(); return; }
       try {
       const cands = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
-      const pn = (p, name) => `<b style="color:${esc((p && p.color) || 'inherit')}">${esc(name || '?')}</b>`;
+      const pn = (p, name) => `<b style="color:${esc(pcolOf(p) || 'inherit')}">${esc(name || '?')}</b>`;
       const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${pn(ctl, ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${pn(own, own.name)})</span>` : ''}`; };
       const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]);
       // Filtres : « valides », par type, par joueur (comme la recherche dans la bibliothèque)
@@ -7272,7 +7367,7 @@
       if (tgi) {
         // Bulle de la capacité (même présentation que la pile) + vignette de la carte source :
         // survol (ou appui long sur iPhone) = illustration en grand.
-        const tp = V.players[tgi.ctrl] || {}, tc = (tp && tp.color) || '#888';
+        const tp = V.players[tgi.ctrl] || {}, tc = pcolOf(tp) || '#888';
         let ti = '';
         try { ti = (artOf(tgi.ctrl, tgi.key) || {}).img || (DB[tgi.key] || {}).img || ''; } catch (e) { ti = ''; }
         tgre = `<div class="tgre"><div class="sitem tgcarte" data-key="${esc(tgi.key)}" style="--pc:${esc(tc)}">${ti ? `<img src="${esc(ti)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(tgi.key))}</b> <span class="sowner" style="color:${esc(tc)}">· ${esc(tp.name || '')}</span><div class="stext">${manaTxt(String(spText(tgi)).slice(0, 300))}</div></div></div></div>`;
@@ -7493,9 +7588,8 @@
         <div class="muted">Cartes présentes dans le deck. Vérifie les conditions avant de lancer une boucle. Le Bracket reste inchangé.</div>
         ${loops.map(r => {
           const pieces = r.keys.map((key, i) => ({ key, name: db[key].nameFr || db[key].name || r.cards[i] }));
-          return `<details class="dv-loop"><summary>${pieces.map(x => esc(x.name)).join(' + ')}<span>${esc(r.result)}</span></summary>
+          return `<details class="dv-loop"><summary><span class="dv-loop-head"><span class="dv-loop-names">${pieces.map(x => esc(x.name)).join(' + ')}</span><span class="dv-brd-cards dv-loop-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</span></span><span class="dv-loop-res">${esc(r.result)}</span></summary>
             <div class="dv-steps">
-              <div class="dv-brd-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</div>
               <p><b>Conditions :</b> ${esc(r.setup)}</p>
               <p><b>${r.once ? 'Déroulé' : 'Boucle'} :</b> ${esc(r.loop)}</p>
               ${r.id ? `<a href="https://commanderspellbook.com/combo/${encodeURIComponent(r.id)}/" target="_blank" rel="noopener noreferrer">Fiche Commander Spellbook (anglais) ↗</a>` : ''}
@@ -7722,7 +7816,7 @@
       const ks = (modal.keys || []).filter((k) => DB[k]);
       if (!ks.length) { closeModal(); return; }
       const rp = modal.by != null ? V.players[modal.by] : null;
-      const rby = rp ? `<div class="revby">Révélée par <b style="color:${esc(rp.color || 'inherit')}">${esc(rp.name || '?')}</b></div>` : '';
+      const rby = rp ? `<div class="revby">Révélée par <b style="color:${esc(pcolOf(rp) || 'inherit')}">${esc(rp.name || '?')}</b></div>` : '';
       box.innerHTML = `<div class="mh"><h3>👁 Carte révélée</h3><button data-close class="primary">Fermer</button></div>
         <div class="mb">${rby}<div class="revrow">${ks.map((k) => `<figure class="revc"><img src="${esc((DB[k] || {}).img || '')}" alt=""><figcaption>${esc(cname(k))}</figcaption></figure>`).join('')}</div></div>`;
       return;
