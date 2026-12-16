@@ -26637,5 +26637,87 @@ t('Fireball : {1} de plus par cible au-delà de la première (Forge RaiseCost Re
   return true;
 });
 
+t('Nomads en-Kor : « the next 1 damage … is dealt to target creature instead » (bouclier à usage unique)', () => {
+  const s = H.game(db);
+  const nom = H.add(s, 'A', k('Nomads en-Kor'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  const acts = MT.Rules.info(s.db, s.cards[nom]).acts;
+  const idx = acts.findIndex((a) => /next 1 damage/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité en-Kor introuvable : ' + JSON.stringify(acts.map((a) => a.effect));
+  const chk = MT.Rules.activateCheck(s, 'A', nom, idx, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: nom, idx });
+  const ai = s.stack.find((x) => x.kind === 'ability' && x.srcId === nom);
+  if (!ai) return 'capacité non posée sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', ai.sid, 0).map((t) => t.id || t);
+  if (!cands.includes(bear)) return 'créature alliée non proposée comme cible : ' + JSON.stringify(cands);
+  if (cands.includes(giant)) return 'créature adverse proposée comme cible';
+  H.act(s, 'A', { type: 'setTargets', sid: ai.sid, targets: [{ id: bear }] });
+  H.resolve(s, 1);
+  if (s.stack.length) return 'capacité non résolue : ' + H.log(s, 5).join(' / ');
+  if ((s.fgEmb || []).length !== 1) return 'bouclier absent : ' + JSON.stringify(s.fgEmb);
+  MT.Rules.dealDamage(s, s.cards[giant], 'B', s.cards[nom], 1, false);
+  if ((s.cards[bear].damage || 0) !== 1) return 'blessure non redirigée vers la créature ciblée (damage=' + (s.cards[bear].damage || 0) + ') | log=' + H.log(s, 4).join(' / ');
+  if ((s.cards[nom].damage || 0) !== 0) return 'l’en-Kor a pris la blessure';
+  if ((s.fgEmb || []).length !== 0) return 'bouclier non consommé';
+  MT.Rules.dealDamage(s, s.cards[giant], 'B', s.cards[nom], 1, false);
+  if ((s.cards[nom].damage || 0) !== 1) return 'deuxième blessure encore redirigée (damage=' + (s.cards[nom].damage || 0) + ')';
+  // « the next 1 damage » : sur 3 blessures, 1 part vers la cible et 2 restent sur l’en-Kor
+  const s2 = H.game(db);
+  const nom2 = H.add(s2, 'A', k('Warrior en-Kor'), 'battlefield');
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant2 = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  s2.turn.pid = 'A'; s2.turn.step = 'main1'; s2.prio = { pid: 'A', passed: [] };
+  H.act(s2, 'A', { type: 'activate', id: nom2, idx: 0 });
+  const ai2 = s2.stack.find((x) => x.kind === 'ability' && x.srcId === nom2);
+  if (!ai2) return 'capacité de Warrior en-Kor non posée';
+  H.act(s2, 'A', { type: 'setTargets', sid: ai2.sid, targets: [{ id: bear2 }] });
+  H.resolve(s2, 1);
+  MT.Rules.dealDamage(s2, s2.cards[giant2], 'B', s2.cards[nom2], 3, false);
+  if ((s2.cards[bear2].damage || 0) !== 1) return 'partie redirigée = ' + (s2.cards[bear2].damage || 0) + ' (1 attendue)';
+  if ((s2.cards[nom2].damage || 0) !== 2) return 'reste sur l’en-Kor = ' + (s2.cards[nom2].damage || 0) + ' (2 attendus)';
+  return true;
+});
+
+t('Shaman en-Kor : la prochaine blessure d’une source choisie contre une créature ciblée part vers le Shaman', () => {
+  const setup = () => {
+    const s = H.game(db);
+    const sha = H.add(s, 'A', k('Shaman en-Kor'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+    const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.players.A.pool = { W: 1, C: 1 };
+    s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+    return { s, sha, bear, bolt, giant };
+  };
+  const A = setup();
+  const acts = MT.Rules.info(A.s.db, A.s.cards[A.sha]).acts;
+  const idx = acts.findIndex((a) => /source of your choice/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité « source of your choice » introuvable : ' + JSON.stringify(acts.map((a) => a.effect));
+  const chk = MT.Rules.activateCheck(A.s, 'A', A.sha, idx, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(A.s, 'A', { type: 'activate', id: A.sha, idx });
+  const ai = A.s.stack.find((x) => x.kind === 'ability' && x.srcId === A.sha);
+  if (!ai) return 'capacité non posée';
+  H.act(A.s, 'A', { type: 'setTargets', sid: ai.sid, targets: [{ id: A.bear }] });
+  H.pickValue = A.bolt;
+  H.resolve(A.s, 1);
+  H.pickValue = null;
+  if (A.s.stack.length) return 'capacité non résolue : ' + H.log(A.s, 6).join(' / ');
+  if (!(A.s.fgEmb || []).length) return 'bouclier absent';
+  // source non choisie : la créature ciblée prend les blessures
+  MT.Rules.dealDamage(A.s, A.s.cards[A.giant], 'B', A.s.cards[A.bear], 2, false);
+  if ((A.s.cards[A.bear].damage || 0) !== 2) return 'source non choisie redirigée à tort (bear=' + (A.s.cards[A.bear].damage || 0) + ')';
+  if ((A.s.cards[A.sha].damage || 0) !== 0) return 'le Shaman a pris les blessures d’une autre source';
+  // source choisie : tout part vers le Shaman, et le bouclier est consommé
+  MT.Rules.dealDamage(A.s, A.s.cards[A.bolt], 'B', A.s.cards[A.bear], 3, false);
+  if ((A.s.cards[A.sha].damage || 0) !== 3) return 'blessures de la source choisie non redirigées (sha=' + (A.s.cards[A.sha].damage || 0) + ') | log=' + H.log(A.s, 4).join(' / ');
+  if ((A.s.cards[A.bear].damage || 0) !== 2) return 'la créature ciblée a pris en plus : ' + A.s.cards[A.bear].damage;
+  if ((A.s.fgEmb || []).length !== 0) return 'bouclier non consommé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -317,7 +317,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|sharesCreatureTypeWith Valid [A-Za-z.!+]+|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|sharesCreatureTypeWith Valid [A-Za-z.!+]+|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -491,6 +491,7 @@
         let m;
         if (/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow)$/.test(x)) return hasTy(x);
         if (x === 'Self') return c.id === src.id || (!!src.selfId && c.id === src.selfId); // déclencheur différé : « Self » = la carte source
+        if (x === 'EffectSource') return c.id === src.id || (!!src.selfId && c.id === src.selfId); // « Creature.EffectSource » : la créature source de l'effet (en-Kor)
         if (x === 'targetedBy') return (o.tgs || []).includes(c.id); // « Creature.targetedBy » : cible de la capacité en cours (Kheru Goldkeeper)
         if (x === 'Other' || x === 'StrictlyOther') return c.id !== src.id;
         if (/^cmc(LE|GE|LT|GT|EQ)/i.test(x)) { // « cmcLEX » : valeur de mana comparée à X (ou à un nombre)
@@ -680,8 +681,10 @@
           return ty(ref).some((w) => ty(c).includes(w));
         }
         // « Land.nonChosenCard » / « Creature.!ChosenCard » (Planetary Annihilation, Slaughter the Strong)
-        if (x === 'nonChosenCard') { const ch = (src && src.chosenCards) || []; return !ch.includes(c.id); }
-        if (x === 'ChosenCard') { const ch = (src && src.chosenCards) || []; return ch.includes(c.id); }
+        // L'emblème créé par un effet ne porte pas la carte choisie : elle vit sur sa source (selfId).
+        const chCard = (src && (src.chosenCards || (src.selfId && s.cards[src.selfId] && s.cards[src.selfId].chosenCards))) || [];
+        if (x === 'nonChosenCard') { return !chCard.includes(c.id); }
+        if (x === 'ChosenCard') { return chCard.includes(c.id); }
         if (x === 'NotDefinedTargeted' || /^powerLT/.test(x)) return true; // filtré plus finement dans ChooseCard (Kamiz)
         if (x === 'IsTriggerRemembered') { const mem = (src && src.fgMem) || []; return mem.includes(c.id) || (!!src && !!src.selfId && c.id === src.selfId); } // Kelsien : « when that creature dies this turn »
         // types de terrain de base lus comme propriété (« Card.Plains », Knight of the White Orchid)
@@ -884,6 +887,21 @@
     // « All damage that would be dealt to you … is dealt to ~ / enchanted creature / equipped creature instead » (Ancient Adamantoise, With Great Power, Pariah's Shield)
     if (p.Event === 'DamageDone' && /^(Self|Enchanted|Equipped)$/.test(p.DamageTarget || '') && only(['ValidTarget', 'DamageTarget', 'IsPresent', 'PresentDefined']) && p.ValidTarget && fgKnown(String(p.ValidTarget).split(',').filter((a) => !/^(You|Opponent|Player)$/.test(a.trim())).join(',') || 'Card')
       && (!p.IsPresent || (p.IsPresent === 'Card.equipping' && p.PresentDefined === 'Self')) && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === p.DamageTarget && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType'].includes(k))) return { k: 'dmgRedir', to: p.DamageTarget };
+    // « The next 1 damage that would be dealt to CARDNAME this turn is dealt to target creature you control instead »
+    // (Nomads / Outrider / Shaman / Warrior en-Kor) : bouclier à usage unique créé par DB$ Effect + RememberObjects$ Targeted.
+    if (p.Event === 'DamageDone' && /^(?:Creature|Card|Permanent)\.EffectSource$/.test(String(p.ValidTarget || '')) && p.DamageTarget === 'Remembered'
+      && only(['ValidTarget', 'ReplaceWith', 'DamageTarget', 'Description', 'ActiveZones']) && b0 && b0.DB === 'ReplaceSplitDamage' && b0.DamageTarget === 'Remembered'
+      && Object.keys(b0).every((k) => ['DB', 'DamageTarget'].includes(k))) {
+      const mm = /next (\d+|one) damage/i.exec(String(p.Description || ''));
+      if (mm) return { k: 'dmgNext', n: /^one$/i.test(mm[1]) ? 1 : +mm[1] };
+    }
+    // « The next time a source of your choice would deal damage to target creature this turn, that damage is dealt to CARDNAME instead »
+    // (Shaman en-Kor) : source choisie par ChooseSource (chosenCards), cible mémorisée, bouclier à usage unique.
+    if (p.Event === 'DamageDone' && /^(?:Creature|Card|Permanent)\.IsRemembered$/.test(String(p.ValidTarget || '')) && p.DamageTarget === 'EffectSource'
+      && /^(?:Card\.ChosenCardStrict|Emblem\.ChosenCard)(?:,(?:Card\.ChosenCardStrict|Emblem\.ChosenCard))*$/.test(String(p.ValidSource || ''))
+      && only(['ValidTarget', 'ValidSource', 'ReplaceWith', 'DamageTarget', 'Description', 'ActiveZones'])
+      && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === 'EffectSource' && /^(?:Card)?$/.test(String(b0.VarType || ''))
+      && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType', 'SubAbility'].includes(k))) return { k: 'dmgSrcNext' };
     // Prévention avec effet supplémentaire : la meule a lieu même si les blessures sont imblocables par une prévention (615.12).
     if (p.Event === 'DamageDone' && p.ValidTarget === 'You' && p.PreventionEffect === 'True' && p.AlwaysReplace === 'True'
       && only(['ValidTarget', 'PreventionEffect', 'AlwaysReplace']) && b0 && b0.DB === 'Mill' && b0.Defined === 'ReplacedTarget'
@@ -6057,6 +6075,31 @@
       L(s, srcCtrl, `🛡 Blessures de combat prévenues (${(tgt.id && s.cards[tgt.id] ? pn(s, s.cards[tgt.id].ctrl) : pn(s, tgt.pid))}).`, []);
       return prev();
     }
+    // en-Kor : bouclier de redirection à usage unique (« The next 1 damage … is dealt to target creature instead »,
+    // « The next time a source of your choice would deal damage to target creature … »).
+    if (tgt.id && !noPrev && !tgt.redir) {
+      for (const [o, p, r] of fgRepls(s, 'dmgNext')) {
+        if (!fgValid(s, o, p.ValidTarget || 'Creature.Self', { card: s.cards[tgt.id] })) continue;
+        const to = (o.fgMem || []).map((id) => s.cards[id]).find((c) => c && zoneOf(s, c.id) === 'battlefield');
+        if (!to || to.id === tgt.id) continue;
+        s.fgEmb = (s.fgEmb || []).filter((x) => x !== o.id); // le bouclier est consommé
+        const k = Math.min(r.n || 1, n);
+        L(s, o.ctrl, `🛡 §0 : les ${k} prochaine(s) blessure(s) sont infligées à §1 à la place.`, [o.key, to.key]);
+        dealDamage(s, src, srcCtrl, { id: to.id }, k, combat);
+        if (n > k) return dealDamage(s, src, srcCtrl, { id: tgt.id }, n - k, combat);
+        return 0;
+      }
+      if (src && src.id) for (const [o, p, r] of fgRepls(s, 'dmgSrcNext')) {
+        if (!(o.fgMem || []).includes(tgt.id)) continue;
+        const owner = s.cards[o.selfId] || o;
+        const chosen = o.chosenCards || owner.chosenCards || [];
+        if (!chosen.includes(src.id)) continue;
+        const to = s.cards[o.selfId]; if (!to || to.id === tgt.id || zoneOf(s, to.id) !== 'battlefield') continue;
+        s.fgEmb = (s.fgEmb || []).filter((x) => x !== o.id); // le bouclier est consommé
+        L(s, o.ctrl, `🛡 Les blessures de §0 contre §1 sont infligées à §2 à la place.`, [src.key, s.cards[tgt.id].key, to.key]);
+        return dealDamage(s, src, srcCtrl, { id: to.id }, n, combat);
+      }
+    }
     if (!tgt.redir && src) { // 614.9 : redirection (une fois par événement)
       const tv = tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] };
       for (const [o, p, r] of fgRepls(s, 'dmgRedir')) {
@@ -10049,8 +10092,9 @@
               // « until your next turn » : la durée n'est pas la fin de tour (le remplacement traverse le tour adverse)
               const durN = /^UntilYourNextTurn$/.test(p.Duration || '') ? 'yourTurn' : /^UntilTheEndOfYourNextTurn$/.test(p.Duration || '') ? 'next' : null;
               // « for as long as you control CARDNAME » : l'emblème reste tant que la source est sur le champ et contrôlée par le même joueur
-              const ctlSrc = p.Duration === 'AsLongAsControl' ? me.id : null;
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined }, fgRepl: [{ fg: rp, rp: rr }], fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, counters: {}, mods: [], kwTemp: {} };
+              // « until host leaves play » (en-Kor) : la source doit rester sur le champ de bataille.
+              const ctlSrc = p.Duration === 'AsLongAsControl' || (/^UntilHostLeavesPlay/.test(p.Duration || '') && zoneOf(s, me.id) === 'battlefield') ? me.id : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined }, fgRepl: [{ fg: rp, rp: rr }], fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id); embId = id;
             }
           }
