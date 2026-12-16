@@ -23840,5 +23840,22 @@ t("Caretaker's Talent : niveau 2 sans jeton ne va pas sur la pile (603.3b)", () 
   return !log.some((m) => /À faire à la main/.test(m)) ? true : '✋ présent : ' + JSON.stringify(log);
 });
 
+t('Living Death : exil, sacrifice puis retour des créatures sans ✋', () => {
+  const s = H.game(db);
+  const ld = H.add(s, 'A', k('Living Death'), 'hand');
+  const aBf = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bBf = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const aGy = H.add(s, 'A', k('Llanowar Elves'), 'graveyard');
+  const bGy = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const before = s.log.length;
+  H.act(s, 'A', { type: 'cast', id: ld, free: true });
+  H.resolve(s);
+  const log = s.log.slice(before).map((l) => l.msg || '');
+  const manual = log.some((m) => /À faire à la main/.test(m));
+  const z = (id) => H.zone(s, id);
+  const okZ = z(aBf) === 'graveyard' && z(bBf) === 'graveyard' && z(aGy) === 'battlefield' && z(bGy) === 'battlefield';
+  return !manual && okZ ? true : `manual=${manual}, zones=${z(aBf)},${z(bBf)},${z(aGy)},${z(bGy)}, log=${JSON.stringify(log)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

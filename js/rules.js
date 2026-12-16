@@ -7255,6 +7255,9 @@
     const hadEq = A1 !== sd(A); // la description porte bien une quantité « equal to … »
     const qtyOk = (n) => hadEq && /\d/.test(n) && !A.includes(n) && A1.includes(noEq(n));
     return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of').replace(/\bbecome(s)?\b/g, 'become').replace(/\bor greater\b/g, 'or more').replace(/\bshuffles (?:their|his or her|your) library\b/g, 'shuffles').replace(/\bon top of (?:it|that library)\b/g, 'on top').replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library').replace(/\buntap that creature\b/g, 'untap it').replace(/\bbase power and toughness\b/g, 'base power and base toughness'); if (A.includes(n)) return false;
+      // La découpe reporte le sujet sur les clauses suivantes (« each player … , then sacrifices … » devient
+      // « each player sacrifices … ») alors que la description Forge ne l'écrit qu'une fois : comparer sans le préfixe.
+      const nSub = n.replace(/^(?:each player|each opponent) /, ''); if (nSub !== n && A.includes(nSub)) return false;
       if (hasDur(n) || qtyOk(n)) return false;
       // « … , where X is … » : Forge met souvent cette explication dans un SVar (Galadhrim Ambush) — la phrase est comprise
       const n2 = n.replace(/,?\s*where x is .+$/, '').trim(); return !(n2 && n2 !== n && (A.includes(n2) || hasDur(n2) || qtyOk(n2)));
