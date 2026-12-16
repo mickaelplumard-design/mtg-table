@@ -21592,5 +21592,32 @@ t('Putrid Imp : Threshold donne +1/+1 et interdit de bloquer à partir de 7 cart
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// Feline Sovereign : les blessures de combat de chats visent un artefact ou enchantement du joueur blessé seulement
+t('Feline Sovereign : cible chez le joueur blessé seulement, puis destruction', () => {
+  const s = H.game(db);
+  const fel = H.add(s, 'A', k('Feline Sovereign'), 'battlefield');
+  const mineArt = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const foeArt = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const foeEnc = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const foeLand = H.add(s, 'B', k('Mountain'), 'battlefield');
+  s.players.B.life = 20;
+  s.combat = { attackers: { [fel]: 'B' }, pw: {}, blockers: {}, declared: true }; s.cards[fel].atkTurn = s.turn.n;
+  MT.Rules._combatDamage(s, false);
+  const it = (s.stack || []).find((x) => x.trig && /destroy up to one target artifact or enchantment/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur de blessures de combat n’est pas sur la pile';
+  const cd = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+  if (cd.includes(mineArt)) return 'ton propre artefact est proposé (« that player controls »)';
+  if (cd.includes(foeEnc)) return 'une créature du joueur blessé est proposée';
+  if (cd.includes(foeLand)) return 'un terrain du joueur blessé est proposé';
+  if (!cd.includes(foeArt)) return 'l’artefact du joueur blessé n’est pas proposé';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: foeArt }] });
+  H.resolve(s);
+  if (H.zone(s, foeArt) !== 'graveyard') return 'l’artefact ciblé est resté en jeu : ' + H.zone(s, foeArt);
+  if (H.zone(s, mineArt) !== 'battlefield') return 'ton artefact a été détruit';
+  const cov = MT.Rules.coverage(db, k('Feline Sovereign'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
