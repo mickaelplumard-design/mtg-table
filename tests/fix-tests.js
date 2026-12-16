@@ -27358,5 +27358,24 @@ t('Standardize : chaque créature devient le type choisi, puis retrouve ses sous
   return (s.log || []).some((l) => /À faire à la main/.test(l.msg || '')) ? 'ligne ✋ produite' : true;
 });
 
+// Shadow of Mortality : coût réduit de la différence avec les PV de départ (SVarCompare$ LTZ, SVar$Z/Minus.Y).
+t('Shadow of Mortality : {13}{B}{B} réduit de (PV de départ − PV) tant que PV < PV de départ', () => {
+  const s = H.game(db);
+  s.startLife = 20; s.players.A.life = 20;
+  const id = H.add(s, 'A', k('Shadow of Mortality'), 'hand');
+  const c0 = MT.Rules.castCheck(s, 'A', id, { force: true });
+  if ((c0.adj || 0) !== 0) return 'à 20 PV, réduction inattendue : adj=' + c0.adj;
+  s.players.A.life = 8;
+  s.players.A.pool = { W: 0, U: 0, B: 2, R: 0, G: 13, C: 0 };
+  const c1 = MT.Rules.castCheck(s, 'A', id, { force: true });
+  if (!c1.ok) return 'refusé à 8 PV : ' + c1.why;
+  if (c1.adj !== -12) return 'à 8 PV, adj=' + c1.adj + ' (−12 attendu)';
+  H.act(s, 'A', { type: 'cast', id });
+  if (!s.stack.length) return 'sort non lancé';
+  const left = Object.values(s.players.A.pool || {}).reduce((a, x) => a + (+x || 0), 0);
+  if (left !== 12) return 'mana restant = ' + left + ' (12 attendu : 15 payés − 3 prélevés)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
