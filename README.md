@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 372 cartes automatisées sur 34 482** (88,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 373 cartes automatisées sur 34 482** (88,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 743 cartes automatisées sur 11 361** soit **94,6 %**, et **99 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 618 cartes bloquées, 0 sans fiche.
+  **10 744 cartes automatisées sur 11 361** soit **94,6 %**, et **99 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 617 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 556 : **Jaya's Phoenix** (3 decks) — le filtre Forge `Activated.Loyalty` copie la prochaine capacité de loyauté activée par son contrôleur ce tour-ci, sans repayer son coût. Une activation ordinaire ou adverse ne consomme pas le déclencheur différé.
+  Campagne 631 : **0 anomalie**, **1163 tests OK**. Mesure à bases identiques (HEAD ec3b576) : decks **10 743 → 10 744 / 11 361** (99 % pondéré), corpus **30 372 → 30 373 / 34 482**, 0 régression.
 - Lot 555 : **Unstable Amulet** (3 decks) — « {T}, Pay {E}{E}: Exile the top card of your library. You may play it until you exile another card with this artifact. » : le paramètre Forge `ImprintOnHost$ True` est reconnu et appliqué (la permission de jouer la carte exilée est attachée à l'hôte, tombe quand il quitte le champ de bataille ou qu'une autre carte est exilée par lui) ; l'arrivée donne bien 2 marqueurs d'énergie, lancer depuis l'exil déclenche bien la blessure « hors de la main ». Même paramètre débloqué pour deux autres cartes du corpus.
   Campagne 631 : **0 anomalie**, **1162 tests OK**. Mesure à bases identiques (HEAD ab2fe2d) : decks **10 742 → 10 743 / 11 361** (99 % pondéré), corpus **30 369 → 30 372 / 34 482**, 0 régression.
 - Lot 554 : **Colossal Rattlewurm** (3 decks) — « Colossal Rattlewurm has flash as long as you control a Desert. » : la statique Forge `CharacteristicDefining$ True | AddKeyword$ Flash | IsPresent$ Desert.YouCtrl` (sans `Affected`, donc sur la carte elle-même) est reconnue (`fgcdaKw`) et son mot-clé vaut dans toutes les zones — `kwOf` la lit sur la carte en main, c'est là que le flash compte ; un Desert adverse ne suffit pas. Même mécanique débloquée pour Crashing Tide, Supernatural Rescue et Mutual Destruction (corpus).

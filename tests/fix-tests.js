@@ -24471,5 +24471,45 @@ t('Unstable Amulet : carte exilée jouable jusqu’au prochain exil, puis permis
   return true;
 });
 
+t('Jaya’s Phoenix : copie une seule capacité de loyauté de son contrôleur, ce tour-ci', () => {
+  const jaya = k("Jaya's Phoenix");
+  for (const expired of [false, true]) {
+    const fixture = Object.assign({}, db, {
+      test_loyalty: { name: 'Témoin loyauté', type: 'Planeswalker', loyalty: '3', text: '+1: Draw a card.' },
+      test_nonloyalty: { name: 'Témoin activation', type: 'Artifact', text: '{0}: Draw a card.' },
+    });
+    const s = H.game(fixture);
+    for (const q of ['A', 'B']) for (let i = 0; i < 10; i++) H.add(s, q, k('Plains'), 'library');
+    const ph = H.add(s, 'A', jaya, 'battlefield');
+    const pw = H.add(s, 'A', 'test_loyalty', 'battlefield');
+    const next = H.add(s, 'A', 'test_loyalty', 'battlefield');
+    const other = H.add(s, 'B', 'test_loyalty', 'battlefield');
+    const rock = H.add(s, 'A', 'test_nonloyalty', 'battlefield');
+    for (const id of [pw, next, other]) s.cards[id].counters['loyauté'] = 3;
+    if (expired) { s.turn = { pid: 'B', n: s.turn.n, step: 'main1' }; s.prio = { pid: 'B', passed: [] }; }
+    MT.Rules.dealDamage(s, s.cards[ph], 'A', { pid: 'B' }, 3, true);
+    H.resolve(s);
+    if (expired) {
+      const libB = s.players.B.zones.library.length;
+      H.act(s, 'B', { type: 'activate', id: other, idx: 0 }); H.resolve(s);
+      if (s.players.B.zones.library.length !== libB - 1) return 'la loyauté adverse doit se résoudre une seule fois';
+      H.nextTurn(s);
+    }
+    s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+    let lib = s.players.A.zones.library.length;
+    H.act(s, 'A', { type: 'activate', id: rock, idx: 0 }); H.resolve(s);
+    if (s.players.A.zones.library.length !== lib - 1) return 'une activation non-loyauté ne doit pas être copiée';
+    lib = s.players.A.zones.library.length;
+    H.act(s, 'A', { type: 'activate', id: pw, idx: 0 }); H.resolve(s);
+    const drawn = lib - s.players.A.zones.library.length;
+    if (drawn !== (expired ? 1 : 2)) return `pioche de loyauté : ${drawn} (effet expiré : ${expired})`;
+    if (s.cards[pw].counters['loyauté'] !== 4) return 'le coût de loyauté n’a pas été payé exactement une fois';
+    lib = s.players.A.zones.library.length;
+    H.act(s, 'A', { type: 'activate', id: next, idx: 0 }); H.resolve(s);
+    if (s.players.A.zones.library.length !== lib - 1) return 'la deuxième capacité de loyauté a aussi été copiée';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
