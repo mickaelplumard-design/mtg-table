@@ -23378,5 +23378,57 @@ t('Gisa, Glorious Resurrector : exil au lieu de la mort, retour à l’entretien
   return true;
 });
 
+// Kellan, the Kid : « Whenever you cast a spell from anywhere other than your hand, you may cast a permanent
+// spell with equal or lesser mana value from your hand without paying its mana cost. If you don't, you may
+// put a land card from your hand onto the battlefield. »
+t('Kellan, the Kid : lancer un permanent gratuit depuis la main, sinon poser un terrain', () => {
+  // 1) lancer un sort depuis l'exil déclenche la capacité, la main propose le permanent de valeur ≤ au sort
+  const s = H.game(db);
+  H.add(s, 'A', k('Kellan, the Kid'), 'battlefield');
+  const ex = H.add(s, 'A', k('Dark Ritual'), 'exile');
+  s.cards[ex].mayPlay = { pid: 'A', until: 'turn', n: s.turn.n, free: true };
+  const elves = H.add(s, 'A', k('Llanowar Elves'), 'hand'); // valeur 1
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand'); // valeur 2 → exclu
+  const forest = H.add(s, 'A', k('Forest'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: ex, free: true });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp || sp.zone !== 'hand' || !sp.kellanLand) return 'aucune sélection en main après le déclencheur (search=' + JSON.stringify(sp && sp.zone) + ')';
+  const label = String(sp.label || '');
+  if (!/valeur de mana ≤ 1/.test(label)) return 'libellé sans la valeur de mana du sort : ' + label;
+  H.act(s, 'A', { type: 'searchPick', id: bears });
+  if (H.zone(s, bears) !== 'hand' || !s.players.A.search) return 'la créature de valeur 2 a été acceptée';
+  H.act(s, 'A', { type: 'searchPick', id: elves });
+  if (!s.stack.length) return 'la carte choisie n’est pas partie sur la pile';
+  H.resolve(s);
+  if (H.zone(s, elves) !== 'battlefield') return 'Llanowar Elves pas sur le champ de bataille (' + H.zone(s, elves) + ')';
+  if (H.zone(s, forest) !== 'hand') return 'le terrain a été posé alors que le permanent a été lancé';
+  // 2) refus : « If you don't » propose la pose d'un terrain
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Kellan, the Kid'), 'battlefield');
+  const ex2 = H.add(s2, 'A', k('Dark Ritual'), 'exile');
+  s2.cards[ex2].mayPlay = { pid: 'A', until: 'turn', n: s2.turn.n, free: true };
+  const forest2 = H.add(s2, 'A', k('Forest'), 'hand');
+  const island2 = H.add(s2, 'A', k('Island'), 'hand');
+  H.add(s2, 'A', k('Llanowar Elves'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: ex2, free: true });
+  H.resolve(s2);
+  if (!s2.players.A.search) return 'pas de sélection au premier déclenchement';
+  H.act(s2, 'A', { type: 'endLook' }); // « Ne rien prendre » → la phrase « If you don't »
+  const sp2 = s2.players.A.search;
+  if (!sp2 || sp2.zone !== 'hand' || !/terrain/.test(String(sp2.label || ''))) return 'le terrain n’est pas proposé après le refus : ' + JSON.stringify(sp2 && sp2.label);
+  H.act(s2, 'A', { type: 'searchPick', id: forest2 });
+  if (H.zone(s2, forest2) !== 'battlefield') return 'le terrain choisi n’est pas sur le champ de bataille';
+  if (H.zone(s2, island2) !== 'hand') return 'un second terrain a été posé';
+  // 3) contre-épreuve : un sort lancé depuis la main ne déclenche rien
+  const s3 = H.game(db);
+  H.add(s3, 'A', k('Kellan, the Kid'), 'battlefield');
+  const rit = H.add(s3, 'A', k('Dark Ritual'), 'hand');
+  for (let i = 0; i < 3; i++) H.add(s3, 'A', k('Forest'), 'library');
+  H.act(s3, 'A', { type: 'cast', id: rit, free: true });
+  H.resolve(s3);
+  return !s3.players.A.search ? true : 'la capacité s’est déclenchée sur un sort lancé depuis la main';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

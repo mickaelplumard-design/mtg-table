@@ -10294,7 +10294,28 @@
     it.cer = { left: living(s).filter((q) => q !== it.ctrl), money: [], friends: [], secrets: [] };
     ceremonieNext(s, it, srcId);
   }
+  // Kellan, the Kid : « you may cast a permanent spell with equal or lesser mana value from your hand without
+  // paying its mana cost. If you don't, you may put a land card from your hand onto the battlefield. »
+  // Le script Forge de la copie locale a perdu sa sous-capacité PlayLandIfNotCast (la chaîne échoue en r4) :
+  // le texte Oracle est lu en bloc, les deux phrases dans le bon ordre.
+  function kellanLand(s, pid, srcKey) {
+    const lands = (s.players[pid].zones.hand || []).filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Land'));
+    if (!lands.length) return;
+    startZonePick(s, pid, { what: 'land card', n: 1, dest: 'bf', zone: 'hand', optional: true }, { key: srcKey || 'kellan' });
+  }
+  function kellanCast(s, it) {
+    const ctrl = it.ctrl;
+    const tg = it.ctxId && s.cards[it.ctxId];
+    const X = tg ? mvOf(s, tg) : 0;
+    const hand = (s.players[ctrl].zones.hand || []).map((id) => s.cards[id]).filter((c2) => c2 && !isType(s.db, c2, 'Land') && !isType(s.db, c2, 'Instant') && !isType(s.db, c2, 'Sorcery') && ((s.db[c2.key] || {}).cmc || 0) <= X);
+    if (!hand.length) { kellanLand(s, ctrl, it.key); return; }
+    startZonePick(s, ctrl, { what: `nonland permanent card with mana value ${X} or less`, n: 1, dest: 'cast', zone: 'hand', optional: true }, it);
+    const sp = s.players[ctrl].search;
+    if (sp) sp.kellanLand = true; // « Ne rien prendre » → la phrase « If you don't » s'applique
+  }
   function applyEffects(s, it, text, src) {
+    { const km = String(text || '').trim().match(/^you may cast an? permanent spell with equal or lesser mana value from your hand without paying its mana cost\.\s*if you don['’]t, you may put a land card from your hand onto the battlefield\.?$/i);
+      if (km) { if (!it.dry) kellanCast(s, it); return; } }
     if (/^remove a loyalty counter from each of any number of permanents you control\.\s+exile that many cards from the top of your library\.\s+you may play them this turn\.?$/i.test(String(text).trim())) {
       if (!it.dry) chooseCounterRemoval(s, it.ctrl, it.key, 'loyauté', null);
       return;
@@ -14544,7 +14565,7 @@
     return null;
   }
   // ---------- Recherche dans la bibliothèque ----------
-  const FILTER_FR = (f) => String(f || '').replace(/\bbasic land\b/i, 'terrain de base').replace(/\bland\b/i, 'terrain').replace(/\bcreature\b/i, 'créature')
+  const FILTER_FR = (f) => String(f || '').replace(/\bnonland\b/i, 'non-terrain').replace(/\bbasic land\b/i, 'terrain de base').replace(/\bland\b/i, 'terrain').replace(/\bcreature\b/i, 'créature')
     .replace(/\bartifact\b/i, 'artefact').replace(/\benchantment\b/i, 'enchantement').replace(/\binstant\b/i, 'éphémère').replace(/\bsorcery\b/i, 'rituel')
     .replace(/\bplaneswalker\b/i, 'planeswalker').replace(/\blegendary\b/i, 'légendaire').replace(/\bor\b/gi, 'ou').replace(/\band\b/gi, 'et');
   function startSearch(s, pid, sent, it) {
@@ -14760,7 +14781,7 @@
       return;
     }
     const fgNext = () => { if (sp.fgThen && sp.fgThen.ref) { const me = s.cards[sp.fgThen.srcId || sp.mem]; const fe = fgEntry(s, sp.fgThen.it); if (me && fe) forgeRun(s, sp.fgThen.it, fe.sc, sp.fgThen.ref, { me, src: me, lki: sp.fgThen.lki || [], ti: sp.fgThen.ti || 0 }); } };
-    if (sp.zone === 'graveyard' || sp.zone === 'hand') { if (!sp.picked) L(s, pid, `${pn(s, pid)} ne prend rien dans ${sp.zone === 'hand' ? 'sa main' : 'son cimetière'}.`, [], 'sys'); fgNext(); return; }
+    if (sp.zone === 'graveyard' || sp.zone === 'hand') { if (!sp.picked) { L(s, pid, `${pn(s, pid)} ne prend rien dans ${sp.zone === 'hand' ? 'sa main' : 'son cimetière'}.`, [], 'sys'); if (sp.zone === 'hand' && sp.kellanLand) kellanLand(s, pid, sp.key); } fgNext(); return; }
     const keep = sp.toTop.filter((id) => s.cards[id]);
     St().shuffleLib(s, LQ);
     for (const id of keep.reverse()) s.players[LQ].zones.library.unshift(id);
