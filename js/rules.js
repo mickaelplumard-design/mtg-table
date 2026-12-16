@@ -13114,8 +13114,12 @@
       }],
       // « Target instant or sorcery card in your graveyard gains flashback until end of turn » (Mage de Snapcaster)
       [/^target ([a-z ]+?) card in your graveyard gains flashback until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'fb' }, it); }],
-      [/^return target spell to its owner's hand$/i, () => {
-        const t = nextT(); if (!t || !t.sid) return false;
+      [/^return target (?:spell or nonland permanent an opponent controls|spell) to its owner's hand$/i, () => {
+        const t = nextT(); if (!t) return false;
+        if (!t.sid) {
+          const c = t.id && s.cards[t.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return false;
+          St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); L(s, ctrl, `§0 est renvoyé dans la main de son propriétaire.`, [c.key]); return;
+        }
         const idx = (s.stack || []).findIndex((x) => x.sid === t.sid); const o = idx >= 0 ? s.stack[idx] : null;
         if (!o || o.kind !== 'spell' || !o.cardId || !s.cards[o.cardId]) return false;
         const c = s.cards[o.cardId]; s.stack.splice(idx, 1); St().placeCard(s, c.id, c.owner, 'hand');
