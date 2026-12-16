@@ -24037,5 +24037,42 @@ t('Call the Coppercoats : deux adversaires ciblés, effort Strive payé, jetons 
   return true;
 });
 
+t('Guide of Souls : « It becomes an Angel… » appartient à la capacité réflexive, {E}{E}{E} payé', () => {
+  const TEXT = 'Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter).\nWhenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters and a flying counter on target attacking creature. It becomes an Angel in addition to its other types.';
+  const dbG = Object.assign({}, db, {
+    gosG: { key: 'gosG', name: 'Guide of Souls', type: 'Creature — Human Cleric', power: '1', toughness: '2', cmc: 1, text: TEXT },
+    bearG: { key: 'bearG', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const run = (energy) => {
+    const s = H.game(dbG);
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.players.A.pc = { energy };
+    const gos = H.add(s, 'A', 'gosG', 'battlefield');
+    const bear = H.add(s, 'A', 'bearG', 'battlefield');
+    s.combat = { attackers: {}, pw: {} };
+    MT.Rules.action(s, 'A', { type: 'attack', id: gos, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'attack', id: bear, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+    const it = (s.stack || []).find((x) => /you may pay/i.test(String(x.text || '')));
+    if (!it) return { err: 'le déclencheur d’attaque n’est pas sur la pile' };
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] }, 'A');
+    H.resolve(s);
+    return { s, bear, gos, logs: s.log.map((l) => l.msg || '') };
+  };
+  const a = run(3);
+  if (a.err) return a.err;
+  if (a.logs.some((m) => /À faire à la main/.test(m))) return 'ligne ✋ : ' + JSON.stringify(a.logs.slice(-5));
+  if (!MT.Rules.isType(a.s, a.s.cards[a.bear], 'Angel')) return 'la créature attaquante n’est pas devenue un Ange';
+  if (!MT.Rules.isType(a.s, a.s.cards[a.bear], 'Bear')) return 'le type d’origine (Ours) est perdu';
+  if (((a.s.players.A.pc || {}).energy || 0) !== 0) return 'énergie après paiement = ' + (a.s.players.A.pc || {}).energy + ' (0 attendue)';
+  if (((a.s.cards[a.bear].counters || {})['+1/+1'] || 0) !== 2) return 'marqueurs +1/+1 = ' + JSON.stringify(a.s.cards[a.bear].counters);
+  const b = run(0);
+  if (b.err) return b.err;
+  if (((b.s.players.A.pc || {}).energy || 0) !== 0) return 'énergie changée sans paiement';
+  if (MT.Rules.isType(b.s, b.s.cards[b.bear], 'Angel')) return 'la créature devient un Ange sans payer {E}{E}{E}';
+  if (((b.s.cards[b.bear].counters || {})['+1/+1'] || 0) !== 0) return 'marqueurs posés sans payer l’énergie';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 199 cartes automatisées sur 34 482** (87,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 338 cartes automatisées sur 34 482** (88,0 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 631 cartes automatisées sur 11 368** soit **93,6 %**, et **98,8 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 730 cartes bloquées, 7 sans fiche.
+  **10 728 cartes automatisées sur 11 361** soit **94,4 %**, et **99 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 633 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 546 : **Guide of Souls** (1 deck) — « Whenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters and a flying counter on target attacking creature. It becomes an Angel in addition to its other types. » : la phrase « It becomes an Angel… » est rattachée à la capacité réflexive (elle se résout avec elle, sur la cible choisie), le coût `{E}{E}{E}` est payé en marqueurs d'énergie, et le type gagné passe par `etbTypes` (il survit au recalcul des statiques) ; plus de « ✋ À faire à la main ».
+  Campagne 631 : **1 anomalie → 0**, **1151 tests OK**. Aucun changement de couverture statique : decks **10 728 / 11 361** (99 % pondéré), corpus **30 338 / 34 482**.
 - Lot 545 : **Call the Coppercoats** (1 deck) — « Choose any number of target opponents. Create X 1/1 white Human Soldier creature tokens… » : les adversaires sont proposés comme cibles (aucun permanent), le filtre Forge `Creature.TargetedPlayerCtrl` est reconnu (créatures contrôlées par l'un des joueurs ciblés) et l'effort Strive (`{1}{W}` par cible au-delà de la première) est réellement payé au choix des cibles ; plus de « ✋ À faire à la main ».
   Campagne 631 : **1 anomalie → 0**, **1150 tests OK**. Mesure à bases identiques : decks **10 626 → 10 631 / 11 368** (98,8 % pondéré), corpus **30 187 → 30 199 / 34 482**, 0 régression.
 - Lot 544 : **Return the Favor** (1 deck) — le sort Spree ne tombe plus en « ✋ À faire à la main » : le mode « Copy target instant spell, sorcery spell, activated ability, or triggered ability » copie un sort ou une capacité ciblé sur la pile, et « Change the target of target spell or ability with a single target » change bien la cible. Le ciblage propose aussi les capacités de la pile (une capacité seule ne bloque plus le lancement), et deux modes sur la même cible partagent la cible choisie.

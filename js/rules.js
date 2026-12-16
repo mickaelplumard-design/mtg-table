@@ -12755,6 +12755,12 @@
       [/^(?:that player|they|that opponent|defending player) loses? NW life$/, (m) => { const q = it.ctxPid || (lastC && lastC.ctrl); if (!q || !s.players[q]) return false; loseLife(s, q, N(m[1], it)); lifeLost += N(m[1], it); L(s, ctrl, `${pn(s, q)} perd ${N(m[1], it)} PV.`, [], 'life'); }],
       // « Pay {3} » (après un « you may … ») : on paie, sinon le reste ne se fait pas
       [/^pay ((?:\{[^}]+\})+)$/, (m) => {
+        if (/^(?:\{E\})+$/i.test(m[1])) { // coût en énergie (« pay {E}{E}{E} », Guide of Souls)
+          const nE = (m[1].match(/\{E\}/gi) || []).length, pl = s.players[ctrl];
+          if (!pl || (((pl.pc || {}).energy) || 0) < nE) { L(s, ctrl, `${pn(s, ctrl)} n'a pas assez d'énergie pour payer ${m[1]} : l'effet ne se fait pas.`, [], 'sys'); stop = true; return; }
+          pl.pc = pl.pc || {}; pl.pc.energy -= nE; energySpent(s, ctrl, nE);
+          L(s, ctrl, `${pn(s, ctrl)} paie ${nE} énergie.`, [], 'sys'); return;
+        }
         const plan = planPay(s, ctrl, m[1], 0, 0);
         if (!plan.ok) { L(s, ctrl, `${pn(s, ctrl)} ne peut pas payer ${m[1]} : l'effet ne se fait pas.`, [], 'sys'); stop = true; return; }
         const paid = execPay(s, ctrl, plan); L(s, ctrl, `${pn(s, ctrl)} paie ${m[1]}${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`);
@@ -13134,12 +13140,14 @@
           list.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: list.indexOf(o) < 2 })), { op: 'distCtr', n }, it.key);
       }],
       // Guide of Souls : « it becomes an Angel in addition to its other types »
-      [/^it becomes an? ([a-z]+) in addition to its other types$/, (m) => {
-        const c = (it.cardId && s.cards[it.cardId]) || (it.ctxId && s.cards[it.ctxId]);
+      [/^it becomes an? ([a-z]+) in addition to its other types\.?$/, (m) => {
+        const c = refCard() || (it.cardId && s.cards[it.cardId]);
         if (!c) return false;
-        const add = String((c.tyMod && c.tyMod.add) || '');
+        // Type gagné durablement : canal etbTypes (survit au recalcul des statiques par sba, effacé au départ du champ)
         const sub = m[1].replace(/^\w/, (x) => x.toUpperCase());
-        if (!new RegExp('\\b' + sub + '\\b', 'i').test(add)) c.tyMod = Object.assign({}, c.tyMod, { add: (add ? add + ',' : '') + sub });
+        const add = (c.etbTypes || []).slice();
+        if (!add.some((x) => String(x).toLowerCase() === sub.toLowerCase())) add.push(sub);
+        c.etbTypes = add;
         L(s, ctrl, `§0 devient aussi un ${sub}.`, [c.key]);
       }],
       // Morsure : « target creature you control deals 1 damage to target creature or planeswalker you don't control »
@@ -15214,6 +15222,7 @@
     };
     let kSkip = null;
     for (const sent0 of sentences) {
+      if (!sent0) continue; // phrase rattachée à une capacité réflexive (consommée par « When you do »)
       if (restDone) break;
       if (stop) break;
       // Ordre des cartes à choisir (Ponder) : la suite du texte attend la fin du choix (finishSearch)
@@ -15264,10 +15273,20 @@
       const wy = sent.match(/^when you do, (.+?)\.?$/i);
       if (wy) {
         if (it.dry) continue;
-        const per = wy[1].match(/^for each opponent, (.+?) that player controls$/i);
+        // Les phrases qui suivent et parlent de la cible (« It becomes an Angel… », « That creature… »)
+        // font partie de la capacité réflexive : elles se résolvent avec elle, pas dans la capacité parente.
+        const siW = sentences.indexOf(sent0);
+        let wyTxt = wy[1];
+        for (let z = siW + 1; z < sentences.length; z++) {
+          const nxW = String(sentences[z] || '').trim();
+          if (!nxW) continue;
+          if (!/^(?:it\b|it['’]s\b|that (?:creature|card|permanent|token|land|artifact|player)\b|those\b|they\b|the token\b)/i.test(nxW)) break;
+          wyTxt += (/\.$/.test(wyTxt) ? ' ' : '. ') + nxW; sentences[z] = '';
+        }
+        const per = wyTxt.match(/^for each opponent, (.+?) that player controls$/i);
         // « pour chaque adversaire » : une capacité par adversaire, dont la cible doit être contrôlée par cet adversaire (tOwner)
         (per ? opps : [null]).forEach((q, k) => {
-          const tx = (per ? per[1] + ' an opponent controls' : wy[1]).replace(/\bup to one target\b/i, 'target');
+          const tx = (per ? per[1] + ' an opponent controls' : wyTxt).replace(/\bup to one target\b/i, 'target');
           const tg = (it.targets || []).slice(ti + k, ti + k + 1).filter((t) => !q || ownerTOk(s, { tOwner: q }, t)); const nT = countTargets(tx);
           pushItem(s, { kind: 'ability', trig: true, srcId: src ? src.id : it.srcId || null, key: it.key, ctrl, text: tx, cond: 'quand vous faites ainsi', needT: nT > tg.length, nT, targets: tg, ctxPid: q, tOwner: q || undefined });
           L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} »${q ? ' (permanent de ' + pn(s, q) + ')' : ''}.`, [it.key]);
