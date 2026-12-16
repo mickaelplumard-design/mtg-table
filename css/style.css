@@ -205,6 +205,9 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 .dv-views button { padding: 0 10px; }
 .dv-groups .dv-g { margin-bottom: 14px; }
 .dv-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+/* Combo ouvert : miniatures dans le déroulé, petites de l'en-tête masquées pour éviter le doublon */
+.dv-loop-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+details.dv-loop[open] > summary .dv-loop-cards { display: none; }
 .dv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; align-items: start; margin-top: 4px; }
 .dv-card { min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
 .dv-card-im { position: relative; width: 100%; aspect-ratio: 488 / 680; border-radius: 6px; overflow: hidden; border: 1px solid #ffffff40; background: #0b0d12; display: grid; place-items: center; color: var(--muted); font-size: 22px; }
@@ -2919,3 +2922,8 @@ html.txt-grand #modal .dv-loop-names { font-size: 15px; }
    s'applique plus qu'aux choix inactifs). */
 #room .panel .blk-title, #room .panel-head > h3 > .blk-title, #room .room-head h2.blk-title,
 #room #gcBox .gc-head .blk-title { border-color: var(--accent); }
+
+/* Bouton Fermer de la gestion du deck : mêmes couleurs que « Quitter » (taille inchangée) */
+#modal .mh .dv-acts > button[data-close] { background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#modal .mh .dv-acts > button[data-close]:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }

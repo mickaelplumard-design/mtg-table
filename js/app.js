@@ -7624,24 +7624,25 @@
         upBody += `<div class="dv-up-g"><h4>✂️ Cartes à retirer <span class="muted">(les moins jouées avec ce commandant)</span></h4>${cutList.length ? `<div class="dv-up-list">${cutList.map((c) => `<div class="dv-up-row">${roundThumb(c.key, c.nom, 1)}<span class="dv-up-n"><b>${esc(c.nom)}</b></span><span class="dv-up-s" title="Part des decks de ce commandant qui jouent la carte">Inclus <b>${euPct(c.d)}</b></span><span class="dv-up-s" title="Écart de synergie EDHREC avec ce commandant">Synergie <b>${euSyn(c.s)}</b></span></div>`).join('')}</div>` : '<div class="muted">Aucune carte du deck n’est assez peu jouée pour être proposée.</div>'}</div>`;
         upBody += `<a class="dv-up-link" href="${esc(eu.u)}" target="_blank" rel="noopener noreferrer">Page EDHREC de ${esc(eu.n)} (anglais) ↗</a>`;
       }
-      const upSec = `<details class="dv-sec dv-sec-up" data-dvsec="up"${secOpen('up')}>
+      const upSec = `<details class="dv-sec dv-sec-up" data-dvsec="up"${secOpen('up', 1)}>
         <summary><span class="dv-sec-h"><span class="blk-title">⬆️ Upgrade</span><span class="dv-sec-r muted">selon EDHREC</span></span></summary>
         <div class="dv-sec-c dv-up">${upBody}</div>
       </details>`;
-      const loopSec = `<details class="dv-sec dv-sec-combo" data-dvsec="combo"${secOpen('combo')}>
+      const loopSec = `<details class="dv-sec dv-sec-combo" data-dvsec="combo"${secOpen('combo', 1)}>
         <summary><span class="dv-sec-h"><span class="blk-title">♾️ Combos (${loops.length})</span></span></summary>
         <div class="dv-sec-c">${loops.length ? `<div class="muted">Cartes présentes dans le deck. Vérifie les conditions avant de lancer une boucle. Le Bracket reste inchangé.</div>
         ${loops.map(r => {
           const pieces = r.keys.map((key, i) => ({ key, name: db[key].nameFr || db[key].name || r.cards[i] }));
           return `<details class="dv-loop"><summary><span class="dv-loop-head"><span class="dv-loop-names">${pieces.map(x => esc(x.name)).join(' + ')}</span><span class="dv-brd-cards dv-loop-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</span></span><span class="dv-loop-res">${esc(r.result)}</span></summary>
             <div class="dv-steps">
+              <div class="dv-loop-thumbs">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</div>
               <p><b>Conditions :</b> ${esc(r.setup)}</p>
               <p><b>${r.once ? 'Déroulé' : 'Boucle'} :</b> ${esc(r.loop)}</p>
               ${r.id ? `<a href="https://commanderspellbook.com/combo/${encodeURIComponent(r.id)}/" target="_blank" rel="noopener noreferrer">Fiche Commander Spellbook (anglais) ↗</a>` : ''}
             </div></details>`;
         }).join('')}` : '<div class="muted">Aucun combo reconnu dans le catalogue.</div>'}</div>
       </details>`;
-      const anaSec = an && !edit ? `<details class="dv-sec dv-sec-ana" data-dvsec="ana"${secOpen('ana')}>
+      const anaSec = an && !edit ? `<details class="dv-sec dv-sec-ana" data-dvsec="ana"${secOpen('ana', 1)}>
         <summary><span class="dv-sec-h"><span class="blk-title">📊 Analyse</span>${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</span></summary>
         <div class="dv-sec-c">
           <div class="dv-ana-c">
@@ -7663,7 +7664,7 @@
           ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b>${selCards.length ? ` <span class="muted">· ${selCards.reduce((t, x) => t + (Number(x.n) || 0), 0)} carte(s)</span><div class="dv-sel-cards">${selCards.map((x) => roundThumb(x.key, x.name, x.n)).join('')}</div>` : ' <span class="muted">· aucune carte</span>'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
         </div>
       </details>` : '';
-      const brkSec = br && !edit ? `<details class="dv-sec dv-sec-brk" data-dvsec="brk"${secOpen('brk')}>
+      const brkSec = br && !edit ? `<details class="dv-sec dv-sec-brk" data-dvsec="brk"${secOpen('brk', 1)}>
         <summary><span class="dv-sec-h"><span class="blk-title dv-brkt" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span></span></summary>
         <div class="dv-sec-c"><div class="dv-brd">
           <div class="muted">Estimation indicative · règles du 14 décembre 2026</div>
@@ -7696,7 +7697,7 @@
       }).join('')}</div></div>`).join('');
       const listViews = `${edit ? '' : `<span class="dv-views" role="group" aria-label="Format d’affichage de la liste du deck">${[['text', 'Texte', 'Voir le deck en format texte'], ['round', 'Miniatures', 'Voir le deck en format miniature (rond)'], ['card', 'Cartes', 'Voir le deck en format carte normal, avec le nom de la carte en dessous']].map(([k, l, t]) => `<button type="button" class="small ${dvf === k ? 'primary' : 'ghost'}" data-dvview="${k}" data-tip="${esc(t)}" title="${esc(t)}" aria-pressed="${dvf === k ? 'true' : 'false'}">${l}</button>`).join('')}</span>`}`;
       const listHtml = dvf === 'round' ? `<div class="dv-groups">${roundGroups}</div>` : dvf === 'card' ? `<div class="dv-groups">${cardGroups}</div>` : `<div class="dv">${textGroups}</div>`;
-      const listSec = `<details class="dv-sec dv-sec-list" data-dvsec="list"${edit ? ' open' : secOpen('list')}>\n        <summary><span class="dv-sec-h"><span class="blk-title">🃏 Liste du deck</span>${listViews}</span></summary>\n        <div class="dv-sec-c">${listHtml}</div>\n      </details>`;
+      const listSec = `<details class="dv-sec dv-sec-list" data-dvsec="list"${edit ? ' open' : secOpen('list', 1)}>\n        <summary><span class="dv-sec-h"><span class="blk-title">🃏 Liste du deck</span>${listViews}</span></summary>\n        <div class="dv-sec-c">${listHtml}</div>\n      </details>`;
       const gapInfo = (MT.Rules && MT.Rules.coverage) ? auditDeck(dk.db || {}, dk.cards || []) : null;
       const gapCards = gapInfo ? (gapInfo.gaps || []) : [];
       let gapPopHtml = '';
