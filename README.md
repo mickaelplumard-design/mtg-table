@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 139 cartes automatisées sur 34 482** (87,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 140 cartes automatisées sur 34 482** (87,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 602 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 759 cartes bloquées, 7 sans fiche.
+  **10 603 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 758 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 525 : **Drana and Linvala** (8 decks) — la statique Forge `GainsAbilitiesOf$ Creature.OppCtrl` (capacités activées des créatures adverses recopiées, via `fgGainActs`) et `ManaConversion$ AnyType->AnyColor` (le mana de n'importe quelle couleur paie les coûts colorés des capacités recopiées) sont reconnues ; la statique `CantBeActivated` existante empêche bien les adversaires d'activer leurs propres capacités. Vérifié avec Forge : la capacité recopiée d'une créature adverse part sur la pile et se règle avec un mana bleu pour un coût `{R}`, et l'activation est refusée côté adversaire.
+  Mesure à bases identiques : decks **10 602 → 10 603 / 11 368**, corpus **30 139 → 30 140 / 34 482**, bloquées **759 → 758** (corpus 4027 → 4026), pondéré **98,7 %**, 0 régression, 1082 → 1083 tests.
 - Lot 524 : **Varragoth, Bloodsky Sire** (9 decks) — la capacité Boast (Forge `Boast$ True`, accepté sur un nœud de capacité) fait chercher au joueur ciblé une carte dans sa bibliothèque, la mélange puis la met au-dessus (`ChangeZone | Origin$ Library | Destination$ Library | LibraryPosition$ 0`, `Chooser$ Targeted`) ; **Sigurd, Jarl of Ravensthorpe** (1 deck) se débloque au passage (`AddOrRemoveCounter` avec `Boast$ True`). Vérifié avec Forge : la carte choisie est bien au-dessus de la bibliothèque de la cible, les autres restent mélangées, et l'activation est refusée si la créature n'a pas attaqué.
   Mesure à bases identiques : decks **10 600 → 10 602 / 11 368**, corpus **30 137 → 30 139 / 34 482**, bloquées **761 → 759** (corpus 4029 → 4027), pondéré **98,6 → 98,7 %**, 0 régression, 1081 → 1082 tests.
 - Lot 523 : **Rooftop Storm** (6 decks) — la statique Forge `AlternativeCost` avec un filtre de carte (`ValidCard$ Creature.Zombie`) et un coût `{0}` est reconnue : les sorts de créature Zombie se lancent à `{0}` sans terrain, les autres créatures restent bloquées. Vérifié avec Forge.
