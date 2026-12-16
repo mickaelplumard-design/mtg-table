@@ -24617,5 +24617,37 @@ t('Great Unclean One : aucun adversaire sous vos PV → aucun jeton', () => {
   return toks.length === 0 ? true : toks.length + ' jeton(s) créé(s) alors qu’aucun adversaire n’a moins de PV';
 });
 
+// Grishnákh, Brash Instigator : amasse 2 puis, quand vous faites ainsi, prend le contrôle jusqu'à la fin
+// du tour d'une créature non-légendaire adverse de force <= celle de l'Armée amassée, la dégage, célérité.
+t('Grishnákh, Brash Instigator : cible filtrée par l’Armée amassée, contrôle + dégagement + célérité', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].tapped = true;
+  const big = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const leg = H.add(s, 'B', k('Yoshimaru, Beloved Companion'), 'battlefield');
+  const gr = H.add(s, 'A', k('Grishnákh, Brash Instigator'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: gr, free: true });
+  let it = null;
+  for (let i = 0; i < 120; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    const top = s.stack && s.stack[s.stack.length - 1];
+    if (!top) return 'la pile s’est vidée sans capacité réflexive';
+    if (top.fgRef === 'TrigGainControl') { it = top; break; }
+    MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!it) return 'capacité réflexive (TrigGainControl) absente de la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id).filter(Boolean);
+  if (!cands.includes(bear)) return 'Grizzly Bears 2/2 non proposé : ' + JSON.stringify(cands);
+  if (cands.includes(big)) return 'Hill Giant 3/3 proposé alors que l’Armée est 2/2';
+  if (cands.includes(leg)) return 'créature légendaire proposée à tort';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.cards[bear].ctrl !== 'A') return 'contrôle non pris : ' + s.cards[bear].ctrl;
+  if (s.cards[bear].tapped) return 'la créature n’a pas été dégagée';
+  if (!MT.Rules.kwOf(s, s.cards[bear]).haste) return 'la créature n’a pas la célérité';
+  H.nextTurn(s);
+  if (s.cards[bear].ctrl !== 'B') return 'contrôle non rendu à la fin du tour : ' + s.cards[bear].ctrl;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

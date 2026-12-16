@@ -407,7 +407,7 @@
       return out;
     } catch (e) { return ''; } finally { fgStkTyGuard = 0; }
   }
-  function fgValid(s, src, spec, o) {
+  function fgValid(s, src, spec, o, it0) {
     return String(fgReal(spec)).split(',').some((alt) => {
       const rawAlt = fgReal(alt).trim();
       const [ty, ...rest] = rawAlt.split('.');
@@ -706,7 +706,7 @@
           else {
             const d0 = src && s.db[src.key] ? s.db[src.key] : null;
             const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
-            if (sc0 && sc0.svar && sc0.svar.X != null) { try { xv = fgAmount(s, { ctrl: src.ctrl, src }, sc0, 'X', { me: src, src, lki: [] }); } catch (e) { xv = null; } }
+            if (sc0 && sc0.svar && sc0.svar.X != null) { try { xv = fgAmount(s, Object.assign({ ctrl: src.ctrl, src }, it0 ? { fgMemTrig: it0.fgMemTrig, x: it0.x } : {}), sc0, 'X', { me: src, src, lki: [] }); } catch (e) { xv = null; } }
             if (xv == null) xv = (src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0);
           }
           const v = m[1] === 'cmc' ? ((s.db[c.key] || {}).cmc || 0) : m[1] === 'power' ? pt(s, c).p : pt(s, c).t;
@@ -4327,11 +4327,11 @@
         if (x.sid) { // cible sur la pile (« exile any number of target spells ») : on valide la CARTE du sort, pas l'objet de pile
           const so = (s.stack || []).find((o) => o.sid === x.sid);
           const oc = so && so.cardId && s.cards[so.cardId];
-          if (oc && !fgValid(s, src || (s.cards[it.srcId] || null), vtg, { card: oc, tp: it.ctxPid, tgtPid: it.ctxTgt })) return false;
+          if (oc && !fgValid(s, src || (s.cards[it.srcId] || null), vtg, { card: oc, tp: it.ctxPid, tgtPid: it.ctxTgt }, it)) return false;
         } else {
           const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id], tp: it.ctxPid, tgtPid: it.ctxTgt }; // tp : « OwnedBy Player.TriggeredTarget » (Wrexial) ; tgtPid : Echoing Assault
           if (!s.cards[x.id] && !x.pid) return false;
-          if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo)) return false;
+          if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo, it)) return false;
         }
       } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
       // Fighter Class niveau 3 : « up to one target creature blocks it this combat if able » — seules les
@@ -6290,7 +6290,7 @@
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
-    Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
+    Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
@@ -7811,7 +7811,7 @@
       if (p.ValidTgts && !gyT) {
         const max = p.TargetMax ? Math.max(1, fgAmount(s, it, sc, p.TargetMax, ctx)) : 1;
         tg = ctx.lki.slice(ctx.ti, ctx.ti + max); ctx.ti += tg.length; ctx.prevLast = ctx.last; ctx.last = tg;
-        tg = tg.filter((t) => t.sid || (t.pid ? fgValid(s, me, p.ValidTgts, { pid: t.pid }) : cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id) })));
+        tg = tg.filter((t) => t.sid || (t.pid ? fgValid(s, me, p.ValidTgts, { pid: t.pid }, it) : cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id) }, it)));
       }
       const defd = (def, dflt) => {
         const out = [];
@@ -9030,16 +9030,25 @@
           // sans cible choisie, il ne faut pas donner la carte elle-même (`cards('Self')`).
           if (p.ValidTgts && !p.AllValid && nc) {
             // « Permanent.Other+YouCtrl » : le suffixe après « + » filtre le contrôleur (fgValid ne le lit pas)
-            const rawT = String(p.ValidTgts), tBase = rawT.split('+')[0];
+            const rawT = String(p.ValidTgts);
             const cands = bfCards(s).filter((o) => {
               if (o === me) return false;                                   // « another permanent »
               if (/YouCtrl/i.test(rawT) && o.ctrl !== ctrl) return false;
               if (/OppCtrl|NotYou/i.test(rawT) && o.ctrl === ctrl) return false;
-              return fgValid(s, me, tBase, { card: o });
+              return fgValid(s, me, rawT, { card: o, tp: it.ctxPid }, it);
             });
             if (!cands.length) { L(s, ctrl, `Aucun permanent valide à donner (§0).`, [me.key], 'warn'); break; }
             const rem = !!p.RememberControlled;
-            if (cands.length === 1) { if (giveControl(s, cands[0], nc)) { if (rem) me.fgMem = (me.fgMem || []).concat([cands[0].id]); L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, nc)}.`, [cands[0].key]); } }
+            if (cands.length === 1) {
+              const cc = cands[0];
+              if (p.LoseControl) { const lc = String(p.LoseControl).split(','); cc.ctrlTmp = (cc.ctrlTmp || []).concat({ by: nc, prev: cc.ctrl, src: me.id, eot: lc.includes('EOT'), leaves: lc.includes('LeavesPlay'), lose: lc.includes('LoseControl'), next: lc.includes('UntilTheEndOfYourNextTurn'), n: s.turn ? s.turn.n : 0 }); }
+              if (giveControl(s, cc, nc)) {
+                if (p.Untap === 'True') cc.tapped = false;
+                if (p.AddKWs) grantKw(cc, String(p.AddKWs).split(' & ').join(', ').toLowerCase());
+                if (rem) me.fgMem = (me.fgMem || []).concat([cc.id]);
+                L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, nc)}.`, [cc.key]);
+              }
+            }
             else { addPick(s, ctrl, `Quel permanent passes-tu à ${pn(s, nc)} ? (§0)`, cands.map((o) => o.id), { op: 'fgCtl', to: nc, rem, srcId: me.id, it, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key, 0, cands.map((o) => St().cardName(s, o))); return; }
             if (!p.SubAbility) break; // la suite de la chaîne est traitée comme d'habitude plus bas
           } for (const c of (p.AllValid ? all(p.AllValid) : cards('Self')).filter(onBf)) { if (p.LoseControl) { const lc = String(p.LoseControl).split(','); c.ctrlTmp = (c.ctrlTmp || []).concat({ by: nc, prev: c.ctrl, src: me.id, eot: lc.includes('EOT'), leaves: lc.includes('LeavesPlay'), lose: lc.includes('LoseControl'), next: lc.includes('UntilTheEndOfYourNextTurn'), n: s.turn ? s.turn.n : 0 }); } giveControl(s, c, nc); if (p.Untap === 'True') c.tapped = false; if (p.AddKWs) grantKw(c, String(p.AddKWs).split(' & ').join(', ').toLowerCase()); if (p.RememberControlled) me.fgMem = (me.fgMem || []).concat(c.id); L(s, nc, `${pn(s, nc)} prend le contrôle de §1 (§0).`, [me.key, c.key]); } break; }
@@ -10421,7 +10430,7 @@
           const ty = p.Type || 'Zombies'; const sing = ty.replace(/s$/, ''); const n = amt('Num');
           let army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type));
           if (!army) { makeTokens(s, ctrl, { key: 'tok:army:' + sing, name: sing + ' Army', nameFr: 'Armée ' + sing, colors: 'B', type: 'Token Creature — ' + sing + ' Army', typeFr: 'Jeton créature — ' + sing + ' Armée', text: '', power: '0', toughness: '0', img: null }, 1); army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type)); }
-          if (army) { addCtr(s, army, '+1/+1', n); L(s, ctrl, `${pn(s, ctrl)} amasse ${n} (§1).`, [me.key, army.key]); }
+          if (army) { addCtr(s, army, '+1/+1', n); if (p.RememberAmass === 'True') me.fgMem = (me.fgMem || []).concat([army.id]); L(s, ctrl, `${pn(s, ctrl)} amasse ${n} (§1).`, [me.key, army.key]); }
           break;
         }
         case 'Endure': { // 701.63a : le contrôleur du permanent choisit — N marqueurs +1/+1, sinon un jeton N/N Esprit blanc
