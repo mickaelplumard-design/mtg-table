@@ -12,10 +12,10 @@
   };
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const KW = ['flying', 'reach', 'vigilance', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'indestructible',
-    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp', 'modular', 'mayhem'];
+    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp', 'modular', 'mayhem', 'decayed'];
   const KW_FR = { shadow: 'ombre', horsemanship: 'équitation', toxic: 'toxique', flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
     'first strike': 'initiative', 'double strike': 'double initiative', menace: 'menace', indestructible: 'indestructible', haste: 'célérité',
-    defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation', mayhem: 'désordre' };
+    defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation', mayhem: 'désordre', decayed: 'décomposition' };
   const ALL5 = ['W', 'U', 'B', 'R', 'G'];
 
   // ---------- Lecture des cartes ----------
@@ -101,6 +101,7 @@
         const pm = p.match(/^protection from (.+)$/); if (pm) for (const w of pm[1].split(/,? and from |, from |, | and /)) { const x = PRO_W[w.trim()] || proType(w); if (x) kw['pro:' + x] = true; } }
     }
     if (/CARDNAME can't block/i.test(text)) kw.cantBlock = true;
+    if (kw.decayed) kw.cantBlock = true; // Décomposition (702.176) : ne peut pas bloquer
     if (/CARDNAME can't be blocked\.?$/im.test(text)) kw.unblockable = true;
     if (/CARDNAME can't attack/i.test(text) && !/CARDNAME can't attack those players/i.test(text)) kw.defender = true; // « At the beginning… can't attack those players » est une restriction de direction, pas Défenseur
     if (/CARDNAME can't be countered/i.test(text)) kw.uncounterable = true;
@@ -2946,6 +2947,7 @@
     }
     // « loses flying » (Marteau colossal) : la perte l'emporte sur toute source, y compris un mot-clé imprimé
     try { const fk = fx(s, c).kw || {}; for (const k in fk) if (fk[k] === false) delete outK[k]; } catch (e) {}
+    if (outK.decayed) outK.cantBlock = true; // Décomposition accordée (KW$ Decayed) : ne peut pas bloquer
     return outK; }
   // Équipage / selle : force utilisée par une créature pour engager — endurance à la place de la force
   // (Interface Ace, Giant Ox) ou force augmentée de N (Cloudspire Captain, Dynamite Diver).
@@ -5876,6 +5878,7 @@
     if (k.enlist) { const cand = bfCards(s).filter((o) => o.ctrl === c.ctrl && o.id !== c.id && isCreature(s.db, o) && !o.tapped && !cb.attackers[o.id] && !(o.sick && !kwOf(s, o).haste)); // 702.154 : choix fait en déclarant les attaquants
       if (cand.length) addPick(s, c.ctrl, `Enrôler (${St().cardName(s, c)}) : engager une créature qui n'attaque pas pour ajouter sa force ?`, cand.map((o) => o.id).concat('none'), { op: 'enlist', id: c.id }, c.key, 0, cand.map((o) => St().cardName(s, o)).concat('Non')); }
     if (k.myriad && living(s).some((q) => q !== c.ctrl && q !== def)) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Myriade : pour chaque autre adversaire, tu peux créer un jeton copie qui l’attaque.', cond: 'myriade', op: 'myriad', def, needT: false, nT: 0 }); L(s, c.ctrl, `⚡ Capacité déclenchée de §0 (myriade).`, [c.key], 'trigger'); } // 702.116
+    if (k.decayed) { (cb.decayed = cb.decayed || []).push(c.id); L(s, c.ctrl, `⚡ Capacité déclenchée de §0 (décomposition : sacrifiée à la fin du combat).`, [c.key], 'trigger'); } // 702.176a
     // Firebending accordée (Pump/PumpAll KW$ Firebending:N) : capacité déclenchée de la créature à l'attaque
     { let fb = 0; for (const key of Object.keys(k)) { const m = /^firebend:(\d+)$/.exec(key); if (m && k[key]) fb += +m[1]; }
       if (fb) trig(`Firebend ${fb}.`, 'firebending'); }
@@ -18018,6 +18021,7 @@
     }
     if (step !== 'upkeep') fire(s, 'F:Phase', { step, pid: s.turn.pid });
     if (step === 'ecombat' && s.combat && s.combat.myriad) { for (const id of s.combat.myriad) if (s.cards[id] && zoneOf(s, id) === 'battlefield' && !fgStat(s, 'CantExile', { card: s.cards[id], trig: true, trigCtrl: s.cards[id].ctrl })) St().moveCard(s, s.turn.pid, id, { zone: 'exile' }, true); s.combat.myriad = []; }
+    if (step === 'ecombat' && s.combat && s.combat.decayed) { for (const id of s.combat.decayed) { const c0 = s.cards[id]; if (!c0 || zoneOf(s, id) !== 'battlefield') continue; const q0 = c0.ctrl; St().moveCard(s, q0, id, { zone: 'graveyard' }, true); L(s, q0, `§0 est sacrifié(e) à la fin du combat (décomposition).`, [c0.key], 'sys'); } s.combat.decayed = []; }
     if (step === 'main1') for (const c of bfCards(s)) if (c.ctrl === s.turn.pid && sagaSc(s, c)) addCtr(s, c, 'lore', 1); // 714.3b : après l'étape de pioche
     if (step === 'main1') for (const id of s.players[s.turn.pid].zones.exile) { const c = s.cards[id]; if (c && c.paradigm && c.owner === s.turn.pid) addAsk(s, s.turn.pid, `Paradigme : lancer une copie de ${St().cardName(s, c)} sans payer son coût ?`, { op: 'paradigm', id }, c.key); }
     const act = s.turn.pid; const p = s.players[act];

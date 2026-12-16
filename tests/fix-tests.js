@@ -23342,5 +23342,41 @@ t('Necrogen Communion : créature enchantée avec toxique 2 (2 marqueurs poison 
   return true;
 });
 
+// Gisa, Glorious Resurrector : « If a creature an opponent controls would die, exile it instead » ;
+// « At the beginning of your upkeep, put all creature cards exiled with Gisa onto the battlefield
+// under your control. They gain decayed. » (décomposition : ne peut pas bloquer, sacrifiée en fin de combat)
+t('Gisa, Glorious Resurrector : exil au lieu de la mort, retour à l’entretien avec décomposition', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 12, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  const gisa = H.add(s, 'A', k('Gisa, Glorious Resurrector'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[gisa], 'A', s.cards[foe], 3, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, foe) !== 'exile') return 'créature adverse au cimetière (' + H.zone(s, foe) + ') au lieu de l’exil';
+  if (s.cards[foe].exBy !== gisa) return 'exBy = ' + s.cards[foe].exBy + ' (Gisa attendue)';
+  MT.Rules.dealDamage(s, s.cards[gisa], 'A', s.cards[mine], 3, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, mine) !== 'graveyard') return 'ta propre créature exilée à tort (' + H.zone(s, mine) + ')';
+  // Entretien : la carte exilée revient sous ton contrôle avec la décomposition
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s);
+  if (H.zone(s, foe) !== 'battlefield') return 'la carte exilée n’est pas revenue sur le champ de bataille (' + H.zone(s, foe) + ')';
+  if (s.cards[foe].ctrl !== 'A') return 'la créature revenue appartient à ' + s.cards[foe].ctrl;
+  const kw = MT.Rules.kwOf(s, s.cards[foe]);
+  if (!kw.decayed) return 'la créature revenue n’a pas la décomposition';
+  if (!kw.cantBlock) return 'la décomposition ne bloque pas le blocage';
+  if (MT.Rules.canBlockAny(s, s.cards[foe], 'A')) return 'elle peut encore bloquer';
+  // À l'attaque, elle est programmée pour être sacrifiée à la fin du combat
+  s.cards[foe].sick = false; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: foe, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!(s.combat.decayed || []).includes(foe)) return 'la décomposition n’a pas programmé le sacrifice en fin de combat';
+  MT.Rules.enter(s, 'ecombat');
+  if (H.zone(s, foe) !== 'graveyard') return 'elle n’a pas été sacrifiée à la fin du combat (' + H.zone(s, foe) + ')';
+  // contre-épreuve : sans attaque, pas de sacrifice
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
