@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 113 cartes automatisées sur 34 482** (87,3 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 130 cartes automatisées sur 34 482** (87,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 612 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 749 cartes bloquées, 7 sans fiche.
+  **10 615 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 746 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 517 : **Vastwood Hydra** (3 decks ; débloque aussi Broodlord et Jugan, the Rising Star) — « When CARDNAME dies, you may distribute a number of +1/+1 counters equal to the number of +1/+1 counters on CARDNAME among any number of creatures you control. » : `PutCounter` accepte `DividedAsYouChoose`, `ChoiceAmount` et `MinChoiceAmount`, demande les créatures que vous contrôlez puis la quantité pour chacune (répartition libre), la quantité venant de `TriggeredCard$CardCounters.P1P1`.
+  Vérifié : lancée avec X=3 → 3 marqueurs +1/+1, tuée → répartition 1 + 2 sur deux créatures choisies ; carte comptée automatisée par `coverage`.
+  Mesure : decks **10 612 → 10 615 / 11 368**, corpus **30 113 → 30 130 / 34 482**, bloquées **749 → 746** (corpus 4052 → 4035), gain 3 cartes (6 decks), 0 perte.
 - Lot 516 : **Neverwinter Hydra** (3 decks ; débloque aussi 8 cartes du corpus) — « As CARDNAME enters, roll X d6. It enters with a number of +1/+1 counters on it equal to the total of those results. » : le remplacement d'arrivée Forge (`K:ETBReplacement:Other`) était refusé parce que `ETB$ True` manquait à la liste blanche de `RollDice` et `PutCounter` ; ces paramètres (qui ne sont qu'un marqueur de moment, l'effet étant déjà exécuté à l'arrivée) sont acceptés, et `onEnter` transmet le X du lancement (`c.castX`) pour que `Count$xPaid` donne le bon nombre de dés. `coverage` reconnaît en plus la ligne du replacement par la `SpellDescription` de son SVar quand la chaîne est comprise.
   Vérifié : lancée avec X=3 (d6 fixés à 4), elle arrive avec 12 marqueurs +1/+1 ; avec X=0, aucun marqueur ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 611 → 10 612 / 11 368**, corpus **30 104 → 30 113 / 34 482**, bloquées **750 → 749** (corpus 4061 → 4052), gain 1 carte (3 decks), 0 perte.
