@@ -933,11 +933,152 @@
     if (e.sig && e.sig !== roomSig(r)) return false; // la salle a changé : autre partie
     return true;
   }
+  // ---------- Infobulle des salles ouvertes : résumé au survol du nom de la salle ----------
+  let roomTips = new Map();
+  let roomTipEl = null, roomTipCode = '', roomTipShowT = null, roomTipHideT = null;
+  const roomStateCache = new Map();
+  function tipArt(k, i) { try { return artResolue(k || '', i || ''); } catch (e) { return i || ''; } }
+  function roomTipPlayers(pl, names, cols) {
+    const list = Array.isArray(pl) && pl.length ? pl : (Array.isArray(names) ? names : []).map((n) => ({ n, c: '' }));
+    return list.filter((x) => x && x.n).map((x) => {
+      const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '') || ((cols && cols[x.n]) || '');
+      const ks = Array.isArray(x.ks) && x.ks.length ? x.ks.slice() : (x.k ? [x.k] : []);
+      const is = Array.isArray(x.is) ? x.is.slice() : (x.i ? [x.i] : []);
+      const cmds = [];
+      for (let i = 0; i < Math.max(ks.length, is.length); i++) { const im = tipArt(ks[i] || '', is[i] || ''); if (im) cmds.push(im); }
+      const pv = (x.pv !== undefined && x.pv !== null && x.pv !== '') ? Number(x.pv) : null;
+      const bf = Array.isArray(x.bf) ? x.bf.filter(Boolean) : null;
+      return { n: x.n, c, pv: Number.isFinite(pv) ? pv : null, cmds, bf };
+    });
+  }
+  function roomStateTip(st) {
+    const out = [];
+    if (!st || !st.players) return out;
+    for (const q of (st.order || Object.keys(st.players))) {
+      const p = st.players[q]; if (!p || !p.name) continue;
+      const d = p.deck || {};
+      const keys = []; const add = (k) => { if (k && !keys.includes(k)) keys.push(k); };
+      for (const cid of ((p.zones && p.zones.command) || [])) add(((st.cards || {})[cid] || {}).key);
+      if (!keys.length && Array.isArray(d.cards)) for (const e of d.cards) if (e && e.cmd && e.key) add(e.key);
+      if (!keys.length) for (const e of (d.cmds || [])) if (e && e.key) add(e.key);
+      const cmds = keys.map((k) => {
+        const ent = (st.db || {})[k] || (d.db || {})[k] || {};
+        return ent.img || ent.imgSmall || tipArt(k, '');
+      }).filter(Boolean);
+      const bf = [];
+      for (const cid of ((p.zones && p.zones.battlefield) || [])) {
+        const c = st.cards && st.cards[cid]; const k = c && c.key;
+        const ent = (st.db || {})[k] || {};
+        const im = ent.img || ent.imgSmall || (k ? tipArt(k, '') : '');
+        if (im) bf.push(im);
+      }
+      const pv = (p.life !== undefined && p.life !== null && p.life !== '') ? Number(p.life) : (Number(st.startLife) || 40);
+      out.push({ n: p.name, c: p.color || '', pv: Number.isFinite(pv) ? pv : 40, cmds, bf });
+    }
+    return out;
+  }
+  function fetchRoomState(code) {
+    const cle = String(code || '').toUpperCase();
+    const c = roomStateCache.get(cle);
+    if (c && Date.now() - c.t < 5000) return Promise.resolve(c.players);
+    return fetch('/api/saves/' + encodeURIComponent(cle), { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const arr = (j && j.state) ? roomStateTip(j.state) : [];
+        roomStateCache.set(cle, { t: Date.now(), players: arr });
+        return arr;
+      }).catch(() => []);
+  }
+  function mergeRoomTip(d, arr) {
+    for (const sp of (arr || [])) {
+      const p = d.players.find((x) => pubKey(String(x.n || '')) === pubKey(String(sp.n || '')));
+      if (!p) { d.players.push(sp); continue; }
+      if (sp.pv !== null && sp.pv !== undefined) p.pv = sp.pv;
+      if (sp.c && !p.c) p.c = sp.c;
+      if ((!p.cmds || !p.cmds.length) && sp.cmds && sp.cmds.length) p.cmds = sp.cmds;
+      if (sp.bf) p.bf = sp.bf;
+    }
+  }
+  function roomTipHTML(d) {
+    const h = [`<div class="rtip-hd"><b>${esc(d.code)}</b><span class="rtip-st">${d.phase === 'game' ? `Tour ${+d.turn || 1}` : 'salle ouverte'}</span></div>`];
+    for (const p of d.players) {
+      h.push('<div class="rtip-pl"><div class="rtip-line">');
+      h.push(`<span class="rtip-nm"${p.c ? ` style="color:${esc(p.c)};font-weight:600"` : ''}>${esc(p.n)}</span>`);
+      if (p.pv !== null && p.pv !== undefined) h.push(`<span class="rtip-pv">❤ ${esc(String(p.pv))} PV</span>`);
+      for (const im of (p.cmds || []).slice(0, 2)) h.push(`<span class="rtip-cmd"><img src="${esc(im)}" alt="" draggable="false"></span>`);
+      h.push('</div>');
+      if (d.phase === 'game') {
+        if (p.bf === null || p.bf === undefined) h.push(`<div class="rtip-bf rtip-wait">${d.noState ? 'Aperçu indisponible' : 'Chargement de l’aperçu…'}</div>`);
+        else if (!p.bf.length) h.push('<div class="rtip-bf rtip-empty">Plateau vide</div>');
+        else {
+          const show = p.bf.slice(0, 10);
+          h.push(`<div class="rtip-bf">${show.map((im) => `<img src="${esc(im)}" alt="" draggable="false">`).join('')}${p.bf.length > show.length ? `<span class="rtip-more">+${p.bf.length - show.length}</span>` : ''}</div>`);
+        }
+      }
+      h.push('</div>');
+    }
+    if (!d.players.length) h.push('<div class="rtip-empty">Aucun joueur</div>');
+    return `<div class="rtip">${h.join('')}</div>`;
+  }
+  function positionRoomTip(anchor) {
+    if (!roomTipEl || roomTipEl.hidden) return;
+    const r = roomTipEl.getBoundingClientRect();
+    const a = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+    let x = a ? a.left : (innerWidth - r.width) / 2;
+    let y = a ? a.bottom + 8 : 80;
+    if (a && y + r.height > innerHeight - 8) y = Math.max(8, a.top - r.height - 8);
+    x = Math.max(8, Math.min(x, innerWidth - r.width - 8));
+    roomTipEl.style.left = x + 'px'; roomTipEl.style.top = y + 'px';
+  }
+  function hideRoomTip() {
+    roomTipCode = '';
+    if (roomTipEl) { roomTipEl.hidden = true; roomTipEl.innerHTML = ''; }
+  }
+  function showRoomTip(code, anchor) {
+    const d = roomTips.get(code); if (!d) return;
+    if (!roomTipEl) { roomTipEl = document.getElementById('roomTip'); if (!roomTipEl) { roomTipEl = document.createElement('div'); roomTipEl.id = 'roomTip'; roomTipEl.setAttribute('role', 'tooltip'); document.body.appendChild(roomTipEl); } }
+    roomTipCode = code;
+    roomTipEl.innerHTML = roomTipHTML(d);
+    roomTipEl.hidden = false;
+    positionRoomTip(anchor);
+    if (d.needState) {
+      const code0 = code;
+      fetchRoomState(code).then((arr) => {
+        d.needState = false;
+        if (arr && arr.length) mergeRoomTip(d, arr); else d.noState = true;
+        if (!roomTipEl.hidden && roomTipCode === code0) { roomTipEl.innerHTML = roomTipHTML(d); positionRoomTip(anchor); }
+      });
+    }
+  }
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const t = e.target.closest && e.target.closest('#roomsList [data-rtip]');
+    if (t) {
+      clearTimeout(roomTipHideT);
+      clearTimeout(roomTipShowT);
+      roomTipShowT = setTimeout(() => { if (t.isConnected) showRoomTip(t.dataset.rtip, t); }, 100);
+    }
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (e.pointerType === 'touch') return;
+    const t = e.target.closest && e.target.closest('#roomsList [data-rtip]');
+    if (t) { clearTimeout(roomTipShowT); roomTipHideT = setTimeout(hideRoomTip, 60); }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    const t = e.target.closest && e.target.closest('#roomsList [data-rtip]'); if (!t) return;
+    clearTimeout(roomTipShowT);
+    roomTipShowT = setTimeout(() => { if (t.isConnected) showRoomTip(t.dataset.rtip, t); }, 450);
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.pointerType === 'touch') { clearTimeout(roomTipShowT); hideRoomTip(); } }));
+  document.addEventListener('scroll', () => hideRoomTip(), true);
+
   function renderRooms(rooms) {
     // Une salle que je viens de fermer avec « Annuler » disparaît tout de suite, même si le serveur
     // l'annonce encore quelques secondes (sinon on voit une salle ouverte impossible à rejoindre).
     if (sallesFermees.size) rooms = (Array.isArray(rooms) ? rooms : []).filter((r) => !sallesFermees.has(String(r.code || '').toUpperCase()));
     rooms = rooms || [];
+    const tips = new Map();
     const last = LS.get('mt.lastjoin', null);
     let saves = MT.Net.savedGames();
     if (sallesFermees.size) saves = saves.filter((g) => !sallesFermees.has(String(g.code || '').toUpperCase()));
@@ -1031,26 +1172,10 @@
     const plTxtGame = (r) => {
       const list = Array.isArray(r.pl) && r.pl.length ? r.pl : (r.players || []).map((n) => ({ n, c: '' }));
       if (!list.length) return '-';
-      return list.map((x, xi) => {
+      return list.map((x) => {
         const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '');
-        const cs = String(x.c || '').split('|');
-        // Nouvelle annonce : ks/is contient tous les commandants (partenaires compris).
-        // Ancienne annonce (un seul k/i, ou hôte pas encore rechargé) : on complète avec la sauvegarde locale.
-        let keys = Array.isArray(x.ks) && x.ks.length ? x.ks.slice() : (x.k ? [x.k] : []);
-        let imgs = Array.isArray(x.is) ? x.is.slice() : (x.i ? [x.i] : []);
-        const sv = (keys.length < 2 || !imgs.some(Boolean)) ? cmdsDuSave(r.code, x.n) : null;
-        if (sv && sv.keys.length > keys.length) { keys = sv.keys.slice(); imgs = sv.imgs.slice(); }
-        const nDots = Math.max(keys.length, imgs.length, 1);
-        let dots = '';
-        for (let i = 0; i < nDots; i++) {
-          const key = keys[i] || '';
-          let art = artResolue(key, imgs[i] || '');
-          if (!art && sv && sv.keys[i] === key && sv.imgs[i]) art = sv.imgs[i];
-          if (!art && i === 0 && !key && imgs[0]) art = artResolue('', imgs[0]);
-          dots += cmdDot(cs[i] || '', art, key);
-        }
-        return `<span class="plg">${xi ? '<span class="vs">vs</span>' : ''}${dots}<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span></span>`;
-      }).join('');
+        return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>`;
+      }).join(', ');
     };
     // Joueurs d'une partie complète (état sauvegardé ou partie en cours) avec leurs commandants :
     // sert aux parties enregistrées et à la partie en pause dans la salle où je suis.
@@ -1070,8 +1195,16 @@
         const ci = typeof raw === 'string' ? raw : (Array.isArray(raw) ? raw.join('') : '');
         return { k, i: img, c: ci };
       });
+      const bf = [];
+      for (const cid of ((p.zones && p.zones.battlefield) || [])) {
+        const k = st.cards && st.cards[cid] && st.cards[cid].key;
+        const ent = (k && (st.db || {})[k]) || (d.db || {})[k] || {};
+        const im = ent.img || ent.imgSmall || (k ? artResolue(k, '') : '');
+        if (im) bf.push(im);
+      }
+      const pv = (p.life !== undefined && p.life !== null && p.life !== '') ? Number(p.life) : (Number(st.startLife) || 40);
       return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
-        k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '' };
+        k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '', pv: Number.isFinite(pv) ? pv : 40, bf };
     }).filter((x) => x.n));
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
@@ -1105,8 +1238,12 @@
       // commandants : la liste doit être la même sur l'iPhone et sur l'ordinateur.
       const plSave = !st ? (Array.isArray(g.pl) ? g.pl : []) : plTxtJeu(st);
       const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, cols);
-      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> ${DOT} <span class="muted">${where}</span>
-        <span class="muted">${DOT} ${who}</span></span>
+      const codeCle = String(g.code || '').toUpperCase();
+      const playersTip = roomTipPlayers(paused ? plSave : [], names, cols);
+      tips.set(codeCle, { code: g.code, phase: paused ? 'game' : 'lobby', turn: (st && st.turn ? st.turn.n : (g.turn || 1)), players: playersTip,
+        needState: paused && (!st || playersTip.some((p) => p.bf === null)) });
+      return `<li class="mine"><span class="grow"><b class="room-name" data-rtip="${esc(codeCle)}">${esc(g.code)}</b> <span class="muted">${where}</span>
+        <span class="muted">${who}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
         ${(estHote || estAdmin) ? `<button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button>` : ''}</li>`;
     }).join('');
@@ -1137,8 +1274,13 @@
       const inPlayers = (r.players || []).some((n) => meKey && pubKey(String(n)) === meKey);
       const isAdmin = estAdminNom(LS.get('mt.name', ''));
       const back = (last && last.code === r.code) || hostedByMe;
-      return `<li><span class="grow"><b>${esc(r.code)}</b> ${DOT} ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">${DOT} ${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], colsOf(r))}</span></span>
+      const plRoom = inGame ? plSalle(r) : (Array.isArray(r.pl) ? r.pl : []);
+      const playersTip = roomTipPlayers(plRoom, r.players || [], colsOf(r));
+      const roomCle = String(r.code || '').toUpperCase();
+      tips.set(roomCle, { code: r.code, phase: r.phase || 'lobby', turn: r.turn, players: playersTip,
+        needState: inGame || playersTip.some((p) => p.pv === null) });
+      return `<li><span class="grow"><b class="room-name" data-rtip="${esc(roomCle)}">${esc(r.code)}</b> ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
+        <span class="muted">${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], colsOf(r))}</span></span>
         ${inGame
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
@@ -1147,19 +1289,31 @@
           : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
-    const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
-      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> ${DOT} <span class="ok">Salle ouverte</span> <span class="muted">${DOT} Tu es dedans</span></span></li>` : '';
+    const hereOk = /^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game');
+    if (hereOk) {
+      const herePl = (V && V.order && V.order.length) ? plTxtJeu(V) : [];
+      tips.set(curCode, { code: curCode, phase: 'lobby', turn: 0,
+        players: roomTipPlayers(herePl, [LS.get('mt.name', '')], {}), needState: false });
+    }
+    const hereHTML = hereOk
+      ? `<li class="here"><span class="grow"><b class="room-name" data-rtip="${esc(curCode)}">${esc(curCode)}</b> <span class="ok">Salle ouverte</span> <span class="muted">Tu es dedans</span></span></li>` : '';
     // Partie en cours ramenée au salon (« Quitter » en partie) : elle reste dans Salles ouvertes,
     // avec un bouton « Reprendre » (au lieu d'un bouton séparé dans le bloc Jouer).
-    const pausedHere = (V && V.phase === 'game' && V.auSalon && /^[A-Z0-9]{4,}$/.test(curCode))
-      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> ${DOT} <span class="muted">Tour ${(V.turn && V.turn.n) || 1}</span>
-        <span class="muted">${DOT} ${plTxtGame({ pl: plTxtJeu(V), code: curCode })}</span></span>
+    const pausedHereOk = !!(V && V.phase === 'game' && V.auSalon && /^[A-Z0-9]{4,}$/.test(curCode));
+    if (pausedHereOk) {
+      tips.set(curCode, { code: curCode, phase: 'game', turn: (V.turn && V.turn.n) || 1,
+        players: roomTipPlayers(plTxtJeu(V)), needState: false });
+    }
+    const pausedHere = pausedHereOk
+      ? `<li class="here"><span class="grow"><b class="room-name" data-rtip="${esc(curCode)}">${esc(curCode)}</b> <span class="muted">Tour ${(V.turn && V.turn.n) || 1}</span>
+        <span class="muted">${plTxtGame({ pl: plTxtJeu(V), code: curCode })}</span></span>
         <button class="small primary" data-rreprendre="1" title="Reprendre la partie là où elle en était">Reprendre</button></li>` : '';
     const rl = $('#roomsList');
     const html = pausedHere + hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
+    roomTips = tips;
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
     // reconstruisait la liste et effaçait le ✓ armé, la suppression ne partait jamais.
-    if (rl && rl.dataset.html !== html) { rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl); }
+    if (rl && rl.dataset.html !== html) { hideRoomTip(); rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl); }
   }
   // Codes dont la poubelle est armée (✓) : conservés hors du HTML pour survivre à un redessin
   const armes = new Map();

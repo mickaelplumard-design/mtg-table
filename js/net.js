@@ -169,8 +169,10 @@
         // commandants, dans l'ordre, pour afficher les deux bulles d'un deck partenaire.
         pl: pids.map((q) => {
           const infos = cmdInfoOf(q);
-          return { n: state.players[q].name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
-            k: (infos[0] && infos[0].k) || '', ks: infos.map((x) => x.k), is: infos.map((x) => x.i), col: state.players[q].color || '' };
+          const p = state.players[q] || {};
+          const pv = (p.life !== undefined && p.life !== null && p.life !== '') ? Number(p.life) : (Number(state.startLife) || 40);
+          return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
+            k: (infos[0] && infos[0].k) || '', ks: infos.map((x) => x.k), is: infos.map((x) => x.i), col: p.color || '', pv: Number.isFinite(pv) ? pv : 40 };
         }) };
     }
     // Salle inactive : retirée de la liste (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h).
