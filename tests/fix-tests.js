@@ -27563,5 +27563,28 @@ t('General Marhault Elsdragon : +3/+3 par créature bloquante', () => {
   return true;
 });
 
+// 1097. Kari Zev, Skyship Raider : jeton Ragavan exilé à la fin du combat (Token.AtEOT$ ExileCombat)
+t('Kari Zev, Skyship Raider : Ragavan attaque puis est exilé à la fin du combat', () => {
+  const cov = MT.Rules.coverage(db, k('Kari Zev, Skyship Raider'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 82, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const kari = H.add(s, 'A', k('Kari Zev, Skyship Raider'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: kari, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s, 30);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && c.ctrl === 'A');
+  if (toks.length !== 1) return 'jeton Ragavan attendu : ' + toks.length;
+  const tok = toks[0];
+  if (!/monkey/i.test(String(s.db[tok.key].type || ''))) return 'jeton inattendu : ' + s.db[tok.key].type;
+  if (!tok.tapped) return 'Ragavan devrait arriver engagé';
+  if (!(s.combat && s.combat.attackers[tok.id])) return 'Ragavan devrait arriver attaquant';
+  MT.Rules.enter(s, 'ecombat');
+  if (s.cards[tok.id] || s.players.A.zones.battlefield.includes(tok.id)) return 'Ragavan est encore sur le champ de bataille à la fin du combat';
+  if (!(s.log || []).some((l) => /exil/i.test(String(l.msg || '')))) return 'aucune trace d’exil dans le journal';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

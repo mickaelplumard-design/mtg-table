@@ -7614,8 +7614,9 @@
       if (p.Activator != null && !/^(Player|You)$/.test(p.Activator)) return 'param ' + api + '.Activator';
       // Animate.AtEOT : seules la fin de tour « sacrifice » (Sneak Attack) et « exile » (Molten Echoes) sont exécutées
       if (api === 'Animate' && p.AtEOT != null && !/^(Sacrifice|Exile)$/.test(p.AtEOT)) return 'mode Animate.AtEOT';
-      // Token.AtEOT : seul « sacrifice à la prochaine étape de fin » est exécuté (Chandra, Acolyte of Flame)
-      if (api === 'Token' && p.AtEOT != null && !/^Sacrifice$/i.test(p.AtEOT)) return 'mode Token.AtEOT';
+      // Token.AtEOT : « sacrifice à la prochaine étape de fin » (Chandra, Acolyte of Flame) et
+      // « exile à la fin du combat » (Kari Zev, Skyship Raider ; Geist of Saint Traft)
+      if (api === 'Token' && p.AtEOT != null && !/^(Sacrifice|ExileCombat)$/i.test(p.AtEOT)) return 'mode Token.AtEOT';
       // ChangeZone.AtEOT : seul « Hand » est exécuté (« Return that creature to your hand at the beginning
       // of the next end step » — Ilharg) ; les autres fins de tour restent bloquées plutôt que comptées à moitié.
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
@@ -8883,6 +8884,7 @@
           if (p.ImprintTokens === 'True') me.fgImp = (me.fgImp || []).concat(made);
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
           if (p.AtEOT === 'Sacrifice') for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // « Sacrifice them at the beginning of the next end step. » (Chandra, Acolyte of Flame)
+          if (/^ExileCombat$/i.test(String(p.AtEOT || ''))) for (const id of made) { s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key }); L(s, ctrl, `§0 sera exilé(e) à la fin du combat (§1).`, [s.cards[id].key, me.key]); } // « Exile that token at end of combat. » (Kari Zev ; Geist of Saint Traft)
           if (p.WithCountersType) { const cn = amt('WithCountersAmount') || 0;
             if (cn > 0) for (const id of made) for (const ck of fgCtrNames(p.WithCountersType)) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); } }
           break;
@@ -20240,6 +20242,15 @@
         if (!s.combat || !Object.keys(s.combat.attackers).length) return enter(s, 'ecombat');
         if (asUnblAsk(s, false)) return; combatDamage(s, false); return startPrio(s);
       case 'ecombat':
+        // Effets retardés « à la fin du combat » : exiler le jeton (Kari Zev ; Geist of Saint Traft)
+        if (s.delayed && s.delayed.some((d) => d.ecombat)) {
+          const due = s.delayed.filter((d) => d.ecombat); s.delayed = s.delayed.filter((d) => !d.ecombat);
+          for (const d of due) {
+            const c = s.cards[d.id]; if (!c || zoneOf(s, d.id) !== d.from) continue;
+            St().moveCard(s, c.owner, d.id, { zone: d.to }, true);
+            L(s, c.owner, `§0 est exilé(e) à la fin du combat (effet retardé de §1).`, [c.key, d.key]);
+          }
+        }
         for (const id of (s.combat && s.combat.ringSac) || []) { const b = s.cards[id]; if (!b || zoneOf(s, id) !== 'battlefield' || fgStat(s, 'CantSacrifice', { card: b })) continue; St().moveCard(s, b.ctrl, id, { zone: 'graveyard' }, true); L(s, b.ctrl, `${pn(s, b.ctrl)} sacrifie §0 (l'Anneau).`, [b.key]); fire(s, 'F:Sacrificed', { pid: b.ctrl, card: b }); }
         return startPrio(s);
       case 'main2': s.combat = null; return startPrio(s);
