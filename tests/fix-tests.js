@@ -27192,5 +27192,57 @@ t('Anya, Merciless Angel : bonus par adversaire sous la moitié exacte et indest
   return check(7, true);
 });
 
+const arvinox = { name: 'Arvinox, the Mind Flail', type: 'Legendary Enchantment Creature — Horror', cost: '{4}{B}{B}{B}', power: '9', toughness: '9',
+  text: "Arvinox isn't a creature unless you control three or more permanents you don't own.\nAt the beginning of your end step, exile the bottom card of each opponent's library face down.\nFor as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells." };
+
+t('Arvinox, the Mind Flail : exil du dessous, visibilité privée et lancement d’un permanent adverse au mana de toute couleur', () => {
+  const s = H.game3({ ...db, arvinox, prize: { name: 'Prize', type: 'Artifact', cost: '{U}', text: '' },
+    trick: { name: 'Trick', type: 'Sorcery', cost: '{U}', text: '' } });
+  const id = H.add(s, 'A', 'arvinox', 'battlefield');
+  const prize = H.add(s, 'B', 'prize', 'library');
+  const top = H.add(s, 'B', k('Forest'), 'library');
+  const land = H.add(s, 'B', k('Forest'), 'library');
+  s.players.B.zones.library = [top, land, prize];
+  const trick = H.add(s, 'C', 'trick', 'library');
+  s.players.C.zones.library = [trick];
+  const end = (pid) => {
+    s.turn.pid = pid; s.turn.step = 'end'; s.prio = { pid, passed: [] };
+    MT.Rules._fg.fire(s, 'end', { pid });
+    H.resolve(s);
+  };
+  end('B');
+  if (!s.players.B.zones.library.includes(prize)) return 'exil pendant le tour adverse';
+  end('A');
+  if (!s.players.B.zones.exile.includes(prize) || s.players.B.zones.library.join() !== [top, land].join() || !s.players.C.zones.exile.includes(trick)) return 'les cartes du dessous de B et C ne sont pas exilées';
+  end('A');
+  if (!s.players.B.zones.exile.includes(land) || !s.cards[prize].faceDown) return 'exil face cachée manquant';
+  if (MT.State.viewFor(s, 'A').cards[prize].key !== 'prize' || !MT.State.viewFor(s, 'B').cards[prize].hidden || !MT.State.viewFor(s, 'C').cards[prize].hidden) return 'visibilité de l’exil incorrecte';
+  MT.State._.moveCard(s, 'A', id, { zone: 'graveyard' }, true);
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] }; s.players.A.pool = { G: 1 };
+  if (MT.Rules.castCheck(s, 'A', land).ok || MT.Rules.castCheck(s, 'A', trick).ok) return 'permission incorrecte pour un terrain ou un rituel';
+  if (!MT.Rules.castCheck(s, 'A', prize).ok) return 'artefact injouable avec {G} après le départ de la source';
+  H.act(s, 'A', { type: 'cast', id: prize });
+  H.resolve(s);
+  return (s.players.A.zones.battlefield.includes(prize) && s.cards[prize].owner === 'B' && !s.cards[prize].faceDown && !s.players.A.pool.G
+    && !s.log.some((x) => /✋/.test(x.msg))) || 'l’artefact ne se résout pas sous A pour {G}, ou le journal signale un effet manuel';
+});
+
+t('Arvinox, the Mind Flail : créature seulement avec trois permanents contrôlés appartenant à autrui', () => {
+  const s = H.game3({ ...db, arvinox });
+  const id = H.add(s, 'A', 'arvinox', 'battlefield');
+  const creature = () => { MT.Rules.sba(s); return MT.Rules.isType(s, s.cards[id], 'Creature'); };
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  if (creature()) return 'créature sans permanent adverse';
+  const foreign = ['B', 'C', 'B'].map((pid) => H.add(s, pid, k('Forest'), 'hand'));
+  foreign.slice(0, 2).forEach((x) => MT.State._.moveCard(s, 'A', x, { zone: 'battlefield', pid: 'A' }, true));
+  if (creature()) return 'créature avec deux permanents adverses et un terrain propre';
+  MT.State._.moveCard(s, 'A', foreign[2], { zone: 'battlefield', pid: 'A' }, true);
+  if (!creature()) return 'non-créature au seuil de trois';
+  MT.State._.moveCard(s, 'A', foreign[2], { zone: 'graveyard' }, true);
+  if (creature() || !MT.Rules.isType(s, s.cards[id], 'Enchantment')) return 'type incorrect après la perte du troisième permanent';
+  MT.State._.moveCard(s, 'A', id, { zone: 'hand' }, true);
+  return MT.Rules.isType(s, s.cards[id], 'Creature') || 'la condition déborde hors du champ de bataille';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

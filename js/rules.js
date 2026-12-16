@@ -113,6 +113,8 @@
     return kw;
   }
   // Lignes logiques : les puces « • » d'un « choose one — » restent avec leur ligne.
+  const EXILE_BOTTOM_FD = /^exile the bottom card of each opponent['’]s library face down\./i;
+  const CAST_FD_PERMANENTS = /^for as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells\.?$/i;
   function lines2(text) {
     const L = String(text).split('\n');
     // Carte « réversible » (layout reversible_card) : la fiche répète la MÊME face après une ligne « // »,
@@ -120,7 +122,11 @@
     // On coupe la seconde moitié quand elle est identique à la première.
     const sep = L.findIndex((l) => /^\/\/\s*$/.test(l.trim()));
     if (sep > 0 && L.slice(0, sep).join('\n').trim() === L.slice(sep + 1).join('\n').trim()) return lines2(L.slice(0, sep).join('\n'));
-    const out = []; for (const l of L) { if (/^•/.test(l.trim()) && out.length) out[out.length - 1] += '\n' + l.trim(); else out.push(l); } return out; }
+    const out = []; for (const l of L) {
+      const prev = out[out.length - 1];
+      if (prev && (/^•/.test(l.trim()) || (EXILE_BOTTOM_FD.test(prev.slice(prev.indexOf(',') + 1).trim()) && CAST_FD_PERMANENTS.test(l)))) out[out.length - 1] += '\n' + l.trim();
+      else out.push(l);
+    } return out; }
   // Mots-clés déclencheurs → leur texte de règles (lu ensuite par les motifs habituels)
   function kwRules(line) { let m;
     if ((m = line.match(/^Afterlife (\d+)(?: \(|$)/))) return [`When CARDNAME dies, create ${m[1] === '1' ? 'a 1/1 white and black Spirit creature token' : m[1] + ' 1/1 white and black Spirit creature tokens'} with flying.`];
@@ -2202,6 +2208,10 @@
       { const g = grantLine(l); if (g) { out.push(g); continue; } }
       { const m0 = l.match(/^As long as enchanted permanent is an Equipment, it has "([^"]+)"$/i); if (m0) { out.push({ scope: 'you', p: 0, t: 0, kw: [], grant: { sel: { att: 'aura', eqHost: true }, txt: [m0[1]], kw: [] } }); continue; } } // Rune of Mortality / Rune of Might
       let m;
+      if ((m = l.match(/^CARDNAME isn['’]t a creature unless you control ([a-z]+|\d+) or more permanents you don['’]t own$/i))) {
+        const n = NUM[m[1].toLowerCase()] || +m[1];
+        if (n > 0) { out.push({ scope: 'self', foreignPermMin: n, p: 0, t: 0, kw: [] }); continue; }
+      }
       if ((m = l.match(/^CARDNAME gets ([+-]\d+)\/([+-]\d+) for each opponent whose life total is less than half their starting life total$/i))) {
         out.push({ scope: 'self', perOppHalfLife: true, p: +m[1], t: +m[2], kw: [] }); continue;
       }
@@ -2584,10 +2594,10 @@
     if (!db) return EMPTY; // UI sans db (shim) : ne jamais jeter au milieu d'un rendu
     if (!c || !c.key) return EMPTY;
     if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
-    if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
+    if (c.faceDown && !c.exileLook) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
     const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.copyName ? '#cn' + c.copyName : '') + (c.copyTy ? '#cy' + c.copyTy : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '') + (c.etbTypes && c.etbTypes.length ? '#et' + c.etbTypes.join(',') : '');
-    const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
+    const kt = k + (c.foreignPermNotCre ? '#fnc' : '') + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
     if (c.copyTypes) { // copie qui « est aussi un artefact » (Phyrexian Metamorph) : type avant le tiret
@@ -2602,6 +2612,11 @@
     if (/\bLevel up\b/.test(String(f.text || ''))) f.text = levelerText(f.text); // lignes « LEVEL a-b » + « N/N » : structurelles
     if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, '');
     if (c.notCre) f.type = String(f.type || '').replace(/\s*\bCreature\b/, '').replace(/\s+—.*$/, ''); // Enduring revenu : enchantement non-créature // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
+    if (c.foreignPermNotCre) {
+      const [sup, sub = ''] = String(f.type || '').split(/\s+—\s+/);
+      const rest = sub.split(' ').filter((x) => x && !FG_CTYPES.has(x.toLowerCase())).join(' ');
+      f.type = sup.replace(/\s*\bCreature\b/, '').trim() + (rest ? ' — ' + rest : '');
+    }
     if (c.ringB && !/\bLegendary\b/.test(f.type)) f.type = 'Legendary ' + f.type; // porteur de l'Anneau
     if (c.lmOn && !/\bCreature\b/.test(f.type)) f.type = f.type.replace(/\bArtifact\b/, 'Artifact Creature');
     if (c.crewed && !/\bCreature\b/.test(f.type)) f.type = String(f.type).replace(/\bArtifact\b/, 'Artifact Creature'); // véhicule piloté
@@ -4787,7 +4802,8 @@
       if (c.onAdventure && c.owner === pid && !land) out.push({ alt: 'adventure', via: 'depuis l’exil (aventure)' });
       const mpSub = (!mp0 || !mp0.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp0.ifSub + '\\b', 'i').test(info(s.db, o).type)))
         && (!mp0 || !mp0.selfType || new RegExp('\\b' + mp0.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
-      if (mp0 && mpSub && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey });
+      const permanentOk = !mp0 || !mp0.permanentSpell || (!land && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type));
+      if (mp0 && mpSub && permanentOk && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey });
       const fo = rmk('foretell'); if (c.foretold && c.owner === pid && fo && s.turn && s.turn.n > c.foretold) out.push({ alt: 'foretell', via: 'prédite', cost: fo.cost });
       if (c.plotted && c.owner === pid && s.turn && s.turn.n > c.plotted && my) out.push({ alt: 'plot', via: 'préparée (plot), sans payer son coût', free: true, sorcery: true });
       if (my && c.owner !== pid && rm.stash.some((k) => (c.counters || {})[k] > 0)) out.push({ alt: 'stash', via: 'depuis l’exil (marqueur)', anyMana: true, land });
@@ -5432,6 +5448,7 @@
     const p = s.players[pid];
     s.players[loc.pid].zones[loc.zone].splice(loc.i, 1);
     if (loc.zone === 'exile' && c.gyExileLink) delete c.gyExileLink;
+    if (c.exileLook) delete c.exileLook;
     p.peek = p.peek.filter((x) => x !== id);
     if (loc.zone === 'command') c.casts = (c.casts || 0) + 1;
     c.ctrl = pid; c.tapped = false; c.faceDown = false;
@@ -11228,6 +11245,21 @@
     return true;
   }
   function applyEffects(s, it, text, src) {
+    const exileAndCast = String(text || '').trim().match(EXILE_BOTTOM_FD);
+    if (exileAndCast && CAST_FD_PERMANENTS.test(String(text).trim().slice(exileAndCast[0].length).trim())) {
+      if (it.dry) return;
+      const pid = it.ctrl;
+      for (const q of living(s)) {
+        if (q === pid) continue;
+        const id = s.players[q].zones.library.at(-1);
+        if (!id) continue;
+        St().moveCard(s, pid, id, { zone: 'exile', exileLook: pid }, true);
+        if (zoneOf(s, id) !== 'exile') continue;
+        s.cards[id].mayPlay = { pid, until: 'forever', zones: ['exile'], permanentSpell: true, anyMana: true };
+        L(s, pid, `Exile face cachée la carte du dessous de la bibliothèque de ${pn(s, q)}.`, []);
+      }
+      return;
+    }
     if (keywordTeamPump(s, it, src, String(text || '').trim())) return;
     if (SNOW_CAST_COUNTER.test(String(text || '').replace(/\s*\(\{S\} is mana from a snow source\.\)\s*$/i, '').trim())) {
       if (!it.dry) {
@@ -19864,6 +19896,12 @@
     for (let k = 0; k < 3 && fgTypes(s); k++);
     fgAttMod(s);
     fgZoneKw(s); // Blood Moon retire la capacité d'Urborg : on recalcule jusqu'à stabilité
+    const battlefield = bfCards(s);
+    for (const c of battlefield) {
+      const st = info(s.db, c).statics.find((x) => x.foreignPermMin);
+      const off = !!st && battlefield.filter((o) => o.ctrl === c.ctrl && o.owner !== c.ctrl).length < st.foreignPermMin;
+      if (!!c.foreignPermNotCre !== off) c.foreignPermNotCre = off;
+    }
     for (const pid of living(s)) { const p = s.players[pid]; if (p.lifeSeen != null && p.life < p.lifeSeen) {
       fire(s, 'F:LifeLost', { pid, dmg: p.lifeSeen - p.life }); fire(s, 'F:LifeLostAll', { pid, dmg: p.lifeSeen - p.life }); } p.lifeSeen = p.life; }
     for (const c of bfCards(s)) { const sg = c.counters && c.counters.lore && sagaSc(s, c); // 714.4 : dernier chapitre atteint et résolu → sacrifiée

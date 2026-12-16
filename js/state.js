@@ -265,6 +265,8 @@
     if (c.meldK && from.zone === 'battlefield' && to.zone !== 'battlefield') { c.copyOf = null; c.meldK = false; } // 712.4c : chaque carte reprend sa face
     if (c.mutU && from.zone === 'battlefield' && to.zone !== 'battlefield') { for (const x of c.mutU) { const o = s.cards[x]; if (!o) continue; if (o.token) { delete s.cards[x]; continue; } o.ctrl = o.owner; s.players[o.owner].zones[to.zone].push(x); } c.mutU = null; c.mutK = null; } // mutation : toutes les cartes partent ensemble
     c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.plotted = 0; // permissions liées à la zone quittée
+    if (c.foreignPermNotCre && to.zone !== 'battlefield') delete c.foreignPermNotCre;
+    if (c.exileLook) delete c.exileLook;
     if (from.zone === 'battlefield' && to.zone !== 'battlefield') { c.castHand = false; c.castFrom = null; } // « wasn't cast from your hand / from a graveyard » ne survit pas à un changement de zone
     const p = s.players[from.pid];
     p.peek = p.peek.filter((x) => x !== id);
@@ -286,6 +288,7 @@
       if (from.zone !== 'battlefield') { c.tapped = false; c.back = !!to.back; } // « return it to the battlefield transformed »
       if (to.x != null) { c.x = clamp(to.x); c.y = clamp(to.y); } else autoPlace(s, dest, c);
     }
+    if (to.zone === 'exile' && to.exileLook) { c.faceDown = true; c.exileLook = to.exileLook; }
     const arr = s.players[dest].zones[to.zone];
     if (to.zone === 'library') {
       if (to.pos === 'bottom') arr.push(id); else if (typeof to.pos === 'number') arr.splice(to.pos, 0, id); else arr.unshift(id);
@@ -943,7 +946,7 @@
           if (k === 'library') vis = (seesLib(pid) && ((p.searching && !(p.search && p.search.top)) || p.peek.includes(id))) || (idx === 0 && !!topVis);
           else if (k === 'hand') vis = sees(pid) || p.handRevealed || String(viewer).startsWith('spec:'); // les spectateurs voient toutes les mains
           else if (k === 'battlefield') vis = !c.faceDown || sees(c.ctrl);
-          else if (k === 'exile' && c.faceDown) vis = sees(pid); // exilée face cachée (Dissimulation) : visible par son propriétaire
+          else if (k === 'exile' && c.faceDown) vis = sees(c.exileLook || pid); // visibilité de dissimulation, ou permission explicite
           v.cards[id] = vis ? c : hide(c);
         });
       }
