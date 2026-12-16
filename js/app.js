@@ -1832,7 +1832,14 @@
         // (sinon une ancienne couleur, rose par exemple, revenait dans les autres listes).
         for (const q of (V.order || Object.keys(V.players || {}))) {
           const p = V.players && V.players[q];
-          if (p && p.name && p.color && String(colorMemo(p.name)) !== String(p.color)) rememberColor(p.name, String(p.color));
+          if (!p || !p.name || !p.color) continue;
+          // Mon propre siège : tant que la couleur que je viens de choisir dans ⚙ n'est pas
+          // encore revenue dans l'état, ne pas l'écraser avec l'ancienne couleur de l'état.
+          if (ownPid && q === ownPid && meP && p.name === meP.name) {
+            const key = ((net && net.code) || '') + '|' + p.name;
+            if (colorAppliedFor !== key) continue;
+          }
+          if (String(colorMemo(p.name)) !== String(p.color)) rememberColor(p.name, String(p.color));
         }
         // Noms colorés : on redessine bibliothèque et statistiques quand joueurs ou couleurs changent
         const sig = (V && V.order ? V.order : []).map((pid) => { const p = V.players[pid] || {}; return (p.name || '') + ':' + (p.color || ''); }).join('|');
@@ -2117,7 +2124,7 @@
         <div class="gc-filters gc-filters-cards"${gcState.tab === 'cards' ? '' : ' hidden'}>
           <input id="gcSearch" class="gc-search" placeholder="Recherche" autocomplete="off" aria-label="Rechercher une carte Game Changer" title="Rechercher une carte">
           <select id="gcType" aria-label="Filtrer par type">${opt(GC_TYPE_OPTS)}</select>
-          <button type="button" id="gcColorBtn" class="gc-dd-btn" aria-haspopup="listbox" aria-label="Filtrer par couleur">${gcColorHTML(gcState.color)}</button>
+          <button type="button" id="gcColorBtn" class="gc-dd-btn${gcState.color !== 'all' ? ' fil-on' : ''}" aria-haspopup="listbox" aria-label="Filtrer par couleur">${gcColorHTML(gcState.color)}</button>
         </div>
         <div class="gc-filters gc-filters-bans"${gcState.tab === 'bans' ? '' : ' hidden'}>
           <input id="gcBanSearch" class="gc-search" placeholder="Recherche" autocomplete="off" aria-label="Rechercher une carte bannie" title="Rechercher une carte">
@@ -2147,6 +2154,7 @@
       </div>`;
     $('#gcSearch').value = gcState.q; $('#gcBanSearch').value = gcState.banQ;
     $('#gcType').value = gcState.type;
+    $('#gcType').classList.toggle('fil-on', gcState.type !== 'all');
     box.oninput = (e) => {
       const t = e.target;
       if (t.id === 'gcSearch') { gcState.q = t.value; renderGCList_(); }
@@ -2157,7 +2165,7 @@
       if (cbtn) {
         const r = cbtn.getBoundingClientRect();
         showMenu(r.left, r.bottom + 4, GC_COLOR_OPTS.map(([v, l]) => ({ html: gcColorHTML(v), cls: gcState.color === v ? 'on' : '', fn: () => {
-          gcState.color = v; const b = $('#gcColorBtn'); if (b) b.innerHTML = gcColorHTML(v); renderGCList_();
+          gcState.color = v; const b = $('#gcColorBtn'); if (b) { b.innerHTML = gcColorHTML(v); b.classList.toggle('fil-on', v !== 'all'); } renderGCList_();
         } })));
         return;
       }
@@ -2183,7 +2191,7 @@
     };
     box.onchange = (e) => {
       const t = e.target;
-      if (t.id === 'gcType') { gcState.type = t.value; renderGCList_(); }
+      if (t.id === 'gcType') { gcState.type = t.value; t.classList.toggle('fil-on', t.value !== 'all'); renderGCList_(); }
       if (t && t.blur) t.blur();
     };
     box.dataset.built = '1';
@@ -2228,7 +2236,7 @@
     }).join('');
     if (!myName) opts += `<option value="mine">${esc(mineLabel)}</option>`;
     if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'all'; }
-    { const wb = $('#deckWho'); if (wb) { const o = selEl.options[selEl.selectedIndex] || selEl.options[0]; wb.textContent = o ? o.textContent : 'Tous les decks'; } }
+    { const wb = $('#deckWho'); if (wb) { const o = selEl.options[selEl.selectedIndex] || selEl.options[0]; wb.textContent = o ? o.textContent : 'Tous les decks'; wb.classList.toggle('fil-on', selEl.value !== 'all'); } }
     const who = selEl.value;
     // Deck pris par un joueur : on retient SON nom et SA couleur (la ligne prend cette couleur,
     // plus de texte « joué par … » dans la bibliothèque)
@@ -2324,7 +2332,7 @@
     const sel = $('#deckWhoSel'); if (!sel) return;
     sel.value = v; if (sel.value !== v) sel.value = 'all';
     LS.set('mt.deckWho', sel.value);
-    const b = $('#deckWho'); if (b) { const o = sel.options[sel.selectedIndex] || sel.options[0]; b.textContent = o ? o.textContent : 'Tous les decks'; }
+    const b = $('#deckWho'); if (b) { const o = sel.options[sel.selectedIndex] || sel.options[0]; b.textContent = o ? o.textContent : 'Tous les decks'; b.classList.toggle('fil-on', sel.value !== 'all'); }
     renderDeckList();
     try { const b = $('#deckWho'); if (b) b.blur(); } catch (e) { /* ignore */ }
   }

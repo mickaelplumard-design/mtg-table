@@ -65,7 +65,7 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .home-actions { display: grid; gap: 10px; }
 .home-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 0; }
 .home-tabs button { border-radius: 10px 10px 0 0; border-bottom: none; background: var(--bg2); color: var(--muted); padding: 10px 6px; }
-.home-tabs button.on { background: var(--bg); color: var(--text, #fff); border-color: var(--accent); font-weight: 600; }
+.home-tabs button.on { background: var(--bg); color: var(--text, #fff); border-color: var(--accent); font-weight: 700; }
 .home-pane { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--accent); border-radius: 0 0 10px 10px; background: var(--bg); }
 .home-pane[hidden] { display: none; }
 .home-pane p { margin: 0; font-size: 13px; }
@@ -1183,7 +1183,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #noRoom .home-tabs { display: flex; align-items: flex-end; gap: 0; margin: 0; padding: 0; background: none; border-bottom: 1px solid #ffffff42; }
 #noRoom .home-tabs button { flex: 1 1 0; min-width: 0; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: #ffffff08; color: var(--muted); padding: 8px 6px; font-size: 13px; font-weight: 500; margin-bottom: 0; }
 #noRoom .home-tabs button:hover { background: #ffffff12; }
-#noRoom .home-tabs button.on { background: #0c1015; color: var(--accent); border-color: #ffffff42; border-bottom: 0; margin-bottom: -1px; height: 36px; padding-bottom: 9px; z-index: 2; font-weight: 600; }
+#noRoom .home-tabs button.on { background: #0c1015; color: var(--accent); border-color: #ffffff42; border-bottom: 0; margin-bottom: -1px; height: 36px; padding-bottom: 9px; z-index: 2; font-weight: 700; }
 #noRoom .home-pane { border: 1px solid #ffffff42; border-top: 0; border-radius: 0 0 10px 10px; background: #0c1015; padding: 12px 14px; gap: 8px; box-shadow: 0 2px 10px #00000045; }
 #noRoom .home-pane p { font-size: 12.5px; }
 #roomsBox h3 { display: flex; align-items: center; justify-content: space-between; }
@@ -1208,7 +1208,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .stats-tabs > button { min-width: 0; }
 .stats-tabs button { flex: none; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
 .stats-tabs button:hover { background: #ffffff14; }
-.stats-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+.stats-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }
 .stats-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; align-content: start; }
 .stats-list li { display: flex; align-items: center; gap: 8px; background: #0003; border-radius: 8px; padding: 7px 9px; font-size: 13px; }
 .stats-list .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1347,7 +1347,7 @@ html.touch .room-acts #roomSettingsBtn { padding: 0 8px; font-size: 15px; }
   border: 1px solid transparent; border-radius: 7px; background: #ffffff08; color: var(--muted); }
 #noRoom .home-tabs button:hover { background: #ffffff14; }
 #noRoom .home-tabs button.on { height: auto; margin: 0; padding: 7px 10px; background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }
 #noRoom .home-pane { border: 0; border-radius: 8px; background: #0003; box-shadow: none; padding: 10px 12px; gap: 9px; }
 #noRoom .home-pane p { font-size: 12px; color: var(--muted); }
 
@@ -1403,7 +1403,7 @@ html.touch .room-acts #roomSettingsBtn { padding: 0 8px; font-size: 15px; }
   border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
 #room #homeTabs button:hover { background: #ffffff14; }
 #room #homeTabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }
 #statsBox .stats-tabs { margin: 0 0 0 auto; flex: none; gap: 6px; }
 #statsBox .stats-tabs button { padding: 4px 8px; font-size: 11.5px; }
 #statsBox > h3 { flex-wrap: wrap; row-gap: 6px; }
@@ -2627,7 +2627,7 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
   border: 1px solid #3a434f; background: transparent; color: var(--text); }
 #gcBox .gc-tabs button:hover { background: #ffffff10; color: #fff; }
 #gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
-  border-color: #3a434f; font-weight: 600; }
+  border-color: #3a434f; font-weight: 700; }
 #gcCards { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
 .gc-filters { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: none; }
 /* Même flèche vers le bas pour tous les filtres du salon (Coût, Types, Couleurs, Decks de …) */
@@ -2924,7 +2924,7 @@ html.txt-grand #modal .dv-up-s, html.txt-grand #modal .dv-loop-res, html.txt-gra
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  font-weight: 600;
+  font-weight: 700;
   box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* Noms de blocs en accent plein : bordure assortie (la règle « bordures neutres » du salon ne
@@ -2980,4 +2980,16 @@ html.txt-grand #room .panel .blk-title .muted { font-size: 15px; }
 html.txt-grand #room #gcBox .gc-tabs button { height: 38px; min-height: 38px; font-size: 15px; }
 @media (max-width: 519px) {
   html.txt-grand #room #gcBox .gc-tabs { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; gap: 4px 6px; }
+}
+
+/* Filtres du salon (type, couleur, auteur des decks) : peau de sélection dès qu'une valeur
+   réelle est choisie ; les valeurs par défaut « Tous les … » restent neutres. */
+#gcBox .gc-filters select.fil-on,
+#gcBox .gc-filters .gc-dd-btn.fil-on,
+#deckPanel #deckWho.fil-on {
+  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }

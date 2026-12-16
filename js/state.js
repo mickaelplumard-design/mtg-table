@@ -707,9 +707,10 @@
       case 'setStrict': if (pid === hostPid) { s.strict = !!a.on; log(s, pid, `Règles strictes : ${s.strict ? 'activées' : 'désactivées (manipulation libre)'}.`, [], 'sys'); } break;
       case 'setMull': if (pid === hostPid && ['first', 'all', 'none'].includes(a.mode)) s.mullFree = a.mode; break;
       case 'setColor': { // chacun choisit sa couleur dans le salon ; deux joueurs ne peuvent pas avoir la même
-        const col = String(a.color || '').toLowerCase();
-        if (!COLORS.includes(col) || !s.players[pid] || s.players[pid].color === col) break;
-        const holder = s.order.find((q) => q !== pid && s.players[q] && s.players[q].color === col);
+        const raw = String(a.color || '').toLowerCase();
+        const col = COLORS.find((c) => c.toLowerCase() === raw);
+        if (!col || !s.players[pid] || String(s.players[pid].color || '').toLowerCase() === raw) break;
+        const holder = s.order.find((q) => q !== pid && s.players[q] && String(s.players[q].color || '').toLowerCase() === raw);
         const old = s.players[pid].color;
         s.players[pid].color = col;
         if (holder) s.players[holder].color = old; // échange : les couleurs restent distinctes
