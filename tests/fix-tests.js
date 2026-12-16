@@ -27762,5 +27762,50 @@ t('Prehistoric Pet : renvoie une créature en main pendant ton tour, capacité r
   return true;
 });
 
+t('Assimilation Aegis : copie la créature exilée uniquement pendant cet attachement', () => {
+  const enter = 'When Assimilation Aegis enters, exile up to one target creature until Assimilation Aegis leaves the battlefield.';
+  const attach = 'Whenever Assimilation Aegis becomes attached to a creature, for as long as Assimilation Aegis remains attached to it, that creature becomes a copy of a creature card exiled with Assimilation Aegis.';
+  const fixture = { name: 'Assimilation Aegis', type: 'Artifact — Equipment', cost: '{1}{W}{U}', cmc: 3,
+    text: [enter, attach, 'Equip {2}'].join('\n'), forge: [
+      'Name:Assimilation Aegis',
+      `T:Mode$ ChangesZone | ValidCard$ Card.Self | Destination$ Battlefield | Execute$ TrigChangeZone | TriggerDescription$ ${enter}`,
+      'SVar:TrigChangeZone:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | ValidTgts$ Creature | TargetMin$ 0 | TargetMax$ 1 | Duration$ UntilHostLeavesPlay',
+      `T:Mode$ Attached | ValidSource$ Card.Self | TriggerZones$ Battlefield | ValidTarget$ Creature | Execute$ TrigClone | TriggerDescription$ ${attach}`,
+      'SVar:TrigClone:DB$ Clone | Choices$ Creature.ExiledWithSource | CloneTarget$ TriggeredTargetLKICopy | Duration$ UntilUnattached | ChoiceZone$ Exile', 'K:Equip:2'
+    ].join('\n') };
+  const key = 'aegis-fixture';
+  const flyer = { name: 'Exiled model', type: 'Creature — Bird', power: '3', toughness: '4', text: 'Flying' };
+  const s = H.game({ ...db, [key]: fixture, 'aegis-flyer': flyer });
+  const model = H.add(s, 'B', 'aegis-flyer', 'battlefield');
+  const first = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const second = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const id = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  for (let i = 0; i < 8 && s.stack.at(-1)?.cardId === id; i++) H.act(s, s.prio.pid, { type:'pass' });
+  const etb = s.stack.at(-1);
+  if (!etb) return 'déclenchement d’arrivée absent';
+  H.act(s, 'A', { type:'setTargets', sid:etb.sid, targets:[{ id:model }] }); H.resolve(s);
+  if (H.zone(s, model) !== 'exile') return 'le modèle adverse n’a pas été exilé';
+  const equip = (host, resolveAll = true) => {
+    s.prio = { pid:'A', passed:[] }; s.players.A.pool = { C:2 };
+    H.act(s, 'A', { type:'activate', id, idx:0 });
+    const it = s.stack.at(-1);
+    if (!it || it.srcId !== id) return false;
+    H.act(s, 'A', { type:'setTargets', sid:it.sid, targets:[{ id:host }] });
+    for (let i = 0; i < 8 && s.stack.at(-1)?.sid === it.sid; i++) H.act(s, s.prio.pid, { type:'pass' });
+    if (resolveAll) H.resolve(s);
+    return s.cards[id].attachedTo === host;
+  };
+  if (!equip(first)) return 'le premier équipement a échoué';
+  if (!MT.Rules.kwOf(s, s.cards[first]).flying || MT.Rules.pt(s, s.cards[first]).p !== 3) return 'la première créature équipée ne copie pas le modèle exilé';
+  if (!equip(first, false) || s.stack.length) return 'rééquiper le même hôte ne doit pas créer un nouvel attachement';
+  if (!equip(second)) return 'le transfert de l’équipement a échoué';
+  if (MT.Rules.kwOf(s, s.cards[first]).flying || !MT.Rules.kwOf(s, s.cards[second]).flying) return 'la copie ne suit pas le nouvel attachement';
+  if (!equip(first, false) || !s.stack.length) return 'le nouvel attachement ne déclenche pas la capacité';
+  MT.State._.moveCard(s, 'A', id, { zone:'graveyard' }, true); H.resolve(s); MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[first]).flying || MT.Rules.kwOf(s, s.cards[second]).flying || H.zone(s, model) !== 'battlefield') return 'au départ de l’équipement, la copie ou l’exil persiste';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

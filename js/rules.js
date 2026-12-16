@@ -307,7 +307,7 @@
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
     'LosesGame', 'TurnBegin', 'RolledDie', 'RolledDieOnce', 'Connive', 'Transformed', 'Mutates', 'BecomeMonarch',
     'SacrificedOnce', 'MilledOnce', 'LifeLostAll', 'SpellCastOrCopy', 'SpellCopy', 'Countered', 'CounterRemoved', 'PayLife', 'BecomesCrewed', 'ChangesController', 'SearchedLibrary',
-    'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin', 'Unattached', 'Forage']);
+    'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin', 'Attached', 'Unattached', 'Forage']);
   for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition', 'OrderDuplicates', 'IsSingleTarget']) FG_PARAMS.add(x);
   const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController', 'ValidAttachment'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end', Cleanup: 'cleanup' };
@@ -779,7 +779,8 @@
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
       && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
       && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
-    return ok(p);
+    // Adopter uniquement la famille dont la durée et les modèles sont implémentés.
+    return ok(p) && (p.Mode !== 'Attached' || fgExiledAttachClone(fgNode(sc, p.Execute)));
   }
   function forgeTriggers(d, name, text, trig) {
     if (!d || !d.forge) return trig;
@@ -1906,6 +1907,7 @@
       case 'DayTimeChanges': r = true; break;
       case 'ElementalBend': r = vc('ValidPlayer', { pid: ctx.pid }); break;
       case 'Exploited': r = vc('ValidCard', { card: o }) && vc('ValidSource', ctx.other ? { card: ctx.other } : null); break;
+      case 'Attached': r = vc('ValidSource', { card: o }) && vc('ValidTarget', ctx.other ? { card: ctx.other } : null); break;
       case 'Unattached': r = vc('ValidAttachment', { card: o }) && vc('ValidObject', ctx.other ? { card: ctx.other } : null); break;
       case 'RingTemptsYou': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidCard', o ? { card: o } : null); break;
       case 'TapAll': r = (ctx.ids || []).some((id) => s.cards[id] && fgValid(s, c, p.ValidCards || 'Card', { card: s.cards[id] })); break;
@@ -3184,8 +3186,42 @@
   // Détacher un équipement / une aura de son porteur (Akiri, « unattach »)
   // « Whenever CARDNAME becomes unattached from a permanent » (Grafted Exoskeleton, Grafted Wargear) :
   // l'événement part quand un équipement / une aura QUITTE son hôte ou passe sur un autre, l'objet restant en jeu.
-  function noAttach(s, c) { if (!c || !c.attachedTo) return false; const host = s.cards[c.attachedTo]; c.attachedTo = null; if (host) fire(s, 'F:Unattached', { card: c, other: host, pid: c.ctrl }); return true; }
-  function reAttach(s, c, host) { if (!c || !host) return; const prev = c.attachedTo && c.attachedTo !== host.id ? s.cards[c.attachedTo] : null; c.attachedTo = host.id; if (prev) fire(s, 'F:Unattached', { card: c, other: prev, pid: c.ctrl }); }
+  function noAttach(s, c) { if (!c || !c.attachedTo) return false; const host = s.cards[c.attachedTo]; c.attachedTo = null; if (host) { expireAttachedClone(s, host); fire(s, 'F:Unattached', { card: c, other: host, pid: c.ctrl }); } return true; }
+  function reAttach(s, c, host) {
+    if (!c || !host || c.attachedTo === host.id) return;
+    const prev = c.attachedTo && s.cards[c.attachedTo];
+    c.attachedTo = host.id; c.attachRev = (c.attachRev || 0) + 1;
+    if (prev) { expireAttachedClone(s, prev); fire(s, 'F:Unattached', { card: c, other: prev, pid: c.ctrl }); }
+    fire(s, 'F:Attached', { card: c, other: host, pid: c.ctrl });
+  }
+  function fgExiledAttachClone(p) {
+    return !!p && p.DB === 'Clone' && p.Duration === 'UntilUnattached' && p.CloneTarget === 'TriggeredTargetLKICopy'
+      && p.ChoiceZone === 'Exile' && p.Choices === 'Creature.ExiledWithSource'
+      && !Object.keys(p).some((k) => !['DB', 'Duration', 'CloneTarget', 'ChoiceZone', 'Choices', 'ChoiceTitle'].includes(k));
+  }
+  function attachedCloneValid(s, host, o) {
+    const src = s.cards[o.src];
+    return !!src && src.attachedTo === host.id && src.attachRev === o.rev && src.bfEntry === o.entry
+      && (host.bfEntry || 0) === o.hostEntry && zoneOf(s, src.id) === 'battlefield' && zoneOf(s, host.id) === 'battlefield';
+  }
+  const ATTACH_COPY_FIELDS = ['copyOf', 'copyKeepTxt', 'copyTypes', 'copyName', 'copyTy', 'nonLeg', 'copyFgTrig', 'cloneEot', 'cloneDur'];
+  function expireAttachedClone(s, host) {
+    while (host.attachClone && !attachedCloneValid(s, host, host.attachClone)) {
+      const o = host.attachClone; host.attachClone = o.prev;
+      if (host.copyOf !== o.model || host.cloneEot || host.cloneDur) { host.attachClone = null; break; }
+      for (const k of ATTACH_COPY_FIELDS) delete host[k];
+      Object.assign(host, o.saved);
+    }
+  }
+  function attachedClone(s, pid, o, id) {
+    const host = s.cards[o.host], src = s.cards[o.src], model = s.cards[id];
+    if (!host || !model || !attachedCloneValid(s, host, o) || !fgValid(s, src, 'Creature.ExiledWithSource', { card: model })) return;
+    const saved = {};
+    for (const k of ATTACH_COPY_FIELDS) { if (host[k] !== undefined) saved[k] = host[k]; delete host[k]; }
+    host.attachClone = { ...o, saved, prev: host.attachClone || null, model: model.key };
+    host.copyOf = model.key;
+    L(s, pid, `§0 devient une copie de §1 tant que §2 y reste attaché(e).`, [host.key, model.key, src.key]);
+  }
   function ldetach(s, pid, c) { if (!c) return; const host = c.attachedTo && s.cards[c.attachedTo]; noAttach(s, c); L(s, pid, `§0 est détaché${host ? ' de §1' : ''}.`, host ? [c.key, host.key] : [c.key]); }
   // Absorption N (Lymph Sliver) : nombre de blessures prévenues
   function absorbOf(s, c) {
@@ -6639,7 +6675,7 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
-    ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
+    ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
@@ -7750,10 +7786,10 @@
         if (!tp.Execute || !fgTOk(sc, tp0)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && !fgExiledAttachClone(p) && (p.ChoiceZone === 'Exile' || !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
-        || (p.GainThisAbility && !(((/^A#/.test(ref)) || ((sc.trig || []).some((t) => /this ability/i.test(t.TriggerDescription || '')))) && (p.ValidTgts || p.Defined))))) return 'clone';
+        || (p.GainThisAbility && !(((/^A#/.test(ref)) || ((sc.trig || []).some((t) => /this ability/i.test(t.TriggerDescription || '')))) && (p.ValidTgts || p.Defined)))))) return 'clone';
       if (api === 'RollDice') {
         if (p.Defined && !/^(You|Player|EachPlayer|All)$/.test(p.Defined)) return 'dé ' + p.Defined;
         if (p.RememberHighestPlayer && p.RememberHighestPlayer !== 'True') return 'dé RememberHighestPlayer';
@@ -9069,6 +9105,7 @@
           }
           // « exile target … until CARDNAME leaves the battlefield » (Banishing Light, Ossification, Grasp of Fate)
           if (api === 'ChangeZone' && p.Duration === 'UntilHostLeavesPlay' && to === 'exile' && (it.targets || []).length) {
+            if (zoneOf(s, me.id) !== 'battlefield' || (it.srcBfEntry != null && (s.cards[me.id].bfEntry || 0) !== it.srcBfEntry)) break;
             const tg = (it.targets || []).map((x) => s.cards[x.id]).filter((c) => c && zoneOf(s, c.id) === 'battlefield');
             for (const c of tg) { St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true); (me.linkedExile = me.linkedExile || []).push(c.id); L(s, ctrl, `§0 est exilé(e) jusqu’au départ de §1 du champ de bataille.`, [c.key, me.key]); }
             if (tg.length) break;
@@ -9995,6 +10032,17 @@
           break;
         }
         case 'Clone': { // « CARDNAME becomes a copy of target … (until end of turn) »
+          if (fgExiledAttachClone(p)) {
+            const host = cardOf(it.ctxOtherId), src = cardOf(me.id);
+            if (!host || !src || !it.ctxAttach) break;
+            const o = { op: 'fgAttachedClone', host: host.id, src: src.id, ...it.ctxAttach };
+            if (!attachedCloneValid(s, host, o)) break;
+            const pool = s.order.flatMap((pid) => s.players[pid].zones.exile).map(cardOf)
+              .filter((model) => model && fgValid(s, src, p.Choices, { card: model }));
+            if (pool.length === 1) attachedClone(s, ctrl, o, pool[0].id);
+            else if (pool.length > 1) addPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte exilée à copier', pool.map((model) => model.id), o, me.key, null, pool.map((model) => St().cardName(s, model)));
+            break;
+          }
           // « jusqu'à ton prochain tour » (Taskmaster) : la copie survit au tour adverse, effacée au début du nôtre.
           const cDur = (c2) => { c2.cloneDur = /^UntilYourNextTurn$/.test(p.Duration || '') ? { pid: ctrl, n: s.turn ? s.turn.n : 0 } : null; };
           // « except his name is … and he's a legendary Human … » : nom et ligne de types remplacés (RemoveCardTypes$ / AddTypes$).
@@ -16931,6 +16979,7 @@
       }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
+        ctxAttach: ev === 'F:Attached' && ctx.card && ctx.other ? { rev: ctx.card.attachRev, entry: ctx.card.bfEntry, hostEntry: ctx.other.bfEntry || 0 } : undefined,
         gyVisit: fgGySelfPresent(t.fg) ? (c.gyVisit || 0) : undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
@@ -18665,6 +18714,7 @@
       const fe2 = me2 && fgEntry(s, o.it); if (o.rest && fe2) forgeRun(s, o.it, fe2.sc, o.rest, { me: me2, src: me2, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
+    if (o.op === 'fgAttachedClone') { attachedClone(s, ch.pid, o, value); return true; }
     if (o.op === 'fgAttach') { // aura arrivée sur le champ de bataille : choix de ce qu'elle enchante
       const c = s.cards[o.card], h = s.cards[value];
       if (!c || !h || zoneOf(s, h.id) !== 'battlefield') return false;
@@ -19594,6 +19644,7 @@
   function onMove(s, c, from, to) {
     if (s.phase !== 'game') return;
     if (from !== to) c.zoneRev = (c.zoneRev || 0) + 1; // 400.7 : même id technique, nouvel objet
+    if (from === 'battlefield' && to !== 'battlefield' && c.attachedTo && s.cards[c.attachedTo]) expireAttachedClone(s, s.cards[c.attachedTo]);
     if (from === 'exile' && to !== 'exile' && c.gyExileLink) delete c.gyExileLink;
     if (to === 'graveyard' && from !== 'graveyard' && c) {
       c.gyVisit = (c.gyVisit || 0) + 1;
@@ -19634,6 +19685,7 @@
     }
     if (from === 'battlefield' && to !== 'battlefield') {
       const wasCreature = isCreature(s.db, c);
+      delete c.attachClone;
       if (c.attachedTo) c.lastAttached = c.attachedTo; else delete c.lastAttached; // hôte au moment du départ (Reality Acid, Parallax Dementia)
       c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.pw = false; c.attachedTo = null;
       // Animate Dead quitte le champ de bataille : déclencheur retardé « that creature's controller sacrifices it »
@@ -19932,6 +19984,7 @@
     return (s.choices || []).some((ch) => { const o = ch.op || {}; return (o.srcId === id || o.card === id) && /^(fgPick|choosePlayerOnEnter|chooseDirOnEnter|chooseType|chooseColorOnEnter)$/.test(o.op); });
   }
   function sba(s) {
+    for (const c of bfCards(s)) if (c.attachClone) expireAttachedClone(s, c);
     // Règle 122.3 : annuler les marqueurs opposés sur un même permanent (y compris posés hors addCtr)
     if (s.players && s.order) for (const q3 of s.order) { const P4 = s.players[q3]; if (!P4) continue;
       for (const id3 of (P4.zones.battlefield || [])) { const c3 = s.cards[id3]; if (c3 && c3.counters && c3.counters['+1/+1'] && c3.counters['-1/-1']) annihilateCtr(s, c3); } }
