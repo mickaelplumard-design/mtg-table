@@ -21691,5 +21691,47 @@ t('Winter Orb : un seul terrain se dégage par étape, et tous si l’orbe est e
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// Lot 513 : Tuktuk Scrapper — « Destroy | RememberDestroyed$ True » puis « DealDamage | Defined$ TargetedController |
+// NumDmg$ X | ConditionCheckSVar$ Y » (X = nombre d'Alliés contrôlés, Y = Remembered$Amount). Le paramètre
+// RememberDestroyed n'était pas accepté sur Destroy (seulement DestroyAll) : la carte restait « ✋ à faire à la main ».
+t('Tuktuk Scrapper : détruit un artefact et inflige autant de blessures que d’Alliés contrôlés', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 63, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  H.add(s, 'A', k('Sea Gate Loremaster'), 'battlefield'); // 2ᵉ Allié (sans déclencheur d'arrivée)
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const tuktuk = H.add(s, 'A', k('Tuktuk Scrapper'), 'hand');
+  const lifeB0 = s.players.B.life;
+  MT.State._.moveCard(s, 'A', tuktuk, { zone: 'battlefield', pid: 'A' }, true);
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'aucun déclencheur sur la pile';
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid, 0) || []).map((x) => x.id);
+  if (!cands.includes(ring)) return 'l’artefact adverse n’est pas proposé comme cible';
+  if (cands.includes(tuktuk)) return 'la créature (non-artefact) est proposée comme cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }] });
+  H.yes = true; H.resolve(s);
+  if (H.zone(s, ring) !== 'graveyard') return 'l’artefact visé n’est pas au cimetière';
+  if (s.players.B.life !== lifeB0 - 2) return 'blessures infligées : ' + (lifeB0 - s.players.B.life) + ' (2 attendus : Tuktuk + 1 autre Allié)';
+  const cov = MT.Rules.coverage(db, k('Tuktuk Scrapper'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne encore à faire à la main : ' + JSON.stringify(gaps) : true;
+});
+
+// … et refuser le « you may » ne détruit rien et n’inflige aucune blessure.
+t('Tuktuk Scrapper : refuser le « you may » laisse l’artefact en place', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 63, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  H.add(s, 'A', k('Sea Gate Loremaster'), 'battlefield');
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const tuktuk = H.add(s, 'A', k('Tuktuk Scrapper'), 'hand');
+  const lifeB0 = s.players.B.life;
+  MT.State._.moveCard(s, 'A', tuktuk, { zone: 'battlefield', pid: 'A' }, true);
+  const it = s.stack[s.stack.length - 1];
+  if (it) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }] });
+  H.yes = false; H.resolve(s); H.yes = true;
+  if (H.zone(s, ring) !== 'battlefield') return 'l’artefact a été détruit malgré le refus';
+  if (s.players.B.life !== lifeB0) return 'des blessures ont été infligées malgré le refus';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
