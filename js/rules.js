@@ -5986,7 +5986,7 @@
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
-      'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
+      'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
@@ -6872,6 +6872,8 @@
       if (p.Activator != null && !/^(Player|You)$/.test(p.Activator)) return 'param ' + api + '.Activator';
       // Animate.AtEOT : seules la fin de tour « sacrifice » (Sneak Attack) et « exile » (Molten Echoes) sont exécutées
       if (api === 'Animate' && p.AtEOT != null && !/^(Sacrifice|Exile)$/.test(p.AtEOT)) return 'mode Animate.AtEOT';
+      // Token.AtEOT : seul « sacrifice à la prochaine étape de fin » est exécuté (Chandra, Acolyte of Flame)
+      if (api === 'Token' && p.AtEOT != null && !/^Sacrifice$/i.test(p.AtEOT)) return 'mode Token.AtEOT';
       // ChangeZone.AtEOT : seul « Hand » est exécuté (« Return that creature to your hand at the beginning
       // of the next end step » — Ilharg) ; les autres fins de tour restent bloquées plutôt que comptées à moitié.
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
@@ -7945,6 +7947,7 @@
           if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
           if (p.ImprintTokens === 'True') me.fgImp = (me.fgImp || []).concat(made);
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
+          if (p.AtEOT === 'Sacrifice') for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // « Sacrifice them at the beginning of the next end step. » (Chandra, Acolyte of Flame)
           if (p.WithCountersType) { const cn = amt('WithCountersAmount') || 0;
             if (cn > 0) for (const id of made) for (const ck of fgCtrNames(p.WithCountersType)) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); } }
           break;
