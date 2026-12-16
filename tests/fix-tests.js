@@ -23891,5 +23891,29 @@ t('Marqueurs conditionnels : esprit et créature-artefact', () => {
   return sc['+1/+1'] === 1 && !ac['+1/+1'] ? true : JSON.stringify({ sc, ac });
 });
 
+t('Destiny Spinner : terrain animate 2/2 Elemental trample et haste, sans ✋', () => {
+  const key = k('Destiny Spinner');
+  const s = H.game(db);
+  const id = H.add(s, 'A', key, 'battlefield');
+  H.add(s, 'A', k('Ghostly Prison'), 'battlefield'); // 2e enchantement : X = 2
+  const lands = H.lands(s, 'A', k('Forest'), 4);
+  for (const l of lands) H.act(s, 'A', { type: 'tapMana', id: l });
+  MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 }, 'A');
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'la capacité n’est pas allée sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: lands[0] }] }, 'A');
+  H.resolve(s);
+  const land = s.cards[lands[0]];
+  const inf = MT.Rules.info(s.db, land);
+  const p = MT.Rules.pt(s, land);
+  const kw = MT.Rules.kwOf(s, land);
+  const logs = H.log(s, 6).join('\n');
+  if (/✋/.test(logs)) return 'ligne manuelle restante : ' + logs;
+  if (!/Land/.test(inf.type) || !/Creature/.test(inf.type) || !/Elemental/.test(inf.type)) return 'type : ' + inf.type;
+  if (p.p !== 2 || p.t !== 2) return `force/endurance : ${p.p}/${p.t} (2/2 attendu)`;
+  if (!kw.trample || !kw.haste) return 'mots-clés : ' + JSON.stringify(kw);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

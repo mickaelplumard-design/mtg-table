@@ -11998,6 +11998,16 @@
         for (const k of m[4].split(/,\s*| and /).map((x) => x.trim()).filter(Boolean)) grantKw(c, k);
         L(s, ctrl, `§0 devient une créature ${m[1]}/${m[2]} avec ${m[4]} jusqu'à la fin du tour.`, [c.key]);
       }],
+      // « target land you control becomes a 2/2 Elemental creature with trample and haste until end of turn »
+      // (Destiny Spinner) — la carte reste un terrain : pas de remplacement des types.
+      [/^target (land|artifact|permanent) you control becomes an? (\d+)\/(\d+) (.+?) creature(?: with ([a-z ,]+?))? until end of turn\.?$/, (m) => {
+        const c = tCard(); if (!c || c.ctrl !== ctrl) return false;
+        const words = m[4].trim().split(/\s+/); const sub = words.length > 1 ? words[words.length - 1] : null;
+        c.anim = { types: 'Creature' + (sub ? ',' + sub : ''), p: +m[2], t: +m[3], eot: true };
+        c.animT = true;
+        if (m[5]) for (const kw2 of m[5].split(/,\s*| and /).map((x) => x.trim()).filter(Boolean)) grantKw(c, kw2);
+        L(s, ctrl, `§0 devient une créature ${m[2]}/${m[3]}${m[5] ? ' avec ' + m[5] : ''} jusqu'à la fin du tour.`, [c.key]);
+      }],
       // « that creature's owner can't cast spells with the same name as that creature until your next turn » (Reflector Mage)
       [/^that creature's owner can't cast spells with the same name as that creature until your next turn$/, () => {
         const c = refCard() || lastC; if (!c) return false;

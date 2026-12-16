@@ -25,6 +25,8 @@ Deux mesures, deux questions différentes — et c'est la seconde qui compte.
   (les cartes les plus jouées sont les mieux couvertes). Reste 736 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 542 : **Destiny Spinner** (1 deck) — la capacité activée « Target land you control becomes an X/X Elemental creature with trample and haste until end of turn » ne produit plus de faux « ✋ à faire à la main » : le terrain ciblé reste un terrain, devient une créature 2/2 (X = nombre d'enchantements contrôlés) avec trample et haste jusqu'à la fin du tour.
+  Campagne 631 : **1 anomalie → 0**, **1145 tests OK**. Mesure à bases identiques : decks **10 625 → 10 626 / 11 368**, corpus **30 185 → 30 186 / 34 482**, 0 régression.
 - Lot 541 : **Living Death** (1 deck) — le sujet reporté sur les clauses suivantes (« each player … , then sacrifices … ») ne déclenche plus un faux « ✋ à faire à la main » quand le script Forge décrit la phrase : exil des créatures du cimetière, sacrifice de toutes les créatures, puis retour des cartes exilées de cette façon.
   Campagne 631 : **1 anomalie → 0**, **1142 tests OK**. Aucun changement de couverture statique : decks **10 625 / 11 368** (98,7 % pondéré), corpus **30 185 / 34 482**.
 - Lot 540 : **Caretaker's Talent** (1 deck) — le ciblage ne propose plus un joueur quand le texte ne désigne pas de joueur (`target token you control` filtre les jetons que tu contrôles) et une capacité de classe montée de niveau sans cible légale est ignorée (603.3b) au lieu de partir en « ✋ à faire à la main ».
