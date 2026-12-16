@@ -2703,7 +2703,7 @@
   dvTip.id = 'dvTip'; dvTip.setAttribute('role', 'tooltip'); dvTip.hidden = true;
   document.body.appendChild(dvTip);
   let dvTipFor = null, dvTipHoldTimer = 0, dvTipHoldAt = 0;
-  const dvTipBtn = (e) => (e.target && e.target.closest ? e.target.closest('.dv-acts button[data-tip], #modal .dv-mech[data-tip]') : null);
+  const dvTipBtn = (e) => (e.target && e.target.closest ? e.target.closest('.dv-acts button[data-tip], #modal .dv-mech[data-tip], #modal .dv-views button[data-tip]') : null);
   function dvTipPlace(btn) {
     const r = btn.getBoundingClientRect(), tr = dvTip.getBoundingClientRect();
     let left = r.left + r.width / 2 - tr.width / 2;
@@ -7070,6 +7070,8 @@
         return;
       }
       e.currentTarget.querySelectorAll('.dv-fmt-wrap.open').forEach((w) => { if (!w.contains(e.target)) w.classList.remove('open'); });
+      const viewBtn = e.target.closest('[data-dvview]');
+      if (viewBtn) { try { LS.set('mt.dvf', viewBtn.dataset.dvview); } catch (err) { /* ignore */ } renderModal(); return; }
       const cmBtn = e.target.closest('[data-dvcm]');
       if (cmBtn) { modal.curveMode = cmBtn.dataset.dvcm; modal.curveSel = null; renderModal(); return; }
       const barBtn = e.target.closest('[data-dvb]');
@@ -7155,7 +7157,7 @@
         deckEditSave({ cards });
         return;
       }
-      const r = e.target.closest('.dv-r[data-key], .dv-th-item[data-key]');
+      const r = e.target.closest('.dv-r[data-key], .dv-th-item[data-key], .dv-card[data-key]');
       if (r) { const back = { type: 'deckView', deck: modal.deck, static: true, edit: modal.edit }; openArts(r.dataset.key, back); return; }
       return;
     }
@@ -7381,26 +7383,14 @@
       const delArmed = mine && deckArm.id === dk.id && Date.now() - deckArm.t < 6000;
       const estFavDeck = estFav(dk.id);
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
-      const seen = new Set(); const parts = [];
+      const seen = new Set(); const grouped = [];
       for (const [label, ty] of groups) {
         const rows = dk.cards.filter((e) => !seen.has(e) && (ty === null ? e.cmd : ty === '' ? true : !e.cmd && new RegExp('\\b' + ty + '\\b').test((db[e.key] || {}).type || '')));
         rows.forEach((e) => seen.add(e));
-        if (!rows.length) continue;
-        const myArts = LS.get('mt.arts', {});
-        parts.push(`<div class="dv-g"><h4>${label} (${rows.reduce((t, e) => t + e.n, 0)})</h4>${rows.map((e) => {
-          const d = db[e.key] || {}; const a = myArts[e.key]; const i = dk.cards.indexOf(e);
-          const tools = edit ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}</span>` : '';
-          return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc((a && a.img) || d.img || '')}" data-zimg="${esc((a && a.img) || d.img || '')}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</span>${tools}</div>`;
-        }).join('')}</div>`);
+        if (rows.length) grouped.push({ label, rows });
       }
       // Compagnon : il vit hors du deck, donc à part et sans compter dans les 100
-      if (Array.isArray(dk.comp) && dk.comp.length) {
-        const artsC = LS.get('mt.arts', {});
-        parts.push(`<div class="dv-g"><h4>Compagnon (${dk.comp.reduce((t, e) => t + e.n, 0)})</h4>${dk.comp.map((e) => {
-          const d = db[e.key] || {}; const a = artsC[e.key]; const img = (a && a.img) || d.img || '';
-          return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</span></div>`;
-        }).join('')}</div>`);
-      }
+      if (Array.isArray(dk.comp) && dk.comp.length) grouped.push({ label: 'Compagnon', rows: dk.comp, comp: true });
       const chk = MT.Deck.checkCommander(dk.cards, db, dk.comp);
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
       // Analyse : courbe de mana et coût pour tous ; bracket affiché pour tout le monde.
@@ -7497,7 +7487,7 @@
           <div class="dv-pie-l">${leg || '<span class="muted">aucun</span>'}</div></div></div>`;
       };
       const anaHtml = an && !edit ? `<div class="dv-ana">
-        <div class="dv-ana-h"><b class="t">📊 Analyse</b>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</div>
+        <div class="dv-ana-h"><span class="blk-title">📊 Analyse</span>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</div>
         <div class="dv-ana-c">
           <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
           <span>Médiane <b>${mvTxt(an.medianWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.medianWithLands)})</span></span>
@@ -7526,6 +7516,26 @@
           ${br.bracket <= 2 ? '<div class="muted">Les brackets 1 et 2 ont les mêmes restrictions : seul le thème ou l’intention les distingue.</div>' : ''}
         </div>` : ''}
       </div>` : '';
+      // Liste du deck : trois formats d'affichage (texte, miniatures rondes, cartes avec nom)
+      let dvf = 'text';
+      try { dvf = LS.get('mt.dvf', 'text') || 'text'; } catch (err) { dvf = 'text'; }
+      if (edit || !['text', 'round', 'card'].includes(dvf)) dvf = 'text';
+      const myArtsV = LS.get('mt.arts', {});
+      const gCount = (rows) => rows.reduce((t, e) => t + (Number(e.n) || 0), 0);
+      const gName = (e) => { const d = db[e.key] || {}; return d.nameFr || d.name || '?'; };
+      const textGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4>${grp.rows.map((e) => {
+        const d = db[e.key] || {}; const a = myArtsV[e.key]; const i = dk.cards.indexOf(e);
+        const tools = edit && !grp.comp ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}</span>` : '';
+        const img = (a && a.img) || d.img || '';
+        return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(gName(e))}${a ? ' <span class="muted">🎨</span>' : ''}</span>${tools}</div>`;
+      }).join('')}</div>`).join('');
+      const roundGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-thumbs">${grp.rows.map((e) => roundThumb(e.key, gName(e), e.n)).join('')}</div></div>`).join('');
+      const cardGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-cards">${grp.rows.map((e) => {
+        const d = db[e.key] || {}; const nm = gName(e); const img = d.img || cardArt(e.key) || '';
+        return `<div class="dv-card" data-key="${esc(e.key)}"${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''} title="Clic : changer l’illustration"><span class="dv-card-im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" draggable="false">` : '🃏'}${e.n > 1 ? `<b class="dv-th-n">${e.n}</b>` : ''}</span><span class="dv-card-n">${esc(nm)}</span></div>`;
+      }).join('')}</div></div>`).join('');
+      const listHead = `<div class="dv-lh"><span class="blk-title">🃏 Liste du deck</span>${edit ? '' : `<span class="dv-views" role="group" aria-label="Format d’affichage de la liste du deck">${[['text', 'Texte', 'Voir le deck en format texte'], ['round', 'Miniatures', 'Voir le deck en format miniature (rond)'], ['card', 'Cartes', 'Voir le deck en format carte normal, avec le nom de la carte en dessous']].map(([k, l, t]) => `<button type="button" class="small ${dvf === k ? 'primary' : 'ghost'}" data-dvview="${k}" data-tip="${esc(t)}" title="${esc(t)}" aria-pressed="${dvf === k ? 'true' : 'false'}">${l}</button>`).join('')}</span>`}</div>`;
+      const listHtml = dvf === 'round' ? `<div class="dv-groups">${roundGroups}</div>` : dvf === 'card' ? `<div class="dv-groups">${cardGroups}</div>` : `<div class="dv">${textGroups}</div>`;
       const gapInfo = (MT.Rules && MT.Rules.coverage) ? auditDeck(dk.db || {}, dk.cards || []) : null;
       const gapCards = gapInfo ? (gapInfo.gaps || []) : [];
       let gapPopHtml = '';
@@ -7545,7 +7555,8 @@
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         ${anaHtml}
-        <div class="dv">${parts.join('')}</div></div>`;
+        ${listHead}
+        ${listHtml}</div>`;
       box.onmouseover = null;
       const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }
       const placeFmt = (w) => {

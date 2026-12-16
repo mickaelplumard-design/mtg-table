@@ -190,9 +190,24 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 .dv-r { font-size: 13px; padding: 1px 0; cursor: pointer; }
 .dv-r:hover { color: #ffe39a; text-decoration: underline dotted; }
 /* Analyse d'un deck : courbe de mana, coût et bracket (bracket réservé aux admins, côté HTML) */
-.dv-ana { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #ffffff05; }
-.dv-ana-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; }
-.dv-ana-h .t { color: var(--accent); }
+/* Analyse : plus de cadre englobant, seul le titre « Analyse » reste en bulle */
+.dv-ana { margin: 0 0 10px; }
+.dv-ana-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 12.5px; }
+#modal .blk-title { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent); border-radius: 6px; }
+.dv-lh { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.dv-views { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.dv-views button { padding: 0 10px; }
+.dv-groups .dv-g { margin-bottom: 14px; }
+.dv-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.dv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; align-items: start; margin-top: 4px; }
+.dv-card { min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.dv-card-im { position: relative; width: 100%; aspect-ratio: 488 / 680; border-radius: 6px; overflow: hidden; border: 1px solid #ffffff40; background: #0b0d12; display: grid; place-items: center; color: var(--muted); font-size: 22px; }
+.dv-card:hover .dv-card-im { border-color: var(--accent); }
+.dv-card-im img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.dv-card-n { font-size: 11.5px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; color: #dfe4ea; }
 .dv-badge { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 6px; color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .dv-ana-c { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .dv-ana-c b { color: #eee; font-weight: 600; }
