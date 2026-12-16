@@ -949,124 +949,199 @@
   }
 
   // ---------- Mécaniques clés du deck (attribution automatique) ----------
-  // Chaque thème a son propre seuil ; on garde les 3 scores les plus forts (score = cartes / seuil).
+  // Les quantités restent réelles. Seul le classement pondère les commandants et les synergies.
   const MECH_SUBFR = {
     rat: 'rats', dragon: 'dragons', elf: 'elfes', bear: 'ours', angel: 'anges', zombie: 'zombies',
+    wall: 'murs', ninja: 'ninjas', wizard: 'sorciers', human: 'humains', warrior: 'guerriers',
+    rogue: 'gredins', pirate: 'pirates', cleric: 'clercs', ally: 'alliés', dwarf: 'nains', turtle: 'tortues',
     spider: 'araignées', dinosaur: 'dinosaures', god: 'dieux', mutant: 'mutants', halfling: 'halfelins',
     vampire: 'vampires', goblin: 'gobelins', merfolk: 'ondins', knight: 'chevaliers', beast: 'bêtes',
     cat: 'chats', wolf: 'loups', snake: 'serpents', horror: 'horreurs', giant: 'géants', soldier: 'soldats',
     elephant: 'éléphants', construct: 'constructions', spirit: 'esprits', djinn: 'djinns', elemental: 'élémentals',
   };
-  // Types trop génériques : ils ne font pas une mécanique clé à eux seuls.
-  const MECH_TRIBAL_IGNORE = new Set(['human', 'wizard', 'warrior', 'cleric', 'rogue', 'soldier', 'advisor', 'citizen', 'peasant', 'artificer', 'scout', 'pirate', 'berserker', 'ally', 'detective', 'noble', 'wall', 'ninja', 'plant', 'shaman', 'druid']);
   function deckMechanics(cards, db) {
-    const main = (cards || []).filter((c) => c && (Number(c.n) || 0) > 0);
-    const subs = new Map();
-    let nonLand = 0, isCount = 0, creatures = 0;
-    let ari = 0, rean = 0, mill = 0, disc = 0, tok = 0, landf = 0, blink = 0, p1p1 = 0, m1m1 = 0;
-    let superf = 0, volt = 0, enchPay = 0, artSyn = 0, def = 0, face = 0, nin = 0, dt = 0, van = 0;
-    let don = 0, treas = 0, food = 0, dmg = 0, ctrl = 0, steal = 0, spellSyn = 0, exil = 0;
-    let poisonDirect = 0, proliferate = 0;
-    let liPay = 0, liGain = 0, liLink = 0;
-    const sacRe = /\bsacrifice (?:a|an|another|one|two|three|four|five|six|seven|eight|nine|ten|any number of|one or more|up to (?:one|two|three|four|\d+)|\d+|X|this|that)?\s*(?:other |nontoken )?(?:creature|permanent|artifact|enchantment|land|planeswalker|token)s?\b/i;
-    const sacPayRe = /\bwhenever (?:you|a player|an opponent) sacrifices?|\bwhen you sacrifice/i;
-    const landGraveRe = /\bland[^.\n]{0,60}(?:put into (?:a |your |an opponent's |its owner's )?graveyard|dies)\b/i;
-    const diesRe = /\b(?:when|whenever) [^.\n]{0,70}\bdies\b/i;
-    const dealtDiesRe = /dealt damage[^.\n]{0,40}\bdies\b/i;
-    const stealRe = /(?:^|[.:•\n,]\s*|\b(?:you|you may)\s+)(?:you may\s+)?(?:gain|take) control of|\b(?:gain|take) control of (?:them|all creatures|all permanents)\b/i;
-    const poisonRe = /\bpoison counters?\b|\btoxic \d+\b|\binfect\b|\bcorrupted\b/i;
-    const prolifRe = /\bproliferate\b/i;
-    const liPayRe = /whenever you gain life|if you(?:'ve| have)? gained life|for each life you gained|life you gained|whenever an opponent loses life,? you gain|whenever one or more opponents lose life,? you gain/i;
-    const liGainRe = /\byou gain (?:X|\d+|that much|life)\b|\bgains? (?:X|\d+|that much) life\b/i;
-    for (const e of main) {
-      const d = (db || {})[e.key] || {};
-      const n = Number(e.n) || 0;
-      const t = String(d.text || '');
-      const ty = String(d.type || '');
-      if (/\bLand\b/.test(ty) && !/\bCreature\b/.test(ty)) continue;
-      if (/\bToken\b/.test(ty)) continue;
-      nonLand += n;
+    const signals = new Map(), subs = new Map(), spells = [], names = new Set(), commanders = new Set();
+    let creatures = 0;
+    for (const e of cards || []) {
+      const d = e && db && db[e.key];
+      if (!d || !(e.n > 0) || /\bToken\b/.test(d.type || '')) continue;
+      const n = Number(e.n), ty = d.type || '', t = (d.text || '').replace(/’/g, "'");
       const isCreature = /\bCreature\b/.test(ty);
-      const creatureText = t.replace(/[\s.]/g, '');
-      if (/\b(?:Instant|Sorcery)\b/.test(ty)) isCount += n;
-      if (sacRe.test(t) || sacPayRe.test(t) || landGraveRe.test(t) || (diesRe.test(t) && !dealtDiesRe.test(t))) ari += n;
-      if (/\breturn [^.\n]{0,90}creature cards?[^.\n]{0,50}from (?:a|your|target player's|an opponent's|all)? ?graveyards?[^.\n]{0,50}to (?:the )?battlefield|\bput [^.\n]{0,70}creature card from (?:a|your|target player's|an opponent's)? ?graveyard onto the battlefield/i.test(t)) rean += n;
-      if (/\bmill(?:s|ed|ing)?\b|\bputs? (?:the top )?(?:(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|that many|X|half) )?cards?(?: from)?(?: the top)? of (?:their|your|his or her|a player's|target player's|each player's|that player's) library into (?:their|your|his or her|a|the|that player's)? ?graveyard/i.test(t)) mill += n;
-      if (/(?:target|each|all|an?|that|defending) (?:opponent|player|opponents|players)[^.\n]{0,50}discards?|\b(?:when|whenever) (?:an? )?(?:opponent|player) discards|each player discards|defending player discards/i.test(t)) disc += n;
-      if (/\bcreate (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|that many|X|\d+) [^.\n]*tokens?\b/i.test(t)) tok += n;
-      if (/\bcreate [^.\n]*treasure token/i.test(t)) treas += n;
-      if (/\bcreate [^.\n]*food token/i.test(t)) food += n;
-      if (/\blandfall\b|whenever (?:a|an) land (?:you control )?enters|play (?:an|one) additional land|you may play (?:an|one) additional land/i.test(t)) landf += n;
-      if (/exile [^.\n]{0,90} you control[^.\n]{0,60}return (?:it|that card|those cards|them) to the battlefield|return (?:it|that card) to the battlefield under (?:your|its owner's) control at the beginning of the (?:next )?end step/i.test(t)) blink += n;
-      if (/\+1\/\+1 counters?/i.test(t)) p1p1 += n;
-      if (/-1\/-1 counters?/i.test(t)) m1m1 += n;
-      if (/planeswalker/i.test(ty)) superf += n;
-      if (/\b(?:equipment|aura)\b/i.test(ty) || /equipped creature|enchanted creature/i.test(t)) volt += n;
-      if (/(?:whenever|when) (?:you cast an enchantment|an enchantment enters|an enchantment you control enters)|enchantment spells you cast|constellation|for each enchantment you control/i.test(t)) enchPay += n;
-      if (/artifact (?:spells? you cast|you control|card|cards)|whenever you cast an artifact|affinity for artifacts/i.test(t)) artSyn += n;
-      if (/\b(?:defender|toughness rather than its power)\b/i.test(t + ' ' + ty)) def += n;
-      if (/\b(?:morph|megamorph|manifest(?: dread)?|disguise|cloak|turn(?:ed)? face up|face-down|face down)\b/i.test(t)) face += n;
-      if (/\bninjutsu\b/i.test(t)) nin += n;
-      if (/\b(?:deathtouch|toxic \d+|infect|wither)\b/i.test(t + ' ' + ty)) dt += n;
-      if (/\b(?:without abilities|with no abilities|no abilities)\b/i.test(t) || (isCreature && !creatureText)) van += n;
-      if (/(?:opponent|player) gains control of|exchange control of/i.test(t)) don += n;
-      if (/\bdeals? (?:X|\d+) damage\b|\bdeals that much damage\b/i.test(t)) dmg += n;
-      if (/counter target (?:spell|noncreature spell|instant|sorcery|enchantment|artifact|creature spell)/i.test(t)) ctrl += n;
-      if (stealRe.test(t)) steal += n;
-      if (poisonRe.test(t)) poisonDirect += n;
-      else if (prolifRe.test(t)) proliferate += n;
-      if (/\bexile\b/i.test(t)) exil += n;
-      if (/instant (?:or|and) sorcery|instant or sorcery spell|copy target instant|magecraft|whenever you cast (?:an )?instant/i.test(t)) spellSyn += n;
-      if (liPayRe.test(t)) liPay += n;
-      else if (liGainRe.test(t)) liGain += n;
-      else if (/\blifelink\b/i.test(t)) liLink += n;
+      const name = (d.name || '').split(' // ')[0];
+      names.add(name);
+      if (e.cmd) commanders.add(name);
+      const mark = (id, match) => {
+        if (!match) return;
+        if (!signals.has(id)) signals.set(id, new Map());
+        signals.get(id).set(e.key, e);
+      };
+      mark('landSac', /\bsacrifice (?:a|another|two|three|any number of|one or more|x|\d+) lands?\b|whenever you sacrifice (?:a|one or more) lands?\b/i.test(t));
+      if (/\bLand\b/.test(ty) && !isCreature) continue;
+      spells.push({ t: t.replace(/create [^.\n]*?tokens?\b/gi, ''), cmd: e.cmd });
       if (isCreature) {
         creatures += n;
-        const dash = ty.indexOf('—');
-        if (dash >= 0) for (const st of ty.slice(dash + 1).toLowerCase().split(/[\s,]+/)) {
-          if (/^[a-z][a-z'-]*$/.test(st)) subs.set(st, (subs.get(st) || 0) + n);
+        for (const sub of (ty.split('—')[1] || '').toLowerCase().split(/\s+/)) {
+          if (/^[a-z][a-z'-]*$/.test(sub)) subs.set(sub, (subs.get(sub) || 0) + n);
         }
       }
+      mark('artifact', /\bArtifact\b/.test(ty));
+      mark('enchantment', /\bEnchantment\b/.test(ty));
+      mark('tutor', /search your library for (?:a card|an? (?:artifact|creature|enchantment|instant|sorcery))/i.test(t));
+      mark('creatureToken', /create [^.\n]{0,100}creature tokens?/i.test(t));
+      mark('cast', /\b(?:Instant|Sorcery)\b/.test(ty));
+      mark('outlet', /\bsacrifice (?:an?|another|two|three|one or more|any number of|x|\d+) (?:other |nontoken )?(?:creature|permanent|artifact|enchantment|token)s?\b/i.test(t));
+      mark('death', /whenever [^.\n]{0,65}\b(?:dies|die|sacrifices?)\b|when you sacrifice|whenever [^.\n]{0,30}lands? [^.\n]{0,35}put into [^.\n]{0,25}graveyard from the battlefield/i.test(t) && !/dealt damage[^.\n]{0,40}dies/i.test(t));
+      mark('steal', /(?:^|[.:•\n,]\s*|\byou (?:may )?)(?:gain|take) control of (?:[^.\n]{0,60}\b(?:creatures?|permanents?)\b(?! you (?:own|control))|them|it|that card)/i.test(t));
+      mark('poison', /\bpoison counters?\b|\btoxic \d+\b|\binfect\b|\bcorrupted\b/i.test(t));
+      mark('prolif', /\bproliferate\b/i.test(t));
+      // Distinguer les moteurs de ressources usuels des cartes qui en font un plan de jeu.
+      mark('clue', /\binvestigate\b|\bclues?\b/i.test(t));
+      mark('ramp', /search your library for [^.\n]{0,80}land[^.\n]{0,90}(?:onto|on) the battlefield|play [^.\n]{0,20}additional lands?|\{T\}[^.\n]{0,20}: add |add (?:\{[WUBRGC]\}){2,}/i.test(t));
+      mark('manaPay', /whenever you tap [^.\n]{0,40}for mana|if you tap [^.\n]{0,40}for mana|mana of any type that [^.\n]{0,30}produced|mana value (?:[5-9]|10) or greater|unspent mana|for each land you control/i.test(t));
+      mark('draw', /\bdraw (?:an?|one|two|three|four|five|six|seven|x|\d+|that many) cards?\b/i.test(t));
+      mark('drawPay', /whenever [^.\n]{0,40}draws? (?:a|your|their|one or more)|second card (?:each|this)|cards? you(?:'ve| have)? drawn|would draw a card|for each card in your hand/i.test(t));
+      mark('wheel', /(?:each|all|target) (?:player|opponent)s?[^.\n]{0,75}(?:discard|shuffle|exile|put)[^\n]{0,80}hands?[^\n]{0,100}draw/i.test(t));
+      mark('madness', /\bmadness\b/i.test(t));
+      mark('loot', /\bdiscard (?:a|two|three|your|one or more)|whenever you discard/i.test(t));
+      mark('army', /(?:other )?creatures you control (?:get \+|have |gain )|whenever you attack with (?:three|four|five)|for each (?:attacking )?creature you control|\bconvoke\b|\bcombat celebrant\b/i.test(t));
+      mark('clone', /(?:enter(?:s)?(?: the battlefield)?|become[s]?|create[^.\n]{0,50}token)[^.\n]{0,55}a copy of [^.\n]{0,45}(?:creature|permanent|artifact|it\b|them\b)|\bpopulate\b/i.test(t));
+      mark('copy', /\bcopy (?:target|that|it\b|the next|each|an? |up to)[^.\n]{0,55}(?:spell|instant|sorcery|ability)|whenever you (?:cast or )?copy a spell/i.test(t));
+      mark('storm', /\b(?:storm|magecraft)\b|(?:each|number of) (?:other )?spells? [^.\n]{0,40}(?:cast|played) [^.\n]{0,24}this turn/i.test(t));
+      mark('stormKeyword', /\bstorm\b/i.test(t));
+      mark('slug', /(?:whenever (?:an opponent|a player|each player)|at the beginning of each (?:player|opponent)'s)[^.\n]{0,100}(?:loses? [^.\n]{0,20}life|deals? [^.\n]{0,20}damage)|(?:deals? [^.\n]{0,25}damage to each (?:opponent|player)|each (?:opponent|player) loses [^.\n]{0,15}life)/i.test(t));
+      mark('tax', /spells? (?:your opponents cast |your opponents would cast )?cost [^.\n]{0,20}more|can't cast more than|can't cast spells|can't activate|activated abilities [^.\n]{0,50}can't be activated|don't untap during|can't search (?:their|libraries)|can't draw more than/i.test(t));
+      mark('prison', /can't attack (?:you|unless)|can't attack or block unless|no more than [^.\n]{0,20}creatures? can attack|(?:creatures|players) [^.\n]{0,40}can't attack you|whenever a creature attacks you/i.test(t));
+      mark('chaos', /\bat random\b|\bflip (?:a|two|three|\d+) coins?\b|\broll (?:a|two|three) (?:d\d+|dice)/i.test(t) && !/discard[^.\n]{0,35}at random/i.test(t));
+      mark('monarch', /\bmonarch\b/i.test(t));
+      mark('vote', /\b(?:vote|votes|voting|will of the council|council's dilemma)\b/i.test(t));
+      mark('goad', /\bgoad(?:ed|s)?\b|attacks? [^.\n]{0,30}player other than you/i.test(t));
+      mark('politics', /\b(?:tempting offer|join forces|will of the council|council's dilemma|demonstrate|friend or foe|assist|secret council)\b|each player may|choose (?:a friend|an opponent).*both/i.test(t));
+      mark('win', /\byou win the game\b|\btarget (?:player|opponent) loses the game\b|\beach opponent loses the game\b/i.test(t));
+      mark('turns', estTourSupp(d));
+      mark('combats', /(?:additional|extra) combat (?:phase|step)|another combat phase/i.test(t));
+      mark('wipe', /(?:destroy|exile|return) all (?:nonland |other )?(?:creatures|permanents)|all creatures get -/i.test(t));
+      mark('dt', /\bdeathtouch\b/i.test(t));
+      mark('liPay', /whenever you gain life|if you(?:'ve| have)? gained life|life you gained|whenever (?:an opponent loses|one or more opponents lose) life,? you gain/i.test(t));
+      mark('life', /\blifelink\b|\bgains? (?:X|\d+|that much|twice that much) life|\byou gain life/i.test(t));
+      mark('rean', /\breturn [^.\n]{0,90}creature cards?[^.\n]{0,50}from (?:a|your|target player's|an opponent's|all)? ?graveyards?[^.\n]{0,50}to (?:the )?battlefield|\bput [^.\n]{0,70}creature card from (?:a|your|target player's|an opponent's)? ?graveyard onto the battlefield/i.test(t));
+      mark('mill', /\bmill(?:s|ed|ing)?\b|\bputs? (?:the top )?(?:(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|that many|X|half) )?cards?(?: from)?(?: the top)? of (?:their|your|his or her|a player's|target player's|each player's|that player's) library into (?:their|your|his or her|a|the|that player's)? ?graveyard/i.test(t));
+      mark('disc', /(?:target|each|all|an?|that|defending) (?:opponent|player|opponents|players)[^.\n]{0,50}discards?|\b(?:when|whenever) (?:an? )?(?:opponent|player) discards|each player discards|defending player discards/i.test(t));
+      mark('tok', /\bcreate (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|that many|X|\d+) [^.\n]*tokens?\b/i.test(t));
+      mark('treas', /\btreasures?\b/i.test(t));
+      mark('food', /\bfoods?\b/i.test(t));
+      mark('landf', /\blandfall\b|whenever (?:a|an) land (?:you control )?enters|whenever one or more lands? (?:you control )?enter/i.test(t));
+      mark('blink', /exile [^.\n]{0,90}(?:you (?:control|own)|target creature|target permanent)[^\n]{0,60}return (?:it|that card|those cards|them) to the battlefield|return (?:it|that card) to the battlefield under (?:your|its owner's) control at the beginning of the (?:next )?end step/i.test(t));
+      mark('p1p1', /\+1\/\+1 counters?/i.test(t));
+      mark('m1m1', /-1\/-1 counters?/i.test(t));
+      mark('superf', /planeswalker/i.test(ty));
+      mark('volt', /\b(?:equipment|aura)\b/i.test(ty) || /equipped creature|enchanted creature/i.test(t));
+      mark('enchPay', /(?:whenever|when) (?:you cast an enchantment|an enchantment enters|an enchantment you control enters)|enchantment spells you cast|constellation|for each enchantment you control/i.test(t));
+      mark('artSyn', /artifact (?:spells? you cast|you control|card|cards)|whenever you cast an artifact|affinity for artifacts/i.test(t));
+      mark('def', /\b(?:defender|toughness rather than its power)\b/i.test(t + ' ' + ty));
+      mark('face', /\b(?:morph|megamorph|manifest(?: dread)?|disguise|cloak|turn(?:ed)? face up|face-down|face down)\b/i.test(t));
+      mark('nin', /\bninjutsu\b/i.test(t));
+      mark('van', /\b(?:without abilities|with no abilities|no abilities)\b/i.test(t) || (isCreature && !t.trim()));
+      mark('don', /(?:opponent|player) gains control of|exchange control of/i.test(t));
+      mark('dmg', /\bdeals? (?:X|\d+) damage\b|\bdeals that much damage\b/i.test(t));
+      mark('ctrl', /counter target (?:spell|noncreature spell|instant|sorcery|enchantment|artifact|creature spell)/i.test(t));
+      mark('exilePay', /whenever [^.\n]{0,70}(?:exile|leave your graveyard)|from exile/i.test(t));
+      mark('exil', /\bexile\b/i.test(t));
+      mark('spellSyn', /instant (?:or|and) sorcery|instant or sorcery spell|copy target instant|magecraft|whenever you cast (?:an? )?(?:instant|noncreature spell)/i.test(t));
     }
     const out = [];
-    const add = (key, label, note, count, score) => { if (count > 0) out.push({ key, label, note, count, score }); };
-    if (ari >= 12) add('aristocrate', 'Aristocrate', 'Sacrifices de créatures, de permanents et de terrains, déclenchements de mort', ari, ari / 12);
-    const poisonTotal = poisonDirect >= 3 ? poisonDirect + proliferate : poisonDirect;
-    if (poisonTotal >= 6) add('poison', 'Poison', 'Toxique, infect, prolifération et marqueurs de poison', poisonTotal, poisonTotal / 6);
-    if (rean >= 6) add('reanimation', 'Réanimation', 'Retour de créatures depuis les cimetières', rean, rean / 6);
-    if (mill >= 5) add('meule', 'Meule', 'Cartes envoyées de la bibliothèque au cimetière', mill, mill / 5);
-    const liTotal = liPay + liGain + liLink;
-    if ((liPay >= 3 && liTotal >= 8) || (liPay >= 2 && liTotal >= 12)) add('lifegain', 'Lifegain', 'Gain de vie et effets qui en profitent', liTotal, liTotal / 8);
-    if (disc >= 8) add('discard', 'Défausse', 'L’adversaire défausse des cartes', disc, disc / 8);
-    if (tok >= 10) add('tokens', 'Jetons', 'Création de jetons', tok, tok / 10);
-    if ((spellSyn >= 5 && isCount >= 15) || (spellSyn >= 3 && isCount >= 20)) add('spellslinger', 'Spellslinger', 'Sorts instantanés et rituels', spellSyn, Math.max(spellSyn / 5, isCount / 20));
-    if (landf >= 6) add('landfall', 'Landfall', 'Effets déclenchés par les terrains', landf, landf / 6);
-    if (blink >= 5) add('blink', 'Blink', 'Exil puis retour sur le champ de bataille', blink, blink / 5);
-    if (p1p1 >= 10) add('p1p1', 'Marqueurs +1/+1', 'Marqueurs +1/+1', p1p1, p1p1 / 10);
-    if (m1m1 >= 10) add('m1m1', 'Marqueurs -1/-1', 'Marqueurs -1/-1', m1m1, m1m1 / 10);
-    if (superf >= 5) add('superfriends', 'Superfriends', 'Planeswalkers', superf, superf / 5);
-    if (volt >= 10) add('voltron', 'Voltron', 'Équipements et auras pour renforcer le commandant', volt, volt / 10);
-    if (enchPay >= 6) add('enchantress', 'Enchantress', 'Enchantements et déclenchements liés', enchPay, enchPay / 6);
-    if (artSyn >= 10) add('artefacts', 'Artefacts', 'Synergies artefacts', artSyn, artSyn / 10);
-    if (def >= 12) add('defenders', 'Défenseurs', 'Créatures avec défenseur et endurance', def, def / 12);
-    if (face >= 8) add('facedown', 'Face cachée', 'Morph, manifestation et cartes face cachée', face, face / 8);
-    if (nin >= 5) add('ninjutsu', 'Ninjutsu', 'Attaques via ninjutsu', nin, nin / 5);
-    if (dt >= 10) add('deathtouch', 'Contact mortel', 'Contact mortel, toxique ou infect', dt, dt / 10);
-    if (van >= 15) add('vanilla', 'Sans capacités', 'Créatures sans capacités', van, van / 15);
-    if (don >= 6) add('don', 'Don', 'Donner ou échanger des permanents', don, don / 6);
-    if (treas >= 8) add('treasure', 'Trésors', 'Création de jetons Trésor', treas, treas / 8);
-    if (food >= 8) add('food', 'Nourriture', 'Création de jetons Nourriture', food, food / 8);
-    if (dmg >= 15) add('damage', 'Dégâts directs', 'Effets de dégâts directs', dmg, dmg / 15);
-    const ctrlTotal = ctrl + steal;
-    if (ctrlTotal >= 8) add('controle', 'Contrôle', 'Contresorts et prise de contrôle de créatures adverses', ctrlTotal, ctrlTotal / 8);
-    if (exil >= 18) add('exile', 'Exil', 'Effets d\u2019exil et gestion du cimetière', exil, exil / 18);
-    if (subs.size && creatures > 0) {
-      let best = '', bestN = 0;
-      for (const [st, cnt] of subs) if (cnt > bestN && !MECH_TRIBAL_IGNORE.has(st)) { best = st; bestN = cnt; }
-      if (best && bestN >= 10 && bestN / creatures >= 0.25) {
-        const fr = MECH_SUBFR[best] || best;
-        add('tribal', 'Tribal ' + fr, `${bestN} créatures de ce type sur ${creatures}`, bestN, bestN / 10);
-      }
+    // Une carte qui fournit deux indices du même plan ne compte qu’une fois.
+    const evidence = ids => {
+      const hits = new Map();
+      for (const id of ids.split(' ')) for (const [k, e] of signals.get(id) || []) hits.set(k, e);
+      return [...hits.values()];
+    };
+    const count = ids => evidence(ids).reduce((sum, e) => sum + Number(e.n), 0);
+    const leads = ids => evidence(ids).some(e => e.cmd);
+    const add = (key, label, note, count, score) => out.push({ key, label, note, count, score });
+    function theme(key, label, note, ids, threshold, synergy = 0, leader = ids) {
+      const total = count(ids), cmd = leads(leader);
+      const required = cmd && key === 'spellslinger' ? 1 : Math.ceil(threshold * (cmd ? 0.6 : 1));
+      if (total < required) return;
+      add(key, label, note, total, Math.log2(1 + total / threshold) + (cmd ? 0.85 : 0) + synergy);
+    }
+    const sacrifice = count('outlet landSac'), death = count('death');
+    if (sacrifice >= 4 && (death >= 2 || leads('death landSac') || sacrifice >= 12))
+      theme('aristocrate', 'Aristocrate', 'Sacrifices de permanents, terrains compris, et effets déclenchés à la mort', 'outlet landSac death', 11, death >= 3 ? 0.35 : 0);
+    theme('steal', 'Vol de créatures', 'Prise de contrôle de créatures ou de permanents adverses', 'steal', 6, sacrifice >= 5 ? 0.45 : 0);
+    const poison = count('poison'), counters = count('p1p1 m1m1 superf');
+    if (poison >= 3 || leads('poison'))
+      theme('poison', 'Poison', 'Marqueurs poison, infection, toxique et prolifération', 'poison prolif', 6, leads('poison') && count('dt') >= 6 ? 0.6 : 0, 'poison');
+    if (poison >= 3 || leads('poison') || counters >= 5 || count('prolif') >= 8)
+      theme('prolif', 'Prolifération', 'Multiplication des marqueurs sur les permanents ou joueurs', 'prolif', 5);
+    if (count('liPay') >= 2 || leads('liPay')) theme('lifegain', 'Lifegain', 'Gain de vie et effets qui en profitent', 'liPay life', 8, 0, 'liPay life');
+    if (count('cast') >= 15) theme('spellslinger', 'Spellslinger', 'Synergies entre éphémères et rituels', 'spellSyn', count('cast') >= 20 ? 3 : 5, 0.3);
+    theme('reanimation', 'Réanimation', 'Retour de créatures depuis les cimetières', 'rean', 6);
+    theme('meule', 'Meule', 'Cartes envoyées de la bibliothèque au cimetière', 'mill', 5);
+    theme('discard', 'Défausse', 'L’adversaire défausse des cartes', 'disc', 8);
+    theme('tokens', 'Jetons', 'Création de jetons', 'tok', 10);
+    theme('landfall', 'Landfall', 'Effets déclenchés par les terrains', 'landf', 6);
+    theme('blink', 'Blink', 'Exil puis retour sur le champ de bataille', 'blink', 5);
+    theme('p1p1', 'Marqueurs +1/+1', 'Marqueurs +1/+1', 'p1p1', 10);
+    theme('m1m1', 'Marqueurs -1/-1', 'Marqueurs -1/-1', 'm1m1', 10);
+    theme('superfriends', 'Superfriends', 'Planeswalkers', 'superf', 5);
+    theme('voltron', 'Voltron', 'Équipements et auras pour renforcer le commandant', 'volt', 10);
+    theme('enchantress', 'Enchantress', 'Enchantements et déclenchements liés', 'enchPay', count('enchantment') >= 20 ? 4 : 6);
+    theme('artefacts', 'Artefacts', 'Synergies artefacts', 'artSyn', count('artifact') >= 20 ? 6 : 10);
+    theme('defenders', 'Défenseurs', 'Créatures avec défenseur et endurance', 'def', 12);
+    theme('facedown', 'Face cachée', 'Morph, manifestation et cartes face cachée', 'face', 8);
+    theme('ninjutsu', 'Ninjutsu', 'Attaques via ninjutsu', 'nin', 5);
+    theme('deathtouch', 'Contact mortel', 'Créatures et effets avec le contact mortel', 'dt', 10);
+    theme('vanilla', 'Sans capacités', 'Créatures sans capacités', 'van', 15);
+    theme('don', 'Don', 'Donner ou échanger des permanents', 'don', 6);
+    theme('treasure', 'Trésors', 'Création et utilisation de trésors', 'treas', 8);
+    theme('food', 'Nourriture', 'Création et utilisation de nourriture', 'food', 8);
+    theme('damage', 'Dégâts directs', 'Effets de dégâts directs', 'dmg', 15);
+    theme('exile', 'Exil', 'Effets d\u2019exil et gestion du cimetière', 'exil', 18, 0, 'exilePay');
+    if (count('ctrl') >= 8 || (count('ctrl') >= 5 && count('wipe') >= 4) || count('wipe') >= 9)
+      theme('controle', 'Contrôle', 'Contresorts et gestion de masse', 'ctrl wipe', 8);
+    theme('clue', 'Indices', 'Enquêtes et synergies avec les indices', 'clue', 6);
+    if (count('ramp') >= 10 && (leads('manaPay') || count('manaPay') >= 4 || count('ramp') >= 20))
+      theme('ramp', 'Ramp', 'Accélération et exploitation du mana', 'ramp manaPay', 15, 0, 'manaPay');
+    if (count('draw') >= 7 && (leads('drawPay') || count('drawPay') >= 4))
+      theme('draw', 'Pioche', 'Pioche et capacités qui en tirent parti', 'draw drawPay', 12, 0, 'drawPay');
+    theme('wheel', 'Wheels', 'Renouvellement collectif des mains', 'wheel', 4, leads('drawPay disc') ? 0.4 : 0);
+    theme('madness', 'Folie', 'Lancer des cartes défaussées pour leur coût de folie', 'madness', 5, count('loot') >= 6 ? 0.45 : 0);
+    if (creatures >= 24 || count('creatureToken') >= 8) theme('army', 'Go-wide', 'Bonus collectifs et attaques en nombre', 'army', 6, count('creatureToken') >= 8 ? 0.25 : 0, 'army');
+    theme('clone', 'Clones', 'Copies de créatures et de permanents', 'clone', 6);
+    theme('copy', 'Copies', 'Copies de sorts ou de capacités', 'copy', 5);
+    if (count('stormKeyword') >= 2 || leads('storm') || count('storm') >= 5)
+      theme('storm', 'Storm', 'Déluge et enchaînement de sorts dans un tour', 'storm', count('cast') >= 20 ? 2 : 4);
+    theme('slug', 'Group Slug', 'Pertes de vie ou dégâts imposés à la table', 'slug', 8);
+    theme('tax', 'Stax', 'Taxes et restrictions sur les ressources ou les sorts', 'tax', 6);
+    theme('prison', 'Prison', 'Restrictions et taxes sur les attaques', 'prison', 5);
+    theme('chaos', 'Chaos', 'Effets aléatoires, dés et pièces', 'chaos', 7);
+    theme('monarch', 'Monarque', 'Conquête et conservation de la monarchie', 'monarch', 5);
+    theme('vote', 'Vote', 'Votes et décisions collectives', 'vote', 4);
+    theme('goad', 'Incitation', 'Forcer les créatures adverses à attaquer ailleurs', 'goad', 5);
+    theme('politics', 'Politique', 'Choix et avantages négociés entre joueurs', 'politics monarch vote goad', 9, 0, 'politics');
+    theme('win', 'Victoire alternative', 'Conditions explicites de victoire ou de défaite adverse', 'win', leads('win') ? 1 : 3);
+    theme('turns', 'Tours supplémentaires', 'Enchaînement de tours', 'turns', 3);
+    theme('combats', 'Combats supplémentaires', 'Phases de combat additionnelles', 'combats', 3);
+    // Un type fréquent sans synergie explicite n’est pas nécessairement un plan tribal.
+    const tribes = [];
+    for (const [sub, total] of subs) {
+      if (total < 8 || total < creatures * 0.25) continue;
+      const plural = ({ elf: 'elves', wolf: 'wolves', dwarf: 'dwarves', mouse: 'mice', fungus: 'fungi' })[sub] || sub + 's';
+      const typal = new RegExp(`\\b(?:${plural}|${sub} (?:creature|spell|card|permanent|you control|enters)|another ${sub}|each ${sub}|other ${sub}|a ${sub} you control)\\b`, 'i');
+      const payoffs = spells.filter(x => typal.test(x.t));
+      const leader = payoffs.some(x => x.cmd);
+      if (!leader && payoffs.length < 2 && !(total >= 15 && total >= 0.65 * creatures)) continue;
+      tribes.push({ sub, total, score: Math.log2(1 + total / 10) + (leader ? 0.85 : 0) + Math.min(0.5, payoffs.length / 10) });
+    }
+    const tribe = tribes.sort((a,b) => b.score - a.score)[0];
+    if (tribe) add('tribal', 'Tribal ' + (MECH_SUBFR[tribe.sub] || tribe.sub), `${tribe.total} créatures de ce type sur ${creatures}`, tribe.total, tribe.score);
+    // Une combinaison complète est un indice, pas une preuve que ses prérequis sont satisfaits.
+    const combos = (MT.comboIndex || []).filter(group => group.every(name => names.has(name)));
+    const commanderCombo = combos.some(group => group.some(name => commanders.has(name)));
+    if (combos.length && (commanderCombo || combos.length >= 8 || (combos.length >= 2 && count('tutor') >= 3) || (!out.length && combos.some(group => group.length === 2)))) {
+      const pieces = new Set(combos.flat());
+      add('combo', 'Combo', `Potentiel (Commander Spellbook) : ${combos[0].join(' + ')}. Prérequis non vérifiés.`,
+        pieces.size, 0.65 + Math.log2(combos.length) * 0.23 + (commanderCombo ? 0.35 : 0) + (count('tutor') >= 3 ? 0.25 : 0));
     }
     out.sort((a, b) => b.score - a.score || b.count - a.count || a.label.localeCompare(b.label));
     return out.slice(0, 3).map((x) => ({ key: x.key, label: x.label, note: x.note, count: x.count }));
