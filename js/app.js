@@ -2378,11 +2378,33 @@
   $('#deckName').addEventListener('input', () => { deckNameTouched = !!$('#deckName').value.trim(); });
   $('#deckText').addEventListener('input', () => { try { majImportBtn(); } catch (e) { /* ignore */ } });
   $('#deckCmd').addEventListener('input', () => { try { majImportBtn(); } catch (e) { /* ignore */ } });
-  $('#deckCmd').addEventListener('input', () => {
+  const frCardName = (d) => {
+    const en = String((d && d.name) || '').trim();
+    const fr = String((d && d.nameFr) || '').trim();
+    return (fr && fr !== en && !(d && d.noFr)) ? fr : '';
+  };
+  let cmdNameSeq = 0, cmdNameT = 0;
+  const majNomDepuisCmd = () => {
+    const seq = ++cmdNameSeq;
+    clearTimeout(cmdNameT);
     if (deckNameTouched) return;
     const first = cleanName(($('#deckCmd').value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean)[0] || '');
     $('#deckName').value = first;
-  });
+    if (!first) return;
+    cmdNameT = setTimeout(async () => {
+      if (seq !== cmdNameSeq || deckNameTouched) return;
+      try {
+        const cur = cleanName(($('#deckCmd').value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean)[0] || '');
+        if (cur !== first) return;
+        const res = await MT.Deck.resolve([{ n: 1, name: first, cmd: true }], () => {});
+        if (seq !== cmdNameSeq || deckNameTouched) return;
+        const card = (res.cards || []).find((c) => c.cmd) || (res.cards || [])[0];
+        const fr = card ? frCardName(res.db && res.db[card.key]) : '';
+        if (fr) $('#deckName').value = fr;
+      } catch (e) { /* garde le nom saisi */ }
+    }, 450);
+  };
+  $('#deckCmd').addEventListener('input', majNomDepuisCmd);
   // Bulle « Importer » : elle s'appelle « Valider » quand le deck fait exactement 100 cartes
   // (99 + 1 commandant ou 98 + 2 commandants) et « 🚫 Sens interdit » sinon. Un deck sans
   // commandant (60 cartes) reste importable comme avant : le contrôle ne vise que le Commander.
@@ -2414,7 +2436,7 @@
     // Deux commandants peuvent être écrits sur la même ligne, séparés par un point-virgule
     const cmdText = String($('#deckCmd').value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean).join('\n');
     const text = (cmdText ? 'Commandant\n' + cmdText + '\n\nDeck\n' : '') + $('#deckText').value;
-    const name = $('#deckName').value.trim() || 'Mon deck';
+    let name = $('#deckName').value.trim() || 'Mon deck';
     const st = $('#importStatus');
     // Liste incomplète (Commander) : la bulle affiche « Sens interdit », on ne valide pas.
     if ($('#importBtn').dataset.bloque) {
@@ -2443,6 +2465,16 @@
         }
       }
       res.cards = res.cards.filter((x) => x.n > 0);
+      if (!deckNameTouched) {
+        const cmdCard = res.cards.find((x) => x.cmd);
+        if (cmdCard) {
+          const cd = res.db[cmdCard.key] || {};
+          const fr = frCardName(cd);
+          const raw = $('#deckName').value.trim();
+          if (fr && (!raw || raw === 'Mon deck' || norm(raw) === norm(cd.name) || norm(raw) === norm(String(cd.name || '').split(' // ')[0]))) name = fr;
+          else if (!raw || raw === 'Mon deck') name = cleanName(String(cd.name || '').split(' // ')[0]) || name;
+        }
+      }
       // Le compagnon ne fait pas partie des 100 : il est rangé à part avec le deck
       const compCards = res.cards.filter((x) => x.comp);
       res.cards = res.cards.filter((x) => !x.comp);
@@ -2467,6 +2499,7 @@
       st.innerHTML = `Deck importé : ${n} cartes${compCards.length ? ' + 1 compagnon' : ''} (${fr}/${Object.keys(res.db).length} en français).` +
         (res.missing.length ? `<br>Introuvables : ${res.missing.map(esc).join(', ')}` : '');
       try { deckAutomation(res.db, res.cards, deck); } catch (e) { console.warn('[mtg-table] bilan automatisation', e); }
+      cmdNameSeq++; clearTimeout(cmdNameT);
       $('#deckText').value = ''; $('#deckName').value = ''; $('#deckCmd').value = ''; deckNameTouched = false;
       renderDeckList();
     } catch (err) {
@@ -7304,7 +7337,7 @@
         ? `<span class="dv-brd-cards">${arr.map((x) => roundThumb(keyByName.get(norm(x.key)) || keyByName.get(norm(x.name)), x.name, x.n)).join('')}</span>`
         : '<span class="muted">aucun</span>';
       // Légalités Duel et Multi : deux listes de bannissements distinctes.
-      const fmtBadge = (fmt, label) => {
+      const fmtBadge = (fmt) => {
         const list = (MT.BANNED_CARDS && Array.isArray(MT.BANNED_CARDS[fmt])) ? MT.BANNED_CARDS[fmt] : [];
         const byKey = new Map(), byName = new Map();
         for (const b of list) {
@@ -7324,12 +7357,13 @@
           illegal.push({ id, n: e.n || 1, name: b.nf || b.n || d.nameFr || d.name || '?', img: cardArt(e.key) || b.img || '' });
         }
         illegal.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-        const Fmt = label === 'duel' ? 'Duel' : 'Multi';
-        const listLabel = label === 'duel' ? 'Duel (1 contre 1)' : 'Multi (ban list Commander)';
+        const Fmt = fmt === 'duel' ? 'Duel' : 'Multi';
+        const label = Fmt;
+        const listLabel = fmt === 'duel' ? 'Duel (1 contre 1)' : 'Multi (ban list Commander)';
         return `<span class="dv-fmt-wrap"><button type="button" class="small ghost dv-fmt ${illegal.length ? 'illegal' : 'legal'}" data-dvfmt="${fmt}" aria-label="${Fmt} : ${illegal.length ? 'non légal, ' + illegal.length + ' carte(s) bannie(s)' : 'légal'}" title="${illegal.length ? 'Non légal en ' + Fmt + ' : cartes bannies' : 'Légal en ' + Fmt}">${label}</button><span class="dv-fmt-pop" role="tooltip"><span class="dv-fmt-box"><b class="dv-fmt-tit">${illegal.length ? `Non légal en ${Fmt} — ${illegal.length} carte${illegal.length > 1 ? 's' : ''} bannie${illegal.length > 1 ? 's' : ''}` : `Légal en ${Fmt}`}</b>${illegal.length ? illegal.map((x) => `<span class="dv-fmt-row">${x.img ? `<span class="dv-th" data-zimg="${esc(x.img)}" data-img="${esc(x.img)}"><img src="${esc(x.img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}<span class="grow">${esc(x.name)}${x.n > 1 ? ` <span class="muted">× ${x.n}</span>` : ''}</span></span>`).join('') : `<span class="muted dv-fmt-ok">Aucune carte de la liste des bannissements ${esc(listLabel)}.</span>`}</span></span></span>`;
       };
-      const duelBadge = fmtBadge('duel', 'duel');
-      const multiBadge = fmtBadge('multi', 'multi');
+      const duelBadge = fmtBadge('duel');
+      const multiBadge = fmtBadge('multi');
       const PIE_COL = { W: '#f1e6b8', U: '#5b9bd5', B: '#9a8fb5', R: '#e0665a', G: '#5DB36B', C: '#9aa4b2' };
       const PIE_LAB = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
       const pieNum = (x) => String(Math.round((Number(x) || 0) * 10) / 10).replace('.', ',');
