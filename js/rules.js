@@ -1165,9 +1165,11 @@
       // creature » (Marvin, Murderous Mimic) et « Foods you control have all activated abilities of all creature
       // cards exiled with CARDNAME » (Hazel's Brewmaster) : la statique est reconnue, les capacités sont
       // recopiées par fgGainActs.
-      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfDefined', 'GainsAbilitiesOfZones', 'GainsAbilitiesLimitPerTurn', 'GainsValidAbilities', 'TopCardOfLibraryIs', 'Description', 'EffectZone'])
+      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfDefined', 'GainsAbilitiesOfZones', 'GainsAbilitiesLimitPerTurn', 'GainsValidAbilities', 'TopCardOfLibraryIs', 'ManaConversion', 'Description', 'EffectZone'])
         && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && ((p.GainsAbilitiesOfDefined === 'ExiledWith' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
+          || (p.GainsAbilitiesOf === 'Creature.OppCtrl' && p.GainsValidAbilities === 'Activated' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim())
+            && (p.ManaConversion == null || /^AnyType->AnyColor$/.test(String(p.ManaConversion))))
           || (p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature.ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^[A-Z][A-Za-z]+\.YouCtrl(?:\+[^\s]+)?$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs && /^[A-Z][A-Za-z]+\.TopLibrary\+YouCtrl$/.test(String(p.GainsAbilitiesOf || '').trim()) && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
@@ -1175,7 +1177,7 @@
           || (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : null, gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -1932,6 +1934,14 @@
           for (const h of bfCards(s)) {
             if (h.ctrl !== c.ctrl || !fgValid(s, c, st.gainAffected || 'Card.YouCtrl', { card: h })) continue;
             for (const o of ex) (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(h, o, j, x); });
+          }
+          continue;
+        }
+        if (st.gainFrom === 'oppctrl') {
+          // « CARDNAME has all activated abilities of all creatures your opponents control » (Drana and Linvala)
+          for (const o of bfCards(s)) {
+            if (o.ctrl === c.ctrl || !isCreature(s.db, o)) continue;
+            (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
           }
           continue;
         }
@@ -2821,7 +2831,8 @@
     return out;
   }
   const fgForPid = (s, mode, pid) => fgStatsAll(s, mode).filter(([o, p]) => fgValid(s, o, p.ValidPlayer || 'You', { pid }));
-  const fgConv = (s, pid, c, sa) => fgStatsAll(s, 'ManaConvert').some(([o, p]) => fgValid(s, o, p.ValidPlayer || 'Player', { pid }) && (!p.ValidCard || fgValid(s, o, p.ValidCard, { card: c })) && (!p.ValidSA || p.ValidSA === sa));
+  const fgConv = (s, pid, c, sa) => fgStatsAll(s, 'ManaConvert').some(([o, p]) => fgValid(s, o, p.ValidPlayer || 'Player', { pid }) && (!p.ValidCard || fgValid(s, o, p.ValidCard, { card: c })) && (!p.ValidSA || p.ValidSA === sa))
+    || (!!c && c.ctrl === pid && sa === 'Activated' && (info(s.db, c).statics || []).some((st) => st.gainConv)); // « …ses capacités : tu peux payer le mana comme si c'était du mana de n'importe quelle couleur » (Drana and Linvala)
   function fgNoCast(s, pid, c) {
     // La source de l'interdiction est un permanent du champ de bataille… ou la carte elle-même :
     // « You can't cast CARDNAME unless … » (Rakdos, Lord of Riots) s'applique depuis la main.

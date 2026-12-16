@@ -22887,5 +22887,43 @@ t('Varragoth, Bloodsky Sire : Boast — la cible cherche une carte, mélange et 
   return true;
 });
 
+// Lot 525. Drana and Linvala : gagne les capacités activées des créatures adverses, convertit le mana pour les
+// activer (ManaConversion$ AnyType->AnyColor) et les créatures adverses ne peuvent plus activer leurs capacités.
+t('Drana and Linvala : capacités des créatures adverses recopiées, payables avec n’importe quelle couleur', () => {
+  const db2 = Object.assign({}, db, {
+    tping: { key: 'tping', name: 'Test Pinger', type: 'Creature — Wizard', cost: '{1}{R}', cmc: 2, power: '1', toughness: '1',
+      text: '{R}: Test Pinger deals 1 damage to any target.' },
+  });
+  const s = H.game(db2);
+  const dr = H.add(s, 'A', k('Drana and Linvala'), 'battlefield');
+  H.add(s, 'B', 'tping', 'battlefield');
+  MT.Rules.sba(s);
+  const acts = () => MT.Rules.info(s.db, s.cards[dr]).acts || [];
+  const ping = acts().filter((x) => /deals 1 damage to any target/i.test(x.effect || ''));
+  if (ping.length !== 1) return ping.length + ' capacité(s) recopiée(s) (1 attendue)';
+  // Un seul mana bleu doit payer le coût {R} de la capacité recopiée
+  s.players.A.pool = { W: 0, U: 1, B: 0, R: 0, G: 0, C: 0 };
+  H.act(s, 'A', { type: 'activate', id: dr, idx: acts().indexOf(ping[0]) });
+  const it = (s.stack || []).find((x) => x.srcId === dr);
+  if (!it) return 'la capacité recopiée n’est pas allée sur la pile (le mana bleu n’a pas payé {R})';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 19) return 'l’adversaire est à ' + s.players.B.life + ' PV (19 attendus)';
+  // L’adversaire ne peut plus activer la capacité de sa propre créature
+  const s2 = H.game(db2);
+  H.add(s2, 'A', k('Drana and Linvala'), 'battlefield');
+  const foe2 = H.add(s2, 'B', 'tping', 'battlefield');
+  MT.Rules.sba(s2);
+  s2.players.B.pool = { W: 0, U: 0, B: 0, R: 1, G: 0, C: 0 };
+  const ck = MT.Rules.activateCheck(s2, 'B', foe2, 0);
+  if (ck.ok) return 'l’adversaire active encore la capacité de sa créature malgré Drana and Linvala';
+  // Sans Drana, aucune capacité n’est recopiée
+  const s3 = H.game(db2);
+  const p3 = H.add(s3, 'B', 'tping', 'battlefield');
+  MT.Rules.sba(s3);
+  if ((MT.Rules.info(s3.db, s3.cards[p3]).acts || []).some((x) => x.gainKey)) return 'capacité recopiée sans source';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
