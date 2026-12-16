@@ -25488,5 +25488,61 @@ t("Teysa, Opulent Oligarch : enquête pour chaque adversaire ayant perdu des PV 
   return true;
 });
 
+// Timeline Culler : warp avec coût additionnel « Pay 2 life », et lancement depuis le cimetière
+// grâce à la statique « You may cast CARDNAME from your graveyard using its warp ability ».
+t("Timeline Culler : warp « {B}, Pay 2 life » depuis la main et le cimetière", () => {
+  const forge = "Name:Timeline Culler\nK:Haste\nS:Mode$ Continuous | Affected$ Card.Self | MayPlay$ True | ValidSA$ Spell.Warp | AffectedZone$ Graveyard | EffectZone$ Graveyard | Description$ You may cast CARDNAME from your graveyard using its warp ability.\nK:Warp:B PayLife<2>";
+  const db2 = Object.assign({}, db, {
+    tcull: { key: 'tcull', name: 'Timeline Culler', type: 'Creature — Drix Warlock', cost: '{B}{B}', cmc: 2, power: '2', toughness: '2',
+      text: "Haste\nYou may cast this card from your graveyard using its warp ability.\nWarp—{B}, Pay 2 life.", forge },
+  });
+  const cov = MT.Rules.coverage(db2, 'tcull');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne encore bloquée : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 6, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+    s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+    return s;
+  };
+  // 1. Depuis la main : coût de warp {B} + 2 PV, exil programmé à la fin du tour
+  const s = mk();
+  const life0 = s.players.A.life;
+  const swamp = H.add(s, 'A', k('Swamp'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: swamp });
+  const h = H.add(s, 'A', 'tcull', 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[h]) || [];
+  const wi = alts.findIndex((a) => a && a.warp);
+  if (wi < 0) return 'aucun coût alternatif warp depuis la main';
+  if (alts[wi].cost !== '{B}' || alts[wi].life !== 2) return 'coût de warp mal lu : ' + JSON.stringify({ cost: alts[wi].cost, life: alts[wi].life });
+  H.act(s, 'A', { type: 'cast', id: h, hAlt: wi });
+  H.resolve(s);
+  if (H.zone(s, h) !== 'battlefield') return 'la carte n’est pas arrivée sur le champ de bataille depuis la main';
+  if (s.players.A.life !== life0 - 2) return 'les 2 PV du coût de warp n’ont pas été payés (vie=' + s.players.A.life + ')';
+  if (!(s.delayed || []).some((d) => d.end && d.id === h && d.to === 'exile' && d.warp)) return 'aucun exil de warp programmé depuis la main';
+  // 2. Depuis le cimetière : même coût de warp et même exil programmé
+  const s2 = mk();
+  const life02 = s2.players.A.life;
+  const sw2 = H.add(s2, 'A', k('Swamp'), 'battlefield');
+  H.act(s2, 'A', { type: 'tapMana', id: sw2 });
+  const g = H.add(s2, 'A', 'tcull', 'graveyard');
+  const ways = (MT.Rules.altPlays(s2, 'A') || []).find((x) => x.id === g);
+  if (!ways || !ways.ways.some((w) => w.alt === 'selfGy')) return 'la carte au cimetière n’est pas proposée avec selfGy';
+  const ck2 = MT.Rules.castCheck(s2, 'A', g, { alt: 'selfGy' });
+  if (!ck2.ok) return 'castCheck depuis le cimetière refuse : ' + ck2.why;
+  H.act(s2, 'A', { type: 'cast', id: g, alt: 'selfGy' });
+  H.resolve(s2);
+  if (H.zone(s2, g) !== 'battlefield') return 'la carte n’est pas arrivée sur le champ de bataille depuis le cimetière';
+  if (s2.players.A.life !== life02 - 2) return 'les 2 PV du coût de warp n’ont pas été payés depuis le cimetière (vie=' + s2.players.A.life + ')';
+  if (!(s2.delayed || []).some((d) => d.end && d.id === g && d.to === 'exile' && d.warp)) return 'aucun exil de warp programmé depuis le cimetière';
+  // 3. Refus si moins de 2 PV
+  const s3 = mk(); s3.players.A.life = 1;
+  const sw3 = H.add(s3, 'A', k('Swamp'), 'battlefield');
+  H.act(s3, 'A', { type: 'tapMana', id: sw3 });
+  const g3 = H.add(s3, 'A', 'tcull', 'graveyard');
+  const ck = MT.Rules.castCheck(s3, 'A', g3, { alt: 'selfGy' });
+  if (ck.ok) return 'le lancement avec warp est accepté avec 1 PV seulement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

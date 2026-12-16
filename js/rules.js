@@ -89,9 +89,12 @@
   // Coût de mue : mana (« Morph {2}{U} ») ou autre (« Morph—Sacrifice another creature », Gift of Doom)
   const MORPH_RE = /^(Morph|Megamorph|Disguise)\s*(?:—\s*([^.\n]+)|((?:\{[^}]+\})+))/im;
   const morphOf = (text) => { const m = MORPH_RE.exec(String(text || '')); return m ? { kind: m[1].toLowerCase(), mana: m[3] || null, other: (m[2] || '').trim() || null } : null; };
+  // Coût de warp : mana, plus éventuellement un coût additionnel « Pay N life » (Timeline Culler).
+  const warpOf = (text) => { const m = /^Warp\b\s*(?:—|–|-)?\s*((?:\{[^}]+?\})+)(?:,\s*Pay (\d+) life)?/im.exec(String(text || '')); return m ? { cost: m[1], life: m[2] ? +m[2] : 0 } : null; };
   function parseKw(text) {
     const kw = {};
     for (const line of text.split('\n')) {
+      if (/^warp(?:\s|—|–|-)/i.test(line)) { kw.warp = true; continue; } // Warp—{B}, Pay 2 life. : coût additionnel non-mana
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
       const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
@@ -4530,7 +4533,13 @@
       if (own && land && (rm.gyLands || (p.gyCastPerm && p.gyCastPerm.land))) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
       if (!own || land) { if (mp0 && (!land || mp0.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter, cost: mp0.cost, mayKey: mpMayKey }); return out; }
-      if (rmk('selfGy')) out.push({ alt: 'selfGy', via: 'depuis son cimetière' });
+      if (rmk('selfGy')) {
+        // « You may cast CARDNAME from your graveyard using its warp ability » (Timeline Culler) :
+        // la permission ouvre le coût de warp, pas un lancement au coût de mana normal.
+        const wg = /^You may cast (?:CARDNAME|this card) from your graveyard using its warp ability/im.test(i.text) ? warpOf(i.text) : null;
+        if (wg) out.push({ alt: 'selfGy', via: 'depuis son cimetière, avec warp', cost: wg.cost, life: wg.life, warp: true });
+        else out.push({ alt: 'selfGy', via: 'depuis son cimetière' });
+      }
       const fb = rmk('flashback'); if (fb) out.push({ alt: 'flashback', via: 'avec flashback', cost: fb.cost, exileAfter: true });
       if (mp0) out.push({ alt: 'may', via: mp0.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter || mp0.flashback, cost: mp0.cost, mayKey: mpMayKey });
       const es = rmk('escape'); if (es && p.zones.graveyard.length - 1 >= es.n) out.push({ alt: 'escape', via: 'avec évasion', cost: es.cost, exileN: es.n });
@@ -4722,7 +4731,7 @@
       if ((m = morphOf(i.text))) out.push(Object.assign({}, nm, { via: 'face cachée (' + m.kind + ', créature 2/2 sans nom)', cost: '{3}', morph: m.kind }));
       if ((m = i.text.match(/^Dash ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec Dash (célérité, revient en main à la fin du tour)', cost: m[1], dash: true }));
       if ((m = i.text.match(/^Blitz ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec blitz (célérité, “quand elle meurt, piochez une carte”, sacrifiée à la fin du tour)', cost: m[1], blitz: true })); // 702.152
-      if ((m = i.text.match(/^Warp ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec warp (exilée à la fin du tour, relançable depuis l’exil)', cost: m[1], warp: true })); // Haliya
+      if ((m = warpOf(i.text))) out.push(Object.assign({}, nm, { via: 'avec warp (exilée à la fin du tour, relançable depuis l’exil)', cost: m.cost, life: m.life, warp: true })); // Haliya, Timeline Culler
       if ((m = i.text.match(/^Web-slinging ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.ctrl === pid && o.tapped && isCreature(s.db, o)).map((o) => o.id); // 702.188
         out.push(Object.assign({}, nm, { via: 'avec web-slinging', cost: m[1], pick: 'return', pf: 'tapped creature', cands, ok: cands.length > 0, why: 'Il faut renvoyer une de tes créatures engagées.' })); }
       if ((m = i.text.match(/^Mutate ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.owner === pid && o.ctrl === pid && isCreature(s.db, o) && !/\bHuman\b/.test(info(s.db, o).type) && !protects(s, o, c) && !kwOf(s, o).hexproof && !kwOf(s, o).shroud).map((o) => o.id); // 702.140
@@ -4890,6 +4899,9 @@
     }
     if (way && way.addLife) { // coût additionnel du coût de folie (« Madness—{2}{B}, Pay 8 life. »)
       if ((s.players[pid] || {}).life < way.addLife) return { ok: false, why: `Il faut ${way.addLife} PV pour payer le coût additionnel de folie.` };
+    }
+    if (way && way.life) { // coût additionnel de warp (« Warp—{B}, Pay 2 life. »)
+      if ((s.players[pid] || {}).life < way.life) return { ok: false, why: `Il faut ${way.life} PV pour payer le coût additionnel de warp.` };
     }
     if (loc.pid !== pid && !way && !opts.byEffect) { // byEffect : « cast … from among them » (Vil
       // Carte de l'exil marquée « réserve » (Tinybones) : la vraie raison est la restriction « pendant ton tour »
@@ -5183,6 +5195,7 @@
     const treSpent = !!(chk.plan && (chk.plan.sacs || []).some((sid) => s.cards[sid] && /Treasure/.test(String((s.db[s.cards[sid].key] || {}).type || ''))));
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
     if (chk.way && chk.way.addLife) { const nl0 = chk.way.addLife; loseLife(s, pid, nl0); paidLife(s, pid, nl0); L(s, pid, `${pn(s, pid)} paie ${nl0} PV en plus du coût de folie de §0.`, [c.key], 'life'); } // Madness—{2}{B}, Pay 8 life
+    if (chk.way && chk.way.life && chk.way.alt !== 'hand') { const nl0 = chk.way.life; loseLife(s, pid, nl0); paidLife(s, pid, nl0); L(s, pid, `${pn(s, pid)} paie ${nl0} PV pour lancer §0 ${chk.way.via}.`, [c.key], 'life'); } // Warp—{B}, Pay 2 life
     { const ty0 = String((s.db[c.key] || {}).type || ''); if (/\b(Instant|Sorcery)\b/.test(ty0)) s.floodUsed = { pid, tn: s.turn ? s.turn.n : 0 }; } // Eluge : le premier éclair/sorcellerie du tour
     // Kefka, Dancing Mad : le propriétaire du sort lancé depuis l'exil perd autant de PV que sa valeur de mana
     if (c.kefkaCast) { c.kefkaCast = false; const mv = (s.db[c.key] || {}).cmc || 0; if (mv > 0) { loseLife(s, c.owner, mv); L(s, c.owner, `${pn(s, c.owner)} perd ${mv} point(s) de vie (sort lancé depuis l'exil par ${pn(s, pid)}).`, [], 'life'); } }
@@ -5277,7 +5290,7 @@
       if (lands.length) addPick(s, pid, `Quel terrain sacrifier (coût supplémentaire) ? ${lands.map((o) => St().cardName(s, o)).join(' / ')}`,
         lands.map((o) => o.id), { op: 'sacLandCast', srcId: c.id }, c.key, 0);
     } if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
-    c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash); c.warped = !!(way && way.hAlt && way.hAlt.warp); c.blitzed = !!(way && way.hAlt && way.hAlt.blitz); c.prowled = !!(way && way.hAlt && way.hAlt.prowled);
+    c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash); c.warped = !!((way && way.hAlt && way.hAlt.warp) || (way && way.warp)); c.blitzed = !!(way && way.hAlt && way.hAlt.blitz); c.prowled = !!(way && way.hAlt && way.hAlt.prowled);
     if (way && way.hAlt) { item.altPaid = true;
       const h = way.hAlt; const pk = s.cards[way.pick];
       if (h.life) { loseLife(s, pid, h.life); paidLife(s, pid, h.life); L(s, pid, `${pn(s, pid)} paie ${h.life} PV pour lancer §0 ${h.via}.`, [c.key], 'life'); }
