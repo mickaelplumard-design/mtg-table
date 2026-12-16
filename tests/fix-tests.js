@@ -22754,5 +22754,31 @@ t("Forgotten Creation : défausser toute sa main au coût, puis piocher autant d
   return true;
 });
 
+// Gornog, the Red Reaper : déclencheur Forge AttackersDeclaredOneTarget → une créature du joueur attaqué
+// devient un Coward (sous-types d'origine retirés), les Cowards ne bloquent plus les Warriors et les Warriors
+// attaquants gagnent +X/+0 (X = nombre de Cowards contrôlés par les adversaires).
+t('Gornog, the Red Reaper : la créature du joueur attaqué devient Coward, bloque plus, +X/+0', () => {
+  const s = H.game(db); s.phase = 'game';
+  s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const g = H.add(s, 'A', k('Gornog, the Red Reaper'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: { [g]: 'B' }, pw: {}, blockers: {}, declared: true };
+  const p0 = MT.Rules.pt(s, s.cards[g]);
+  MT.Rules._fg.fire(s, 'F:AttackersDeclaredOneTarget', { pid: 'A', ids: [g], tgt: 'B' });
+  const it = (s.stack || []).find((x) => x.trig);
+  if (!it) return 'le déclencheur ne s’est pas levé';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (!cands.some((x) => x.id === bear)) return 'la créature du joueur attaqué n’est pas proposée : ' + JSON.stringify(cands);
+  if (cands.some((x) => x.id === g)) return 'une créature du joueur attaquant est proposée à tort';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (!MT.Rules.isType(s, s.cards[bear], 'Coward')) return 'la créature n’est pas devenue un Coward : ' + MT.Rules.info(s.db, s.cards[bear]).type;
+  if (MT.Rules.isType(s, s.cards[bear], 'Bear')) return 'les sous-types d’origine ne sont pas retirés : ' + MT.Rules.info(s.db, s.cards[bear]).type;
+  if (MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[g])) return 'un Coward bloque encore un Warrior';
+  const p1 = MT.Rules.pt(s, s.cards[g]);
+  if (p1.p !== p0.p + 1 || p1.t !== p0.t) return 'Warrior attaquant : ' + p1.p + '/' + p1.t + ' (' + (p0.p + 1) + '/' + p0.t + ' attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
