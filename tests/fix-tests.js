@@ -24339,5 +24339,41 @@ t('Displaced Dinosaurs : permanent historique qui entre → 7/7 Dinosaur en plus
 });
 
 
+// Merchant Raiders : un pirate entre → engagement, la créature ne se dégage plus tant qu'on contrôle Merchant Raiders.
+t('Merchant Raiders : pirate entrant → créature engagée qui ne se dégage plus tant que la source est contrôlée', () => {
+  const cov = MT.Rules.coverage(db, k('Merchant Raiders'));
+  if ((cov.other || []).length || (cov.manual || []).length) return 'ligne toujours non couverte : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const mr = H.add(s, 'A', k('Merchant Raiders'), 'hand');
+  const passToTrigger = (spellId) => {
+    const pid = 'A';
+    H.act(s, pid, { type: 'cast', id: spellId, free: true });
+    for (let i = 0; i < 12; i++) { const top = s.stack[s.stack.length - 1]; if (top && top.kind !== 'spell') break; const p = (s.prio && s.prio.pid) || s.turn.pid; H.act(s, p, { type: 'pass' }); }
+  };
+  passToTrigger(mr);
+  const trigs = s.stack.filter((x) => x.kind === 'ability');
+  if (trigs.length !== 1) return 'déclencheurs à l’arrivée de Merchant Raiders : ' + trigs.length;
+  H.act(s, 'A', { type: 'setTargets', sid: trigs[0].sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (!s.cards[bear].tapped) return 'la créature ciblée n’est pas engagée';
+  // Un autre pirate entre : le déclencheur ne doit partir qu’une fois (l’emblème ne doit pas rejouer le déclencheur de la source).
+  const pir = H.add(s, 'A', k('Siren Stormtamer'), 'hand');
+  passToTrigger(pir);
+  const t2 = s.stack.filter((x) => x.kind === 'ability');
+  if (t2.length !== 1) return 'déclencheurs pour un autre pirate : ' + t2.length + ' (1 attendu)';
+  H.act(s, 'A', { type: 'setTargets', sid: t2[0].sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  // Étape de dégagement de B : la créature reste engagée.
+  H.nextTurn(s);
+  if (!s.cards[bear].tapped) return 'la créature s’est dégagée alors que Merchant Raiders est contrôlé';
+  // Merchant Raiders quitte le champ : l’emblème tombe, la créature se dégage au dégagement suivant de B.
+  MT.State._.moveCard(s, 'A', mr, { zone: 'graveyard' });
+  H.nextTurn(s); H.nextTurn(s);
+  if (s.cards[bear].tapped) return 'la créature reste engagée après le départ de Merchant Raiders';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

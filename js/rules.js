@@ -1023,7 +1023,11 @@
   function fgSaSpec(x) { const r = String(x).trim().slice(6); const a = r.replace('+', '.'); return fgKnown(a) ? a : 'Card.' + r; }
   function fgRepls(s, k) { const out = []; if (!s.players || !s.order) return out;
     // règles de remplacement portées par un emblème (DB$ Effect | ReplacementEffects$ …)
-    for (const id of (s.fgEmb || [])) { const e = s.cards[id]; if (!e) continue; for (const r of (e.fgRepl || [])) if (r.rp && r.rp.k === k) out.push([e, r.fg, r.rp]); }
+    for (const id of (s.fgEmb || [])) { const e = s.cards[id]; if (!e) continue;
+      const em = e.emblem || {};
+      if (em.src) { const sc0 = s.cards[em.src]; if (!sc0 || zoneOf(s, sc0.id) !== 'battlefield' || sc0.ctrl !== e.ctrl) continue; }
+      if (em.forget === 'Battlefield' && e.fgMem) e.fgMem = e.fgMem.filter((i2) => s.cards[i2] && zoneOf(s, i2) === 'battlefield');
+      for (const r of (e.fgRepl || [])) if (r.rp && r.rp.k === k) out.push([e, r.fg, r.rp]); }
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgrep' && st.rp.k === k) out.push([o, st.fg, st.rp]); return out; }
   const fgApplyN = (n, list) => { if (list.some(([, , r]) => r.prevent)) return 0; for (const [, , r] of list) if (r.plus) n += r.plus; for (const [, , r] of list) if (r.mult) n *= r.mult;
     for (const [, , r] of list) { if (r.minus) n = Math.max(0, n - r.minus); if (r.keep) n = r.keep === 'down' ? Math.floor(n / 2) : Math.ceil(n / 2); if (r.cap != null) n = Math.min(n, r.cap); } return n; }; // préventions partielles après les augmentations
@@ -6858,7 +6862,7 @@
   function fgChainOk(sc, ref) { return !fgWhy(sc, ref); }
   // Raison du refus (texte court) ou null si toute la chaîne est comprise
   // Effet Forge (DB$ Effect) : statiques temporaires traduites vers les mécanismes du site
-  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', UntilEndOfCombat: 'turn', Permanent: null, UntilHostLeavesPlay: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn' };
+  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', UntilEndOfCombat: 'turn', Permanent: null, UntilHostLeavesPlay: null, AsLongAsControl: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn' };
   let FG_EFF_D = 0;
   // Paramètres de déclencheur d'un nœud DelayedTrigger
   const fgDelT = (p) => { const o = {}; for (const k of Object.keys(p)) if (FG_PARAMS.has(k) && k !== 'TriggerDescription') o[k] = p[k]; o.TriggerDescription = p.TriggerDescription || p.SpellDescription || ''; return o; };
@@ -9529,7 +9533,9 @@
               const memP0 = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.pid).filter((q) => q && s.players[q]) : null;
               // « until your next turn » : la durée n'est pas la fin de tour (le remplacement traverse le tour adverse)
               const durN = /^UntilYourNextTurn$/.test(p.Duration || '') ? 'yourTurn' : /^UntilTheEndOfYourNextTurn$/.test(p.Duration || '') ? 'next' : null;
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0 }, fgRepl: [{ fg: rp, rp: rr }], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, counters: {}, mods: [], kwTemp: {} };
+              // « for as long as you control CARDNAME » : l'emblème reste tant que la source est sur le champ et contrôlée par le même joueur
+              const ctlSrc = p.Duration === 'AsLongAsControl' ? me.id : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined }, fgRepl: [{ fg: rp, rp: rr }], fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
             }
           }
@@ -9541,7 +9547,7 @@
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, kws: kws0 } of ef) { const st = st0 || { tp };
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const af = String(st.Affected || ''); const cr = /^Creature/.test(af); const perm = /Permanent/.test(af); // « Permanent » : terrains et sorts de permanent (Wrenn and Realmbreaker)
               if (du === null) { P2.gyCastPerm = { f: cr ? 'creature' : perm ? 'permanent' : '', land: perm || /Land/.test(af) }; // emblème permanent : survit au tour
-                const id = 'c' + s.nextId++; s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgCont: [st], counters: {}, mods: [], kwTemp: {} }; s.fgEmb = (s.fgEmb || []).concat(id); } // emblème affiché (pastille) et conservé
+                const id = 'c' + s.nextId++; s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgCont: [st], fgTrig: [], counters: {}, mods: [], kwTemp: {} }; s.fgEmb = (s.fgEmb || []).concat(id); } // emblème affiché (pastille) et conservé
               else P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: cr ? 'creature' : perm ? 'permanent' : '', land: perm, lim: +st.MayPlayLimit || 0, used: 0 };
               L(s, ctrl, `${pn(s, ctrl)} ${du === null ? 'obtient un emblème : il peut' : 'peut'} ${perm ? 'jouer des terrains et ' : ''}lancer ${cr ? 'des sorts de créature' : perm ? 'des sorts de permanent' : 'des sorts'} depuis son cimetière${du === null ? '' : ' ce tour-ci'}${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, du === null ? [me.key] : [], 'sys'); } continue; }
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
@@ -19473,7 +19479,7 @@
       const mp = s.cards[id] && s.cards[id].mayPlay; if (!mp || mp.until == null) continue;
       if ((mp.until === 'turn' && old.n >= mp.n) || (mp.until === 'next' && old.pid === mp.pid && old.n > mp.n) || (mp.until === 'yourTurn' && next === mp.pid)) s.cards[id].mayPlay = null;
     }
-    if (s.fgEmb) s.fgEmb = s.fgEmb.filter((id) => { const e = s.cards[id] && s.cards[id].emblem; return e && !((e.until === 'turn' && old.n >= e.n) || (e.until === 'next' && old.pid === s.cards[id].ctrl && old.n > e.n) || (e.until === 'yourTurn' && next === s.cards[id].ctrl)); });
+    if (s.fgEmb) s.fgEmb = s.fgEmb.filter((id) => { const e = s.cards[id] && s.cards[id].emblem; return e && !((e.until === 'turn' && old.n >= e.n) || (e.until === 'next' && old.pid === s.cards[id].ctrl && old.n > e.n) || (e.until === 'yourTurn' && next === s.cards[id].ctrl) || (e.src && !(s.cards[e.src] && zoneOf(s, e.src) === 'battlefield' && s.cards[e.src].ctrl === s.cards[id].ctrl))); });
     if (s.fgEff) s.fgEff = s.fgEff.filter((e) => !(e.until === 'turn' && old.n >= e.n) && !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === (e.exp || e.pid)));
     for (const c of bfCards(s)) if (c.lmods) { c.lmods = c.lmods.filter((e) => !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === e.pid)); if (!c.lmods.length) c.lmods = null; }
     // Animation « jusqu'à ton prochain tour » (Nissa, Wrenn and Realmbreaker) : elle prend fin au début du tour suivant de son contrôleur
