@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 103 cartes automatisées sur 34 482** (87,3 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 104 cartes automatisées sur 34 482** (87,3 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 610 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 751 cartes bloquées, 7 sans fiche.
+  **10 611 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 750 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 515 : **Scion of Draco** (3 decks) — statique « Each creature you control has vigilance if it's white, hexproof if it's blue, lifelink if it's black, first strike if it's red, and trample if it's green. » : une seule ligne Oracle pour cinq statiques Forge (« if it's <couleur> »). `parseStatics` reconnaît la ligne et produit une statique par couleur (portée « you », condition de couleur), et la passe de caractéristiques teste la couleur de la créature (`permColors`).
+  Vérifié : cinq créatures d'une couleur chacune sous le contrôle du même joueur reçoivent le mot-clé correspondant (vigilance, défense talismanique, lien de vie, initiative, piétinement), une créature blanche adverse n'obtient rien, et sans Scion en jeu aucun mot-clé n'est accordé ; carte comptée automatisée par `coverage`.
+  Mesure : decks **10 610 → 10 611 / 11 368**, corpus **30 103 → 30 104 / 34 482**, bloquées **751 → 750**, gain 1 carte (3 decks), 0 perte.
 - Lot 514 : **Iridescent Hornbeetle** (3 decks ; débloque aussi Beast, Erudite Aerialist et Sigardian Paladin au corpus) — déclencheur « At the beginning of your end step, create a 1/1 green Insect creature token for each +1/+1 counter you've put on creatures under your control this turn. » : la quantité Forge `Count$CountersAddedThisTurn P1P1 You Creature.YouCtrl` n'était pas reconnue. Chaque pose de marqueurs est désormais retenue par joueur pour le tour en cours (`pst().ctrAdd`) et le compte filtre par type de marqueur et par permanents du joueur.
   Vérifié : 2 marqueurs +1/+1 sur sa créature → 2 jetons Insect à la fin du tour ; un marqueur sur une créature adverse ou un marqueur -1/-1 ne sont pas comptés ; au tour suivant sans nouveau marqueur, aucun jeton ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 609 → 10 610 / 11 368**, corpus **30 100 → 30 103 / 34 482**, bloquées **752 → 751**, gain 1 carte (3 decks), 0 perte.
