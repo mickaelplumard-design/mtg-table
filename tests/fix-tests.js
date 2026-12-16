@@ -27139,5 +27139,33 @@ t('Angelic Arbiter : restrictions croisées attaque/lancement selon les actions 
   return true;
 });
 
+t('Akroma, Vision of Ixidor : +1/+1 par mot-clé distinct présent à la résolution de chaque combat', () => {
+  const text = 'Flying, first strike, vigilance, trample\nAt the beginning of each combat, until end of turn, each other creature you control gets +1/+1 if it has flying, +1/+1 if it has first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, vigilance, and partner.\nPartner';
+  const creature = { type: 'Creature — Bear', power: '2', toughness: '2' };
+  const s = H.game({ ...db,
+    akroma571: { name: 'Akroma, Vision of Ixidor', type: 'Legendary Creature — Angel', power: '6', toughness: '6', text },
+    with571: { ...creature, name: 'Témoin avec partenaire', text: 'Flying\nProtection from black and from red\nPartner with Test' },
+    friends571: { ...creature, name: 'Témoin ami', text: 'Friends forever' },
+  });
+  const source = H.add(s, 'A', 'akroma571', 'battlefield');
+  const ally = H.add(s, 'A', 'with571', 'battlefield');
+  const enemy = H.add(s, 'B', 'with571', 'battlefield');
+  const friend = H.add(s, 'A', 'friends571', 'battlefield');
+  const plain = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const stats = (id, p) => { const pt = MT.Rules.pt(s, s.cards[id]); return pt.p === p && pt.t === p; };
+  s.turn.pid = 'B';
+  MT.Rules._fg.enter(s, 'bcombat');
+  if (!s.stack.length) return 'début du combat adverse : déclencheur absent';
+  s.cards[ally].kwTemp = { 'first strike': true, flying: true };
+  H.resolve(s);
+  if (!stats(ally, 6)) return 'quatre mots-clés distincts : 6/6 attendu, obtenu ' + JSON.stringify(MT.Rules.pt(s, s.cards[ally]));
+  if (!stats(source, 6) || !stats(enemy, 2) || !stats(friend, 2) || !stats(plain, 2)) return 'un témoin ne devait pas recevoir de bonus';
+  delete s.cards[ally].kwTemp['first strike'];
+  s.cards[plain].kwTemp = { vigilance: true };
+  if (!stats(ally, 6) || !stats(plain, 2)) return 'un changement de mot-clé après la résolution a modifié le bonus';
+  H.nextTurn(s);
+  return stats(ally, 2) || 'le bonus persiste au tour suivant';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

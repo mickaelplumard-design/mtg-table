@@ -18,14 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 509 cartes automatisées sur 34 482** (88,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 510 cartes automatisées sur 34 482** (88,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 809 cartes automatisées sur 11 361** soit **95,1 %**, et **99,2 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 552 cartes bloquées, 0 sans fiche.
+  **10 810 cartes automatisées sur 11 361** soit **95,2 %**, et **99,2 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 551 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
 - Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
+- Lot 571 : **Akroma, Vision of Ixidor** (2 decks) — au début de chaque combat, les autres créatures du contrôleur reçoivent +1/+1 par mot-clé distinct de la liste à la résolution, jusqu’à la fin du tour. Plusieurs protections ne comptent qu’une fois ; « Partner with » compte, « Friends forever » non.
+  Campagne 631 : **0 anomalie** avant/après ; test d’effet rouge puis vert, **1270 tests OK**. Decks **10 809 → 10 810 / 11 361** (pondéré 99,2 %), corpus **30 509 → 30 510 / 34 482**, 0 régression statique.
 - Lot 570 : **Angelic Arbiter** (2 decks) — « Each opponent who cast a spell this turn can't attack with creatures. » et « Each opponent who attacked with a creature this turn can't cast spells. » : nouvelles propriétés de joueur `castSpellThisTurn` (`s.castsT`) et `attackedWithCreaturesThisTurn` (`players[pid].atkTurn`) lues par `fgValid`, filtre `ControlledBy Opponent.<propriété>` reconnu dans `FG_PROP`, et `Caster$ Opponent.attackedWithCreaturesThisTurn` accepté par `nocast`/`fgNoCast`. Bonus : **Observed Stasis**, **Geth's Summons** (decks), **Archangel of Strife**, **Azure Fleet Admiral**, **Dog Umbra** (corpus).
   Campagne 631 : **0 anomalie** avant/après sur Angelic Arbiter, **1269 tests OK**. Mesure à bases identiques (HEAD 7bdf25d) : decks **10 806 → 10 809 / 11 361** (95,1 %, pondéré 99,2 %), corpus **30 503 → 30 509 / 34 482**, 0 régression.
 - Lot 569 : **Zada, Hedron Grinder** (2 decks), **Mirrorwing Dragon** et **Agrus Kos, Eternal Soldier** (bonus) — « copy that spell for each other creature you control that the spell could target. Each copy targets a different one of those creatures. » : `CopySpellAbility` accepte `CopyForEachCanTarget$ Creature.YouCtrl` / `Creature.ControlledBy TriggeredActivator` (propriété `ControlledBy TriggeredActivator` ajoutée, `Controller$ TriggeredActivator` autorisé) : une copie du sort par autre créature ciblable (vérifiée par `targetLegal`), chacune désignant une créature différente ; `countTargets` ne compte plus « that spell could target » comme un choix de cible.

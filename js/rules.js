@@ -11191,7 +11191,30 @@
     if (sp) sp.kellanLand = true; // « Ne rien prendre » → la phrase « If you don't » s'applique
   }
   const ARTIFACT_ANIMATION_RE = /^(?:until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying|target noncreature artifact you control becomes an artifact creature and gains flying until end of turn)\.\s+if it['’]s not a vehicle, it has base power and toughness (\d+)\/(\d+) until end of turn\.?$/i;
+  // Un bonus par mot-clé distinct, évalué une seule fois à la résolution.
+  function keywordTeamPump(s, it, src, effect) {
+    const m = /^(?:until end of turn, )?each other creature you control gets [+]1\/[+]1 if it has ([a-z ]+), [+]1\/[+]1 if it has ([a-z ]+), and so on for ([a-z, ]+)\.?$/i.exec(effect);
+    if (!m) return false;
+    const keys = new Set([m[1], m[2], ...m[3].split(/,\s*|\s+and\s+/i).map((k) => k.replace(/^and\s+/i, ''))].map((k) => k.trim().toLowerCase()));
+    if (![...keys].every((k) => KW.includes(k) || k === 'protection' || k === 'partner')) return false;
+    if (it.dry) return true;
+    for (const c of bfCards(s)) {
+      if (c.id === (it.srcId || (src && src.id)) || c.ctrl !== it.ctrl || !isCreature(s.db, c)) continue;
+      const kw = kwOf(s, c);
+      const hasVariant = (prefix) => Object.keys(kw).some((k) => k.startsWith(prefix) && kw[k]);
+      let n = 0;
+      for (const k of keys) {
+        if (kw[k] || (k === 'protection' && hasVariant('pro:')) || (k === 'hexproof' && hasVariant('hexFrom:'))
+          || (k === 'partner' && /^partner(?: with [^\n]+)?$/im.test(info(s.db, c).text))) n++;
+      }
+      if (!n) continue;
+      c.mods = (c.mods || []).concat({ p: n, t: n });
+      L(s, it.ctrl, `§0 gagne +${n}/+${n} jusqu’à la fin du tour.`, [c.key]);
+    }
+    return true;
+  }
   function applyEffects(s, it, text, src) {
+    if (keywordTeamPump(s, it, src, String(text || '').trim())) return;
     if (SNOW_CAST_COUNTER.test(String(text || '').replace(/\s*\(\{S\} is mana from a snow source\.\)\s*$/i, '').trim())) {
       if (!it.dry) {
         const spell = s.stack.find((x) => x.sid === it.ctxSid && x.kind === 'spell');
