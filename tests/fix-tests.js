@@ -21662,5 +21662,34 @@ t('Bitter Work : attaque avec une créature de force 4+ pioche, une force 2 ne d
   return true;
 });
 
+// Lot 512 : Winter Orb — un seul terrain se dégage par étape tant qu'il est dégagé
+t('Winter Orb : un seul terrain se dégage par étape, et tous si l’orbe est engagé', () => {
+  // orbe dégagé : un seul des deux terrains se dégage
+  {
+    const s = H.game(db);
+    H.add(s, 'A', k('Winter Orb'), 'battlefield');
+    const f1 = H.add(s, 'A', k('Forest'), 'battlefield');
+    const f2 = H.add(s, 'A', k('Mountain'), 'battlefield');
+    s.cards[f1].tapped = true; s.cards[f2].tapped = true;
+    for (let i = 0; i < 40 && s.cards[f1].tapped && s.cards[f2].tapped; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' }, 'A');
+    if (s.cards[f1].tapped && s.cards[f2].tapped) return 'aucun terrain ne s’est dégagé';
+    if (!s.cards[f1].tapped && !s.cards[f2].tapped) return 'les deux terrains se sont dégagés (orbe dégagé : un seul attendu)';
+  }
+  // orbe engagé (il ne se dégage pas ce tour) : les deux terrains se dégagent
+  {
+    const s = H.game(db);
+    const orb = H.add(s, 'A', k('Winter Orb'), 'battlefield');
+    s.cards[orb].tapped = true; s.cards[orb].skipUntap = 1;
+    const f1 = H.add(s, 'A', k('Forest'), 'battlefield');
+    const f2 = H.add(s, 'A', k('Mountain'), 'battlefield');
+    s.cards[f1].tapped = true; s.cards[f2].tapped = true;
+    for (let i = 0; i < 40 && (s.cards[f1].tapped || s.cards[f2].tapped); i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' }, 'A');
+    if (s.cards[f1].tapped || s.cards[f2].tapped) return 'l’orbe étant engagé, les deux terrains doivent se dégager';
+  }
+  const cov = MT.Rules.coverage(db, k('Winter Orb'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

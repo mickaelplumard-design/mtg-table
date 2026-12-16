@@ -2038,6 +2038,8 @@
         out.push({ scope: 'player', noGyLibCast: true }); // Grafdigger's Cage, Weathered Runestone
       } else if (/^Players can['’]t untap more than one nonbasic land during their untap steps\.?$/i.test(l)) {
         out.push({ scope: 'player', untapOneNonbasic: true }); // Winter Moon
+      } else if (/^As long as CARDNAME is untapped, players can['’]t untap more than one land during their untap steps\.?$/i.test(l)) {
+        out.push({ scope: 'player', untapOneLand: true, needsUntapped: true }); // Winter Orb
       } else if ((m = l.match(/^Face-down creature spells you cast cost \{(\d+)\} less to cast\.?$/i))) {
         out.push({ scope: 'self', chiselFaceDown: +m[1] }); // Dream Chisel
       } else if (/^Enchanted creature has protection from the chosen colou?r\.?(?: This effect doesn't remove CARDNAME\.?)?$/i.test(l)) {
@@ -17342,6 +17344,8 @@
           const noUntapPow = bfCards(s).map((o) => (info(s.db, o).text.match(/Creatures with power (\d+) or greater don't untap during their controllers' untap steps/i) || [])[1]).filter(Boolean).map(Number);
           // « Players can't untap more than one nonbasic land during their untap steps » (Winter Moon)
           const oneNb = bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.untapOneNonbasic)); let nbDone = 0;
+          // « As long as CARDNAME is untapped, players can't untap more than one land during their untap steps » (Winter Orb)
+          const orbOne = bfCards(s).find((o) => !o.tapped && info(s.db, o).statics.some((st) => st.untapOneLand)); let landDone = 0;
           for (const id of p.zones.battlefield) {
             const c = s.cards[id]; c.sick = false;
             if (skipU) continue;
@@ -17350,9 +17354,12 @@
             if (c.tapped && noUntapPow.length && isCreature(s.db, c) && noUntapPow.some((n) => pt(s, c).p >= n)) { L(s, act, `§0 ne se dégage pas (force ${pt(s, c).p}).`, [c.key], 'sys'); continue; }
             if (c.tapped && fgRepls(s, 'untap').some(([o, rp]) => fgValid(s, o, rp.ValidCard || 'Card', { card: c }))) { L(s, act, `§0 ne se dégage pas pendant l'étape de dégagement.`, [c.key], 'sys'); continue; }
             if (c.tapped && info(s.db, c).rmods.some((m) => m.k === 'noUntap')) { L(s, act, `§0 ne se dégage pas pendant l'étape de dégagement (il faut une capacité).`, [c.key], 'sys'); continue; }
-            if (c.tapped && oneNb && /\bLand\b/.test(info(s.db, c).type) && !/\bBasic\b/.test(info(s.db, c).type)) {
-              if (nbDone >= 1) { L(s, act, `§0 reste engagé : un seul terrain non-base se dégage par étape (Winter Moon).`, [c.key], 'sys'); continue; }
-              nbDone++;
+            { const isL = c.tapped && /\bLand\b/.test(info(s.db, c).type);
+              const nbL = isL && oneNb && !/\bBasic\b/.test(info(s.db, c).type);
+              if (nbL && nbDone >= 1) { L(s, act, `§0 reste engagé : un seul terrain non-base se dégage par étape (Winter Moon).`, [c.key], 'sys'); continue; }
+              if (isL && orbOne && landDone >= 1) { L(s, act, `§0 reste engagé : un seul terrain se dégage par étape (${St().cardName(s, orbOne)}).`, [c.key], 'sys'); continue; }
+              if (nbL) nbDone++;
+              if (isL && orbOne) landDone++;
             }
             // « … doesn't untap for as long as CARDNAME remains tapped » (Amber Prison, Ashnod's Battle Gear)
             if (c.lockedTap && zoneOf(s, c.lockedTap) === 'battlefield' && s.cards[c.lockedTap].tapped) {
