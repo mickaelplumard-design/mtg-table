@@ -193,6 +193,7 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 /* Analyse : plus de cadre englobant, seul le titre « Analyse » reste en bulle */
 .dv-ana { margin: 0 0 10px; }
 .dv-ana-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 12.5px; }
+.dv-ana-mechs { display: contents; }
 #modal .blk-title { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 600;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -2793,6 +2794,7 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   #modal .dv-mh { min-width: 0; max-width: 100%; box-sizing: border-box; }
   #modal .dv-mh { column-gap: 5px; row-gap: 5px; }
   #modal .dv-mh h3 { order: 0; flex: 1 1 0%; min-width: 0; overflow-wrap: anywhere; }
+  #modal .dv-mh h3 .by { display: none; }
   /* Les actions deviennent des éléments directs de l'en-tête pour placer 📝 et Fermer sur la ligne du nom */
   #modal .dv-acts { display: contents; --dv-w: 50px; }
   #modal .dv-acts > * { order: 4; }
@@ -2802,6 +2804,8 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   #modal .dv-acts > button, #modal .dv-acts > .dv-fmt-wrap { flex: 0 0 var(--dv-w); width: var(--dv-w); min-width: 0; }
   #modal .dv-acts > button[data-close] { flex: 0 0 auto; width: auto; min-width: 92px; }
   #modal .dv-ana-h { min-width: 0; max-width: 100%; gap: 5px 6px; }
+  #modal .dv-ana-h > .dv-badge:not(.dv-mech) { margin-left: auto; }
+  #modal .dv-ana-mechs { display: flex; flex: 1 1 100%; min-width: 0; max-width: 100%; flex-wrap: wrap; gap: 5px 6px; }
   #modal .dv-ana-c { min-width: 0; max-width: 100%; }
   #modal .dv-ana-c > span { min-width: 0; max-width: 100%; }
   #modal .dv-lh { min-width: 0; max-width: 100%; }
