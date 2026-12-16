@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 095 cartes automatisées sur 34 482** (87,3 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 096 cartes automatisées sur 34 482** (87,3 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 607 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 754 cartes bloquées, 7 sans fiche.
+  **10 608 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 753 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 512 : **Winter Orb** (3 decks) — statique conditionnelle « As long as CARDNAME is untapped, players can't untap more than one land during their untap steps. » : `parseStatics` produit la statique (`untapOneLand` / `needsUntapped`) et l'étape de dégagement ne compte qu'un terrain par joueur tant qu'un permanent porteur de cette statique est **dégagé** au début de l'étape (même plafond que Winter Moon, mais sur tous les terrains et conditionné à l'état du permanent).
+  Vérifié : orbe dégagé, un seul des deux terrains engagés se dégage ; orbe engagé (il ne se dégage pas ce tour), les deux se dégagent ; carte comptée automatisée par `coverage`.
+  Mesure : decks **10 607 → 10 608 / 11 368**, corpus **30 095 → 30 096 / 34 482**, bloquées **754 → 753**, gain 1 carte (3 decks), 0 perte.
 - Lot 511 : **Bitter Work** (3 decks) — capacité « Exhaust — {4} : Earthbend 4. Activate only during your turn. » : le paramètre Forge `Exhaust$ True` est accepté pour `DB$ Earthbend` (avec `PlayerTurn$ True`) et la capacité liée au nœud `A:AB$` du script reçoit `onceTurn` (une seule activation par tour, comme « Activate only once each turn ») et `myTurn`. Le déclencheur « Whenever you attack a player with one or more creatures with power 4 or greater, draw a card. » était déjà lu par Forge (`AttackersDeclaredOneTarget`).
   Vérifié : la capacité se paie ({4}), le terrain choisi devient une créature 0/0 avec la célérité et 4 marqueurs +1/+1 (4/4, toujours Terrain), la seconde activation est refusée (« une fois par tour ») ; une attaque avec une créature de force 4 ou plus pioche une carte, une créature 2/2 ne déclenche pas ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 606 → 10 607 / 11 368**, corpus **30 094 → 30 095 / 34 482**, bloquées **755 → 754**, gain 1 carte (3 decks), 0 perte.
