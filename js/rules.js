@@ -96,7 +96,7 @@
     for (const line of text.split('\n')) {
       if (/^warp(?:\s|—|–|-)/i.test(line)) { kw.warp = true; continue; } // Warp—{B}, Pay 2 life. : coût additionnel non-mana
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
-      const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+$)/.test(p);
+      const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|freerunning|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
         const tx = p.match(/^toxic (\d+)$/); if (tx) kw.toxic = (+kw.toxic || 0) + +tx[1]; // Toxique N (702.164)
         const md = p.match(/^modular (\d+)$/); if (md) kw.modular = +md[1]; // Modulaire N (702.43)
@@ -108,6 +108,7 @@
     if (/CARDNAME can't be blocked\.?$/im.test(text)) kw.unblockable = true;
     if (/CARDNAME can't attack/i.test(text) && !/CARDNAME can't attack those players/i.test(text)) kw.defender = true; // « At the beginning… can't attack those players » est une restriction de direction, pas Défenseur
     if (/CARDNAME can't be countered/i.test(text)) kw.uncounterable = true;
+    if (/^Freerunning \{[^}]+\}/im.test(text)) kw.freerunning = true; // coût alternatif : la ligne de mot-clé n'est pas un effet, le coût vit dans handAlts
     if (/^Changeling(?: \(|$)/im.test(text)) kw.changeling = true;
     return kw;
   }

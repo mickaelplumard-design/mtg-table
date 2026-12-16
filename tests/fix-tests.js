@@ -25998,5 +25998,51 @@ t('Comet Storm : sans kick, une seule cible', () => {
   return it.nT === 1 ? true : 'cibles attendues = 1 sans kick, obtenu ' + it.nT;
 });
 
+// 514. Achilles Davenport : freerunning {U}{B} payable après une blessure de combat infligée par un Assassin
+// (ou le commandant) ce tour, et « Other Assassins you control get +1/+1 ».
+t('Achilles Davenport : freerunning {U}{B} après blessure d’un Assassin, autres Assassins +1/+1', () => {
+  const key = k('Achilles Davenport');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const ad = H.add(s, 'A', key, 'hand');
+  const lop = H.add(s, 'A', k('The Lord of Pain'), 'battlefield'); // autre Assassin
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ptLop0 = MT.Rules.pt(s, s.cards[lop]);
+  s.players.A.pool = { W: 0, U: 1, B: 1, R: 0, G: 0, C: 0 }; // juste de quoi payer {U}{B}, pas {2}{U}{B}
+  let ha = MT.Rules.handAlts(s, 'A', s.cards[ad]) || [];
+  let fi = ha.findIndex((h) => h && /freerunning/i.test(String(h.via)));
+  if (fi < 0) return 'aucune alternative freerunning : ' + JSON.stringify(ha.map((h) => h.via));
+  if (ha[fi].cost !== '{U}{B}') return 'coût de freerunning = ' + ha[fi].cost;
+  if (ha[fi].ok) return 'freerunning payable sans blessure de combat';
+  let chk = MT.Rules.castCheck(s, 'A', ad, { hAlt: fi });
+  if (chk.ok) return 'lancé sans blessure de combat';
+  // une créature qui n'est pas un Assassin ni le commandant n'ouvre pas le coût
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 2, true);
+  ha = MT.Rules.handAlts(s, 'A', s.cards[ad]) || [];
+  fi = ha.findIndex((h) => h && /freerunning/i.test(String(h.via)));
+  if (ha[fi] && ha[fi].ok) return 'freerunning ouvert par une blessure de non-Assassin';
+  // blessure de combat d'un Assassin à un joueur
+  MT.Rules.dealDamage(s, s.cards[lop], 'A', { pid: 'B' }, 2, true);
+  ha = MT.Rules.handAlts(s, 'A', s.cards[ad]) || [];
+  fi = ha.findIndex((h) => h && /freerunning/i.test(String(h.via)));
+  if (fi < 0 || !ha[fi].ok) return 'freerunning indisponible après blessure d’un Assassin : ' + JSON.stringify(ha[fi]);
+  chk = MT.Rules.castCheck(s, 'A', ad, { hAlt: fi });
+  if (!chk.ok) return 'refusé après blessure : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: ad, hAlt: fi });
+  if (!(s.stack || []).some((it) => it.cardId === ad)) return 'sort non lancé (zone ' + H.zone(s, ad) + ')';
+  if (s.players.A.pool.U !== 0 || s.players.A.pool.B !== 0) return 'mana mal prélevé : ' + JSON.stringify(s.players.A.pool);
+  H.resolve(s);
+  if (H.zone(s, ad) !== 'battlefield') return 'Achilles Davenport n’est pas arrivé en jeu';
+  const ptLop = MT.Rules.pt(s, s.cards[lop]);
+  if (ptLop.p !== ptLop0.p + 1 || ptLop.t !== ptLop0.t + 1) return 'l’autre Assassin n’a pas +1/+1 : ' + ptLop0.p + '/' + ptLop0.t + ' → ' + ptLop.p + '/' + ptLop.t;
+  const ptAd = MT.Rules.pt(s, s.cards[ad]);
+  if (ptAd.p !== 3 || ptAd.t !== 3) return 'Achilles ne doit pas se booster lui-même : ' + ptAd.p + '/' + ptAd.t;
+  const ptBear = MT.Rules.pt(s, s.cards[bear]);
+  if (ptBear.p !== 2 || ptBear.t !== 2) return 'une créature non-Assassin est boostée : ' + ptBear.p + '/' + ptBear.t;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
