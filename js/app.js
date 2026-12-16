@@ -7290,6 +7290,27 @@
       const brThumbs = (arr) => (arr && arr.length)
         ? `<span class="dv-brd-cards">${arr.map((x) => roundThumb(keyByName.get(norm(x.key)) || keyByName.get(norm(x.name)), x.name, x.n)).join('')}</span>`
         : '<span class="muted">aucun</span>';
+      // Légalité Multi : liste des bannissements Commander, distincte de la liste Duel.
+      const multiBans = (MT.BANNED_CARDS && Array.isArray(MT.BANNED_CARDS.multi)) ? MT.BANNED_CARDS.multi : [];
+      const multiByKey = new Map(), multiByName = new Map();
+      for (const b of multiBans) {
+        if (b && b.key) multiByKey.set(b.key, b);
+        if (b) for (const nm of [b.n, b.nf]) if (nm) multiByName.set(norm(nm), b);
+      }
+      const multiIllegal = [], multiSeen = new Set();
+      for (const e of (dk.cards || []).concat(Array.isArray(dk.comp) ? dk.comp : [])) {
+        const d = db[e.key] || {};
+        const face = (v) => norm(String(v || '').split(' // ')[0]);
+        const b = multiByKey.get(e.key) || multiByName.get(norm(d.name)) || multiByName.get(norm(d.nameFr))
+          || multiByName.get(face(d.name)) || multiByName.get(face(d.nameFr));
+        if (!b) continue;
+        const id = b.key || norm(b.n || b.nf || e.key);
+        if (multiSeen.has(id)) { const prev = multiIllegal.find((x) => x.id === id); if (prev) prev.n += (e.n || 1); continue; }
+        multiSeen.add(id);
+        multiIllegal.push({ id, n: e.n || 1, name: b.nf || b.n || d.nameFr || d.name || '?', img: cardArt(e.key) || b.img || '' });
+      }
+      multiIllegal.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+      const multiBadge = `<span class="dv-multi-wrap"><button type="button" class="small ghost dv-multi ${multiIllegal.length ? 'illegal' : 'legal'}" data-dvmulti aria-label="Multi : ${multiIllegal.length ? 'non légal, ' + multiIllegal.length + ' carte(s) bannie(s)' : 'légal'}" title="${multiIllegal.length ? 'Non légal en Multi : cartes bannies' : 'Légal en Multi'}">multi</button><span class="dv-multi-pop" role="tooltip"><span class="dv-multi-box"><b class="dv-multi-tit">${multiIllegal.length ? `Non légal en Multi — ${multiIllegal.length} carte${multiIllegal.length > 1 ? 's' : ''} bannie${multiIllegal.length > 1 ? 's' : ''}` : 'Légal en Multi'}</b>${multiIllegal.length ? multiIllegal.map((x) => `<span class="dv-multi-row">${x.img ? `<span class="dv-th" data-zimg="${esc(x.img)}" data-img="${esc(x.img)}"><img src="${esc(x.img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}<span class="grow">${esc(x.name)}${x.n > 1 ? ` <span class="muted">× ${x.n}</span>` : ''}</span></span>`).join('') : '<span class="muted dv-multi-ok">Aucune carte de la liste des bannissements Multi (ban list Commander).</span>'}</span></span></span>`;
       const PIE_COL = { W: '#f1e6b8', U: '#5b9bd5', B: '#9a8fb5', R: '#e0665a', G: '#5DB36B', C: '#9aa4b2' };
       const PIE_LAB = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
       const pieNum = (x) => String(Math.round((Number(x) || 0) * 10) / 10).replace('.', ',');
@@ -7350,7 +7371,7 @@
         </div>` : ''}
       </div>` : '';
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
-        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">🏷️ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '🛠️ Modifier'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
+        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${multiBadge}${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">🏷️ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '🛠️ Modifier'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         ${anaHtml}
