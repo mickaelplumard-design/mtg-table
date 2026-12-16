@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 180 cartes automatisées sur 34 482** (87,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 181 cartes automatisées sur 34 482** (87,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 622 cartes automatisées sur 11 368** soit **93,5 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 739 cartes bloquées, 7 sans fiche.
+  **10 623 cartes automatisées sur 11 368** soit **93,5 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 738 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 536 : **Zur, Eternal Schemer** (4 decks) — la description Forge dit « base power and toughness » là où l'Oracle récent écrit « base power and base toughness » : la comparaison de `fgLeft` ramène maintenant les deux formes (des deux côtés) à une seule, donc la capacité activée `{1}{W}` n'affiche plus « ✋ À faire à la main » et applique l'animation : l'enchantement non-Aura ciblé devient une créature (en plus de ses autres types) de force et d'endurance de base égales à sa valeur de mana (Rhystic Study → 3/3), et la statique « Enchantment creatures you control have deathtouch, lifelink, and hexproof » s'applique à lui seul, pas aux autres créatures.
+  Mesure à bases identiques : decks **10 622 → 10 623 / 11 368**, corpus **30 180 → 30 181 / 34 482**, bloquées **739 → 738** (corpus 3986 → 3985), pondéré **98,7 %**, 0 régression, 1101 → 1102 tests.
 - Lot 535 : **Kellan, the Kid** (4 decks) — le déclencheur « Whenever you cast a spell from anywhere other than your hand » est joué par lecture en bloc du texte Oracle (le script Forge de la copie locale a perdu sa sous-capacité `PlayLandIfNotCast`) : on peut lancer depuis sa main un permanent de valeur de mana égale ou inférieure à celle du sort déclencheur sans payer son coût ; si l'on ne le fait pas (« If you don't »), on peut poser un terrain de sa main sur le champ de bataille (refus possible aux deux étapes).
   Mesure à bases identiques : decks **10 621 → 10 622 / 11 368**, corpus **30 179 → 30 180 / 34 482**, bloquées **740 → 739** (corpus 3987 → 3986), pondéré **98,7 %**, 0 régression, 1097 → 1098 tests.
 - Lot 534 : **Gisa, Glorious Resurrector** (4 decks) — le remplacement « If a creature an opponent controls would die, exile it instead » et le déclencheur d'entretien (les cartes exilées par Gisa reviennent sous votre contrôle) sont reconnus, et le mot-clé **décomposition** (`decayed`, ajouté à `KW`) est joué : la créature ne peut pas bloquer et, si elle attaque, elle est sacrifiée à la fin du combat.
