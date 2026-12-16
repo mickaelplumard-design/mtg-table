@@ -1383,7 +1383,7 @@
         && /^(You|Opponent|Player|Player.Opponent|Player.Active)$/.test(p.Caster || 'Player') && fgKnown(p.ValidCard || 'Card') && (!p.Condition || p.Condition === 'PlayerTurn') && safe(p.IsPresent) && cmp2(p.PresentCompare) && /^(Land)?$/.test(p.cmcGT || ''); // seul « nombre de terrains » est suivi (Lavinia) ; « Turns » (Angel of Eternal Dawn) reste signalé
       // Restrictions simples : ne peut pas attaquer / bloquer, doit attaquer, flash, pas de gain de PV, pas de pioche, règle des légendes (fgStat)
       const SIMPLE = { CantAttack: 'ValidCard', CantBlock: 'ValidCard', MustAttack: 'ValidCreature', CastWithFlash: 'ValidCard', CantGainLife: 'ValidPlayer', CantDraw: 'ValidPlayer', IgnoreLegendRule: 'ValidCard',
-        CantSacrifice: 'ValidCard', CantExile: 'ValidCard', CantPlayLand: 'Player', CantBeActivated: 'ValidCard', ActivateAbilityAsIfHaste: 'ValidCard', CanAttackIfHaste: 'ValidCard|ValidTarget', CantTransform: 'ValidCard', NoCleanupDamage: 'ValidCard',
+        CantSacrifice: 'ValidCard', CantExile: 'ValidCard', CantPlayLand: 'Player', CantBeActivated: 'ValidCard', ActivateAbilityAsIfHaste: 'ValidCard', CanAttackIfHaste: 'ValidCard|ValidTarget', CantTransform: 'ValidCard', NoCleanupDamage: 'ValidCard', CantChangeLife: 'ValidPlayer',
         CombatDamageToughness: 'ValidCard', UntapOtherPlayer: 'ValidCard', CantPutCounter: 'ValidCard|ValidPlayer', CantPayLife: 'ValidPlayer', NumLoyaltyAct: 'ValidCard',
         WitherDamage: 'ValidCard', InfectDamage: 'ValidTarget', ManaBurn: 'ValidPlayer',
         CantPreventDamage: 'ValidSource', CanAttackDefender: 'ValidCard', MinMaxBlocker: 'ValidCard', AttackRestrict: 'ValidDefender', BlockRestrict: 'ValidCard', UnspentMana: 'ValidPlayer',
@@ -6043,6 +6043,7 @@
 
   function gainLife(s, pid, n) {
     if (n <= 0 || !s.players[pid]) return 0;
+    if (fgStat(s, 'CantChangeLife', { pid })) { L(s, pid, `Les points de vie de ${pn(s, pid)} ne peuvent pas changer.`, []); return 0; } // Platinum Emperion
     if (s.players[pid].noGain || (s.players[pid].noGainT != null && s.players[pid].noGainT === (s.turn ? s.turn.n : -1)) || fgStat(s, 'CantGainLife', { pid })) { L(s, pid, `${pn(s, pid)} ne peut pas gagner de points de vie.`, []); return 0; }
     if (fgRepls(s, 'lifeLoss').some(([o, p]) => fgValid(s, o, p.ValidPlayer || 'Player', { pid }))) { L(s, pid, `${pn(s, pid)} perd ${n} PV au lieu d'en gagner (effet de remplacement).`, []); loseLife(s, pid, n); return 0; } // Plague Drone
     n = fgApplyN(n, fgRepls(s, 'life').filter(([o, p]) => !p.ValidPlayer || p.ValidPlayer === 'Player' || (p.ValidPlayer === 'You') === (pid === o.ctrl)));
@@ -16531,6 +16532,7 @@
     return ids;
   }
   function loseLife(s, pid, n) { const p = s.players[pid]; n = +n || 0; if (!p || n <= 0) return 0;
+    if (fgStat(s, 'CantChangeLife', { pid })) { L(s, pid, `Les points de vie de ${pn(s, pid)} ne peuvent pas changer.`, [], 'life'); return 0; } // Platinum Emperion
     const dbl = fgRepls(s, 'lifered').filter(([o, q]) => s.turn && s.turn.pid === o.ctrl && fgValid(s, o, q.ValidPlayer, { pid })).length;
     if (dbl) { const ex = n * (2 ** dbl - 1); L(s, pid, `${pn(s, pid)} perd ${ex} PV de plus (perte doublée).`, [], 'life'); n += ex; }
     p.life -= n; pstAdd(s, pid, 'lost', n);
@@ -19776,8 +19778,13 @@
     }
     for (const pid of living(s)) { checkAscend(s, pid); const P = s.players[pid];
       if (!P.story && P.zones.battlefield.some((id) => s.cards[id] && /^Storied\b/m.test(info(s.db, s.cards[id]).text)) && P.zones.battlefield.filter((id) => s.cards[id] && /\b(Artifact|Legendary|Saga)\b/.test(info(s.db, s.cards[id]).type)).length >= 3) { P.story = true; L(s, pid, `📖 ${P.name} a une histoire durable.`, [], 'sys'); } }
-    // « Your life total can't change » (Protection de Teferi)
-    for (const pid of living(s)) { const p = s.players[pid]; if (p.lifeLock && p.life !== p.lifeLock.life) { L(s, pid, `Les points de vie de ${pn(s, pid)} ne peuvent pas changer (${p.life} → ${p.lifeLock.life}).`, [], 'sys'); p.life = p.lifeLock.life; } }
+    // « Your life total can't change » (Protection de Teferi ; Platinum Emperion : statique CantChangeLife permanente)
+    for (const pid of living(s)) { const p = s.players[pid];
+      const cantChg = !!fgStat(s, 'CantChangeLife', { pid });
+      if (cantChg && !p.lifeFix) p.lifeFix = { life: p.life };
+      else if (!cantChg && p.lifeFix) p.lifeFix = null;
+      if (p.lifeFix && p.life !== p.lifeFix.life) { L(s, pid, `Les points de vie de ${pn(s, pid)} ne peuvent pas changer (${p.life} → ${p.lifeFix.life}).`, [], 'sys'); p.life = p.lifeFix.life; }
+      if (p.lifeLock && p.life !== p.lifeLock.life) { L(s, pid, `Les points de vie de ${pn(s, pid)} ne peuvent pas changer (${p.life} → ${p.lifeLock.life}).`, [], 'sys'); p.life = p.lifeLock.life; } }
     for (let guard = 0; guard < 20; guard++) {
       let changed = false;
       const all = bfCards(s);
@@ -20708,7 +20715,7 @@
       if (c.sick && isCreature(s.db, c) && !kwOf(s, c).haste && !fgStat(s, 'ActivateAbilityAsIfHaste', { card: c }) && !opts.force) return { ok: false, why: '§0 a le mal d’invocation.' };
     }
     if (ab.payLife && !opts.force) { // coût « Payez N PV » (Hibernation Sliver, capacités de PV…) : il faut les avoir
-      if (fgStat(s, 'CantPayLife', { pid })) return { ok: false, why: 'Tu ne peux pas payer de points de vie (effet de carte).' };
+      if (fgStat(s, 'CantPayLife', { pid }) || fgStat(s, 'CantChangeLife', { pid })) return { ok: false, why: 'Tu ne peux pas payer de points de vie (effet de carte).' };
       if ((s.players[pid] || {}).life < ab.payLife) return { ok: false, why: `Il faut au moins ${ab.payLife} PV pour activer §0.` };
     }
     const loyD = ab.loyalty != null ? ab.loyalty : ab.loyX ? -(opts.x || 0) : 0;
@@ -21145,7 +21152,7 @@
         // « Activate only once each turn » : marquer l'activation (lu par activateCheck)
         if (ab.onceTurn) { c.actOnce = c.actOnce || {}; c.actOnce[a.idx] = t.n; }
         const fromHand = zoneOf(s, a.id) === 'hand';
-        if (!fromHand && ab.payLife && fgStat(s, 'CantPayLife', { pid })) { warn(s, pid, `Tu ne peux pas payer de points de vie (effet de carte).`, [c.key]); return true; }
+        if (!fromHand && ab.payLife && (fgStat(s, 'CantPayLife', { pid }) || fgStat(s, 'CantChangeLife', { pid }))) { warn(s, pid, `Tu ne peux pas payer de points de vie (effet de carte).`, [c.key]); return true; }
         if (!fromHand && ab.payLife && p.life < ab.payLife) { warn(s, pid, `Il faut au moins ${ab.payLife} PV pour activer §0.`, [c.key]); return true; }
         const enSnap = ab.payEnergy ? { energy: p.pc.energy, enRem: p.enRem } : null;
         if (enSnap) {

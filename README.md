@@ -18,14 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 492 cartes automatisées sur 34 482** (88,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 493 cartes automatisées sur 34 482** (88,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 797 cartes automatisées sur 11 361** soit **95,0 %**, et **99,1 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 564 cartes bloquées, 0 sans fiche.
+  **10 798 cartes automatisées sur 11 361** soit **95,0 %**, et **99,1 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 563 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
 - Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
+- Lot 565 : **Platinum Emperion** (2 decks) — « Your life total can't change. » : la statique Forge `CantChangeLife | ValidPlayer$ You` est reconnue (`SIMPLE` → `fg:CantChangeLife`) et lue par `fgStat` : le total de vie du contrôleur est verrouillé à sa valeur au moment où la statique s'applique (gain, perte, blessures et « devient N » bloqués ; payer des PV refusé), et redevient modifiable quand la carte quitte le champ de bataille.
+  Campagne 631 : **0 anomalie** avant/après, **1264 tests OK**. Mesure à bases identiques (HEAD 48eca83) : decks **10 797 → 10 798 / 11 361** (95,0 %, pondéré 99,1 %), corpus **30 492 → 30 493 / 34 482**, 0 régression.
 - Lot 564 : **Throatseeker** (2 decks) — « Unblocked attacking Ninjas you control have lifelink. » : le filtre Forge `unblocked` (`Ninja.attacking+unblocked+YouCtrl`) est reconnu comme propriété (`FG_PROP` + `fgValid` : attaquante sans bloqueur), ce qui applique la statique `Continuous | AddKeyword$ Lifelink` aux ninjas qui attaquent sans être bloqués.
   Campagne 631 : **0 anomalie** avant/après, **1263 tests OK**. Mesure à bases identiques (HEAD 6cfbbf8) : decks **10 796 → 10 797 / 11 361** (95,0 %, pondéré 99,1 %), corpus **30 488 → 30 492 / 34 482**, 0 régression. Bonus : **Inkfathom Witch**, **Gossamer Chains** et **Snag** (filtre `unblocked`) passent aussi.
 - Lot 563 : **Slicer, Hired Muscle** (3 decks) — « At the beginning of each opponent's upkeep, you may have that player gain control of Slicer until end of turn. If you do, untap Slicer, goad it, and it can't be sacrificed this turn. If you don't, convert it. » : la statique `CantSacrifice | ValidCard$ Card.IsRemembered` portée par un nœud `Effect` est reconnue (`fgEff` → `cantSac`, lue par `fgStat` jusqu'à la fin du tour) ; le refus de la question facultative poursuit la chaîne jusqu'au nœud qui teste l'absence de carte retenue (`ConditionDefined$ Remembered | ConditionCompare$ EQ0`) pour convertir la carte. Face verso : « Living metal » et « convert it at end of combat » (déclencheur différé) déjà couverts.

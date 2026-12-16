@@ -26906,5 +26906,41 @@ t('Throatseeker : ninja attaquant non bloqué → lien de vie ; bloqué → rien
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 565. Platinum Emperion : « Your life total can't change. » (statique permanente CantChangeLife)
+const DB_EMPERION = Object.assign({}, db, {
+  'test-emperion': { key: 'test-emperion', name: 'Platinum Emperion', type: 'Artifact Creature — Golem', cost: '{8}', cmc: 8, power: '8', toughness: '8',
+    text: "Your life total can't change.",
+    forge: "Name:Platinum Emperion\nS:Mode$ CantChangeLife | ValidPlayer$ You | Description$ Your life total can't change. (You can't gain or lose life. You can't pay any amount of life except 0.)" },
+});
+t('Platinum Emperion : le total de vie ne change plus (ni gain, ni perte, ni blessures), l’adversaire reste libre', () => {
+  const s = H.game(DB_EMPERION); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const emp = H.add(s, 'A', 'test-emperion', 'battlefield');
+  const atk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.sba(s);
+  const lose = (pid, n) => MT.Rules._apply(s, { kind: 'spell', ctrl: pid, key: 'test-life', targets: [{ pid }] }, `You lose ${n} life.`, null);
+  const gain = (pid, n) => MT.Rules._apply(s, { kind: 'spell', ctrl: pid, key: 'test-life', targets: [{ pid }] }, `You gain ${n} life.`, null);
+  lose('A', 5);
+  if (s.players.A.life !== 20) return 'perte de vie appliquée : ' + s.players.A.life;
+  gain('A', 3);
+  if (s.players.A.life !== 20) return 'gain de vie appliqué : ' + s.players.A.life;
+  MT.Rules.dealDamage(s, s.cards[atk], 'B', { pid: 'A' }, 4, true);
+  MT.Rules.sba(s);
+  if (s.players.A.life !== 20) return 'blessures appliquées : ' + s.players.A.life;
+  lose('B', 2);
+  if (s.players.B.life !== 18) return 'l’adversaire est aussi verrouillé : ' + s.players.B.life;
+  // L'effet « votre total de vie devient N » est bloqué par la serrure (sba)
+  s.players.A.life = 5; MT.Rules.sba(s);
+  if (s.players.A.life !== 20) return 'total de vie modifié malgré la serrure : ' + s.players.A.life;
+  // Emperion détruit : la serrure tombe
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: 'test-destroy', targets: [{ id: emp }] }, 'Destroy target creature.', null);
+  MT.Rules.sba(s);
+  if (H.zone(s, emp) !== 'graveyard') return 'Emperion non détruit : ' + H.zone(s, emp);
+  lose('A', 2);
+  if (s.players.A.life !== 18) return 'serrure encore active après la mort : ' + s.players.A.life;
+  const cov = MT.Rules.coverage(DB_EMPERION, 'test-emperion');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
