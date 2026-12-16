@@ -1287,7 +1287,7 @@
         && /^(You|Opponent|Player|Player.Opponent|Player.Active)$/.test(p.Caster || 'Player') && fgKnown(p.ValidCard || 'Card') && (!p.Condition || p.Condition === 'PlayerTurn') && safe(p.IsPresent) && cmp2(p.PresentCompare) && /^(Land)?$/.test(p.cmcGT || ''); // seul « nombre de terrains » est suivi (Lavinia) ; « Turns » (Angel of Eternal Dawn) reste signalé
       // Restrictions simples : ne peut pas attaquer / bloquer, doit attaquer, flash, pas de gain de PV, pas de pioche, règle des légendes (fgStat)
       const SIMPLE = { CantAttack: 'ValidCard', CantBlock: 'ValidCard', MustAttack: 'ValidCreature', CastWithFlash: 'ValidCard', CantGainLife: 'ValidPlayer', CantDraw: 'ValidPlayer', IgnoreLegendRule: 'ValidCard',
-        CantSacrifice: 'ValidCard', CantExile: 'ValidCard', CantPlayLand: 'Player', CantBeActivated: 'ValidCard', ActivateAbilityAsIfHaste: 'ValidCard', CanAttackIfHaste: 'ValidCard', CantTransform: 'ValidCard', NoCleanupDamage: 'ValidCard',
+        CantSacrifice: 'ValidCard', CantExile: 'ValidCard', CantPlayLand: 'Player', CantBeActivated: 'ValidCard', ActivateAbilityAsIfHaste: 'ValidCard', CanAttackIfHaste: 'ValidCard|ValidTarget', CantTransform: 'ValidCard', NoCleanupDamage: 'ValidCard',
         CombatDamageToughness: 'ValidCard', UntapOtherPlayer: 'ValidCard', CantPutCounter: 'ValidCard|ValidPlayer', CantPayLife: 'ValidPlayer', NumLoyaltyAct: 'ValidCard',
         WitherDamage: 'ValidCard', InfectDamage: 'ValidTarget', ManaBurn: 'ValidPlayer',
         CantPreventDamage: 'ValidSource', CanAttackDefender: 'ValidCard', MinMaxBlocker: 'ValidCard', AttackRestrict: 'ValidDefender', BlockRestrict: 'ValidCard', UnspentMana: 'ValidPlayer',
@@ -19527,12 +19527,35 @@
   }
 
   // ---------- Combat ----------
-  function canAttack(s, c) {
+  // « All creatures can attack your opponents and planeswalkers your opponents control as though
+  // those creatures had haste » (Frenzied Saddlebrute) : statique Forge CanAttackIfHaste portant un
+  // ValidTarget$ (les cibles attaquées) au lieu du ValidCard$ habituel (la créature). Sans cible
+  // connue (surbrillance, must-attack), on répond oui dès qu'une telle statique existe ; l'attaque
+  // réelle transmet le défenseur (atk.def / atk.pwId) pour vérifier qu'il est bien un adversaire
+  // du contrôleur de la statique.
+  function fgHasteAtk(s, c, atk) {
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+      if (st.scope !== 'fg:CanAttackIfHaste') continue;
+      const p = st.fg;
+      if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+      if (p.ValidTarget) {
+        if (!atk) return true;
+        for (const tg of String(p.ValidTarget).split(',').map((x) => x.trim())) {
+          if (tg === 'Opponent' && atk.def && atk.def !== o.ctrl) return true;
+          if (tg === 'Planeswalker.OppCtrl' && atk.pwId) { const pw = s.cards[atk.pwId]; if (pw && pw.ctrl !== o.ctrl) return true; }
+        }
+        continue;
+      }
+      if (p.ValidCard && fgValid(s, o, p.ValidCard, { card: c })) return true;
+    }
+    return false;
+  }
+  function canAttack(s, c, atk) {
     if (!c || !c.key || !isCreature(s.db, c) || c.tapped) return false;
     if (s.turn && s.turn.landsOnlyCombat && !isType(s.db, c, 'Land')) return false;
     const k = kwOf(s, c);
     if (k.defender && !k.attackDef && !fgStat(s, 'CanAttackDefender', { card: c })) return false;
-    if (c.sick && !k.haste && !fgStat(s, 'CanAttackIfHaste', { card: c })) return false;
+    if (c.sick && !k.haste && !fgStat(s, 'CanAttackIfHaste', { card: c }) && !fgHasteAtk(s, c, atk)) return false;
     if (c.detained || fgStat(s, 'CantAttack', { card: c })) return false;
     return true;
   }
@@ -20463,7 +20486,11 @@
             }
           }
         }
-        if (!canAttack(s, c)) {
+        let atkCtx = null;
+        { let d0 = a.def && s.players[a.def] && a.def !== pid ? a.def : null, p0 = null;
+          if (a.def && /^pw:/.test(a.def)) { const pw0 = s.cards[a.def.slice(3)]; if (pw0 && zoneOf(s, pw0.id) === 'battlefield' && pw0.ctrl !== pid) { p0 = pw0.id; d0 = pw0.ctrl; } }
+          atkCtx = { def: d0 || nextLiving(s, pid), pwId: p0 }; }
+        if (!canAttack(s, c, atkCtx)) {
           warn(s, pid, t.landsOnlyCombat && !isType(s.db, c, 'Land')
             ? '§0 ne peut pas attaquer : seules les créatures-terrain peuvent attaquer pendant ce combat.'
             : '§0 ne peut pas attaquer (engagé·e, mal d’invocation ou défenseur).', [c.key]); return true;

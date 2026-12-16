@@ -24132,5 +24132,25 @@ t('Spell Queller : exil le sort ciblé, puis son propriétaire peut le lancer gr
 });
 
 
+// Frenzied Saddlebrute : malgré le mal d'invocation, les créatures peuvent attaquer les adversaires
+// du contrôleur de la statique (CanAttackIfHaste avec ValidTarget$), pas son contrôleur lui-même.
+t('Frenzied Saddlebrute : attaque malgré le mal d’invocation vers un adversaire seulement', () => {
+  const key = k('Frenzied Saddlebrute');
+  const cov = MT.Rules.coverage(db, key);
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = true;
+  if (MT.Rules.canAttack(s, s.cards[bear], { def: 'B', pwId: null })) return 'attaque permise sans Saddlebrute';
+  H.add(s, 'A', key, 'battlefield');
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  if (!s.combat.attackers[bear]) return 'Saddlebrute ne permet pas l’attaque vers B';
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bearB].sick = true;
+  if (MT.Rules.canAttack(s, s.cards[bearB], { def: 'A', pwId: null })) return 'B peut attaquer A malgré le mal d’invocation';
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
