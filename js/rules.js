@@ -1470,9 +1470,14 @@
         refMine.push({ p, hp }); }
       if (refMine.length) { out.lines.push(l);
         for (const { p, hp } of refMine) out.statics.push({ scope: 'fg', fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: String(hp.AddKeyword || '').split(' & ').filter(Boolean).map(fgKwKey).filter(Boolean) }); continue; }
-      if (!mine.length || !mine.every(ok)) continue;
+      // Une ligne Oracle peut réunir une statique de type « bonus » (ok) et une statique simple
+      // (CantBlock / CantAttack…) portant la même condition — Putrid Imp : « Threshold — … gets +1/+1
+      // and can't block. » (deux S:Mode$ Forge, l'un Continuous, l'autre CantBlock avec Condition$ Threshold).
+      if (!mine.length || !mine.every((p) => ok(p) || simple(p))) continue;
       out.lines.push(l);
-      for (const p of mine) { const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
+      for (const p of mine) {
+        if (simple(p)) { for (const m0 of fgModes(p)) out.statics.push({ scope: 'fg:' + m0, fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+        const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
         const wdx = ks.some((k) => /^Ward:X$/i.test(k)); // « Ward:X », X = marqueurs d'expérience (Minthara)
         const proCh = ks.some((k) => /^Protection:ChosenType$/i.test(k)); // protection contre le type choisi (Serra's Emissary)
         const rip = ks.map((k) => /^Ripple:(\d+)$/i.exec(k)).find(Boolean); // « Ripple:N » (Thrumming Stone)

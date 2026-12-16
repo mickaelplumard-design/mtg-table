@@ -21568,5 +21568,29 @@ t('Guidelight Matrix : selle une monture ciblée jusqu’à la fin du tour', () 
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+const putridImpCard = {
+  key: 'pi514', name: 'Putrid Imp', type: 'Creature — Zombie Imp', power: '1', toughness: '1', cost: '{B}', cmc: 1,
+  text: "Discard a card: CARDNAME gains flying until end of turn.\nThreshold — As long as there are seven or more cards in your graveyard, CARDNAME gets +1/+1 and can't block.",
+  forge: "Name:Putrid Imp\nA:AB$ Pump | Cost$ Discard<1/Card> | Defined$ Self | KW$ Flying | SpellDescription$ CARDNAME gains flying until end of turn.\nS:Mode$ Continuous | Affected$ Card.Self | AddPower$ 1 | AddToughness$ 1 | Condition$ Threshold | Description$ Threshold — As long as there are seven or more cards in your graveyard, CARDNAME gets +1/+1 and can't block.\nS:Mode$ CantBlock | ValidCard$ Card.Self | Condition$ Threshold | Secondary$ True | Description$ Threshold — As long as there are seven or more cards in your graveyard, CARDNAME gets +1/+1 and can't block.",
+};
+
+t('Putrid Imp : Threshold donne +1/+1 et interdit de bloquer à partir de 7 cartes au cimetière', () => {
+  const db2 = Object.assign({}, db, { pi514: putridImpCard });
+  const s = H.game(db2); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const imp = H.add(s, 'A', 'pi514', 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  let p = MT.Rules.pt(s, s.cards[imp]);
+  if (p.p !== 1 || p.t !== 1) return `6 cartes au cimetière : 1/1 attendu, ${p.p}/${p.t} obtenu`;
+  if (!MT.Rules.canBlockAny(s, s.cards[imp], 'A')) return 'avec 6 cartes au cimetière, la créature doit pouvoir bloquer';
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  p = MT.Rules.pt(s, s.cards[imp]);
+  if (p.p !== 2 || p.t !== 2) return `7 cartes au cimetière : 2/2 attendu, ${p.p}/${p.t} obtenu`;
+  if (MT.Rules.canBlockAny(s, s.cards[imp], 'A')) return 'avec 7 cartes au cimetière, la créature ne doit pas pouvoir bloquer';
+  const cov = MT.Rules.coverage(db2, 'pi514');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
