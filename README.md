@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 094 cartes automatisées sur 34 482** (87,3 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 095 cartes automatisées sur 34 482** (87,3 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 606 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 755 cartes bloquées, 7 sans fiche.
+  **10 607 cartes automatisées sur 11 368** soit **93,3 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 754 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 511 : **Bitter Work** (3 decks) — capacité « Exhaust — {4} : Earthbend 4. Activate only during your turn. » : le paramètre Forge `Exhaust$ True` est accepté pour `DB$ Earthbend` (avec `PlayerTurn$ True`) et la capacité liée au nœud `A:AB$` du script reçoit `onceTurn` (une seule activation par tour, comme « Activate only once each turn ») et `myTurn`. Le déclencheur « Whenever you attack a player with one or more creatures with power 4 or greater, draw a card. » était déjà lu par Forge (`AttackersDeclaredOneTarget`).
+  Vérifié : la capacité se paie ({4}), le terrain choisi devient une créature 0/0 avec la célérité et 4 marqueurs +1/+1 (4/4, toujours Terrain), la seconde activation est refusée (« une fois par tour ») ; une attaque avec une créature de force 4 ou plus pioche une carte, une créature 2/2 ne déclenche pas ; carte comptée automatisée par `coverage`.
+  Mesure : decks **10 606 → 10 607 / 11 368**, corpus **30 094 → 30 095 / 34 482**, bloquées **755 → 754**, gain 1 carte (3 decks), 0 perte.
 - Lot 510 : **Feline Sovereign** (3 decks ; débloque aussi Karmic Justice et Polis Crusher au corpus) — déclencheur « Whenever one or more Cats you control deal combat damage to a player, destroy up to one target artifact or enchantment that player controls. » : le paramètre Forge `TargetsWithDefinedController$ TriggeredTarget` est accepté pour `DB$ Destroy` (la fenêtre de ciblage ne proposait plus que les artefacts/enchantements du joueur blessé, grâce au filtre `twdPid` déjà utilisé par Chandra's Incinerator).
   Vérifié : le déclencheur ne propose ni ton propre artefact, ni une créature, ni un terrain ; l'artefact ciblé chez le joueur blessé est détruit et le tien reste en jeu ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 605 → 10 606 / 11 368**, corpus **30 091 → 30 094 / 34 482**, bloquées **756 → 755**, gain 1 carte (3 decks), 0 perte.
