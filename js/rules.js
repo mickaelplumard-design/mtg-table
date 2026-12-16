@@ -136,6 +136,7 @@
     if ((m = line.match(/^Bushido (\d+)(?: \(|$)/))) return [`Whenever CARDNAME blocks or becomes blocked, CARDNAME gets +${m[1]}/+${m[1]} until end of turn.`];
     if ((m = line.match(/^Poisonous (\d+)(?: \(|$)/))) return [`Whenever CARDNAME deals combat damage to a player, that player gets ${m[1]} poison counter${m[1] === '1' ? '' : 's'}.`]; // 702.70
     return null; }
+  const SNOW_CAST_COUNTER = /^if \{S\} of any of that spell['’]s colors was spent to cast it, that creature enters with an additional \+1\/\+1 counter on it\.?$/i;
   function parseTriggers(text) {
     const out = [];
     for (let line of lines2(text)) {
@@ -240,7 +241,7 @@
       } else if (/^whenever you attack\b/.test(cond)) evs.push('youAttack');
       if (/^whenever (?:a|an|another) creature an opponent controls attacks?\s*$/.test(cond)) { evs.push('attacks'); f.oppCtl = true; } // Kazuul
       if (/^whenever enchanted player is attacked$/.test(cond)) { evs.push('attackedP'); f.enchPlayer = true; } // Curse of Opulence
-      if ((w = cond.match(/^whenever you cast (?:(?:a|an|your first|your second|your) )?(.*?)spell/))) { evs.push('cast'); f.filter = w[1].trim(); }
+      if ((w = cond.match(/^whenever you cast (?:(?:a|an|your first|your second|your) )?(.*?)spell/))) { evs.push(w[1].trim() === 'creature' && SNOW_CAST_COUNTER.test(eff) ? 'snowCreatureCast' : 'cast'); f.filter = w[1].trim(); }
       if (/^whenever an opponent casts/.test(cond)) evs.push('oppcast');
       if (/^whenever an opponent draws (a|one or more) cards?/.test(cond)) evs.push('oppdraw');
       else if (/^whenever (a|each) player draws (a|one or more) cards?/.test(cond)) evs.push('anydraw');
@@ -3639,16 +3640,18 @@
       for (const k in pool) {
         const nr = Math.min(pool[k], PR[k] || 0); // mana restreint (Vermine voleuse) : utilisable seulement si autorisé
         const nf = Math.min(pool[k] - nr, rfNo[k] || 0);
-        for (let n = 0; n < pool[k] - nr - nf; n++) units.push({ pool: k, o: [k] });
+        const avail = pool[k] - nr - nf;
+        const snowy = Math.min(avail, (p.poolSnow || {})[k] || 0);
+        for (let n = 0; n < avail; n++) units.push({ pool: k, o: [k], snow: n >= avail - snowy });
         if (freeR) for (let n = 0; n < nr; n++) units.push({ pool: k, o: [k], res: 1 });
       } }
     for (const id of p.zones.battlefield) {
       const c = s.cards[id];
       if (!c || (only ? !only(id) : Array.isArray(exclude) ? exclude.includes(id) : id === exclude) || c.ctrl !== pid) continue;
-      if (canTapForMana(s, c)) { manaUnits(s, c).forEach((o) => units.push({ src: id, o })); continue; }
+      if (canTapForMana(s, c)) { const snow = isType(s.db, c, 'Snow'); manaUnits(s, c).forEach((o) => units.push({ src: id, o, snow })); continue; }
       // Source à capacité de mana auto-sacrificielle (Trésor, Lotus Petal…) : elle paie aussi, et le plan
       // retient qu'il faut la sacrifier (plan.sacs) — sinon elle ne servait qu'à l'activation manuelle.
-      const su = sacManaUnits(s, c); if (su) su.forEach((o) => units.push({ src: id, o, sac: 1 }));
+      const su = sacManaUnits(s, c); if (su) { const snow = isType(s.db, c, 'Snow'); su.forEach((o) => units.push({ src: id, o, sac: 1, snow })); }
     }
     // Permission de paiement : le type réellement produit/dépensé ne change pas (Convergence, Solarisation).
     const anyType = !!(opt && opt.spendAnyType);
@@ -3742,18 +3745,21 @@
     for (const i of pick.concat(plain.slice(0, actBudget))) { used[i] = true; if (units[i].src) tapping.add(units[i].src); }
     const poolUse = emptyPool();
     units.forEach((u, i) => { if (used[i] && u.pool) poolUse[u.pool]++; });
-    const leftover = [];
+    const leftover = [], leftoverSnow = [], snowColors = new Set(), poolSnowUse = emptyPool();
     // need[src] : couleurs exigées de chaque source (symbole coloré ou mana laissé en réserve) → choix de la capacité de mana (manaRider)
     const need = {};
     const nd = (src, o) => (need[src] = need[src] || []).push(o);
     syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.src) {
       const cols = sym.o.filter((c) => u.o.includes(c)); nd(u.src, cols.length ? cols : [u.o[0]]);
     } });
-    units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { leftover.push(u.o[0]); nd(u.src, [u.o[0]]); } });
+    units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { leftover.push(u.o[0]); if (u.snow) leftoverSnow.push(u.o[0]); nd(u.src, [u.o[0]]); }
+      if (used[i] && u.snow && u.pool) poolSnowUse[u.pool]++; });
+    syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.snow) snowColors.add(sym.o.find((col) => u.o.includes(col)) || u.o[0]); });
+    for (const i of pick) if (units[i].snow) snowColors.add(units[i].o[0]);
     const cols = new Set(); syms.forEach((sym, k) => { const u = units[assign[k]]; if (u) cols.add(sym.o.find((x) => u.o.includes(x)) || u.o[0]); }); units.forEach((u, i) => { if (used[i] && !assign.includes(i)) cols.add(u.o[0]); });
     // Sources à sacrifier (capacité de mana auto-sacrificielle) effectivement employées par ce plan
     const sacs = []; units.forEach((u, i) => { if (used[i] && u.sac && !sacs.includes(u.src)) sacs.push(u.src); });
-    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols], sacs };
+    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols], sacs, snowColors: [...snowColors], poolSnowUse, leftoverSnow };
   }
   // « Annuler » doit aussi rendre les permanents SACRIFIÉS pour payer (Trésor) : instantané pris AVANT execPay,
   // parce que le jeton a cessé d'exister entre-temps (111.7) et s.cards[id] a été supprimé.
@@ -3772,10 +3778,12 @@
     const p = s.players[pid];
     p.pool = Object.assign(emptyPool(), p.pool || {});
     for (const k in plan.pool) p.pool[k] -= plan.pool[k];
+    if (p.poolSnow) for (const k in p.poolSnow) p.poolSnow[k] = Math.max(0, p.poolSnow[k] - ((plan.poolSnowUse || {})[k] || 0));
     if (p.poolR) for (const k in p.poolR) p.poolR[k] = Math.max(0, Math.min(p.poolR[k] || 0, p.pool[k] || 0));
     trimPoolRf(p); // mana restreint (Karn) : les unités dépensées ou perdues quittent le marquage
     for (const id of plan.taps) tapSet(s, s.cards[id], true);
     for (const col of plan.leftover) p.pool[col]++;
+    for (const col of plan.leftoverSnow || []) countPoolSnow(p, col);
     if (plan.life) { loseLife(s, pid, plan.life); paidLife(s, pid, plan.life); }
     for (const id of plan.taps) { manaRider(s, pid, s.cards[id], (plan.need || {})[id]); manaMore(s, pid, s.cards[id], ((plan.need || {})[id] || []).map((o) => o[0])); fire(s, 'F:TapsForMana', { card: s.cards[id], pid, produced: ((plan.need || {})[id] || []).map((o) => o[0]) }); }
     // Sources sacrifiées pour payer (Trésor, Lotus Petal) : le mana est produit par « {T}, Sacrifice CARDNAME »,
@@ -3828,13 +3836,15 @@
     if (f === 'Activated') return !(opt && opt.spellCard); // mana utilisable seulement pour activer une capacité (The Enigma Jewel)
     return false;
   }
+  function countPoolSnow(p, col) { p.poolSnow = p.poolSnow || {}; p.poolSnow[col] = (p.poolSnow[col] || 0) + 1; }
   function addMana(s, pid, units, color, card, rf) {
     if (card) units = manaRep(s, card, units);
     const p = s.players[pid]; p.pool = Object.assign(emptyPool(), p.pool || {});
     const got = [];
     // « Ne dépensez ce mana que pour lancer des sorts que vous ne possédez pas » (Vermine voleuse)
     const notOwn = !!card && /spend this mana only to cast spells you don't own/i.test(String(info(s.db, card).text || '').replace(/[’‘]/g, "'"));
-    for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; if (notOwn) { p.poolR = p.poolR || {}; p.poolR[col] = (p.poolR[col] || 0) + 1; } if (rf) { p.poolRf = p.poolRf || []; p.poolRf.push({ c: col, f: rf }); } got.push('{' + col + '}'); }
+    const snow = card && isType(s.db, card, 'Snow');
+    for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; if (snow) countPoolSnow(p, col); if (notOwn) { p.poolR = p.poolR || {}; p.poolR[col] = (p.poolR[col] || 0) + 1; } if (rf) { p.poolRf = p.poolRf || []; p.poolRf.push({ c: col, f: rf }); } got.push('{' + col + '}'); }
     return got.join('');
   }
   function emptyPools(s) {
@@ -3853,7 +3863,7 @@
         if (ka || keep.some(([o, q]) => !q.ManaType || MT2[q.ManaType] === k)) np[k] += v; else if (conv) np[conv[2].to] += v; else n += v; }
       // Forge ManaBurn (Yurlok) : le mana non dépensé fait perdre autant de PV
       if (n > 0 && !p.lost && s.phase === 'game' && fgStat(s, 'ManaBurn', { pid })) { loseLife(s, pid, n); L(s, pid, `${pn(s, pid)} perd ${n} PV (mana non dépensé, brûlure de mana).`, [], 'life'); }
-      p.pool = np; p.poolR = {}; trimPoolRf(p); }
+      p.pool = np; p.poolR = {}; if (p.poolSnow) for (const k in p.poolSnow) p.poolSnow[k] = Math.min(p.poolSnow[k], np[k] || 0); trimPoolRf(p); }
   }
 
   // ---------- Outils ----------
@@ -5276,7 +5286,7 @@
     const modeTxt = modeIdx.length ? modeIdx.map((k) => msM.bullets[k]).join('\n') : '';
     // Fouille : le paiement attend le choix des cartes exilées (op delve)
     // instantané du paiement : « Annuler » depuis la pile doit rendre le mana (comme au ciblage)
-    const paySnapS = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
+    const paySnapS = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), poolSnow: { ...s.players[pid].poolSnow }, life: (s.players[pid] || {}).life,
       tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
     // « mana from a Treasure was spent to cast it » : le plan a dû sacrifier un Trésor pour payer (Rain of Riches).
     // À CALCULER AVANT execPay : le paiement sacrifie les sources et vide s.cards[id], donc après coup
@@ -5442,6 +5452,7 @@
     if (way && way.maySrc) c.fgMaySrc = way.maySrc; // « When they do » (Share the Spoils) : lu par le déclencheur SpellCast
     { const stkT = stkAddedTypes(s, c); const tyC = i.type + (stkT ? ' ' + stkT : '');
       fire(s, 'cast', { pid, item, type: tyC });
+      if (!chk.delve) snowCreatureCast(s, pid, c, item, tyC, chk.plan);
       fire(s, 'oppcast', { pid, item, type: tyC }); }
     const PC = s.players[pid]; if (!PC.castT || PC.castT.n !== s.turn.n) PC.castT = { n: s.turn.n, k: 0 }; PC.castT.k++;
     // Compteur séparé des éphémères/rituels lancés ce tour (Thousand-Year Storm : « for each other instant and
@@ -5834,7 +5845,7 @@
           s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'graveyard', key: c.key });
           L(s, it.ctrl, `§0 a été lancé(e) avec blitz : célérité, « quand elle meurt, piochez une carte », sacrifiée au début de la prochaine étape de fin.`, [c.key]); }
         if (c.evoked) { c.evoked = false; pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: it.ctrl, text: 'Sacrifice CARDNAME.', cond: 'évocation', needT: false, nT: 0 }); }
-        onEnter(s, c, 'stack');
+        onEnter(s, c, 'stack', it.extraEtbP1P1 || 0);
       } else {
         L(s, it.ctrl, `§0 se résout.`, [c.key], 'resolve');
         runEffects(s, it, i.text, c);
@@ -11002,6 +11013,13 @@
   }
   const ARTIFACT_ANIMATION_RE = /^(?:until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying|target noncreature artifact you control becomes an artifact creature and gains flying until end of turn)\.\s+if it['’]s not a vehicle, it has base power and toughness (\d+)\/(\d+) until end of turn\.?$/i;
   function applyEffects(s, it, text, src) {
+    if (SNOW_CAST_COUNTER.test(String(text || '').replace(/\s*\(\{S\} is mana from a snow source\.\)\s*$/i, '').trim())) {
+      if (!it.dry) {
+        const spell = s.stack.find((x) => x.sid === it.ctxSid && x.kind === 'spell');
+        if (spell) spell.extraEtbP1P1 = (spell.extraEtbP1P1 || 0) + 1;
+      }
+      return;
+    }
     // La remise et la permission partagent X ; la remise vaut même si la bibliothèque est vide.
     if (/^spells you cast from exile this turn cost \{X\} less to cast, where X is the number of players being attacked\.\s+exile the top X cards of your library\.\s+until end of turn, you may cast spells from among those exiled cards\.?$/i.test(String(text).trim())) {
       if (it.dry || !s.combat) return;
@@ -16734,6 +16752,7 @@
         return f.filter ? matchF(s, o, f.filter) : true;
       }
       case 'youAttack': return ctx.pid === c.ctrl && (!f.filter || (ctx.ids || []).some((id) => s.cards[id] && matchF(s, s.cards[id], f.filter)));
+      case 'snowCreatureCast': return ctx.pid === c.ctrl;
       case 'cast': {
         if (ctx.pid !== c.ctrl) return false;
         let fl = f.filter || '';
@@ -16793,7 +16812,12 @@
     L(s, c.ctrl, `§0 est retournée face cachée (2/2 sans nom).`, [c.key]);
     fire(s, 'F:TurnFaceDown', { card: c });
   }
-  function onEnter(s, c, from) {
+  function snowCreatureCast(s, pid, c, item, type, plan) {
+    if (item && plan && /\bCreature\b/.test(type) && !c.morphCast && plan.snowColors.some((col) => permColors(s, c).includes(col))) {
+      fire(s, 'snowCreatureCast', { pid, card: c, item });
+    }
+  }
+  function onEnter(s, c, from, extraP1P1 = 0) {
     c.bfEntry = (c.bfEntry || 0) + 1; // même ID de carte, nouvel objet pour les capacités liées
     // Stuffy Doll : « As CARDNAME enters, choose a player »
     // Pramikon, Sky Rampart : « As CARDNAME enters, choose left or right »
@@ -16830,6 +16854,7 @@
       c.anim = { types: [c.anim && c.anim.types, r.types].filter(Boolean).join(','), p: r.p, t: r.t };
     }
     const i = info(s.db, c);
+    if (extraP1P1) addCtr(s, c, '+1/+1', extraP1P1);
     // Vesuvan Shapeshifter : choix de la créature copiée à l'arrivée
     if (s.phase === 'game' && c.ctrl && i.statics.some((st) => st.vesuvan)) vesuvanPick(s, c);
     { // « You may have CARDNAME enter as a copy of … » par le script Forge (K:ETBReplacement:Copy:<SVar>:Optional)
@@ -17520,6 +17545,8 @@
         if (spell && s.cards[o.cardId]) {
           s.cards[o.cardId].castSpent = plan.spent;
           for (const x of s.stack) if (x.ctxSid === spell.sid && x.ctxCastSpent != null) x.ctxCastSpent = plan.spent;
+          const c = s.cards[o.cardId];
+          snowCreatureCast(s, ch.pid, c, spell, info(s.db, c).type + ' ' + stkAddedTypes(s, c), plan);
         }
         if (paid.length) L(s, ch.pid, `${pn(s, ch.pid)} paie le reste de §0 — engage : ${paid.join(', ')}.`, [o.key]);
       }
@@ -20804,6 +20831,7 @@
           const P3 = s.players[it.ctrl];
           if (P3) {
             P3.pool = Object.assign({}, it.paySnap.pool || {});
+            P3.poolSnow = { ...it.paySnap.poolSnow };
             if (it.paySnap.life != null && P3.life < it.paySnap.life) P3.life = it.paySnap.life;
             if (it.paySnap.energy != null) { P3.pc.energy = it.paySnap.energy; P3.enRem = it.paySnap.enRem; }
             for (const id of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id)) {
@@ -20899,6 +20927,7 @@
           const P9 = s.players[it.ctrl];
           if (P9) {
             P9.pool = Object.assign({}, it.paySnap.pool || {});
+            P9.poolSnow = { ...it.paySnap.poolSnow };
             if (it.paySnap.life != null && P9.life < it.paySnap.life) P9.life = it.paySnap.life;
             for (const id9 of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id))
               if (!(it.paySnap.tapped || []).includes(id9) && s.cards[id9]) s.cards[id9].tapped = false;
@@ -20968,7 +20997,7 @@
         const loyD = chk.loyD;
         let paid = [];
         // instantané : si le joueur annule au choix des cibles (« Sans cible »), on rend mana et permanents
-        const paySnap = { ...enSnap, pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
+        const paySnap = { ...enSnap, pool: Object.assign({}, (s.players[pid] || {}).pool || {}), poolSnow: { ...s.players[pid].poolSnow }, life: (s.players[pid] || {}).life,
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         if (ab.craft) { // 702.167 : exiler les matériaux choisis et la source comme coût ; le retour transformé se fait à la résolution

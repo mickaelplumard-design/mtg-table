@@ -26397,5 +26397,34 @@ t('Bloodlord of Vaasgoth : un sort de vampire gagne soif de sang 3 et arrive ave
   return true;
 });
 
+t('Boreal Outrider : le mana neigeux dépensé doit avoir une couleur du sort', () => {
+  const bdb = Object.assign({}, db, {
+    bout: { name: 'Boreal Outrider', type: 'Snow Creature — Elf Warrior', cost: '{2}{G}', power: '3', toughness: '2',
+      text: "Whenever you cast a creature spell, if {S} of any of that spell's colors was spent to cast it, that creature enters with an additional +1/+1 counter on it. ({S} is mana from a snow source.)" },
+    bright: { name: 'Test Scout', type: 'Creature — Elf', cost: '{1}{G}', power: '2', toughness: '2' },
+    snowRed: { name: 'Snow-Covered Mountain', type: 'Basic Snow Land — Mountain', text: '' },
+  });
+  for (const [land, viaPool, expected] of [['Snow-Covered Forest', false, 1], ['Snow-Covered Forest', true, 1], ['Snow-Covered Mountain', false, 0], ['Forest', true, 0]]) {
+    const s = H.game(bdb);
+    H.add(s, 'A', 'bout', 'battlefield');
+    H.lands(s, 'A', land === 'Snow-Covered Mountain' ? 'snowRed' : k(land), 1);
+    const source = s.players.A.zones.battlefield.at(-1);
+    if (viaPool) H.act(s, 'A', { type: 'tapMana', id: source });
+    const p = s.players.A;
+    p.pool = Object.assign({}, p.pool, land === 'Snow-Covered Mountain' ? { G: 1 } : { C: 1 });
+    const id = H.add(s, 'A', 'bright', 'hand');
+    H.act(s, 'A', { type: 'cast', id });
+    const spell = s.stack.find((x) => x.cardId === id);
+    if (!spell) return land + ' : lancement refusé';
+    const pending = s.stack.filter((x) => x.ctxSid === spell.sid && x.key === 'bout').length;
+    H.resolve(s);
+    if (H.zone(s, id) !== 'battlefield') return land + ' : la créature n’est pas arrivée';
+    const count = (s.cards[id].counters || {})['+1/+1'] || 0;
+    if (count !== expected) return `${land} (réserve : ${viaPool}) : ${count} marqueur(s), attendu ${expected}`;
+    if (pending !== expected) return `${land} : ${pending} déclencheur(s), attendu ${expected}`;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
