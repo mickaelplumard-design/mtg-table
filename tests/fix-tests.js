@@ -27721,5 +27721,46 @@ t('The Speed Demon : à l’étape de fin, pioche X cartes et perd X PV où X es
   return true;
 });
 
+// Prehistoric Pet : capacité activée « Activate only during your turn » (PlayerTurn$ True sur le nœud ChangeZone)
+t('Prehistoric Pet : renvoie une créature en main pendant ton tour, capacité refusée au tour adverse', () => {
+  const fx = { key: 'prehistoric-pet-test', name: 'Prehistoric Pet', type: 'Creature — Dinosaur Ninja', cost: '{W}', cmc: 1, power: '1', toughness: '2',
+    text: "This creature can't be blocked by creatures with greater power.\n{1}{W}, {T}: Return another target creature you control to its owner's hand. Activate only during your turn.",
+    forge: "Name:Prehistoric Pet\nS:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerGTX | Description$ This creature can't be blocked by creatures with greater power.\nA:AB$ ChangeZone | Cost$ 1 W T | ValidTgts$ Creature.YouCtrl+Other | TgtPrompt$ Select another target creature you control | Origin$ Battlefield | Destination$ Hand | PlayerTurn$ True | SpellDescription$ Return another target creature you control to its owner's hand. Activate only during your turn.\nSVar:X:Count$CardPower" };
+  const db2 = Object.assign({}, db, { 'prehistoric-pet-test': fx });
+  const cov = MT.Rules.coverage(db2, 'prehistoric-pet-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const mk = (myTurn) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: myTurn ? 'A' : 'B', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const pet = H.add(s, 'A', 'prehistoric-pet-test', 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const l1 = H.add(s, 'A', k('Plains'), 'battlefield'), l2 = H.add(s, 'A', k('Plains'), 'battlefield');
+    return { s, pet, bears, l1, l2 };
+  };
+  // pendant mon tour : le coût est payé et la créature ciblée revient en main
+  const a = mk(true);
+  const acts = MT.Rules.info(a.s.db, a.s.cards[a.pet]).acts || [];
+  if (!acts[0] || acts[0].myTurn !== true) return 'capacité non marquée « pendant ton tour » : ' + JSON.stringify(acts[0]);
+  H.act(a.s, 'A', { type: 'tapMana', id: a.l1 }); H.act(a.s, 'A', { type: 'tapMana', id: a.l2 });
+  if (!MT.Rules.activateCheck(a.s, 'A', a.pet, 0, {}).ok) return 'capacité refusée pendant mon tour';
+  H.act(a.s, 'A', { type: 'activate', id: a.pet, idx: 0 });
+  const it = (a.s.stack || [])[a.s.stack.length - 1];
+  if (!it) return 'la capacité ne part pas sur la pile';
+  if (it.nT) H.act(a.s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: a.bears }] });
+  H.resolve(a.s);
+  if (H.zone(a.s, a.bears) !== 'hand') return 'la créature ciblée n’est pas revenue en main (zone : ' + H.zone(a.s, a.bears) + ')';
+  if (H.zone(a.s, a.pet) !== 'battlefield') return 'Prehistoric Pet a quitté le champ de bataille';
+  // au tour adverse : refus explicite, aucune créature ne bouge
+  const b = mk(false);
+  const chk = MT.Rules.activateCheck(b.s, 'A', b.pet, 0, {});
+  if (chk.ok) return 'la capacité est activable au tour adverse';
+  if (!/pendant ton tour/.test(chk.why || '')) return 'refus pas explicite : ' + chk.why;
+  H.act(b.s, 'A', { type: 'tapMana', id: b.l1 }); H.act(b.s, 'A', { type: 'tapMana', id: b.l2 });
+  H.act(b.s, 'A', { type: 'activate', id: b.pet, idx: 0 });
+  if ((b.s.stack || []).length) return 'la capacité est partie sur la pile au tour adverse';
+  if (H.zone(b.s, b.bears) !== 'battlefield') return 'la créature a bougé malgré le refus';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
