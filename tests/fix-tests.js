@@ -26815,5 +26815,70 @@ t('Pact Weapon : Equip—Discard a card refuse sans main, puis défausse et atta
   return true;
 });
 
+// 563. Slicer, Hired Muscle : à l'entretien adverse, contrôle/goast/insacrifiable OU conversion ; déclencheur du verso
+const SLICER_KEY = 'test-slicer';
+const SLICER_FORGE = 'Name:Slicer, Hired Muscle\nK:More Than Meets the Eye:2 R\nK:Double Strike\nK:Haste\n'
+  + "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Opponent | Execute$ TrigGainControl | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of each opponent's upkeep, you may have that player gain control of NICKNAME until end of turn. If you do, untap NICKNAME, goad it, and it can't be sacrificed this turn. If you don't, convert it.\n"
+  + "SVar:TrigGainControl:DB$ GainControl | Optional$ True | NewController$ TriggeredPlayer | LoseControl$ EOT | Untap$ True | RememberControlled$ True | SubAbility$ DBGoad\n"
+  + 'SVar:DBGoad:DB$ Goad | Defined$ Remembered | SubAbility$ DBEffect\n'
+  + 'SVar:DBEffect:DB$ Effect | RememberObjects$ Remembered | ForgetOnMoved$ Battlefield | EffectOwner$ TriggeredPlayer | StaticAbilities$ CantSac | SubAbility$ DBConvert\n'
+  + "SVar:CantSac:Mode$ CantSacrifice | ValidCard$ Card.IsRemembered | Description$ EFFECTSOURCE can't be sacrificed this turn.\n"
+  + 'SVar:DBConvert:DB$ SetState | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ EQ0 | Mode$ Transform | SubAbility$ DBCleanup\n'
+  + 'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\n'
+  + 'AlternateMode:DoubleFaced\nALTERNATE\nName:Slicer, High-Speed Antagonist\nK:Living metal\nK:First Strike\nK:Haste\n'
+  + 'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | TriggerZones$ Battlefield | CombatDamage$ True | Execute$ TrigDelTrig | TriggerDescription$ Whenever NICKNAME deals combat damage to a player, convert it at end of combat.\n'
+  + 'SVar:TrigDelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ EndCombat | ValidPlayer$ Player | Execute$ TrigConvert | TriggerDescription$ Convert NICKNAME at end of combat.\n'
+  + 'SVar:TrigConvert:DB$ SetState | Mode$ Transform';
+const DB_SLICER = Object.assign({}, db, {
+  [SLICER_KEY]: {
+    key: SLICER_KEY, name: 'Slicer, Hired Muscle // Slicer, High-Speed Antagonist', layout: 'transform',
+    type: 'Legendary Artifact Creature — Robot // Legendary Artifact — Vehicle', cost: '{4}{R}', cmc: 5, power: '3', toughness: '4',
+    text: "More Than Meets the Eye {2}{R} (You may cast this card converted for {2}{R}.)\nDouble strike, haste\nAt the beginning of each opponent's upkeep, you may have that player gain control of Slicer until end of turn. If you do, untap Slicer, goad it, and it can't be sacrificed this turn. If you don't, convert it.\n//\nLiving metal (During your turn, this Vehicle is also a creature.)\nFirst strike, haste\nWhenever Slicer deals combat damage to a player, convert it at end of combat.",
+    forge: SLICER_FORGE,
+    faces: [
+      { name: 'Slicer, Hired Muscle', type: 'Legendary Artifact Creature — Robot', cost: '{4}{R}', text: "More Than Meets the Eye {2}{R} (You may cast this card converted for {2}{R}.)\nDouble strike, haste\nAt the beginning of each opponent's upkeep, you may have that player gain control of Slicer until end of turn. If you do, untap Slicer, goad it, and it can't be sacrificed this turn. If you don't, convert it.", power: '3', toughness: '4' },
+      { name: 'Slicer, High-Speed Antagonist', type: 'Legendary Artifact — Vehicle', cost: '', text: 'Living metal (During your turn, this Vehicle is also a creature.)\nFirst strike, haste\nWhenever Slicer deals combat damage to a player, convert it at end of combat.', power: '3', toughness: '2' },
+    ],
+  },
+});
+t('Slicer, Hired Muscle : entretien adverse accepté → contrôle, dégagement, provocation et insacrifiable ce tour-ci', () => {
+  const s = H.game(DB_SLICER); s.phase = 'game';
+  s.turn = { pid: 'B', n: 7, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  const sl = H.add(s, 'A', SLICER_KEY, 'battlefield');
+  s.cards[sl].tapped = true;
+  H.yes = true;
+  MT.Rules.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+  H.resolve(s);
+  if (s.cards[sl].ctrl !== 'B') return 'contrôle = ' + s.cards[sl].ctrl + ' (B attendu)';
+  if (s.cards[sl].tapped) return 'Slicer n’a pas été dégagé';
+  if (!(s.cards[sl].goads || []).length) return 'Slicer n’est pas provoqué';
+  if (s.cards[sl].back) return 'Slicer s’est converti alors que la question a reçu oui';
+  // Insacrifiable ce tour-ci : un « Sacrifice a creature. » de B ne propose pas Slicer
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: 'test-sac', targets: [] }, 'Sacrifice a creature.', null);
+  const ch = (s.choices || []).find((x) => x.kind === 'sacrifice');
+  if (ch) { H.answer(s); if (H.zone(s, sl) !== 'battlefield') return 'Slicer a été sacrifié malgré l’interdiction'; }
+  if (H.zone(s, sl) !== 'battlefield') return 'Slicer a quitté le champ de bataille';
+  // Fin du tour : la restriction tombe et le contrôle revient à A
+  s.players.B.skipTurn = 7;
+  H.nextTurn(s);
+  if ((s.fgEff || []).some((e) => e.k === 'cantSac' && (e.ids || []).includes(sl))) return 'restriction « insacrifiable » encore active au tour suivant';
+  if (s.cards[sl].ctrl !== 'A') return 'contrôle non rendu à A après le tour (ctrl=' + s.cards[sl].ctrl + ')';
+  return true;
+});
+t('Slicer, Hired Muscle : entretien adverse refusé → conversion (face verso)', () => {
+  const s = H.game(DB_SLICER); s.phase = 'game';
+  s.turn = { pid: 'B', n: 8, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  const sl = H.add(s, 'A', SLICER_KEY, 'battlefield');
+  H.yes = false;
+  MT.Rules.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+  H.resolve(s);
+  H.yes = true;
+  if (!s.cards[sl].back) return 'Slicer ne s’est pas converti après refus | log=' + H.log(s, 4).join(' / ');
+  if (s.cards[sl].ctrl !== 'A') return 'le contrôle a changé malgré le refus';
+  const cov = MT.Rules.coverage(DB_SLICER, SLICER_KEY);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

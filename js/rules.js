@@ -2965,6 +2965,7 @@
   // Interdiction de lancer (CantBeCast) : raison, ou null
   // Statique Forge simple (scope 'fg:<Mode>') qui s'applique à la carte c ou au joueur pid
   function fgStat(s, mode, o2) {
+    if (mode === 'CantSacrifice' && o2.card && (s.fgEff || []).some((e) => e.k === 'cantSac' && (e.ids || []).includes(o2.card.id))) return o2.card; // « it can't be sacrificed this turn » (Slicer)
     if (o2.card && o2.card.anim && o2.card.anim.stModes) for (const sm of o2.card.anim.stModes) {
       if (sm.mode !== mode) continue;
       if (!fgValid(s, o2.card, sm.p.ValidCreature || sm.p.ValidCard || 'Card', { card: o2.card })) continue;
@@ -7386,6 +7387,10 @@
       // n'assignera pas ses blessures de combat.
       else if (st.Mode === 'AssignNoCombatDamage' && /^(?:Card|Creature|Permanent)\.EffectSource$/.test(String(st.ValidCard || ''))
         && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'noDmg', st });
+      // « it can't be sacrificed this turn » (Slicer) : statique CantSacrifice portée par l'effet sur la carte
+      // mémorisée ; le drapeau vit dans fgEff jusqu'à la fin du tour (lu par fgStat CantSacrifice).
+      else if (st.Mode === 'CantSacrifice' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(String(st.ValidCard || ''))
+        && only(st, ['Mode', 'ValidCard', 'Description', 'Secondary']) && p.RememberObjects) out.push({ k: 'cantSac', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -10212,6 +10217,10 @@
             // se contente pas de rester dans fgEff — elle pose le drapeau lu par confirmAttack (c.forceAtk).
             if (k === 'mustAttack') for (const c of rem.filter(onBf)) { c.forceAtk = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 attaque ce combat si possible (§0).`, [me.key, c.key]); }
             if (k === 'goadHost') for (const c of rem.filter(onBf)) { c.goads = (c.goads || []).concat({ by: ctrl, perm: true, host: me.id }); L(s, ctrl, `§1 est provoqué(e) tant que §0 reste sur le champ de bataille.`, [me.key, c.key]); }
+            if (k === 'cantSac') for (const c of rem.filter(onBf)) { // Slicer : « it can't be sacrificed this turn »
+              s.fgEff = (s.fgEff || []).concat({ k: 'cantSac', ids: [c.id], ctrl, srcId: me.id, until, n: n0 });
+              L(s, ctrl, `§1 ne peut pas être sacrifié(e) ${until && until !== 'turn' ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key, c.key]);
+            }
             if (k === 'loyX') { // The Chain Veil : une activation de loyauté supplémentaire par planeswalker ce tour-ci
               const nn0 = s.turn ? s.turn.n : 0; const P = s.players[ctrl];
               if (P) { P.loyExtra = P.loyExtra && P.loyExtra.n === nn0 ? { n: nn0, k: P.loyExtra.k + 1 } : { n: nn0, k: 1 }; }
@@ -19237,12 +19246,23 @@
         // suivant et déplace la même carte retenue depuis la même zone de départ.
         const nd = fe && o.ref ? fgNode(fe.sc, o.ref) : null;
         const sp2 = nd && nd.SubAbility ? fgNode(fe.sc, nd.SubAbility) : null;
+        // « If you don't, convert it » (Slicer) : la suite de la chaîne se poursuit jusqu'au nœud qui teste
+        // l'absence de carte retenue (ConditionDefined$ Remembered | ConditionCompare$ EQ0), en ne traversant
+        // que des nœuds inertes quand rien n'est retenu (Goad / Effect sur « Remembered »).
+        let eq0 = false, q2 = sp2;
+        for (let i = 0; q2 && i < 6; i++) {
+          if (/^Remembered/.test(String(q2.ConditionDefined || '')) && /^EQ0$/.test(String(q2.ConditionCompare || ''))) { eq0 = true; break; }
+          const noopEmpty = (q2.DB === 'Goad' && /^Remembered$/.test(String(q2.Defined || '')))
+            || (q2.DB === 'Effect' && /^Remembered$/.test(String(q2.RememberObjects || '')));
+          if (!noopEmpty) break;
+          q2 = q2.SubAbility ? fgNode(fe.sc, q2.SubAbility) : null;
+        }
         if (sp2 && ((sp2.DB === 'ChangeZone' && /Remembered/.test(String(sp2.Defined || '')) && String(sp2.Origin || '') === String(nd.Origin || ''))
           // « If you don't, create a 1/1 blue Fish » (Fishing Gear) : la suite teste l'absence d'empreinte.
           || /Imprinted/.test(String(sp2.ConditionDefined || ''))
           // « If you don't, at the beginning of the next end step, return that card … » (Gilraen) :
           // le déclencheur différé porte sa condition sur la carte retenue (ConditionDefined$ Remembered).
-          || (sp2.DB === 'DelayedTrigger' && !!sp2.ConditionDefined))) {
+          || (sp2.DB === 'DelayedTrigger' && !!sp2.ConditionDefined) || eq0)) {
           forgeRun(s, o.it, fe.sc, nd.SubAbility, { me, src: me, lki: o.lki || [], ti: o.ti || 0, ok: false });
         }
         return;
