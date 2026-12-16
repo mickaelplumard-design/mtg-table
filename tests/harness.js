@@ -89,7 +89,7 @@
         const p = s.players[ch.pid];
         const disc = /[|]disc$/.test(String(ch.filter || ''));
         const ids = ch.kind === 'discard' ? p.zones.hand.slice()
-          : p.zones.battlefield.slice().concat(disc ? p.zones.hand.slice() : []);
+          : (ch.kind === 'pickBf' && ch.anyCtrl ? Object.keys(s.players).flatMap((q) => s.players[q].zones.battlefield.slice()) : p.zones.battlefield.slice()).concat(disc ? p.zones.hand.slice() : []);
         let ok = false;
         for (const id of ids) {
           const n = (s.choices || []).length;

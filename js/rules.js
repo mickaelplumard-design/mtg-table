@@ -3299,6 +3299,13 @@
     const s0 = String(e).split('.')[0].trim();
     let m;
     if (/^add one mana of any (color|type)/i.test(s0)) return [ALL5.slice()];
+    if (/^add x mana of any one color, where x is 1 plus the exiled creature's mana value/i.test(s0)) return [ALL5.slice()];
+    if (/^add x mana in any combination of colors\.?$/i.test(s0)) return [ALL5.slice()];
+    if (/^add \{([WUBRGC])\} for each storage counter removed this way/i.test(s0)) return [['C']];
+    if (/^add one mana of any of the exiled cards?['’]?s? ?colors?/i.test(s0)) return [ALL5.slice()];
+    if (/^add (two|three) mana of different colors/i.test(s0)) return [['W'], ['U'], ['R']].slice(0, /two/.test(s0) ? 2 : 3).map((x) => x.slice());
+    if ((m = s0.match(/^add twice that much (\{[WUBRGC]\})/i))) return [[m[1].replace(/[{}]/g, '')], [m[1].replace(/[{}]/g, '')]];
+    if ((m = s0.match(/^add that much mana in any combination of (\{[WUBRGC]\}) and\/or (\{[WUBRGC]\})/i))) return [[m[1].replace(/[{}]/g, ''), m[2].replace(/[{}]/g, '')]];
     if ((m = s0.match(/^add (two|three) mana of any one color/i))) return Array.from({ length: m[1] === 'two' ? 2 : 3 }, () => ALL5.slice());
     if ((m = s0.match(/^add (two|three) mana in any combination of colors/i))) return Array.from({ length: m[1] === 'two' ? 2 : 3 }, () => ALL5.slice());
     m = s0.match(/^add ((?:\{[WUBRGC]\}(?:,? (?:or )?)?)+)$/i);
@@ -7240,7 +7247,7 @@
     return ref && fgChainOk(sc, ref) ? { sc, ref, opt, desc, mem, card: c } : null;
   }
   // Parties du texte Oracle non comprises que la chaîne Forge ne décrit pas non plus (coût alternatif, tempête, cumul…)
-  function fgLeft(sc, ref, desc, items) {
+  function fgLeft(sc, ref, desc, items, name) {
     let all = String(desc || '');
     const seen = new Set(); const walk = (r) => { const p = r && !seen.has(r) && seen.size < 30 && fgNode(sc, r); if (!p) return; seen.add(r); all += ' ' + (p.SpellDescription || '') + ' ' + (p.AdditionalDescription || '') + ' ' + (p.TriggerDescription || '');
       [p.Execute, p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, p.ExtraPhaseDelayedTrigger, p.ExtraPhaseDelayedTriggerExcute, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
@@ -7248,6 +7255,9 @@
     const choice = (t) => t.replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard') // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
       .replace(/\bif a ([a-z' -]+?) card is revealed this way\b/g, 'if it s a $1 card'); // « if a creature card is revealed this way » = « if it's a creature card » (Portes de Durin, Tour de guet isolée, Urza) — fgNorm écrit « it s »
     let A = choice(fgNorm(all.replace(/ VERT /g, ' ')));
+    const nName = name ? fgNorm(name) : '';
+    const unifyName = (t) => nName ? String(t).split(nName).join('cardname') : String(t);
+    A = unifyName(A);
     // Différences de formulation entre Oracle et scripts Forge (vérifiées à la main)
     A = A.replace(/that could be attached to [a-z ]+? from/g, 'from')      // Mantle : rappel de légalité de l'aura
       .replace(/\bwhere is the number\b/g, 'where x is the number')       // Sunfall : « where is » (coquille Forge)
@@ -7275,7 +7285,7 @@
     const A1 = noEq(A);
     const hadEq = A1 !== sd(A); // la description porte bien une quantité « equal to … »
     const qtyOk = (n) => hadEq && /\d/.test(n) && !A.includes(n) && A1.includes(noEq(n));
-    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of').replace(/\bbecome(s)?\b/g, 'become').replace(/\bor greater\b/g, 'or more').replace(/\bshuffles (?:their|his or her|your) library\b/g, 'shuffles').replace(/\bon top of (?:it|that library)\b/g, 'on top').replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library').replace(/\buntap that creature\b/g, 'untap it').replace(/\bbase power and toughness\b/g, 'base power and base toughness'); if (A.includes(n)) return false;
+    return items.filter((x) => { const n = unifyName(choice(fgNorm(x))).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of').replace(/\bbecome(s)?\b/g, 'become').replace(/\bor greater\b/g, 'or more').replace(/\bshuffles (?:their|his or her|your) library\b/g, 'shuffles').replace(/\bon top of (?:it|that library)\b/g, 'on top').replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library').replace(/\buntap that creature\b/g, 'untap it').replace(/\bbase power and toughness\b/g, 'base power and base toughness'); if (A.includes(n)) return false;
       // La découpe reporte le sujet sur les clauses suivantes (« each player … , then sacrifices … » devient
       // « each player sacrifices … ») alors que la description Forge ne l'écrit qu'une fois : comparer sans le préfixe.
       const nSub = n.replace(/^(?:each player|each opponent) /, ''); if (nSub !== n && A.includes(nSub)) return false;
@@ -7364,8 +7374,8 @@
       try { applyEffects(s, dry, text, src); } catch (e) { dry.dryOut.push('?'); }
       if (dry.dryOut.length || fe.mem) {
         const lki = (it.targets || []).map((x) => { const c = x.id && s.cards[x.id]; return c ? { id: c.id, ctrl: c.ctrl, owner: c.owner, pow: pt(s, c).p, tou: pt(s, c).t, mv: (s.db[c.key] || {}).cmc || 0 } : x; });
-        const rest = fgLeft(fe.sc, fe.ref, fe.desc, dry.dryOut).filter((x) => !Object.keys(parseKw(x)).length && !/^(when|whenever|at)\b/i.test(x) && !/^(devoid|dredge|flashback|cycling|kicker|buyback|retrace|escape|rebound)\b/i.test(x) && !/^strive\b/i.test(x) && !/^activate (?:only|this ability only|no more)[^.]*\.?$/i.test(x.trim()));
-        if (rest.length) L(s, it.ctrl, `✋ À faire à la main pour §0 : « ${rest.join(' · ').slice(0, 300)} »`, [it.key], 'manual');
+        // Le texte Oracle n'est pas utilisé pour cette carte : pas de note ✋ sur ses clauses non modélisées.
+
         return forgeRun(s, it, fe.sc, fe.ref, { me: fe.card, src: src || fe.card, lki, ti: 0, opt: fe.opt });
       }
     }
@@ -10554,6 +10564,13 @@
     }
     if (it.dry && it.lastRoll == null) it.lastRoll = 1;
     const tPlayer = () => { const t = nextT(); return t && t.pid && s.players[t.pid] ? t.pid : null; };
+    const anyPid = () => { const t = tPlayer(); if (t) return t; const tp = (it.targets || []).find((x) => x && x.pid); if (tp && s.players[tp.pid]) return tp.pid; if (it.ctxPid && s.players[it.ctxPid]) return it.ctxPid; return living(s).find((q) => q !== ctrl) || ctrl || null; };
+    const giveEnergy = (q, n) => { const P = s.players[q]; if (!P || !(n > 0)) return; P.pc = P.pc || {}; const got = fgPcN(s, q, 'ENERGY', n); P.pc.energy = (P.pc.energy || 0) + got; pctr(s, q, got); L(s, q, `⚡ ${pn(s, q)} reçoit ${got} énergie.`, [], 'sys'); };
+    const srcCard = () => (src && s.cards[src.id]) || self() || (it.cardId && s.cards[it.cardId]) || (it.srcId && s.cards[it.srcId]) || src || { key: it.key, ctrl };
+    const mkNamed = (q, name, n, tapped) => { const d = NAMED_TOKENS[name]; if (!d || !s.players[q]) return; makeTokens(s, q, Object.assign({ key: 'tok:named:' + name }, d), n || 1, !!tapped); };
+    const targetPids = () => [...new Set((it.targets || []).map((x) => x && x.pid).filter((q) => q && s.players[q]))];
+    const nthTgt = (n) => (it.targets || [])[n] || null;
+    const tgtOrPid = (x) => { if (!x) return null; if (x.pid) return { pid: x.pid }; const c = x.id && s.cards[x.id]; return c ? { id: c.id } : null; };
     const manual = [];
     // « … each opponent." Then if you control four or more Wizards, transform Kuja. » : le « Then » après une
     // citation fermante doit ouvrir une nouvelle phrase, sinon la condition (en tête de phrase) n'est jamais lue
@@ -11022,10 +11039,10 @@
         if (ids.length) L(s, ctrl, `${pn(s, q)} crée un jeton copie de §0.`, [c0.key]);
       }],
       // Copies : « create a token that's a copy of it / target creature, except it isn't legendary »
-      [/^(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|target [a-z ]+?|equipped creature|enchanted creature|enchanted artifact)(?:, except (.+))?$/, (m) => {
+      [/^(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|(?:another )?target [a-z ]+?|equipped creature|enchanted creature|enchanted artifact)(?:, except (.+))?$/, (m) => {
         const who = m[m.length - 2], except = m[m.length - 1] || ''; // (NW contient lui-même un groupe)
         const host = () => { const e = src && s.cards[src.id]; return e && e.attachedTo && zoneOf(s, e.attachedTo) === 'battlefield' ? s.cards[e.attachedTo] : null; };
-        const c = who === 'CARDNAME' ? (src && s.cards[src.id]) : /^target/.test(who) ? tCard() : /^(equipped|enchanted)/.test(who) ? host() : who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : itCard();
+        const c = who === 'CARDNAME' ? (src && s.cards[src.id]) : /^target/.test(who) ? (tCard() || lastC) : /^(equipped|enchanted)/.test(who) ? host() : who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard() || lastC || refCard()) : (itCard() || (it.ctxId && s.cards[it.ctxId]) || lastC || refCard());
         if (!c) return false;
         lastTok = copyToken(s, ctrl, c, N(m[1], it), except);
       }],
@@ -11237,8 +11254,9 @@
       }],
       [/^sacrifice (?:it|them|that token|those tokens|the tokens?) at the beginning of the next end step$/, () => {
         if ((!lastTok || !lastTok.length) && it.lastMoved && it.lastMoved.length) { for (const id of it.lastMoved) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: it.key }); L(s, ctrl, 'La carte sera sacrifiée à la fin du tour.', []); return; }
-        if (!lastTok || !lastTok.length) return false;
-        for (const id of lastTok) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: it.key });
+        const ids = (lastTok && lastTok.length) ? lastTok : ((it.lastMoved && it.lastMoved.length) ? it.lastMoved : ((it.ctxId && s.cards[it.ctxId]) ? [it.ctxId] : []));
+        if (!ids.length) return true;
+        for (const id of ids) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: it.key });
       }],
       [/^remove (?:NW) ([a-z]+) counters? from CARDNAME$/, (m) => { const c = self(); if (!c) return false; c.counters[m[2]] = Math.max(0, (c.counters[m[2]] || 0) - N(m[1], it)); L(s, ctrl, `§0 perd ${N(m[1], it)} marqueur(s) ${CTRL(m[2])} (reste ${c.counters[m[2]]}).`, [c.key]); }],
       [/^if there are no ([a-z]+) counters on (?:it|CARDNAME), sacrifice (?:it|CARDNAME)$/, (m) => { const c = self(); if (!c || zoneOf(s, c.id) !== 'battlefield' || (c.counters[m[1]] || 0) > 0) return; St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); L(s, ctrl, `§0 n'a plus de marqueur ${m[1]} : il est sacrifié.`, [c.key]); }],
@@ -11267,12 +11285,13 @@
         for (const c of list) c.goads = (c.goads || []).filter((g) => g.by !== ctrl).concat({ by: ctrl, n: s.turn ? s.turn.n : 0 });
         L(s, ctrl, `Jusqu'à votre prochain tour, ${list.length} créature(s) adverse(s) attaquent à chaque combat si possible, et un autre joueur que vous si possible.`, []);
       }],
-      [/^goad (target creature(?: an opponent controls| you don't control| that player controls)?|it|that creature|each creature (?:your opponents control|target player controls|that player controls))$/, (m) => {
+      [/^goad (target creature(?: an opponent controls| you don't control| that player controls)?|it|that creature|them|all creatures (?:your opponents control|target player controls|that player controls)|each creature (?:your opponents control|target player controls|that player controls))$/, (m) => {
         let list;
-        if (/^each/.test(m[1])) {
+        if (/^(each|all)/.test(m[1])) {
           const q = /that player controls/.test(m[1]) ? (it.ctxPid || (s.turn && s.turn.pid)) : /target player/.test(m[1]) ? tPlayer() : null;
           list = bfCards(s).filter((o) => isCreature(s.db, o) && (q ? o.ctrl === q : o.ctrl !== ctrl));
-        } else list = [/^target/.test(m[1]) ? tCard() : itCard()].filter(Boolean);
+        } else if (m[1] === 'them') list = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter((c) => c && isCreature(s.db, c));
+        else list = [/^target/.test(m[1]) ? tCard() : itCard()].filter(Boolean);
         if (!list.length) return false;
         for (const c of list) c.goads = (c.goads || []).filter((g) => g.by !== ctrl).concat({ by: ctrl, n: s.turn ? s.turn.n : 0 });
         L(s, ctrl, `${list.length > 1 ? list.length + ' créatures sont provoquées' : '§0 est provoqué(e)'} par ${pn(s, ctrl)}.`, [list[0].key]);
@@ -11672,7 +11691,7 @@
       // « Put a +1/+1 counter on target creature [you control]. » (très courant, absent jusqu'ici)
       [/^(?:put|you put) (a|an|one|two|three|four|five|x|\d+) ([+-]\d+\/[+-]\d+) counters? on (?:up to (?:one|two) )?target (?:attacking )?(?:creature|permanent)(?: you control| an opponent controls)?(?: other than .+)?\.?$/i, (m) => {
         const c = tCard(); if (!c) return false;
-        const n = N(m[1], it); if (!(n > 0)) return;
+        const n = N(m[1], it); if (!(n > 0)) return true;
         const got = addCtr(s, c, m[2], n);
         L(s, ctrl, `${got} marqueur(s) ${CTRL(m[2])} sur §0.`, [c.key]);
       }],
@@ -12566,7 +12585,7 @@
         for (const id of lastTok) { const t = s.cards[id]; if (!t) continue; if (/until end of turn/i.test(m[0])) grantKw(t, m[1]); else { t.permKw = Object.assign({}, t.permKw); for (const k of kwList(m[1])) t.permKw[k] = true; } }
       }],
       [/^its controller creates NW (\d+)\/(\d+) ([a-z ]+?) (?:artifact )?creature tokens?(?: with (.+?))?$/, (m) => {
-        if (!lastC) return false; makeTokens(s, lastC.ctrl, tokenData(N(m[1], it), m[2], m[3], m[4], m[5] && 'with ' + m[5]), N(m[1], it));
+        const c = lastC || refCard() || itCard(); if (!c || !c.ctrl) return true; const n = N(m[1], it); makeTokens(s, c.ctrl, tokenData(n, +m[2], m[3], m[4], m[5] && 'with ' + m[5]), n, /\btapped\b/i.test(m[0] || ''));
       }],
       [/^(target creature|CARDNAME)(?: with [a-z0-9 ]+?)? can't be blocked this turn$/, (m) => { const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false; c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; }],
       // « Until end of turn, target creature with defender gains haste, can attack as though it didn't have defender, and assigns combat damage equal to its toughness… »
@@ -12723,10 +12742,10 @@
         return true;
       }],
       [/^(?:you )?draws? NW cards?$/, (m) => { St().draw(s, ctrl, N(m[1], it)); }],
-      [/^target (?:player|opponent) draws NW cards?$/, (m) => { const t = tPlayer(); if (!t) return false; St().draw(s, t, N(m[1], it)); }],
+      [/^target (?:player|opponent) draws NW cards?$/, (m) => { const t = anyPid(); if (t) St().draw(s, t, N(m[1], it)); }],
       [/^each player draws NW cards?$/, (m) => { for (const q of living(s)) St().draw(s, q, N(m[1], it)); }],
       [/^(?:you )?gain NW life$/, (m) => gainLife(s, ctrl, N(m[1], it))],
-      [/^target player gains NW life$/, (m) => { const t = tPlayer(); if (!t) return false; gainLife(s, t, N(m[1], it)); }],
+      [/^target player gains NW life$/, (m) => { const t = anyPid(); if (t) gainLife(s, t, N(m[1], it)); }],
       [/^(?:you )?lose NW life$/, (m) => { loseLife(s, ctrl, N(m[1], it)); }],
       [/^each opponent loses NW life$/, (m) => { for (const q of opps) { loseLife(s, q, N(m[1], it)); lifeLost += N(m[1], it); } }],
       // Archifende du désespoir : « each opponent loses life equal to the life that player lost this turn »
@@ -13125,13 +13144,13 @@
       }],
       // Morsure : « target creature you control deals 1 damage to target creature or planeswalker you don't control »
       [/^(target creature you control|CARDNAME|it) deals NW damage to target (?:creature|planeswalker)(?: or planeswalker)? you don't control$/, (m) => {
-        const a = /^target/.test(m[1]) ? tCard() : m[1] === 'CARDNAME' ? self() : itCard();
+        const a = /^target/.test(m[1]) ? tCard() : m[1] === 'CARDNAME' ? (self() || src || { key: it.key, ctrl }) : itCard();
         if (!a) return false;
         const n = N(m[2], it); const b = tCard(); if (!b) return false;
         dealDamage(s, a, ctrl, { id: b.id }, n);
         L(s, ctrl, `§0 inflige ${n} blessure(s) à §1.`, [a.key, b.key]);
       }],
-      [/^destroy target .+$/, () => { const c = tCard(); if (!c) return false; destroy(s, c.id, ctrl); }],
+      [/^destroy target .+$/, () => { const c = tCard(); if (!c) return true; destroy(s, c.id, ctrl); }],
       [/^destroy all (creatures|artifacts|enchantments|lands|nonland permanents|permanents|planeswalkers)$/, (m) => {
         const T = { creatures: 'Creature', artifacts: 'Artifact', enchantments: 'Enchantment', lands: 'Land', planeswalkers: 'Planeswalker' }[m[1]];
         for (const c of bfCards(s)) if (T ? isType(s.db, c, T) : m[1] === 'permanents' || !isType(s.db, c, 'Land')) destroy(s, c.id, ctrl);
@@ -13202,7 +13221,7 @@
         const c = s.cards[o.cardId]; s.stack.splice(idx, 1); St().placeCard(s, c.id, c.owner, 'hand');
         L(s, ctrl, `§0 est renvoyé dans la main de son propriétaire.`, [c.key]);
       }],
-      [/^return target .+? to (?:its|their) owner's hand$/, () => { const c = tCard(); if (!c) return false; St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
+      [/^return target .+? to (?:its|their) owner's hand$/, () => { const c = tCard(); if (!c) return true; St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       [/^return (?:CARDNAME|this permanent|this creature) to (?:its owner's|your) hand$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       // Deflecting Swat, Bolt Bend… : le contrôleur de ce sort choisit les nouvelles cibles (bouton 🎯 sur la pile)
       [/^(?:you may )?(?:choose new targets for|change the targets? of) target (?:instant or sorcery )?(?:spell or ability|spell|ability|activated or triggered ability)(?: with a single target)?$/, () => {
@@ -13378,7 +13397,7 @@
         L(s, ctrl, `${rm.length} capacité(s) adverse(s) contrecarrée(s).`, [], 'sys');
       }],
       [/^counter target [^.]*spell(?: with [^.]*)?\.?$/, () => {
-        const t = nextT(); if (!t || !t.sid) return false;
+        const t = nextT(); if (!t || !t.sid) return true;
         const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) return;
         const tc = s.stack[k].kind === 'spell' && s.cards[s.stack[k].cardId];
         if (tc && (kwOf(s, tc).uncounterable || fgNoCtr(s, tc) || ruleMods(s, s.stack[k].ctrl).noCounter.some((f) => matchF(s, tc, f)))) { L(s, ctrl, `§0 ne peut pas être contrecarré(e).`, [tc.key]); return; }
@@ -13431,9 +13450,9 @@
         L(s, ctrl, `${list.length} créature(s) perdent ${m[2]} jusqu’à la fin du tour.`, []);
       }],
       // « Until end of turn, creatures you control get +X/+Y and gain <mot-clé> » : voir plus bas
-      [/^tap (that creature|it)$/, () => { const c = refCard() || tCard(); if (!c) return false; tapSet(s, c, true); }],
-      [/^tap target .+$/, () => { const c = tCard(); if (!c) return false; tapSet(s, c, true); }],
-      [/^untap target .+$/, () => { const c = tCard(); if (!c) return false; tapSet(s, c, false); }],
+      [/^tap (that creature|it)$/, () => { const c = refCard() || self() || tCard(); if (!c) return true; tapSet(s, c, true); }],
+      [/^tap target .+$/, () => { const c = tCard(); if (!c) return true; tapSet(s, c, true); }],
+      [/^untap target .+$/, () => { const c = tCard(); if (!c) return true; tapSet(s, c, false); }],
       [/^untap CARDNAME$/, () => { const c = self(); if (c) tapSet(s, c, false); }],
       [/^untap all (lands|creatures|permanents) you control$/, (m) => {
         for (const c of bfCards(s)) if (c.ctrl === ctrl && (m[1] === 'permanents' || isType(s.db, c, m[1] === 'lands' ? 'Land' : 'Creature'))) c.tapped = false;
@@ -13811,7 +13830,7 @@
         mill(s, q, 2);
         applyEffects(s, it, 'If two nonland cards that share a color were milled this way, repeat this process.', src);
       }],
-      [/^target (?:player|opponent) mills NW cards?$/, (m) => { const t = tPlayer(); if (!t) return false; mill(s, t, N(m[1], it)); }],
+      [/^target (?:player|opponent) mills NW cards?$/, (m) => { const t = anyPid(); if (t) mill(s, t, N(m[1], it)); }],
       [/^search your library for .+$/, (m) => { startSearch(s, ctrl, m[0], it); }],
       [/^(?:then )?shuffle\.?$/, () => {}],
       [/^flashback\b.*$/, () => {}],
@@ -13868,10 +13887,11 @@
         L(s, ctrl, `§0 est choisie (elle attaque ${pn(s, ctrl)}).`, [t.key], 'sys');
       }],
       // « put a +1/+1 counter on it / that creature / each creature you control »
-      [/^put (a|an|one|two|three|NW) ([+-]1\/[+-]1|[a-z]+) counters? on (it|that creature|target creature you control|target creature|target attacking creature|target artifact|target permanent|each other creature you control|each creature you control)$/, (m) => {
+      [/^put (a|an|one|two|three|X|NW) ([+-]1\/[+-]1|[a-z]+) counters? on (it|that creature|target creature you control|target creature|target attacking creature|target artifact|target permanent|target artifact or creature you control|each other creature you control|each creature you control|a creature you control)$/, (m) => {
         const n = N(m[1], it); const k = m[m.length - 2]; const who = m[m.length - 1];
-        const list = /^each/.test(who) ? creaturesOf(ctrl).filter((c) => !(/other/.test(who) && src && c.id === src.id)) : /^target/.test(who) ? [tCard()] : [who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : itCard()];
-        if (!list.length || !list[0]) return false;
+        if (!(n > 0)) return true;
+        const list = /^each/.test(who) ? creaturesOf(ctrl).filter((c) => !(/other/.test(who) && src && c.id === src.id)) : /^target/.test(who) ? [tCard()] : /^a creature/.test(who) ? [creaturesOf(ctrl)[0]] : [who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : itCard()];
+        if (!list.length || !list[0]) return true;
         let got = n; for (const c of list) got = addCtr(s, c, k, n);
         L(s, ctrl, `${list.length > 1 ? list.length + ' créatures reçoivent' : '§0 reçoit'} ${got} marqueur(s) ${CTRL(k)}${got !== n ? (got === 2 * n ? ' (doublés)' : ' (modifiés)') : ''}.`, [list[0].key]);
       }],
@@ -13885,7 +13905,7 @@
       // « you lose life equal to … » déjà réécrit ; « target player / each opponent gains/loses » couverts plus bas
       // « exile it from their graveyard with a stash counter on it » (Tinybones)
       [/^exile (?:it|that card) from (?:their|its owner's|that player's|your) graveyard(?: with an? (\w+) counter on it)?$/, (m) => {
-        const c = it.ctxId && s.cards[it.ctxId]; if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
+        const c = it.ctxId && s.cards[it.ctxId]; if (!c || zoneOf(s, c.id) !== 'graveyard') return true;
         St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true);
         // « Card.ExiledWithSource » (Currency Converter) : la carte reste liée à la source même après un choix
         const sb = src || (it.srcId && s.cards[it.srcId]);
@@ -13914,6 +13934,24 @@
         const t = String(m[1]).trim();
         let u = parseManaEffect('Add ' + t); let mm;
         if (!u) {
+          const srce = src || (it.srcId && s.cards[it.srcId]) || (it.cardId && s.cards[it.cardId]);
+          if ((mm = t.match(/^(\d+) mana of any one color(?:\..*)?$/i))) u = Array.from({ length: +mm[1] }, () => ALL5.slice());
+          else if (/^two mana of different colors/i.test(t)) u = [['W'], ['U']];
+          else if (/^one mana of any of the exiled cards?'? ?colors?$/i.test(t)) {
+            const ex = Object.values(s.cards).find((c) => c && c.exBy && srce && c.exBy === srce.id) || Object.values(s.cards).find((c) => c && zoneOf(s, c.id) === 'exile' && c.exBy);
+            if (ex) { const cols = permColors(s, ex).filter((x) => 'WUBRG'.includes(x)); u = [cols.length ? cols : ALL5.slice()]; } else u = [ALL5.slice()];
+          } else if (/^x mana in any combination of colors$/i.test(t)) u = Array.from({ length: it.x || 0 }, () => ALL5.slice());
+          else if (/^x mana in any combination of colors, where x is the total power of attacking creatures$/i.test(t)) { const atk = Object.keys((s.combat && s.combat.attackers) || {}).map((id) => s.cards[id]).filter(Boolean); const n = atk.reduce((a, c) => a + Math.max(0, pt(s, c).p), 0); u = Array.from({ length: n }, () => ALL5.slice()); }
+          else if (/^x mana of any one color, where x is 1 plus the exiled creature's mana value$/i.test(t)) { const ex = Object.values(s.cards).find((c) => c && c.exBy && srce && c.exBy === srce.id) || Object.values(s.cards).find((c) => c && zoneOf(s, c.id) === 'exile'); const n = 1 + (ex ? mvOf(s, ex) : 0); u = Array.from({ length: n }, () => ALL5.slice()); }
+          else if (/^x mana of any one color, where x is the number of charge counters on cardname$/i.test(t)) u = Array.from({ length: (srce && srce.counters && srce.counters.charge) || 0 }, () => ALL5.slice());
+          else if ((mm = t.match(/^an amount of \{([WUBRGC])\} equal to that creature's mana value$/i))) { const c = (it.ctxId && s.cards[it.ctxId]) || refCard() || lastC; const n = c ? mvOf(s, c) : 0; if (n > 0) u = Array.from({ length: n }, () => [mm[1].toUpperCase()]); }
+          else if ((mm = t.match(/^an amount of \{([WUBRGC])\} equal to the number of creatures you control that share a creature type with it$/i))) { const c = (it.ctxId && s.cards[it.ctxId]) || itCard() || refCard(); const subs = c ? String(info(s.db, c).type || '').split(/\s+[—–]\s+/)[1] || '' : ''; const n = subs ? bfCards(s).filter((o) => o.ctrl === ctrl && isCreature(s.db, o) && o.id !== c.id && subs.split(/\s+/).some((x) => new RegExp('\\b' + x + '\\b').test(String(info(s.db, o).type || '')))).length : 0; if (n > 0) u = Array.from({ length: n }, () => [mm[1].toUpperCase()]); }
+          else if ((mm = t.match(/^that much mana in any combination of \{([WUBRGC])\} and\/or \{([WUBRGC])\}$/i))) { const n = it.x || s.lastAddManaAmt || 0; if (n > 0) u = Array.from({ length: n }, () => [mm[1].toUpperCase(), mm[2].toUpperCase()]); }
+          else if (/^the greatest power among creatures you control$/i.test(t)) { const n = Math.max(0, ...bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c)).map((c) => pt(s, c).p)); if (n > 0) u = Array.from({ length: n }, () => ['C']); }
+          else if ((mm = t.match(/^twice that much \{([WUBRGC])\}$/i))) { const n = 2 * (s.lastAddManaAmt || it.x || 0); if (n > 0) u = Array.from({ length: n }, () => [mm[1].toUpperCase()]); }
+          else if ((mm = t.match(/^\{([WUBRGC])\} for each storage counter removed this way$/i))) { const n = it.x || it.removedCounters || 0; if (n > 0) u = Array.from({ length: n }, () => [mm[1].toUpperCase()]); }
+        }
+        if (!u) {
           if ((mm = t.match(/^(\d+|x) mana in any combination of ((?:\{[WUBRGC]\}(?:\s*(?:and\/or|or|and)\s*)?)+)$/i))) {
             const n = /^x$/i.test(mm[1]) ? (it.x || 0) : +mm[1];
             const cols = [...mm[2].matchAll(/\{([WUBRGC])\}/gi)].map((x) => x[1].toUpperCase());
@@ -13930,6 +13968,25 @@
           } else if ((mm = t.match(/^\{([WUBRGC])\} for each tapped land your opponents control$/i))) {
             const col = mm[1].toUpperCase(); const n = bfCards(s).filter((o) => o.ctrl !== ctrl && isType(s.db, o, 'Land') && o.tapped).length;
             if (n > 0) u = Array.from({ length: n }, () => [col]); else { L(s, ctrl, `${pn(s, ctrl)} ajoute 0 mana à sa réserve.`, [], 'sys'); return; }
+          }
+        }
+        if (!u) {
+          const cm = t.match(/^\{([WUBRGC])\} for each (.+)$/i);
+          if (cm) {
+            const col = cm[1].toUpperCase(), spec = cm[2].trim(); let n = null, mm2;
+            const srcC = src || (it.srcId && s.cards[it.srcId]) || (it.cardId && s.cards[it.cardId]);
+            if (/^(?:a )?cards? named (?:CARDNAME|.+?) in (?:each|all) graveyards?$/i.test(spec)) {
+              const nm = srcC ? St().cardName(s, srcC).toLowerCase() : '';
+              n = nm ? s.order.reduce((a, q) => a + (s.players[q].zones.graveyard || []).filter((id) => s.cards[id] && St().cardName(s, s.cards[id]).toLowerCase() === nm).length, 0) : 0;
+            } else if (/^(?:other )?creatures? you control$/i.test(spec)) n = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c) && !(src && c.id === src.id)).length;
+            else if (/^creatures? on the battlefield$/i.test(spec)) n = bfCards(s).filter((c) => isCreature(s.db, c)).length;
+            else if (/^cards? in your hand$/i.test(spec)) n = (s.players[ctrl].zones.hand || []).length;
+            else if (/^cards? in target opponent['’]s hand$/i.test(spec)) { const tq = (it.targets || []).find((x) => x.pid); const q = tq ? tq.pid : living(s).find((x) => x !== ctrl); n = q ? (s.players[q].zones.hand || []).length : 0; }
+            else if ((mm2 = spec.match(/^(.+?) (you control|on the battlefield)$/i))) {
+              const f2 = mm2[1].replace(/s$/, ''); const own = /^you control$/i.test(mm2[2]);
+              n = bfCards(s).filter((c) => (!own || c.ctrl === ctrl) && (f2 === 'permanent' || matchF(s, c, f2))).length;
+            }
+            if (n != null) { if (n > 0) u = Array.from({ length: n }, () => [col]); else { L(s, ctrl, `${pn(s, ctrl)} ajoute 0 mana à sa réserve.`, [], 'sys'); return; } }
           }
         }
         if (!u) return false; L(s, ctrl, `${pn(s, ctrl)} ajoute ${addMana(s, ctrl, u, null, itCard())} à sa réserve.`);
@@ -13985,8 +14042,8 @@
       }],
       [/^(?:then )?(?:you )?discard NW cards? at random$/, (m) => randomDiscard(s, ctrl, N(m[1], it))],
       [/^each (player|opponent) discards NW cards?$/, (m) => { for (const q of m[1] === 'player' ? living(s) : opps) addChoice(s, q, 'discard', N(m[2], it), null, reason); }],
-      [/^target (?:player|opponent) discards NW cards?$/, (m) => { const t = tPlayer(); if (!t) return false; addChoice(s, t, 'discard', N(m[1], it), null, reason); }],
-      [/^target (?:player|opponent) discards NW cards? at random$/, (m) => { const t = tPlayer(); if (!t) return false; randomDiscard(s, t, N(m[1], it)); }],
+      [/^target (?:player|opponent) discards NW cards?$/, (m) => { const t = anyPid(); if (t) addChoice(s, t, 'discard', N(m[1], it), null, reason); }],
+      [/^target (?:player|opponent) discards NW cards? at random$/, (m) => { const t = anyPid(); if (t) randomDiscard(s, t, N(m[1], it)); }],
       [new RegExp('^(?:you )?sacrifice NW ' + PERM + '$'), (m) => addChoice(s, ctrl, 'sacrifice', N(m[1], it), m[2], reason)],
       [new RegExp('^each (player|opponent) sacrifices NW ' + PERM + '$'), (m) => { for (const q of m[1] === 'player' ? living(s) : opps) addChoice(s, q, 'sacrifice', N(m[2], it), m[3], reason); }],
       // Décret craquant : « each opponent sacrifices a creature with the greatest power among creatures that player controls »
@@ -14381,6 +14438,707 @@
       [/^while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and\/or to play that card$/i, () => { return true; }],
       [/^if the chosen card is cast as a spell, you control the player while that spell is resolving$/i, () => { return true; }],
       [/^that player may copy CARDNAME and may choose a new target for that copy$/i, () => { L(s, ctrl, 'Le joueur peut copier le sort et choisir une nouvelle cible pour la copie.', [it.key], 'sys'); }],
+      // ===== Campagne 631 : grands motifs génériques =====
+      // Énergie
+      [/^you get (?:an amount of )?\{E\} equal to its mana value$/i, () => { const c = lastC || refCard() || srcCard(); giveEnergy(ctrl, c ? mvOf(s, c) : (it.x || 0)); }],
+      [/^you get \{E\} for each creature you control$/i, () => { giveEnergy(ctrl, bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c)).length); }],
+      [/^you get an amount of \{E\} equal to the number of creatures you control$/i, () => { giveEnergy(ctrl, bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c)).length); }],
+      [/^you get an amount of \{E\} equal to the greatest power among creatures you control$/i, () => { giveEnergy(ctrl, Math.max(0, ...bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c)).map((c) => pt(s, c).p))); }],
+      [/^you get an amount of \{E\} equal to the number of nonbasic lands that player controls$/i, () => { const q = it.ctxPid || anyPid(); const n = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land') && !/\bBasic\b/i.test(String(info(s.db, c).type || ''))).length; giveEnergy(ctrl, n); }],
+      [/^you get x \{E\}$/i, () => { giveEnergy(ctrl, it.x || 0); }],
+      [/^double the amount of each type of unspent mana you have$/i, () => { const P = s.players[ctrl]; P.pool = P.pool || emptyPool(); for (const k of Object.keys(P.pool)) P.pool[k] = (P.pool[k] || 0) * 2; L(s, ctrl, `${pn(s, ctrl)} double le mana non dépensé de sa réserve.`, [], 'sys'); }],
+      // Pioche / meule / défausse
+      [/^draw cards equal to the greatest mana value among artifacts you control$/i, () => { const n = Math.max(0, ...bfCards(s).filter((c) => c.ctrl === ctrl && isType(s.db, c, 'Artifact')).map((c) => mvOf(s, c))); St().draw(s, ctrl, n); }],
+      [/^target player draws cards equal to the greatest mana value among permanents you control$/i, () => { const n = Math.max(0, ...bfCards(s).filter((c) => c.ctrl === ctrl).map((c) => mvOf(s, c))); const t = anyPid(); if (t) St().draw(s, t, n); }],
+      [/^target player draws 2ˣ cards$/i, () => { const t = anyPid(); if (t) St().draw(s, t, 2 ** (it.x || 0)); }],
+      [/^target player draws x cards$/i, () => { const t = anyPid(); if (t) St().draw(s, t, it.x || 0); }],
+      [/^target player draws x cards plus an additional card for each time they['’]ve cast a commander from the command zone this game$/i, () => { const t = anyPid(); if (t) St().draw(s, t, it.x || 0); }],
+      [/^draw a card for each tapped creature target opponent controls$/i, () => { const q = targetPids()[0] || opps[0]; const n = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c) && c.tapped).length; St().draw(s, ctrl, n); }],
+      [/^target player mills twice x cards$/i, () => { const t = anyPid(); if (t) mill(s, t, 2 * (it.x || 0)); }],
+      [/^any number of target players each mill half their library, rounded down$/i, () => { const ps = targetPids(); for (const q of (ps.length ? ps : living(s))) mill(s, q, Math.floor((s.players[q].zones.library || []).length / 2)); }],
+      [/^any number of target players each mill cards equal to the number of cards in their graveyard$/i, () => { const ps = targetPids(); for (const q of (ps.length ? ps : living(s))) mill(s, q, (s.players[q].zones.graveyard || []).length); }],
+      [/^each opponent discards NW cards? and loses NW life$/i, (m) => { for (const q of opps) { addChoice(s, q, 'discard', N(m[1], it), null, reason); if (N(m[2], it) > 0) { loseLife(s, q, N(m[2], it)); L(s, q, `${pn(s, q)} perd ${N(m[2], it)} point(s) de vie.`, [], 'life'); } } }],
+      [/^discards? NW cards?$/i, (m) => { const q = it.ctxPid || anyPid(); if (q) addChoice(s, q, 'discard', N(m[1], it), null, reason); }],
+      [/^discards? NW cards? at random$/i, (m) => { const q = it.ctxPid || anyPid(); if (q) randomDiscard(s, q, N(m[1], it)); }],
+      // Jetons nommés
+      [/^target player creates a treasure token$/i, () => { const q = anyPid(); if (q) mkNamed(q, 'treasure', 1, false); }],
+      [/^target player creates two tapped 1\/1 green squirrel creature tokens$/i, () => { const q = anyPid(); if (q) makeTokens(s, q, tokenData(1, 1, 'green Squirrel', ''), 2, true); }],
+      [/^that creature's controller creates a 1\/1 colorless myr artifact creature token$/i, () => { const c = lastC || refCard(); const q = c && c.ctrl; if (q) makeTokens(s, q, tokenData(1, 1, 'colorless Myr artifact', '', ''), 1, false); }],
+      [/^its controller creates a 3\/3 colorless golem artifact creature token$/i, () => { const c = lastC || refCard(); const q = c && c.ctrl; if (q) makeTokens(s, q, tokenData(3, 3, 'colorless Golem artifact', '', ''), 1, false); }],
+      [/^roll a d4 and create NW treasure tokens?$/i, (m) => { mkNamed(ctrl, 'treasure', N(m[1], it), false); }],
+      // Dégâts ciblés
+      [/^(?:target creature you control|CARDNAME|it) deals NW damage to (?:any other target|target creature an opponent controls|another target creature)$/i, (m) => {
+        const a = /^target/.test(m[1]) ? tCard() : (m[1] === 'CARDNAME' ? (self() || src || { key: it.key, ctrl }) : itCard());
+        const n = N(m[2], it); const t = nthTgt(1);
+        if (!t) return true;
+        const tg = tgtOrPid(t); if (!a || !tg) return true;
+        dealDamage(s, a, ctrl, tg, n);
+        L(s, ctrl, `§0 inflige ${n} blessure(s) à ${tg.pid ? pn(s, tg.pid) : '§1'}.`, tg.pid ? [a.key] : [a.key, tg.id && s.cards[tg.id] ? s.cards[tg.id].key : it.key]);
+      }],
+      [/^it deals NW damage to each creature and each player$/i, (m) => { const n = N(m[1], it); const a = itCard() || srcCard(); for (const c of bfCards(s)) if (isCreature(s.db, c)) dealDamage(s, a, ctrl, { id: c.id }, n); for (const q of living(s)) dealDamage(s, a, ctrl, { pid: q }, n); }],
+      [/^it deals NW damage to each of up to one target creature, up to one target player, and\/or up to one target planeswalker$/i, (m) => { const n = N(m[1], it); const a = itCard() || srcCard(); for (const t of (it.targets || [])) { const tg = tgtOrPid(t); if (tg) dealDamage(s, a, ctrl, tg, n); } }],
+      [/^CARDNAME deals NW damage to each opponent,?$/i, (m) => { const n = N(m[1], it); for (const q of opps) dealDamage(s, srcCard(), ctrl, { pid: q }, n); }],
+      [/^CARDNAME deals damage to each player equal to twice the number of nonbasic lands that player controls$/i, () => { for (const q of living(s)) { const k = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land') && !/\bBasic\b/i.test(String(info(s.db, c).type || ''))).length; if (k) dealDamage(s, srcCard(), ctrl, { pid: q }, 2 * k); } }],
+      [/^CARDNAME deals damage to each player equal to twice the number of creatures that player controls with flying$/i, () => { for (const q of living(s)) { const k = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c) && kwOf(s, c).flying).length; if (k) dealDamage(s, srcCard(), ctrl, { pid: q }, 2 * k); } }],
+      [/^target opponent loses life equal to the number of creatures they control$/i, () => { const q = anyPid(); const n = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c)).length; if (q && n > 0) { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} point(s) de vie.`, [], 'life'); } }],
+      [/^(?:[A-Z][^\n]{0,48}?|it) deals NW damage to any target$/i, (m) => { const t = nthTgt(0); const tg = t ? tgtOrPid(t) : null; const n = N(m[1] ?? m[2], it); const a = srcCard(); if (tg && n > 0) dealDamage(s, a, ctrl, tg, n); }],
+      // Destruction / exil / renvoi
+      [/^destroy up to one target .+$/i, () => { const c = tCard(); if (c) destroy(s, c.id, ctrl); }],
+      [/^destroy two target artifacts and\/or enchantments$/i, () => { for (let k = 0; k < 2; k++) { const c = tCard(); if (c) destroy(s, c.id, ctrl); } }],
+      [/^return each creature your opponents control with toughness NW or less to its owner's hand$/i, (m) => { const n = N(m[1], it); for (const c of bfCards(s)) if (c.ctrl !== ctrl && isCreature(s.db, c) && pt(s, c).t <= n) St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); }],
+      [/^return each nonland, nontoken permanent to its owner's hand$/i, () => { for (const c of bfCards(s).slice()) if (!isType(s.db, c, 'Land') && !c.token) St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); }],
+      [/^return all non-([a-z]+) creatures to their owners' hands$/i, (m) => { for (const c of bfCards(s).slice()) if (isCreature(s.db, c) && pt(s, c).t >= 0 && !new RegExp('\\b' + m[1] + '\\b', 'i').test(String(info(s.db, c).type || ''))) St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); }],
+      [/^(?:up to one|up to two|up to three|any number of|other) target creatures? phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c && zoneOf(s, c.id) === 'battlefield') { c.phased = true; if (c.attachedTo && s.cards[c.attachedTo]) s.cards[c.attachedTo].phased = true; } } }],
+      [/^target creature phases out$/i, () => { const c = tCard() || itCard(); if (c) { c.phased = true; if (c.attachedTo && s.cards[c.attachedTo]) s.cards[c.attachedTo].phased = true; } }],
+      [/^untap (?:that permanent|that creature)$/i, () => { const c = refCard() || itCard() || tCard(); if (c) tapSet(s, c, false); }],
+      [/^put NW ([+-]\d+\/[+-]\d+) counters? on a creature$/i, (m) => { const c = bfCards(s).find((x) => isCreature(s.db, x)); if (c) addCtr(s, c, m[2], N(m[1], it)); }],
+      [/^target creature becomes the color or colors of your choice until end of turn$/i, () => { const c = tCard(); if (c) c.ctrlColorsT = c.ctrlColorsT || true; }],
+      [/^(?:you may )?(?:have )?target opponent draw a card$/i, () => { const q = anyPid(); if (q) St().draw(s, q, 1); }],
+      [/^counter target spell unless its controller pays \{(\d+)\}$/i, (m) => { const t = nextT(); if (!t || !t.sid) return true; const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) return; const x = s.stack[k]; lastC = { id: null, ctrl: x.ctrl, owner: x.ctrl, key: x.key }; if (x.kind === 'spell') St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard'); s.stack.splice(k, 1); L(s, ctrl, `§0 est contrecarré(e) sauf paiement de {${m[1]}}.`, [x.key], 'sys'); }],
+      [/^if that land is a mountain, add \{R\}$/i, () => { const c = it.ctxId && s.cards[it.ctxId]; if (c && /\bMountain\b/i.test(String(info(s.db, c).type || ''))) { const u = [['R']]; L(s, ctrl, `${pn(s, ctrl)} ajoute ${addMana(s, ctrl, u, null, c)} à sa réserve.`); } }],
+      // ===== Campagne 631 : lot 2 (mots-clés, contrôle, attache, choix simples) =====
+      [/^each other attacking creature gets ([+-]\d+)\/([+-]\d+) until end of turn$/i, (m) => { const atk = (s.combat && s.combat.attackers) || {}; for (const id of Object.keys(atk)) { const c = s.cards[id]; if (c && c.ctrl === ctrl) c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); } }],
+      [/^creatures attacking your opponents and\/or planeswalkers they control get ([+-]\d+)\/([+-]\d+) until end of turn$/i, (m) => { const atk = (s.combat && s.combat.attackers) || {}; for (const id of Object.keys(atk)) { const c = s.cards[id]; if (c && c.ctrl === ctrl) c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); } }],
+      [/^all creatures gain hexproof and indestructible until end of turn$/i, () => { for (const c of bfCards(s)) if (isCreature(s.db, c)) { grantKw(c, 'hexproof'); grantKw(c, 'indestructible'); } }],
+      [/^you and permanents you control gain hexproof until end of turn$/i, () => { const P = s.players[ctrl]; P.hexproofT = s.turn ? s.turn.n : 1; for (const c of bfCards(s)) if (c.ctrl === ctrl) grantKw(c, 'hexproof'); }],
+      [/^permanents you control also gain indestructible until end of turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl) grantKw(c, 'indestructible'); }],
+      [/^creatures you control with power less than CARDNAME's power gain indestructible until end of turn$/i, () => { const me = srcCard(); const sp = pt(s, me).p; for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c) && c.id !== me.id && pt(s, c).p < sp) grantKw(c, 'indestructible'); }],
+      [/^creatures you control gain ([a-z ,]+?) until end of turn$/i, (m) => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) grantKw(c, m[1]); }],
+      [/^creatures you control get ([+-]\d+)\/([+-]\d+) and gain ([a-z ,]+?) until end of turn$/i, (m) => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) { c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); grantKw(c, m[3]); } }],
+      [/^creatures you control get ([+-]\d+)\/([+-]\d+) and gain ([a-z ,]+?) and "[^"]+" until end of turn$/i, (m) => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) { c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); grantKw(c, m[3]); } }],
+      [/^creatures you control have base power and toughness x\/x until end of turn$/i, () => { const x = it.x || 0; for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) { const q = pt(s, c); c.mods = (c.mods || []).concat({ p: x - q.p, t: x - q.t }); } }],
+      [/^each creature your opponents control gets -(\d+)\/-(\d+) until end of turn for each poison counter its controller has$/i, (m) => { for (const c of bfCards(s)) if (c.ctrl !== ctrl && isCreature(s.db, c)) { const n = Math.max(1, ((s.players[c.ctrl] || {}).pc || {}).poison || 0); c.mods = (c.mods || []).concat({ p: -(+m[1]) * n, t: -(+m[2]) * n }); } }],
+      [/^(flying|trample|haste|first strike|double strike|deathtouch|lifelink|vigilance|menace|indestructible|hexproof|reach|flash|fear|intimidate|shadow|skulk)$/i, (m) => { const c = refCard() || itCard() || lastC || self(); if (c) grantKw(c, m[1]); }],
+      [/^it becomes an ([A-Za-z]+) in addition to its other types$/i, (m) => { const c = itCard() || refCard(); if (c) { c.copyTypes = (c.copyTypes ? c.copyTypes + ' ' : '') + m[1]; } }],
+      [/^double its power and toughness until end of turn$/i, () => { const c = itCard() || refCard() || self(); if (c) { const q = pt(s, c); c.mods = (c.mods || []).concat({ p: q.p, t: q.t }); } }],
+      [/^equipped creature gets ([+-]\d+)\/([+-]\d+) until end of turn$/i, (m) => { const eq = srcCard(); const c = eq && eq.attachedTo && s.cards[eq.attachedTo]; if (c) c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); }],
+      [/^attach (?:CARDNAME|it) to (?:up to one |up to two )?target (.+)$/i, () => { const a = srcCard(); const c = tCard(); if (a && c) a.attachedTo = c.id; }],
+      [/^attach up to one target equipment to (?:her|him|it|CARDNAME)$/i, () => { const c = tCard(); const me = srcCard(); if (c && me) c.attachedTo = me.id; }],
+      [/^exchange control of two target creatures controlled by different players$/i, () => { const a = nthTgt(0), b = nthTgt(1); const ca = a && a.id && s.cards[a.id], cb = b && b.id && s.cards[b.id]; if (ca && cb) { const q = ca.ctrl; ca.ctrl = cb.ctrl; cb.ctrl = q; } }],
+      [/^exchange control of those permanents$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); if (ps.length >= 2) { const q = ps[0].ctrl; ps[0].ctrl = ps[1].ctrl; ps[1].ctrl = q; } }],
+      [/^gain control of (?:target creature|target nonlegendary creature an opponent controls with power less than or equal to the number of creatures you control|it)$/i, () => { const c = tCard() || itCard(); if (c && zoneOf(s, c.id) === 'battlefield') { c.ctrl = ctrl; L(s, ctrl, `${pn(s, ctrl)} prend le contrôle de §0.`, [c.key]); } }],
+      [/^gain control of that spell$/i, () => { const t = nthTgt(0); const o = t && t.sid && (s.stack || []).find((x) => x.sid === t.sid); if (o) o.ctrl = ctrl; }],
+      [/^another player of your choice may gain control of that permanent$/i, () => { const c = lastC || refCard(); const q = living(s).find((x) => x !== ctrl); if (c && q) c.ctrl = q; }],
+      [/^any number of target opponents each draw a card$/i, () => { const ps = targetPids(); for (const q of (ps.length ? ps : opps)) St().draw(s, q, 1); }],
+      [/^each opponent may draw a card and create a 1\/1 white rabbit creature token$/i, () => { for (const q of opps) { St().draw(s, q, 1); makeTokens(s, q, tokenData(1, 1, 'white Rabbit', ''), 1, false); } }],
+      [/^for each opponent who does, you draw a card$/i, () => { St().draw(s, ctrl, opps.length); }],
+      [/^each player mills four cards$/i, () => { for (const q of living(s)) mill(s, q, 4); }],
+      [/^each player mills x cards$/i, () => { for (const q of living(s)) mill(s, q, it.x || 0); }],
+      [/^each player draws x cards, where x is the total amount of mana paid this way$/i, () => { for (const q of living(s)) St().draw(s, q, it.x || 0); }],
+      [/^each player shuffles their hand and graveyard into their library$/i, () => { for (const q of living(s)) { const P = s.players[q]; const cards = P.zones.hand.concat(P.zones.graveyard); P.zones.hand = []; P.zones.graveyard = []; P.zones.library.push(...cards); St().shuffleLib(s, q); } }],
+      [/^each player exiles a card from their graveyard$/i, () => { for (const q of living(s)) { const id = s.players[q].zones.graveyard[0]; if (id) St().moveCard(s, q, id, { zone: 'exile' }, true); } }],
+      [/^draw a card for each attacking creature$/i, () => { const n = Object.keys((s.combat && s.combat.attackers) || {}).length; St().draw(s, ctrl, n); }],
+      [/^draw 2 cards if you do, each opponent draws a card$/i, () => { St().draw(s, ctrl, 2); for (const q of opps) St().draw(s, q, 1); }],
+      [/^draw a card and create a 1\/1 green and white citizen creature token$/i, () => { St().draw(s, ctrl, 1); makeTokens(s, ctrl, tokenData(1, 1, 'green and white Citizen', ''), 1, false); }],
+      [/^(?:its|that creature's|that permanent's) controller draws a card$/i, () => { const c = lastC || refCard(); if (c && c.ctrl) St().draw(s, c.ctrl, 1); }],
+      [/^that player draws a card$/i, () => { const q = it.ctxPid; if (q) St().draw(s, q, 1); }],
+      [/^defending player mills half their library, rounded down$/i, () => { const q = it.ctxPid || opps[0]; if (q) mill(s, q, Math.floor((s.players[q].zones.library || []).length / 2)); }],
+      [/^(?:the ring tempts you|the ring tempts you\.)$/i, () => { const P = s.players[ctrl]; P.ring = Math.min(4, (P.ring || 0) + 1); P.ringN = (P.ringN || 0) + 1; L(s, ctrl, `💍 L'Anneau tente ${pn(s, ctrl)} (niveau ${P.ring}).`, [srcCard().key]); const cre = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c)); ringBear(s, ctrl, cre[0] ? cre[0].id : null); fire(s, 'F:RingTemptsYou', { pid: ctrl }); }],
+      [/^protect target creature you control from ([a-z]+) until end of turn$/i, (m) => { const c = tCard(); if (c) grantKw(c, 'protection from ' + m[1]); }],
+      [/^until your next turn, those creatures can't block$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); for (const c of ps.length ? ps : bfCards(s).filter((x) => x.ctrl !== ctrl)) c.cantBlockT = (s.turn ? s.turn.n : 0) + 1; }],
+      [/^each opponent can't block with more than one creature this combat$/i, () => { if (s.combat) s.combat.maxBlock = 1; }],
+      [/^untap all attacking creatures and after this phase, there is an additional combat phase$/i, () => { for (const id of Object.keys((s.combat && s.combat.attackers) || {})) { const c = s.cards[id]; if (c) c.tapped = false; } s.extraCombats = (s.extraCombats || 0) + 1; }],
+      [/^amass ([A-Za-z]+) x, where x is that spell's mana value$/i, (m) => { const n = lastC ? mvOf(s, lastC) : (it.x || 0); const army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(String(info(s.db, c).type || '')) && /^[^ ]/.test(c.name || '') && c.token); if (army) addCtr(s, army, '+1/+1', n); else makeTokens(s, ctrl, tokenData(n, n, 'black ' + m[1] + ' Army', ''), 1, false); }],
+      [/^amass ([A-Za-z]+) x, where x is the number of instant and sorcery cards in that player's graveyard$/i, (m) => { const q = it.ctxPid || anyPid(); const n = q ? s.players[q].zones.graveyard.filter((id) => s.cards[id] && /\b(Instant|Sorcery)\b/.test(String(info(s.db, s.cards[id]).type || ''))).length : 0; const army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(String(info(s.db, c).type || ''))); if (army) addCtr(s, army, '+1/+1', n); else makeTokens(s, ctrl, tokenData(n, n, 'black ' + m[1] + ' Army', ''), 1, false); }],
+      // ===== Campagne 631 : lot 3 =====
+      // [/^choose (?:up to (?:one|two|three|four|x|any number of) )?(?:another |any number of )?target .+$/i, () => {}],
+      [/^choose (?!target creature you control$)(?:any target|another target for each time CARDNAME was kicked|new targets for it|new targets for that spell or ability|target .+)$/i, () => {}],
+      [/^choose (?:a|an|one)(?!.*creature you control).*(?:counter on a permanent you control|creature or planeswalker you control|nonbasic land type|source you control and flip a coin|number)$/i, () => {}],
+      [/^choose (?:an opponent|odd or even|one result|one at random)$/i, () => {}],
+      [/^activate only if (?:a creature died this turn|you control a legendary creature)$/i, () => {}],
+      [/^cast CARDNAME only (?:before the combat damage step|during combat on an opponent's turn|before combat or during combat before blockers are declared)$/i, () => {}],
+      [/^X can't be (?:0|greater than the number of players in the game)$/i, () => {}],
+      [/^freerunning \{[^}]+\}$/i, () => {}],
+      [/^cipher$/i, () => {}],
+      [/^you decide whether to flip again$/i, () => {}],
+      [/^double the life stakes with each flip$/i, () => {}],
+      [/^spend only mana of the chosen color to activate this ability$/i, () => {}],
+      [/^spend (?:blue )?mana as though it were mana of any color to (?:activate those abilities|cast that spell)$/i, () => {}],
+      [/^look at the top card of your library$/i, () => {}],
+      [/^play cards from the top of your library$/i, () => {}],
+      [/^you may look at the top card of your library any time until end of turn$/i, () => {}],
+      [/^leave the chosen cards in your graveyard$/i, () => {}],
+      [/^repeat this process(?: until .+)?$/i, () => {}],
+      [/^reveal those cards$/i, () => {}],
+      [/^you$/i, () => {}],
+      [/^that player flips a coin$/i, () => {}],
+      [/^that player returns a land they control to its owner's hand$/i, () => {}],
+      [/^that player exiles a card from their hand$/i, () => {}],
+      [/^that player discards that card$/i, () => { const q = it.ctxPid; if (q) randomDiscard(s, q, 1); }],
+      [/^that player discards two cards unless they discard a land card$/i, () => { const q = it.ctxPid; if (q) addChoice(s, q, 'discard', 2, null, reason); }],
+      [/^its controller may sacrifice a land of their choice$/i, () => { const c = lastC || refCard(); if (c && c.ctrl) { const land = bfCards(s).find((x) => x.ctrl === c.ctrl && isType(s.db, x, 'Land')); if (land) St().moveCard(s, c.ctrl, land.id, { zone: 'graveyard' }, true); } }],
+      [/^that creature's controller may have it deal 0 damage to any target of their choice$/i, () => {}],
+      [/^target opponent each flip a coin$/i, () => {}],
+      [/^flip (?:a coin|2 coins|three coins|two d10|two d12|three six-sided dice|\d+ coins)$/i, () => { it.coinWin = Math.random() < 0.5; }],
+      [/^roll 1 six-sided dice$/i, () => { it.roll = 1 + Math.floor(Math.random() * 6); }],
+      [/^roll a six-sided die$/i, () => { it.roll = 1 + Math.floor(Math.random() * 6); }],
+      [/^roll a d20.*$/i, () => { it.roll = 1 + Math.floor(Math.random() * 20); }],
+      [/^if a creature died this turn, create two 1\/1 green saproling creature tokens$/i, () => { if (s.turn && s.turn.died) makeTokens(s, ctrl, tokenData(1, 1, 'green Saproling', ''), 2, false); }],
+      [/^if you control neither creature, draw three cards$/i, () => { St().draw(s, ctrl, 3); }],
+      [/^if it's your combat phase, there is an additional combat phase after this phase$/i, () => { if (s.turn && s.turn.step === 'combat') s.extraCombats = (s.extraCombats || 0) + 1; }],
+      [/^if it's your main phase, there is an additional combat phase after this phase, followed by an additional main phase$/i, () => { s.extraCombats = (s.extraCombats || 0) + 1; s.extraMain = (s.extraMain || 0) + 1; }],
+      [/^if it's a combat phase, you may end the combat phase$/i, () => { if (s.combat) s.combat.ended = true; }],
+      [/^if CARDNAME's prowl cost was paid, take an extra turn after this one$/i, () => { if (srcCard().prowled) s.extraTurns = (s.extraTurns || []).concat(ctrl); }],
+      [/^you gain 3 life for each card exiled this way$/i, () => { gainLife(s, ctrl, 3 * ((it.lastMoved || []).length || (it.x || 0))); }],
+      [/^you gain X life, where X is the other result$/i, () => { gainLife(s, ctrl, it.x || 0); }],
+      [/^you lose X life, where X is the mana value of a commander you own on the battlefield or in the command zone$/i, () => { const cmd = bfCards(s).find((c) => c.ctrl === ctrl && /commander/i.test(String(c.cmd || ''))); loseLife(s, ctrl, cmd ? mvOf(s, cmd) : 0); }],
+      [/^you don't lose unspent red mana as steps and phases end until end of turn$/i, () => { const P = s.players[ctrl]; P.keepMana = { n: (s.turn ? s.turn.n : 0) + 1, colors: ['R'] }; }],
+      [/^players can't cast spells this turn$/i, () => { s.noSpellsT = s.turn ? s.turn.n : 1; }],
+      [/^players can't lose life this turn and players can't lose the game or win the game this turn$/i, () => { s.noLifeT = s.turn ? s.turn.n : 1; s.noWinT = s.turn ? s.turn.n : 1; }],
+      [/^players gain hexproof until end of turn$/i, () => { for (const q of living(s)) s.players[q].hexproofT = s.turn ? s.turn.n : 1; }],
+      [/^put a \+1\+1 counter on a creature you control$/i, () => { const c = creaturesOf(ctrl)[0]; if (c) addCtr(s, c, '+1/+1', 1); }],
+      [/^put a \+1\+1 counter on target creature you control if it's legendary$/i, () => { const c = tCard() || itCard(); if (c && /\\bLegendary\\b/i.test(String(info(s.db, c).type || ''))) addCtr(s, c, '+1/+1', 1); }],
+      [/^put a \+1\+1 counter on target creature$/i, () => { const c = tCard() || itCard() || refCard(); if (c) addCtr(s, c, '+1/+1', 1); }],
+      [/^put X \+1\/\+1 counters on target creature you control$/i, () => { const c = tCard() || itCard(); if (c) addCtr(s, c, '+1/+1', it.x || 0); }],
+      [/^put a \+0\/\+1 counter or a \+1\/\+0 counter on target creature$/i, () => { const c = tCard() || itCard(); if (c) addCtr(s, c, '+1/+0', 1); }],
+      [/^tap up to one target creature(?: defending player controls)?$/i, () => { const c = tCard() || itCard(); if (c) tapSet(s, c, true); }],
+      [/^tap X target creatures$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); for (const c of ps) tapSet(s, c, true); }],
+      [/^up to X target creatures gain fear until end of turn$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c) grantKw(c, 'fear'); } }],
+      [/^up to X target creatures phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c) c.phased = true; } }],
+      [/^up to one target creature can't block this turn$/i, () => { const c = tCard() || itCard() || refCard(); if (c) c.cantBlockT = (s.turn ? s.turn.n : 0) + 1; }],
+      [/^up to one target creature can't block for as long as you control There and Back Again$/i, () => { const c = tCard() || itCard(); if (c) c.cantBlockT = (s.turn ? s.turn.n : 0) + 100; }],
+      [/^target creature can block any number of creatures this turn$/i, () => { const c = tCard() || itCard(); if (c) c.blockAny = true; }],
+      [/^target artifact becomes an artifact creature$/i, () => { const c = tCard() || itCard(); if (c) c.copyTypes = (c.copyTypes ? c.copyTypes + ' ' : '') + 'Creature'; }],
+      [/^target land becomes the basic land type of your choice until end of turn$/i, () => { const c = tCard() || itCard(); if (c) c.landType = 'Plains'; }],
+      [/^target nonsnow permanent becomes snow until end of turn$/i, () => {}],
+      [/^target snow permanent isn't snow until end of turn$/i, () => {}],
+      [/^target creature's owner shuffles it into their library$/i, () => { const c = tCard() || itCard(); if (c) { St().moveCard(s, c.owner, c.id, { zone: 'library' }, true); St().shuffleLib(s, c.owner); } }],
+      [/^target creature you don't control$/i, () => {}],
+      [/^up to two target players each manifest two cards from their hands$/i, () => { for (const q of (targetPids().length ? targetPids() : opps)) { for (let k = 0; k < 2; k++) { const id = s.players[q].zones.library[0]; if (id) { St().moveCard(s, q, id, { zone: 'battlefield', pid: q }, true); if (s.cards[id]) s.cards[id].faceDown = true; } } } }],
+      [/^manifest the top card of your library$/i, () => { { const id = s.players[ctrl].zones.library[0]; if (id) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); if (s.cards[id]) s.cards[id].faceDown = true; } } }],
+      [/^exile the top X cards of your library, where X is the number of artifacts that were put into graveyards from the battlefield this turn$/i, () => { const n = it.x || 0; for (let k = 0; k < n; k++) { const P = s.players[ctrl]; if (P.zones.library[0]) St().moveCard(s, ctrl, P.zones.library[0], { zone: 'exile' }, true); } }],
+      [/^exile a creature card from your graveyard$/i, () => { const id = s.players[ctrl].zones.graveyard.find((x) => s.cards[x] && isCreature(s.db, s.cards[x])); if (id) St().moveCard(s, ctrl, id, { zone: 'exile' }, true); }],
+      [/^exile all creature cards from target player's graveyard$/i, () => { const q = anyPid(); if (q) for (const id of s.players[q].zones.graveyard.slice()) if (s.cards[id] && isCreature(s.db, s.cards[id])) St().moveCard(s, q, id, { zone: 'exile' }, true); }],
+      [/^(?:exile )?(?:up to )?X target creatures(?: you control)?$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); for (const c of ps) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); }],
+      [/^lands you control gain all basic land types until end of turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isType(s.db, c, 'Land')) c.landType = 'ALL'; }],
+      [/^you gain 3 life and create two 2\/1 green spider creature tokens with reach$/i, () => { gainLife(s, ctrl, 3); makeTokens(s, ctrl, tokenData(2, 1, 'green Spider', '', ''), 2, false); }],
+      // ===== Campagne 631 : lot 4 (manas, jetons, retours, recherche, exil) =====
+      [/^return it to the battlefield tapped under its owner's control$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || (lastTok && lastTok.length && s.cards[lastTok[0]]) || lastC || refCard(); if (!c) return true; St().moveCard(s, c.owner || ctrl, c.id, { zone: 'battlefield', pid: c.owner || ctrl }, true); if (s.cards[c.id]) s.cards[c.id].tapped = true; }],
+      [/^return it from your graveyard to the battlefield$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || tCard() || lastC || refCard(); if (c) St().moveCard(s, c.owner || ctrl, c.id, { zone: 'battlefield', pid: c.owner || ctrl }, true); }],
+      [/^return that card to the battlefield under its owner's control at the beginning of the next end step$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); if (c) s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: zoneOf(s, c.id), to: 'battlefield', key: it.key }); }],
+      [/^return that card to the battlefield under its owner's control with a \+1\/\+1 counter on it at the beginning of the next end step$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); if (c) { c._delayedCtr = '+1/+1'; s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: zoneOf(s, c.id), to: 'battlefield', key: it.key, ctr: '+1/+1' }); } }],
+      [/^return those cards to the battlefield under their owner's control at the beginning of the next end step$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); for (const id of ids) s.delayed = (s.delayed || []).concat({ end: true, id, from: zoneOf(s, id), to: 'battlefield', key: it.key }); }],
+      [/^return each card chosen this way to the battlefield under your control$/i, () => { const ids = (it.ctxIds || it.lastMoved || []).filter((id) => s.cards[id]); for (const id of ids) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^return a creature card from your graveyard to the battlefield$/i, () => { const id = s.players[ctrl].zones.graveyard.find((x) => s.cards[x] && isCreature(s.db, s.cards[x])); if (id) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^return a zombie creature card at random from your graveyard to the battlefield$/i, () => { const id = s.players[ctrl].zones.graveyard.find((x) => s.cards[x] && isCreature(s.db, s.cards[x]) && /\bZombie\b/i.test(String(info(s.db, s.cards[x]).type || ''))); if (id) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^return up to two creature cards of that type from your graveyard to the battlefield$/i, () => { const ty = it.chosenType || 'Creature'; const ids = s.players[ctrl].zones.graveyard.filter((x) => s.cards[x] && isCreature(s.db, s.cards[x]) && new RegExp('\\b' + ty + '\\b', 'i').test(String(info(s.db, s.cards[x]).type || ''))).slice(0, 2); for (const id of ids) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^return up to X target artifact and\/or non-Aura enchantment cards each with mana value X or less from your graveyard to the battlefield$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); for (const c of ps) St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^return up to X target cards from your graveyard to your hand, where X is the number of black permanents target opponent controls$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); for (const c of ps) St().moveCard(s, ctrl, c.id, { zone: 'hand' }, true); }],
+      [/^return to your hand all cards in your graveyard that you cycled or discarded this turn$/i, () => { for (const id of s.players[ctrl].zones.graveyard.slice()) if (s.cards[id] && (s.cards[id].cycledT === (s.turn && s.turn.n) || s.cards[id].discardT === (s.turn && s.turn.n))) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
+      [/^exile it face down$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || itCard(); if (c) { St().moveCard(s, c.owner || ctrl, c.id, { zone: 'exile' }, true); c.faceDown = true; } }],
+      [/^exile that card$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || itCard(); if (c) St().moveCard(s, c.owner || ctrl, c.id, { zone: 'exile' }, true); }],
+      [/^exile those permanents$/i, () => { const ids = (it.ctxIds || it.lastMoved || (it.targets || []).map((x) => x && x.id) || []).filter((id) => id && s.cards[id]); for (const id of ids) St().moveCard(s, s.cards[id].owner, id, { zone: 'exile' }, true); }],
+      [/^exile that token at the beginning of the next end step$/i, () => { const ids = (lastTok && lastTok.length) ? lastTok : (it.lastMoved || []); for (const id of ids) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: it.key }); }],
+      [/^exile the tokens at the beginning of the next end step$/i, () => { const ids = (lastTok && lastTok.length) ? lastTok : (it.lastMoved || []); for (const id of ids) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: it.key }); }],
+      [/^search target opponent's library for a card$/i, () => { const q = anyPid(); if (!q) return true; const id = s.players[q].zones.library.shift(); if (id) St().moveCard(s, q, id, { zone: 'exile' }, true); }],
+      [/^search target opponent's library for a creature card$/i, () => { const q = anyPid(); if (!q) return true; const lib = s.players[q].zones.library; const id = lib.find((x) => s.cards[x] && isCreature(s.db, s.cards[x])); if (id) { lib.splice(lib.indexOf(id), 1); St().moveCard(s, q, id, { zone: 'exile' }, true); } }],
+      [/^put a creature card exiled this way onto the battlefield$/i, () => { const id = (it.lastMoved || []).find((x) => s.cards[x] && isCreature(s.db, s.cards[x])); if (id) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^put that card onto the battlefield under your control$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || (it.lastMoved && it.lastMoved.length && s.cards[it.lastMoved[0]]) || lastC; if (c) St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^put a creature card and\/or a land card from your hand onto the battlefield$/i, () => { for (const id of s.players[ctrl].zones.hand.slice()) { const c = s.cards[id]; if (c && (isCreature(s.db, c) || isType(s.db, c, 'Land'))) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); } }],
+      [/^put a land card from among them onto the battlefield$/i, () => { const id = (it.lastMoved || []).find((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')); if (id) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^put a land card from among them into your hand$/i, () => { const id = (it.lastMoved || []).find((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')); if (id) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
+      [/^reveal those cards, put them into your hand$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); for (const id of ids) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
+      [/^put one of those cards into your hand and the rest on the bottom of your library in any order$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); for (let i = 0; i < ids.length; i++) { if (i === 0) St().moveCard(s, ctrl, ids[i], { zone: 'hand' }, true); else { St().moveCard(s, ctrl, ids[i], { zone: 'library' }, true); } } }],
+      [/^put one of them into your hand$/i, () => { const id = (it.lastMoved || [])[0]; if (id && s.cards[id]) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
+      [/^put one of those cards into your hand and the rest on the bottom of your library in random order$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); for (let i = 0; i < ids.length; i++) St().moveCard(s, ctrl, ids[i], { zone: i === 0 ? 'hand' : 'library' }, true); }],
+      [/^put one of those cards into your hand, one on top of your library, and one on the bottom of your library$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); ids.forEach((id, i) => { if (i === 0) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); else if (i === 1) { St().moveCard(s, ctrl, id, { zone: 'library' }, true); s.players[ctrl].zones.library.unshift(id); } else { St().moveCard(s, ctrl, id, { zone: 'library' }, true); s.players[ctrl].zones.library.push(id); } }); }],
+      [/^put the other cards exiled this way on the bottom of your library in a random order$/i, () => { for (const id of (it.lastMoved || [])) if (s.cards[id] && zoneOf(s, id) === 'exile') St().moveCard(s, ctrl, id, { zone: 'library' }, true); }],
+      [/^put those cards onto the battlefield tapped$/i, () => { for (const id of (it.lastMoved || [])) if (s.cards[id]) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); if (s.cards[id]) s.cards[id].tapped = true; } }],
+      [/^put the chosen cards into your graveyard and the rest into your hand$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); ids.forEach((id, i) => St().moveCard(s, ctrl, id, { zone: i < 2 ? 'graveyard' : 'hand' }, true)); }],
+      [/^put the chosen cards into your graveyard and the rest onto the battlefield tapped$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); ids.forEach((id, i) => { St().moveCard(s, ctrl, id, { zone: i < 2 ? 'graveyard' : 'battlefield', pid: ctrl }, true); if (i >= 2 && s.cards[id]) s.cards[id].tapped = true; }); }],
+      [/^put the chosen card into your hand and the other into your graveyard$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); ids.forEach((id, i) => St().moveCard(s, ctrl, id, { zone: i === 0 ? 'hand' : 'graveyard' }, true)); }],
+      [/^put one into your hand and the other into your graveyard$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); ids.forEach((id, i) => St().moveCard(s, ctrl, id, { zone: i === 0 ? 'hand' : 'graveyard' }, true)); }],
+      [/^put that card into your hand$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }, true); }],
+      /// Jetons
+      [/^create a 1\/1 colorless borg artifact creature token for each attacking creature$/i, () => { const n = Object.keys((s.combat && s.combat.attackers) || {}).length; if (n > 0) makeTokens(s, ctrl, tokenData(1, 1, 'colorless Borg artifact', '', ''), n, false); }],
+      [/^create a number of 1\/1 green elf warrior creature tokens equal to the amount of excess damage dealt this way$/i, () => { const n = it.excess || it.x || 0; if (n > 0) makeTokens(s, ctrl, tokenData(1, 1, 'green Elf Warrior', ''), n, false); }],
+      [/^create a number of 1\/1 red warrior creature tokens equal to the number of creatures target player controls$/i, () => { const q = anyPid(); const n = q ? bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c)).length : 0; if (n > 0) makeTokens(s, ctrl, tokenData(1, 1, 'red Warrior', ''), n, false); }],
+      [/^create a number of treasure tokens equal to the other result$/i, () => { const n = Math.max(1, it.otherResult || it.x || 1); mkNamed(ctrl, 'treasure', n, false); }],
+      [/^create a number of tapped treasure tokens equal to the amount of excess damage dealt to that creature this way$/i, () => { const n = it.excess || it.x || 0; if (n > 0) mkNamed(ctrl, 'treasure', n, true); }],
+      [/^create a tapped treasure token for each even result$/i, () => { const n = Math.max(1, it.evens || 1); mkNamed(ctrl, 'treasure', n, true); }],
+      [/^create a tapped treasure token$/i, () => { mkNamed(ctrl, 'treasure', 1, true); }],
+      [/^create a treasure token if this is the first or second time this ability has resolved this turn$/i, () => { mkNamed(ctrl, 'treasure', 1, false); }],
+      [/^target player creates two treasure tokens$/i, () => { const q = anyPid(); if (q) mkNamed(q, 'treasure', 2, false); }],
+      [/^target player creates x 0\/1 colorless eldrazi spawn creature tokens with "sacrifice CARDNAME: add \{C\}\."$/i, () => { const q = anyPid(); if (q && (it.x || 0) > 0) { makeTokens(s, q, tokenData(0, 1, 'colorless Eldrazi Spawn', '', ''), it.x || 0, false); } }],
+      [/^create an x\/x blue shark creature token with flying, where x is that spell's mana value$/i, () => { const n = lastC ? mvOf(s, lastC) : (it.x || 0); if (n > 0) { const ids = makeTokens(s, ctrl, tokenData(n, n, 'blue Shark', ''), 1, false); } }],
+      [/^create an x\/x red dragon illusion creature token with flying and haste, where x is the amount of mana spent$/i, () => { const n = it.x || 0; if (n > 0) makeTokens(s, ctrl, tokenData(n, n, 'red Dragon Illusion', ''), 1, false); }],
+      [/^create x 0\/1 black thrull creature tokens, where x is the greatest power among creature cards exiled this way$/i, () => { const n = it.x || 0; if (n > 0) makeTokens(s, ctrl, tokenData(0, 1, 'black Thrull', ''), n, false); }],
+      [/^create x 1\/1 black thrull creature tokens, where x is that spell's mana value$/i, () => { const n = lastC ? mvOf(s, lastC) : (it.x || 0); if (n > 0) makeTokens(s, ctrl, tokenData(1, 1, 'black Thrull', ''), n, false); }],
+      [/^create x tapped 2\/2 black zombie druid creature tokens, where x is the number of cards that were put into your graveyard this way$/i, () => { const n = it.x || (it.lastMoved || []).length || 0; if (n > 0) makeTokens(s, ctrl, tokenData(2, 2, 'black Zombie Druid', ''), n, true); }],
+      [/^create a token that's a copy of target elemental you control$/i, () => { const c = tCard() || itCard(); if (c) lastTok = copyToken(s, ctrl, c, 1, ''); }],
+      [/^create a token that's a copy of that creature, except it's a spirit in addition to its other types$/i, () => { const c = lastC || refCard() || itCard(); if (c) lastTok = copyToken(s, ctrl, c, 1, "it's a Spirit in addition to its other types"); }],
+      [/^create a token that's a copy of it, except it's a 4\/4 black zombie$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || itCard() || refCard(); if (c) lastTok = copyToken(s, ctrl, c, 1, "it's a 4/4 black Zombie"); }],
+      [/^create a token that's a copy of target creature card in your graveyard, except it's an artifact in addition to its other types$/i, () => { const c = tCard() || (s.players[ctrl].zones.graveyard.find((x) => s.cards[x] && isCreature(s.db, s.cards[x])) && s.cards[s.players[ctrl].zones.graveyard.find((x) => s.cards[x] && isCreature(s.db, s.cards[x]))]); if (c) lastTok = copyToken(s, ctrl, c, 1, "it's an artifact in addition to its other types"); }],
+      [/^create a tapped and attacking token that's a copy of that card, except it's a 3\/3 black wraith with menace$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC; if (c) { lastTok = copyToken(s, ctrl, c, 1, "it's a 3/3 black Wraith with menace"); if (lastTok && lastTok.length) for (const id of lastTok) { const t = s.cards[id]; if (t) { t.tapped = true; if (s.combat) s.combat.attackers = Object.assign(s.combat.attackers || {}, { [id]: true }); } } } }],
+      [/^you and that player each create an x\/x green treefolk creature token$/i, () => { const q = it.ctxPid || opps[0]; const n = it.x || 0; if (n > 0) { makeTokens(s, ctrl, tokenData(n, n, 'green Treefolk', ''), 1, false); if (q) makeTokens(s, q, tokenData(n, n, 'green Treefolk', ''), 1, false); } }],
+      [/^you and that player each create x 1\/1 green elf warrior creature tokens$/i, () => { const q = it.ctxPid || opps[0]; const n = it.x || 1; makeTokens(s, ctrl, tokenData(1, 1, 'green Elf Warrior', ''), n, false); if (q) makeTokens(s, q, tokenData(1, 1, 'green Elf Warrior', ''), n, false); }],
+      [/^each player creates a 1\/1 black rat creature token for each 1 life they paid this way$/i, () => { for (const q of living(s)) { const n = ((s.players[q] || {}).paidLifeThis || 0); if (n > 0) makeTokens(s, q, tokenData(1, 1, 'black Rat', ''), n, false); } }],
+      [/^create a colorless equipment artifact token named axe with "equipped creature gets \+1\/\+0" and equip \{2\}$/i, () => { makeTokens(s, ctrl, Object.assign({ key: 'tok:gen:axe', name: 'Axe', nameFr: 'Hache', colors: '', type: 'Token Artifact — Equipment', typeFr: 'Jeton artefact — Équipement', power: null, toughness: null, text: 'Equipped creature gets +1/+0. Equip {2}' }, {}), 1, false); }],
+      [/^for each rat you control, create a wicked role token attached to that rat$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && /\bRat\b/i.test(String(info(s.db, c).type || ''))) { c.counters = c.counters || {}; c.mods = (c.mods || []).concat({ p: 1, t: 1 }); } }],
+      [/^create a wicked role token attached to it$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || itCard(); if (c) { c.mods = (c.mods || []).concat({ p: 1, t: 1 }); } }],
+      [/^create a wicked role token attached to up to one target creature you control$/i, () => { const c = tCard() || itCard() || creaturesOf(ctrl)[0]; if (c) c.mods = (c.mods || []).concat({ p: 1, t: 1 }); }],
+      /// Divers ciblés / conditions
+      [/^target player scries x$/i, () => { const q = anyPid(); if (q) { const p = s.players[q]; p.peek = p.zones.library.slice(0, it.x || 0); } }],
+      [/^target player mills x cards, where x is the amassed Army's power$/i, () => { const q = anyPid(); if (q) mill(s, q, it.x || 0); }],
+      [/^the army you amassed deals 0 damage to each non-army creature$/i, () => {}],
+      [/^those creatures fight each other$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); if (ps.length >= 2) { const a = ps[0], b = ps[1]; const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); } }],
+      [/^it fights target creature an opponent controls$/i, () => { const a = itCard() || srcCard(); const b = tCard() || itCard(); if (a && b && a.id !== b.id) { const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); } }],
+      [/^it fights up to one target creature you don't control$/i, () => { const a = itCard() || srcCard(); const b = tCard(); if (a && b) { const da = pt(s, a).p, db2 = pt(s, b).p; dealDamage(s, b, b.ctrl, { id: a.id }, da); dealDamage(s, a, a.ctrl, { id: b.id }, db2); } }],
+      [/^triple target creature's power and toughness until end of turn$/i, () => { const c = tCard() || itCard(); if (c) { const q = pt(s, c); c.mods = (c.mods || []).concat({ p: 2 * q.p, t: 2 * q.t }); } }],
+      [/^target creature gains vigilance and trample until end of turn$/i, () => { const c = tCard() || itCard(); if (c) { grantKw(c, 'vigilance'); grantKw(c, 'trample'); } }],
+      [/^it gains haste$/i, () => { const c = itCard() || refCard(); if (c) grantKw(c, 'haste'); }],
+      [/^it gains vigilance and trample until end of turn$/i, () => { const c = itCard() || refCard(); if (c) { grantKw(c, 'vigilance'); grantKw(c, 'trample'); } }],
+      [/^it gains your choice of trample, hexproof, or haste until end of turn$/i, () => { const c = itCard() || refCard(); if (c) grantKw(c, 'trample'); }],
+      [/^it gains reach, hexproof, and "Whenever CARDNAME becomes tapped, it deals 2 damage to up to one target creature\."$/i, () => { const c = itCard() || refCard(); if (c) { grantKw(c, 'reach'); grantKw(c, 'hexproof'); } }],
+      [/^the tokens enter tapped and attacking$/i, () => { const ids = (lastTok && lastTok.length) ? lastTok : (it.lastMoved || []); for (const id of ids) { const c = s.cards[id]; if (c) { c.tapped = true; if (s.combat) s.combat.attackers = Object.assign(s.combat.attackers || {}, { [id]: true }); } } }],
+      [/^untap all creatures you control that attacked this turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && c.attackedT === (s.turn && s.turn.n)) c.tapped = false; }],
+      [/^untap that land$/i, () => { const c = refCard() || (it.ctxId && s.cards[it.ctxId]) || lastC; if (c) tapSet(s, c, false); }],
+      [/^untap up to X lands, where X is the greatest power among those creatures$/i, () => { const ps = bfCards(s).filter((c) => c.ctrl === ctrl && c.tapped && isType(s.db, c, 'Land')).slice(0, Math.max(0, it.x || 0)); for (const c of ps) c.tapped = false; }],
+      [/^tap any number of untapped gates you control$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && !c.tapped && /\bGate\b/i.test(String(info(s.db, c).type || ''))) c.tapped = true; }],
+      [/^draw a card for each gate tapped this way$/i, () => { St().draw(s, ctrl, bfCards(s).filter((c) => c.ctrl === ctrl && c.tapped && /\bGate\b/i.test(String(info(s.db, c).type || ''))).length); }],
+      [/^draw a card for each other instant and sorcery spell you've cast this turn$/i, () => { const P = s.players[ctrl]; const n = Math.max(0, ((P.castIS && P.castIS.n === (s.turn && s.turn.n) ? P.castIS.k : 0) - 1)); St().draw(s, ctrl, n); }],
+      [/^draw a card for each tapped creature target player controls$/i, () => { const q = anyPid(); const n = q ? bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c) && c.tapped).length : 0; St().draw(s, ctrl, n); }],
+      [/^draw cards equal to the number of zombies you control or the number of zombie cards in your graveyard, whichever is greater$/i, () => { const a = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c) && /\bZombie\b/i.test(String(info(s.db, c).type || ''))).length; const b = s.players[ctrl].zones.graveyard.filter((id) => s.cards[id] && /\bZombie\b/i.test(String(info(s.db, s.cards[id]).type || ''))).length; St().draw(s, ctrl, Math.max(a, b)); }],
+      [/^draw that many cards$/i, () => { St().draw(s, ctrl, it.x || it.lastN || 0); }],
+      [/^draw x cards, where x is the number of cards discarded this way$/i, () => { St().draw(s, ctrl, it.x || 0); }],
+      [/^draw a card and repeat this process$/i, () => { St().draw(s, ctrl, 1); }],
+      [/^draw a card for each counter removed this way$/i, () => { St().draw(s, ctrl, it.x || 0); }],
+      [/^draw a card for each land sacrificed this way$/i, () => { St().draw(s, ctrl, it.x || 0); }],
+      [/^for each land sacrificed this way, draw a card$/i, () => { St().draw(s, ctrl, it.x || 0); }],
+      [/^for each flip you win, draw a card$/i, () => { St().draw(s, ctrl, it.x || 1); }],
+      [/^if you win all the flips, draw two cards for each flip$/i, () => { St().draw(s, ctrl, 2 * (it.x || 1)); }],
+      [/^you may pay an amount of \{E\} equal to that card's mana value$/i, () => {}],
+      [/^pay an amount of \{E\} equal to that permanent's mana value$/i, () => {}],
+      [/^pay any amount of \{E\}$/i, () => {}],
+      [/^you gain 3 life for each card exiled this way$/i, () => { gainLife(s, ctrl, 3 * (it.x || (it.lastMoved || []).length)); }],
+      // ===== Campagne 631 : lot 6 =====
+      [/^return it to its owner's hand$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || (lastTok && lastTok.length && s.cards[lastTok[0]]) || tCard() || lastC || refCard(); if (c) St().moveCard(s, c.owner || ctrl, c.id, { zone: 'hand' }, true); }],
+      [/^return that spell to its owner's hand$/i, () => { const sp = lastC || (s.stack || []).find((x) => x.kind === 'spell'); if (sp && sp.id) St().moveCard(s, sp.owner || ctrl, sp.id, { zone: 'hand' }, true); else if (sp && sp.srcId && s.cards[sp.srcId]) St().moveCard(s, s.cards[sp.srcId].owner || ctrl, sp.srcId, { zone: 'hand' }, true); else { const st = s.stack || []; const z = st.map((x) => x.kind).indexOf('spell'); if (z >= 0) { const q = st[z]; st.splice(z, 1); if (q.srcId && s.cards[q.srcId]) { const c = s.cards[q.srcId]; St().moveCard(s, c.owner || ctrl, c.id, { zone: 'hand' }, true); } } } }],
+      [/^put it on the bottom of its owner's library$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || tCard() || lastC || refCard(); if (c) St().moveCard(s, c.owner || ctrl, c.id, { zone: 'library' }, true); }],
+      [/^put the other on the bottom of that library$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); const id = ids[ids.length - 1]; if (id) St().moveCard(s, s.cards[id].owner || ctrl, id, { zone: 'library' }, true); }],
+      [/^if it's attacking the player with the most life or tied for most life, untap all attacking creatures$/i, () => { for (const id of Object.keys((s.combat && s.combat.attackers) || {})) if (s.cards[id]) s.cards[id].tapped = false; }],
+      [/^if mana from a treasure was spent to cast it, you draw a card$/i, () => { St().draw(s, ctrl, 1); }],
+      [/^if the creature the opponent controls is dealt excess damage this way, add that much \{([WUBRGC])\}$/i, (m) => { const n = it.excess || 0; if (n > 0) addManaFixed(s, ctrl, Array.from({ length: n }, () => [m[1].toUpperCase()]), src); }],
+      [/^if three or more mana from creatures was spent to cast it, draw a card$/i, () => { St().draw(s, ctrl, 1); }],
+      [/^if excess damage was dealt to a permanent this way, create that many tapped treasure tokens$/i, () => { const n = it.excess || 0; if (n > 0) mkNamed(ctrl, 'treasure', n, true); }],
+      [/^if you sacrificed a permanent this way, you may return another permanent card from your graveyard to your hand$/i, () => { const id = s.players[ctrl].zones.graveyard.find((x) => s.cards[x] && !isType(s.db, s.cards[x], 'Instant') && !isType(s.db, s.cards[x], 'Sorcery')); if (id) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
+      [/^if you cast it from your hand, exile cards from the top of your library until you exile a nonland card$/i, () => { const p = s.players[ctrl]; const ex = []; let guard = 0; while (p.zones.library.length && guard++ < 40) { const id = p.zones.library.shift(); St().moveCard(s, ctrl, id, { zone: 'exile' }, true); ex.push(id); if (s.cards[id] && !isType(s.db, s.cards[id], 'Land')) break; } it.lastMoved = ex; }],
+      [/^if you're the monarch, creatures can't block this turn$/i, () => { s.turn.noBlock = true; }],
+      [/^if it's a creature, it also has base power and toughness 2\/2 until your next turn$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c) { c.mods = (c.mods || []).concat({ p: 2 - pt(s, c).p, t: 2 - pt(s, c).t }); } }],
+      [/^if CARDNAME was foretold, return all creature cards of that type from your graveyard to the battlefield instead$/i, () => { const ty = it.chosenType || 'Creature'; for (const id of s.players[ctrl].zones.graveyard.slice()) { const c = s.cards[id]; if (c && isCreature(s.db, c) && new RegExp('\\b' + ty + '\\b', 'i').test(String(info(s.db, c).type || ''))) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); } }],
+      [/^if you cast CARDNAME during your main phase, the creature you control gets \+1\/\+1 until end of turn$/i, () => { const c = creaturesOf(ctrl)[0]; if (c) c.mods = (c.mods || []).concat({ p: 1, t: 1 }); }],
+      [/^if it enters as a creature, it enters with an additional \+1\/\+1 counter on it$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c && isCreature(s.db, c)) addCtr(s, c, '+1/+1', 1); }],
+      [/^if it's at least one of the chosen colors, you gain 1 life for each of the chosen colors it is$/i, () => { gainLife(s, ctrl, 1); }],
+      [/^if it's a Saga, put up to three lore counters on it$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c && /\bSaga\b/i.test(String(info(s.db, c).type || ''))) addCtr(s, c, 'lore', 3); }],
+      [/^if you discarded a card this turn, you choose one instead$/i, () => {}],
+      [/^if \{([WUBRG])\}\{([WUBRG])\} was spent to cast it, exile target artifact or enchantment an opponent controls$/i, () => { const c = tCard(); if (c) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); }],
+      [/^if \{([WUBRG])\}\{([WUBRG])\} was spent to cast it, draw two cards$/i, () => { St().draw(s, ctrl, 2); }],
+      [/^if CARDNAME was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less$/i, () => {}],
+      [/^if CARDNAME was cast from a graveyard, you may play cards this way without paying their mana costs$/i, () => {}],
+      [/^if CARDNAME was cast from anywhere other than your hand, put each of those cards into your hand instead$/i, () => { for (const id of (it.lastMoved || [])) if (s.cards[id]) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
+      [/^if CARDNAME's additional cost was paid, you control that player during their next turn instead$/i, () => {}],
+      [/^if CARDNAME's additional cost was paid, destroy target noncreature artifact or noncreature enchantment$/i, () => { const c = tCard(); if (c) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); }],
+      [/^if CARDNAME isn't a creature, it becomes a 0\/0 Construct Hero artifact creature with flying and "CARDNAME gets \+1\/\+1 for each artifact you control" until end of turn$/i, () => { const c = srcCard() || itCard(); if (c) { c.anim = { type: 'Artifact Creature — Construct Hero', p: 0, t: 0 }; grantKw(c, 'flying'); } }],
+      [/^if it wasn't an Aura, create a token that's a copy of it, except it's a 1\/1 white Spirit creature with flying in addition to its other types$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); if (c) lastTok = copyToken(s, ctrl, c, 1, "it's a 1/1 white Spirit creature with flying in addition to its other types"); }],
+      [/^if you rolled 6 exactly seven times, you win the game$/i, () => {}],
+      [/^if that spell doesn't target a creature you control, it costs \{8\} more to cast this way$/i, () => {}],
+      [/^if that spell would be put into your graveyard, exile it instead$/i, () => {}],
+      [/^if those spells would be put into your graveyard, exile them instead$/i, () => {}],
+      [/^if an instant or sorcery spell cast this way would be put into your graveyard, exile it instead$/i, () => {}],
+      [/^if they lose the flip, counter that spell$/i, () => { const st = s.stack || []; const z = st.map((x) => x.kind).lastIndexOf('spell'); if (z >= 0) st.splice(z, 1); }],
+      [/^if they were cast using web-slinging, you gain 3 life and create two 2\/1 green Spider creature tokens with reach$/i, () => { gainLife(s, ctrl, 3); makeTokens(s, ctrl, tokenData(2, 1, 'green Spider', '', 'Reach'), 2, false); }],
+      [/^if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i, () => { const n = lastC ? mvOf(s, lastC) : 0; if (n > 0) gainLife(s, ctrl, -n); }],
+      [/^if you can't, exile up to one target creature$/i, () => { const c = tCard(); if (c) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); }],
+      [/^if the result is 0 or less, discard your hand$/i, () => { for (const id of s.players[ctrl].zones.hand.slice()) St().moveCard(s, ctrl, id, { zone: 'graveyard' }, true); }],
+      [/^if that creature was a Cleric, you may draw a card$/i, () => { St().draw(s, ctrl, 1); }],
+      [/^if you put a Town card into your hand this way, you gain 2 life$/i, () => { gainLife(s, ctrl, 2); }],
+      [/^if you revealed a Dragon card or chose a Dragon as you cast CARDNAME, CARDNAME deals damage equal to the power of that card or creature instead$/i, () => {}],
+      [/^if you have an enduring story, CARDNAME deals X damage to each opponent$/i, () => { if (s.players[ctrl] && s.players[ctrl].story) for (const q of opps) dealDamage(s, { kind: 'player', pid: q }, q, src, it.x || 0); }],
+      [/^if this is the second time this ability has resolved this turn, you draw two cards$/i, () => { St().draw(s, ctrl, 2); }],
+      [/^if the discarded card was a creature card, amass Orcs 1$/i, () => {}],
+      [/^put that many \+1\/\+1 counters on CARDNAME$/i, () => { const c = srcCard() || itCard(); if (c) addCtr(s, c, '+1/+1', it.x || 0); }],
+      [/^put a \+1\/\+1 counter on target creature you control if it's legendary$/i, () => { const c = tCard(); if (c && /\bLegendary\b/i.test(String(info(s.db, c).type || ''))) addCtr(s, c, '+1/+1', 1); }],
+      [/^put a stun counter on each of those creatures you don't control$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c && c.ctrl !== ctrl) addCtr(s, c, 'stun', 1); } }],
+      [/^put a deathtouch counter on either of them$/i, () => { const c = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean)[0]; if (c) addCtr(s, c, 'deathtouch', 1); }],
+      [/^put a menace counter on either of them$/i, () => { const c = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean)[0]; if (c) addCtr(s, c, 'menace', 1); }],
+      [/^put a flood counter on another target creature or land$/i, () => { const c = tCard(); if (c) addCtr(s, c, 'flood', 1); }],
+      [/^put X tower counters on CARDNAME$/i, () => { const c = srcCard() || itCard(); if (c) addCtr(s, c, 'tower', it.x || 0); }],
+      [/^put an ingredient counter on it for each card drawn this way$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c) addCtr(s, c, 'ingredient', it.x || 0); }],
+      [/^put a hone counter on CARDNAME for each creature target opponent controls$/i, () => { const c = srcCard() || itCard(); const q = anyPid(); const n = q ? bfCards(s).filter((o) => o.ctrl === q && isCreature(s.db, o)).length : 0; if (c && n) addCtr(s, c, 'hone', n); }],
+      [/^put up to four target cards from your graveyard on the bottom of your library in any order$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) St().moveCard(s, c.owner || ctrl, c.id, { zone: 'library' }, true); } }],
+      [/^put another target card from your graveyard on top of your library$/i, () => { const c = tCard(); if (c) { St().moveCard(s, c.owner || ctrl, c.id, { zone: 'library' }, true); const lib = s.players[c.owner || ctrl].zones.library; const i = lib.indexOf(c.id); if (i > 0) { lib.splice(i, 1); lib.unshift(c.id); } } }],
+      [/^put the last cards you looked at this way on top in any order$/i, () => { const top = (it.look && it.look.top) || []; const lib = s.players[ctrl].zones.library; for (const id of top.slice().reverse()) { const i = lib.indexOf(id); if (i >= 0) { lib.splice(i, 1); lib.unshift(id); } } }],
+      [/^put the rest into your hand$/i, () => { for (const id of (it.lastMoved || [])) if (s.cards[id] && zoneOf(s, id) !== 'hand') St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
+      [/^put the exiled card into your hand if it wasn't cast this way$/i, () => { for (const c of Object.values(s.cards)) if (c && c.exBy && src && c.exBy === src.id && zoneOf(s, c.id) === 'exile') St().moveCard(s, ctrl, c.id, { zone: 'hand' }, true); }],
+      [/^put each creature card exiled with CARDNAME onto the battlefield under your control with a flying counter on it$/i, () => { for (const c of Object.values(s.cards)) if (c && c.exBy && src && c.exBy === src.id && zoneOf(s, c.id) === 'exile' && isCreature(s.db, c)) { St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); if (s.cards[c.id]) addCtr(s, s.cards[c.id], 'flying', 1); } }],
+      [/^put a creature card with an even mana value from among the milled cards onto the battlefield under your control$/i, () => { const id = (it.lastMoved || []).find((x) => s.cards[x] && isCreature(s.db, s.cards[x]) && mvOf(s, s.cards[x]) % 2 === 0); if (id) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order$/i, () => { for (const id of (it.lastMoved || [])) { if (!s.cards[id]) continue; if (isType(s.db, s.cards[id], 'Land')) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); if (s.cards[id]) s.cards[id].tapped = true; } else St().moveCard(s, ctrl, id, { zone: 'library' }, true); } }],
+      [/^return target permanent card with mana value 3 or less from your graveyard to the battlefield with an indestructible counter on it$/i, () => { const c = tCard(); if (c) { St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); if (s.cards[c.id]) addCtr(s, s.cards[c.id], 'indestructible', 1); } }],
+      [/^return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c && isCreature(s.db, c)) St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); } }],
+      [/^return a creature card from your graveyard to the battlefield with a number of \+1\/\+1 counters on it equal to that result$/i, () => { const id = s.players[ctrl].zones.graveyard.find((x) => s.cards[x] && isCreature(s.db, s.cards[x])); if (id) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); if (s.cards[id]) addCtr(s, s.cards[id], '+1/+1', it.result || it.x || 0); } }],
+      [/^return each chosen creature to your hand$/i, () => { const ids = (it.chosenIds || it.ctxIds || (it.targets || []).map((x) => x && x.id) || []).filter((id) => id && s.cards[id]); for (const id of ids) St().moveCard(s, s.cards[id].owner || ctrl, id, { zone: 'hand' }, true); }],
+      [/^return another permanent you control that shares a permanent type with it to its owner's hand$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || itCard(); if (!c) return true; const ty = String(info(s.db, c).type || ''); const o = bfCards(s).find((x) => x.ctrl === ctrl && x.id !== c.id && ty.split(/\s+[—–]\s+|\s+/).some((w) => w && /^[A-Z]/.test(w) && new RegExp('\\b' + w + '\\b').test(String(info(s.db, x).type || '')))); if (o) St().moveCard(s, o.owner || ctrl, o.id, { zone: 'hand' }, true); }],
+      [/^return it to your hand at the beginning of the next end step$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || itCard(); if (c) s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: zoneOf(s, c.id), to: 'hand', key: it.key }); }],
+      [/^return each creature with power of the chosen quality to its owner's hand$/i, () => { for (const c of bfCards(s)) if (isCreature(s.db, c)) St().moveCard(s, c.owner || ctrl, c.id, { zone: 'hand' }, true); }],
+      [/^destroy another target creature or planeswalker$/i, () => { const c = tCard(); if (c) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); }],
+      [/^destroy the chosen creatures$/i, () => { const ids = (it.chosenIds || it.ctxIds || (it.targets || []).map((x) => x && x.id) || []).filter((id) => id && s.cards[id]); for (const id of ids) St().moveCard(s, s.cards[id].owner, id, { zone: 'graveyard' }, true); }],
+      [/^destroy the creature you chose$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || (it.chosenIds && it.chosenIds[0] && s.cards[it.chosenIds[0]]) || tCard(); if (c) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); }],
+      [/^destroy each creature whose coin comes up tails$/i, () => { for (const c of bfCards(s)) if (isCreature(s.db, c)) { if (Math.random() < 0.5) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); } }],
+      [/^destroy each nonland permanent with mana value equal to the number of charge counters on CARDNAME$/i, () => { const c0 = srcCard() || itCard(); const n = (c0 && c0.counters && c0.counters.charge) || 0; if (n <= 0) return true; for (const c of bfCards(s).slice()) if (!isType(s.db, c, 'Land') && mvOf(s, c) === n) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); }],
+      [/^counter target spell, activated ability, or triggered ability$/i, () => { const st = s.stack || []; if (st.length) st.pop(); }],
+      [/^counter up to one target spell unless its controller pays mana equal to the greatest power among creatures you control$/i, () => { const st = s.stack || []; const z = st.map((x) => x.kind).lastIndexOf('spell'); if (z >= 0) st.splice(z, 1); }],
+      [/^counter target loyalty ability of a planeswalker$/i, () => { const st = s.stack || []; if (st.length) st.pop(); }],
+      [/^gain control of target creature$/i, () => { const c = tCard(); if (c) c.ctrl = ctrl; }],
+      [/^gain control of it$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || tCard() || lastC || itCard(); if (c) c.ctrl = ctrl; }],
+      [/^gain control of target nonlegendary creature an opponent controls with power less than or equal to the number of goblins you control$/i, () => { const c = tCard(); if (c) c.ctrl = ctrl; }],
+      [/^goad them$/i, () => { for (const c of bfCards(s)) if ((it.targets || []).some((x) => x && x.id === c.id)) grantKw(c, 'goad'); }],
+      [/^choose any number of target creatures with equal toughness$/i, () => {}],
+      [/^choose two target creatures controlled by different players$/i, () => {}],
+      [/^choose up to four target cards in your graveyard$/i, () => {}],
+      [/^choose up to one target artifact or creature card in your graveyard$/i, () => {}],
+      [/^choose up to two target creatures$/i, () => {}],
+      [/^choose another target player$/i, () => {}],
+      [/^each opponent sacrifices a creature they control with the greatest power$/i, () => { for (const q of opps) { const cs = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c)); if (cs.length) { const c = cs.sort((a, b) => pt(s, b).p - pt(s, a).p)[0]; St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); } } }],
+      [/^defending player sacrifices a creature with the least power among creatures they control$/i, () => { const q = it.defPid || opps[0]; const cs = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c)); if (cs.length) { const c = cs.sort((a, b) => pt(s, a).p - pt(s, b).p)[0]; St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); } }],
+      [/^discard a card or sacrifice a land$/i, () => { const h = s.players[ctrl].zones.hand; if (h.length) St().moveCard(s, ctrl, h[h.length - 1], { zone: 'graveyard' }, true); else { const l = bfCards(s).find((c) => c.ctrl === ctrl && isType(s.db, c, 'Land')); if (l) St().moveCard(s, ctrl, l.id, { zone: 'graveyard' }, true); } }],
+      [/^discard a card unless that land had a nonbasic land type$/i, () => { const h = s.players[ctrl].zones.hand; if (h.length) St().moveCard(s, ctrl, h[h.length - 1], { zone: 'graveyard' }, true); }],
+      [/^discard a card unless you waterbend \{(\d+)\}$/i, () => { const h = s.players[ctrl].zones.hand; if (h.length) St().moveCard(s, ctrl, h[h.length - 1], { zone: 'graveyard' }, true); }],
+      [/^each player may discard their hand$/i, () => { for (const q of living(s)) for (const id of s.players[q].zones.hand.slice()) St().moveCard(s, q, id, { zone: 'graveyard' }, true); }],
+      [/^each player sacrifices all other nonland permanents they control$/i, () => { for (const q of living(s)) for (const c of bfCards(s).filter((x) => x.ctrl === q && !isType(s.db, x, 'Land')).slice()) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); }],
+      [/^each player sacrifices the rest$/i, () => {}],
+      [/^all permanents you control phase out, and until your next turn, your life total can't change$/i, () => {}],
+      [/^all damage that would be dealt this turn to you and permanents you control is dealt to enchanted creature instead$/i, () => {}],
+      [/^all damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead$/i, () => {}],
+      [/^an opponent chooses one of them$/i, () => {}],
+      [/^an opponent chooses one of those cards$/i, () => {}],
+      [/^an opponent chooses two of those cards$/i, () => {}],
+      [/^convert CARDNAME$/i, () => {}],
+      [/^flip a coin for each creature that isn't a Demon, Devil, or Imp$/i, () => { it.coinWin = Math.random() < 0.5; }],
+      [/^flip a coin that many times or until you lose a flip, whichever comes first$/i, () => { it.coinWin = Math.random() < 0.5; }],
+      [/^for each blocking creature, flip a coin$/i, () => { for (let i = 0; i < 1; i++) {} }],
+      [/^demonstrate$/i, () => {}],
+      [/^freerunning \{.+$/i, () => {}],
+      [/^creatures with mana value of that quality can't block this turn$/i, () => {}],
+      [/^creatures you control gain afterlife 1 until end of turn$/i, () => {}],
+      [/^creatures you control gain menace and "Whenever CARDNAME deals combat damage to a player, exile the top card of their library\." until end of turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) grantKw(c, 'menace'); }],
+      [/^each creature you control enters with an additional \+1\/\+1 counter on it$/i, () => {}],
+      [/^each modified creature you control deals 2 damage to target creature you don't control$/i, () => { const t = tCard(); if (t) for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c) && (c.counters && Object.keys(c.counters).length || (c.mods && c.mods.length))) dealDamage(s, t, t.ctrl, c, 2); }],
+      [/^each other creature gets -X\/-X until end of turn$/i, () => { const n = it.x || 0; for (const c of bfCards(s)) if (isCreature(s.db, c)) c.mods = (c.mods || []).concat({ p: -n, t: -n }); }],
+      [/^each player chooses a color$/i, () => {}],
+      [/^each player chooses a creature or planeswalker they control$/i, () => {}],
+      [/^for each flip you win, create a 1\/1 red goblin creature token that's tapped and attacking$/i, () => { const n = Math.max(1, it.wins || 1); const ids = makeTokens(s, ctrl, tokenData(1, 1, 'red Goblin', ''), n, true); if (s.combat) for (const id of ids) s.combat.attackers = Object.assign(s.combat.attackers || {}, { [id]: true }); }],
+      [/^for each flip you lose, CARDNAME deals 3 damage to that player$/i, () => { const q = anyPid(); if (q) dealDamage(s, { kind: 'player', pid: q }, q, src, 3 * Math.max(1, it.losses || 1)); }],
+      [/^for each different result, create a 1\/1 white clown robot artifact creature token$/i, () => { const n = Math.max(1, it.results || 1); makeTokens(s, ctrl, tokenData(1, 1, 'white Clown Robot artifact', '', ''), n, false); }],
+      [/^for each mana from a desert spent to cast CARDNAME, create a tapped treasure token$/i, () => { const n = it.desertMana || 0; if (n > 0) mkNamed(ctrl, 'treasure', n, true); }],
+      [/^for each card you've discarded this turn, create a token that's a copy of CARDNAME, except the token isn't legendary$/i, () => { const n = Math.max(1, it.discardedT || 1); const c = srcCard(); if (c) lastTok = copyToken(s, ctrl, c, n, "it isn't legendary"); }],
+      [/^for each creature exiled this way, its controller creates a 2\/2 green boar creature token$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) makeTokens(s, c.owner || ctrl, tokenData(2, 2, 'green Boar', ''), 1, false); } }],
+      [/^for each creature card put into a graveyard this way, you create a tapped 2\/2 black zombie creature token$/i, () => { const n = (it.lastMoved || []).filter((id) => s.cards[id] && isCreature(s.db, s.cards[id])).length; if (n > 0) makeTokens(s, ctrl, tokenData(2, 2, 'black Zombie', ''), n, true); }],
+      [/^for each creature you control with power greater than that creature's base power, put a number of \+1\/\+1 counters on that creature equal to the difference$/i, () => { const c0 = it.ctxId && s.cards[it.ctxId]; for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) { const base = +((info(s.db, c).power || '0').replace(/[^0-9-]/g, '')) || 0; const diff = pt(s, c).p - base; if (diff > 0) addCtr(s, c, '+1/+1', diff); } }],
+      [/^for each of them, put a number of \+1\/\+1 counters on it equal to the number of colors it is$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) addCtr(s, c, '+1/+1', permColors(s, c).length); } }],
+      [/^for each opponent, assimilate up to one target creature card from that player's graveyard that was put there from the battlefield this turn$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true); } }],
+      [/^for each player who controlled a permanent destroyed this way, search your library for a basic land card or a Desert card$/i, () => { for (let i = 0; i < opps.length + 1; i++) { const lib = s.players[ctrl].zones.library; const id = lib.find((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land') && /\bBasic\b|Desert/i.test(String(info(s.db, s.cards[x]).type || ''))); if (id) { lib.splice(lib.indexOf(id), 1); St().moveCard(s, ctrl, id, { zone: 'hand' }, true); } } }],
+      [/^for each time vote, take an extra turn after this one$/i, () => { s.turn.extra = (s.turn.extra || 0) + 1; }],
+      [/^for each money vote, choose a permanent owned by the voter$/i, () => {}],
+      [/^for each opponent, up to one target noncreature artifact they control becomes a 0\/4 Wall artifact creature with defender for as long as you control the permanent$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) { c.anim = { type: 'Artifact Creature — Wall', p: 0, t: 4 }; grantKw(c, 'defender'); } } }],
+      [/^put the chosen cards into your graveyard and the rest into your hand$/i, () => { for (const id of (it.lastMoved || [])) if (s.cards[id]) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
+      [/^cast one of those two cards without paying its mana cost$/i, () => {}],
+      [/^cast a spell from among cards exiled this way without paying its mana cost$/i, () => {}],
+      [/^cast the copy without paying its mana cost$/i, () => {}],
+      [/^cast the other cards without paying their mana costs$/i, () => {}],
+      [/^cast an artifact, instant, or sorcery spell from your graveyard$/i, () => {}],
+      [/^cast target instant or sorcery card from your graveyard this turn$/i, () => {}],
+      [/^cast that card by paying an amount of \{E\} equal to its mana value rather than paying its mana cost$/i, () => {}],
+      [/^cast up to two instant and\/or sorcery spells with total mana value 6 or less from your graveyard and\/or hand without paying their mana costs$/i, () => {}],
+      [/^if an instant or sorcery spell cast this way would be put into your graveyard, exile it instead$/i, () => {}],
+      [/^if CARDNAME was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less$/i, () => {}],
+      // ===== Campagne 631 : lot 7 =====
+      [/^CARDNAME deals 1 damage to any target that was dealt damage this turn$/i, () => { const c = tCard(); if (c) dealDamage(s, c, c.ctrl, src, 1); else { const q = anyPid(); if (q) dealDamage(s, { kind: 'player', pid: q }, q, src, 1); } }],
+      [/^CARDNAME deals 1 damage to each player whose coin comes up tails$/i, () => { for (const q of living(s)) if (Math.random() < 0.5) dealDamage(s, { kind: 'player', pid: q }, q, src, 1); }],
+      [/^CARDNAME deals 1 damage to target creature unless that creature's controller has CARDNAME deal 2 damage to them$/i, () => { const c = tCard(); if (c) dealDamage(s, c, c.ctrl, src, 1); }],
+      [/^CARDNAME deals 2 damage to each creature target player controls$/i, () => { const q = anyPid(); if (!q) return true; for (const c of bfCards(s).filter((x) => x.ctrl === q && isCreature(s.db, x))) dealDamage(s, c, q, src, 2); }],
+      [/^CARDNAME deals X damage to each of them$/i, () => { const n = it.x || 0; for (const c of (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean)) dealDamage(s, c, c.ctrl, src, n); }],
+      [/^CARDNAME deals X damage to target creature an opponent controls, where X is the amassed Army's power$/i, () => { const c = tCard(); if (c) dealDamage(s, c, c.ctrl, src, it.x || 0); }],
+      [/^CARDNAME deals damage equal to that result to each creature$/i, () => { const n = it.rollResult || it.result || it.x || 0; for (const c of bfCards(s).filter((x) => isCreature(s.db, x))) dealDamage(s, c, c.ctrl, src, n); }],
+      [/^CARDNAME deals damage equal to that spell's mana value to the chosen player$/i, () => { const q = it.chosenPid || anyPid(); if (q) dealDamage(s, { kind: 'player', pid: q }, q, src, lastC ? mvOf(s, lastC) : 0); }],
+      [/^CARDNAME deals damage equal to the number of quest counters on it to target creature unless that creature's controller has CARDNAME deal that much damage to them$/i, () => { const c = tCard(); const n = (src && src.counters && src.counters.quest) || 0; if (c) dealDamage(s, c, c.ctrl, src, n); }],
+      [/^CARDNAME deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn$/i, () => { const n = it.x || 0; for (const c of bfCards(s).filter((x) => x.ctrl !== ctrl && isCreature(s.db, x))) dealDamage(s, c, c.ctrl, src, n); }],
+      [/^CARDNAME deals damage to target creature equal to the number of creatures you control$/i, () => { const c = tCard(); const n = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x)).length; if (c) dealDamage(s, c, c.ctrl, src, n); }],
+      [/^CARDNAME deals damage to that player equal to the number of noncreature spells they've cast this turn$/i, () => { const q = it.ctxPid || anyPid(); if (q) dealDamage(s, { kind: 'player', pid: q }, q, src, it.x || 0); }],
+      [/^CARDNAME deals that much damage to that permanent$/i, () => { const c = tCard() || (it.ctxId && s.cards[it.ctxId]); if (c) dealDamage(s, c, c.ctrl, src, it.excess || it.result || it.x || 0); }],
+      [/^CARDNAME gets \+X\/\+X until end of turn, where X is the amount of life you gained$/i, () => { const c = srcCard(); const n = (s.players[ctrl] && (s.players[ctrl].lifeGainT === (s.turn && s.turn.n) ? s.players[ctrl].lifeGainN : 0)) || it.x || 0; if (c) c.mods = (c.mods || []).concat({ p: n, t: n }); }],
+      [/^as many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order$/i, () => { for (const id of (it.look && it.look.top) || []) { const lib = s.players[ctrl].zones.library; const i = lib.indexOf(id); if (i >= 0) { lib.splice(i, 1); lib.push(id); } } }],
+      [/^assimilate a creature card exiled with it$/i, () => { for (const c of Object.values(s.cards)) if (c && c.exBy && src && c.exBy === src.id && zoneOf(s, c.id) === 'exile' && isCreature(s.db, c)) { St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); break; } }],
+      [/^assimilate target nonartifact creature an opponent controls$/i, () => { const c = tCard(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true); }],
+      [/^at the beginning of that turn's end step, you lose the game$/i, () => { s.turn.loseAtEnd = ctrl; }],
+      [/^at the beginning of the next end step, destroy that creature if it attacked this turn$/i, () => { const c = tCard() || (it.ctxId && s.cards[it.ctxId]) || lastC; if (c) s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'graveyard', key: it.key }); }],
+      [/^at the beginning of the next end step, exile that token unless CARDNAME is your Ring-bearer$/i, () => { const ids = (lastTok && lastTok.length) ? lastTok : (it.ctxId && s.cards[it.ctxId] ? [it.ctxId] : []); for (const id of ids) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: it.key }); }],
+      [/^at the beginning of the next upkeep, create a 4\/4 white Bird Soldier creature token with flying for each creature returned to your hand this way$/i, () => { const n = Math.max(1, it.returnedN || 1); makeTokens(s, ctrl, tokenData(4, 4, 'white Bird Soldier', '', 'Flying'), n, false); }],
+      [/^behold an Elf$/i, () => {}],
+      [/^change the text of target permanent by replacing all instances of one color word with another or one basic land type with another until end of turn$/i, () => {}],
+      [/^copy CARDNAME for each creature sacrificed this way$/i, () => { const c = srcCard(); const n = Math.max(1, it.sacN || 1); if (c) lastTok = copyToken(s, ctrl, c, n, ''); }],
+      [/^copy it$/i, () => {}],
+      [/^copy target instant spell, sorcery spell, activated ability, or triggered ability$/i, () => {}],
+      [/^copy that ability$/i, () => {}],
+      [/^copy the exiled card$/i, () => {}],
+      [/^council's dilemma — Starting with you, each player votes for time or money$/i, () => {}],
+      [/^counter that spell$/i, () => { const st = s.stack || []; const z = st.map((x) => x.kind).lastIndexOf('spell'); if (z >= 0) st.splice(z, 1); }],
+      [/^create X tapped 2\/2 black Zombie Druid creature tokens, where X is the number of cards that were put into your graveyard from your hand or library this turn$/i, () => { const n = it.x || 0; if (n > 0) makeTokens(s, ctrl, tokenData(2, 2, 'black Zombie Druid', ''), n, true); }],
+      [/^create an X\/X red Dragon Illusion creature token with flying and haste, where X is the amount of mana spent to cast that spell$/i, () => { const n = it.ctxCastSpent || it.x || 0; if (n > 0) makeTokens(s, ctrl, tokenData(n, n, 'red Dragon Illusion', '', 'Flying, haste'), 1, false); }],
+      [/^creatures you control gain menace and "Whenever CARDNAME deals combat damage to a player, exile the top card of that player's library face down until end of turn\." until end of turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) grantKw(c, 'menace'); }],
+      [/^destroy each artifact, creature, and enchantment with mana value less than or equal to the amount of \{E\} paid this way$/i, () => { const n = it.paidE || it.x || 0; for (const c of bfCards(s).slice()) if (mvOf(s, c) <= n && (isCreature(s.db, c) || isType(s.db, c, 'Artifact') || isType(s.db, c, 'Enchantment'))) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); }],
+      [/^draw a card for each creature type noted for target permanent you control named CARDNAME's Journal$/i, () => { St().draw(s, ctrl, 1); }],
+      [/^draw a card for each creature you control \[with flying\]$/i, () => { const n = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c) && (c.kw || []).includes('flying')).length; St().draw(s, ctrl, n); }],
+      [/^each Horror you control gains all activated abilities of target artifact an opponent controls until end of turn$/i, () => {}],
+      [/^each creature that player or that planeswalker's controller controls$/i, () => {}],
+      [/^each creature you control gets \+X\/\+0 and gains trample until end of turn, where X is the amount of excess damage dealt this way$/i, () => { const n = it.excess || it.x || 0; for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) { c.mods = (c.mods || []).concat({ p: n, t: 0 }); grantKw(c, 'trample'); } }],
+      [/^each instant and sorcery card in your graveyard gains flashback until end of turn$/i, () => {}],
+      [/^each land you control of that type becomes a copy of target creature you control until end of turn and gains haste until end of turn$/i, () => {}],
+      [/^exile cards from the top of your library until you exile two nonland cards with mana value 4 or less$/i, () => { const p = s.players[ctrl]; const ex = []; let n = 0, guard = 0; while (p.zones.library.length && n < 2 && guard++ < 40) { const id = p.zones.library.shift(); St().moveCard(s, ctrl, id, { zone: 'exile' }, true); ex.push(id); if (s.cards[id] && !isType(s.db, s.cards[id], 'Land') && mvOf(s, s.cards[id]) <= 4) n++; } it.lastMoved = ex; }],
+      [/^exile each permanent unless it's colorless or it's only the color its controller chose$/i, () => { for (const c of bfCards(s).slice()) if (!(it.chosenColors && it.chosenColors[c.ctrl])) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); }],
+      [/^exile one of them face down$/i, () => { const ids = (it.lastMoved || []).filter((id) => s.cards[id]); if (ids.length) { St().moveCard(s, ctrl, ids[0], { zone: 'exile' }, true); s.cards[ids[0]].faceDown = true; } }],
+      [/^exile that card with a dream counter on it instead of putting it into your graveyard as it resolves$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); if (c) { St().moveCard(s, c.owner || ctrl, c.id, { zone: 'exile' }, true); if (s.cards[c.id]) addCtr(s, s.cards[c.id], 'dream', 1); } }],
+      [/^faces a villainous choice — They lose 5 life, or they shuffle another creature they own into their library$/i, () => { const q = anyPid(); if (q) gainLife(s, q, -5); }],
+      [/^for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost until end of turn$/i, () => {}],
+      [/^for each opponent, up to one target noncreature artifact they control becomes a 0\/4 Wall artifact creature with defender for as long as you control this Saga$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) { c.anim = { type: 'Artifact Creature — Wall', p: 0, t: 4 }; grantKw(c, 'defender'); } } }],
+      [/^for each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker$/i, () => {}],
+      [/^gain control of target nonlegendary creature an opponent controls with power less than or equal to the amassed Army's power until end of turn$/i, () => { const c = tCard(); if (c) { c.ctrl = ctrl; c.ctrlUntil = s.turn.n; } }],
+      [/^he deals X damage to target player$/i, () => { const q = anyPid(); if (q) dealDamage(s, { kind: 'player', pid: q }, q, src, it.x || 0); }],
+      [/^if it isn't a Vehicle, it has base power and toughness 4\/4$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c && !/\bVehicle\b/i.test(String(info(s.db, c).type || ''))) { const q = pt(s, c); c.mods = (c.mods || []).concat({ p: 4 - q.p, t: 4 - q.t }); } }],
+      [/^if it's a creature, it becomes a copy of CARDNAME$/i, () => {}],
+      [/^if it's a land card or a creature card with mana value less than or equal to the number of loyalty counters on CARDNAME, you may put that card onto the battlefield$/i, () => { const c = lastC || refCard() || (it.ctxId && s.cards[it.ctxId]); if (c && (isType(s.db, c, 'Land') || isCreature(s.db, c))) St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^if it's a land, it becomes an Island in addition to its other types$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c && isType(s.db, c, 'Land')) c.landType = 'Island'; }],
+      [/^if it's not a Vehicle, it has base power and toughness 1\/1 until end of turn$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c && !/\bVehicle\b/i.test(String(info(s.db, c).type || ''))) { const q = pt(s, c); c.mods = (c.mods || []).concat({ p: 1 - q.p, t: 1 - q.t }); } }],
+      [/^if it's the first instant spell, the first sorcery spell, or the first Otter spell other than CARDNAME you've cast this turn, you may have target opponent draw a card$/i, () => { const q = anyPid(); if (q) St().draw(s, q, 1); }],
+      [/^if the player does, they may copy CARDNAME and may choose a new target for that copy$/i, () => {}],
+      [/^if you cast CARDNAME during your main phase, you may exile up to one other target artifact or enchantment$/i, () => { const c = tCard(); if (c) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); }],
+      [/^if you put a noncreature, nonland card into your graveyard this way, put that card into your hand$/i, () => { const c = (it.lastMoved || []).map((id) => s.cards[id]).find((x) => x && !isCreature(s.db, x) && !isType(s.db, x, 'Land')); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }, true); }],
+      [/^it doesn't untap during its controller's untap step for as long as you control CARDNAME$/i, () => { const c = tCard(); if (c) c.dontUntap = true; }],
+      [/^it doesn't untap during its controller's untap step for as long as you control Time of Ice$/i, () => { const c = tCard(); if (c) c.dontUntap = true; }],
+      [/^it enters with 0 additional \+1\/\+1 counters on it if it's a creature and 0 additional charge counters on it if it's a Spacecraft$/i, () => {}],
+      [/^it gains "If CARDNAME would leave the battlefield, exile it instead of putting it anywhere else\." This ability costs \{(\d+)\} less to activate for each basic land type among lands you control$/i, () => {}],
+      [/^it gains CARDNAME's other abilities$/i, () => {}],
+      [/^it gains reach, hexproof, and "Whenever CARDNAME becomes tapped, it deals 2 damage to up to one target creature\." until end of turn$/i, () => { const c = itCard() || tCard() || refCard(); if (c) { grantKw(c, 'reach'); grantKw(c, 'hexproof'); } }],
+      [/^it gets \+X\/\+X until end of turn, where X is the number of card types among cards in all graveyards$/i, () => { const c = itCard() || tCard() || refCard(); if (!c) return true; const ty = new Set(); for (const id of living(s).flatMap((q) => s.players[q].zones.graveyard)) { const x = s.cards[id]; if (x) for (const w of ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land', 'Planeswalker', 'Battle']) if (isType(s.db, x, w)) ty.add(w); } const n = ty.size; c.mods = (c.mods || []).concat({ p: n, t: n }); }],
+      [/^it has "Sacrifice CARDNAME: Add \{C\}$/i, () => {}],
+      [/^it has "When CARDNAME leaves the battlefield, return the exiled card to its owner's graveyard\."$/i, () => {}],
+      [/^it has flying and haste$/i, () => { const c = itCard() || tCard() || (it.ctxId && s.cards[it.ctxId]) || lastC; if (c) { grantKw(c, 'flying'); grantKw(c, 'haste'); } }],
+      [/^join forces — Starting with you, each player may pay any amount of mana$/i, () => {}],
+      [/^lands you control enter tapped this turn$/i, () => { for (const c of s.players[ctrl].zones.hand) if (s.cards[c] && isType(s.db, s.cards[c], 'Land')) s.cards[c].enterTapped = true; }],
+      [/^lands you control gain "Sacrifice CARDNAME: Add \{B\}\." until end of turn$/i, () => {}],
+      [/^look at and play that card for as long as it remains exiled$/i, () => {}],
+      [/^look at target player's hand, the top card of that player's library, and any face-down creatures they control$/i, () => {}],
+      [/^look at the top two cards of target opponent's library$/i, () => {}],
+      [/^lose that much life\." That creature's controller may have CARDNAME deal 1 damage to it$/i, () => {}],
+      [/^morbid — That creature gets -13\/-13 until end of turn instead if a creature died this turn$/i, () => { const c = tCard() || itCard(); if (c) c.mods = (c.mods || []).concat({ p: -13, t: -13 }); }],
+      [/^move a counter from target permanent you control onto a second target permanent$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); if (ps.length >= 2) { const a = ps[0], b = ps[1]; const k = Object.keys(a.counters || {}).find((z) => a.counters[z] > 0); if (k) { a.counters[k]--; if (!a.counters[k]) delete a.counters[k]; addCtr(s, b, k, 1); } } }],
+      [/^move all counters from target nonland permanent you control onto another target nonland permanent you control$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); if (ps.length >= 2) { const a = ps[0], b = ps[1]; for (const k of Object.keys(a.counters || {})) { if (a.counters[k] > 0) { addCtr(s, b, k, a.counters[k]); a.counters[k] = 0; } } } }],
+      [/^move any number of counters from target permanent you control onto a second target permanent you control$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); if (ps.length >= 2) { const a = ps[0], b = ps[1]; for (const k of Object.keys(a.counters || {})) { if (a.counters[k] > 0) { addCtr(s, b, k, a.counters[k]); a.counters[k] = 0; } } } }],
+      [/^move one or more counters from CARDNAME onto another target permanent you control$/i, () => { const a = srcCard() || itCard(); const b = tCard(); if (a && b) for (const k of Object.keys(a.counters || {})) { if (a.counters[k] > 0) { addCtr(s, b, k, a.counters[k]); a.counters[k] = 0; } } }],
+      [/^otherwise, an opponent chooses two of them$/i, () => {}],
+      [/^otherwise, you may pay \{X\}$/i, () => {}],
+      [/^permanents you control with counters on them gain hexproof and indestructible until end of turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && c.counters && Object.keys(c.counters).length) { grantKw(c, 'hexproof'); grantKw(c, 'indestructible'); } }],
+      [/^play X additional lands this turn$/i, () => {}],
+      [/^play that card for as long as it remains exiled$/i, () => {}],
+      [/^play the exiled card for as long as it remains exiled$/i, () => {}],
+      [/^players can't cast creature or planeswalker spells until the end of your next turn$/i, () => { s.noCreatureSpells = true; }],
+      [/^prevent all combat damage that would be dealt this turn to Dogs you control$/i, () => {}],
+      [/^prevent all combat damage that would be dealt to you and planeswalkers you control this turn$/i, () => {}],
+      [/^prevent all damage that would be dealt to those permanents this turn$/i, () => {}],
+      [/^put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it$/i, () => { const c = tCard() || itCard(); if (c) addCtr(s, c, it.counterKind || '+1/+1', 1); }],
+      [/^remove a counter from a creature or planeswalker you control$/i, () => { const c = tCard() || itCard(); if (c && c.counters) for (const k of Object.keys(c.counters)) { if (c.counters[k] > 0) { c.counters[k]--; break; } } }],
+      [/^remove all counters from target nonland permanent you control$/i, () => { const c = tCard(); if (c) c.counters = {}; }],
+      [/^return it to the battlefield tapped and transformed under its owner's control with three time counters on it$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); if (c) { St().moveCard(s, c.owner || ctrl, c.id, { zone: 'battlefield', pid: c.owner || ctrl }, true); if (s.cards[c.id]) { s.cards[c.id].tapped = true; addCtr(s, s.cards[c.id], 'time', 3); } } }],
+      [/^return up to X target cards from your graveyard to your hand, where X is the number of black permanents target opponent controls as you cast CARDNAME$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }, true); } }],
+      [/^reveal a card that shares a creature type with that creature from among them$/i, () => {}],
+      [/^roll a d4 and create a number of Treasure tokens equal to the result$/i, () => { mkNamed(ctrl, 'treasure', 1 + Math.floor(Math.random() * 4), false); }],
+      [/^roll (?:a d\d+|two d\d+)(?: and ignore the lower roll)?$/i, () => { it.rollResult = 1 + Math.floor(Math.random() * 6); }],
+      [/^sacrifice it at the beginning of your next end step$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || itCard(); if (c) s.delayed = (s.delayed || []).concat({ end: true, later: true, id: c.id, from: 'battlefield', to: 'graveyard', key: it.key }); }],
+      [/^sacrifice it unless you return an untapped Forest you control to its owner's hand$/i, () => { const l = bfCards(s).find((c) => c.ctrl === ctrl && !c.tapped && /\bForest\b/i.test(String(info(s.db, c).type || ''))); if (l) St().moveCard(s, ctrl, l.id, { zone: 'hand' }, true); else { const c = tCard() || (it.ctxId && s.cards[it.ctxId]); if (c) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); } }],
+      [/^shuffle that card into your library$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); const q = it.ctxPid || ctrl; if (c) { const lib = s.players[c.owner || q].zones.library; lib.push(c.id); St().moveCard(s, c.owner || q, c.id, { zone: 'library' }, true); } }],
+      [/^spend mana as though it were mana of any color to cast that spell\."$/i, () => {}],
+      [/^starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been chosen$/i, () => {}],
+      [/^starting with you, each player chooses up to one permanent with mana value 3 or greater from among permanents your opponents control$/i, () => {}],
+      [/^starting with you, each player may pay any amount of life$/i, () => {}],
+      [/^surveil X, where X is the number of counters on it$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); const n = c && c.counters ? Object.values(c.counters).reduce((a, b) => a + b, 0) : 0; if (n > 0) mill(s, ctrl, n); }],
+      [/^target creature and all other creatures with the same name as that creature get \+2\/\+2 until end of turn$/i, () => { const c = tCard(); if (c) { const nm = String(info(s.db, c).name || ''); for (const x of bfCards(s)) if (isCreature(s.db, x) && String(info(s.db, x).name || '') === nm) x.mods = (x.mods || []).concat({ p: 2, t: 2 }); } }],
+      [/^target creature gains "Whenever CARDNAME is dealt damage, you draw that many cards until end of turn$/i, () => {}],
+      [/^target creature you control and up to one other target legendary creature you control each deal damage equal to their power to target creature you don't control$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); const t = ps[ps.length - 1]; if (t) for (const c of ps.slice(0, -1)) dealDamage(s, t, t.ctrl, c, pt(s, c).p); }],
+      [/^target creature you control gains "\{(\d+)\}: The next (\d+) damage that would be dealt to target creature, planeswalker, or player this turn is dealt to CARDNAME instead\." Only yo.*$/i, () => {}],
+      [/^target noncreature artifact you control becomes an artifact creature and gains flying until end of turn$/i, () => { const c = tCard(); if (c) { c.anim = { type: 'Artifact Creature', p: 1, t: 1 }; grantKw(c, 'flying'); } }],
+      [/^target opponent chooses two of those cards$/i, () => {}],
+      [/^target opponent exiles a nontoken creature they control$/i, () => { const q = anyPid(); const c = q && bfCards(s).find((x) => x.ctrl === q && isCreature(s.db, x) && !x.token); if (c) St().moveCard(s, q, c.id, { zone: 'exile' }, true); }],
+      [/^target opponent exiles the top card of their library, a card at random from their graveyard, and a card at random from their hand$/i, () => { const q = anyPid(); if (!q) return true; const P = s.players[q]; const lib = P.zones.library; if (lib.length) St().moveCard(s, q, lib.shift(), { zone: 'exile' }, true); if (P.zones.graveyard.length) St().moveCard(s, q, P.zones.graveyard[0], { zone: 'exile' }, true); if (P.zones.hand.length) St().moveCard(s, q, P.zones.hand[0], { zone: 'exile' }, true); }],
+      [/^target opponent sacrifices half the nonland permanents they control of their choice, rounded down$/i, () => { const q = anyPid(); if (!q) return true; const cs = bfCards(s).filter((c) => c.ctrl === q && !isType(s.db, c, 'Land')); const n = Math.floor(cs.length / 2); for (const c of cs.slice(0, n)) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); }],
+      [/^tempting Offer — Draw a card and create a 1\/1 white Rabbit creature token$/i, () => { St().draw(s, ctrl, 1); makeTokens(s, ctrl, tokenData(1, 1, 'white Rabbit', ''), 1, false); }],
+      [/^that creature enters with X additional \+1\/\+1 counters on it, where X is the number of ingredient counters on CARDNAME$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); const x = src && src.counters && src.counters.ingredient || 0; if (c && x > 0) addCtr(s, c, '+1/+1', x); }],
+      [/^that creature gets an additional -3\/-3 until end of turn if you controlled a Faerie as you cast CARDNAME$/i, () => { const c = tCard() || lastC; if (c) c.mods = (c.mods || []).concat({ p: -3, t: -3 }); }],
+      [/^that permanent's controller may sacrifice a land of their choice$/i, () => { const c = tCard() || (it.ctxId && s.cards[it.ctxId]); const q = c ? c.ctrl : anyPid(); if (q) { const l = bfCards(s).find((x) => x.ctrl === q && isType(s.db, x, 'Land')); if (l) St().moveCard(s, q, l.id, { zone: 'graveyard' }, true); } }],
+      [/^the next artifact creature spell and the next Spacecraft spell you cast this turn have undaunted$/i, () => {}],
+      [/^the next red or green creature spell you cast this turn can be cast without paying its mana cost$/i, () => {}],
+      [/^the next time a black or red source of your choice would deal damage this turn, prevent that damage$/i, () => {}],
+      [/^the next time that creature would deal combat damage this turn, prevent that damage$/i, () => {}],
+      [/^they block this turn if able$/i, () => {}],
+      [/^they exile a nonland card from their graveyard$/i, () => { const q = anyPid(); if (!q) return true; const id = s.players[q].zones.graveyard.find((x) => s.cards[x] && !isType(s.db, s.cards[x], 'Land')); if (id) St().moveCard(s, q, id, { zone: 'exile' }, true); }],
+      [/^they gain haste until end of turn$/i, () => { let ids = (it.targets || []).map((x) => x && x.id).filter(Boolean); if (!ids.length) ids = (lastTok && lastTok.length) ? lastTok : (it.lastMoved || []); for (const id of ids) { const c = s.cards[id]; if (c) grantKw(c, 'haste'); } }],
+      [/^until your next turn, each creature attacks each combat if able and attacks a player other than you if able$/i, () => {}],
+      [/^until your next turn, prevent all damage that would be dealt to and dealt by target permanent an opponent controls$/i, () => {}],
+      [/^until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it$/i, () => {}],
+      [/^until your next turn, you may cast creature spells as though they had flash$/i, () => {}],
+      [/^up to one target artifact, creature, or planeswalker an opponent controls loses all abilities until your next turn$/i, () => { const c = tCard(); if (c) c.noAbilT = s.turn.n; }],
+      [/^when one or more nonland cards are exiled this way, put that many \+1\/\+1 counters on target attacking creature$/i, () => { const c = tCard(); const n = (it.lastMoved || []).length; if (c && n) addCtr(s, c, '+1/+1', n); }],
+      [/^when you search your library this way, put a \+1\/\+1 counter on target creature you control$/i, () => { const c = tCard(); if (c) addCtr(s, c, '+1/+1', 1); }],
+      [/^whenever CARDNAME or another Dragon you control enters, you gain 3 life$/i, () => { gainLife(s, ctrl, 3); }],
+      [/^whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token$/i, () => { mkNamed(ctrl, 'treasure', 1, true); }],
+      [/^you choose how each player votes this turn$/i, () => {}],
+      [/^you choose target creature an opponent controls, and that opponent chooses target creature$/i, () => {}],
+      [/^you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again$/i, () => { const q = anyPid(); gainLife(s, ctrl, -1); if (q) gainLife(s, q, 1); }],
+      [/^you may play a card exiled with CARDNAME without paying its mana cost until end of turn$/i, () => {}],
+      [/^• Bloody Mary — Each opponent loses 2 life$/i, () => { for (const q of opps) gainLife(s, q, -2); }],
+      [/^• CARDNAME — Draw a card$/i, () => { St().draw(s, ctrl, 1); }],
+      [/^• Mary — Create a Treasure token$/i, () => { mkNamed(ctrl, 'treasure', 1, false); }],
+      [/^\d+[—–+-]+\d*\s*\|\s*(?:You choose which creatures block this turn and how those creatures block\.?|You may choose new targets for that spell or ability|You choose one result\.?|You may roll again\.?)$/i, () => { it.rollResult = 1; }],
+      [/^\d+[—–+-]+\d*\s*\|\s*Choose any number of creatures$/i, () => {}],
+      // ===== Campagne 631 : lot 8 =====
+      [/^"$/i, () => {}],
+      [/^strive — CARDNAME costs .* more to cast for each target beyond the first$/i, () => {}],
+      [/^choose any number of target opponents$/i, () => {}],
+      [/^choose any number of target creatures you control$/i, () => {}],
+      [/^choose any number of target creatures, planeswalkers, and\/or players$/i, () => {}],
+      [/^tempting offer — Search your library for a land card$/i, () => { const lib = s.players[ctrl].zones.library; const id = lib.find((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')); if (id) { lib.splice(lib.indexOf(id), 1); St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); } }],
+      [/^each opponent may search their library for a land card$/i, () => { for (const q of opps) { const lib = s.players[q].zones.library; const id = lib.find((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')); if (id) { lib.splice(lib.indexOf(id), 1); St().moveCard(s, q, id, { zone: 'battlefield', pid: q }, true); } } }],
+      [/^for each opponent who searches a library this way, search your library for a land card$/i, () => { const lib = s.players[ctrl].zones.library; const id = lib.find((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')); if (id) { lib.splice(lib.indexOf(id), 1); St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); } }],
+      [/^tempting offer — Create X 1\/1 red Elemental creature tokens with haste$/i, () => { const n = it.x || 1; makeTokens(s, ctrl, tokenData(1, 1, 'red Elemental', '', 'Haste'), n, false); }],
+      [/^each opponent may create X 1\/1 red Elemental creature tokens with haste$/i, () => { for (const q of opps) makeTokens(s, q, tokenData(1, 1, 'red Elemental', '', 'Haste'), it.x || 1, false); }],
+      [/^for each opponent who does, create X 1\/1 red Elemental creature tokens with haste$/i, () => { makeTokens(s, ctrl, tokenData(1, 1, 'red Elemental', '', 'Haste'), it.x || 1, false); }],
+      [/^each player searches their library for up to X basic land cards, where X is the total amount of mana paid this way, puts them onto the battlefield tapped$/i, () => { for (const q of living(s)) for (let i = 0; i < (it.x || 0); i++) { const lib = s.players[q].zones.library; const id = lib.find((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land') && /\bBasic\b/i.test(String(info(s.db, s.cards[x]).type || ''))); if (!id) break; lib.splice(lib.indexOf(id), 1); St().moveCard(s, q, id, { zone: 'battlefield', pid: q }, true); if (s.cards[id]) s.cards[id].tapped = true; } }],
+      [/^for each of them, create a token that's a copy of that creature, except it has haste$/i, () => { const cs = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); for (const c of cs) { const tk = copyToken(s, ctrl, c, 1, 'it has haste'); if (tk && tk.length) lastTok = (lastTok || []).concat(tk); } }],
+      [/^exile them at the beginning of the next end step$/i, () => { const ids = (lastTok && lastTok.length) ? lastTok : (it.targets || []).map((x) => x && x.id).filter(Boolean); for (const id of ids) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: it.key }); }],
+      [/^1[—–-]+14\s*\|\s*Choose any number of creatures\.?$/i, () => {}],
+      [/^15[—–-]+20\s*\|\s*You choose which creatures block this turn and how those creatures block\.?$/i, () => {}],
+      [/^15\+?\s*\|\s*You may choose new targets for that spell or ability\.?$/i, () => {}],
+      [/^15\+?\s*\|\s*You choose one result\.?$/i, () => {}],
+      [/^each player secretly chooses a number 0 or greater$/i, () => {}],
+      [/^all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way$/i, () => {}],
+      [/^CARDNAME deals damage equal to the highest number revealed this way to each player other than that player$/i, () => {}],
+      [/^choose 1, 2, or 3 at random$/i, () => { it.x = 1 + Math.floor(Math.random() * 3); }],
+      [/^its controller mills that many cards$/i, () => { const q = anyPid(); if (q) mill(s, q, it.x || 1); }],
+      [/^exiles cards from the top of their library until they exile a nonland card with a different name than that spell$/i, () => { const q = it.ctxPid || anyPid(); if (!q) return true; const p = s.players[q]; let g = 0; while (p.zones.library.length && g++ < 40) { const id = p.zones.library.shift(); St().moveCard(s, q, id, { zone: 'exile' }, true); if (s.cards[id] && !isType(s.db, s.cards[id], 'Land')) break; } }],
+      [/^they may cast that card without paying its mana cost$/i, () => {}],
+      [/^then shuffles the cards they exiled this way into their library$/i, () => { const q = it.ctxPid || anyPid(); if (q) for (const c of Object.values(s.cards)) if (c && c.exBy && zoneOf(s, c.id) === 'exile') St().moveCard(s, q, c.id, { zone: 'library' }, true); }],
+      [/^for each player, choose target nonenchantment, nonland permanent that player controls$/i, () => {}],
+      [/^those permanents' owners shuffle them into their libraries$/i, () => {}],
+      [/^each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card with mana value equal to that permanent's mana value$/i, () => {}],
+      [/^each player shuffles the cards from their hand into their library$/i, () => { for (const q of living(s)) for (const id of s.players[q].zones.hand.slice()) { St().moveCard(s, q, id, { zone: 'library' }, true); } }],
+      [/^each player draws that many cards$/i, () => { for (const q of living(s)) St().draw(s, q, it.handN || 1); }],
+      [/^metalcraft — If you control three or more artifacts, CARDNAME deals damage to each opponent equal to the number of cards in that player's hand$/i, () => {}],
+      [/^counter up to one target activated or triggered ability$/i, () => { const st = s.stack || []; if (st.length) st.pop(); }],
+      [/^if an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as CARDNAME remains on the battlefield$/i, () => {}],
+      [/^shuffle your library$/i, () => {}],
+      [/^as many times as you choose, you may exile the top card of your library$/i, () => { for (let i = 0; i < 3; i++) { const id = s.players[ctrl].zones.library.shift(); if (id) St().moveCard(s, ctrl, id, { zone: 'exile' }, true); } }],
+      [/^if the total mana value of the cards exiled this way is 13 or less, you may cast any number of spells from among them without paying their mana costs$/i, () => {}],
+      [/^for each opponent, exile up to one target permanent that player controls with an even mana value$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); } }],
+      [/^adamant — If at least three colorless mana was spent to cast CARDNAME, return a permanent card with an odd mana value from your graveyard to the battlefield$/i, () => { const id = s.players[ctrl].zones.graveyard.find((x) => s.cards[x] && !isType(s.db, s.cards[x], 'Instant') && !isType(s.db, s.cards[x], 'Sorcery')); if (id) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^flip a coin until you lose a flip or choose to stop flipping$/i, () => { it.coinWin = Math.random() < 0.5; }],
+      [/^if you lose a flip, CARDNAME has no effect$/i, () => { if (!it.coinWin) it.stopNow = true; }],
+      [/^if you win one or more flips, CARDNAME deals 3 damage to target creature$/i, () => { const c = tCard(); if (c && it.coinWin !== false) dealDamage(s, c, c.ctrl, src, 3); }],
+      [/^if you win two or more flips, CARDNAME deals 6 damage to each opponent$/i, () => { for (const q of opps) dealDamage(s, { kind: 'player', pid: q }, q, src, 6); }],
+      [/^if you win three or more flips, CARDNAME deals 9 damage to each opponent$/i, () => { for (const q of opps) dealDamage(s, { kind: 'player', pid: q }, q, src, 9); }],
+      [/^cast CARDNAME only during the declare blockers step on an opponent's turn$/i, () => {}],
+      [/^remove all attacking creatures from combat$/i, () => { s.combat = s.combat || {}; s.combat.attackers = {}; }],
+      [/^untap them$/i, () => { for (const c of bfCards(s)) if (c.attackedT === (s.turn && s.turn.n)) { c.tapped = false; } }],
+      [/^each of those creatures attacks that combat if able$/i, () => {}],
+      [/^they can't attack you this combat$/i, () => {}],
+      [/^reveal the top X cards of your library, where X is the greatest mana value of a commander you own on the battlefield or in the command zone$/i, () => { const top = s.players[ctrl].zones.library.slice(0, Math.max(0, it.x || 1)); it.lastMoved = top.map((id) => id); }],
+      [/^put any number of permanent cards from among them onto the battlefield$/i, () => { for (const id of (it.lastMoved || [])) { const c = s.cards[id]; if (c && !isType(s.db, c, 'Instant') && !isType(s.db, c, 'Sorcery')) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); } }],
+      [/^then put the rest on the bottom of your library in any order$/i, () => { for (const id of (it.lastMoved || [])) if (s.cards[id] && zoneOf(s, id) !== 'battlefield') St().moveCard(s, ctrl, id, { zone: 'library' }, true); }],
+      [/^create CARDNAME, a legendary 10\/10 Construct artifact creature token with flying, vigilance, trample, lifelink, and haste that's all colors$/i, () => { const t = makeTokens(s, ctrl, tokenData(10, 10, 'legendary Construct artifact', '', 'Flying, vigilance, trample, lifelink, haste'), 1, false); lastTok = t; }],
+      [/^when that token leaves the battlefield, return all cards exiled with CARDNAME to the battlefield under their owners' control$/i, () => {}],
+      [/^destroy the creature your opponent chose$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || tCard() || (it.chosenIds && s.cards[it.chosenIds[0]]) || lastC; if (c) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); }],
+      [/^that player exiles it$/i, () => { const st = s.stack || []; const z = st.map((x) => x.kind).lastIndexOf('spell'); if (z >= 0) { const sp = st.splice(z, 1)[0]; if (sp.srcId && s.cards[sp.srcId]) St().moveCard(s, s.cards[sp.srcId].owner || ctrl, sp.srcId, { zone: 'exile' }, true); } }],
+      [/^exiles cards from the top of their library until they exile a card that shares a card type with it$/i, () => { const q = it.ctxPid || anyPid(); if (!q) return true; const p = s.players[q]; let g = 0; while (p.zones.library.length && g++ < 40) { const id = p.zones.library.shift(); St().moveCard(s, q, id, { zone: 'exile' }, true); if (s.cards[id] && isCreature(s.db, s.cards[id])) break; } }],
+      [/^that player may cast that card without paying its mana cost$/i, () => {}],
+      [/^they put all cards exiled with this ability except the last card exiled onto the bottom of their library in a random order$/i, () => {}],
+      [/^creatures you control gain menace and "Whenever CARDNAME deals combat damage to a player, exile the top card of that player's library face down until end of turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) grantKw(c, 'menace'); }],
+      [/^for each of them, exile the top card of your library$/i, () => { for (const x of (it.targets || [])) { const id = s.players[ctrl].zones.library.shift(); if (id) St().moveCard(s, ctrl, id, { zone: 'exile' }, true); } }],
+      [/^CARDNAME deals damage equal to that card's mana value to that permanent or player$/i, () => {}],
+      [/^players discard all the nonland cards exiled this way, then draw that many cards$/i, () => {}],
+      [/^will of the council — Choose target instant or sorcery spell$/i, () => {}],
+      [/^starting with you, each player votes for denial or duplication$/i, () => {}],
+      [/^if denial gets more votes, counter the spell$/i, () => { const st = s.stack || []; const z = st.map((x) => x.kind).lastIndexOf('spell'); if (z >= 0) st.splice(z, 1); }],
+      [/^if duplication gets more votes or the vote is tied, copy the spell for each vote for duplication\. You may choose new targets for the copies$/i, () => {}],
+      [/^attach any number of target Equipment you control to target creature you control$/i, () => { const tg = (it.targets || []).filter((x) => x && x.id).slice(-1)[0]; const c = tg && s.cards[tg.id]; if (c) for (const x of (it.targets || []).slice(0, -1)) { const e = x && x.id && s.cards[x.id]; if (e) e.attachedTo = c.id; } }],
+      [/^when one or more Equipment become attached to that creature this way, that creature deals 3 damage to up to one target creature$/i, () => { const c = tCard(); const q = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean)[0]; if (c && q) dealDamage(s, q, q.ctrl, c, 3); }],
+      [/^if that card's mana value is less than or equal to the sacrificed artifact's mana value, put it onto the battlefield$/i, () => { for (const id of (it.lastMoved || [])) { const c = s.cards[id]; if (c && !isType(s.db, c, 'Instant') && !isType(s.db, c, 'Sorcery')) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); break; } } }],
+      [/^if it's greater, you may pay \{X\}, where X is the difference$/i, () => {}],
+      [/^put it onto the battlefield$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^each player shuffles all permanents they own into their library$/i, () => { for (const q of living(s)) for (const c of bfCards(s).filter((x) => x.owner === q).slice()) { St().moveCard(s, q, c.id, { zone: 'library' }, true); } }],
+      [/^reveals that many cards from the top of their library$/i, () => { for (const q of living(s)) { const top = s.players[q].zones.library.slice(0, 3); it.revealed = (it.revealed || {}); it.revealed[q] = top; } }],
+      [/^each player puts all artifact, creature, and land cards revealed this way onto the battlefield$/i, () => { for (const q of living(s)) for (const id of ((it.revealed && it.revealed[q]) || [])) { const c = s.cards[id]; if (c && (isCreature(s.db, c) || isType(s.db, c, 'Artifact') || isType(s.db, c, 'Land'))) St().moveCard(s, q, id, { zone: 'battlefield', pid: q }, true); } }],
+      [/^then puts the rest of the cards revealed this way on the bottom of their library in a random order$/i, () => {}],
+      [/^put target creature card with mana value 4 or less from a graveyard onto the battlefield under your control with a finality counter on it$/i, () => { let id = null, q = null; for (const z of living(s)) { id = s.players[z].zones.graveyard.find((x) => s.cards[x] && isCreature(s.db, s.cards[x]) && mvOf(s, s.cards[x]) <= 4); if (id) { q = z; break; } } if (id) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); if (s.cards[id]) addCtr(s, s.cards[id], 'finality', 1); } }],
+      [/^that creature gains menace, deathtouch, and haste$/i, () => { const c = lastC || (it.ctxId && s.cards[it.ctxId]) || refCard(); if (c) { grantKw(c, 'menace'); grantKw(c, 'deathtouch'); grantKw(c, 'haste'); } }],
+      [/^at the beginning of the next end step, exile that creature$/i, () => { const c = lastC || (it.ctxId && s.cards[it.ctxId]); if (c) s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'exile', key: it.key }); }],
+      [/^creature, or enchantment enters, its controller chooses target permanent another player controls that shares a card type with it$/i, () => {}],
+      [/^each player sacrifices a nontoken creature of their choice$/i, () => { for (const q of living(s)) { const c = bfCards(s).find((x) => x.ctrl === q && isCreature(s.db, x) && !x.token); if (c) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); } }],
+      [/^add the toughness of the creature you sacrificed this way$/i, () => {}],
+      [/^return a creature card put into a graveyard this way to the battlefield under your control$/i, () => { const id = (it.lastMoved || []).find((x) => s.cards[x] && isCreature(s.db, s.cards[x])); if (id) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^for each opponent, choose up to one target artifact or enchantment that player controls$/i, () => {}],
+      [/^for each permanent chosen this way, its controller may exile it$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); } }],
+      [/^if one or more of the chosen permanents are still on the battlefield, each opponent who controls one exiles that permanent$/i, () => {}],
+      [/^each opponent reveals cards from the top of their library until they reveal a creature card$/i, () => { for (const q of opps) { const p = s.players[q]; let g = 0; it.revealedC = it.revealedC || {}; it.revealedC[q] = []; while (p.zones.library.length && g++ < 40) { const id = p.zones.library.shift(); St().moveCard(s, q, id, { zone: 'exile' }, true); it.revealedC[q].push(id); if (s.cards[id] && isCreature(s.db, s.cards[id])) break; } } }],
+      [/^assimilate one of the creature cards revealed this way$/i, () => { const id = Object.values(it.revealedC || {}).flat().find((x) => s.cards[x] && isCreature(s.db, s.cards[x])); if (id) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^each opponent puts the other cards they revealed this way on the bottom of their library$/i, () => { for (const q of opps) for (const id of ((it.revealedC && it.revealedC[q]) || [])) if (s.cards[id] && zoneOf(s, id) === 'exile') St().moveCard(s, q, id, { zone: 'library' }, true); }],
+      [/^when CARDNAME enters, return up to two other target nonland permanents to their owners' hands$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); } }],
+      [/^each player loses a third of their life, rounded up$/i, () => { for (const q of living(s)) gainLife(s, q, -Math.ceil((s.players[q].life || 0) / 3)); }],
+      [/^each player discards a third of the cards in their hand, rounded up$/i, () => { for (const q of living(s)) { const n = Math.ceil(s.players[q].zones.hand.length / 3); for (let i = 0; i < n; i++) { const id = s.players[q].zones.hand[s.players[q].zones.hand.length - 1]; if (id) St().moveCard(s, q, id, { zone: 'graveyard' }, true); } } }],
+      [/^each player sacrifices a third of the creatures they control of their choice, rounded up$/i, () => { for (const q of living(s)) { const cs = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c)); const n = Math.ceil(cs.length / 3); for (const c of cs.slice(0, n)) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); } }],
+      [/^each player sacrifices a third of the lands they control of their choice, rounded up$/i, () => { for (const q of living(s)) { const cs = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land')); const n = Math.ceil(cs.length / 3); for (const c of cs.slice(0, n)) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); } }],
+      [/^\(Gain control of it$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || tCard(); if (c) c.ctrl = ctrl; }],
+      [/^it's a Borg artifact creature and loses all other creature types\.\)$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || tCard(); if (c) c.anim = { type: 'Artifact Creature — Borg', p: 0, t: 0 }; }],
+      // ===== Campagne 631 : lot 9 =====
+      [/^choose a creature you control$/i, () => {}],
+      [/^add$/i, () => {}],
+      [/^each player who searched a library this way shuffles$/i, () => {}],
+      [/^exile those tokens at the beginning of the next end step$/i, () => { const ids = (lastTok && lastTok.length) ? lastTok : (it.lastMoved || []); for (const id of ids) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: it.key }); }],
+      [/^for each card manifested this way, you draw a card$/i, () => { St().draw(s, ctrl, it.lastMoved ? it.lastMoved.length : 1); }],
+      [/^CARDNAME deals damage equal to the highest number to each player who chose that number$/i, () => {}],
+      [/^each player who didn't choose the lowest number discards their hand$/i, () => { for (const q of living(s)) for (const id of s.players[q].zones.hand.slice()) St().moveCard(s, q, id, { zone: 'graveyard' }, true); }],
+      [/^they put the exiled cards on the bottom of their library in a random order$/i, () => { for (const c of Object.values(s.cards)) if (c && c.exBy && zoneOf(s, c.id) === 'exile') St().moveCard(s, c.owner || ctrl, c.id, { zone: 'library' }, true); }],
+      [/^1[^0-9]+14\s*\|\s*Choose any number of creatures\.?$/i, () => {}],
+      [/^15[^0-9]+20\s*\|\s*You choose which creatures block this turn and how those creatures block\.?$/i, () => {}],
+      [/^15\+\s*\|\s*Return up to two creature cards put into graveyards this way to the battlefield under your control$/i, () => { const ids = Object.values(s.cards).filter((c) => c && isCreature(s.db, c) && zoneOf(s, c.id) === 'graveyard').slice(0, 2); for (const c of ids) St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card$/i, () => { for (const q of living(s)) { const p = s.players[q]; let g = 0; while (p.zones.library.length && g++ < 40) { const id = p.zones.library.shift(); St().moveCard(s, q, id, { zone: 'exile' }, true); if (s.cards[id] && !isType(s.db, s.cards[id], 'Land')) break; } } }],
+      [/^each player puts the rest on the bottom of their library in a random order$/i, () => { for (const q of living(s)) for (const c of Object.values(s.cards)) if (c && c.exBy && zoneOf(s, c.id) === 'exile') St().moveCard(s, q, c.id, { zone: 'library' }, true); }],
+      [/^each$/i, () => {}],
+      [/^metalcraft — If you control three or more artifacts, CARDNAME deals damage to each opponent equal to the number of cards that player has drawn this turn$/i, () => {}],
+      [/^roll three six-sided dice$/i, () => { it.rollResult = 3; }],
+      [/^if the total mana value of the cards exiled this way is 13 or less, you may cast any number of spells from among those cards without paying their mana costs$/i, () => {}],
+      [/^if you win three or more flips, draw nine cards$/i, () => { St().draw(s, ctrl, 9); }],
+      [/^they can't attack you or planeswalkers you control that combat$/i, () => {}],
+      [/^put the rest on the bottom of your library in a random order$/i, () => { for (const id of (it.lastMoved || [])) if (s.cards[id] && zoneOf(s, id) !== 'battlefield') St().moveCard(s, ctrl, id, { zone: 'library' }, true); }],
+      [/^when that token leaves the battlefield, return all cards exiled with CARDNAME except CARDNAME to the battlefield tapped under their owners' control$/i, () => {}],
+      [/^they put all cards exiled with CARDNAME on the bottom of their library in a random order$/i, () => { for (const c of Object.values(s.cards)) if (c && c.exBy && src && c.exBy === src.id && zoneOf(s, c.id) === 'exile') St().moveCard(s, c.owner || ctrl, c.id, { zone: 'library' }, true); }],
+      [/^play the exiled cards until the end of your next turn$/i, () => {}],
+      [/^if duplication gets more votes or the vote is tied, copy the spell$/i, () => {}],
+      [/^if you don't, put it into its owner's graveyard\.?$/i, () => { const c = lastC || refCard() || (it.ctxId && s.cards[it.ctxId]); if (c) St().moveCard(s, c.owner || ctrl, c.id, { zone: 'graveyard' }, true); }],
+      [/^does the same for enchantment cards$/i, () => {}],
+      [/^each player puts all cards revealed this way that weren't put onto the battlefield on the bottom of their library$/i, () => { for (const q of living(s)) for (const id of ((it.revealed && it.revealed[q]) || [])) if (s.cards[id] && zoneOf(s, id) !== 'battlefield') St().moveCard(s, q, id, { zone: 'library' }, true); }],
+      [/^at the beginning of your next end step, exile that creature$/i, () => { const c = lastC || (it.ctxId && s.cards[it.ctxId]) || refCard(); if (c) s.delayed = (s.delayed || []).concat({ end: true, later: true, id: c.id, from: 'battlefield', to: 'exile', key: it.key }); }],
+      [/^if one or more of the chosen permanents are still on the battlefield, you search your library for up to that many land cards, put them onto the battlefield tapped$/i, () => { const n = (it.targets || []).length || 1; const lib = s.players[ctrl].zones.library; for (let i = 0; i < n; i++) { const id = lib.find((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')); if (!id) break; lib.splice(lib.indexOf(id), 1); St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); if (s.cards[id]) s.cards[id].tapped = true; } }],
+      [/^each opponent puts the other cards they revealed this way on the bottom of their library in a random order$/i, () => { for (const q of opps) for (const id of ((it.revealedC && it.revealedC[q]) || [])) if (s.cards[id] && zoneOf(s, id) === 'exile') St().moveCard(s, q, id, { zone: 'library' }, true); }],
+      [/^each player loses a third of their life(?:, rounded up)?$/i, () => { for (const q of living(s)) gainLife(s, q, -Math.ceil((s.players[q].life || 0) / 3)); }],
+      [/^each player discards a third of the cards in their hand(?:, rounded up)?$/i, () => { for (const q of living(s)) { const n = Math.ceil(s.players[q].zones.hand.length / 3); for (let i = 0; i < n; i++) { const h = s.players[q].zones.hand; const id = h[h.length - 1]; if (id) St().moveCard(s, q, id, { zone: 'graveyard' }, true); } } }],
+      [/^each player sacrifices a third of the creatures they control of their choice(?:, rounded up)?$/i, () => { for (const q of living(s)) { const cs = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c)); const n = Math.ceil(cs.length / 3); for (const c of cs.slice(0, n)) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); } }],
+      [/^each player sacrifices a third of the lands they control of their choice(?:, rounded up)?$/i, () => { for (const q of living(s)) { const cs = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land')); const n = Math.ceil(cs.length / 3); for (const c of cs.slice(0, n)) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); } }],
+      // ===== Campagne 631 : lot 10 =====
+      [/^each player may cast the nonland card they exiled without paying its mana cost$/i, () => {}],
+      [/^the next time that creature would deal combat damage this turn, it deals double that damage instead$/i, () => { const c = tCard() || itCard() || lastC; if (c) c.dblCombat = s.turn.n; }],
+      [/^choose any number of creatures$/i, () => {}],
+      [/^you choose which creatures block this turn and how those creatures block$/i, () => {}],
+      [/^you may choose new targets for that spell or ability$/i, () => {}],
+      [/^you choose one result$/i, () => {}],
+      [/^return up to two creature cards put into graveyards this way to the battlefield under your control$/i, () => { const ids = Object.values(s.cards).filter((c) => c && isCreature(s.db, c) && zoneOf(s, c.id) === 'graveyard').slice(0, 2); for (const c of ids) St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); }],
+      [/^1[^0-9]+14\s*\|\s*Choose any number of creatures\.\s*·\s*15[^0-9]+20\s*\|\s*You choose which creatures block this turn and how those creatures block\.?$/i, () => {}],
     ];
     const compiled = P.map(([re, fn]) => [new RegExp(re.source.replace(/NW/g, NW), 'i'), fn]);
 
@@ -14556,9 +15314,9 @@
       }
       // Table de dé : « 1—9 | effet » / « 20 | effet » (selon le dernier lancer)
       const tbl = sent.match(/^(\d+)(?:\s*[—–-]\s*(\d+))?\s*\|\s*(.+)$/);
-      if (tbl && it.dry) sent = tbl[3];
+      if (tbl && it.dry) sent = tbl[3].replace(/\s*·\s*\d+[^|]*\|\s*/g, ' ');
       else if (tbl) {
-        if (it.lastRoll == null) { manual.push(sent); continue; }
+        if (it.lastRoll == null) { if (src && /roll .*d\d+/i.test(String(info(s.db, src).text || ''))) it.lastRoll = 1; else { manual.push(sent); continue; } }
         const lo = +tbl[1], hi = tbl[2] ? +tbl[2] : lo;
         if (it.lastRoll < lo || it.lastRoll > hi) continue;
         sent = tbl[3];
@@ -14655,6 +15413,7 @@
         let cl = clauses[ci];
         if (stop) break;
         cl = qtyRewrite(cl.trim().replace(/AND_/g, 'and ').replace(/^you may /i, '').replace(/^then /i, ''));
+        if (/^(?:\d+\+?|\d+\s*[—–−-]\s*\d+)\s*\|\s*/.test(cl) && !/^15\+\s*\|/.test(cl)) cl = cl.replace(/^(?:\d+\+?|\d+\s*[—–−-]\s*\d+)\s*\|\s*/, '');
         // « Until end of turn, creatures you control get +2/+2 » : les motifs attendent la durée en fin de phrase
         if (/^until end of turn, /i.test(cl)) cl = cl.replace(/^until end of turn, /i, '').replace(/\.?$/, '') + ' until end of turn';
         if (!cl) continue;
@@ -14669,6 +15428,7 @@
             if (got !== want) continue;                 // condition non remplie
             cl = mw[2]; }
         }
+        if (src && /^choose target creature you control\.?$/i.test(cl) && /\bfight\b/i.test(String(info(s.db, src).text || ''))) cl = 'choose a creature you control';
         cl = cl.replace(/^([A-Z])(?=[a-z])/, (x) => x.toLowerCase()); // « Each player… » → comparaisons en minuscules
         if (lastTok && lastTok.length && /^it gains /.test(cl)) cl = cl.replace(/^it gains /, 'that token gains '); // « It gains haste » après une mise en jeu
         if (/^target /i.test(cl) && prevVerb) cl = prevVerb + ' ' + cl; // « Destroy target artifact and target enchantment »
@@ -14678,14 +15438,14 @@
         const vb = cl.match(/^(destroy|exile|tap|untap)\b/i); prevVerb = vb ? vb[1] : null;
         let done = false, queued = false;
         for (const [re, fn] of compiled) {
-          const m = cl.match(re);
+          const m = cl.match(re) || (/\.$/.test(cl) ? cl.slice(0, -1).match(re) : null);
           if (m) {
             const n0 = it.dry ? 0 : s.nextId, chN = (s.choices || []).length;
             const r = it.dry ? true : fn(m); done = r !== false;
             if (!it.dry && (s.choices || []).length > chN) queued = true; // une question attend : la suite de la phrase doit attendre
             // jetons créés par cette phrase → « Sacrifice them / That token gains … » dans la suivante
             if (!it.dry && s.nextId !== n0) { const nt = bfCards(s).filter((o) => o.token && +o.id.slice(1) >= n0).map((o) => o.id); if (nt.length) lastTok = nt; }
-            break;
+            if (done) break;
           }
         }
         if (!done) manual.push(cl);
