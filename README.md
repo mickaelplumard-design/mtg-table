@@ -18,14 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 515 cartes automatisées sur 34 482** (88,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 517 cartes automatisées sur 34 482** (88,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 816 cartes automatisées sur 11 361** soit **95,2 %**, et **99,2 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 545 cartes bloquées, 0 sans fiche.
+  **10 817 cartes automatisées sur 11 361** soit **95,2 %**, et **99,2 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 544 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
 - Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
+- Lot 576 : **Shadow of Mortality** (2 decks) — « If your life total is less than your starting life total, this spell costs {X} less to cast, where X is the difference. » La statique Forge `ReduceCost | ValidCard$ Card.Self | CheckSVar$ Y | SVarCompare$ LTZ | Amount$ X` était refusée : `SVarCompare` n'acceptait qu'un seuil numérique (`LT12`) et pas une variable (`LTZ`, `Z` = `Count$YourStartingLife`). `costC` accepte désormais une variable comparée (`(GE|LE|EQ|GT|LT|NE)<SVar>` validée par `fgAmountOk`), et la réduction `X = SVar$Z/Minus.Y` est appliquée au lancement (`fgSelfReduce` déjà câblé). Au passage **Avatar of Might** (corpus) entre aussi.
+  Campagne 631 : **0 anomalie** avant/après sur Shadow of Mortality ; test d'effet rouge puis vert (20 PV → adj 0 ; 8 PV → adj −12, 15 manas dont 3 prélevés), **1278 tests OK**. Decks **10 816 → 10 817 / 11 361** (pondéré 99,2 %), corpus **30 515 → 30 517 / 34 482**, 0 régression statique.
 - Lot 575 : **Imagecrafter**, **Unnatural Selection**, **Mistform Mutant** et **Standardize** — `ChooseType` accepte `InvalidTypes$` (les types interdits, ici Wall, sont retirés des suggestions et validés dans `fgWhy`) ; `Animate` / `AnimateAll` remplacent `Types$ ChosenType` par le type choisi (`me.chosenType`). La créature ciblée — ou toutes les créatures pour Standardize — devient ce type jusqu'à la fin du tour, ses anciens sous-types sont retirés (`RemoveCreatureTypes$`) puis rendus au nettoyage.
   Campagne 631 : **0 anomalie** avant/après sur les 4 cartes ; deux tests d'effet rouges puis verts, **1277 tests OK**. Decks **10 813 → 10 816 / 11 361** (pondéré 99,2 %), corpus **30 512 → 30 515 / 34 482**, 0 régression statique. Standardize : gain en jeu (plus de ✋ au lancement) sans changement du compteur statique.
 - Lot 574 : **Glacierwood Siege** (2 decks) — les enveloppes conditionnées par le mode choisi (`Card.Self+ChosenModeTemur/Sultai`) sont reconnues : `staticRef` accepte aussi les statiques `MayPlay` (`Land.YouOwn` depuis le cimetière), et `fgMays` évalue la condition de l'enveloppe (le mode choisi) avant d'accorder la permission. En Temur, lancer un éphémère ou un rituel déclenche « target player mills four cards » ; en Sultai, les terrains du cimetière sont jouables.
