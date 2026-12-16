@@ -24807,5 +24807,48 @@ for (const mode of ['deux', 'zéro', 'incolore', 'cible partie', 'cible revenue'
   });
 }
 
+const jirinaEffect = 'Humans you control gain hexproof and indestructible until end of turn.';
+const jirinaFixture = {
+  name: 'Jirina, Dauntless General', type: 'Legendary Creature — Human Soldier', cost: '{W}{B}', cmc: 2, power: '2', toughness: '2',
+  text: "When Jirina enters, exile target player's graveyard.\nSacrifice Jirina: " + jirinaEffect,
+};
+for (const mode of ['Forge forcé', 'Forge forcé, source empruntée', 'fiche avec Forge', 'Oracle seul']) {
+  t('Jirina, Dauntless General : sacrifice et protection des Humains — ' + mode, () => {
+    const fixture = Object.assign({}, jirinaFixture);
+    if (mode !== 'Oracle seul') fixture.forge = 'Name:Jirina, Dauntless General\nA:AB$ PumpAll | Cost$ Sac<1/NICKNAME> | ValidCards$ Human.YouCtrl | KW$ Hexproof & Indestructible | SpellDescription$ ' + jirinaEffect;
+    const s = H.game(Object.assign({}, db, {
+      fridayJirina: fixture,
+      fridayHuman: { name: 'Témoin Humain', type: 'Creature — Human', power: '2', toughness: '2', text: '' },
+      fridayChangeling: { name: 'Témoin Changelin', type: 'Creature — Shapeshifter', power: '2', toughness: '2', text: 'Changeling' },
+    }));
+    const owner = mode.includes('empruntée') ? 'B' : 'A';
+    const src = H.add(s, owner, 'fridayJirina', 'battlefield');
+    if (owner === 'B') MT.State._.moveCard(s, 'A', src, { zone: 'battlefield', pid: 'A' }, true);
+    const ally = H.add(s, 'A', 'fridayHuman', 'battlefield');
+    const changeling = H.add(s, 'A', 'fridayChangeling', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const enemy = H.add(s, 'B', 'fridayHuman', 'battlefield');
+    const late = H.add(s, 'A', 'fridayHuman', 'hand');
+    const kw = (id) => MT.Rules.kwOf(s, s.cards[id]);
+    H.act(s, 'A', { type: 'activate', id: src, idx: 0 });
+    if (!s.players[owner].zones.graveyard.includes(src) || s.stack.length !== 1 || s.stack[0].needT || kw(ally).hexproof) return 'sacrifice ou mise en pile sans cible incorrects';
+    // Quand le texte est compris, runEffects le préfère. Vérifier également l’exécution Forge elle-même.
+    if (mode.startsWith('Forge forcé')) {
+      const { fgScript, fgWhy } = MT.Rules._fg;
+      const why = fgWhy(fgScript(fixture, fixture.name), 'A#0');
+      if (why) return 'script Forge refusé : ' + why;
+      s.stack[0].fgForce = true;
+    }
+    H.resolve(s);
+    if (s.log.some((e) => e.kind === 'manual') || s.stack.length) return 'résolution non automatisée';
+    if (![ally, changeling].every((id) => kw(id).hexproof && kw(id).indestructible)) return 'les Humains présents ne gagnent pas les deux mots-clés';
+    MT.State._.moveCard(s, 'A', late, { zone: 'battlefield', pid: 'A' }, true);
+    if ([bear, enemy, late].some((id) => kw(id).hexproof || kw(id).indestructible)) return 'un permanent hors du groupe a reçu la protection';
+    const turn = s.turn.n;
+    H.nextTurn(s);
+    return s.turn.n > turn && [ally, changeling].every((id) => !kw(id).hexproof && !kw(id).indestructible) ? true : 'la protection n’expire pas en fin de tour';
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

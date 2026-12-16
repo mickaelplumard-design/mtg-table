@@ -6324,6 +6324,12 @@
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
   // Types de créature (liste de Forge, res/lists/TypeLists.txt) : pour lire les noms de jetons
   const FG_CTYPES = new Set("advisor aetherborn alien ally angel antelope ape archer archon armadillo artificer army assassin assembly-worker astartes atog aurochs avatar azra badger balloon barbarian bard basilisk bat bear beast beaver beeble beholder berserker bird bison blinkmoth boar bringer brushwagg camarid c'tan camel capybara caribou carrier cat centaur chimera citizen cleric clown cockatrice construct coward coyote crab crocodile cyberman cyclops dalek detective dauthi demigod demon deserter devil dinosaur djinn doctor dog dragon drake dreadnought drix drone druid dryad dwarf echidna efreet egg elder eldrazi elemental elephant elf elk employee eternal eye faerie ferret fish flagbearer fox fractal frog fungus gamer gamma gargoyle germ giant giraffe gith glimmer gnoll gnome goat goblin god golem gorgon graveborn gremlin griffin guest hag halfling hamster harpy hedgehog hellion hero hippo hippogriff homarid homunculus horror horse human hydra hyena illusion imp incarnation inhuman inkling inquisitor insect jackal jellyfish juggernaut kangaroo kavu kirin kithkin knight kobold kor kraken kree lamia lammasu leech lemur leviathan lhurgoyf licid lizard llama lobster manticore masticore mercenary merfolk metathran minion minotaur mite mole monger mongoose monk monkey moogle moonfolk mount mouse mutant myr mystic nautilus necron nephilim nightmare nightstalker ninja noble noggle nomad nymph octopus officer ogre ooze orb orc orgg otter ouphe ox oyster pangolin peasant pegasus pentavite performer pest phelddagrif phoenix phyrexian pilot pincher pirate plant platypus porcupine possum praetor primarch prism processor qu raccoon rabbit ranger rat rebel reflection rhino rigger robot rogue sable salamander samurai sand saproling satyr scarecrow scientist scion scorpion scout sculpture seal serf serpent servo shade shaman shapeshifter shark sheep siren skeleton skrull skunk slith sliver sloth slug snail snake soldier soltari sorcerer spawn specter spellshaper sphinx spider spike spirit splinter sponge spy squid squirrel starfish surrakar symbiote synth survivor tentacle tetravite thalakos thopter thrull tiefling toy treefolk trilobite triskelavite troll turtle tyranid unicorn utrom vampire varmint vedalken villain volver wall warlock warrior weasel weird werewolf whale wizard wolf wolverine wombat worm wraith wurm yeti zombie zubera".split(' '));
+  // Pluriels réguliers de sous-types et mots-clés pris en charge par le repli Oracle.
+  const subtypeGrantRe = (() => {
+    const types = [...FG_CTYPES].filter((ty) => /^[a-z]+$/.test(ty)).map((ty) => ty + 's').join('|');
+    const kw = '(?:' + KW.join('|') + ')';
+    return new RegExp('^(' + types + ') you control gain (' + kw + '(?:(?:, *(?:and )?| and )' + kw + ')*) until end of turn\\.?$', 'i');
+  })();
   const fgCache = new Map();
   // Script d'une face : { trig: [params T:], abil: [params A:], svar: { nom: texte } }
   function fgScript(d, name) {
@@ -7151,7 +7157,9 @@
     for (let p = fgNode(sc, ref); p; prev = p, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (seen.has(p) || seen.size > 12) return 'r0'; seen.add(p);
       const sacCost = /^(Mandatory\s+)?Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost || '');
-      if (sacCost && ((sacCost[1] && !/^CARDNAME$/i.test(sacCost[3])) || (!/^CARDNAME$/i.test(sacCost[3]) && !fgKnown(sacCost[3])))) return 'cout ' + api0(p); // filtre de sacrifice inconnu (« Sac<1/CARDNAME> » = la carte elle-même) ; « Mandatory Sac » n'est géré que sur la carte elle-même
+      // NICKNAME désigne aussi la source dans un coût d'activation, déjà payé par l'action activate.
+      const nicknameSac = sacCost && !sacCost[1] && +sacCost[2] === 1 && sacCost[3] === 'NICKNAME' && p.AB && seen.size === 1 && /^A#/.test(ref);
+      if (sacCost && !nicknameSac && ((sacCost[1] && !/^CARDNAME$/i.test(sacCost[3])) || (!/^CARDNAME$/i.test(sacCost[3]) && !fgKnown(sacCost[3])))) return 'cout ' + api0(p); // filtre de sacrifice inconnu (« Sac<1/CARDNAME> » = la carte elle-même) ; « Mandatory Sac » n'est géré que sur la carte elle-même
       // « tap X untapped Myr you control » (Myr Battlesphere) : X choisi, engagé au moment de la résolution
       const tapXCost = /^tapXType<([^/>]+)\/([^>]+)>$/.exec(p.Cost || '');
       // Coût « engager N <type> » payé à la résolution : « you may tap five untapped artifacts and/or
@@ -8126,8 +8134,8 @@
       const amt = (k) => fgAmount(s, it, sc, p[k], ctx);
       // le joueur défendu du déclencheur, pour les filtres « ControlledBy TriggeredDefendingPlayer » (Silumgar)
       const dpT = (it && it.ctxTgt) || (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null) || null;
-      // Le déclencheur conserve son contrôleur même si sa source a changé de camp avant le paiement.
-      const allSrc = subCtr && me.ctrl !== ctrl ? Object.assign({}, me, { ctrl }) : me;
+      // « YouCtrl » dans un effet de groupe suit le contrôleur de la capacité, même si sa source sacrifiée est retournée chez son propriétaire.
+      const allSrc = (subCtr || api === 'PumpAll') && me.ctrl !== ctrl ? Object.assign({}, me, { ctrl }) : me;
       const all = (spec) => bfCards(s).filter((c) => fgValid(s, allSrc, spec, { card: c, dp: dpT, tp: it.ctxPid, x: it.x, trigId: it.ctxId, tgs: (it.targets || []).map((t) => t && t.id).filter(Boolean) }));
       const ZN = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Command: 'command', Stack: 'stack' };
       switch (api) {
@@ -11171,6 +11179,13 @@
         for (const c2 of bfCards(s)) if (c2.ctrl === ctrl && isCreature(s.db, c2)) grantKw(c2, ks.join(', '));
         L(s, ctrl, `✨ Tes créatures gagnent ${ks.join(', ')} jusqu'à la fin du tour.`, [], 'sys');
         return true;
+      }],
+      [subtypeGrantRe, (m) => {
+        const type = m[1][0].toUpperCase() + m[1].slice(1, -1).toLowerCase();
+        const group = bfCards(s).filter((c2) => fgValid(s, { ctrl }, type + '.YouCtrl', { card: c2 }));
+        for (const c2 of group) grantKw(c2, m[2]);
+        const names = kwList(m[2]).map((k) => KW_FR[k] || k);
+        if (group.length) L(s, ctrl, `✨ ${group.length} permanent(s) gagnent ${names.join(', ')} jusqu'à la fin du tour.`, [], 'sys');
       }],
       // « Your opponents can't cast spells this turn » (Silence) : le tour en cours seulement
       [/^your opponents can't cast spells this turn\.?$/i, () => {
