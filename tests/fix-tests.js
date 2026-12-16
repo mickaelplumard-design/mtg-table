@@ -22845,5 +22845,47 @@ t('Rooftop Storm : un sort de créature Zombie se lance à {0} sans terrain, une
   return true;
 });
 
+// Varragoth, Bloodsky Sire : la cible (joueur) cherche dans sa bibliothèque, mélange puis met la carte sur le dessus
+// (ChangeZone | Origin$ Library | Destination$ Library | LibraryPosition$ 0, Chooser$ Targeted ; Boast$ True).
+t('Varragoth, Bloodsky Sire : Boast — la cible cherche une carte, mélange et la met au-dessus de sa bibliothèque', () => {
+  const s = H.game(db);
+  const v = H.add(s, 'A', k('Varragoth, Bloodsky Sire'), 'battlefield');
+  s.cards[v].sick = false; s.cards[v].atkTurn = s.turn.n;
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const b2 = H.add(s, 'B', k('Lightning Greaves'), 'library');
+  const b3 = H.add(s, 'B', k('Duskshell Crawler'), 'library');
+  s.players.B.zones.library = [b3, b1, b2];
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [a1];
+  s.players.A.pool = { W: 0, U: 0, B: 2, R: 0, G: 0, C: 0 };
+  H.act(s, 'A', { type: 'activate', id: v, idx: 0 });
+  if (!s.stack.length) return 'la capacité ne va pas sur la pile';
+  const it = s.stack[s.stack.length - 1];
+  if (!it.needT) return 'la capacité ne demande pas de cible joueur (needT faux)';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  const left = Object.values(s.players.A.pool || {}).reduce((a, b) => a + (+b || 0), 0);
+  if (left !== 0) return 'mana non prélevé : reste ' + JSON.stringify(s.players.A.pool);
+  if (!s.players.B.searching || !s.players.B.search) return 'B ne mène pas la recherche';
+  if ((s.log || []).some((e) => /À faire à la main/.test(String(e.msg || '')))) return 'la résolution affiche encore « À faire à la main »';
+  if (!/sur le dessus de ta bibliothèque/.test(String(s.players.B.search.label || ''))) return 'destination affichée = ' + s.players.B.search.label;
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: b1 });
+  if (s.players.B.search) return 'la fenêtre de recherche de B reste ouverte';
+  const libB = s.players.B.zones.library;
+  if (!libB.length || s.cards[libB[0]].key !== k('Grizzly Bears')) return 'la carte choisie n’est pas au-dessus de la bibliothèque de B (' + libB.map((id) => s.cards[id].key).join(',') + ')';
+  const keyB = libB.map((id) => s.cards[id].key).sort();
+  const want = [k('Grizzly Bears'), k('Lightning Greaves'), k('Duskshell Crawler')].sort();
+  if (libB.length !== 3 || keyB.join(',') !== want.join(',')) return 'la bibliothèque de B a perdu ou dupliqué une carte : ' + JSON.stringify(keyB);
+  if (H.zone(s, a1) !== 'library' || s.players.A.zones.library.length !== 1) return 'la bibliothèque de A a été touchée';
+  // sans attaque ce tour-ci, la capacité ne s'active pas
+  const s2 = H.game(db);
+  const v2 = H.add(s2, 'A', k('Varragoth, Bloodsky Sire'), 'battlefield');
+  s2.cards[v2].sick = false;
+  s2.players.A.pool = { W: 0, U: 0, B: 2, R: 0, G: 0, C: 0 };
+  const ck = MT.Rules.activateCheck(s2, 'A', v2, 0);
+  if (ck.ok) return 'la capacité s’active sans que Varragoth ait attaqué';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
