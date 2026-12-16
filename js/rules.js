@@ -1534,6 +1534,23 @@
         refMine.push({ p, hp }); }
       if (refMine.length) { out.lines.push(l);
         for (const { p, hp } of refMine) out.statics.push({ scope: 'fg', fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: String(hp.AddKeyword || '').split(' & ').filter(Boolean).map(fgKwKey).filter(Boolean) }); continue; }
+      // « CARDNAME has flash as long as you control a Desert » (Colossal Rattlewurm ; Crashing Tide,
+      // Supernatural Rescue, Mutual Destruction) : statique CharacteristicDefining sur la carte elle-même,
+      // conditionnée par IsPresent (Desert.YouCtrl…). Le mot-clé vaut dans toutes les zones : kwOf la lit
+      // sur la carte en main (c'est là que le flash compte).
+      const cdaKw = (p) => p.Mode === 'Continuous' && p.CharacteristicDefining === 'True' && p.AddKeyword
+        && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddKeyword', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition', 'Description', 'EffectZone'])
+        && (!p.Affected || /^(Card\.)?Self$/i.test(String(p.Affected).trim()))
+        && (!p.AffectedDefined || /^(Self|Card\.Self)$/i.test(String(p.AffectedDefined).trim()))
+        && p.IsPresent && safe(p.IsPresent) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare))
+        && (p.PresentZone == null || p.PresentZone === 'Battlefield') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k));
+      if (mine.length && mine.every(cdaKw)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'fgcdaKw', fg: p, sc, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k)).filter(Boolean), p: 0, t: 0 });
+        continue;
+      }
       // Une ligne Oracle peut réunir une statique de type « bonus » (ok) et une statique simple
       // (CantBlock / CantAttack…) portant la même condition — Putrid Imp : « Threshold — … gets +1/+1
       // and can't block. » (deux S:Mode$ Forge, l'un Continuous, l'autre CantBlock avec Condition$ Threshold).
@@ -2961,6 +2978,9 @@
     const lk = {}; for (const m of c.lmods || []) for (const k of m.kw || []) lk[k] = true;
     // Mots-clés accordés par une statique de texte (équipement, aura) : lus via fx(); FX_IN évite la récursion
     if (!FX_IN && s.players && s.order && c && c.id) { try { const fr = fx(s, c); if (fr && fr.kw) for (const k in fr.kw) lk[k] = fr.kw[k]; } catch (e) {} } for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */
+    // Statique Forge « CharacteristicDefining » sur la carte elle-même : « CARDNAME has flash as long as you
+    // control a Desert » (Colossal Rattlewurm) — lue dans toutes les zones, c'est en main qu'elle donne le flash.
+    if (!FX_IN && s.players && s.order && c && c.id) { FX_IN++; try { for (const st of info(s.db, c).statics) if (st.scope === 'fgcdaKw' && fgCond(s, c, st.sc, st.fg, { ctrl: c.ctrl }, { me: c, src: c, lki: [] })) for (const k of st.kw) lk[k] = true; } catch (e) {} finally { FX_IN--; } }
     const outK = Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {});
     for (const kk of (c.anim && c.anim.kws) || []) outK[kk] = true; // mots-clés d'une animation « jusqu'à ton prochain tour » (hors kwTemp vidé en fin de tour)
     // Mots-clés d'une statique attachée par Animate (staticAbilities$ : Restless Spire « During your turn, … first strike »)

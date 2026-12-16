@@ -24390,5 +24390,43 @@ t('Master of Cruelties : attaque non bloquée → PV du défenseur à 1, aucune 
   return true;
 });
 
+// Colossal Rattlewurm : flash tant qu'on contrôle un Desert (statique Forge CharacteristicDefining, lue en main).
+t('Colossal Rattlewurm : flash tant qu’on contrôle un Desert (refusé sinon)', () => {
+  const cov = MT.Rules.coverage(db, k('Colossal Rattlewurm'));
+  if ((cov.other || []).length || (cov.manual || []).length || (cov.trigUnknown || []).length) return 'ligne non couverte : ' + JSON.stringify(cov);
+  const mk = (o) => {
+    const s = H.game(db); H.yes = true;
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+    for (let i = 0; i < 4; i++) H.add(s, 'B', k('Plains'), 'library');
+    s.turn = { pid: 'B', n: 7, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (o.desertOwn) H.add(s, 'A', k('Desert'), 'battlefield');
+    if (o.desertOpp) H.add(s, 'B', k('Desert'), 'battlefield');
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+    const w = H.add(s, 'A', k('Colossal Rattlewurm'), 'hand');
+    return { s, w };
+  };
+  // 1) témoin : sans Desert, au tour adverse, le flash manque
+  { const { s, w } = mk({});
+    if (MT.Rules.castCheck(s, 'A', w).ok) return 'témoin : lançable au tour adverse sans Desert'; }
+  // 2) Desert contrôlé par un adversaire : ne donne pas le flash
+  { const { s, w } = mk({ desertOpp: true });
+    if (MT.Rules.castCheck(s, 'A', w).ok) return 'le Desert adverse donne le flash'; }
+  // 3) Desert contrôlé : lançable au tour adverse (flash) et réellement lancé
+  { const { s, w } = mk({ desertOwn: true });
+    const c = MT.Rules.castCheck(s, 'A', w);
+    if (!c.ok) return 'flash absent avec un Desert : ' + c.why;
+    for (const id of s.players.A.zones.battlefield.filter((x) => s.cards[x].key === k('Forest'))) H.act(s, 'A', { type: 'tapMana', id });
+    H.act(s, 'A', { type: 'cast', id: w });
+    H.resolve(s);
+    if (H.zone(s, w) !== 'battlefield') return 'Colossal Rattlewurm n’est pas arrivé sur le champ de bataille : ' + H.zone(s, w); }
+  // 4) à son propre tour, phase principale, sans Desert : toujours lançable
+  { const s = H.game(db); H.yes = true;
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+    s.turn = { pid: 'A', n: 7, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const w = H.add(s, 'A', k('Colossal Rattlewurm'), 'hand');
+    if (!MT.Rules.castCheck(s, 'A', w).ok) return 'refusé à son tour sans Desert'; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
