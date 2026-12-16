@@ -23241,5 +23241,86 @@ t('Carnage, Crimson Chaos : MustAttack et sacrifice sur blessures de combat de l
   return true;
 });
 
+// 532. Eladamri, Korvecdal : coût « {G}, {T}, Tap two untapped creatures you control » (Forge tapXType<2/Creature>),
+// alors que le choix se fait dans deux zones à la fois (Choices$ Card.TopLibrary+YouOwn,Card.YouOwn+inZoneHand).
+t('Eladamri, Korvecdal : coût « engager deux créatures », carte de la main ou du dessus révélée → au champ de bataille', () => {
+  const key = k('Eladamri, Korvecdal');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db);
+  const el = H.add(s, 'A', key, 'battlefield');
+  const e1 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield'), e2 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const hill = H.add(s, 'A', k('Hill Giant'), 'library');
+  H.add(s, 'A', k('Island'), 'library');
+  // Le coût demande deux créatures dégagées (la source engagée pour {T} n'en fait pas partie)
+  H.act(s, 'A', { type: 'activate', id: el, idx: 0 });
+  const ch = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch) return 'aucun choix des deux créatures à engager (choix : ' + JSON.stringify((s.choices || []).map((x) => x.kind)) + ')';
+  if (ch.items.length !== 2 || ch.items.some((x) => x.v === el)) return 'candidats au coût : ' + ch.items.map((x) => s.db[s.cards[x.v].key].name).join(', ') + ' (2 créatures hors source attendues)';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [e1, e2] });
+  if (!s.cards[el].tapped || !s.cards[e1].tapped || !s.cards[e2].tapped) return 'la source et les deux créatures ne sont pas toutes engagées';
+  if (!s.cards[forest].tapped) return 'le {G} n’a pas été payé';
+  if (!s.stack.length) return 'la capacité n’est pas allée sur la pile';
+  // Résolution : choix entre la carte de la main et celle du dessus de la bibliothèque
+  const step = () => { for (let i = 0; i < 20 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); };
+  step();
+  const ch2 = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch2) return 'aucun choix de carte révélée';
+  const vals = ch2.items.map((x) => x.v);
+  if (!vals.includes(bears) || !vals.includes(hill) || vals.length !== 2) return 'candidats révélés : ' + vals.map((id) => s.db[s.cards[id].key].name).join(', ') + ' (Grizzly Bears et Hill Giant attendues)';
+  MT.Rules.action(s, ch2.pid, { type: 'choose', cid: ch2.cid, values: [bears] });
+  step();
+  if (H.zone(s, bears) !== 'battlefield') return 'Grizzly Bears n’est pas arrivée au champ de bataille (' + H.zone(s, bears) + ')';
+  if (H.zone(s, hill) !== 'library' || s.players.A.zones.library[0] !== hill) return 'la carte du dessus de la bibliothèque a bougé';
+  return true;
+});
+
+t('Eladamri, Korvecdal : carte du dessus de la bibliothèque → au champ de bataille ; carte non-créature révélée → reste en main ; coût non payable → refus', () => {
+  const key = k('Eladamri, Korvecdal');
+  const s = H.game(db);
+  const el = H.add(s, 'A', key, 'battlefield');
+  const e1 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield'), e2 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  const island = H.add(s, 'A', k('Island'), 'hand');
+  const hill = H.add(s, 'A', k('Hill Giant'), 'library');
+  H.act(s, 'A', { type: 'activate', id: el, idx: 0 });
+  const ch = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch) return 'coût non demandé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [e1, e2] });
+  const step = () => { for (let i = 0; i < 20 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); };
+  step();
+  const ch2 = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch2) return 'aucun choix de carte révélée';
+  MT.Rules.action(s, ch2.pid, { type: 'choose', cid: ch2.cid, values: [island] });
+  step();
+  if (H.zone(s, island) !== 'hand') return 'Island (non-créature) a quitté la main : ' + H.zone(s, island);
+  if (H.zone(s, hill) !== 'library') return 'Hill Giant a bougé sans être choisi';
+  // Plus aucune créature dégagée hors source : le coût refuse l’activation (la source est dégagée exprès)
+  s.cards[el].tapped = false;
+  const st0 = s.stack.length;
+  H.act(s, 'A', { type: 'activate', id: el, idx: 0 });
+  if (s.stack.length !== st0) return 'activation accordée sans deux créatures dégagées';
+  if (s.cards[el].tapped) return 'la source a été engagée pour une activation refusée';
+  // Nouvelle paire dégagée + un autre terrain : on choisit la carte du dessus de la bibliothèque
+  const e3 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield'), e4 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  s.choices = [];
+  H.act(s, 'A', { type: 'activate', id: el, idx: 0 });
+  const ch3 = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch3) return 'second coût non demandé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch3.cid, values: [e3, e4] });
+  step();
+  const ch4 = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch4) return 'second choix de carte absent';
+  MT.Rules.action(s, ch4.pid, { type: 'choose', cid: ch4.cid, values: [hill] });
+  step();
+  if (H.zone(s, hill) !== 'battlefield') return 'Hill Giant (dessus de la bibliothèque) pas mise au champ de bataille : ' + H.zone(s, hill);
+  if (s.players.A.zones.library[0] !== island && s.players.A.zones.library.includes(s.players.A.zones.library.find((x) => x === island))) return 'la bibliothèque a été mélangée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
