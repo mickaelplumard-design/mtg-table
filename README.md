@@ -18,14 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 511 cartes automatisées sur 34 482** (88,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 512 cartes automatisées sur 34 482** (88,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 812 cartes automatisées sur 11 361** soit **95,2 %**, et **99,2 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 549 cartes bloquées, 0 sans fiche.
+  **10 813 cartes automatisées sur 11 361** soit **95,2 %**, et **99,2 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 548 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
 - Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
+- Lot 574 : **Glacierwood Siege** (2 decks) — les enveloppes conditionnées par le mode choisi (`Card.Self+ChosenModeTemur/Sultai`) sont reconnues : `staticRef` accepte aussi les statiques `MayPlay` (`Land.YouOwn` depuis le cimetière), et `fgMays` évalue la condition de l'enveloppe (le mode choisi) avant d'accorder la permission. En Temur, lancer un éphémère ou un rituel déclenche « target player mills four cards » ; en Sultai, les terrains du cimetière sont jouables.
+  Campagne 631 : **0 anomalie** avant/après ; deux tests d’effet rouges puis verts, **1275 tests OK**. Decks **10 812 → 10 813 / 11 361** (pondéré 99,2 %), corpus **30 511 → 30 512 / 34 482**, 0 régression statique.
 - Lot 573 : **Arvinox, the Mind Flail** (2 decks) — à son étape de fin, exile face cachée la carte du dessous de chaque bibliothèque adverse. Le contrôleur de la capacité peut consulter ces cartes et en lancer les sorts de permanent avec du mana de n’importe quelle couleur. Arvinox n’est une créature que si son contrôleur contrôle au moins trois permanents qu’il ne possède pas.
   Campagne 631 : **0 anomalie** avant/après ; deux tests d’effet rouges puis verts, **1273 tests OK**. Decks **10 811 → 10 812 / 11 361** (pondéré 99,2 %), corpus Forge inchangé (**30 511 / 34 482** : pas de script Arvinox), 0 régression statique.
 - Lot 572 : **Anya, Merciless Angel** (2 decks) — gagne +3/+3 par adversaire encore en jeu sous la moitié exacte de ses PV de départ et a l'indestructible tant qu'au moins un remplit la condition. Les deux effets s'ajustent dès que les PV changent.
