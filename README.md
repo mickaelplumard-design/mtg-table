@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 184 cartes automatisées sur 34 482** (87,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 185 cartes automatisées sur 34 482** (87,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 624 cartes automatisées sur 11 368** soit **93,5 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 737 cartes bloquées, 7 sans fiche.
+  **10 625 cartes automatisées sur 11 368** soit **93,5 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 736 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 538 : **Commander Liara Portyr** (3 decks) — compte les joueurs distincts attaqués, sans compter ceux dont seul un planeswalker est attaqué. Exile autant de cartes du dessus de la bibliothèque et permet de lancer leurs sorts ce tour-ci ; la réduction de coût vaut pour tous les sorts lancés depuis l’exil, quelle que soit la permission utilisée.
+  Mesure à bases identiques : decks **10 624 → 10 625 / 11 368**, corpus **30 184 → 30 185 / 34 482**, bloquées **737 → 736** (corpus 3982 → 3981), pondéré **98,7 %**, 0 régression de couverture, 1104 → 1106 tests.
 - Lot 537 : **Aang, Swift Savior** (3 decks ; débloque aussi Strago and Relm et The Muckslinger Gang au corpus) — le filtre Forge `Card.inZoneStack` est reconnu (`inZoneStack` dans `FG_PROP`/`fgValid`) et le ciblage accepte à la fois une créature du champ et un sort sur la pile (`ValidTgts$ Creature.Other,Card.inZoneStack` + `TgtZone$ Battlefield,Stack`) ; « airbend » d'un sort ciblé sur la pile l'exile (le sort quitte la pile, la carte part en exil avec le lancement pour `{2}` de son propriétaire).
   Mesure à bases identiques : decks **10 623 → 10 624 / 11 368**, corpus **30 181 → 30 184 / 34 482**, bloquées **738 → 737** (corpus 3985 → 3982), pondéré **98,7 %**, 0 régression, 1102 → 1104 tests.
 - Lot 536 : **Zur, Eternal Schemer** (4 decks) — la description Forge dit « base power and toughness » là où l'Oracle récent écrit « base power and base toughness » : la comparaison de `fgLeft` ramène maintenant les deux formes (des deux côtés) à une seule, donc la capacité activée `{1}{W}` n'affiche plus « ✋ À faire à la main » et applique l'animation : l'enchantement non-Aura ciblé devient une créature (en plus de ses autres types) de force et d'endurance de base égales à sa valeur de mana (Rhystic Study → 3/3), et la statique « Enchantment creatures you control have deathtouch, lifelink, and hexproof » s'applique à lui seul, pas aux autres créatures.
