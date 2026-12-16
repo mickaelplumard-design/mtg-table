@@ -1320,12 +1320,17 @@
         for (const p of mine) out.statics.push({ scope: 'fgaltcost', cost: '{' + String(p.Cost).trim().split(/\s+/).join('}{') + '}', p: 0, t: 0, kw: [] });
         continue;
       }
-      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
+      // « Craft with … » : le verso a les mots-clés des cartes exilées avec la source (SharedKeywordsZone)
+      const shkw = (p) => p.Mode === 'Continuous' && p.EffectZone === 'Battlefield' && /^(Card\.)?Self$/i.test(String(p.Affected || '').trim())
+        && p.SharedKeywordsZone === 'Exile' && p.SharedRestrictions === 'Card.ExiledWithSource' && !!p.AddKeyword
+        && only(p, ['Mode', 'Affected', 'EffectZone', 'SharedKeywordsZone', 'SharedRestrictions', 'AddKeyword', 'Description'])
+        && String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k));
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
           let fgActs0 = null;
           if (sc0 === 'fgty' && p.AddAbility) { fgActs0 = []; for (const n of String(p.AddAbility).split(' & ')) { const a = fgParams(sc.svar[n.trim()] || ''); if (!a || !a.AB || !a.SpellDescription) continue; const cs = ' ' + String(a.Cost || '').trim().split(/\s+/).map((w) => /^\d+$/.test(w) ? '{' + w + '}' : /^[WUBRGC]$/.test(w) ? '{' + w + '}' : w === 'T' ? '{T}' : w).join(' '); for (const x of parseActs(cs + ': ' + a.SpellDescription)) fgActs0.push(x); } if (!fgActs0.length) fgActs0 = null; }
-          for (const sco of scopes) out.statics.push({ scope: sco, fg: p, sc, p: 0, t: 0, acts: sc0 === 'fgty' ? fgActs0 : undefined, kw: sc0 === 'fgrmkw' ? [].concat(...[p.RemoveKeyword, p.CantHaveKeyword].filter(Boolean).map((v) => String(v).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()))) : [] });
+          for (const sco of scopes) out.statics.push({ scope: sco, fg: p, sc, p: 0, t: 0, acts: sc0 === 'fgty' ? fgActs0 : undefined, kw: sc0 === 'fgrmkw' ? [].concat(...[p.RemoveKeyword, p.CantHaveKeyword].filter(Boolean).map((v) => String(v).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()))) : sc0 === 'fgshkw' ? String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k)).filter(Boolean) : [] });
           if (sc0 === 'fgty' && (p.AddPower || p.AddToughness)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [] });
           if (sc0 === 'fglvl' && p.AddKeyword) out.statics.push({ scope: 'fglvlkw', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) }); } continue; }
       if (orc) continue;
@@ -2547,6 +2552,15 @@
           if (!fgValid(s, o, st.fg.Affected, { card: c }) || !fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
           if (cre) { r.p += fgAmount(s, { ctrl: o.ctrl }, st.sc, st.fg.AddPower, { me: o, src: o, lki: [] }); r.t += fgAmount(s, { ctrl: o.ctrl }, st.sc, st.fg.AddToughness, { me: o, src: o, lki: [] }); }
           for (const k of st.kw || []) r.kw[k] = true;
+          continue;
+        }
+        if (st.scope === 'fgshkw') { // « This creature has flying as long as an exiled card used to craft it has flying… »
+          if (!c || o.id !== c.id) continue;
+          if (FX_IN) continue; FX_IN++;
+          try {
+            for (const id in s.cards) { const x = s.cards[id]; if (!x || x.exBy !== o.id || zoneOf(s, id) !== 'exile') continue;
+              const kx = kwOf(s, x); for (const kw of st.kw || []) if (kx[kw]) r.kw[kw] = true; }
+          } finally { FX_IN--; }
           continue;
         }
         if (st.scope === 'fg') {
@@ -5422,6 +5436,14 @@
         if (src && !src.token && /(?:^|\n)\s*(?:\.{1,3}\s*)?∞\s*—/.test(String(info(s.db, src).text || ''))) src.inf = (s.turn && s.turn.n) || 1; }
       // Capacité « ∞ — … » (La Pierre de l'Âme, Marvel) : une fois résolue, la carte porte une pastille ∞
       // pour qu'on voie qu'elle a servi (l'effet est un déclencheur d'entretien, rien ne le rappelait)
+      if (it.craft) { // 702.167 : la carte exilée comme coût revient transformée au contrôle de son propriétaire
+        const src = s.cards[it.srcId];
+        if (!src || zoneOf(s, it.srcId) !== 'exile') { L(s, it.ctrl, `Craft de §0 : la carte n'est plus en exil, rien ne revient.`, [it.key]); return; }
+        const own = src.owner || it.ctrl;
+        St().moveCard(s, own, src.id, { zone: 'battlefield', pid: own, back: true }, true);
+        if (s.cards[src.id]) { const backName = info(s.db, s.cards[src.id]).name; L(s, it.ctrl, `§0 revient transformé : ${backName}.`, [src.key]); fire(s, 'F:Transformed', { card: s.cards[src.id], pid: own }); }
+        return;
+      }
       if (it.op === 'replicate') {
         // Une duplication se résout même si l'original a quitté la pile (dernières informations connues).
         const src = s.stack.find((x) => x.sid === it.original.sid) || it.original;
@@ -6133,6 +6155,7 @@
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Duplicant : force/endurance de la dernière carte empreinte
+    if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Craft : cartes exilées avec la source
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'PlayerCountHasLost$Amount') return true;                   // Hot Pursuit : « if two or more players have lost the game »
@@ -6250,6 +6273,13 @@
       // Benthic Anomaly : force/endurance = SOMME des cartes empreintes (« total power of those creatures ») ; une seule carte → même résultat
       if (mm[1] === 'CardManaCost') { const c = imp.length ? imp[imp.length - 1] : null; if (c) n = ((s.db[c.key] || {}).cmc || 0); }
       else n = imp.reduce((a, x) => { const v = pt(s, x); return a + (mm[1] === 'CardPower' ? v.p : v.t); }, 0); }
+    else if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost)$/.test(base)) {
+      const srcC = me && s.cards[me.id] ? s.cards[me.id] : me;
+      const exs = srcC ? Object.values(s.cards || {}).filter((x) => x && x.id !== srcC.id && x.exBy === srcC.id && zoneOf(s, x.id) === 'exile') : [];
+      const which = base.split('$')[1];
+      if (which === 'CardManaCost') n = exs.reduce((a, x) => a + ((s.db[x.key] || {}).cmc || 0), 0);
+      else n = exs.reduce((a, x) => { const q = pt(s, x); return a + (which === 'CardPower' ? q.p : q.t); }, 0);
+    }
     else if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) { const t2 = base.split('.')[1]; const cc0 = (me && s.cards[me.id] ? s.cards[me.id] : me) || {};
       // « CardCounters.ALL » (Twenty-Toed Toad) : total de TOUS les marqueurs de la carte
       if (/^ALL$/i.test(t2)) n = Object.values(cc0.counters || {}).reduce((a, x) => a + (+x || 0), 0);
@@ -15333,28 +15363,17 @@
       }
       return true;
     }
-    if (o.op === 'craft') { // 702.167 : exil des cartes choisies + la source revient transformée sous le contrôle de son propriétaire
+    if (o.op === 'craft') { // 702.167 : choix des matériaux avant le paiement ; l'activation réelle exile coûts + matériaux
       const src = s.cards[o.srcId]; if (!src || zoneOf(s, o.srcId) !== 'battlefield') return true;
-      const min = o.min || 4; const cands = craftCands(s, ch.pid, src); const valid = new Set(cands.map((x) => x.id));
+      const ab = (info(s.db, src).acts || [])[o.idx]; const craft = (ab && ab.craft) || { min: o.min || 4, mats: '' };
+      const min = craft.min || 4; const cands = craftCands(s, ch.pid, src, craft); const valid = new Set(cands.map((x) => x.id));
       const ids = (Array.isArray(values) ? values : (values ? [values] : [])).filter((id) => valid.has(id));
       if (ids.length < min) {
-        addMulti(s, ch.pid, `Craft de ${St().cardName(s, src)} : choisis au moins ${min} non-terrains avec capacités activées à exiler (${ids.length} sélectionné(s)).`,
+        addMulti(s, ch.pid, `Craft de ${St().cardName(s, src)} : choisis au moins ${min} ${craftLabel(craft)} à exiler (${ids.length} sélectionné(s)).`,
           cands.map((x) => ({ v: x.id, key: x.key, label: St().cardName(s, x) + ' (' + (zoneOf(s, x.id) === 'battlefield' ? 'champ de bataille' : 'cimetière') + ')', sel: ids.includes(x.id) })),
-          { op: 'craft', srcId: src.id, pid: ch.pid, min: min }, ch.key); return true;
+          { op: 'craft', srcId: src.id, pid: ch.pid, min: min, idx: o.idx, x: o.x }, ch.key); return true;
       }
-      const exIds = [];
-      for (const id of ids) {
-        const t = s.cards[id]; if (!t) continue; const z = zoneOf(s, id); if (z !== 'battlefield' && z !== 'graveyard') continue;
-        if (z === 'battlefield' && t.ctrl !== ch.pid) continue;
-        const tok = !!t.token; St().moveCard(s, t.owner || ch.pid, id, { zone: 'exile' }, true);
-        if (!tok && s.cards[id]) { s.cards[id].exBy = src.id; exIds.push(id); } // « exilée avec » la source (capacités du verso)
-      }
-      src.craftEx = (src.craftEx || []).concat(exIds);
-      L(s, ch.pid, `Craft de §0 : ${ids.length} carte(s) exilée(s).`, [src.key]);
-      const own = src.owner || ch.pid;
-      St().moveCard(s, own, src.id, { zone: 'exile' }, true);
-      St().moveCard(s, own, src.id, { zone: 'battlefield', pid: own, back: true }, true);
-      L(s, ch.pid, `§0 revient transformé : Locus of Enlightenment.`, [src.key]);
+      action(s, ch.pid, { type: 'activate', id: src.id, idx: o.idx, x: o.x, craftIds: ids });
       return true;
     }
     if (o.op === 'fgHandExile') { // Nicol Bolas, God-Pharaoh : un adversaire exile N cartes de sa main (obligatoire)
@@ -18249,9 +18268,23 @@
     if (!n) return null;
     return { k: m[2].includes('/') ? m[2] : m[2].toLowerCase(), n };
   }
-  // 702.167 Craft : cartes éligibles pour exiler (autres permanents non-terrains que tu contrôles et/ou cartes non-terrain de ton cimetière, avec une capacité activée)
-  function craftCands(s, pid, src) {
-    const ok = (o) => o && o.id !== src.id && !isType(s.db, o, 'Land') && ((info(s.db, o).acts || []).length > 0);
+  // 702.167 Craft : matériaux acceptés selon la formulation (« one or more creatures », « nonland cards with activated abilities »…)
+  function craftMatOk(s, o, craft) {
+    const mats = String((craft && craft.mats) || '').toLowerCase();
+    if (/creature/.test(mats) && !/non-?creature/.test(mats)) return isCreature(s.db, o);
+    if (/\bartifact/.test(mats) && !/non-?artifact/.test(mats)) return isType(s.db, o, 'Artifact');
+    if (/\bland card/.test(mats) && !/non-?land/.test(mats)) return isType(s.db, o, 'Land');
+    return !isType(s.db, o, 'Land') && ((info(s.db, o).acts || []).length > 0);
+  }
+  function craftLabel(craft) {
+    const mats = String((craft && craft.mats) || '').toLowerCase();
+    if (/creature/.test(mats) && !/non-?creature/.test(mats)) return 'créature(s)';
+    if (/\bartifact/.test(mats) && !/non-?artifact/.test(mats)) return 'artefact(s)';
+    return 'non-terrain(s) avec capacité(s) activée(s)';
+  }
+  // Cartes éligibles pour exiler : autres permanents contrôlés et/ou cartes du cimetière selon le matériau
+  function craftCands(s, pid, src, craft) {
+    const ok = (o) => o && o.id !== src.id && craftMatOk(s, o, craft);
     const out = bfCards(s).filter((o) => o.ctrl === pid && ok(o));
     for (const id of ((s.players[pid] || {}).zones || {}).graveyard || []) { const o = s.cards[id]; if (ok(o)) out.push(o); }
     return out;
@@ -18323,8 +18356,8 @@
     if (!c || (!fromHand && !fromGy && !fromCmd && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
     if (zn === 'battlefield' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
-    if (ab.craft && !opts.force) { const min = ab.craft.min || 4; const n = craftCands(s, pid, c).length;
-      if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} non-terrains avec capacités activées à exiler (${n} disponible(s)).` }; }
+    if (ab.craft && !opts.force) { const min = ab.craft.min || 4; const n = craftCands(s, pid, c, ab.craft).length;
+      if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler (${n} disponible(s)).` }; }
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
@@ -18740,6 +18773,14 @@
           const eqs0 = bfCards(s).filter((o) => o.attachedTo === c.id && /\bEquipment\b/.test(info(s.db, o).type || ''));
           if (eqs0.length > 1) { addPick(s, pid, `${St().cardName(s, c)} : quel équipement détacher (coût) ?`, eqs0.map((o) => o.id), { op: 'throwEq', id: c.id, idx: a.idx }, c.key, 0, eqs0.map((o) => St().cardName(s, o))); return true; }
         }
+        // Craft : le choix des matériaux se fait AVANT de payer (ils sont exilés avec la source comme coût).
+        if (ab.craft && a.craftIds == null) {
+          const min = ab.craft.min || 4; const cands = craftCands(s, pid, c, ab.craft);
+          if (cands.length < min) { warn(s, pid, `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler.`, [c.key]); return true; }
+          addMulti(s, pid, `Craft de ${St().cardName(s, c)} : choisis au moins ${min} ${craftLabel(ab.craft)} à exiler.`,
+            cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o) + ' (' + (zoneOf(s, o.id) === 'battlefield' ? 'champ de bataille' : 'cimetière') + ')', sel: false })),
+            { op: 'craft', srcId: c.id, pid: pid, min: min, idx: a.idx, x: a.x }, c.key); return true;
+        }
         // Capacité « ∞ — … » (La Pierre de l'Âme, Marvel) : une fois l'aptitude activée, la carte porte ∞
         // sur le plateau (rien d'autre ne rappelait que son effet avait servi)
         if (!ab.mana && /(?:^|\n)\s*(?:\.{1,3}\s*)?∞\s*—/.test(String(info(s.db, c).text || ''))) c.inf = (s.turn && s.turn.n) || 1;
@@ -18773,12 +18814,20 @@
         const paySnap = { ...enSnap, pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
-        if (ab.craft) { // 702.167 Craft : choisir les permanents/cartes à exiler (≥ minimum), puis exiler la source et la renvoyer transformée
-          const min = ab.craft.min || 4; const cands = craftCands(s, pid, c);
-          if (cands.length < min) { warn(s, pid, `§0 ne peut pas être craftée : il faut ${min} non-terrains avec capacités activées.`, [c.key]); return true; }
-          addMulti(s, pid, `Craft de ${St().cardName(s, c)} : choisis au moins ${min} non-terrains avec capacités activées à exiler.`,
-            cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o) + ' (' + (zoneOf(s, o.id) === 'battlefield' ? 'champ de bataille' : 'cimetière') + ')', sel: false })),
-            { op: 'craft', srcId: c.id, pid: pid, min: min }, c.key); return true;
+        if (ab.craft) { // 702.167 : exiler les matériaux choisis et la source comme coût ; le retour transformé se fait à la résolution
+          const min = ab.craft.min || 4; const chosen0 = Array.isArray(a.craftIds) ? a.craftIds : [];
+          const valid = new Map(craftCands(s, pid, c, ab.craft).map((x) => [x.id, x]));
+          const chosen = chosen0.filter((id) => valid.has(id));
+          if (chosen.length < min) { warn(s, pid, `Craft de §0 : il faut choisir au moins ${min} ${craftLabel(ab.craft)} (${chosen.length} valide(s)).`, [c.key]); return true; }
+          const exIds = [];
+          for (const id of chosen) {
+            const t2 = s.cards[id]; if (!t2) continue;
+            const tok = !!t2.token; St().moveCard(s, t2.owner || pid, id, { zone: 'exile' }, true);
+            if (!tok && s.cards[id]) { s.cards[id].exBy = c.id; exIds.push(id); } // « exilée avec » la source
+          }
+          c.craftEx = (c.craftEx || []).concat(exIds);
+          L(s, pid, `Craft de §0 : ${chosen.length} carte(s) exilée(s) (coût).`, [c.key]);
+          St().moveCard(s, c.owner || pid, c.id, { zone: 'exile' }, true);
         }
         if (ab.tap) tapSet(s, c, true);
         if (/\breturn CARDNAME to (?:its|their) owner(?:'|’)?s? hand\b/i.test(ab.cost || '')) { // coût « Return CARDNAME to its owner's hand » (Maze's End)
@@ -18886,7 +18935,7 @@
             fire(s, 'F:BecomeMonstrous', { card: c, pid }); }
           return true;
         }
-        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined });
+        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, craft: !!ab.craft });
         if (abItem) abItem.paySnap = paySnap;
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
@@ -19419,7 +19468,7 @@
     for (const t of i.trig) if (!t.fgSolve) out.manual.push(...left(t.fgx || fgTrigAlt, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x)); // « To solve — … » : la 2ᵉ moitié est une CONDITION, pas un effet
     for (const a of i.acts) {
       const efA = String(a.effect || '').trim();
-      if (!a.mana && !/^monstrosity (\d+|x)(?:, where x is the number of counters among creatures you control)?\.?$/i.test(efA) && !HELM_RE.test(efA)) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x)); // Monstruosité : posée à l'activation ; Helm : traité en bloc
+      if (!a.mana && !a.craft && !/^monstrosity (\d+|x)(?:, where x is the number of counters among creatures you control)?\.?$/i.test(efA) && !HELM_RE.test(efA)) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x)); // Monstruosité : posée à l'activation ; Helm : traité en bloc ; Craft : géré par le choix des matériaux
     }
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
@@ -19430,7 +19479,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue; if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)?(?: tapped)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)?(?: tapped)? as a copy of|^Craft with\b|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;

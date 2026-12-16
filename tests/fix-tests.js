@@ -18726,6 +18726,8 @@ t('The Enigma Jewel : Craft, transformation en Locus, capacités recopiées limi
   H.act(s, 'A', { type: 'activate', id: enId, idx: ci });
   H.multiValues = [b1, b2, b3, b4];
   H.answer(s);
+  if (!s.stack.length) return 'la capacité Craft n’attend pas sur la pile';
+  H.resolve(s);
   MT.Rules.after(s);
   if (!s.cards[enId].back) return 'la carte ne s’est pas transformée';
   if ([b1, b2, b3, b4].some((x) => H.zone(s, x) !== 'exile')) return 'cartes non exilées : ' + [b1, b2, b3, b4].map((x) => H.zone(s, x)).join(',');
@@ -22271,6 +22273,50 @@ t('Friday : Aetherflux Conduit — paie 50 énergies, pioche sept puis lance les
   H.resolve(s);
   return selected.every((x) => H.zone(s, x) === 'battlefield') && !s.players.A.pc.energy
     ? true : 'les deux sorts gratuits n’ont pas été joués sans gain d’énergie';
+});
+
+const altarKey = 'test-altar-of-the-wretched';
+const altarFront = 'Craft with one or more creatures {2}{B}{B}';
+const altarBack = "Wretched Bonemass's power and toughness are each equal to the total power of the exiled cards used to craft it.\nThis creature has flying as long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.";
+const altarForge = 'Name:Altar of the Wretched\nALTERNATE\nName:Wretched Bonemass\n'
+  + "S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ CARDNAME's power and toughness are each equal to the total power of the exiled cards used to craft it.\n"
+  + 'SVar:X:ExiledWith$CardPower\n'
+  + 'S:Mode$ Continuous | EffectZone$ Battlefield | AffectedDefined$ Self | SharedKeywordsZone$ Exile | SharedRestrictions$ Card.ExiledWithSource | AddKeyword$ Flying & First Strike & Double Strike & Deathtouch & Haste & Hexproof & Indestructible & Lifelink & Menace & Protection & Reach & Trample & Vigilance | Description$ CARDNAME has flying as long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.';
+const altarDb = { ...db, [altarKey]: { key: altarKey, name: 'Altar of the Wretched // Wretched Bonemass', layout: 'transform', type: 'Artifact // Creature — Skeleton Horror', text: altarFront + '\n//\n' + altarBack, forge: altarForge, faces: [
+  { name: 'Altar of the Wretched', type: 'Artifact', cost: '{2}{B}', text: altarFront },
+  { name: 'Wretched Bonemass', type: 'Creature — Skeleton Horror', text: altarBack, power: '*', toughness: '*' },
+] } };
+const FLIER = 'test-craft-flier';
+altarDb[FLIER] = { key: FLIER, name: 'Test Craft Flier', type: 'Creature — Bird', cost: '{1}{U}', cmc: 2, text: 'Flying', power: '2', toughness: '2', forge: '' };
+
+t('Friday : Altar of the Wretched — matériaux choisis et source exilés comme coût, retour transformé, force et mots-clés partagés', () => {
+  const s = H.game(altarDb), id = H.add(s, 'A', altarKey, 'battlefield');
+  const land = H.add(s, 'A', k('Swamp'), 'graveyard');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const g = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  const b = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const f = H.add(s, 'A', FLIER, 'battlefield');
+  s.players.A.pool = { B: 2, C: 2 };
+  H.act(s, 'A', { type: 'activate', id, idx: 0 });
+  const ch = s.choices.find((x) => x.kind === 'multi');
+  if (!ch || ch.items.length !== 3 || ![g, b, f].every((x) => ch.items.some((i) => i.v === x)) || [land, ring].some((x) => ch.items.some((i) => i.v === x)))
+    return 'seules les trois créatures que tu contrôles ou possèdes en cimetière doivent être proposées';
+  if (s.players.A.pool.B !== 2) return 'le mana a été payé avant le choix des matériaux';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [f, g] });
+  if (!s.stack.length || ![id, f, g].every((x) => H.zone(s, x) === 'exile')) return 'la source et les deux matériaux doivent être exilés pendant que Craft attend sur la pile';
+  if (s.players.A.pool.B || s.players.A.pool.C) return 'les quatre manas du coût n’ont pas été dépensés';
+  H.resolve(s);
+  MT.Rules.after(s);
+  if (H.zone(s, id) !== 'battlefield' || !s.cards[id].back) return 'la source ne revient pas transformée';
+  if (H.zone(s, b) !== 'battlefield' || H.zone(s, land) !== 'graveyard' || H.zone(s, ring) !== 'battlefield') return 'une carte non choisie a bougé';
+  const pt = MT.Rules.pt(s, s.cards[id]), kw = MT.Rules.kwOf(s, s.cards[id]);
+  if (pt.p !== 5 || pt.t !== 5) return 'force/endurance du verso = ' + pt.p + '/' + pt.t + ' (5/5 attendu : 2 + 3)';
+  if (!kw.flying || kw.trample) return 'les mots-clés partagés sont incorrects : ' + JSON.stringify(kw);
+  const cov = MT.Rules.coverage(altarDb, altarKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
