@@ -965,11 +965,17 @@
     let nonLand = 0, isCount = 0, creatures = 0;
     let ari = 0, rean = 0, mill = 0, disc = 0, tok = 0, landf = 0, blink = 0, p1p1 = 0, m1m1 = 0;
     let superf = 0, volt = 0, enchPay = 0, artSyn = 0, def = 0, face = 0, nin = 0, dt = 0, van = 0;
-    let don = 0, treas = 0, food = 0, dmg = 0, ctrl = 0, spellSyn = 0, exil = 0;
+    let don = 0, treas = 0, food = 0, dmg = 0, ctrl = 0, steal = 0, spellSyn = 0, exil = 0;
+    let poisonDirect = 0, proliferate = 0;
     let liPay = 0, liGain = 0, liLink = 0;
-    const sacRe = /\bsacrifice (?:a|an|another|one|two|three|\d+|X) (?:creature|permanent|artifact|token|creatures|permanents)s?\b/i;
+    const sacRe = /\bsacrifice (?:a|an|another|one|two|three|four|five|six|seven|eight|nine|ten|any number of|one or more|up to (?:one|two|three|four|\d+)|\d+|X|this|that)?\s*(?:other |nontoken )?(?:creature|permanent|artifact|enchantment|land|planeswalker|token)s?\b/i;
+    const sacPayRe = /\bwhenever (?:you|a player|an opponent) sacrifices?|\bwhen you sacrifice/i;
+    const landGraveRe = /\bland[^.\n]{0,60}(?:put into (?:a |your |an opponent's |its owner's )?graveyard|dies)\b/i;
     const diesRe = /\b(?:when|whenever) [^.\n]{0,70}\bdies\b/i;
     const dealtDiesRe = /dealt damage[^.\n]{0,40}\bdies\b/i;
+    const stealRe = /(?:^|[.:•\n,]\s*|\b(?:you|you may)\s+)(?:you may\s+)?(?:gain|take) control of|\b(?:gain|take) control of (?:them|all creatures|all permanents)\b/i;
+    const poisonRe = /\bpoison counters?\b|\btoxic \d+\b|\binfect\b|\bcorrupted\b/i;
+    const prolifRe = /\bproliferate\b/i;
     const liPayRe = /whenever you gain life|if you(?:'ve| have)? gained life|for each life you gained|life you gained|whenever an opponent loses life,? you gain|whenever one or more opponents lose life,? you gain/i;
     const liGainRe = /\byou gain (?:X|\d+|that much|life)\b|\bgains? (?:X|\d+|that much) life\b/i;
     for (const e of main) {
@@ -978,11 +984,12 @@
       const t = String(d.text || '');
       const ty = String(d.type || '');
       if (/\bLand\b/.test(ty) && !/\bCreature\b/.test(ty)) continue;
+      if (/\bToken\b/.test(ty)) continue;
       nonLand += n;
       const isCreature = /\bCreature\b/.test(ty);
       const creatureText = t.replace(/[\s.]/g, '');
       if (/\b(?:Instant|Sorcery)\b/.test(ty)) isCount += n;
-      if (sacRe.test(t) || (diesRe.test(t) && !dealtDiesRe.test(t))) ari += n;
+      if (sacRe.test(t) || sacPayRe.test(t) || landGraveRe.test(t) || (diesRe.test(t) && !dealtDiesRe.test(t))) ari += n;
       if (/\breturn [^.\n]{0,90}creature cards?[^.\n]{0,50}from (?:a|your|target player's|an opponent's|all)? ?graveyards?[^.\n]{0,50}to (?:the )?battlefield|\bput [^.\n]{0,70}creature card from (?:a|your|target player's|an opponent's)? ?graveyard onto the battlefield/i.test(t)) rean += n;
       if (/\bmill(?:s|ed|ing)?\b|\bputs? (?:the top )?(?:(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|that many|X|half) )?cards?(?: from)?(?: the top)? of (?:their|your|his or her|a player's|target player's|each player's|that player's) library into (?:their|your|his or her|a|the|that player's)? ?graveyard/i.test(t)) mill += n;
       if (/(?:target|each|all|an?|that|defending) (?:opponent|player|opponents|players)[^.\n]{0,50}discards?|\b(?:when|whenever) (?:an? )?(?:opponent|player) discards|each player discards|defending player discards/i.test(t)) disc += n;
@@ -1005,6 +1012,9 @@
       if (/(?:opponent|player) gains control of|exchange control of/i.test(t)) don += n;
       if (/\bdeals? (?:X|\d+) damage\b|\bdeals that much damage\b/i.test(t)) dmg += n;
       if (/counter target (?:spell|noncreature spell|instant|sorcery|enchantment|artifact|creature spell)/i.test(t)) ctrl += n;
+      if (stealRe.test(t)) steal += n;
+      if (poisonRe.test(t)) poisonDirect += n;
+      else if (prolifRe.test(t)) proliferate += n;
       if (/\bexile\b/i.test(t)) exil += n;
       if (/instant (?:or|and) sorcery|instant or sorcery spell|copy target instant|magecraft|whenever you cast (?:an )?instant/i.test(t)) spellSyn += n;
       if (liPayRe.test(t)) liPay += n;
@@ -1020,7 +1030,9 @@
     }
     const out = [];
     const add = (key, label, note, count, score) => { if (count > 0) out.push({ key, label, note, count, score }); };
-    if (ari >= 12) add('aristocrate', 'Aristocrate', 'Sacrifices de créatures et déclenchements de mort', ari, ari / 12);
+    if (ari >= 12) add('aristocrate', 'Aristocrate', 'Sacrifices de créatures, de permanents et de terrains, déclenchements de mort', ari, ari / 12);
+    const poisonTotal = poisonDirect >= 3 ? poisonDirect + proliferate : poisonDirect;
+    if (poisonTotal >= 6) add('poison', 'Poison', 'Toxique, infect, prolifération et marqueurs de poison', poisonTotal, poisonTotal / 6);
     if (rean >= 6) add('reanimation', 'Réanimation', 'Retour de créatures depuis les cimetières', rean, rean / 6);
     if (mill >= 5) add('meule', 'Meule', 'Cartes envoyées de la bibliothèque au cimetière', mill, mill / 5);
     const liTotal = liPay + liGain + liLink;
@@ -1045,7 +1057,8 @@
     if (treas >= 8) add('treasure', 'Trésors', 'Création de jetons Trésor', treas, treas / 8);
     if (food >= 8) add('food', 'Nourriture', 'Création de jetons Nourriture', food, food / 8);
     if (dmg >= 15) add('damage', 'Dégâts directs', 'Effets de dégâts directs', dmg, dmg / 15);
-    if (ctrl >= 8) add('controle', 'Contrôle', 'Contresorts et perturbation', ctrl, ctrl / 8);
+    const ctrlTotal = ctrl + steal;
+    if (ctrlTotal >= 8) add('controle', 'Contrôle', 'Contresorts et prise de contrôle de créatures adverses', ctrlTotal, ctrlTotal / 8);
     if (exil >= 18) add('exile', 'Exil', 'Effets d\u2019exil et gestion du cimetière', exil, exil / 18);
     if (subs.size && creatures > 0) {
       let best = '', bestN = 0;

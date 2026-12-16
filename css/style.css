@@ -2794,13 +2794,12 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
 #modal .dv-mh-brk { display: none; }
 @media (max-width: 560px) {
   #modal .dv-mh { min-width: 0; max-width: 100%; box-sizing: border-box; }
-  #modal .dv-mh { column-gap: 5px; row-gap: 5px; }
+  #modal .dv-mh { justify-content: center; column-gap: 5px; row-gap: 5px; }
   #modal .dv-mh h3 { order: 0; flex: 1 1 0%; min-width: 0; overflow-wrap: anywhere; }
   #modal .dv-mh h3 .by { display: none; }
-  /* Les actions deviennent des éléments directs de l'en-tête pour placer 📝 et Fermer sur la ligne du nom */
-  #modal .dv-acts { display: contents; --dv-w: 50px; }
+  /* Les actions deviennent des éléments directs de l'en-tête : Fermer reste sur la ligne du nom, les autres bulles sont centrées en dessous */
+  #modal .dv-acts { display: contents; --dv-w: 42px; }
   #modal .dv-acts > * { order: 4; }
-  #modal .dv-acts > [data-dvren] { order: 1; }
   #modal .dv-acts > [data-close] { order: 2; }
   #modal .dv-mh-brk { display: block; order: 3; flex: 0 0 100%; height: 0; }
   #modal .dv-acts > button, #modal .dv-acts > .dv-fmt-wrap { flex: 0 0 var(--dv-w); width: var(--dv-w); min-width: 0; }
@@ -2808,7 +2807,7 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   #modal .dv-ana-h { grid-template-columns: auto minmax(0, 1fr); min-width: 0; max-width: 100%; gap: 5px 6px; }
   #modal .dv-ana-h > .blk-title:not(.dv-brkt) { grid-column: 1; grid-row: 1; }
   #modal .dv-ana-h > .dv-brkt { grid-column: 2; grid-row: 1; justify-self: end; }
-  #modal .dv-ana-mechs { grid-column: 1 / -1; grid-row: 2; min-width: 0; max-width: 100%; justify-content: flex-start; gap: 5px 6px; }
+  #modal .dv-ana-mechs { grid-column: 1 / -1; grid-row: 2; min-width: 0; max-width: 100%; justify-content: center; gap: 5px 6px; }
   #modal .dv-ana-c { min-width: 0; max-width: 100%; }
   #modal .dv-ana-c > span { min-width: 0; max-width: 100%; }
   #modal .dv-lh { min-width: 0; max-width: 100%; }
