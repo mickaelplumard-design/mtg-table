@@ -6620,6 +6620,8 @@
       // l'effet, sans carte mémorisée — le joueur protégé est le contrôleur de l'effet (Target$ You).
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature' && st.Target && fgKnown(st.Target) && !p.RememberObjects && eot
         && only(st, ['Mode', 'ValidCard', 'Target', 'Description'])) out.push({ k: 'noAtkTmp', st });
+      else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.nonLand' && dur === 'UntilEndOfCombat' && !p.RememberObjects
+        && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'landsOnlyCombat', st });
       else if (st.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(st.Affected || '') && st.SetMaxHandSize === 'Unlimited' && FG_EDUR[dur] === null && only(st, ['Mode', 'Affected', 'SetMaxHandSize', 'Description'])) out.push({ k: 'nomax', st });
       // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis)
       else if (st.Mode === 'CantGainLife' && /^Player\.IsRemembered$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
@@ -9017,6 +9019,7 @@
               s.fgEff = (s.fgEff || []).concat({ k: 'noAtkSelf', srcId: me.id, pid: o.pid, ctrl, until, exp: ctrl, n: n0 });
               L(s, ctrl, `§0 ne peut pas attaquer ${pn(s, o.pid)} ni ses planeswalkers ce tour-ci.`, [me.key]);
             }
+            if (k === 'landsOnlyCombat') landsOnlyCombat(s, ctrl, me.key);
             if (k === 'mustBlk') for (const c of rem.filter(onBf)) { c.mustBlockT = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 bloque ce tour-ci si possible (§0).`, [me.key, c.key]); }
             // Brutal Hordechief : « Les créatures des adversaires bloquent ce tour-ci si possible » (filtre du script).
             if (k === 'mustBlkAll') { s.fgEff = (s.fgEff || []).concat({ k: 'mustBlkAll', ctrl, srcId: me.id, fg: st, until, n: n0 }); L(s, ctrl, `Les créatures adverses bloquent ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} si possible (§0).`, [me.key]); }
@@ -9487,7 +9490,9 @@
             else {
               t.extraCombat = (t.extraCombat || 0) + 1; if (p.FollowedBy === 'Main2') t.extraMain = (t.extraMain || 0) + 1;
               // « At the beginning of that combat, … » (Moraug) : le déclencheur différé du script Forge
-              if (p.ExtraPhaseDelayedTriggerExcute) { t.extraCombatDelayed = (t.extraCombatDelayed || []).concat([{ srcId: me.id, ctrl, ref: p.ExtraPhaseDelayedTriggerExcute }]); }
+              if (p.ExtraPhaseDelayedTriggerExcute) {
+                (t.extraCombatDelayed || (t.extraCombatDelayed = []))[t.extraCombat - 1] = { srcId: me.id, key: me.copyOf || me.key, ctrl, ref: p.ExtraPhaseDelayedTriggerExcute };
+              }
             }
           }
           L(s, ctrl, `${n > 1 ? n + ' phases' : 'Une phase'} de combat supplémentaire(s)${p.FollowedBy ? ', suivie(s) d’une phase principale,' : ''} ce tour-ci (§0).`, [me.key]);
@@ -10683,7 +10688,16 @@
         L(s, ctrl, `${n} créature(s) attaquante(s) dégagée(s).`, [], 'tap');
         if (/additional combat phase/i.test(m[0])) { s.turn.extraCombat = (s.turn.extraCombat || 0) + 1; L(s, ctrl, `Après cette phase, il y a une phase de combat supplémentaire.`, [], 'sys'); }
       }],
-            [/^after this (?:phase|main phase), there is an additional combat phase(?: followed by an additional main phase)?$/, () => { s.turn.extraCombat = (s.turn.extraCombat || 0) + 1; L(s, ctrl, `Il y aura une phase de combat supplémentaire.`, [], 'combat'); }],
+      [/^after this (?:phase|main phase), there is an additional combat phase(?: followed by an additional main phase)?$/, () => {
+        s.turn.extraCombat = (s.turn.extraCombat || 0) + 1;
+        it.addedCombatSlot = s.turn.extraCombat - 1;
+        L(s, ctrl, `Il y aura une phase de combat supplémentaire.`, [], 'combat');
+      }],
+      [/^only land creatures can attack during that combat phase$/, () => {
+        if (it.addedCombatSlot == null) return false;
+        (s.turn.extraCombatDelayed || (s.turn.extraCombatDelayed = []))[it.addedCombatSlot] = { landsOnly: true, ctrl, key: it.key };
+        delete it.addedCombatSlot;
+      }],
       // Moraug / Assaut général : « if it's your main phase, there's an additional combat phase after this phase »
       [/^if it's your main phase, (?:there's|there is) an additional combat phase after this phase( followed by an additional main phase)?$/, (m) => {
         const step = s.turn && s.turn.step;
@@ -10693,7 +10707,7 @@
         // « At the beginning of that combat, … » : déclencheur différé déclaré par le script Forge (Moraug)
         { const fgTxt = String((s.db[src && src.key] || {}).forge || '');
           const dm = fgTxt.match(/ExtraPhaseDelayedTriggerExcute\$ (\w+)/);
-          if (dm && src) s.turn.extraCombatDelayed = (s.turn.extraCombatDelayed || []).concat([{ srcId: src.id, ctrl, ref: dm[1] }]); }
+          if (dm && src) (s.turn.extraCombatDelayed || (s.turn.extraCombatDelayed = []))[s.turn.extraCombat - 1] = { srcId: src.id, key: src.copyOf || src.key, ctrl, ref: dm[1] }; }
         L(s, ctrl, `⚔ Une phase de combat supplémentaire${m[1] ? ' suivie d’une phase principale' : ''}.`, [], 'combat');
       }],
       // Effet différé : « exile it at the beginning of the next end step » (Échos de fonte)
@@ -17363,19 +17377,22 @@
   }
 
   // ---------- Tour ----------
+  function landsOnlyCombat(s, ctrl, key) {
+    s.turn.landsOnlyCombat = true;
+    L(s, ctrl, 'Seules les créatures-terrain peuvent attaquer pendant ce combat (§0).', [key], 'combat');
+  }
   function enter(s, step) {
     s.fgEvt = (s.fgEvt || 0) + 1;
+    let combatStart;
     // Étapes supplémentaires : entretien (Paradox Haze) et étape de fin (Y'shtola)
     if (step === 'draw' && s.turn.extraUpkeep > 0) { s.turn.extraUpkeep--; L(s, s.turn.pid, '⟳ Entretien supplémentaire.', [], 'sys'); step = 'upkeep'; }
     else if (step === 'cleanup' && s.turn.extraEnd > 0) { s.turn.extraEnd--; L(s, s.turn.pid, '⟳ Étape de fin supplémentaire.', [], 'sys'); step = 'end'; }
     // « After this phase, there is an additional combat phase » (Aurelia…) : on repart en début de combat au lieu de la 2e phase principale
     if (step === 'main2' && s.turn.extraCombat > 0) { s.turn.extraCombat--; s.combat = null; L(s, s.turn.pid, '⚔ Phase de combat supplémentaire.', [], 'combat'); step = 'bcombat';
-      // « At the beginning of that combat, … » (Moraug) : le déclencheur différé du script Forge
-      const delayed = s.turn.extraCombatDelayed || []; s.turn.extraCombatDelayed = [];
-      for (const d of delayed) { const srcCard = s.cards[d.srcId]; if (!srcCard) continue;
-        const sc2 = fgScript(s.db[srcCard.key], (s.db[srcCard.key] || {}).name);
-        if (sc2 && sc2.svar[d.ref]) forgeRun(s, { kind: 'ability', trig: true, srcId: srcCard.id, key: srcCard.key, ctrl: d.ctrl, targets: [], text: '', fgRef: d.ref }, sc2, d.ref, { me: srcCard, src: srcCard, lki: [], ti: 0 });
-      }
+      // 500.8 : la dernière phase créée se joue en premier ; chaque effet reste lié à son combat.
+      const delayed = s.turn.extraCombatDelayed || [];
+      combatStart = delayed[s.turn.extraCombat];
+      if (delayed.length > s.turn.extraCombat) delayed.length = s.turn.extraCombat;
     }
     // AddPhase « … followed by an additional main phase » : la phase principale en plus passe avant la fin du tour
     else if (step === 'end' && s.turn.extraMain > 0) { s.turn.extraMain--; L(s, s.turn.pid, 'Phase principale supplémentaire.', [], 'sys'); step = 'main2'; }
@@ -17393,11 +17410,19 @@
     const SKIP = { draw: ['draw', 'main1', 'étape de pioche'], main1: ['main', 'bcombat', 'phase principale'], main2: ['main', 'end', 'phase principale'], bcombat: ['bcombat', 'main2', 'phase de combat'] };
     if (step === 'draw' && fgRepls(s, 'skipph').some(([o, q]) => fgValid(s, o, q.ValidPlayer, { pid: s.turn.pid }))) { L(s, s.turn.pid, `${pn(s, s.turn.pid)} passe son étape de pioche.`, [], 'sys'); return enter(s, 'main1'); }
     if (SKIP[step] && skipNow(SKIP[step][0])) { L(s, s.turn.pid, `${pn(s, s.turn.pid)} passe sa ${SKIP[step][2]}.`, [], 'sys'); if (step === 'bcombat') s.combat = null; return enter(s, SKIP[step][1]); }
+    if (!['attackers', 'blockers', 'fsdamage', 'damage', 'ecombat'].includes(step)) delete s.turn.landsOnlyCombat;
     for (const q in s.players) if (s.players[q].lifeSeen == null) s.players[q].lifeSeen = s.players[q].life;
     s.turn.step = step; s.prio = null;
     if (s.mind && s.mind.kind === 'combat' && !['bcombat', 'attackers', 'blockers', 'fsdamage', 'damage', 'ecombat'].includes(step)) mindEnd(s);
     if (step === 'bcombat' && !(s.mind && s.mind.q === s.turn.pid)) mindStart(s, 'combat');
     emptyPools(s);
+    if (combatStart && combatStart.landsOnly) landsOnlyCombat(s, combatStart.ctrl, combatStart.key);
+    else if (combatStart) {
+      const d = combatStart, key = d.key || (s.cards[d.srcId] || {}).key;
+      const srcCard = s.cards[d.srcId] || { id: d.srcId, key, ctrl: d.ctrl };
+      const sc2 = fgScript(s.db[key], (s.db[key] || {}).name);
+      if (sc2 && sc2.svar[d.ref]) forgeRun(s, { kind: 'ability', trig: true, srcId: d.srcId, key, ctrl: d.ctrl, targets: [], text: '', fgRef: d.ref }, sc2, d.ref, { me: srcCard, src: srcCard, lki: [], ti: 0 });
+    }
     if (step !== 'upkeep') fire(s, 'F:Phase', { step, pid: s.turn.pid });
     if (step === 'ecombat' && s.combat && s.combat.myriad) { for (const id of s.combat.myriad) if (s.cards[id] && zoneOf(s, id) === 'battlefield' && !fgStat(s, 'CantExile', { card: s.cards[id], trig: true, trigCtrl: s.cards[id].ctrl })) St().moveCard(s, s.turn.pid, id, { zone: 'exile' }, true); s.combat.myriad = []; }
     if (step === 'main1') for (const c of bfCards(s)) if (c.ctrl === s.turn.pid && sagaSc(s, c)) addCtr(s, c, 'lore', 1); // 714.3b : après l'étape de pioche
@@ -17825,6 +17850,7 @@
   // ---------- Combat ----------
   function canAttack(s, c) {
     if (!c || !c.key || !isCreature(s.db, c) || c.tapped) return false;
+    if (s.turn && s.turn.landsOnlyCombat && !isType(s.db, c, 'Land')) return false;
     const k = kwOf(s, c);
     if (k.defender && !k.attackDef && !fgStat(s, 'CanAttackDefender', { card: c })) return false;
     if (c.sick && !k.haste && !fgStat(s, 'CanAttackIfHaste', { card: c })) return false;
@@ -18685,7 +18711,11 @@
             }
           }
         }
-        if (!canAttack(s, c)) { warn(s, pid, '§0 ne peut pas attaquer (engagé·e, mal d’invocation ou défenseur).', [c.key]); return true; }
+        if (!canAttack(s, c)) {
+          warn(s, pid, t.landsOnlyCombat && !isType(s.db, c, 'Land')
+            ? '§0 ne peut pas attaquer : seules les créatures-terrain peuvent attaquer pendant ce combat.'
+            : '§0 ne peut pas attaquer (engagé·e, mal d’invocation ou défenseur).', [c.key]); return true;
+        }
         let def = a.def && s.players[a.def] && a.def !== pid ? a.def : null;
         if (a.def && /^pw:/.test(a.def)) {
           const pw = s.cards[a.def.slice(3)];

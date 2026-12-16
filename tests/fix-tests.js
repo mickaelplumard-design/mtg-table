@@ -21896,5 +21896,43 @@ t('Grimoire of the Dead : les créatures des cimetières arrivent noires et Zomb
   return true;
 });
 
+for (const withForge of [true, false]) t(`Bumi, Unleashed (${withForge ? 'Forge' : 'Oracle'}) : seules les créatures-terrain peuvent attaquer dans son combat supplémentaire`, () => {
+  const key = k('Bumi, Unleashed');
+  const fixture = Object.assign({}, db, {
+    animatedLand519: { name: 'Terrain animé', type: 'Land Creature — Forest Dryad', power: '2', toughness: '2', text: '' },
+  });
+  if (!withForge) fixture[key] = Object.assign({}, fixture[key], { forge: '' });
+  const s = H.game(fixture);
+  const bumi = H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const land = H.add(s, 'A', 'animatedLand519', 'battlefield');
+  const enemyLand = H.add(s, 'B', k('Plains'), 'battlefield');
+  for (const id of [bumi, bear, land]) s.cards[id].sick = false;
+  s.cards[land].tapped = s.cards[enemyLand].tapped = true;
+  s.turn.step = 'damage';
+  s.combat = { attackers: { [bumi]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  const life = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  if (s.players.B.life >= life) return 'Bumi n’a pas infligé de blessures de combat';
+  H.resolve(s);
+  if (s.cards[land].tapped || !s.cards[enemyLand].tapped) return 'les terrains ne sont pas dégagés du bon côté';
+  if (s.turn.extraCombat !== 1) return 'le combat de Bumi n’est pas programmé';
+  MT.State._.moveCard(s, 'A', bumi, { zone: 'graveyard' }, true);
+
+  // Un combat ajouté plus tard se joue d’abord, sans la restriction de Bumi.
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key, targets: [] }, 'After this phase, there is an additional combat phase.');
+  const attackers = () => { MT.Rules.enter(s, 'main2'); MT.Rules.enter(s, 'attackers'); };
+  attackers();
+  if (!MT.Rules.canAttack(s, s.cards[bear])) return 'le premier combat supplémentaire est restreint à tort';
+  attackers();
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: land, def: 'B' });
+  if (s.combat.attackers[bear] || MT.Rules.canAttack(s, s.cards[bear])) return 'une créature non-terrain peut attaquer dans le combat de Bumi';
+  if (s.combat.attackers[land] !== 'B') return 'la créature-terrain ne peut pas attaquer';
+  MT.Rules.enter(s, 'main2');
+  if (!MT.Rules.canAttack(s, s.cards[bear])) return 'la restriction persiste après le combat de Bumi';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
