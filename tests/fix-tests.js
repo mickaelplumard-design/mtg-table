@@ -24948,5 +24948,37 @@ t("Krark's Thumb : chaque pièce est lancée deux fois, on garde le meilleur ré
   return toks.length === 1 ? true : 'Mirror March avec Thumb : ' + toks.length + ' jeton(s) (1 attendu)';
 });
 
+// Lich's Mastery : « Whenever you lose life, for each 1 life you lost, exile a permanent you control or a card from
+// your hand or graveyard. » (ChangeZone Forge depuis PLUSIEURS zones d'origine dont le champ de bataille, vers l'exil)
+t("Lich's Mastery : chaque PV perdu exile un permanent ou une carte de la main/cimetière", () => {
+  const run = (lost, pick, setup) => {
+    const s = H.game(db);
+    H.add(s, 'A', k("Lich's Mastery"), 'battlefield');
+    const ids = setup(s);
+    s.players.A.lifeSeen = 20; s.players.A.life -= lost; MT.Rules.sba(s);
+    H.multiValues = pick(ids); H.resolve(s); H.multiValues = null;
+    return { s, ids };
+  };
+  // 1 PV perdu : une carte choisie parmi permanents, main et cimetière → exilée
+  let r = run(1, (ids) => [ids.gy], (s) => ({
+    bf: H.add(s, 'A', k('Grizzly Bears'), 'battlefield'), hand: H.add(s, 'A', k('Hill Giant'), 'hand'),
+    gy: H.add(s, 'A', k('Llanowar Elves'), 'graveyard') }));
+  const z1 = [H.zone(r.s, r.ids.bf), H.zone(r.s, r.ids.hand), H.zone(r.s, r.ids.gy)];
+  if (z1.join(',') !== 'battlefield,hand,exile') return '1 PV : zones ' + z1.join(',');
+  // 2 PV perdus : deux cartes, le permanent et la carte de la main ; le cimetière reste
+  r = run(2, (ids) => [ids.bf, ids.hand], (s) => ({
+    bf: H.add(s, 'A', k('Grizzly Bears'), 'battlefield'), hand: H.add(s, 'A', k('Hill Giant'), 'hand'),
+    gy: H.add(s, 'A', k('Llanowar Elves'), 'graveyard') }));
+  const z2 = [H.zone(r.s, r.ids.bf), H.zone(r.s, r.ids.hand), H.zone(r.s, r.ids.gy)];
+  if (z2.join(',') !== 'exile,exile,graveyard') return '2 PV : zones ' + z2.join(',');
+  // 3 PV perdus pour 2 cartes seulement : les deux partent (mandatory), sans bloquer
+  r = run(3, () => [], (s) => ({
+    bf: H.add(s, 'A', k('Grizzly Bears'), 'battlefield'),
+    gy: H.add(s, 'A', k('Llanowar Elves'), 'graveyard') }));
+  const z3 = [H.zone(r.s, r.ids.bf), H.zone(r.s, r.ids.gy)];
+  if (z3.join(',') !== 'exile,exile') return '3 PV / 2 cartes : zones ' + z3.join(',');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

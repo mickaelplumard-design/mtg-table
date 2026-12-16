@@ -7230,7 +7230,8 @@
       if (api === 'Token' && (!fgTokenList(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
       if (api === 'ChangeZone' || api === 'ChangeZoneAll') {
         const Z = /^(Battlefield|Graveyard|Hand|Library|Exile|Command|Stack)$/;
-        const multiO = api === 'ChangeZone' && (/^(Hand|Graveyard)(,(Hand|Graveyard))+$/.test(p.Origin || '') || /^(?:Graveyard|Exile),(?:Graveyard|Exile)$/.test(p.Origin || '') || p.Origin === 'Command') && /^(Battlefield|Hand)$/.test(p.Destination || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // « from your hand and/or graveyard » (Worldsoul's Rage, Dread Tiller) ; « from among the milled cards » (Wrenn and Realmbreaker)
+        const multiO = api === 'ChangeZone' && p.ChangeType && !p.Defined && !p.ValidTgts && (/^(Hand|Graveyard)(,(Hand|Graveyard))+$/.test(p.Origin || '') || p.Origin === 'Command') && /^(Battlefield|Hand)$/.test(p.Destination || '') // « from your hand and/or graveyard » (Worldsoul's Rage, Dread Tiller)
+          || (api === 'ChangeZone' && /,/.test(p.Origin || '') && String(p.Origin).split(',').every((z) => /^(Battlefield|Hand|Graveyard|Library|Exile)$/.test(z.trim())) && /^(Battlefield|Hand|Graveyard|Exile|Library)$/.test(p.Destination || '') && p.ChangeType && !p.Defined && !p.ValidTgts); // plusieurs zones d'origine dont le champ de bataille (Lich's Mastery : exiler un permanent ou une carte de la main/cimetière)
         const nbo = api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer || '') && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // Nicol Bolas, Dragon-God : chaque adversaire exile de sa main ou un permanent
         if (!(multiO || nbo || Z.test(p.Origin || '') || (api === 'ChangeZone' && p.Defined === 'Parent' && p.Origin === 'Stack' && p.Destination === 'Library') || (api === 'ChangeZone' && p.Defined && (!p.Origin || p.Origin === 'All' || String(p.Origin || '').split(',').every((z) => Z.test(z.trim()))))) || !Z.test(p.Destination || '')) return 'r12';
         // Recherche (zone cachée) : seulement bibliothèque → main / champ de bataille / cimetière, avec ChangeType
@@ -8747,7 +8748,10 @@
             const zs = p.Origin.split(',').map((z) => z.trim().toLowerCase()); const n = p.ChangeNum ? amt('ChangeNum') : 1;
             const ids = [].concat(...zs.map((z) => s.players[ctrl].zones[z] || [])).filter((id) => s.cards[id] && fgValid(s, me, p.ChangeType, { card: s.cards[id] }));
             if (!ids.length || n <= 0) break;
-            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis jusqu’à ${n} carte(s) (${p.ChangeTypeDesc || p.ChangeType}).`, ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (${{ hand: 'main', graveyard: 'cimetière', command: 'zone de commandement' }[zoneOf(s, id)]})`, sel: p.Mandatory === 'True' && n >= ids.length })), { op: 'fgRemPick', n, to: p.Destination.toLowerCase(), tapped: p.Tapped === 'True', ctrl, zones: zs, mem: p.RememberChanged ? me.id : null, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+            const opM = { op: 'fgRemPick', n, to: p.Destination.toLowerCase(), tapped: p.Tapped === 'True', ctrl, zones: zs, mem: p.RememberChanged ? me.id : null, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null };
+            const itemsM = ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (${{ hand: 'main', graveyard: 'cimetière', battlefield: 'champ de bataille', command: 'zone de commandement', exile: 'exil', library: 'bibliothèque' }[zoneOf(s, id)]})`, sel: p.Mandatory === 'True' && n >= ids.length }));
+            if (p.Mandatory === 'True' && ids.length <= n) { answerMulti(s, { pid: ctrl, items: itemsM, op: opM }, ids); break; } // assez peu de cartes : toutes sont exilées d'office
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis jusqu’à ${n} carte(s) (${p.ChangeTypeDesc || p.ChangeType}).`, itemsM, opM, it.key);
             return;
           }
           // « look at defending player's hand. You may put a creature card from it onto the battlefield under
@@ -17189,6 +17193,7 @@
           if (o.eot) c.eotHome = c.owner; // retour en main au début de la prochaine étape de fin
           L(s, o.ctrl, `§0 arrive sur le champ de bataille sous le contrôle de ${pn(s, o.ctrl)}${o.tapped ? ', engagée' : ''}${o.def ? ', attaquante' : ''}.`, [c.key]);
         }
+        else if (o.to === 'exile') { St().moveCard(s, o.ctrl, v, { zone: 'exile' }, true); L(s, o.ctrl, `§0 est exilé(e).`, [c.key]); }
         else { St().moveCard(s, o.ctrl, v, { zone: 'hand' }, true); L(s, o.ctrl, `§0 retourne dans la main de ${pn(s, c.owner)}.`, [c.key]); }
       }
       if (o.rest && o.it) { const me = s.cards[o.srcId]; const fe = fgEntry(s, o.it); if (me && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
