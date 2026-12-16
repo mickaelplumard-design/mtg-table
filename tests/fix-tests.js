@@ -26220,5 +26220,66 @@ t('Ashling, the Limitless : jeton copie d’un Élémental sacrifié, sacrifice 
   } finally { H.yes = yes0; }
 });
 
+// 520. Aven Courier : « Whenever this creature attacks, choose a counter on a permanent you control. Put a counter
+// of that kind on target permanent you control if it doesn't have a counter of that kind on it. » — script Forge
+// PutCounter CounterType$ ExistingCounter | Choices$ Permanent.YouCtrl+HasCounters | PutOnDefined$ Targeted |
+// OnlyNewKind$ True : le type choisi vient des marqueurs réellement présents.
+t('Aven Courier : copie un type de marqueur existant, sans doubler celui déjà présent (OnlyNewKind)', () => {
+  const cov = MT.Rules.coverage(db, k('Aven Courier'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const attack = (setup) => {
+    const s = H.game(db);
+    const courier = H.add(s, 'A', k('Aven Courier'), 'battlefield');
+    const target = setup(s);
+    s.combat = { attackers: {}, pw: {} };
+    MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[courier], pid: 'A' });
+    const it = s.stack[s.stack.length - 1];
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: target }] });
+    return { s, courier, target, it };
+  };
+  // (1) un seul type disponible (+1/+1) : le marqueur est posé directement sur la cible vierge.
+  {
+    const { s, target } = attack((s) => {
+      const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+      s.cards[bear].counters = { '+1/+1': 1 };
+      return H.add(s, 'A', k('Forest'), 'battlefield');
+    });
+    H.resolve(s);
+    if ((s.cards[target].counters || {})['+1/+1'] !== 1) return 'Forest ne reçoit pas +1/+1 : ' + JSON.stringify(s.cards[target].counters);
+    if ((s.log || []).some((l) => /✋/.test(l.msg))) return 'trace ✋ inattendue : ' + JSON.stringify(H.log(s, 8));
+  }
+  // (2) la cible porte déjà +1/+1 : la condition « if it doesn't have » annule la pose.
+  {
+    const { s, target } = attack((s) => {
+      const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+      s.cards[bear].counters = { '+1/+1': 1 };
+      const t2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+      s.cards[t2].counters = { '+1/+1': 1 };
+      return t2;
+    });
+    H.resolve(s);
+    if ((s.cards[target].counters || {})['+1/+1'] !== 1) return 'le marqueur +1/+1 a été doublé : ' + JSON.stringify(s.cards[target].counters);
+  }
+  // (3) deux types présents (+1/+1 et charge) : une question propose les deux, le choix « charge » est appliqué.
+  {
+    const { s, target } = attack((s) => {
+      const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+      s.cards[bear].counters = { '+1/+1': 1 };
+      const art = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+      s.cards[art].counters = { charge: 2 };
+      return H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    });
+    for (let i = 0; i < 20 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch) return 'aucune question de type de marqueur';
+    if (!(ch.options || []).includes('charge') || !(ch.options || []).includes('+1/+1')) return 'options proposées : ' + JSON.stringify(ch.options);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'charge' });
+    H.resolve(s);
+    if ((s.cards[target].counters || {}).charge !== 1) return 'le choix « charge » n’est pas appliqué : ' + JSON.stringify(s.cards[target].counters);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

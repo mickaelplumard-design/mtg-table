@@ -6405,7 +6405,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -8526,6 +8526,23 @@
             for (const c of list) for (const kk of Object.keys(fromCtr)) { const nn = fromCtr[kk]; if (nn > 0) addCtr(s, c, kk, nn); }
             if (lk) L(s, ctrl, `Marqueurs de §0 transférés sur §1 (Ozolith).`, [lk.key, (list[0] || me).key]);
             break;
+          }
+          // « CounterType$ ExistingCounter » (Aven Courier, Ichormoon Gauntlet) : « choisis un marqueur sur un
+          // permanent you control » — les types proposés sont ceux réellement présents sur les permanents
+          // désignés par Choices$ (ou, sans Choices$, sur les cibles). OnlyNewKind$ True = ne poser le marqueur
+          // que sur une cible qui n'en a pas déjà du même type.
+          if (/^ExistingCounter$/i.test(String(p.CounterType || ''))) {
+            const pool = p.Choices ? all(p.Choices) : list.filter(onBf);
+            const kinds = [];
+            for (const c of pool) for (const kk of Object.keys(c.counters || {})) if ((c.counters[kk] || 0) > 0 && !kinds.includes(kk)) kinds.push(kk);
+            if (!kinds.length) break;
+            const onlyNew = p.OnlyNewKind === 'True', cn0 = p.CounterNum ? amt('CounterNum') : 1;
+            const put = (kind) => { for (const c of list) {
+              if (onlyNew && ((c.counters || {})[kind] || 0) > 0) continue;
+              const got = addCtr(s, c, kind, cn0); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kind)} sur §1.`, [me.key, c.key]); } };
+            if (kinds.length === 1) { put(kinds[0]); break; }
+            addPick(s, ctrl, `${St().cardName(s, me)} : choisis un marqueur`, kinds, { op: 'fgPick', what: 'existctr', ids: list.map((c) => c.id), onlyNew, n: cn0, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, kinds.map((x) => CTRL(x)));
+            return;
           }
           // « CounterTypes$ A,B,C » (Scavenged Brawler) : chaque type listé est posé (répétition = multiplicité),
           // CounterNum$ s'applique à chacun. Les noms de mots-clés (« Flying », « Lifelink ») deviennent des marqueurs mot-clé.
@@ -18415,6 +18432,10 @@
       if (o.what === 'reatk') { const cb = s.combat; if (cb && cb.attackers[o.id]) { if (s.players[value]) { cb.attackers[o.id] = value; delete cb.pw[o.id]; } else if (s.cards[value]) { cb.attackers[o.id] = s.cards[value].ctrl; cb.pw[o.id] = value; } L(s, ch.pid, `§1 attaque maintenant ${s.players[value] ? pn(s, value) : St().cardName(s, s.cards[value])} (§0).`, [ch.key, s.cards[o.id].key]); } }
       if (o.what === 'blight') { const c = s.cards[value]; if (!c || zoneOf(s, value) !== 'battlefield' || c.ctrl !== ch.pid) return false; const got = addCtr(s, c, '-1/-1', o.n); L(s, ch.pid, `${pn(s, ch.pid)} : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [ch.key, c.key]); }
       if (o.what === 'ctrlist') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return false; const kk = FG_CTR[String(value)] || String(value).toLowerCase(); const got = addCtr(s, c, kk, o.n || 1); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [ch.key, c.key]); }
+      if (o.what === 'existctr') { const kk = String(value); if (!kk) return false;
+        for (const id of o.ids || []) { const c = s.cards[id]; if (!c || zoneOf(s, c.id) !== 'battlefield') continue;
+          if (o.onlyNew && ((c.counters || {})[kk] || 0) > 0) continue;
+          const got = addCtr(s, c, kk, o.n || 1); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [ch.key, c.key]); } }
       if (o.what === 'aorc') { const c = s.cards[o.id]; const k = String(value).slice(1); if (!c || !k) return false;
         if (value[0] === '+') { const got = addCtr(s, c, k, o.n); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(k)} ajouté(s) sur §1.`, [ch.key, c.key]); }
         else if (!ctrLocked(s, c, k)) { const m = Math.min(o.n, (c.counters || {})[k] || 0); if (m) { c.counters[k] -= m; if (!c.counters[k]) delete c.counters[k]; fire(s, 'F:CounterRemoved', { card: c, ctr: k, dmg: m }); L(s, ch.pid, `§0 : ${m} marqueur(s) ${CTRL(k)} retiré(s) de §1.`, [ch.key, c.key]); } } }
