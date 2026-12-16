@@ -3530,6 +3530,10 @@
       for (const o of bfCards(s)) if (o.ctrl === c.ctrl && !o.faceDown) for (const x of permColors(s, o)) cols.add(x);
       return cols.size ? [...cols].map((x) => [x]) : null;
     }
+    for (const ab of i.acts) if (ab.mana && /^\{T\}$/.test(ab.cost.trim())) {
+      const ex = manaExiledColors(s, c, ab.effect);
+      if (ex !== null) return ex.length ? ex : null;
+    }
     { const rf = fgReflect(s, c); if (rf !== undefined) return rf; }
     if (i.manaU !== undefined) return fgManaMerge(s, c, i.manaU);
     let units = null; const single = new Set(); let dyn = false;
@@ -7729,7 +7733,14 @@
     if (fe) {
       const dry = { ctrl: it.ctrl, targets: [], key: it.key, x: it.x || 0, dry: true, dryOut: [] };
       try { applyEffects(s, dry, text, src); } catch (e) { dry.dryOut.push('?'); }
-      if (dry.dryOut.length || fe.mem) {
+      // Les motifs Oracle génériques ne décrivent pas ces contraintes de la chaîne validée.
+      const spec = fgNode(fe.sc, fe.ref) || {};
+      const precise = spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
+        || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
+        || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
+        || /^Count\$TimesKicked/.test(fe.sc.svar[spec.TargetMax] || '')
+        || /^PlayerCountPropertywithAtLeast1MoreLandsThanYou/.test(fe.sc.svar[spec.ChangeNum] || '');
+      if (dry.dryOut.length || fe.mem || precise) {
         const lki = (it.targets || []).map((x) => { const c = x.id && s.cards[x.id]; return c ? { id: c.id, ctrl: c.ctrl, owner: c.owner, pow: pt(s, c).p, tou: pt(s, c).t, mv: (s.db[c.key] || {}).cmc || 0 } : x; });
         // Le texte Oracle n'est pas utilisé pour cette carte : pas de note ✋ sur ses clauses non modélisées.
 
@@ -8452,7 +8463,11 @@
         }
         case 'GainLife': for (const q of players('You')) { const n = gainLife(s, q, amt('LifeAmount')); if (n) L(s, q, `${pn(s, q)} gagne ${n} PV (§0).`, [me.key], 'life'); } break;
         case 'LoseLife': for (const q of players('You')) { const n = amt('LifeAmount'); loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV (§0).`, [me.key], 'life'); } break;
-        case 'Mill': for (const q of players('You')) { const n = amt('NumCards'); const top = s.players[q].zones.library.slice(0, n); mill(s, q, n); if (p.RememberMilled) me.fgMem = (me.fgMem || []).concat(top.filter((id) => zoneOf(s, id) === 'graveyard')); } break;
+        case 'Mill': for (const q of players('You')) {
+          const milled = mill(s, q, amt('NumCards'));
+          // Un remplacement peut envoyer une carte meulée en exil ; la suite vérifie ses propres zones d’origine.
+          if (p.RememberMilled === 'True') me.fgMem = (me.fgMem || []).concat(milled.filter((id) => ['graveyard', 'exile'].includes(zoneOf(s, id))));
+        } break;
         case 'Pump': case 'PumpAll': {
           // « KWChoice$ First Strike,Vigilance,Lifelink » (Angelic Skirmisher) : le contrôleur choisit la capacité
           // accordée à Defined$ jusqu'à la fin du tour ; la réponse reprend ce même nœud avec le choix posé.
@@ -16414,6 +16429,7 @@
     s.lastMill = s.lastMill || {}; s.lastMill[pid] = ids.slice();
     if (keys.length) L(s, pid, `${p.name} meule ${keys.length} carte(s) : ${keys.map((_, i) => '§' + i).join(', ')}.`, keys);
     for (const id of ids) { fire(s, 'F:Milled', { pid, card: s.cards[id] }); fire(s, 'F:MilledAll', { pid, card: s.cards[id] }); fire(s, 'F:MilledOnce', { pid, card: s.cards[id] }); }
+    return ids;
   }
   function loseLife(s, pid, n) { const p = s.players[pid]; n = +n || 0; if (!p || n <= 0) return 0;
     const dbl = fgRepls(s, 'lifered').filter(([o, q]) => s.turn && s.turn.pid === o.ctrl && fgValid(s, o, q.ValidPlayer, { pid })).length;

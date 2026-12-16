@@ -26451,5 +26451,52 @@ t('Breaker of Armies : chaque bloqueur ne doit répondre qu’aux attaquants de 
   return true;
 });
 
+t('Bristlebud Farmer : récupérer un permanent de la meule, même exilé à la place', () => {
+  const attack = 'Whenever Bristlebud Farmer attacks, you may sacrifice a Food. If you do, mill three cards. You may put a permanent card from among them into your hand.';
+  const repl = 'If a card or token would be put into a graveyard from anywhere, exile it instead.';
+  const bdb = Object.assign({}, db, {
+    farmer: { name: 'Bristlebud Farmer', type: 'Creature — Plant Druid', power: '5', toughness: '5', text: attack,
+      forge: [
+        'Name:Bristlebud Farmer',
+        'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ ' + attack,
+        'SVar:TrigMill:AB$ Mill | Cost$ Sac<1/Food> | NumCards$ 3 | Defined$ You | RememberMilled$ True | SubAbility$ DBChangeZone',
+        'SVar:DBChangeZone:DB$ ChangeZone | Hidden$ True | Origin$ Graveyard,Exile | Destination$ Hand | ChangeType$ Card.Permanent+YouOwn+IsRemembered | Optional$ True | SelectPrompt$ You may select a permanent milled this way | SubAbility$ DBCleanup',
+        'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+      ].join('\n') },
+    rip: { name: 'Rest in Peace', type: 'Enchantment', text: repl,
+      forge: 'Name:Rest in Peace\nR:Event$ Moved | ActiveZones$ Battlefield | Destination$ Graveyard | ValidCard$ Card | ReplaceWith$ Exile | Description$ ' + repl + '\nSVar:Exile:DB$ ChangeZone | Hidden$ True | Origin$ All | Destination$ Exile | Defined$ ReplacedCard' },
+    food: { name: 'Food', type: 'Artifact — Food', text: '' },
+  });
+  for (const [exile, take] of [[false, true], [true, false], [true, true]]) {
+    const s = H.game(bdb);
+    const farmer = H.add(s, 'A', 'farmer', 'battlefield');
+    const food = H.add(s, 'A', 'food', 'battlefield');
+    if (exile) H.add(s, 'B', 'rip', 'battlefield');
+    const dest = exile ? 'exile' : 'graveyard';
+    const unrelated = H.add(s, 'A', k('Forest'), dest);
+    const perm = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const spell = H.add(s, 'A', k('Lightning Bolt'), 'library');
+    const land = H.add(s, 'A', k('Forest'), 'library');
+    const bottom = H.add(s, 'A', k('Hill Giant'), 'library');
+    MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[farmer], pid: 'A', tgt: 'B' });
+    let offered = false;
+    for (let i = 0; i < 20 && (s.stack.length || s.choices?.length); i++) {
+      const ch = s.choices?.[0];
+      if (!ch) H.act(s, s.prio.pid, { type: 'pass' });
+      else if (ch.kind === 'ask') H.act(s, ch.pid, { type: 'choose', cid: ch.cid, answer: true });
+      else if (ch.kind === 'pick' && ch.options.includes(food)) H.act(s, ch.pid, { type: 'choose', cid: ch.cid, value: food });
+      else if (ch.kind === 'multi' && ch.items.some((x) => x.v === perm)) {
+        if (ch.items.length !== 2 || !ch.items.some((x) => x.v === land)) return 'choix non limité aux permanents meulés';
+        offered = true;
+        H.act(s, ch.pid, { type: 'choose', cid: ch.cid, values: take ? [perm] : [] });
+      } else return 'choix inattendu : ' + ch.kind + '/' + (ch.op || {}).op;
+    }
+    if (H.zone(s, food) !== dest || H.zone(s, spell) !== dest || H.zone(s, land) !== dest || H.zone(s, bottom) !== 'library') return 'sacrifice ou meule incorrects : ' + dest;
+    if (!offered || H.zone(s, perm) !== (take ? 'hand' : dest)) return 'permanent meulé non proposé ou mal déplacé : ' + dest;
+    if (H.zone(s, unrelated) !== dest || s.choices.length || s.stack.length) return 'carte étrangère déplacée ou résolution inachevée';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
