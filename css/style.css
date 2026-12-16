@@ -2974,3 +2974,10 @@ html.txt-grand #room .panel .blk-title .muted { font-size: 15px; }
   html.touch #roomsList li:has(.cmdart) .cmdart { width: 24px; height: 24px; margin: 0 4px 0 0; }
   html.touch #roomsList li:has(.cmdart) .vs { margin: 0 3px; }
 }
+
+/* Grand texte : les onglets du bloc Règles (Game Changers, Règles des Brackets, Bans)
+   suivent la même taille que « Actualiser » et les autres bulles de première ligne. */
+html.txt-grand #room #gcBox .gc-tabs button { height: 38px; min-height: 38px; font-size: 15px; }
+@media (max-width: 519px) {
+  html.txt-grand #room #gcBox .gc-tabs { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; gap: 4px 6px; }
+}
