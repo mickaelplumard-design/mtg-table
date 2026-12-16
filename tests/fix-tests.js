@@ -24074,5 +24074,63 @@ t('Guide of Souls : « It becomes an Angel… » appartient à la capacité réf
   return true;
 });
 
+
+t('Memory Lapse : contre le sort et le place au-dessus de la bibliothèque de son propriétaire', () => {
+  const db2 = Object.assign({}, db, {
+    ml: { key: 'ml', name: 'Memory Lapse', type: 'Instant', cost: '{1}{U}', cmc: 2, text: "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard." },
+    boltX: { key: 'boltX', name: 'Test Bolt', type: 'Instant', cost: '{R}', cmc: 1, text: 'Test Bolt deals 3 damage to any target.' },
+    topBear: { key: 'topBear', name: 'Top Bear', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bolt = H.add(s, 'B', 'boltX', 'hand');
+  const topBear = H.add(s, 'B', 'topBear', 'library');
+  s.stack = [{ sid: 's1', kind: 'spell', cardId: bolt, key: 'boltX', ctrl: 'B', text: 'Test Bolt deals 3 damage to any target.', targets: [] }];
+  const ml = H.add(s, 'A', 'ml', 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[ml].key, targets: [{ sid: 's1' }] }, s.cards[ml] ? "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard." : '', s.cards[ml]);
+  if ((s.stack || []).length) return 'le sort contrecarré est resté sur la pile';
+  if (H.zone(s, bolt) !== 'library') return 'zone de la carte contrecarrée = ' + H.zone(s, bolt) + ' (library attendue)';
+  const lib = s.players.B.zones.library;
+  if (lib[0] !== bolt) return 'la carte contrecarrée n’est pas au-dessus de la bibliothèque';
+  if (lib[1] !== topBear) return 'la carte existante n’est plus juste dessous';
+  return true;
+});
+
+t('Spell Queller : exil le sort ciblé, puis son propriétaire peut le lancer gratuitement au départ', () => {
+  const sqForge = "Name:Spell Queller\nK:Flash\nK:Flying\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters, exile target spell with mana value 4 or less.\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigPlay | TriggerDescription$ When CARDNAME leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.\nSVar:TrigExile:DB$ ChangeZone | TargetType$ Spell | ValidTgts$ Card.cmcLE4 | TgtZone$ Stack | Origin$ Stack | Destination$ Exile | IsCurse$ True | TgtPrompt$ Choose target spell with mana value 4 or less | RememberChanged$ True\nSVar:TrigPlay:DB$ Play | Defined$ Remembered.ExiledWithSource | Controller$ RememberedOwner | ValidSA$ Spell | WithoutManaCost$ True | Optional$ True | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ1 | SubAbility$ DBCleanup\nT:Mode$ ChangesZone | Origin$ Exile | Destination$ Any | Static$ True | ValidCard$ Card.IsRemembered+ExiledWithSource | Execute$ DBForget\nSVar:DBForget:DB$ Bookkeeping | ForgetObjects$ TriggeredCard\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:X:Remembered$Amount";
+  const db2 = Object.assign({}, db, {
+    sq: { key: 'sq', name: 'Spell Queller', type: 'Creature — Spirit', power: '2', toughness: '3', cost: '{1}{W}{U}', cmc: 3, text: "Flash\nFlying\nWhen this creature enters, exile target spell with mana value 4 or less.\nWhen this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.", forge: sqForge },
+    boltSq: { key: 'boltSq', name: 'Test Bolt SQ', type: 'Instant', cost: '{R}', cmc: 1, text: 'Test Bolt SQ deals 3 damage to any target.' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' };
+  const pump2 = () => {
+    for (let k = 0; k < 60; k++) {
+      if ((s.choices || []).length) { H.yes = true; H.answer(s); continue; }
+      const st = s.stack || [];
+      const ti = st.findIndex((x) => x.needT && !(x.targets || []).length);
+      if (ti >= 0) { const it = st[ti]; const cands = MT.Rules.tgtCands(s, it.ctrl || 'A', it.sid, it.targets || []) || []; const need = Math.max(1, it.nT || 1); const targets = cands.slice(0, need).map((x) => x.sid ? { sid: x.sid } : x.id ? { id: x.id } : { pid: x.pid }); MT.Rules.action(s, it.ctrl || 'A', { type: 'setTargets', sid: it.sid, targets }); continue; }
+      if (!st.length) break;
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  const bolt = H.add(s, 'B', 'boltSq', 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  if (!(s.stack || []).some((x) => x.cardId === bolt)) return 'le sort de test n’est pas sur la pile';
+  const sq = H.add(s, 'A', 'sq', 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: sq, free: true });
+  pump2();
+  if (H.zone(s, bolt) !== 'exile') return 'le sort ciblé devrait être en exil, zone = ' + H.zone(s, bolt);
+  if (!s.players.A.zones.battlefield.includes(sq)) return 'Spell Queller devrait être sur le champ de bataille';
+  MT.Rules.dealDamage(s, s.cards[sq], 'B', s.cards[sq], 5, false); MT.Rules.sba(s);
+  pump2();
+  const logs = H.log(s, 30);
+  if (logs.some((m) => /À faire à la main/.test(m))) return 'ligne ✋ inattendue : ' + JSON.stringify(logs.slice(-4));
+  if (!logs.some((m) => /Bob lance Test Bolt SQ sans payer son coût/.test(m))) return 'le propriétaire (Bob) n’a pas lancé la carte gratuitement : ' + JSON.stringify(logs.slice(-6));
+  if (H.zone(s, bolt) === 'exile') return 'la carte exilée est restée en exil';
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

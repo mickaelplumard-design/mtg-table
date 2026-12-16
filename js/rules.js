@@ -6226,6 +6226,7 @@
     // « Defined$ AttachedBy TriggeredCardLKICopy » (Reality Acid, Parallax Dementia) : le permanent
     // auquel la carte déclencheuse était attachée
     if (/^AttachedBy /.test(sx)) return fgDefOk(sx.replace(/^AttachedBy /, ''));
+    if (/^Remembered(?:Card)?\.ExiledWithSource$/.test(sx)) return true;
     // « Defined$ TriggeredCardLKICopy.Spider » (Aunt May) : la carte du déclencheur, si elle passe le filtre
     const mTCD = /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\.(.+)$/.exec(sx);
     if (mTCD) return fgKnown(mTCD[1]);
@@ -7144,7 +7145,7 @@
       }
       if (api === 'ChoosePlayer' && p.Choices && !fgKnown(p.Choices)) return 'filtre ' + p.Choices;
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?(,(Battlefield|Graveyard|Hand|Exile|Library))*$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
-      if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield|Command)?$/.test(p.ValidZone || '') || (p.Controller && p.Controller !== 'You') || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
+      if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield|Command)?$/.test(p.ValidZone || '') || (p.Controller && !/^(You|RememberedOwner)$/.test(p.Controller)) || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
       if (api === 'Play' && p.WithTotalCMC != null && (!/^\d+$/.test(p.WithTotalCMC) || p.ValidZone !== 'Exile' || p.ValidSA !== 'Spell'
         || p.Optional !== 'True' || p.WithoutManaCost !== 'True' || p.Amount !== 'All' || p.SubAbility
         || !prev || fgApi(prev) !== 'Dig' || prev.Defined !== 'You' || prev.ChangeNum !== 'All' || prev.DestinationZone !== 'Exile' || prev.RememberChanged !== 'True')) return 'param Play.WithTotalCMC';
@@ -7763,6 +7764,10 @@
             for (const q of pool) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
             continue;
           }
+          if (/^Remembered(?:Card)?\.ExiledWithSource$/.test(d0)) { // cartes retenues encore en exil, exilées par la source
+            for (const id of (me.fgMem || [])) { const cc = cardOf(id); if (cc && (cc.exBy === me.id || !cc.exBy) && zoneOf(s, cc.id) === 'exile') add({ card: cc }); }
+            continue;
+          }
           switch (d0.replace(/\.withoutSuspend$/i, '')) { // « Remembered.withoutSuspend » : propriété de filtre Forge (Taigam)
             case 'You': add({ pid: ctrl }); break;
             case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
@@ -8345,7 +8350,12 @@
               const k = (s.stack || []).findIndex((x) => x.sid === t.sid); if (k < 0) continue;
               const x = s.stack.splice(k, 1)[0];
               if (x.kind === 'spell' && x.cardId && s.cards[x.cardId]) {
-                St().placeCard(s, x.cardId, s.cards[x.cardId].owner, to);
+                const cc0 = s.cards[x.cardId];
+                St().placeCard(s, x.cardId, cc0.owner, to);
+                if (to === 'exile' && me) {
+                  cc0.exBy = me.id;
+                  if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(cc0.id);
+                }
                 L(s, ctrl, `§0 est exilé(e) depuis la pile.`, [x.key], 'sys');
               } else L(s, ctrl, `Une capacité ciblée est exilée.`, [], 'sys');
             }
@@ -9764,6 +9774,7 @@
         case 'Play': { // lancer / jouer une carte depuis une zone (gratuitement si WithoutManaCost)
           const zn = ZN[p.ValidZone || 'Exile'];
           const cands = p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => s.players[q].zones[zn] || [])).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c }));
+          const whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
           const budget = p.WithTotalCMC == null ? null : +p.WithTotalCMC;
           if (budget != null) {
             for (let j = cands.length - 1; j >= 0; j--) {
@@ -9787,10 +9798,10 @@
             // Optional$ True : « you may cast … without paying its mana cost » (Sunbird's Invocation). La question est
             // posée ici et la suite de la chaîne repart à la réponse (acceptée ou refusée) : le reste des cartes révélées
             // doit partir au fond dans les deux cas.
-            if (p.Optional === 'True') { addAsk(s, ctrl, `${St().cardName(s, me)} : lancer §0 ${p.WithoutManaCost === 'True' ? 'sans payer son coût' : 'depuis la bibliothèque'} ?`, { op: 'fgPlayAsk', id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key); return; }
-            fgPlay(s, ctrl, [cands[0].id], o); break;
+            if (p.Optional === 'True') { addAsk(s, whoP, `${St().cardName(s, me)} : lancer §0 ${p.WithoutManaCost === 'True' ? 'sans payer son coût' : 'depuis la bibliothèque'} ?`, { op: 'fgPlayAsk', id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key); return; }
+            fgPlay(s, whoP, [cands[0].id], o); break;
           }
-          addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${o.free ? 'lancer sans payer son coût' : 'jouer'}.`,
+          addMulti(s, whoP, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${o.free ? 'lancer sans payer son coût' : 'jouer'}.`,
             cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), o, me.key);
           break;
         }
@@ -13411,6 +13422,7 @@
         if (tc && (kwOf(s, tc).uncounterable || fgNoCtr(s, tc) || ruleMods(s, s.stack[k].ctrl).noCounter.some((f) => matchF(s, tc, f)))) { L(s, ctrl, `§0 ne peut pas être contrecarré(e).`, [tc.key]); return; }
         const x = s.stack.splice(k, 1)[0];
         lastC = { id: null, ctrl: x.ctrl, owner: x.ctrl, key: x.key };
+        if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
         if (x.kind === 'spell') St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard');
         L(s, ctrl, `§0 est contrecarré(e).`, [x.key]);
         fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: ctrl, spell: x.kind === 'spell' });
@@ -15031,7 +15043,15 @@
       [/^choose 1, 2, or 3 at random$/i, () => { it.x = 1 + Math.floor(Math.random() * 3); }],
       [/^its controller mills that many cards$/i, () => { const q = anyPid(); if (q) mill(s, q, it.x || 1); }],
       [/^exiles cards from the top of their library until they exile a nonland card with a different name than that spell$/i, () => { const q = it.ctxPid || anyPid(); if (!q) return true; const p = s.players[q]; let g = 0; while (p.zones.library.length && g++ < 40) { const id = p.zones.library.shift(); St().moveCard(s, q, id, { zone: 'exile' }, true); if (s.cards[id] && !isType(s.db, s.cards[id], 'Land')) break; } }],
-      [/^they may cast that card without paying its mana cost$/i, () => {}],
+      [/^if that spell is countered this way, put it on top of its owner['’]s library instead of into that player['’]s graveyard\.?$/i, () => {
+        const lc = s.lastCountered; const c = lc && lc.cardId && s.cards[lc.cardId];
+        if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
+        const q = c.owner || lc.pid || ctrl;
+        St().moveCard(s, q, c.id, { zone: 'library' }, true);
+        const lib = s.players[q].zones.library; const i = lib.indexOf(c.id); if (i > 0) { lib.splice(i, 1); lib.unshift(c.id); }
+        L(s, q, `§0 est placé(e) au-dessus de la bibliothèque de son propriétaire.`, [c.key]);
+      }],
+      [/^(?:they|that player|the exiled card['’]s owner) may cast that card without paying its mana cost$/i, () => {}],
       [/^then shuffles the cards they exiled this way into their library$/i, () => { const q = it.ctxPid || anyPid(); if (q) for (const c of Object.values(s.cards)) if (c && c.exBy && zoneOf(s, c.id) === 'exile') St().moveCard(s, q, c.id, { zone: 'library' }, true); }],
       [/^for each player, choose target nonenchantment, nonland permanent that player controls$/i, () => {}],
       [/^those permanents' owners shuffle them into their libraries$/i, () => {}],
