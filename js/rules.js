@@ -956,8 +956,10 @@
       return null;
     }
     // « You don't lose the game for having 0 or less life » / « You can't win the game and your opponents can't lose the game » (Phyrexian Unlife, Abyssal Persecutor)
-    if (/^Game(Loss|Win)$/.test(p.Event) && p.Layer === 'CantHappen' && only(['ValidPlayer', 'ValidLoseReason', 'Layer', 'Secondary']) && /^(You|Opponent|Player)$/.test(p.ValidPlayer || '')
-      && /^(LifeReachedZero)?$/.test(p.ValidLoseReason || '')) return { k: p.Event === 'GameLoss' ? 'loss' : 'win', life: p.ValidLoseReason === 'LifeReachedZero' };
+    if (/^Game(Loss|Win)$/.test(p.Event) && p.Layer === 'CantHappen' && only(['ValidPlayer', 'ValidLoseReason', 'Layer', 'Secondary', 'IsPresent']) && /^(You|Opponent|Player)$/.test(p.ValidPlayer || '')
+      && /^(LifeReachedZero)?$/.test(p.ValidLoseReason || '')
+      && (!p.IsPresent || p.IsPresent === 'Card.Self+AttachedTo Creature'))
+      return Object.assign({ k: p.Event === 'GameLoss' ? 'loss' : 'win', life: p.ValidLoseReason === 'LifeReachedZero' }, p.IsPresent ? { attachedToCreature: true } : {});
     // « Your opponents can't take extra turns » (Trouble in Pairs : BeginTurn ExtraTurn Skip)
     if (p.Event === 'BeginTurn' && p.Skip === 'True' && p.ExtraTurn === 'True' && only(['ValidPlayer', 'ExtraTurn', 'Skip']) && /^(You|Opponent|Player)$/.test(p.ValidPlayer || '')) return { k: 'xturn' };
     // Kruphix / Horizon Stone : le mana non dépensé devient incolore (ou d'une couleur) au lieu de disparaître
@@ -1081,7 +1083,10 @@
       if (em.src) { const sc0 = s.cards[em.src]; if (!sc0 || zoneOf(s, sc0.id) !== 'battlefield' || sc0.ctrl !== e.ctrl) continue; }
       if (em.forget === 'Battlefield' && e.fgMem) e.fgMem = e.fgMem.filter((i2) => s.cards[i2] && zoneOf(s, i2) === 'battlefield');
       for (const r of (e.fgRepl || [])) if (r.rp && r.rp.k === k) out.push([e, r.fg, r.rp]); }
-    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgrep' && st.rp.k === k) out.push([o, st.fg, st.rp]); return out; }
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgrep' && st.rp.k === k) {
+      if (st.rp.attachedToCreature && !(o.attachedTo && s.cards[o.attachedTo] && fgValid(s, o, 'Creature', { card: s.cards[o.attachedTo] }))) continue;
+      out.push([o, st.fg, st.rp]);
+    } return out; }
   const fgApplyN = (n, list) => { if (list.some(([, , r]) => r.prevent)) return 0; for (const [, , r] of list) if (r.plus) n += r.plus; for (const [, , r] of list) if (r.mult) n *= r.mult;
     for (const [, , r] of list) { if (r.minus) n = Math.max(0, n - r.minus); if (r.keep) n = r.keep === 'down' ? Math.floor(n / 2) : Math.ceil(n / 2); if (r.cap != null) n = Math.min(n, r.cap); } return n; }; // préventions partielles après les augmentations
   const FG_WARD = /^Ward:(?:(\d+)|PayLife<(\d+)>)$/;
@@ -1931,6 +1936,14 @@
         const cost = cm ? cm[2] : '';
         if (cost && !/^(abilities|costs?)\b/i.test(qual) && !/less to activate|you pay/i.test(qual)) {
           out.push({ cost, effect: qual ? `Attach CARDNAME to target ${qual.toLowerCase()} creature you control.` : 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false });
+          continue;
+        }
+      }
+      const eqd = line.match(/^Equip\s*[—–-]\s*(.+)$/i); // 702.6 : équiper avec un coût non-mana (« Equip—Discard a card. », Pact Weapon)
+      if (eqd) {
+        const c0 = eqd[1].trim().replace(/\.$/, '');
+        if (c0 && !/\{/.test(c0) && !/\b(?:costs?|abilities)\b/i.test(c0)) {
+          out.push({ cost: c0, effect: 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false });
           continue;
         }
       }
@@ -6492,7 +6505,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',

@@ -26752,5 +26752,68 @@ t('Satoru Umezawa : ninjutsu accordé en main, déclencheur « top three » une 
   return true;
 });
 
+// 562. Pact Weapon : déclencheur à l'attaque (pioche + +X/+X + perte de X PV), no-loss attaché, Equip—Discard a card
+const DB_PACT = Object.assign({}, db, {
+  'test:pact': {
+    key: 'test:pact', name: 'Pact Weapon', type: 'Artifact — Equipment', cost: '{3}{B}', cmc: 4,
+    text: "As long as this Equipment is attached to a creature, you don't lose the game for having 0 or less life.\nWhenever equipped creature attacks, draw a card and reveal it. The creature gets +X/+X until end of turn and you lose X life, where X is that card's mana value.\nEquip—Discard a card.",
+    forge: "Name:Pact Weapon\nK:Equip:Discard<1/Card>\nR:Event$ GameLoss | ActiveZones$ Battlefield | ValidPlayer$ You | ValidLoseReason$ LifeReachedZero | Layer$ CantHappen | IsPresent$ Card.Self+AttachedTo Creature | Description$ As long as CARDNAME is attached to a creature, you don't lose the game for having 0 or less life.\nT:Mode$ Attacks | ValidCard$ Creature.EquippedBy | Execute$ TrigDraw | TriggerDescription$ Whenever equipped creature attacks, draw a card and reveal it. The creature gets +X/+X until end of turn and you lose X life, where X is that card's mana value.\nSVar:TrigDraw:DB$ Draw | Reveal$ True | RememberDrawn$ True | SubAbility$ DBPump\nSVar:DBPump:DB$ Pump | Defined$ TriggeredAttackerLKICopy | NumAtt$ +X | NumDef$ +X | SubAbility$ DBLoseLife\nSVar:DBLoseLife:DB$ LoseLife | LifeAmount$ X | Defined$ You | SubAbility$ DBClean\nSVar:DBClean:DB$ Cleanup | ClearRemembered$ True\nSVar:X:Remembered$CardManaCost",
+  },
+});
+t('Pact Weapon : equipped creature attacks → pioche, +X/+X et perte de X PV (X = valeur de mana)', () => {
+  const s = H.game(DB_PACT); s.phase = 'game'; s.turn = { pid: 'A', n: 62, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const pw = H.add(s, 'A', 'test:pact', 'battlefield');
+  s.cards[pw].attachedTo = bear;
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'library');
+  const after = H.add(s, 'A', k('Forest'), 'library');
+  s.players.A.zones.library = [bolt, after];
+  const life0 = s.players.A.life;
+  attackWith(s, bear);
+  H.resolve(s);
+  if (H.zone(s, bolt) !== 'hand') return 'la carte du dessus n’a pas été piochée (' + H.zone(s, bolt) + ') | log=' + H.log(s, 4).join(' / ');
+  if (s.players.A.life !== life0 - 1) return 'vie = ' + s.players.A.life + ' (attendue ' + (life0 - 1) + ', X = valeur de mana 1)';
+  const pt = MT.Rules.pt(s, s.cards[bear]);
+  if (pt.p !== 3 || pt.t !== 3) return 'P/T = ' + pt.p + '/' + pt.t + ' (3/3 attendu)';
+  return true;
+});
+t("Pact Weapon : attaché on ne perd pas à 0 PV, détaché on perd", () => {
+  const s = H.game(DB_PACT); s.phase = 'game'; s.turn = { pid: 'A', n: 63, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const pw = H.add(s, 'A', 'test:pact', 'battlefield');
+  s.cards[pw].attachedTo = bear;
+  s.players.A.life = 0;
+  MT.Rules.sba(s);
+  if (s.players.A.lost) return 'perte déclarée alors que l’équipement est attaché à une créature';
+  s.cards[pw].attachedTo = null;
+  MT.Rules.sba(s);
+  if (!s.players.A.lost) return 'perte non déclarée après détachement (PV = 0)';
+  return true;
+});
+t('Pact Weapon : Equip—Discard a card refuse sans main, puis défausse et attache', () => {
+  const s = H.game(DB_PACT); s.phase = 'game'; s.turn = { pid: 'A', n: 64, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const pw = H.add(s, 'A', 'test:pact', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const acts = MT.Rules.info(s.db, s.cards[pw]).acts || [];
+  const idx = acts.findIndex((a) => a.equip);
+  if (idx < 0) return 'capacité d’équipement introuvable : ' + JSON.stringify(acts);
+  const sans = MT.Rules.activateCheck(s, 'A', pw, idx, {});
+  if (sans.ok) return 'activation acceptée sans carte en main';
+  const hc = H.add(s, 'A', k('Forest'), 'hand');
+  const chk = MT.Rules.activateCheck(s, 'A', pw, idx, {});
+  if (!chk.ok) return 'activation refusée avec une carte en main : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: pw, idx });
+  const ch = (s.choices || []).find((x) => x.kind === 'discard');
+  if (!ch) return 'aucune question de défausse';
+  H.answer(s);
+  if ((s.players.A.zones.hand || []).includes(hc)) return 'la carte n’a pas été défaussée (coût non payé)';
+  const st = (s.stack || [])[0];
+  if (!st) return 'la capacité n’est pas sur la pile après le paiement';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.cards[pw].attachedTo !== bear) return 'équipement non attaché (attachedTo=' + s.cards[pw].attachedTo + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
