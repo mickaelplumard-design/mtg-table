@@ -24152,5 +24152,46 @@ t('Frenzied Saddlebrute : attaque malgré le mal d’invocation vers un adversai
 });
 
 
+// Smuggler's Share : « draw a card for each opponent who drew two or more cards this turn, then create a
+// Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn. »
+t("Smuggler's Share : pioche par adversaire ayant pioché ≥2, puis Trésor par adversaire ayant fait arriver ≥2 terrains", () => {
+  const forge = "Name:Smuggler's Share\nT:Mode$ Phase | Phase$ End of Turn | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn.\nSVar:TrigDraw:DB$ Draw | NumCards$ X | SubAbility$ DBTreasure\nSVar:DBTreasure:DB$ Token | TokenAmount$ Y | TokenScript$ c_a_treasure_sac\nSVar:X:PlayerCountOpponents$ConditionGE2 CardsDrawn\nSVar:Y:PlayerCountOpponents$ConditionGE2 ThisTurnEntered_Battlefield_Land.YouCtrl";
+  const db2 = Object.assign({}, db, { ssShare: { key: 'ssShare', name: "Smuggler's Share", type: 'Enchantment', cost: '{2}{W}', cmc: 3, text: "At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn.", forge } });
+  const cov = MT.Rules.coverage(db2, 'ssShare');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  const treasures = (s, pid) => s.players[pid].zones.battlefield.map((id) => s.cards[id]).filter((c) => /Treasure/.test(String((s.db[c.key] || {}).type || ''))).length;
+  const setup = () => { const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; H.add(s, 'A', 'ssShare', 'battlefield'); for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library'); return s; };
+  // 1) B a pioché deux cartes → A pioche 1 ; aucun terrain arrivé → aucun Trésor
+  {
+    const s = setup();
+    H.add(s, 'B', k('Grizzly Bears'), 'library'); H.add(s, 'B', k('Hill Giant'), 'library');
+    MT.State._.draw(s, 'B', 2);
+    const h0 = s.players.A.zones.hand.length;
+    MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' }); H.resolve(s);
+    if (s.players.A.zones.hand.length - h0 !== 1) return 'pioche A = ' + (s.players.A.zones.hand.length - h0) + ' (1 attendu)';
+    if (treasures(s, 'A') !== 0) return 'Trésor créé sans deux terrains : ' + treasures(s, 'A');
+  }
+  // 2) B a fait arriver deux terrains ce tour → 1 Trésor ; B n'a pas pioché → A ne pioche pas
+  {
+    const s = setup();
+    for (let i = 0; i < 2; i++) { const id = H.add(s, 'B', k('Island'), 'hand'); MT.State._.moveCard(s, 'B', id, { zone: 'battlefield' }, true); }
+    const h0 = s.players.A.zones.hand.length;
+    MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' }); H.resolve(s);
+    if (s.players.A.zones.hand.length !== h0) return 'pioche A inattendue : ' + (s.players.A.zones.hand.length - h0);
+    if (treasures(s, 'A') !== 1) return 'Trésors = ' + treasures(s, 'A') + ' (1 attendu)';
+  }
+  // 3) Un seul terrain, une seule pioche → ni pioche ni Trésor
+  {
+    const s = setup();
+    H.add(s, 'B', k('Grizzly Bears'), 'library'); MT.State._.draw(s, 'B', 1);
+    const id = H.add(s, 'B', k('Island'), 'hand'); MT.State._.moveCard(s, 'B', id, { zone: 'battlefield' }, true);
+    const h0 = s.players.A.zones.hand.length;
+    MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' }); H.resolve(s);
+    if (s.players.A.zones.hand.length !== h0 || treasures(s, 'A') !== 0) return 'effet inattendu sous les seuils : pioche ' + (s.players.A.zones.hand.length - h0) + ', trésors ' + treasures(s, 'A');
+  }
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

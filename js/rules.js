@@ -6367,6 +6367,7 @@
     { const m = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/); if (m) return true; } // X: Count$Blessing.3.2
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
     { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon ; Lost Monarch : un joueur blessé par un Zombie
+    if (/^PlayerCountOpponents\$Condition(GE|LE|EQ|GT|LT)\d+ (CardsDrawn|ThisTurnEntered_Battlefield_Land(?:\.YouCtrl)?)$/.test(base)) return true; // Smuggler's Share : adversaires ayant pioché / fait arriver des terrains ce tour-ci
     if (/^PlayerCountDefinedTriggeredPlayer\$HasPropertyattackedYouTheirCurrentTurn$/.test(base)) return true; // Faramir : le joueur du déclencheur différé t'a-t-il attaqué ce tour ?
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
@@ -6485,6 +6486,16 @@
       if (/^ALL$/i.test(t2)) n = Object.values((rc && rc.counters) || {}).reduce((a, x) => a + (+x || 0), 0);
       else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
     else if (base === 'PlayerCountOpponents$Amount') n = Math.max(0, living(s).length - 1);
+    else if ((mm = base.match(/^PlayerCountOpponents\$Condition(GE|LE|EQ|GT|LT)(\d+) (CardsDrawn|ThisTurnEntered_Battlefield_Land(?:\.YouCtrl)?)$/))) {
+      // Smuggler's Share : « draw a card for each opponent who drew two or more cards this turn » / « lands enter under their control »
+      const cmpf = { GE: (a, b) => a >= b, LE: (a, b) => a <= b, EQ: (a, b) => a === b, GT: (a, b) => a > b, LT: (a, b) => a < b }[mm[1]];
+      const thr = +mm[2];
+      const cntP = (q) => {
+        if (mm[3] === 'CardsDrawn') { const P = s.players[q]; return P && P.drawT && s.turn && P.drawT.n === s.turn.n ? P.drawT.k : 0; }
+        return bfCards(s).filter((c) => c.ctrl === q && s.turn && c.zT === s.turn.n && isType(s.db, c, 'Land')).length;
+      };
+      n = living(s).filter((q) => q !== you && cmpf(cntP(q), thr)).length;
+    }
     else if (base === 'PlayerCountHasLost$Amount') n = s.order.filter((q) => s.players[q] && s.players[q].lost).length; // Hot Pursuit
     else if (base === 'Discarded$Amount') n = (it && it.discCnt) || 0; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;

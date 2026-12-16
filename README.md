@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 340 cartes automatisées sur 34 482** (88,0 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 341 cartes automatisées sur 34 482** (88,0 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 730 cartes automatisées sur 11 361** soit **94,4 %**, et **99 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 631 cartes bloquées, 0 sans fiche.
+  **10 731 cartes automatisées sur 11 361** soit **94,5 %**, et **99 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 630 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 548 : **Smuggler's Share** (3 decks) — « At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn. » : les quantités Forge `PlayerCountOpponents$ConditionGE2 CardsDrawn` et `PlayerCountOpponents$ConditionGE2 ThisTurnEntered_Battlefield_Land.YouCtrl` sont évaluées (pioches du tour par joueur, terrains arrivés sous le contrôle de chaque adversaire), et le déclencheur de fin d'étape pioche et crée les Trésors correspondants ; plus de « ✋ À faire à la main ».
+  Campagne 631 : **0 anomalie**, **1155 tests OK**. Mesure à bases identiques (HEAD 5d8552c) : decks **10 730 → 10 731 / 11 361** (99 % pondéré), corpus **30 340 → 30 341 / 34 482**, 0 régression.
 - Lot 547 : **Frenzied Saddlebrute** (3 decks) — « All creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste. » : statique Forge `CanAttackIfHaste` avec `ValidTarget$` lue au combat (toute créature attaque les adversaires du contrôleur malgré le mal d'invocation, mais jamais celui-ci), surbrillance comprise.
   Campagne 631 : **0 anomalie**, **1154 tests OK**. Mesure à bases identiques (HEAD 6e39edc) : decks **10 729 → 10 730 / 11 361** (99 % pondéré), corpus **30 339 → 30 340 / 34 482**, 0 régression ; bloc remis à niveau depuis 10 728 / 30 338.
 - Lot 546 : **Guide of Souls** (1 deck) — « Whenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters and a flying counter on target attacking creature. It becomes an Angel in addition to its other types. » : la phrase « It becomes an Angel… » est rattachée à la capacité réflexive (elle se résout avec elle, sur la cible choisie), le coût `{E}{E}{E}` est payé en marqueurs d'énergie, et le type gagné passe par `etbTypes` (il survit au recalcul des statiques) ; plus de « ✋ À faire à la main ».
