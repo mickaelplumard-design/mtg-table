@@ -25014,5 +25014,45 @@ SVar:GuessNotGreaterThanFour:DB$ Play | Controller$ You | Defined$ ChosenCard | 
   return true;
 });
 
+// Mishra's Factory : le filtre Forge « Creature.Assembly-Worker » (sous-type composé) doit être compris,
+// et la capacité {T} : une créature Ouvrier spécialisé ciblée gagne +1/+1 jusqu'à la fin du tour.
+const factoryForge = "Name:Mishra's Factory\n"
+  + "A:AB$ Mana | Cost$ T | Produced$ C | SpellDescription$ Add {C}.\n"
+  + "A:AB$ Animate | Cost$ 1 | Defined$ Self | Power$ 2 | Toughness$ 2 | Types$ Artifact,Creature,Assembly-Worker | RemoveCreatureTypes$ True | SpellDescription$ CARDNAME becomes a 2/2 Assembly-Worker artifact creature until end of turn. It's still a land.\n"
+  + "A:AB$ Pump | Cost$ T | ValidTgts$ Creature.Assembly-Worker | TgtPrompt$ Select target Assembly-Worker creature | NumAtt$ +1 | NumDef$ +1 | SpellDescription$ Target Assembly-Worker creature gets +1/+1 until end of turn.";
+const factoryDb = Object.assign({}, db, {
+  fridayFactory: {
+    key: 'fridayFactory', name: "Mishra's Factory", type: 'Land', cost: '', cmc: 0,
+    text: "{T}: Add {C}.\n{1}: This land becomes a 2/2 Assembly-Worker artifact creature until end of turn. It's still a land.\n{T}: Target Assembly-Worker creature gets +1/+1 until end of turn.",
+    forge: factoryForge,
+  },
+  fridayAssembly: { key: 'fridayAssembly', name: 'Ouvrier de test', type: 'Artifact Creature — Assembly-Worker', cost: '{2}', cmc: 2, power: '1', toughness: '1', text: '' },
+});
+t("Mishra's Factory : cible une créature Assembly-Worker (filtre composé) et lui donne +1/+1", () => {
+  const key = 'fridayFactory';
+  const cov = MT.Rules.coverage(factoryDb, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(factoryDb);
+  const mf = H.add(s, 'A', key, 'battlefield');
+  const aw = H.add(s, 'A', 'fridayAssembly', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const acts = MT.Rules.info(s.db, s.cards[mf]).acts || [];
+  const idx = acts.findIndex((a) => /Assembly-Worker creature gets/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité {T} : +1/+1 introuvable : ' + JSON.stringify(acts.map((a) => a.effect));
+  H.act(s, 'A', { type: 'activate', id: mf, idx });
+  const it = s.stack.find((x) => x.srcId === mf);
+  if (!it || !it.needT) return 'la capacité ne demande pas de cible';
+  const ids = (MT.Rules.tgtCands(s, 'A', it.sid, 0) || []).map((x) => x.id);
+  if (!ids.includes(aw)) return 'l’Assembly-Worker n’est pas proposé comme cible : ' + JSON.stringify(ids);
+  if (ids.includes(bear)) return 'Grizzly Bears (non Assembly-Worker) proposé comme cible : ' + JSON.stringify(ids);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: aw }] });
+  H.resolve(s);
+  const v = MT.Rules.pt(s, s.cards[aw]);
+  if (v.p !== 2 || v.t !== 2) return 'après résolution, l’Assembly-Worker est ' + v.p + '/' + v.t + ' (2/2 attendu)';
+  if (s.log.some((e) => e.kind === 'manual')) return 'la capacité est tombée en ✋ À faire à la main';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
