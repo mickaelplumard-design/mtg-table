@@ -23992,5 +23992,50 @@ t('Return the Favor : Spree copie une capacité activée ciblée (Gelectrode), s
   return true;
 });
 
+t('Call the Coppercoats : joueurs adverses ciblés, jetons = créatures de ces joueurs, sans ✋', () => {
+  const s = H.game3(db);
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { W: 9, C: 9 };
+  const id = H.add(s, 'A', k('Call the Coppercoats'), 'hand');
+  H.act(s, 'A', { type: 'cast', id });
+  const st = s.stack.find((x) => x.kind === 'spell');
+  if (!st) return 'le sort n’est pas sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', st.sid, 0) || [];
+  if (cands.some((x) => x.id)) return 'des permanents sont proposés : ' + JSON.stringify(cands);
+  if (!cands.some((x) => x.pid === 'B') || !cands.some((x) => x.pid === 'C')) return 'adversaires manquants : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ pid: 'B' }] });
+  const before = s.log.length;
+  H.resolve(s);
+  const logs = s.log.slice(before).map((l) => l.msg || '');
+  if (logs.some((m) => /À faire à la main/.test(m))) return 'ligne ✋ : ' + JSON.stringify(logs);
+  const toks = s.players.A.zones.battlefield.map((i) => s.cards[i]).filter((c) => c && c.token);
+  if (toks.length !== 2) return 'jetons = ' + toks.length + ' (2 attendus : créatures de Bob seulement)';
+  const p = MT.Rules.pt(s, toks[0]);
+  if (p.p !== 1 || p.t !== 1) return `jeton ${p.p}/${p.t} (1/1 attendu)`;
+  return true;
+});
+
+t('Call the Coppercoats : deux adversaires ciblés, effort Strive payé, jetons cumulés, sans ✋', () => {
+  const s = H.game3(db);
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { W: 9, C: 9 };
+  const id = H.add(s, 'A', k('Call the Coppercoats'), 'hand');
+  H.act(s, 'A', { type: 'cast', id });
+  const st = s.stack.find((x) => x.kind === 'spell');
+  if (!st) return 'le sort n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ pid: 'B' }, { pid: 'C' }] });
+  if (s.players.A.pool.W !== 7 || s.players.A.pool.C !== 6) return 'coût payé faux : ' + JSON.stringify(s.players.A.pool);
+  H.resolve(s);
+  const logs = s.log.map((l) => l.msg || '');
+  if (logs.some((m) => /À faire à la main/.test(m))) return 'ligne ✋ : ' + JSON.stringify(logs.slice(-6));
+  if (!logs.some((m) => /effort, 2 cibles/.test(m))) return 'effort Strive non payé : ' + JSON.stringify(logs.slice(-6));
+  const toks = s.players.A.zones.battlefield.map((i) => s.cards[i]).filter((c) => c && c.token);
+  if (toks.length !== 3) return 'jetons = ' + toks.length + ' (3 attendus : 2 + 1)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
