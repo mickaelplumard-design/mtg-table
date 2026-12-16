@@ -6975,9 +6975,10 @@
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
             ? ((/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))))
+              || (!p.UnlessResolveSubs && /^PayLife<\d+>$/.test(uc)) // « You may pay N life. If you do, … » (Gix) : payer les PV ouvre l'effet, sans sous-capacité à déclencher
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
             : (!p.UnlessResolveSubs && unlPayOk);
-        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
+        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -7663,6 +7664,9 @@
             // « Defined$ TriggeredCardOpponent » (Heartwood Storyteller) : les adversaires du joueur qui a déclenché
             case 'TriggeredCardOpponent': case 'NonTriggeredCardController': { const tq = it.ctxPid || (tc && tc.ctrl) || ctrl; for (const q of living(s)) if (q !== tq) add({ pid: q }); break; }
             case 'TriggeredAttackerController': add(tc ? { pid: tc.ctrl } : null); break;
+            // « Defined$ / UnlessPayer$ TriggeredSourceController » (Gix) : le contrôleur de la source du déclencheur
+            // (la créature qui a infligé les blessures) — tc pour un DamageDone, ctxSrcs pour un déclencheur groupé
+            case 'TriggeredSourceController': { const s0 = tc || s.cards[(it.ctxSrcs || [])[0]]; add(s0 && s0.ctrl && s.players[s0.ctrl] ? { pid: s0.ctrl } : null); break; }
             case 'TopOfLibrary': { const t0 = s.players[ctrl].zones.library[0]; add(t0 && s.cards[t0] ? { card: s.cards[t0] } : null); break; }
             case 'TriggeredDefendingPlayer': { const dq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; add(dq && s.players[dq] ? { pid: dq } : null); break; } // joueur attaqué par la créature déclencheuse
             // « Defined$ TriggeredAttackingPlayer » : le joueur qui a déclaré l'attaque (Cunning Rhetoric, The Ruinous Powers)

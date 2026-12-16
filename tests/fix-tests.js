@@ -22996,5 +22996,52 @@ t('Wrenn and Realmbreaker : l’emblème permet de lancer un permanent et de jou
   return true;
 });
 
+// 1087. Gix, Yawgmoth Praetor : « its controller may pay 1 life. If they do, they draw a card. »
+// (Forge : T:Mode$ DamageDone | ValidSource$ Creature | ValidTarget$ Opponent | OptionalDecider$ TriggeredSourceController,
+//  SVar Draw | UnlessCost$ PayLife<1> | UnlessPayer$ TriggeredSourceController | UnlessSwitched$ True)
+t('Gix, Yawgmoth Praetor : le contrôleur de l’attaquant paie 1 PV et pioche une carte', () => {
+  const run = (yes) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.stack = []; s.choices = [];
+    H.add(s, 'A', k('Gix, Yawgmoth Praetor'), 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: bears, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    const hand0 = s.players.A.zones.hand.length;
+    MT.Rules._combatDamage(s, false);
+    const it = (s.stack || []).find((x) => /its controller may pay 1 life/i.test(String(x.text || '')));
+    if (!it) return { err: 'le déclencheur de Gix n’est pas sur la pile' };
+    const q0 = (s.choices || []).length; // la question est posée au contrôleur de la créature
+    H.yes = yes; for (let i = 0; i < 8; i++) { H.resolve(s); if (!(s.choices || []).length && !(s.stack || []).length) break; } H.yes = true;
+    return { life: s.players.A.life, draw: s.players.A.zones.hand.length - hand0, q0, choices: (s.choices || []).length };
+  };
+  const a = run(true); if (a.err) return a.err;
+  if (a.life !== 19 || a.draw !== 1) return 'accepté : vie=' + a.life + ' pioche=' + a.draw + ' (19 et +1 attendus)';
+  if (a.choices) return 'la question de paiement est restée en attente après la réponse';
+  const b = run(false); if (b.err) return b.err;
+  if (b.life !== 20 || b.draw !== 0) return 'refus : vie=' + b.life + ' pioche=' + b.draw + ' (20 et 0 attendus)';
+  if (b.choices) return 'la question de paiement est restée en attente après le refus';
+  return true;
+});
+
+// 1088. Gix, Yawgmoth Praetor : la créature qui frappe le CONTRÔLEUR de Gix ne déclenche rien
+// (« one of your opponents » : la cible du déclencheur est un adversaire du contrôleur de Gix).
+t('Gix, Yawgmoth Praetor : aucune blessure à son propre contrôleur ne déclenche la capacité', () => {
+  const s = H.game(db); s.turn = { pid: 'B', n: 4, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  s.stack = []; s.choices = [];
+  H.add(s, 'A', k('Gix, Yawgmoth Praetor'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'B', { type: 'attack', id: giant, def: 'A' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  MT.Rules._combatDamage(s, false);
+  const it = (s.stack || []).find((x) => /its controller may pay 1 life/i.test(String(x.text || '')));
+  if (it) return 'la capacité de Gix s’est déclenchée pour des blessures infligées à son propre contrôleur';
+  if (s.players.A.life !== 17) return 'vie de A = ' + s.players.A.life + ' (17 attendue après 3 blessures)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
