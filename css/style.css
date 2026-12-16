@@ -192,8 +192,10 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 /* Analyse d'un deck : courbe de mana, coût et bracket (bracket réservé aux admins, côté HTML) */
 /* Analyse : plus de cadre englobant, seul le titre « Analyse » reste en bulle */
 .dv-ana { margin: 0 0 10px; }
-.dv-ana-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 12.5px; }
-.dv-ana-mechs { display: contents; }
+.dv-ana-h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; font-size: 12.5px; }
+.dv-ana-h > .blk-title:not(.dv-brkt) { grid-column: 1; grid-row: 1; justify-self: start; }
+.dv-ana-h > .dv-brkt { grid-column: 3; grid-row: 1; justify-self: end; }
+.dv-ana-mechs { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; min-width: 0; }
 #modal .blk-title { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 600;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -2803,9 +2805,10 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   #modal .dv-mh-brk { display: block; order: 3; flex: 0 0 100%; height: 0; }
   #modal .dv-acts > button, #modal .dv-acts > .dv-fmt-wrap { flex: 0 0 var(--dv-w); width: var(--dv-w); min-width: 0; }
   #modal .dv-acts > button[data-close] { flex: 0 0 auto; width: auto; min-width: 92px; }
-  #modal .dv-ana-h { min-width: 0; max-width: 100%; gap: 5px 6px; }
-  #modal .dv-ana-h > .dv-badge:not(.dv-mech) { margin-left: auto; }
-  #modal .dv-ana-mechs { display: flex; flex: 1 1 100%; min-width: 0; max-width: 100%; flex-wrap: wrap; gap: 5px 6px; }
+  #modal .dv-ana-h { grid-template-columns: auto minmax(0, 1fr); min-width: 0; max-width: 100%; gap: 5px 6px; }
+  #modal .dv-ana-h > .blk-title:not(.dv-brkt) { grid-column: 1; grid-row: 1; }
+  #modal .dv-ana-h > .dv-brkt { grid-column: 2; grid-row: 1; justify-self: end; }
+  #modal .dv-ana-mechs { grid-column: 1 / -1; grid-row: 2; min-width: 0; max-width: 100%; justify-content: flex-start; gap: 5px 6px; }
   #modal .dv-ana-c { min-width: 0; max-width: 100%; }
   #modal .dv-ana-c > span { min-width: 0; max-width: 100%; }
   #modal .dv-lh { min-width: 0; max-width: 100%; }

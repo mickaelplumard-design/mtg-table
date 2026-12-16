@@ -7395,7 +7395,7 @@
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
       // Analyse : courbe de mana et coût pour tous ; bracket affiché pour tout le monde.
       const an = MT.Deck.deckStats ? MT.Deck.deckStats(dk.cards, db) : null;
-      const cmode = modal.curveMode || 'spells';
+      const cmode = (!modal.curveMode || modal.curveMode === 'creatures') ? 'spells' : modal.curveMode;
       const cdata = an ? (an.modes[cmode] || an.modes.spells) : [];
       const cmax = Math.max(1, ...cdata);
       const csel = modal.curveSel;
@@ -7487,7 +7487,7 @@
           <div class="dv-pie-l">${leg || '<span class="muted">aucun</span>'}</div></div></div>`;
       };
       const anaHtml = an && !edit ? `<div class="dv-ana">
-        <div class="dv-ana-h"><span class="blk-title">📊 Analyse</span>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</div>
+        <div class="dv-ana-h"><span class="blk-title">📊 Analyse</span>${br ? `<span class="blk-title dv-brkt" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</div>
         <div class="dv-ana-c">
           <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
           <span>Médiane <b>${mvTxt(an.medianWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.medianWithLands)})</span></span>
@@ -7496,7 +7496,7 @@
         </div>
         <div class="dv-charts">
           <div class="dv-curve">
-            <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['creatures', 'Créatures'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
+            <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
             <div class="dv-bars">${cdata.map((v, i) => {
               const h = v ? Math.max(5, Math.round(v / cmax * 64)) : 0;
               return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
