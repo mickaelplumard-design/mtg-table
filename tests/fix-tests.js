@@ -26149,5 +26149,36 @@ t('Archon of the Wild Rose : 4/4 de base et vol pour les créatures enchantées 
   return true;
 });
 
+// 518. Arzakon : le −7 (ChangeZoneAll | Origin$ Hand,Graveyard | UseAllOriginZones$ True | Shuffle$ True,
+// SubAbility$ Draw | Defined$ Player) mélange main et cimetière de chaque joueur dans sa bibliothèque, puis chacun pioche 7.
+t('Arzakon : le −7 mélange main et cimetière dans les bibliothèques puis chaque joueur pioche 7 cartes', () => {
+  const s = H.game(db);
+  const arz = H.add(s, 'A', k('Arzakon'), 'battlefield');
+  s.cards[arz].counters['loyauté'] = 7; MT.Rules.sba(s);
+  const aH = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const aG = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  const bH = H.add(s, 'B', k('Llanowar Elves'), 'hand');
+  const bG = H.add(s, 'B', k('Forest'), 'graveyard');
+  for (let i = 0; i < 12; i++) { H.add(s, 'A', k('Mountain'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const acts = MT.Rules.info(db, s.cards[arz]).acts || [];
+  const idx = acts.findIndex((a) => a.loyalty === -7);
+  if (idx < 0) return 'capacité −7 introuvable : ' + acts.map((a) => a.loyalty).join(' | ');
+  MT.Rules.action(s, 'A', { type: 'activate', id: arz, idx });
+  if (!s.stack.length) return 'la capacité n’est pas allée sur la pile';
+  H.resolve(s, 30);
+  const z = (pid, zone) => s.players[pid].zones[zone];
+  if (z('A', 'hand').length !== 7) return `main A = ${z('A', 'hand').length} (7 attendu)`;
+  if (z('A', 'graveyard').length !== 0) return `cimetière A = ${z('A', 'graveyard').length} (0 attendu)`;
+  if (z('A', 'library').length !== 7) return `bibliothèque A = ${z('A', 'library').length} (7 attendu : 12 + 2 − 7)`;
+  if (z('B', 'hand').length !== 7) return `main B = ${z('B', 'hand').length} (7 attendu)`;
+  if (z('B', 'graveyard').length !== 0) return `cimetière B = ${z('B', 'graveyard').length} (0 attendu)`;
+  if (z('B', 'library').length !== 7) return `bibliothèque B = ${z('B', 'library').length} (7 attendu : 12 + 2 − 7)`;
+  for (const [pid, keys] of [['A', [k('Grizzly Bears'), k('Hill Giant')]], ['B', [k('Llanowar Elves'), k('Forest')]]]) {
+    for (const key of keys) if (!['hand', 'library'].some((zn) => z(pid, zn).some((id) => s.cards[id] && s.cards[id].key === key))) return `une carte (${(db[key] || {}).name}) de la main/cimetière de ${pid} n’est pas retournée dans sa bibliothèque (ni repiochée)`;
+  }
+  if (s.cards[arz].counters['loyauté'] !== 0) return `loyauté d’Arzakon = ${s.cards[arz].counters['loyauté']} (0 attendu après le −7)`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
