@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 173 cartes automatisées sur 34 482** (87,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 174 cartes automatisées sur 34 482** (87,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 617 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 744 cartes bloquées, 7 sans fiche.
+  **10 618 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 743 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 531 : **Carnage, Crimson Chaos** (4 decks) — l'animation Forge `Animate | staticAbilities$ <SVar>` accepte une statique `Mode$ MustAttack` sur la carte animée (`ValidCreature$ Card.Self`), et le `Triggers$` déjà reconnu accorde ici « When this creature deals combat damage to a player, sacrifice it ». Vérifié : la créature renvoyée du cimetière (value de mana ≤ 3) doit attaquer au combat (combat refusé sans elle) et se sacrifie après avoir infligé 2 blessures de combat à un joueur (adversaire 20 → 18 PV).
+  Mesure à bases identiques : decks **10 617 → 10 618 / 11 368**, corpus **30 173 → 30 174 / 34 482**, bloquées **744 → 743** (corpus 3993 → 3992), pondéré **98,7 %**, 0 régression, 1092 → 1093 tests.
 - Lot 530 : **Phyrexian Vindicator** (5 decks) — le remplacement Forge `R:Event$ DamageDone | ValidTarget$ Card.Self | PreventionEffect$ True | ReplaceWith$ DBImmediateTrigger` est reconnu : les blessures sont prévenues et le déclencheur immédiat (`RememberSVarAmount$ X`, `X = ReplaceCount$DamageAmount`) renvoie autant de blessures à une autre cible (`Count$TriggerRememberAmount` lit le montant prévenu, cibles `ValidTgts$ Creature.Other,Player,Planeswalker.Other,Battle.Other`). Vérifié : 4 blessures prévenues, la créature intacte, la cible joueur choisie parmi les candidats (elle-même exclue) subit 4 blessures.
   Mesure à bases identiques : decks **10 616 → 10 617 / 11 368**, corpus **30 172 → 30 173 / 34 482**, bloquées **745 → 744** (corpus 3994 → 3993), pondéré **98,7 %**, 0 régression, 1091 → 1092 tests.
 - Lot 529 : **Persistent Marshstalker** (5 decks ; débloque aussi Interceptor, Shadow's Hound, Silversmote Ghoul, Sunstreak Phoenix et Wolfbat au corpus) — un `ChangeZone` du cimetière vers le champ de bataille **sans `Defined$`** ni `ValidTgts$` (déclencheur depuis le cimetière, `TriggerZones$ Graveyard`) désigne la carte source elle-même : `fgWhy` ne le renvoie plus en `r13` et `fgRun` pose `Defined$ Self` (comme sur le champ de bataille). L'arrivée « `Attacking$ True` » prend le défenseur des attaquantes déjà déclarées avant `ctxPid` (qui est le joueur **attaquant** pour un déclencheur « vous attaquez », la carte revenait en attaquant son propre contrôleur). Vérifié : seuil 7 cartes + un Rat attaquant + paiement `{2}{B}` → la carte revient engagée et attaquante sur le défenseur ; sous le seuil aucun déclencheur ; refus de payer → elle reste au cimetière et la question est consommée.
