@@ -25278,5 +25278,60 @@ t("Rose Room Treasurer : trésor aux deux premières résolutions, puis payer {X
   return true;
 });
 
+// 1090. Shadowgrange Archfiend : chaque adversaire sacrifie sa créature de plus grande force,
+// on gagne les PV de la plus forte créature sacrifiée (max entre adversaires), et folie avec coût additionnel Pay 8 life.
+t('Shadowgrange Archfiend : sacrifice de la plus forte, gain égal au max, folie {2}{B} + 8 PV', () => {
+  const forge = `Name:Shadowgrange Archfiend
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigRepeat | TriggerDescription$ When CARDNAME enters, each opponent sacrifices a creature with the greatest power among creatures they control. You gain life equal to the greatest power among creatures sacrificed this way.
+SVar:TrigRepeat:DB$ RepeatEach | RepeatPlayers$ Player.Opponent | RepeatSubAbility$ DBChooseCard | SubAbility$ DBSac
+SVar:DBChooseCard:DB$ ChooseCard | Defined$ Player.IsRemembered | Choices$ Creature.greatestPowerControlledByRemembered | ChoiceTitle$ Choose a creature you control with the greatest power | Mandatory$ True | Reveal$ True | ImprintChosen$ True | AILogic$ WorstCard
+SVar:DBSac:DB$ SacrificeAll | ValidCards$ Card.IsImprinted | RememberSacrificed$ True | SubAbility$ DBLifeGain
+SVar:DBLifeGain:DB$ GainLife | Defined$ You | LifeAmount$ X | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True | ClearChosenCard$ True
+SVar:X:RememberedLKI$GreatestCardPower
+K:Madness:2 B PayLife<8>`;
+  const db2 = Object.assign({}, db, {
+    tshadow: { key: 'tshadow', name: 'Shadowgrange Archfiend', type: 'Creature — Demon', cost: '{6}{B}', cmc: 7, power: '8', toughness: '4',
+      text: "When this creature enters, each opponent sacrifices a creature with the greatest power among creatures they control. You gain life equal to the greatest power among creatures sacrificed this way.\nMadness—{2}{B}, Pay 8 life.", forge },
+  });
+  { const cov = MT.Rules.coverage(db2, 'tshadow');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps); }
+  // Déclencheur d'arrivée : B et C sacrifient chacun leur plus forte ; gain = la plus forte parmi toutes (3, pas 5)
+  const s = H.game3(db2);
+  const sh = H.add(s, 'A', 'tshadow', 'hand');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const hill = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const cBear = H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'cast', id: sh, free: true });
+  H.resolve(s);
+  if (!s.players.B.zones.graveyard.includes(hill)) return 'B n’a pas sacrifié sa créature de plus grande force';
+  if (!s.players.C.zones.graveyard.includes(cBear)) return 'C n’a pas sacrifié sa créature';
+  if (s.players.B.zones.battlefield.length !== 1) return 'B a sacrifié plus d’une créature';
+  if (s.players.A.life !== 23) return 'gain de vie = ' + s.players.A.life + ' (23 attendu : max 3, pas somme 5)';
+  // Folie : coût {2}{B} + 8 PV, la carte arrive sur le champ de bataille et les PV sont prélevés
+  const s2 = H.game(db2);
+  const sh2 = H.add(s2, 'A', 'tshadow', 'hand');
+  H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  s2.players.A.pool = { B: 1, C: 2 };
+  MT.Rules._apply(s2, { kind: 'spell', ctrl: 'A', key: s2.cards[sh2].key, targets: [] }, 'Discard a card', s2.cards[sh2]);
+  H.pickValue = sh2; H.yes = true;
+  H.resolve(s2); H.pickValue = null;
+  if (H.zone(s2, sh2) !== 'battlefield') return 'folie : zone ' + H.zone(s2, sh2) + ' (champ de bataille attendu)';
+  if (s2.players.A.life !== 12) return 'folie : PV = ' + s2.players.A.life + ' (12 attendu : 8 payés)';
+  if (Object.values(s2.players.A.pool || {}).reduce((a, b) => a + (+b || 0), 0) !== 0) return 'folie : mana non prélevé';
+  // PV insuffisants → folie impossible, cimetière, aucun mana dépensé
+  const s3 = H.game(db2);
+  const sh3 = H.add(s3, 'A', 'tshadow', 'hand');
+  H.add(s3, 'A', k('Grizzly Bears'), 'hand');
+  s3.players.A.pool = { B: 1, C: 2 }; s3.players.A.life = 5;
+  MT.Rules._apply(s3, { kind: 'spell', ctrl: 'A', key: s3.cards[sh3].key, targets: [] }, 'Discard a card', s3.cards[sh3]);
+  H.pickValue = sh3; H.yes = true;
+  H.resolve(s3); H.pickValue = null;
+  if (H.zone(s3, sh3) !== 'graveyard') return 'folie à 5 PV : zone ' + H.zone(s3, sh3) + ' (cimetière attendu)';
+  if (s3.players.A.life !== 5) return 'folie à 5 PV : PV modifiés (' + s3.players.A.life + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

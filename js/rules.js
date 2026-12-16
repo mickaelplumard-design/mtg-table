@@ -2317,7 +2317,7 @@
       if ((m = l.match(/^Disturb ((?:\{[^}]+\})+)/i))) out.push({ k: 'disturb', cost: m[1] });
       if ((m = l.match(/^Harmonize ((?:\{[^}]+\})+)/i))) out.push({ k: 'harmonize', cost: m[1] });
       if ((m = l.match(/^Foretell ((?:\{[^}]+\})+)/i))) out.push({ k: 'foretell', cost: m[1] });
-      if ((m = l.match(/^Madness ((?:\{[^}]+\})+)/i))) out.push({ k: 'madness', cost: m[1] }); // 702.35
+      if ((m = l.match(/^Madness\s*(?:[—–-]\s*)?((?:\{[^}]+\})+)(?:,\s*Pay (\d+) life)?/i))) out.push({ k: 'madness', cost: m[1], life: m[2] ? +m[2] : 0 }); // 702.35 (+ coût additionnel « Pay N life », Shadowgrange Archfiend)
       if ((m = morphOf(l))) out.push({ k: 'morph', kind: m.kind, cost: m.mana, other: m.other });
       if ((m = l.match(/^(Commander )?Ninjutsu ((?:\{[^}]+\})+)/i))) out.push({ k: 'ninjutsu', cost: m[2], cmd: !!m[1] });
       if ((m = l.match(/^Plot ((?:\{[^}]+\})+)/i))) out.push({ k: 'plot', cost: m[1] });
@@ -4533,7 +4533,7 @@
         out.push({ alt: 'gyCast', via: `depuis son cimetière (${St().cardName(s, src || { key: g.key })})`, gySrc: g.once ? g.srcId : null, exileAfter: /exile it instead/i.test(src ? info(s.db, src).text : '') });
       }
     } else if (loc.zone === 'exile') {
-      if (c.madness && c.owner === pid && !land) { const mc = madnessInfo(s, c); if (mc) out.push({ alt: 'madness', via: 'avec folie', cost: mc }); }
+      if (c.madness && c.owner === pid && !land) { const mc = madnessInfo(s, c); if (mc) out.push({ alt: 'madness', via: 'avec folie', cost: mc, addLife: madnessLife(s, c) }); }
       if (c.onAdventure && c.owner === pid && !land) out.push({ alt: 'adventure', via: 'depuis l’exil (aventure)' });
       const mpSub = (!mp0 || !mp0.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp0.ifSub + '\\b', 'i').test(info(s.db, o).type)))
         && (!mp0 || !mp0.selfType || new RegExp('\\b' + mp0.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
@@ -4864,6 +4864,9 @@
       const lands = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land'));
       if (lands.length < way.raiseSacLand) return { ok: false, why: `Il faut sacrifier ${way.raiseSacLand} terrain(s) en plus du coût.` };
     }
+    if (way && way.addLife) { // coût additionnel du coût de folie (« Madness—{2}{B}, Pay 8 life. »)
+      if ((s.players[pid] || {}).life < way.addLife) return { ok: false, why: `Il faut ${way.addLife} PV pour payer le coût additionnel de folie.` };
+    }
     if (loc.pid !== pid && !way && !opts.byEffect) { // byEffect : « cast … from among them » (Vil
       // Carte de l'exil marquée « réserve » (Tinybones) : la vraie raison est la restriction « pendant ton tour »
       const st0 = s.cards[id] && s.cards[id].counters;
@@ -5155,6 +5158,7 @@
     // s.cards[sid] est indéfini et le drapeau resterait toujours faux.
     const treSpent = !!(chk.plan && (chk.plan.sacs || []).some((sid) => s.cards[sid] && /Treasure/.test(String((s.db[s.cards[sid].key] || {}).type || ''))));
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
+    if (chk.way && chk.way.addLife) { const nl0 = chk.way.addLife; loseLife(s, pid, nl0); paidLife(s, pid, nl0); L(s, pid, `${pn(s, pid)} paie ${nl0} PV en plus du coût de folie de §0.`, [c.key], 'life'); } // Madness—{2}{B}, Pay 8 life
     { const ty0 = String((s.db[c.key] || {}).type || ''); if (/\b(Instant|Sorcery)\b/.test(ty0)) s.floodUsed = { pid, tn: s.turn ? s.turn.n : 0 }; } // Eluge : le premier éclair/sorcellerie du tour
     // Kefka, Dancing Mad : le propriétaire du sort lancé depuis l'exil perd autant de PV que sa valeur de mana
     if (c.kefkaCast) { c.kefkaCast = false; const mv = (s.db[c.key] || {}).cmc || 0; if (mv > 0) { loseLife(s, c.owner, mv); L(s, c.owner, `${pn(s, c.owner)} perd ${mv} point(s) de vie (sort lancé depuis l'exil par ${pn(s, pid)}).`, [], 'life'); } }
@@ -6476,6 +6480,7 @@
     { const m = base.match(/^Count\$MostProminentCreatureType (.+)$/); if (m) return fgKnown(m[1]); } // Skemfar Shadowsage
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
     { const m = base.match(/^RememberedLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Deadly Tempest
+    if (/^RememberedLKI\$GreatestCard(Power|Toughness)$/.test(base)) return true; // Shadowgrange Archfiend : la plus forte des créatures sacrifiées
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/); if (m) return true; } // X: Count$Blessing.3.2
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
@@ -6727,6 +6732,9 @@
     }
     else if ((mm = base.match(/^RememberedLKI\$Card(Power|Toughness)$/))) { // Noxious Gearhulk : endurance de la créature détruite (mémorisée par RememberLKI)
       for (const id of (me && me.fgMem) || []) { const c = s.cards[id]; if (c) n += mm[1] === 'Power' ? pt(s, c).p : pt(s, c).t; }
+    }
+    else if ((mm = base.match(/^RememberedLKI\$GreatestCard(Power|Toughness)$/))) { // Shadowgrange Archfiend : la plus forte force/endurance parmi les créatures sacrifiées
+      for (const id of (me && me.fgMem) || []) { const c = s.cards[id]; if (c && isCreature(s.db, c)) { const lc = (zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || {}; const q = pt(s, c); n = Math.max(n, (mm[1] === 'Power' ? q.p : q.t) + (lc['+1/+1'] || 0) - (lc['-1/-1'] || 0)); } }
     }
     else if ((mm = base.match(/^RememberedLKI\$Valid (.+)$/))) { const who = ctx.remP || it.ctxPid || null; n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id], remP: who })).length; }
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
@@ -19597,6 +19605,12 @@
     const fm = String(d.forge || '').match(/\bK:Madness:([^\n|]+)/i); // script Forge : « K:Madness:2 B »
     if (fm) return fm[1].trim().split(/\s+/).filter(Boolean).map((x) => /\{/.test(x) ? x : `{${x}}`).join('');
     return null;
+  }
+  // Coût additionnel non-mana du coût de folie (« Madness—{2}{B}, Pay 8 life. »)
+  function madnessLife(s, c) {
+    if (!s || !c || !c.key) return 0;
+    const i = info(s.db, c); const m = i.rmods.find((x) => x.k === 'madness');
+    return (m && m.life) || 0;
   }
   function madnessAsk(s, actor, c, md) {
     c.madness = true;
