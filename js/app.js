@@ -2698,6 +2698,49 @@
       }
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
   } catch (e) { /* navigateur ancien : on reste avec les bulles */ }
+  // ---------- Infobulle des actions du deck (étoile, renommer, modifier, supprimer) ----------
+  const dvTip = document.createElement('div');
+  dvTip.id = 'dvTip'; dvTip.setAttribute('role', 'tooltip'); dvTip.hidden = true;
+  document.body.appendChild(dvTip);
+  let dvTipFor = null, dvTipHoldTimer = 0, dvTipHoldAt = 0;
+  const dvTipBtn = (e) => (e.target && e.target.closest ? e.target.closest('.dv-acts button[data-tip]') : null);
+  function dvTipPlace(btn) {
+    const r = btn.getBoundingClientRect(), tr = dvTip.getBoundingClientRect();
+    let left = r.left + r.width / 2 - tr.width / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - tr.width - 8));
+    let top = r.top - tr.height - 8;
+    if (top < 8) top = r.bottom + 8;
+    dvTip.style.left = left + 'px'; dvTip.style.top = top + 'px';
+  }
+  function dvTipShow(btn) {
+    const txt = btn && (btn.dataset.tip || btn.dataset.title || '');
+    if (!txt) return;
+    dvTipFor = btn; dvTip.textContent = txt; dvTip.hidden = false; dvTipPlace(btn);
+  }
+  function dvTipHide(btn) {
+    if (btn && dvTipFor !== btn) return;
+    dvTip.hidden = true; dvTipFor = null;
+  }
+  document.addEventListener('mouseover', (e) => { const b = dvTipBtn(e); if (b) dvTipShow(b); });
+  document.addEventListener('mouseout', (e) => { const b = dvTipBtn(e); if (b && !(e.relatedTarget && b.contains(e.relatedTarget))) dvTipHide(b); });
+  document.addEventListener('focusin', (e) => { const b = dvTipBtn(e); if (b) dvTipShow(b); });
+  document.addEventListener('focusout', (e) => { const b = dvTipBtn(e); if (b) dvTipHide(b); });
+  document.addEventListener('pointerdown', (e) => {
+    const b = dvTipBtn(e);
+    if (dvTipFor && dvTipFor !== b) dvTipHide();
+    clearTimeout(dvTipHoldTimer);
+    if (b && e.pointerType === 'touch') {
+      dvTipHoldTimer = setTimeout(() => {
+        if (!document.body.contains(b)) return;
+        dvTipShow(b); dvTipHoldAt = Date.now();
+      }, 450);
+    }
+  }, true);
+  ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, () => clearTimeout(dvTipHoldTimer), true));
+  document.addEventListener('click', (e) => {
+    if (Date.now() - dvTipHoldAt < 1500) { e.preventDefault(); e.stopPropagation(); return; }
+    if (dvTipFor) dvTipHide();
+  }, true);
   // ---------- Rendu des cartes ----------
   // Illustrations personnelles : chaque joueur garde ses propres choix (stockés côté serveur
   // sous son cookie d'identité). Personne d'autre ne les reçoit ni ne peut les modifier.
@@ -7037,6 +7080,7 @@
         favBtn.classList.toggle('on', on);
         favBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
         favBtn.title = on ? 'Retirer des favoris' : 'Ajouter aux favoris';
+        favBtn.dataset.tip = on ? 'Retirer des favoris' : 'Épingler en favori';
         try { renderDeckList(); } catch (err) { /* bibliothèque pas affichée */ }
         toast(on ? 'Deck épinglé en favori.' : 'Deck retiré des favoris.');
         return;
@@ -7496,7 +7540,7 @@
       }
       const gapWrap = `<span class="dv-fmt-wrap"><button type="button" class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button><span class="dv-fmt-pop dv-gap-pop" role="tooltip"><span class="dv-fmt-box">${gapPopHtml}</span></span></span>`;
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
-        <span class="dv-acts">${duelBadge}${multiBadge}${gapWrap}<button type="button" class="small ghost dv-fav${estFavDeck ? ' on' : ''}" data-dvfav title="${estFavDeck ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${estFavDeck ? 'true' : 'false'}">⭐</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck" aria-label="Renommer ce deck">📝</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit title="${edit ? 'Terminer la modification' : 'Modifier ce deck'}" aria-label="${edit ? 'Terminer la modification' : 'Modifier ce deck'}">${edit ? '✓' : '🛠️'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
+        <span class="dv-acts">${duelBadge}${multiBadge}${gapWrap}<button type="button" class="small ghost dv-fav${estFavDeck ? ' on' : ''}" data-dvfav data-tip="${estFavDeck ? 'Retirer des favoris' : 'Épingler en favori'}" title="${estFavDeck ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${estFavDeck ? 'true' : 'false'}">⭐</button>${mine ? `<button class="small ghost" data-dvren data-tip="Renommer le deck" title="Renommer ce deck" aria-label="Renommer ce deck">📝</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit data-tip="${edit ? 'Terminer la modification' : 'Modifier le deck'}" title="${edit ? 'Terminer la modification' : 'Modifier ce deck'}" aria-label="${edit ? 'Terminer la modification' : 'Modifier ce deck'}">${edit ? '✓' : '🛠️'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel data-tip="${delArmed ? 'Confirmer la suppression' : 'Supprimer le deck'}" title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         ${anaHtml}
