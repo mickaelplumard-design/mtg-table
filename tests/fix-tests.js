@@ -24917,5 +24917,36 @@ for (const mode of ['Oracle seul', 'Forge forcé', 'fiche avec Forge']) {
   }
 }
 
+// Krark's Thumb : « If you would flip a coin, instead flip two coins and ignore one. » (statique Forge FlipCoinDoubler)
+// Le joueur garde le meilleur des deux résultats : texte Oracle « Flip a coin » et opérateur Forge FlipCoin.
+t("Krark's Thumb : chaque pièce est lancée deux fois, on garde le meilleur résultat", () => {
+  const run = (thumb, seq) => {
+    const s = H.game(db);
+    if (thumb) H.add(s, 'A', k("Krark's Thumb"), 'battlefield');
+    const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.players.A.zones.hand = []; s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears'), k('Grizzly Bears')];
+    const old = Math.random; let i = 0;
+    Math.random = () => seq[i++ % seq.length];
+    try { MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[c].key, targets: [] }, 'Flip a coin. If you win, draw a card.'); }
+    finally { Math.random = old; }
+    H.resolve(s);
+    return s.players.A.zones.hand.length;
+  };
+  if (run(false, [0.9, 0.1]) !== 0) return 'sans Thumb, 1re pièce perdue : une carte piochée à tort';
+  if (run(true, [0.9, 0.1]) !== 1) return 'avec Thumb, 2e pièce gagnante : aucune carte piochée';
+  if (run(true, [0.9, 0.9]) !== 0) return 'avec Thumb, deux pièces perdues : une carte piochée à tort';
+  if (run(true, [0.1]) !== 1) return 'avec Thumb, 1re pièce gagnante : aucune carte piochée';
+  // Chemin Forge (op FlipCoin) : Mirror March avec Thumb — 1re épreuve gagnée (0.9 puis 0.1), 2e perdue (0.9, 0.9) → 1 jeton
+  const s = H.game(db);
+  H.add(s, 'A', k("Krark's Thumb"), 'battlefield');
+  H.add(s, 'A', k('Mirror March'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const old = Math.random; let i = 0; const seq = [0.9, 0.1, 0.9, 0.9];
+  Math.random = () => seq[i++ % seq.length];
+  try { H.act(s, 'A', { type: 'cast', id: bears, free: true }); H.resolve(s); } finally { Math.random = old; }
+  const toks = Object.keys(s.cards).map((id) => s.cards[id]).filter((c) => c.token && H.zone(s, c.id) === 'battlefield' && c.ctrl === 'A');
+  return toks.length === 1 ? true : 'Mirror March avec Thumb : ' + toks.length + ' jeton(s) (1 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

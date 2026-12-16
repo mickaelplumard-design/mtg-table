@@ -1305,7 +1305,7 @@
         WitherDamage: 'ValidCard', InfectDamage: 'ValidTarget', ManaBurn: 'ValidPlayer',
         CantPreventDamage: 'ValidSource', CanAttackDefender: 'ValidCard', MinMaxBlocker: 'ValidCard', AttackRestrict: 'ValidDefender', BlockRestrict: 'ValidCard', UnspentMana: 'ValidPlayer',
         SurveilNum: 'ValidPlayer', GainLifeRadiation: 'ValidPlayer', Devotion: 'ValidPlayer', AttackRequirement: 'ValidCard|ValidAttacker',
-        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget' };
+        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget', FlipCoinDoubler: 'ValidPlayer' };
       // paramètres propres à certains modes (et leur forme acceptée)
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^(\d+|All)$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
@@ -2882,6 +2882,15 @@
       return o;
     }
     return null;
+  }
+  // « If you would flip a coin, instead flip two coins and ignore one. » (Krark's Thumb, statique Forge FlipCoinDoubler) :
+  // deux pièces sont lancées et le joueur garde le meilleur résultat (gagnant dès qu'au moins une pièce gagne).
+  function coinWin(s, pid) {
+    const a = Math.random() < 0.5;
+    const dbl = pid && fgStat(s, 'FlipCoinDoubler', { pid });
+    if (!dbl) return a;
+    const b = Math.random() < 0.5;
+    return a || b;
   }
   // « Enchanted creature can't be the target of spells or abilities your opponents control » (Shielding Plax,
   // Canopy Cover) : statique Forge CantTarget (ValidTarget$ Card.EnchantedBy, Activator$ Opponent), lue au ciblage.
@@ -9918,7 +9927,7 @@
           if (p.FlipUntilYouLose === 'True') {
             let won = 0;
             for (let n = 0; n < 100; n++) {
-              const w = Math.random() < 0.5; // le joueur annonce pile ou face : une chance sur deux de gagner
+              const w = coinWin(s, ctrl); // le joueur annonce pile ou face : une chance sur deux de gagner (deux dés si FlipCoinDoubler)
               L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${w ? 'gagne' : 'perd'} (§0).`, [me.key], 'roll');
               fire(s, 'F:FlippedCoin', { pid: ctrl, win: w });
               if (!w) break;
@@ -9928,7 +9937,7 @@
             if (won && p.WinSubAbility) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.WinSubAbility, cx); ctx.ti = cx.ti; }
             break;
           }
-          const win = Math.random() < 0.5; // le joueur annonce pile ou face : une chance sur deux de gagner
+          const win = coinWin(s, ctrl); // le joueur annonce pile ou face : une chance sur deux de gagner (deux pièces si FlipCoinDoubler)
           L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${win ? 'gagne' : 'perd'} (§0).`, [me.key], 'roll');
           fire(s, 'F:FlippedCoin', { pid: ctrl, win });
           const sub = win ? p.WinSubAbility : p.LoseSubAbility;
@@ -11253,7 +11262,7 @@
       [/^clash with an opponent\.?$/i, () => { startClash(s, it); return true; }],
 
       // « Flip a coin » : le résultat est retenu pour les phrases « if you win/lose, … » qui suivent
-      [/^flip a coin\.?$/i, () => { it.coinWin = Math.random() < 0.5; L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${it.coinWin ? 'gagne' : 'perd'}.`, [], 'roll'); return true; }],
+      [/^flip a coin\.?$/i, () => { it.coinWin = coinWin(s, ctrl); L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${it.coinWin ? 'gagne' : 'perd'}.`, [], 'roll'); return true; }],
       // Populate (701.36) : « create a token that's a copy of a creature token you control » — le joueur choisit le jeton
       [/^(?:populate\.?|create a token that(?:'s| is) a copy of a creature token you control)$/i, () => {
         const toks = () => bfCards(s).filter((c) => c.ctrl === ctrl && c.token && isType(s.db, c, 'Creature'));
@@ -19002,7 +19011,7 @@
   function cuUnit(s, pid, c, sp, v) { const P = s.players[pid];
     if (sp.unit === 'draw') St().draw(s, pid, 1);
     else if (sp.unit === 'exTop') { const id = P.zones.library[0]; if (id) { St().moveCard(s, pid, id, { zone: 'exile' }, true); L(s, pid, `${pn(s, pid)} exile la carte du dessus de sa bibliothèque : §0.`, [s.cards[id].key]); } }
-    else if (sp.unit === 'coin') { const win = Math.random() < 0.5; L(s, pid, `🪙 ${pn(s, pid)} lance une pièce et ${win ? 'gagne' : 'perd'} (§0).`, [c.key], 'roll'); fire(s, 'F:FlippedCoin', { pid, win }); }
+    else if (sp.unit === 'coin') { const win = coinWin(s, pid); L(s, pid, `🪙 ${pn(s, pid)} lance une pièce et ${win ? 'gagne' : 'perd'} (§0).`, [c.key], 'roll'); fire(s, 'F:FlippedCoin', { pid, win }); }
     else if (sp.unit === 'selfM1') { if (s.cards[c.id] && zoneOf(s, c.id) === 'battlefield') addCtr(s, c, '-1/-1', 1); }
     else if (sp.unit === 'say') L(s, pid, `🗣 ${pn(s, pid)} dit ${sp.txt} (§0).`, [c.key]);
     else if (sp.unit === 'oppLife') gainLife(s, v, sp.k);
