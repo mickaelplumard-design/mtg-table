@@ -21865,5 +21865,36 @@ t('Vastwood Hydra : X=3 → 3 marqueurs, à la mort 1 + 2 sur deux créatures ch
   return true;
 });
 
+// Lot 518 : Grimoire of the Dead — « Put all creature cards from all graveyards onto the battlefield under your
+// control. They're black Zombies in addition to their other colors and types. » : ChangeZoneAll accepte
+// StaticEffect$ Animate (AddType / AddColor appliqués à chaque carte déplacée, comme dans ChangeZone ciblé).
+t('Grimoire of the Dead : les créatures des cimetières arrivent noires et Zombies en plus de leurs types', () => {
+  const grim = {
+    key: 'grim518', name: 'Grimoire of the Dead', type: 'Legendary Artifact — Book', cost: '{4}', cmc: 4,
+    text: '{1}, {T}, Discard a card: Put a study counter on Grimoire of the Dead.\n{T}, Remove three study counters from Grimoire of the Dead and sacrifice it: Put all creature cards from all graveyards onto the battlefield under your control. They\'re black Zombies in addition to their other colors and types.',
+    forge: 'Name:Grimoire of the Dead\nA:AB$ PutCounter | Cost$ 1 T Discard<1/Card> | Defined$ Self | CounterType$ STUDY | CounterNum$ 1 | SpellDescription$ Put a study counter on CARDNAME.\nA:AB$ ChangeZoneAll | Cost$ T SubCounter<3/STUDY> Sac<1/CARDNAME> | ChangeType$ Creature | Origin$ Graveyard | Destination$ Battlefield | GainControl$ True | StaticEffect$ Animate | SpellDescription$ Put all creature cards in all graveyards onto the battlefield under your control. They are black Zombies in addition to their other colors and types.\nSVar:Animate:Mode$ Continuous | Affected$ Card.IsRemembered | AddType$ Zombie | AddColor$ Black',
+  };
+  const db2 = Object.assign({}, db, { grim518: grim });
+  const cov = MT.Rules.coverage(db2, 'grim518');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 7, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.stack = []; s.choices = [];
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+  const g = H.add(s, 'A', 'grim518', 'battlefield');
+  s.cards[g].counters = { study: 3 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: g, idx: 1 });
+  H.resolve(s);
+  if (H.zone(s, g) !== 'graveyard') return 'le grimoire n’a pas été sacrifié (' + H.zone(s, g) + ')';
+  for (const id of [mine, theirs]) {
+    if (H.zone(s, id) !== 'battlefield') return 'carte non ramenée : ' + H.zone(s, id);
+    if (s.cards[id].ctrl !== 'A') return 'carte ramenée sous le contrôle de ' + s.cards[id].ctrl;
+    if (!MT.Rules.isType(s, s.cards[id], 'Zombie')) return 'type Zombie manquant';
+    if (!MT.Rules.permColors(s, s.cards[id]).includes('B')) return 'couleur noire manquante (' + JSON.stringify(MT.Rules.permColors(s, s.cards[id])) + ')';
+  }
+  if (!MT.Rules.isType(s, s.cards[mine], 'Bear')) return 'les types d’origine ont été perdus (' + MT.Rules.info(s.db, s.cards[mine]).type + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

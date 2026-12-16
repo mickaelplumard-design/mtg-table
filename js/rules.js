@@ -1773,7 +1773,7 @@
         cost, effect, tap: /\{T\}/.test(cost), mana: /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
-        sacSelf: /sacrifice CARDNAME/i.test(cost),
+        sacSelf: /sacrifice (?:CARDNAME|it|this (?:creature|artifact|enchantment|land|permanent|planeswalker))\b/i.test(cost),
         payLife: +((cost.match(/pay (\d+) life/i) || [])[1] || 0),
       });
     }
@@ -5872,7 +5872,7 @@
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
-    ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal'],
+    ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
     Bookkeeping: ['ForgetImprinted', 'NoteCards'],
@@ -8266,6 +8266,16 @@
                 if (/\bForest\b/i.test(ft)) c.fdForest = true;
                 else if (/\bCreature\b/i.test(ft)) c.fdForest = false; }
               if (p.WithCountersType) for (const ck of fgCtrNames(p.WithCountersType)) addCtr(s, c, ck, p.WithCountersAmount ? amt('WithCountersAmount') : 1);
+              // « StaticEffect$ Animate » (Grimoire of the Dead : « They're black Zombies in addition to their other colors and types »)
+              if (p.StaticEffect && sc && sc.svar && sc.svar[p.StaticEffect]) {
+                const se = fgParams(sc.svar[p.StaticEffect]);
+                const ad = String(se.AddType || '').split(',').map((x) => x.trim()).filter(Boolean);
+                if (ad.length) { const et = c.etbTypes || []; for (const x of ad) if (!et.some((y) => String(y).toLowerCase() === x.toLowerCase())) et.push(x);
+                  c.etbTypes = et; L(s, ctrl, `§0 est aussi de type ${ad.join(' ')}.`, [c.key]); }
+                const ac = String(se.AddColor || '').split(/ & |,/).map((x) => { const t = x.trim(); return /^all$/i.test(t) ? 'WUBRG' : (FG_COLOR[t] || ''); }).filter(Boolean).join('');
+                const ca = String(c.colAdd || ''); const merged = [...new Set((ca + ac).split(''))].join('');
+                if (ac && merged !== ca) { c.colAdd = merged; L(s, ctrl, `§0 est aussi de couleur ${ac.split('').map((x) => ({ W: 'blanche', U: 'bleue', B: 'noire', R: 'rouge', G: 'verte' }[x] || x)).join(', ')}.`, [c.key]); }
+              }
             }
             else if (to === 'library') { St().moveCard(s, ctrl, c.id, { zone: 'library', pos: p.LibraryPosition === '-1' ? 'bottom' : null }, true); if (p.Shuffle === 'True' && api === 'ChangeZone') St().shuffleLib(s, c.owner); }
             else {
