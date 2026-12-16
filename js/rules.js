@@ -6165,6 +6165,7 @@
     if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
     if (base === 'Count$LifeOppsLostThisTurn') return true; // Rakdos, Lord of Riots
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
+    if (base === 'Discarded$Amount') return true; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Duplicant : force/endurance de la dernière carte empreinte
     if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Craft : cartes exilées avec la source
@@ -6301,6 +6302,7 @@
       else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
     else if (base === 'PlayerCountOpponents$Amount') n = Math.max(0, living(s).length - 1);
     else if (base === 'PlayerCountHasLost$Amount') n = s.order.filter((q) => s.players[q] && s.players[q].lost).length; // Hot Pursuit
+    else if (base === 'Discarded$Amount') n = (it && it.discCnt) || 0; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;
     else if (base === 'Sacrificed$CardToughness') n = (s.lastSac && s.lastSac.tou) || 0;
     else if ((mm = base.match(/^Sacrificed\$Valid (.+)$/))) { // la créature sacrifiée correspond-elle au filtre (Nasty End)
@@ -6844,7 +6846,7 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -7290,7 +7292,8 @@
           try { const rem = defd('Remembered') || []; if (rem.some((o) => o.card && zoneOf(s, o.card.id) === 'graveyard')) thing = 'la carte défaussée'; } catch (e) { /* pas de mémorisé */ }
         }
         if (!thing) thing = String(p.DefinedDesc || '').trim() || 'cette carte';
-        const q = verb && thing ? `Voulez-vous ${verb} ${thing} ?`
+        const q = /^Discard<\d+\/Hand>$/.test(String(p.Cost || '')) ? `${St().cardName(s, me)} : défausser toute sa main ?`
+          : verb && thing ? `Voulez-vous ${verb} ${thing} ?`
           : `${St().cardName(s, me)} : « ${frSentence(s, me && me.key, it.text || '') || String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
         addAsk(s, ctrl, q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
         return;
@@ -7327,6 +7330,17 @@
           addAsk(s, ctrl, `${St().cardName(s, me)} : blight ${nBl} (mettre ${nBl} marqueur(s) -1/-1 sur une de tes créatures) ? (« ${dscBl} »)`,
             { op: 'fgBlightCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, blight: nBl }, it.key);
           return;
+        }
+        // « you may discard all the cards in your hand. If you do, draw that many cards. » (Forgotten Creation) :
+        // coût « Discard<N/Hand> » payé à la résolution — toute la main au cimetière, le nombre retenu pour
+        // le SVar « Discarded$Amount » (X du nœud Draw, NumCards$ X).
+        const discHandC = /\d*\s*Discard<(\d+)\/Hand>$/.exec(p.Cost || '');
+        if (discHandC) {
+          const PH = s.players[ctrl]; const handH = (PH && PH.zones.hand.slice()) || [];
+          for (const id of handH) { const cc = s.cards[id]; St().moveCard(s, ctrl, id, { zone: 'graveyard' }, true); if (cc) fire(s, 'oppdiscard', { pid: ctrl, card: cc }); }
+          it.discCnt = handH.length;
+          if (handH.length) L(s, ctrl, `${pn(s, ctrl)} défausse toute sa main (${handH.length} carte(s), coût de §0).`, [me.key]);
+          ctx.cpaid = name;
         }
         // « you may pay {1} and discard a card » (Conspiracy Theorist) : coût mixte mana + défausse
         const discMix = /^(?:(\d+)\s+)?Discard<1\/Card>$/.exec(p.Cost || '');
@@ -7421,7 +7435,7 @@
             maxX + 1, Array.from({ length: maxX + 1 }, (_, z) => (z ? `payer ${z} ${pieceX}` : 'ne rien payer')));
           return;
         }
-        if (drawC) { /* coût Draw<X/You> déjà payé : l'effet du nœud (Discard NumCards$ X) suit */ } else {
+        if (drawC || discHandC) { /* coût déjà payé (Draw<X/You>, Discard<N/Hand>) : l'effet du nœud (Draw NumCards$ X) suit */ } else {
         const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
         const desc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140); const o0 = { op: 'fgCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti };
         const peC = /^PayEnergy<([^>]+)>$/.exec(p.Cost || '');

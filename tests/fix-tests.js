@@ -22721,5 +22721,38 @@ t("Doors of Durin : révèle la carte du dessus et met la créature révélée e
   return true;
 });
 
+// Forgotten Creation : « At the beginning of your upkeep, you may discard all the cards in your hand.
+// If you do, draw that many cards. » — coût Forge « Discard<1/Hand> » payé à la résolution (toute la main
+// au cimetière) et SVar « Discarded$Amount » (X du nœud Draw) : le nombre de cartes réellement défaussées.
+t("Forgotten Creation : défausser toute sa main au coût, puis piocher autant de cartes", () => {
+  const key = 'x:forgotten-creation';
+  const card = { key, name: 'Forgotten Creation', type: 'Creature — Zombie Horror', power: 3, toughness: 3, cost: '{3}{U}', cmc: 4,
+    text: "Skulk (This creature can't be blocked by creatures with greater power.)\nAt the beginning of your upkeep, you may discard all the cards in your hand. If you do, draw that many cards.",
+    forge: 'Name:Forgotten Creation\nK:Skulk\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | Execute$ TrigDiscard | OptionalDecider$ You | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of your upkeep, you may discard all the cards in your hand. If you do, draw that many cards.\nSVar:TrigDiscard:AB$ Draw | Cost$ Discard<1/Hand> | NumCards$ X\nSVar:X:Discarded$Amount' };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const run = (yes) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const h = [H.add(s, 'A', k('Grizzly Bears'), 'hand'), H.add(s, 'A', k('Island'), 'hand'), H.add(s, 'A', k('Lightning Bolt'), 'hand')];
+    for (let i = 0; i < 10; i++) H.add(s, 'A', k('Island'), 'library');
+    H.yes = yes; let res;
+    try { MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s); res = s; } finally { H.yes = true; }
+    return { s: res, h };
+  };
+  // Accepté : les 3 cartes de la main au cimetière, 3 cartes piochées
+  let r = run(true);
+  for (const id of r.h) if (H.zone(r.s, id) !== 'graveyard') return 'carte non défaussée : ' + H.zone(r.s, id);
+  if (r.s.players.A.zones.hand.length !== 3) return 'main à ' + r.s.players.A.zones.hand.length + ' (3 piochées attendues)';
+  if (r.s.players.A.zones.library.length !== 7) return 'bibliothèque à ' + r.s.players.A.zones.library.length + ' (3 pioches attendues depuis 10)';
+  // Refusé : rien ne bouge
+  r = run(false);
+  for (const id of r.h) if (H.zone(r.s, id) !== 'hand') return 'carte défaussée malgré le refus';
+  if (r.s.players.A.zones.library.length !== 10) return 'pioche malgré le refus';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
