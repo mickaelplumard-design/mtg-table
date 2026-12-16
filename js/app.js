@@ -2149,8 +2149,12 @@
       if (qbr) { const br = deckBracketOf(d); return !!br && br.bracket === Number(qbr[1]); }
       return norm(d.name).includes(q) || norm(d.author).includes(q);
     })
-      .sort((a, b) => (favs.has(b.id) ? 1 : 0) - (favs.has(a.id) ? 1 : 0) || isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
-    const nbFav = list.filter((d) => favs.has(d.id)).length;
+      .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
+    const triListe = (a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name));
+    const listNormale = list.slice().sort(triListe);
+    const listEpinglee = list.filter((d) => favs.has(d.id)).sort(triListe);
+    const nbFav = listEpinglee.length;
+    const listeAffichee = nbFav ? listEpinglee.concat(listNormale) : listNormale;
 
     // 🎲 Deck au hasard parmi TOUS les decks disponibles (indépendamment du filtre affiché)
     if (!$('#deckRand')) {
@@ -2173,8 +2177,8 @@
         revealSelDeck(); // et la barre défile jusqu'à elle si besoin
       };
     }
-    $('#deckList').innerHTML = list.length ? list.map((d, idx) => {
-      if (nbFav && nbFav < list.length && idx === nbFav) return '<li class="deck-sep" aria-hidden="true"></li>';
+    $('#deckList').innerHTML = list.length ? listeAffichee.map((d, idx) => {
+      if (nbFav && idx === nbFav) return '<li class="deck-sep" aria-hidden="true"></li>';
       const mine = Lib.canEdit(d, myName);
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
       const cmdTxt = cmds.length ? '' : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
