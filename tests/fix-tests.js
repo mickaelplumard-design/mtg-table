@@ -24582,5 +24582,40 @@ t("Exhibition Tidecaller : cinq manas dépensés → meule dix cartes, sinon tro
   return true;
 });
 
+// Great Unclean One : fin de tour → chaque adversaire perd 2 PV, puis un jeton 1/3 noir Démon
+// Plaguebearer of Nurgle par adversaire ayant moins de PV que vous (SVar Forge
+// PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal).
+t('Great Unclean One : adversaires perdent 2 PV puis un jeton par adversaire sous vos PV', () => {
+  const s = H.game3(db); s.phase = 'game';
+  H.add(s, 'A', k('Great Unclean One'), 'battlefield');
+  s.players.A.life = 20; s.players.B.life = 20; s.players.C.life = 15;
+  s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.combat = null;
+  MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur de fin de tour ne s’est pas levé';
+  H.resolve(s);
+  if (s.players.B.life !== 18 || s.players.C.life !== 13) return 'PV après perte : B=' + s.players.B.life + ' C=' + s.players.C.life + ' (18/13 attendus)';
+  const toks = Object.values(s.cards).filter((c) => c.token && /Plaguebearer of Nurgle/i.test(((s.db[c.key] || {}).name) || ''));
+  if (toks.length !== 2) return toks.length + ' jeton(s) créé(s) (2 attendus)';
+  const t0 = toks[0];
+  if (!MT.Rules.isType(s, t0, 'Demon')) return 'type du jeton : ' + MT.Rules.info(s.db, t0).type;
+  const p = MT.Rules.pt(s, t0);
+  if (p.p !== 1 || p.t !== 3) return 'jeton ' + p.p + '/' + p.t + ' (1/3 attendu)';
+  return true;
+});
+
+t('Great Unclean One : aucun adversaire sous vos PV → aucun jeton', () => {
+  const s = H.game3(db); s.phase = 'game';
+  H.add(s, 'A', k('Great Unclean One'), 'battlefield');
+  s.players.A.life = 10; s.players.B.life = 20; s.players.C.life = 20;
+  s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.combat = null;
+  MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (s.players.B.life !== 18 || s.players.C.life !== 18) return 'PV : B=' + s.players.B.life + ' C=' + s.players.C.life;
+  const toks = Object.values(s.cards).filter((c) => c.token && /Plaguebearer of Nurgle/i.test(((s.db[c.key] || {}).name) || ''));
+  return toks.length === 0 ? true : toks.length + ' jeton(s) créé(s) alors qu’aucun adversaire n’a moins de PV';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

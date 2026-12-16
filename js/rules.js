@@ -6438,6 +6438,7 @@
     if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Craft : cartes exilées avec la source
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
+    if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') return true; // Great Unclean One : adversaires ayant moins de PV que vous
     if (base === 'PlayerCountHasLost$Amount') return true;                   // Hot Pursuit : « if two or more players have lost the game »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/); if (m) return true; } // Skrelv's Hive : « Corrupted — tant qu'un adversaire a trois marqueurs poison »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/); if (m) return fgKnown(m[2]); } // Émérite de la trêve : « if an opponent controls more creatures than you »
@@ -6699,6 +6700,10 @@
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
     else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn') { const P = s.players[you]; n = P && s.turn && P.sacTn === s.turn.n ? P.sacN || 0 : 0; }
     else if (base === 'PlayerCountOpponents$Amount') n = living(s).filter((q) => q !== you).length;
+    else if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') { // Great Unclean One : « for each opponent who has less life than you »
+      const myLife = (s.players[you] || {}).life || 0;
+      n = living(s).filter((q) => q !== you && ((s.players[q] || {}).life || 0) < myLife).length;
+    }
     else if ((mm = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/))) {
       // Corrupted (Skrelv's Hive) : le plus haut (ou plus bas) nombre de marqueurs du type donné parmi les adversaires
       const kind = mm[2].toUpperCase();
