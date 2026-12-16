@@ -1191,7 +1191,7 @@
           dots += cmdDot(cs[i] || '', art, key);
         }
         return `<span class="plg">${dots}<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span></span>`;
-      }).join(', ');
+      }).join(' ' + DOT + ' ');
     };
     // Joueurs d'une partie complète (état sauvegardé ou partie en cours) avec leurs commandants :
     // sert aux parties enregistrées et à la partie en pause dans la salle où je suis.

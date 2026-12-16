@@ -1831,6 +1831,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #roomsList .cmdart { display: inline-block; width: 30px; height: 30px; border-radius: 50%; overflow: hidden;
   vertical-align: middle; margin: 0 6px 0 0; box-shadow: 0 0 0 1px #0009, 0 0 0 2px #ffffff12; background: #222; cursor: zoom-in; }
 #roomsList .cmdart img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
+/* Repli sans illustration : même gabarit rond que les miniatures de commandant (30 px) */
+#roomsList .cmddot { width: 30px; height: 30px; margin: 0 6px 0 0; vertical-align: middle; box-sizing: border-box;
+  border: 1px solid #3a434f; box-shadow: none; flex: none; }
 
 /* ---- Modale de paiement : responsive --------------------------------------
    La grille des sources défile, la barre d'action reste visible. Sur une
@@ -2966,13 +2969,13 @@ html.txt-grand #room .panel .blk-title .muted { font-size: 15px; }
 /* iPhone portrait : une partie en cours montre deux joueurs et leurs commandants ; la ligne
    s'agrandit sur deux lignes plutôt que de couper le second pseudo et sa miniature. */
 @media (max-width: 519px) {
-  html.touch #room #roomsList li:has(.cmdart) { height: auto; min-height: 44px; }
+  /* iPhone portrait : la ligne reste sur une seule ligne et se termine par « … » plutôt que
+     de renvoyer le second pseudo à la ligne (quitte à masquer la fin). Miniatures 30 px partout. */
+  html.touch #room #roomsList li:has(.cmdart) { height: 44px; min-height: 44px; }
   html.touch #room #roomsList li:has(.cmdart) > .grow {
-    white-space: normal; overflow: hidden; text-overflow: clip; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: normal;
   }
   html.touch #roomsList li:has(.cmdart) .plg { white-space: nowrap; }
-  html.touch #roomsList li:has(.cmdart) .cmdart { width: 24px; height: 24px; margin: 0 4px 0 0; }
-  html.touch #roomsList li:has(.cmdart) .vs { margin: 0 3px; }
 }
 
 /* Grand texte : les onglets du bloc Règles (Game Changers, Règles des Brackets, Bans)
@@ -3010,7 +3013,7 @@ html.txt-grand #room #gcBox .gc-tabs button { height: 38px; min-height: 38px; fo
 #roomTip .rtip-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
 #roomTip .rtip-pv { flex: none; margin-left: auto; font-size: 11.5px; font-weight: 700; color: #ffb3ad;
   background: #e5484d1f; border: 1px solid #e5484d4d; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
-#roomTip .rtip-cmd { width: 22px; height: 22px; border-radius: 50%; overflow: hidden; flex: none; border: 1px solid #ffffff24;
+#roomTip .rtip-cmd { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; flex: none; border: 1px solid #ffffff24;
   background: #222; display: inline-block; }
 #roomTip .rtip-cmd img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
 #roomTip .rtip-bf { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
