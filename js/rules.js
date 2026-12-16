@@ -3222,6 +3222,12 @@
   function variableMana(s, c, effect) {
     const text = String(effect).trim().replace(/\.$/, '').replace(/’/g, "'");
     const units = (amount, colors) => Array.from({ length: Math.max(0, amount) }, () => colors.slice());
+    if (/^Choose a color\. Add an amount of mana of that color equal to the number of creatures you control of the chosen type$/i.test(text)) {
+      const chosen = String(c.chosenType || '').toLowerCase();
+      const count = chosen ? bfCards(s).filter((o) => o.ctrl === c.ctrl && isCreature(s.db, o) && (o.allTypes || kwOf(s, o).changeling
+        || (info(s.db, o).type.split(/\s+[—–-]\s+/)[1] || '').toLowerCase().split(/\s+/).includes(chosen))).length : 0;
+      return units(count, ALL5);
+    }
     let m;
     if ((m = text.match(/^Add (?:\{([WUBRGC])\} or )?one mana of the chosen color$/i))) {
       const colors = m[1] ? [m[1].toUpperCase()] : [];
@@ -15273,11 +15279,14 @@
       addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un joueur.`, living(s), { op: 'choosePlayerOnEnter', card: c.id }, c.key, 0, living(s).map((q) => pn(s, q)));
     }
     // « As CARDNAME enters, choose … » : remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>)
+    let forgeChoseCreatureType = false;
     if (s.phase === 'game' && c.ctrl && !c.etbDone) {
       const fm = /^K:ETBReplacement:Other:(\w+)$/m.exec(String((s.db[c.key] || {}).forge || ''));
       if (fm) {
         const sc2 = fgScript(s.db[c.key], (s.db[c.key] || {}).name);
         if (sc2 && sc2.svar[fm[1]] && fgChainOk(sc2, fm[1])) {
+          const entry = fgNode(sc2, fm[1]);
+          forgeChoseCreatureType = !!(entry && entry.DB === 'ChooseType' && entry.Type === 'Creature');
           c.etbDone = true;
           forgeRun(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, targets: [], text: '', fgRef: fm[1], x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : 0)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : 0)) }, sc2, fm[1], { me: c, src: c, lki: [], ti: 0 });
         }
@@ -15457,9 +15466,11 @@
       else if (sg) addCtr(s, c, 'lore', 1); }
     // « As CARDNAME enters, choose a creature type / a color » (Incubateur d'Urza, Ancienne de la cabale…)
     if (s.phase === 'game' && new RegExp('As CARDNAME enters(?: the battlefield)?,(?: you)? choose a creature type', 'i').test(i.text)) {
-      c.chosenType = null;
-      const sug = typeSuggestions(s, c.ctrl);
-      addPick(s, c.ctrl, `Choisis un type de créature pour ${St().cardName(s, c)}`, sug.all, { op: 'ctype', id: c.id }, c.key, sug.mine.length);
+      if (!forgeChoseCreatureType) {
+        c.chosenType = null;
+        const sug = typeSuggestions(s, c.ctrl);
+        addPick(s, c.ctrl, `Choisis un type de créature pour ${St().cardName(s, c)}`, sug.all, { op: 'ctype', id: c.id }, c.key, sug.mine.length);
+      }
     } else if (s.phase === 'game' && /As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose ([A-Z][A-Za-z]*) or ([A-Z][A-Za-z]*)\./.test(i.text)) { // Sièges, Mirrodin Besieged…
       const mm = i.text.match(/As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose ([A-Z][A-Za-z]*) or ([A-Z][A-Za-z]*)\./); c.chosenMode = null;
       addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un mode`, [mm[1], mm[2]], { op: 'cmode', id: c.id }, c.key);

@@ -23653,5 +23653,33 @@ for (const [effect, color, expected] of [
   return true;
 });
 
+for (const [chosen, expected] of [['Elf', 3], ['Sliver', 0]]) t(`Three Tree City : type ${chosen}, ${expected} manas bleus après paiement`, () => {
+  const s = H.game(Object.assign({}, db, {
+    cityElf: { name: 'Elfe témoin', type: 'Creature — Elf Warrior', power: '2', toughness: '2' },
+    cityChangeling: { name: 'Changelin témoin', type: 'Creature — Shapeshifter', text: 'Changeling', power: '2', toughness: '2' },
+    cityKindred: { name: 'Artefact témoin', type: 'Kindred Artifact — Elf' },
+  }));
+  const id = H.add(s, 'A', k('Three Tree City'), 'hand');
+  H.add(s, 'A', 'cityElf', 'battlefield');
+  H.add(s, 'A', 'cityElf', 'battlefield');
+  if (expected) H.add(s, 'A', 'cityChangeling', 'battlefield');
+  H.add(s, 'A', 'cityKindred', 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', 'cityElf', 'battlefield');
+  H.add(s, 'A', 'cityElf', 'graveyard');
+  H.act(s, 'A', { type: 'cast', id });
+  const ch = s.choices.find((o) => o.options && o.options.includes(chosen));
+  if (!ch) return 'pas de choix du type à l’arrivée';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: chosen });
+  const idx = MT.Rules.info(s.db, s.cards[id]).acts.findIndex((ab) => ab.mana && /of the chosen type/.test(ab.effect));
+  if (idx < 0) return 'capacité de mana absente';
+  s.players.A.pool = { C: 2 };
+  H.act(s, 'A', { type: 'activate', id, idx, color: 'U' });
+  const pool = s.players.A.pool;
+  return (s.cards[id].tapped && !s.stack.length && !s.choices.length && (pool.U || 0) === expected
+    && Object.values(pool).reduce((a, b) => a + b, 0) === expected && !s.log.some((l) => l.kind === 'manual'))
+    || `engagé : ${s.cards[id].tapped}, pile : ${s.stack.length}, choix : ${JSON.stringify(s.choices)}, manuels : ${JSON.stringify(s.log.filter((l) => l.kind === 'manual'))}, réserve : ${JSON.stringify(pool)} ; ${H.log(s, 4)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
