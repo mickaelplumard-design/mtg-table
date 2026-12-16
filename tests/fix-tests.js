@@ -4266,6 +4266,32 @@ t('Clash multijoueur : choisir Carla, révéler puis ranger les cartes et appliq
   return s.cards[id].counters['+1/+1'] === 1 && !s.log.some(l => l.kind === 'manual') || 'gain incorrect';
 });
 
+// 400.7 : la source qui change de zone devient un nouvel objet.
+for (const mode of ['reste', 'part', 'revient']) t('Elenda : marqueur si la source initiale reste en jeu — ' + mode, () => {
+  const s = H.game(db), id = H.add(s, 'A', k('Elenda, the Dusk Rose'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.State._.moveCard(s, 'A', bear, { zone: 'graveyard' }, true);
+  if (!s.stack.some(it => it.srcId === id && /counter/.test(it.text))) return 'déclenchement manquant';
+  if (mode !== 'reste') MT.State._.moveCard(s, 'A', id, { zone: 'exile' }, true);
+  if (mode === 'revient') MT.State._.moveCard(s, 'A', id, { zone: 'battlefield' }, true);
+  H.resolve(s);
+  const n = (s.cards[id].counters || {})['+1/+1'] || 0;
+  return n === (mode === 'reste' ? 1 : 0) && !s.log.some(l => l.kind === 'manual') || `marqueurs ${n} : ${H.log(s, 3)}`;
+});
+for (const mode of ['jeu', 'cimetière', 'nouvel objet']) t('Bloodghast : toucheterre depuis le cimetière uniquement — ' + mode, () => {
+  const s = H.game(db), id = H.add(s, 'A', k('Bloodghast'), mode === 'jeu' ? 'battlefield' : 'graveyard');
+  const land = H.add(s, 'A', k('Forest'), 'hand');
+  MT.State._.moveCard(s, 'A', land, { zone: 'battlefield' }, true);
+  if (s.stack.filter(it => it.srcId === id).length !== (mode === 'jeu' ? 0 : 1)) return 'mauvaise zone de déclenchement';
+  if (mode === 'nouvel objet') {
+    MT.State._.moveCard(s, 'A', id, { zone: 'exile' }, true);
+    MT.State._.moveCard(s, 'A', id, { zone: 'graveyard' }, true);
+  }
+  const prev = H.yes; H.yes = true;
+  try { H.resolve(s); } finally { H.yes = prev; }
+  return H.zone(s, id) === (mode === 'nouvel objet' ? 'graveyard' : 'battlefield') && !s.log.some(l => l.kind === 'manual') || H.log(s, 4).join(' / ');
+});
+
 // 296. Clash (Paperfin Rascal) : chacun révèle le dessus, le coût converti le plus élevé gagne
 t('Clash : gagne avec la carte la plus chère, perd sinon', () => {
   const essai = (topA) => {

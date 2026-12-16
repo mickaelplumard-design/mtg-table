@@ -1613,6 +1613,8 @@
     if (c.emblem && c.emblem.from > s.turn.n) return false;
     if (!c.emblem && where !== 'battlefield' && !selfT && !(p.TriggerZones && FG_ZONE[where] && p.TriggerZones.split(',').map((x) => x.trim()).includes(FG_ZONE[where]))) return false;
     const zoneIn = (list, z) => list == null || list.split(',').map((x) => x.trim()).some((x) => x === 'Any' || x === FG_ZONE[z]);
+    // Pour un événement concernant une autre carte, la source doit être dans une zone autorisée.
+    if (p.TriggerZones && !selfT && !zoneIn(p.TriggerZones, where)) return false;
     const ctrOk = () => p.CounterType == null || ctx.ctr === (FG_CTR[p.CounterType] || p.CounterType.toLowerCase());
     let r;
     switch (p.Mode) {
@@ -3873,6 +3875,7 @@
   function pushItem(s, item) {
     s.nextSid = (s.nextSid || 0) + 1;
     item.sid = 's' + s.nextSid;
+    if (item.trig && item.srcId && s.cards[item.srcId]) item.srcZoneRev = s.cards[item.srcId].zoneRev || 0;
     item.targets = item.targets || [];
     s.stack.push(item);
     if (!item.dry && !item.op && !item.modeSel && item.from !== 'copy' && item.text && item.kind !== 'mana') castMode(s, item);
@@ -10479,6 +10482,7 @@
     // citation fermante doit ouvrir une nouvelle phrase, sinon la condition (en tête de phrase) n'est jamais lue
     const sentences = String(text || '').replace(/([.!?])(["”']?)\s+then\s+(?=if\b)/gi, '$1$2\n').split(/(?<=\.)\s+|\n/).map((x) => x.trim()).filter(Boolean);
     const creaturesOf = (pid) => bfCards(s).filter((c) => isCreature(s.db, c) && (!pid || c.ctrl === pid));
+    const sourceChanged = () => it.srcZoneRev != null && src && src.id === it.srcId && (src.zoneRev || 0) !== it.srcZoneRev;
     const self = () => (src && zoneOf(s, src.id) === 'battlefield' ? src : null);
     const reason = `effet de ${St().cardName(s, src || { key: it.key })}`;
     // Seize the Spotlight : chaque adversaire choisit gloire ou fortune (Forge : GenericChoice + Bookkeeping)
@@ -10720,6 +10724,7 @@
       }],
       // « return CARDNAME from your graveyard to your hand » (Spit Flame)
       [/^return CARDNAME from your graveyard to your hand$/, () => {
+        if (it.trig && src && (sourceChanged() || zoneOf(s, src.id) !== 'graveyard')) return;
         const c = (src && zoneOf(s, src.id) === 'graveyard' && src) || self() || itCard(); if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
         St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); L(s, c.owner, `§0 revient dans la main.`, [c.key]);
       }],
@@ -10990,6 +10995,7 @@
       }],
       // « Return CARDNAME from your graveyard to the battlefield (tapped) » (Squelette réassemblé…)
       [/^return CARDNAME from your graveyard to the battlefield( tapped)?$/, (m) => {
+        if (it.trig && src && (sourceChanged() || zoneOf(s, src.id) !== 'graveyard')) return;
         const c = src && s.cards[src.id]; if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
         St().moveCard(s, ctrl, c.id, { zone: 'battlefield' }, true); if (m[1]) c.tapped = true;
         L(s, ctrl, `§0 revient du cimetière sur le champ de bataille${m[1] ? ' engagé(e)' : ''}.`, [c.key]);
@@ -13259,6 +13265,7 @@
       }],
       [/^put NW ([+-]1\/[+-]1) counters? on (another target creature|target creature|CARDNAME|each creature you control|each other creature you control)$/, (m) => {
         const n = N(m[1], it); const k = m[2] === '+1/+1' ? '+1/+1' : '-1/-1';
+        if (m[3] === 'CARDNAME' && it.trig && (sourceChanged() || !self())) return;
         const list = /target creature$/.test(m[3]) ? [tCard()] : m[3] === 'CARDNAME' ? [self()] : creaturesOf(ctrl).filter((c) => !(m[3].includes('other') && c === src));
         if (!list[0]) return false;
         for (const c of list) addCtr(s, c, k, n);
@@ -17632,6 +17639,7 @@
   }
   function onMove(s, c, from, to) {
     if (s.phase !== 'game') return;
+    if (from !== to) c.zoneRev = (c.zoneRev || 0) + 1; // 400.7 : même id technique, nouvel objet
     if (from === 'exile' && to !== 'exile' && c.gyExileLink) delete c.gyExileLink;
     if (to === 'graveyard' && from !== 'graveyard' && c) pstAdd(s, c.owner, 'gy'); // cartes mises au cimetière ce tour (Fraying Sanity)
     if (to === 'battlefield' && from !== 'battlefield') {
