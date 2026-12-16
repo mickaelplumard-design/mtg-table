@@ -26180,5 +26180,45 @@ t('Arzakon : le −7 mélange main et cimetière dans les bibliothèques puis ch
   return true;
 });
 
+// 519. Ashling, the Limitless : « Whenever you sacrifice a nontoken Elemental, create a token that's a copy of it.
+// The token gains haste until end of turn. At the beginning of your next end step, sacrifice it unless you pay
+// {W}{U}{B}{R}{G}. » — le script Forge (CopyPermanent PumpKeywords Haste | PumpDuration EOT + DelayedTrigger) est
+// exécutable, le jeton copie a la célérité et le sacrifice différé se paie (ou non) en fin de tour.
+t('Ashling, the Limitless : jeton copie d’un Élémental sacrifié, sacrifice différé en fin de tour sauf paiement {W}{U}{B}{R}{G}', () => {
+  const cov = MT.Rules.coverage(db, k('Ashling, the Limitless'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const mk = (lands) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Ashling, the Limitless'), 'battlefield');
+    const el = H.add(s, 'A', k('Brine Elemental'), 'battlefield');
+    if (lands) for (const n of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.add(s, 'A', k(n), 'battlefield');
+    MT.State._.moveCard(s, 'A', el, { zone: 'graveyard' }, true);
+    MT.Rules._fg.fire(s, 'F:Sacrificed', { pid: 'A', card: s.cards[el] });
+    H.resolve(s);
+    return s;
+  };
+  const yes0 = H.yes;
+  try {
+    // Branche sans mana : le jeton copie arrive avec la célérité, puis il est sacrifié à la fin du tour.
+    const s1 = mk(false); H.yes = true;
+    const t1 = s1.players.A.zones.battlefield.map((id) => s1.cards[id]).find((c) => c.token);
+    if (!t1) return 'aucun jeton copie créé';
+    if (String((s1.db[t1.key] || {}).name) !== 'Brine Elemental') return 'jeton = ' + (s1.db[t1.key] || {}).name + ' (copie de Brine Elemental attendue)';
+    if (!MT.Rules.kwOf(s1, t1).haste) return 'le jeton copie n’a pas la célérité';
+    H.nextTurn(s1);
+    if (s1.players.A.zones.battlefield.includes(t1.id)) return 'le jeton n’est pas sacrifié en fin de tour sans paiement';
+    // Branche payée avec {W}{U}{B}{R}{G} : le jeton copie reste sur le champ de bataille, les terrains sont engagés.
+    const s2 = mk(true); H.yes = true;
+    const t2 = s2.players.A.zones.battlefield.map((id) => s2.cards[id]).find((c) => c.token);
+    if (!t2) return 'aucun jeton copie créé (branche payée)';
+    H.nextTurn(s2);
+    if (H.zone(s2, t2.id) !== 'battlefield') return 'le jeton n’est pas conservé après paiement (' + H.zone(s2, t2.id) + ')';
+    const lands = s2.players.A.zones.battlefield.map((id) => s2.cards[id]).filter((c) => /\bLand\b/.test(String((s2.db[c.key] || {}).type || '')) && !c.token);
+    if (lands.length !== 5 || !lands.every((c) => c.tapped)) return 'les cinq terrains n’ont pas payé {W}{U}{B}{R}{G}';
+    return true;
+  } finally { H.yes = yes0; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
