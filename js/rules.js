@@ -5867,7 +5867,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -7710,6 +7710,18 @@
               return;
             }
             break;
+          }
+          // « PutCounter | Choices$ Creature.YouCtrl | CounterNum$ Y | DividedAsYouChoose$ Y » (Vastwood Hydra) :
+          // le joueur choisit les créatures, puis répartit les marqueurs librement entre elles.
+          if (p.DividedAsYouChoose && p.Choices) {
+            const nd = p.CounterNum ? amt('CounterNum') : 1;
+            const k0 = String(p.CounterType || 'P1P1').split(',')[0].trim();
+            const kd = FG_CTR[k0] || k0.toLowerCase();
+            const cands = all(p.Choices);
+            if (nd <= 0 || !cands.length) break;
+            addMulti(s, ctrl, `Choisis les créatures qui reçoivent les ${nd} marqueur(s) ${CTRL(kd)} (répartition demandée ensuite).`,
+              cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: cands.length === 1 })), { op: 'distCtrPick', n: nd, ctr: kd, it }, me.key);
+            return;
           }
           const ks = String(p.CounterType).split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase()); const n = p.CounterNum ? amt('CounterNum') : 1;
           if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id)); // Spectacular Showdown : goad des créatures marquées
@@ -15050,6 +15062,14 @@
     if (!items.length) { L(s, pid, `${pn(s, pid)} prolifère, mais rien n’a de marqueur.`, [], 'sys'); return; }
     addMulti(s, pid, 'Prolifération : choisis les permanents et joueurs qui reçoivent un marqueur de chaque type qu’ils ont déjà.', items, { op: 'prolif' }, key);
   }
+  // Répartition de marqueurs (Vastwood Hydra) : on demande la quantité pour chaque créature, l'une après l'autre
+  function ctrDivideAsk(s, pid, left, ids, ctr) {
+    const id = ids[0]; const c = id && s.cards[id];
+    if (!c || left <= 0) return;
+    if (ids.length === 1) { const got = addCtr(s, c, ctr || '+1/+1', left); L(s, pid, `${got} marqueur(s) ${CTRL(ctr || '+1/+1')} sur §0.`, [c.key]); return; }
+    const opts = []; for (let j = 0; j <= left; j++) opts.push(String(j));
+    addPick(s, pid, `Combien de marqueurs ${CTRL(ctr || '+1/+1')} sur ${St().cardName(s, c)} ? (${left} à répartir)`, opts, { op: 'ctrDivideAmt', left, ids: ids.slice(1), id, ctr }, null, 0, opts);
+  }
   // Répartition de blessures : on demande la quantité pour chaque cible, l'une après l'autre
   function divideAsk(s, pid, left, ids, srcId) {
     const id = ids[0];
@@ -15188,6 +15208,12 @@
       }
       for (const id of keep) destroy(s, id, ch.pid);
       L(s, ch.pid, `${keep.length} permanent(s) détruit(s) pour une valeur totale de ${total} (budget ${o.budget}).`, []);
+      return true;
+    }
+    if (o.op === 'distCtrPick') { // Vastwood Hydra : créatures choisies, puis répartition libre des marqueurs
+      const ids = (Array.isArray(values) ? values : [values]).filter((id) => id && s.cards[id] && zoneOf(s, s.cards[id].id) === 'battlefield');
+      if (!ids.length) { L(s, ch.pid, 'Aucune créature choisie : marqueurs non répartis.', []); return true; }
+      ctrDivideAsk(s, ch.pid, o.n || 0, ids, o.ctr || '+1/+1');
       return true;
     }
     if (o.op === 'distCtr') { // The Earth Crystal : répartir N marqueurs +1/+1 entre une ou deux créatures
@@ -15731,6 +15757,14 @@
       St().moveCard(s, ch.pid, id, { zone: 'bottom' }, true); L(s, ch.pid, `§0 est mise au-dessous de la bibliothèque.`, [s.cards[id].key]);
       const rest = (o.ids || []).filter((x) => x !== id && s.cards[x]);
       for (const x of rest) { St().moveCard(s, ch.pid, x, { zone: 'exile' }, true); s.cards[x].mayPlay = { pid: ch.pid, until: 'turn', n: s.turn ? s.turn.n : 0, free: false, land: false }; L(s, ch.pid, `§0 est exilée : tu peux la jouer ce tour-ci.`, [s.cards[x].key]); }
+      return true;
+    }
+    if (o.op === 'ctrDivideAmt') { // montant de marqueurs sur une créature de la répartition (Vastwood Hydra)
+      const n = Math.max(0, Math.min(o.left, parseInt(value, 10) || 0)); if (o.done) return true; o.done = true;
+      const c = s.cards[o.id];
+      if (c && n > 0) { const got = addCtr(s, c, o.ctr || '+1/+1', n); L(s, ch.pid, `${got} marqueur(s) ${CTRL(o.ctr || '+1/+1')} sur §0.`, [c.key]); }
+      if (o.ids && o.ids.length) ctrDivideAsk(s, ch.pid, o.left - n, o.ids, o.ctr || '+1/+1');
+      else if (o.left - n > 0 && c) { const got = addCtr(s, c, o.ctr || '+1/+1', o.left - n); L(s, ch.pid, `${got} marqueur(s) ${CTRL(o.ctr || '+1/+1')} sur §0.`, [c.key]); }
       return true;
     }
     if (o.op === 'divideAmt') { // montant de blessures sur une cible de la répartition

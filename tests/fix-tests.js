@@ -21839,5 +21839,31 @@ t('Neverwinter Hydra : X=3 dés → marqueurs +1/+1 égaux au total, X=0 → auc
   } finally { Math.random = R0; }
 });
 
+// Lot 517 : Vastwood Hydra — « When CARDNAME dies, you may distribute a number of +1/+1 counters equal to the
+// number of +1/+1 counters on CARDNAME among any number of creatures you control. » : PutCounter accepte
+// DividedAsYouChoose/ChoiceAmount/MinChoiceAmount, demande les créatures puis la répartition de chaque créature.
+t('Vastwood Hydra : X=3 → 3 marqueurs, à la mort 1 + 2 sur deux créatures choisies', () => {
+  const key = k('Vastwood Hydra');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 91, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.stack = []; s.choices = [];
+  const id = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true, x: 3 });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'pas sur le champ (' + H.zone(s, id) + ')';
+  if (((s.cards[id].counters || {})['+1/+1'] || 0) !== 3) return 'marqueurs à l’arrivée : ' + JSON.stringify(s.cards[id].counters);
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'), b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const src = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[id], 6, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, id) !== 'graveyard') return 'pas morte (' + H.zone(s, id) + ')';
+  H.yes = true; H.multiValues = [b1, b2]; H.pickValue = '1';
+  try { H.resolve(s); } finally { H.multiValues = null; H.pickValue = null; }
+  const c1 = (s.cards[b1].counters || {})['+1/+1'] || 0, c2 = (s.cards[b2].counters || {})['+1/+1'] || 0;
+  if (c1 !== 1 || c2 !== 2) return 'répartition : ' + c1 + ' + ' + c2 + ' (attendu 1 + 2)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
