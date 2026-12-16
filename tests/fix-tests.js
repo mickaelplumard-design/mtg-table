@@ -27100,5 +27100,44 @@ t('Zada, Hedron Grinder / Mirrorwing Dragon : copie du sort pour chaque autre cr
   return true;
 });
 
+// 570. Angelic Arbiter : un adversaire qui a lancé un sort ce tour ne peut pas attaquer ;
+// un adversaire qui a attaqué avec une créature ce tour ne peut plus lancer de sorts
+t('Angelic Arbiter : restrictions croisées attaque/lancement selon les actions de l’adversaire', () => {
+  const cv = MT.Rules.coverage(db, k('Angelic Arbiter')); const gp = [].concat(cv.manual || [], cv.trigUnknown || [], cv.other || []);
+  if (gp.length) return 'couverture : ' + JSON.stringify(gp);
+  // 1) B a lancé un sort ce tour → ses créatures ne peuvent plus attaquer ; celles de A restent libres
+  const s = H.game(db);
+  H.add(s, 'A', k('Angelic Arbiter'), 'battlefield');
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const bearA = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.turn = { pid: 'B', n: 5, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  if (!MT.Rules.canAttack(s, s.cards[bearB])) return 'avant tout sort, la créature de B devrait pouvoir attaquer';
+  const boltB = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.turn.step = 'main1';
+  H.act(s, 'B', { type: 'cast', id: boltB, free: true });
+  H.resolve(s);
+  if (!s.castsT || !(s.castsT.by || []).includes('B')) return 'le lancement de B n’a pas été enregistré';
+  if (MT.Rules.canAttack(s, s.cards[bearB])) return 'après un sort lancé par B, sa créature peut encore attaquer';
+  if (!MT.Rules.canAttack(s, s.cards[bearA])) return 'la créature de A ne devrait pas être bridée par le sort de B';
+  // 2) B a attaqué avec une créature ce tour → B ne peut plus lancer de sorts ; A le peut encore
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Angelic Arbiter'), 'battlefield');
+  const atkB = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  s2.turn = { pid: 'B', n: 6, step: 'attackers' }; s2.prio = { pid: 'B', passed: [] };
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'B', { type: 'attack', id: atkB, def: 'A' });
+  H.act(s2, 'B', { type: 'confirmAttack' });
+  s2.combat = null; s2.turn.step = 'main2'; s2.prio = { pid: 'B', passed: [] };
+  H.add(s2, 'B', k('Mountain'), 'battlefield');
+  H.add(s2, 'A', k('Mountain'), 'battlefield');
+  const bolt2 = H.add(s2, 'B', k('Lightning Bolt'), 'hand');
+  const boltA2 = H.add(s2, 'A', k('Lightning Bolt'), 'hand');
+  const chk = MT.Rules.castCheck(s2, 'B', bolt2, { force: true });
+  if (chk.ok) return 'B a attaqué mais peut encore lancer un sort';
+  const chkA = MT.Rules.castCheck(s2, 'A', boltA2, { force: true });
+  if (!chkA.ok) return 'A n’a pas attaqué et devrait pouvoir lancer : ' + chkA.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
