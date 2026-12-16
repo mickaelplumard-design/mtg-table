@@ -2201,6 +2201,8 @@
         out.push({ scope: 'att', setP: +m[1], setT: +m[2], p: 0, t: 0, kw: m[3] ? kwList(m[3]) : [] });
       } else if (/^As long as equipped creature is attacking, it has first strike and must be blocked if able\.?$/i.test(l)) {
         out.push({ scope: 'att', p: 0, t: 0, kw: ['firstStrike'], condAttacking: true, mustBlocked: true }); // The Masamune
+      } else if ((m = l.match(/^(?:Equipped|Enchanted) creature has toxic (\d+)$/i))) {
+        out.push({ scope: 'att', p: 0, t: 0, kw: ['toxic'], kwN: { toxic: +m[1] } }); // Necrogen Communion : toxique N
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature has ([a-z ,]+)$/i))) {
         out.push({ scope: 'att', p: 0, t: 0, kw: kwList(m[1]) });
       }
@@ -2682,7 +2684,7 @@
           const n = bfCards(s).filter((o2) => o2.attachedTo === c.id).length;
           r.p += st.p * n; r.t += st.t * n; for (const k of st.kw) r.kw[k] = true; continue;
         }
-        r.p += st.p; r.t += st.t; for (const k of st.kw) r.kw[k] = true; for (const k of st.lose || []) r.kw[k] = false;
+        r.p += st.p; r.t += st.t; for (const k of st.kw) r.kw[k] = true; if (st.kwN) Object.assign(r.kw, st.kwN); for (const k of st.lose || []) r.kw[k] = false;
       }
       // Black Mage's Rod : la ligne « Equipped creature gets +1/+0, has "…", and is a Wizard » est retirée par le script Forge
       if (cre && o.attachedTo === c.id) {
@@ -2934,7 +2936,7 @@
   function kwOf(s, c) {
     const lk = {}; for (const m of c.lmods || []) for (const k of m.kw || []) lk[k] = true;
     // Mots-clés accordés par une statique de texte (équipement, aura) : lus via fx(); FX_IN évite la récursion
-    if (!FX_IN && s.players && s.order && c && c.id) { try { const fr = fx(s, c); if (fr && fr.kw) for (const k in fr.kw) lk[k] = true; } catch (e) {} } for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */
+    if (!FX_IN && s.players && s.order && c && c.id) { try { const fr = fx(s, c); if (fr && fr.kw) for (const k in fr.kw) lk[k] = fr.kw[k]; } catch (e) {} } for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */
     const outK = Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {});
     for (const kk of (c.anim && c.anim.kws) || []) outK[kk] = true; // mots-clés d'une animation « jusqu'à ton prochain tour » (hors kwTemp vidé en fin de tour)
     // Mots-clés d'une statique attachée par Animate (staticAbilities$ : Restless Spire « During your turn, … first strike »)

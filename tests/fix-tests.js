@@ -23322,5 +23322,25 @@ t('Eladamri, Korvecdal : carte du dessus de la bibliothèque → au champ de bat
   return true;
 });
 
+// Necrogen Communion : « Enchanted creature has toxic 2. » — la créature enchantée inflige 2 marqueurs poison
+t('Necrogen Communion : créature enchantée avec toxique 2 (2 marqueurs poison en blessures de combat)', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', k('Necrogen Communion'), 'battlefield');
+  if (MT.Rules.kwOf(s, s.cards[bear]).toxic) return 'toxique présent avant attachement de l’aura';
+  s.cards[aura].attachedTo = bear;
+  if (MT.Rules.kwOf(s, s.cards[bear]).toxic !== 2) return 'toxique = ' + JSON.stringify(MT.Rules.kwOf(s, s.cards[bear]).toxic) + ' (2 attendu)';
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 2, true);
+  if ((s.players.B.poison || 0) !== 2) return 'poison B = ' + (s.players.B.poison || 0) + ' (2 attendu)';
+  // contre-épreuve : hors combat, pas de marqueur poison
+  s.players.B.poison = 0;
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 2, false);
+  if ((s.players.B.poison || 0) !== 0) return 'toxique actif hors combat';
+  // contre-épreuve : sans l'aura, la créature n'a plus toxique
+  s.cards[aura].attachedTo = null;
+  if (MT.Rules.kwOf(s, s.cards[bear]).toxic) return 'toxique conservé sans aura';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
