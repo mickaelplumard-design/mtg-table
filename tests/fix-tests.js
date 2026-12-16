@@ -23681,5 +23681,32 @@ for (const [chosen, expected] of [['Elf', 3], ['Sliver', 0]]) t(`Three Tree City
     || `engagé : ${s.cards[id].tapped}, pile : ${s.stack.length}, choix : ${JSON.stringify(s.choices)}, manuels : ${JSON.stringify(s.log.filter((l) => l.kind === 'manual'))}, réserve : ${JSON.stringify(pool)} ; ${H.log(s, 4)}`;
 });
 
+// Les cibles des capacités ne sont pas celles du sort de permanent (601.2c).
+t('Siren Stormtamer : payer {U} et la lancer pile vide malgré sa capacité de contre', () => {
+  const s = H.game(db), id = H.add(s, 'A', k('Siren Stormtamer'), 'hand');
+  s.players.A.pool = { U: 1 };
+  H.act(s, 'A', { type: 'cast', id });
+  if (!s.stack.some(it => it.cardId === id && !it.needT)) return 'sort refusé ou cible exigée';
+  H.resolve(s);
+  return H.zone(s, id) === 'battlefield' && !s.players.A.pool.U || 'entrée ou paiement incorrect';
+});
+t('Un contresort exige toujours un sort sur la pile', () => {
+  const s = H.game(db), id = H.add(s, 'A', k('Counterspell'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  return !s.stack.length && H.zone(s, id) === 'hand' || 'contre sans cible';
+});
+t('CantBeCast : le golem ne bloque les créatures de son contrôleur qu’une fois en jeu', () => {
+  const data = Object.assign({}, db, { golem631: { key: 'golem631', name: 'Steel Golem', type: 'Artifact Creature — Golem', power: '3', toughness: '4', cost: '{3}', cmc: 3,
+    text: "You can't cast creature spells.", forge: "Name:Steel Golem\nS:Mode$ CantBeCast | ValidCard$ Creature | Caster$ You | Description$ You can't cast creature spells." } });
+  const s = H.game(data), id = H.add(s, 'A', 'golem631', 'hand');
+  s.players.A.pool = { C: 3 };
+  H.act(s, 'A', { type: 'cast', id }); H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield' || s.players.A.pool.C) return 'le golem se bloque lui-même';
+  const next = H.add(s, 'A', k('Siren Stormtamer'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: next, free: true });
+  return H.zone(s, next) === 'hand' && s.log.some(l => /empêche de lancer/.test(l.msg)) || 'restriction absente';
+
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2868,6 +2868,8 @@
     for (const e of s.fgEff || []) if (e.k === 'noCast' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.fg, { card: c })) return `Un effet empêche de lancer ce sort.`; // Hope of Ghirapur
     for (const o of srcs) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgnc') continue; const p = st.fg; const cs = p.Caster || 'Player';
+      // Une restriction statique vaut par défaut sur le champ de bataille, pas dans la main de sa source.
+      if (o.id === c.id && !String(p.EffectZone || 'Battlefield').toLowerCase().split(/\s*,\s*/).some(z => z === 'all' || z === zoneOf(s, o.id))) continue;
       if ((cs === 'You' && pid !== o.ctrl) || (/Opponent/.test(cs) && pid === o.ctrl)) continue;
       if (cs === 'Player.Active' && s.turn && s.turn.pid !== pid) continue;
       if (p.Condition === 'PlayerTurn' && s.turn.pid !== o.ctrl) continue;
@@ -4667,7 +4669,9 @@
     const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
     // Un sort qui exige un sort / une capacité en cible ne peut pas être lancé sur une pile vide (601.2c) :
     // le jeu proposait les contresorts alors que rien n'était sur la pile.
-    if (!opts.force && !land) {
+    // Comme lors de la mise en pile, ignorer les cibles des capacités d'un permanent non-Aura.
+    const permanentSansCible = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery|Aura)\b/.test(i.type);
+    if (!opts.force && !land && !permanentSansCible) {
       // Le texte peut être en français : on lit aussi le ValidTgts du script Forge.
       let vtg0 = '', ttype = '';
       try { const sc0 = fgScript(txtDb(s.db, c), i.name); const sp0 = sc0 && sc0.abil.filter((x) => x.SP);
