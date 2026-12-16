@@ -21773,5 +21773,43 @@ t('Iridescent Hornbeetle : aucun marqueur ce tour, aucun jeton', () => {
   return after === before ? true : 'des jetons ont été créés sans marqueur mis ce tour';
 });
 
+// Lot 515 : Scion of Draco — « Each creature you control has vigilance if it's white, hexproof if it's blue,
+// lifelink if it's black, first strike if it's red, and trample if it's green. » : une seule ligne Oracle pour
+// cinq statiques Forge (chacune « if it's <couleur> ») ; le motif par couleur est reconnu et la statique
+// n'agit que sur les créatures du contrôleur de la couleur dite.
+t('Scion of Draco : un mot-clé par couleur pour ses créatures, rien pour celles de l’adversaire', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 71, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  H.add(s, 'A', k('Scion of Draco'), 'battlefield');
+  const w = H.add(s, 'A', k('Drumbellower'), 'battlefield');
+  const u = H.add(s, 'A', k('Gilded Scuttler'), 'battlefield');
+  const b = H.add(s, 'A', k('Phyrexian Vatmother'), 'battlefield');
+  const r = H.add(s, 'A', k('Axgard Cavalry'), 'battlefield');
+  const g = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bw = H.add(s, 'B', k('Drumbellower'), 'battlefield'); const gw = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const kwW = MT.Rules.kwOf(s, s.cards[w]), kwU = MT.Rules.kwOf(s, s.cards[u]), kwB = MT.Rules.kwOf(s, s.cards[b]);
+  const kwR = MT.Rules.kwOf(s, s.cards[r]), kwG = MT.Rules.kwOf(s, s.cards[g]);
+  const bad = [];
+  if (!kwW.vigilance) bad.push('blanche sans vigilance'); if (!kwU.hexproof) bad.push('bleue sans défense talismanique');
+  if (!kwB.lifelink) bad.push('noire sans lien de vie'); if (!kwR['first strike']) bad.push('rouge sans initiative');
+  if (!kwG.trample) bad.push('verte sans piétinement');
+  if (kwW.trample || kwU.vigilance || kwG.vigilance) bad.push('mot-clé d’une autre couleur accordé');
+  if (MT.Rules.kwOf(s, s.cards[bw]).vigilance || MT.Rules.kwOf(s, s.cards[gw]).trample) bad.push('mot-clé accordé à une créature adverse');
+  if (bad.length) return bad.join(', ');
+  const cov0 = MT.Rules.coverage(db, k('Scion of Draco'));
+  const gaps = [].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []);
+  return gaps.length ? 'ligne encore à faire à la main : ' + JSON.stringify(gaps) : true;
+});
+
+// … sans Scion of Draco, les mêmes créatures n'ont pas ces mots-clés.
+t('Scion of Draco : absent, ses créatures ne gagnent rien', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 72, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const g = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const w = H.add(s, 'A', k('Drumbellower'), 'battlefield');
+  const kwG = MT.Rules.kwOf(s, s.cards[g]), kwW = MT.Rules.kwOf(s, s.cards[w]);
+  return (!kwG.trample && !kwW.vigilance) ? true : 'mots-clés accordés sans la source : ' + JSON.stringify([kwG, kwW]);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

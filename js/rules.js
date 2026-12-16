@@ -1971,6 +1971,16 @@
       if (/^creatures you control with no abilities can['\u2019]t be blocked by creatures with abilities$/i.test(l)) { out.push({ scope: 'you', noAbBlock: true, p: 0, t: 0, kw: [] }); continue; } // Jasmine Boreal
       if ((m = l.match(/^(Other )?creatures you control with (\w+) get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', other: !!m[1], withKw: m[2].toLowerCase(), p: +m[3], t: +m[4], kw: [] }); continue; }
       if ((m = l.match(/^(Other )?creatures you control with ([a-z ]+?) have ([a-z0-9 ,]+)$/i)) && kwList(m[3]).length) { out.push({ scope: 'you', other: !!m[1], withKw: m[2].toLowerCase(), p: 0, t: 0, kw: kwList(m[3]) }); continue; } // Kwende, Pride of Femeref : « Creatures you control with first strike have double strike. »
+      // « Each creature you control has vigilance if it's white, hexproof if it's blue, … » (Scion of Draco)
+      if ((m = l.match(/^each creature you control has (.+)$/i)) && / if it['\u2019]s (?:white|blue|black|red|green)/i.test(m[1])) {
+        const CM = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; const tmpC = []; let okC = true;
+        for (const p0 of m[1].split(/,\s*(?:and\s+)?/)) {
+          const pm = p0.match(/^(.+?)\s+if it['\u2019]s (white|blue|black|red|green)$/i); if (!pm) { okC = false; break; }
+          const kl = kwList(pm[1]); if (!kl.length) { okC = false; break; }
+          tmpC.push({ scope: 'you', color: CM[pm[2].toLowerCase()], p: 0, t: 0, kw: kl });
+        }
+        if (okC && tmpC.length > 1) { for (const stC of tmpC) out.push(stC); continue; }
+      }
       const color = (w) => /^(white|blue|black|red|green|colorless|multicolored|nontoken|token|attacking|blocking|tapped|untapped|legendary)$/i.test(w || '');
       if ((m = l.match(/^Face-down creatures you control get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'you', p: +m[1], t: +m[2], kw: [], faceDownOnly: true }); // Plans secrets (Secret Plans)
@@ -2570,6 +2580,7 @@
         else if (st.scope === 'all') ok = true;
         if (ok && st.duringTurn) ok = !!(s.turn && s.turn.pid === o.ctrl); // « During your turn, … » (Baldin)
         if (ok && st.withKw) ok = !!kwOf(s, c)[st.withKw]; // mot-clé imprimé ou accordé (équipement, effet)
+        if (ok && st.color) ok = permColors(s, c).includes(st.color); // « … if it's white » (Scion of Draco)
         if (ok && st.noAb) ok = hasNoAbilities(s, c);
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
         if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
