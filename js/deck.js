@@ -984,7 +984,7 @@
       if (/\b(?:Instant|Sorcery)\b/.test(ty)) isCount += n;
       if (sacRe.test(t) || (diesRe.test(t) && !dealtDiesRe.test(t))) ari += n;
       if (/\breturn [^.\n]{0,90}creature cards?[^.\n]{0,50}from (?:a|your|target player's|an opponent's|all)? ?graveyards?[^.\n]{0,50}to (?:the )?battlefield|\bput [^.\n]{0,70}creature card from (?:a|your|target player's|an opponent's)? ?graveyard onto the battlefield/i.test(t)) rean += n;
-      if (/\bmills? \d+|\bmill(?:ed|ing)? (?:a|the|that many|\d+)|\bput (?:the top )?(?:\d+|a|one|two|three|four|five|six|seven|eight|nine|ten|that many|X) cards? of (?:their|your|his or her|a player's|target player's|each player's) library into (?:their|your|his or her|a|the)? ?graveyard/i.test(t)) mill += n;
+      if (/\bmill(?:s|ed|ing)?\b|\bputs? (?:the top )?(?:(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|that many|X|half) )?cards?(?: from)?(?: the top)? of (?:their|your|his or her|a player's|target player's|each player's|that player's) library into (?:their|your|his or her|a|the|that player's)? ?graveyard/i.test(t)) mill += n;
       if (/(?:target|each|all|an?|that|defending) (?:opponent|player|opponents|players)[^.\n]{0,50}discards?|\b(?:when|whenever) (?:an? )?(?:opponent|player) discards|each player discards|defending player discards/i.test(t)) disc += n;
       if (/\bcreate (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|that many|X|\d+) [^.\n]*tokens?\b/i.test(t)) tok += n;
       if (/\bcreate [^.\n]*treasure token/i.test(t)) treas += n;

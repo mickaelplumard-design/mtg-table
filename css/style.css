@@ -1258,7 +1258,7 @@ html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop {
 .dv-gap-pop .dv-fmt-row { align-items: flex-start; }
 .dv-gap-pop .dv-fmt-row i { color: #c9c9c9; }
 .dv-gap-pop .dv-fmt-row .grow { min-width: 0; }
-#dvTip { position: fixed; z-index: 10000; pointer-events: none; background: #151b23; border: 1px solid #ffffff30; border-radius: 8px; padding: 6px 9px; color: #fff; font-size: 12.5px; line-height: 1.25; white-space: nowrap; box-shadow: 0 8px 22px #000b; max-width: min(260px, 80vw); }
+#dvTip { position: fixed; z-index: 10000; pointer-events: none; background: #151b23; border: 1px solid #ffffff30; border-radius: 8px; padding: 6px 9px; color: #fff; font-size: 12.5px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; text-align: left; box-shadow: 0 8px 22px #000b; max-width: min(260px, 80vw); }
 #dvTip[hidden] { display: none; }
 .mh .by { font-size: 13px; font-weight: 400; }
 .mh h3 .dv-ren { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; flex: 0 1 auto; }
