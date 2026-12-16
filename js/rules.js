@@ -4084,7 +4084,8 @@
       const wantsPlayer = /\b(player|opponent)\b/.test(d);
       const types = PTYPES.filter((t) => new RegExp('\\b(?<!non)' + t.toLowerCase() + 's?\\b').test(d));
       const perm = /\bpermanents?\b/.test(d);
-      if (!types.length && !perm) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
+      const tok = /\btokens?\b/.test(d);
+      if (!types.length && !perm && !tok) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
       if (x.pid) return wantsPlayer;
       const c = s.cards[x.id]; if (!c) return false;
       if (pid && cantTargetStatic(s, c, pid)) return false;
@@ -4126,7 +4127,8 @@
       const isPerm = PTYPES.some((t) => ty.includes(t.toLowerCase()));
       if (!isPerm) return false;
       for (const t of PTYPES) if (new RegExp('\\bnon' + t + '\\b').test(d) && ty.includes(t)) return false;
-      return perm || types.some((t) => ty.includes(t));
+      if (tok && !c.token) return false;
+      return perm || tok || types.some((t) => ty.includes(t));
     });
   }
   // « TargetValidTargeting$ You,Creature.YouCtrl » (Siren Stormtamer) : le sort ou la capacité ciblé doit
@@ -4260,7 +4262,12 @@
     const isStkAlt = (a) => /inZoneStack\b|^Spell\b/i.test(a);
     const alsoPerm = !stackOnly && (vtg ? (!wantsSpell || vtgAlt.some((a) => !isStkAlt(a))) : (!wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt)));
     const isAuraTgt = /^enchant\b/i.test(String(txt || '').trim()) || /\bAura\b/.test(String((src && info(s.db, src).type) || ''));
-    const alsoPlayer = !stackOnly && !isAuraTgt && (!wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt));
+    // Un joueur n'est une cible que si le texte le dit (« target player », « target opponent », « or player »),
+    // ou si le ValidTgts du script le désigne : sinon le premier candidat proposé était un joueur et la
+    // capacité se résolvait sans cible (« target token you control », Caretaker's Talent).
+    const wantsPlayerTxt = /\bany target\b|\btarget\s+(?:(?:up to|a|an|the|one|two|three|another)\s+)*(?:player|opponent)\b|\btarget\b[^.;]*\bor\s+(?:player|opponent)\b/i.test(tgtTxt)
+      || (vtg && /\b(?:Player|Opponent|Any)\b/.test(String(vtg)));
+    const alsoPlayer = !stackOnly && !isAuraTgt && wantsPlayerTxt && (!wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt));
     if (alsoPlayer) for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
     // « target … card in your/a graveyard » : la cible est une CARTE DU CIMETIÈRE, les permanents du plateau ne
     // sont pas des candidates (Shifting Woodland proposait les terrains en jeu) ; Goblin Welder (paire) excepté.
@@ -10961,7 +10968,16 @@
         // « When this Class becomes level N, … » : capacité déclenchée sur la pile
         const full = clean((s.db[c.key] || {}).text || '', (s.db[c.key] || {}).name || '');
         const tm = full.match(new RegExp('^When this Class becomes level ' + n + ', (.+)$', 'im'));
-        if (tm) { const nT = countTargets(tm[1]); pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl, text: tm[1], cond: 'niveau ' + n, needT: nT > 0, nT }); }
+        if (tm) {
+          const nT = countTargets(tm[1]);
+          const itL = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl, text: tm[1], cond: 'niveau ' + n, needT: nT > 0, nT });
+          // 603.3b : une capacité qui exige une cible sans aucune cible légale ne va pas sur la pile
+          // (Caretaker's Talent niveau 2 sans jeton sur le champ, par exemple).
+          if (itL && nT > 0 && !(itL.targets || []).length) {
+            let nC = 1; try { nC = tgtCands(s, ctrl, itL.sid).length; } catch (e) { nC = 1; }
+            if (!nC) { s.stack = s.stack.filter((x) => x !== itL); L(s, ctrl, `Capacité de §0 ignorée : aucune cible légale.`, [c.key], 'sys'); }
+          }
+        }
       }],
       // Marqueurs du joueur : expérience, énergie, rad
       [/^you get (NW|an?) experience counters?$/, (m) => { const p = s.players[ctrl]; p.pc = p.pc || {}; const n = fgPcN(s, ctrl, 'EXPERIENCE', /^an?$/.test(m[1]) ? 1 : N(m[1], it)); p.pc.xp = (p.pc.xp || 0) + n; pctr(s, ctrl, n); L(s, ctrl, `${pn(s, ctrl)} reçoit ${n} marqueur(s) expérience (total ${p.pc.xp}).`, [], 'sys'); }],

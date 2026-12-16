@@ -23799,5 +23799,40 @@ t('CantBeCast : le golem ne bloque les créatures de son contrôleur qu’une fo
 
 });
 
+t("Caretaker's Talent : niveau 2 copie un jeton que tu contrôles, sans ✋", () => {
+  const K = k("Caretaker's Talent");
+  const s = H.game(db);
+  s.db['tok:ct'] = { key: 'tok:ct', name: 'Soldat', nameFr: 'Soldat', type: 'Token Creature — Soldier', text: '', power: '1', toughness: '1' };
+  const cls = H.add(s, 'A', K, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const tk = H.add(s, 'A', 'tok:ct', 'battlefield'); s.cards[tk].token = true;
+  const before = s.log.length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: K, targets: [] }, 'Level 2', s.cards[cls]);
+  const it = s.stack.find((x) => /create a token/i.test(x.text || ''));
+  if (!it) return 'déclencheur du niveau 2 absent';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, []).map((x) => x.id).filter(Boolean);
+  if (cands.length !== 1 || cands[0] !== tk) return 'candidats = ' + JSON.stringify(cands) + ' (seul le jeton attendu)';
+  const nBf = s.players.A.zones.battlefield.length;
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: tk }] });
+  H.resolve(s);
+  const manual = s.log.slice(before).some((l) => /À faire à la main/.test(l.msg || ''));
+  const added = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.id !== cls && c.id !== bear && c.id !== tk && c.token);
+  return !manual && added.length === 1 && added[0].key !== 'tok:ct' && s.players.A.zones.battlefield.length === nBf + 1
+    ? true : `manual=${manual}, jetons copiés=${added.length}, bf=${s.players.A.zones.battlefield.length}`;
+});
+t("Caretaker's Talent : niveau 2 sans jeton ne va pas sur la pile (603.3b)", () => {
+  const K = k("Caretaker's Talent");
+  const s = H.game(db);
+  const cls = H.add(s, 'A', K, 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const before = s.log.length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: K, targets: [] }, 'Level 2', s.cards[cls]);
+  const left = s.stack.some((x) => /create a token/i.test(x.text || ''));
+  const log = s.log.slice(before).map((l) => l.msg || '');
+  if (left) return 'capacité sur la pile sans cible légale';
+  if (!log.some((m) => /aucune cible légale/.test(m))) return 'journal = ' + JSON.stringify(log);
+  return !log.some((m) => /À faire à la main/.test(m)) ? true : '✋ présent : ' + JSON.stringify(log);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
