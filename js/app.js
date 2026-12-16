@@ -605,6 +605,29 @@
     }
     if (changed) LS.set('mt.colors', m);
   } catch (e) { /* stockage indisponible */ }
+  // Texte des titres de blocs selon la couleur d'accent : sombre sur les teintes claires
+  // (jaune, beige, or…), blanc sur les teintes foncées et sur les violets soutenus.
+  const accentInk = (hex) => {
+    const h = String(hex || '').trim().replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return '#1b1407';
+    const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, L = (mx + mn) / 2;
+    let hu = 0;
+    if (d) {
+      if (mx === r) hu = 60 * (((g - b) / d) % 6);
+      else if (mx === g) hu = 60 * ((b - r) / d + 2);
+      else hu = 60 * ((r - g) / d + 4);
+      if (hu < 0) hu += 360;
+    }
+    const sat = d ? d / (1 - Math.abs(2 * L - 1)) : 0;
+    const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    // Violet soutenu (#B39DFF…) : le blanc ressort mieux que le noir
+    if (hu >= 235 && hu <= 285 && sat >= 0.5 && L >= 0.45) return '#fff';
+    const cw = 1.05 / (lum + 0.05);
+    const cd = (lum + 0.05) / (0.2126 * lin(27 / 255) + 0.7152 * lin(20 / 255) + 0.0722 * lin(7 / 255) + 0.05);
+    return cw > cd ? '#fff' : '#1b1407';
+  };
   let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
@@ -613,10 +636,10 @@
     const cur = pendingColor || colorMemo(nm) || LS.get('mt.accent', '') || '';
     box.innerHTML = HOME_ROW.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur · ${c}" aria-label="Choisir la couleur ${c}" style="--c:${c}"></button>`).join('');
     const he = $('#home');
-    if (he) { if (cur) he.style.setProperty('--accent', cur); else he.style.removeProperty('--accent'); }
+    if (he) { if (cur) { he.style.setProperty('--accent', cur); he.style.setProperty('--accent-ink', accentInk(cur)); } else { he.style.removeProperty('--accent'); he.style.removeProperty('--accent-ink'); } }
     // La couleur du joueur colore toute la page (la bibliothèque est hors de #home, elle restait verte)
     const rt = document.documentElement;
-    if (cur) rt.style.setProperty('--accent', cur); else rt.style.removeProperty('--accent');
+    if (cur) { rt.style.setProperty('--accent', cur); rt.style.setProperty('--accent-ink', accentInk(cur)); } else { rt.style.removeProperty('--accent'); rt.style.removeProperty('--accent-ink'); }
   }
   { const hc = $('#homeColors'); if (hc) hc.onclick = (e) => {
       const b = e.target.closest('[data-hcol]'); if (!b) return;
@@ -1800,10 +1823,10 @@
         // Nouvelle salle : on rafraîchit tout de suite « Parties en cours » (sinon il faut attendre 20 s)
         const rcNow = ((document.querySelector('#roomCode') || {}).textContent || '').trim();
         if (rcNow && rcNow !== lastRoomCode) { lastRoomCode = rcNow; setTimeout(() => { try { refreshRooms(); } catch (e) { /* pas prêt */ } }, 300); }
-        if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
-        else { roomEl.style.removeProperty('--accent'); roomEl.classList.remove('own-color'); }
+        if (col) { roomEl.style.setProperty('--accent', col); roomEl.style.setProperty('--accent-ink', accentInk(col)); roomEl.classList.add('own-color'); }
+        else { roomEl.style.removeProperty('--accent'); roomEl.style.removeProperty('--accent-ink'); roomEl.classList.remove('own-color'); }
         const rt2 = document.documentElement;
-        if (col) rt2.style.setProperty('--accent', col); else rt2.style.removeProperty('--accent');
+        if (col) { rt2.style.setProperty('--accent', col); rt2.style.setProperty('--accent-ink', accentInk(col)); } else { rt2.style.removeProperty('--accent'); rt2.style.removeProperty('--accent-ink'); }
         // La salle fait foi : si l'état a retenu une couleur pour mon pseudo et que rien n'est mémorisé, on la garde
         // La partie en cours fait foi : si une couleur a changé, la mémoire locale se met à jour
         // (sinon une ancienne couleur, rose par exemple, revenait dans les autres listes).
