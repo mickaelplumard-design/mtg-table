@@ -24850,5 +24850,72 @@ for (const mode of ['Forge forcé', 'Forge forcé, source empruntée', 'fiche av
   });
 }
 
+const katsumasaAnimate = 'Until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying.';
+const katsumasaBase = "If it's not a Vehicle, it has base power and toughness 1/1 until end of turn.";
+const katsumasaUpkeep = 'At the beginning of your upkeep, put a +1/+1 counter on each of up to three target noncreature artifacts.';
+const katsumasaForge = [
+  'Name:Katsumasa, the Animator',
+  'A:AB$ Animate | Cost$ 2 U | ValidTgts$ Artifact.nonCreature+YouCtrl | Types$ Artifact,Creature | Keywords$ Flying | SubAbility$ NonVehicle | SpellDescription$ ' + katsumasaAnimate,
+  'SVar:NonVehicle:DB$ Animate | Defined$ Targeted.nonVehicle | Power$ 1 | Toughness$ 1 | IfDesc$ True | SpellDescription$ ' + katsumasaBase,
+  'T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounters | TriggerDescription$ ' + katsumasaUpkeep,
+  'SVar:TrigPutCounters:DB$ PutCounter | CounterType$ P1P1 | CounterNum$ 1 | TargetMin$ 0 | TargetMax$ 3 | ValidTgts$ Artifact.nonCreature',
+].join('\n');
+for (const mode of ['Oracle seul', 'Forge forcé', 'fiche avec Forge']) {
+  for (const situation of ['artefact', 'Véhicule', 'contrôle perdu', 'déjà animé', 'exilé puis revenu']) {
+    t(`Katsumasa : ${situation} — ${mode}`, () => {
+      const fixture = {
+        name: 'Katsumasa, the Animator', type: 'Legendary Creature — Moonfolk Artificer', cost: '{2}{U}{U}', power: '3', toughness: '3',
+        text: `Flying\n{2}{U}: ${katsumasaAnimate} ${katsumasaBase}\n${katsumasaUpkeep}`,
+        forge: mode === 'Oracle seul' ? undefined : katsumasaForge,
+      };
+      const s = H.game(Object.assign({}, db, {
+        fridayKatsumasa: fixture,
+        fridayVehicle: { name: 'Véhicule témoin', type: 'Artifact — Vehicle', text: 'Crew 2', power: '4', toughness: '5' },
+        fridayRelic: { name: 'Relique témoin', type: 'Artifact — Clue', text: '{T}: Add {C}.' },
+        fridayMyr: { name: 'Myr témoin', type: 'Artifact Creature — Myr', text: '', power: '2', toughness: '2' },
+      }));
+      const src = H.add(s, 'A', 'fridayKatsumasa', 'battlefield');
+      const relic = H.add(s, 'A', 'fridayRelic', 'battlefield');
+      const vehicle = H.add(s, 'A', 'fridayVehicle', 'battlefield');
+      const enemy = H.add(s, 'B', 'fridayRelic', 'battlefield');
+      const myr = H.add(s, 'A', 'fridayMyr', 'battlefield');
+      const R = MT.Rules, type = (id, ty) => R.isType(s, s.cards[id], ty), kw = (id) => R.kwOf(s, s.cards[id]);
+      s.cards[relic].counters = { '+1/+1': 1 };
+      s.players.A.pool = { C: 2, U: 1 };
+      H.act(s, 'A', { type: 'activate', id: src, idx: 0 });
+      const it = s.stack[0];
+      if (!it || !it.needT || it.nT !== 1 || s.players.A.pool.U || s.players.A.pool.C) return 'activation, coût ou nombre de cibles incorrect';
+      if (mode === 'Forge forcé') {
+        const { fgScript, fgWhy } = R._fg;
+        const why = fgWhy(fgScript(fixture, fixture.name), 'A#0');
+        if (why) return 'script Forge refusé : ' + why;
+        it.fgForce = true;
+      }
+      const candidates = R.tgtCands(s, 'A', it.sid).map((x) => x.id);
+      if (![relic, vehicle].every((id) => candidates.includes(id)) || [src, myr, enemy, undefined].some((id) => candidates.includes(id))) return 'cibles proposées incorrectes';
+      const id = ['Véhicule', 'déjà animé'].includes(situation) ? vehicle : relic;
+      H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id }] });
+      if (it.needT || (it.targets[0] || {}).id !== id) return 'la cible légale n’a pas été acceptée';
+      const move = MT.State._.moveCard;
+      if (situation === 'contrôle perdu') move(s, 'B', id, { zone: 'battlefield', pid: 'B' }, true);
+      if (situation === 'déjà animé') s.cards[id].crewed = true;
+      if (situation === 'exilé puis revenu') {
+        move(s, 'A', id, { zone: 'exile' }, true);
+        move(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true);
+      }
+      H.resolve(s);
+      if (s.stack.length || s.log.some((e) => e.kind === 'manual')) return 'la résolution n’est pas automatisée';
+      if (kw(src).flying !== true || R.pt(s, s.cards[src]).p !== 3) return 'modification de la source au lieu de sa cible';
+      if (!['artefact', 'Véhicule'].includes(situation)) return !kw(id).flying && !s.cards[id].anim ? true : 'animation appliquée à une cible devenue illégale';
+      if (!type(id, 'Creature') || !type(id, 'Artifact') || !type(id, situation === 'Véhicule' ? 'Vehicle' : 'Clue') || !kw(id).flying) return 'animation, sous-type ou vol incorrect';
+      const { p, t: endurance } = R.pt(s, s.cards[id]);
+      if (situation === 'Véhicule' ? (p !== 4 || endurance !== 5) : (p !== 2 || endurance !== 2)) return `force/endurance incorrectes : ${p}/${endurance}`;
+      const turn = s.turn.n;
+      H.nextTurn(s);
+      return s.turn.n > turn && type(id, 'Artifact') && !type(id, 'Creature') && !kw(id).flying ? true : 'animation ou vol persistants après le nettoyage';
+    });
+  }
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
