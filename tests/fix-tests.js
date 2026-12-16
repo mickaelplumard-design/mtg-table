@@ -25591,5 +25591,60 @@ t("Tymna the Weaver : paie X PV pour piocher X, X = adversaires blessés au comb
   return true;
 });
 
+// Urabrask, Heretic Praetor : au début de l'entretien de chaque adversaire, « the next time they would draw
+// a card this turn, instead they exile the top card of their library. They may play it this turn. »
+// (Forge `Effect` avec `ReplacementEffects$ DrawReplace` + `StaticAbilities$ PlayOpp`, remplacement
+// de pioche `Event$ Draw | ValidPlayer$ Player.IsRemembered | IsPresent$ Card.IsRemembered | PresentZone$ Exile | PresentCompare$ EQ0`).
+t("Urabrask, Heretic Praetor : la 1re pioche de l'adversaire est remplacée par un exil, qu'il peut jouer", () => {
+  const K2 = 'urabrask:test';
+  const forge = [
+    'Name:Urabrask, Heretic Praetor',
+    'ManaCost:3 R R',
+    'Types:Legendary Creature Phyrexian Praetor',
+    'PT:4/4',
+    'K:Haste',
+    'T:Mode$ Phase | Phase$ Upkeep | TriggerZones$ Battlefield | ValidPlayer$ You | Execute$ TrigExile | TriggerDescription$ At the beginning of your upkeep, exile the top card of your library. You may play it this turn.',
+    'SVar:TrigExile:DB$ Dig | Defined$ You | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffectYou',
+    'SVar:DBEffectYou:DB$ Effect | RememberObjects$ RememberedCard | StaticAbilities$ Play | SubAbility$ DBCleanup | ExileOnMoved$ Exile',
+    'SVar:Play:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered | AffectedZone$ Exile | Description$ You may play the exiled card this turn.',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+    "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Opponent | Execute$ TrigEffect | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of each opponent's upkeep, the next time they would draw a card this turn, instead they exile the top card of their library. They may play it this turn.",
+    'SVar:TrigEffect:DB$ Effect | RememberObjects$ TriggeredPlayer | ReplacementEffects$ DrawReplace | StaticAbilities$ PlayOpp | ExileOnMoved$ Exile',
+    "SVar:DrawReplace:Event$ Draw | ValidPlayer$ Player.IsRemembered | ReplaceWith$ Dig | IsPresent$ Card.IsRemembered | PresentZone$ Exile | PresentCompare$ EQ0 | Description$ At the beginning of each opponent's upkeep, the next time they would draw a card this turn, instead they exile the top card of their library. They may play it this turn.",
+    'SVar:Dig:DB$ Dig | ConditionDefined$ Remembered | Defined$ ReplacedPlayer | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True',
+    'SVar:PlayOpp:Mode$ Continuous | MayPlay$ True | MayPlayPlayer$ CardOwner | Affected$ Card.IsRemembered | AffectedZone$ Exile',
+  ].join('\n');
+  const db2 = Object.assign({}, db, { [K2]: { key: K2, name: 'Urabrask, Heretic Praetor', nameFr: null, type: 'Legendary Creature — Phyrexian Praetor', cost: '{3}{R}{R}', cmc: 5, power: '4', toughness: '4',
+    text: "Haste\nAt the beginning of your upkeep, exile the top card of your library. You may play it this turn.\nAt the beginning of each opponent's upkeep, the next time they would draw a card this turn, instead they exile the top card of their library. They may play it this turn.",
+    forge } });
+  const s = H.game3(db2);
+  H.add(s, 'A', K2, 'battlefield');
+  // Bibliothèque de B : Grizzly Bears au dessus, puis Island, puis Forest
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  H.add(s, 'B', k('Island'), 'library');
+  H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'A', k('Mountain'), 'library');
+  s.turn = { pid: 'B', n: 4, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  // 1. Début de l'entretien de B (adversaire de A, contrôleur d'Urabrask) : le remplacement est armé
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+  H.resolve(s);
+  if (!(s.fgEmb || []).length) return 'aucun effet de remplacement créé au début de l’entretien de B';
+  if (H.zone(s, bears) !== 'library') return 'la carte a quitté la bibliothèque avant la pioche';
+  // 2. Première pioche de B : remplacée par l'exil de la carte du dessus (Bears), sans pioche
+  const hand0 = s.players.B.zones.hand.length;
+  MT.State._.draw(s, 'B', 1);
+  if (s.players.B.zones.hand.length !== hand0) return 'B a pioché alors que sa pioche devait être remplacée';
+  if (H.zone(s, bears) !== 'exile') return 'la carte du dessus n’est pas partie en exil (zone=' + H.zone(s, bears) + ')';
+  if (!(s.cards[bears].mayPlay && s.cards[bears].mayPlay.pid === 'B')) return 'B ne peut pas jouer la carte exilée : ' + JSON.stringify(s.cards[bears].mayPlay || null);
+  // 3. Deuxième pioche de B : normale (le remplacement ne s'applique qu'une fois)
+  MT.State._.draw(s, 'B', 1);
+  if (s.players.B.zones.hand.length !== hand0 + 1) return 'la 2e pioche de B n’a pas eu lieu (main=' + s.players.B.zones.hand.length + ')';
+  // 4. La pioche de A n'est pas remplacée
+  const handA0 = s.players.A.zones.hand.length;
+  MT.State._.draw(s, 'A', 1);
+  if (s.players.A.zones.hand.length !== handA0 + 1) return 'la pioche de A a été remplacée alors qu’il n’est pas le joueur retenu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

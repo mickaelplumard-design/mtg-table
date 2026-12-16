@@ -975,6 +975,15 @@
       return { k: 'drawRep', ref: p.ReplaceWith, first: p.NotFirstCardInDrawStep === 'True' };
     // « If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead » (Alhammarret's Archive)
     if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep']) && p.ValidPlayer === 'You' && body && body.DB === 'Draw' && body.Defined === 'You' && body.NumCards === '2' && !body.SubAbility) return { k: 'draw', more: 1, nf: p.NotFirstCardInDrawStep === 'True' };
+    // « the next time they would draw a card this turn, instead they exile the top card of their library »
+    // (Urabrask, Heretic Praetor) : le remplacement ne joue qu'une fois — conditionné à l'absence de
+    // carte mémorisée en exil (IsPresent$ Card.IsRemembered | PresentZone$ Exile | PresentCompare$ EQ0).
+    if (p.Event === 'Draw' && only(['ValidPlayer', 'IsPresent', 'PresentZone', 'PresentCompare']) && /^(?:Player\.IsRemembered|You|Player|Opponent)$/.test(p.ValidPlayer || '')
+      && p.IsPresent === 'Card.IsRemembered' && p.PresentZone === 'Exile' && /^EQ0$/.test(p.PresentCompare || '')
+      && body && body.DB === 'Dig' && body.DestinationZone === 'Exile' && body.RememberChanged === 'True' && body.DigNum === '1' && body.ChangeNum === 'All'
+      && /^ReplacedPlayer$/.test(body.Defined || '')
+      && Object.keys(body).every((k) => ['DB', 'Defined', 'ConditionDefined', 'DigNum', 'ChangeNum', 'DestinationZone', 'RememberChanged'].includes(k)))
+      return { k: 'drawRep', ref: p.ReplaceWith, exileTop: true };
     // « If you would draw a card while your library has no cards in it, you win the game instead » (Laboratory Maniac)
     if (p.Event === 'Draw' && only(['ValidPlayer', 'IsPresent', 'PresentZone', 'PresentCompare']) && p.ValidPlayer === 'You' && p.IsPresent === 'Card.YouOwn' && p.PresentZone === 'Library' && p.PresentCompare === 'EQ0' && body && body.DB === 'WinsGame' && body.Defined === 'You' && !body.SubAbility) return { k: 'draw', win: true };
     // « If a creature you control would connive, instead you draw a card and then that creature connives » (Leader, Super-Genius)
@@ -7045,8 +7054,11 @@
       if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'déclencheur: ' + w;
       out.push({ k: 'trig', tp });
     }
-    if (!names.length && !out.length && p.ReplacementEffects) { // règle de remplacement portée par l'effet (Galadhrim Ambush)
-      const rp0 = fgParams(sc.svar[p.ReplacementEffects] || ''); return fgRepl(sc, rp0, true) ? [{ k: 'repl', rp: rp0 }] : 'remplacement ' + p.ReplacementEffects; }
+    if (p.ReplacementEffects) { // règle de remplacement portée par l'effet (Galadhrim Ambush), seule ou avec des statiques (Urabrask)
+      const rp0 = fgParams(sc.svar[p.ReplacementEffects] || '');
+      if (!fgRepl(sc, rp0, true)) return 'remplacement ' + p.ReplacementEffects;
+      if (!names.length && !out.length) return [{ k: 'repl', rp: rp0 }];
+    }
     if (!names.length && !out.length) return 'sans statique';
     const REM = /^(Card|Permanent|Land|Creature)\.(IsRemembered(\+nonLand)?|nonLand\+IsRemembered)$/;
     const only = (st, ks) => Object.keys(st).every((k) => ks.includes(k));
@@ -7059,6 +7071,8 @@
       // fgWhy refusait « effet statique Play » et la carte retombait sur la lecture du texte, clauses
       // conditionnelles comprises (Bonehoard Dracosaur : les deux jetons restaient « à faire à la main »).
       if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null, impHost: p.ImprintOnHost === 'True' }); continue; }
+      // Ancien script d'Urabrask (sans SVar:PlayOpp) : même statique, jouée par le PROPRIÉTAIRE de la carte (MayPlayPlayer$ CardOwner).
+      if (!sc.svar[n] && /^PlayOpp$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True', MayPlayPlayer: 'CardOwner' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
       // « Creatures your opponents control block this turn if able » (Brutal Hordechief) : statique MustBlock portée
       // par l'effet sur un filtre de créatures (aucune carte mémorisée), lue par confirmBlock.
@@ -7067,7 +7081,7 @@
       // des adversaires pour le tour (s.players[q].declBlk, lu à l'étape blockers).
       if (st.Mode === 'Continuous' && /^Player\.Opponent$/.test(st.Affected || '') && /^You$/.test(st.DeclaresBlockers || '') && eot && only(st, ['Mode', 'Affected', 'DeclaresBlockers', 'Description'])) { out.push({ k: 'declBlk', st }); continue; }
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(?:Exile|Graveyard)(?:,(?:Exile|Graveyard))*$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
-        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayPlayer', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
       else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)|Card\.Permanent\+YouOwn)$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer ; emblème « paysages et sorts de permanent depuis le cimetière » (Wrenn and Realmbreaker)
@@ -9762,6 +9776,7 @@
             for (const q of ps) { s.players[q].noGain = true; L(s, q, `${pn(s, q)} ne peut plus gagner de points de vie (le reste de la partie).`, [me.key]); }
             break;
           }
+          let embId = null; // pseudo-emblème créé par ReplacementEffects (permission différée : Urabrask)
           if (p.ReplacementEffects) { // règle de remplacement portée par l'effet (Inkshield, Walk-In Closet)
             const rs = String(sc.svar[p.ReplacementEffects] || ''); const rp = fgParams(rs); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
             if (!p.StaticAbilities && !p.Triggers && rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && rp.ValidTarget === 'You') { // Deflecting Palm
@@ -9784,7 +9799,7 @@
               // « for as long as you control CARDNAME » : l'emblème reste tant que la source est sur le champ et contrôlée par le même joueur
               const ctlSrc = p.Duration === 'AsLongAsControl' ? me.id : null;
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined }, fgRepl: [{ fg: rp, rp: rr }], fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, counters: {}, mods: [], kwTemp: {} };
-              s.fgEmb = (s.fgEmb || []).concat(id);
+              s.fgEmb = (s.fgEmb || []).concat(id); embId = id;
             }
           }
           const ef = fgEff(sc, p); if (typeof ef === 'string') break;
@@ -9806,7 +9821,15 @@
             if (k === 'noGainT') { const nn = s.turn ? s.turn.n : 0; const ps0 = living(s).filter((q) => q !== ctrl);
               for (const q of ps0) s.players[q].noGainT = nn;
               L(s, ctrl, `Les adversaires de ${pn(s, ctrl)} ne peuvent pas gagner de points de vie ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys'); continue; }
-            if (k === 'may') for (const c of rem) {
+            if (k === 'may') {
+              // Permission sur une carte que l'effet ne mémorise pas encore (Urabrask : la carte est exilée
+              // par le remplacement de pioche qui suit) : la statique reste sur l'emblème et runDrawRep la
+              // posera sur la carte retenue (MayPlayPlayer$ CardOwner = le propriétaire de la carte).
+              if (!rem.length && p.ReplacementEffects && /^Card\.?Owner$/i.test(String(st.MayPlayPlayer || ''))) {
+                const tgt = (embId && s.cards[embId]) || me;
+                tgt.mayLate = { st, until, n: n0, ctrl }; continue;
+              }
+              for (const c of rem) {
               // « ImprintOnHost$ True » (Unstable Amulet) : l'effet empreint les cartes mémorisées sur l'hôte ; une
               // nouvelle empreinte (ou le départ de l'hôte, qui vide fgImp) annule la permission de jouer les précédentes.
               const hImp = impHost0 ? (cardOf(me.id) || me) : null;
@@ -9815,7 +9838,7 @@
               if (!zMay.includes(zoneOf(s, c.id)) || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
               // « its owner may cast it » (EffectOwner$ TargetedOwner) : la permission appartient au
               // PROPRIÉTAIRE de la carte exilée, pas au contrôleur de l'effet (Aerial Extortionist).
-              const mpPid = /^(?:TargetedOwner|Owner)$/.test(String(own0 || '')) && c.owner ? c.owner : ctrl;
+              const mpPid = (/^(?:TargetedOwner|Owner)$/.test(String(own0 || '')) || /^Card\.?Owner$/i.test(String(st.MayPlayPlayer || ''))) && c.owner ? c.owner : ctrl;
               const lim = +(st.MayPlayLimit || 0); const limKey = lim ? me.id + ':ml' : null;
               const anyM = st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True';
               const freeOk = st.MayPlayWithoutManaCost === 'True';
@@ -9829,6 +9852,7 @@
                 c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, zones: zMay, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null, impHost: impHost0 ? me.id : undefined };
               }
               L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
+              }
             }
             if (impHost0) (cardOf(me.id) || me).fgImp = rem.map((c) => c.id);
             // « Chaque adversaire qui pioche ne peut pas t'attaquer lors de SON prochain tour » (The Second Doctor) :
@@ -21406,7 +21430,25 @@
   // Forge s'exécute à la place de la pioche (une seule carte remplacée, la pioche ne se remplace pas elle-même).
   function runDrawRep(s, o, ref, pid) {
     const sc = fgScript(s.db[o.copyOf || o.key], info(s.db, o).name); if (!sc) return false;
-    forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '', repChain: true }, sc, ref, { me: o, lki: [], ti: 0 }); return true;
+    forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '', repChain: true }, sc, ref, { me: o, lki: [], ti: 0 });
+    // Permission « ils peuvent la jouer ce tour-ci » (MayPlayPlayer$ CardOwner, Urabrask) posée APRÈS
+    // le remplacement, sur la carte que la chaîne vient de mémoriser.
+    const ml = o.mayLate;
+    if (ml) {
+      for (const id of (o.fgMem || [])) {
+        const c = s.cards[id]; if (!c) continue;
+        const mpPid = c.owner || pid || o.ctrl;
+        const zMay = String(ml.st.AffectedZone || 'Exile').split(',').map((x) => x.trim().toLowerCase());
+        if (!zMay.includes(zoneOf(s, id)) || (/nonLand/.test(String(ml.st.Affected || '')) && isType(s.db, c, 'Land'))) continue;
+        const landOk = !/nonLand/.test(String(ml.st.Affected || ''));
+        const prev = c.mayPlay && c.mayPlay.pid === mpPid ? c.mayPlay : null;
+        if (prev && (prev.until == null || prev.until === 'forever') && ml.until) prev.freeT = { n: ml.n, land: landOk, free: false, anyMana: false, lim: 0, limKey: null };
+        else c.mayPlay = { pid: mpPid, until: ml.until, n: ml.n, land: landOk, free: false, anyMana: false, zones: zMay };
+        L(s, mpPid, `${pn(s, mpPid)} peut jouer §0 ${ml.until === 'turn' ? 'ce tour-ci' : ml.until ? "jusqu'à la fin de son prochain tour" : 'tant que la carte reste là'} (§1).`, [c.key, o.key]);
+      }
+      o.mayLate = null;
+    }
+    return true;
   }
 
   function shareDraw(s, pid, n, src) {
@@ -21462,7 +21504,8 @@
       { const P0 = s.players[pid]; if (P0 && s.turn && s.turn.step === 'draw' && s.turn.pid === pid && P0.dsStepN !== s.turn.n) { P0.dsStepN = s.turn.n; P0.dsN = 0; } }
       const firstDraw = !!(s.players[pid] && s.turn && s.turn.step === 'draw' && s.turn.pid === pid && (s.players[pid].dsN || 0) === 0);
       { const P1 = s.players[pid]; if (P1 && s.turn && s.turn.step === 'draw' && s.turn.pid === pid) P1.dsN = (P1.dsN || 0) + 1; } // compté avant tout refus : la 2e pioche de l'étape n'est plus « la première »
-      let list = fgRepls(s, 'drawRep').filter(([o, p, rp]) => fgValid(s, o, p.ValidPlayer, { pid }) && !(rp.first && firstDraw));
+      let list = fgRepls(s, 'drawRep').filter(([o, p, rp]) => fgValid(s, o, p.ValidPlayer, { pid }) && !(rp.first && firstDraw)
+        && (!p.IsPresent || fgCond(s, o, null, p, { srcId: o.id, ctxId: o.id }, { me: o, src: o, lki: [] }, '', null)));
       const P2 = s.players[pid];
       if (P2 && P2.drawRepAsk) return true; // remplacement facultatif en attente de réponse : la pioche reste suspendue
       if (P2 && P2.noDrawRepOnce) { P2.noDrawRepOnce = false; list = list.filter(([, , rp]) => !rp.opt); } // refusé : on pioche normalement
