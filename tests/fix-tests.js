@@ -26327,5 +26327,42 @@ t('Azure Beastbinder : la cible perd ses capacités et devient 2/2 jusqu’au pr
   return true;
 });
 
+// Beatrix, Loyal General : « At the beginning of combat on your turn, you may attach any number of Equipment you
+// control to target creature you control. » — Attach avec Object$ Valid Equipment.YouCtrl (refusé avant :
+// 'attach Valid Equipment.YouCtrl') : l'hôte est la cible, les objets viennent du filtre.
+t('Beatrix, Loyal General : au début du combat, ses équipements s’attachent à la créature ciblée', () => {
+  const cov = MT.Rules.coverage(db, k('Beatrix, Loyal General'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const bea = H.add(s, 'A', k('Beatrix, Loyal General'), 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const eq1 = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  const eq2 = H.add(s, 'A', k('Commander\'s Plate'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const eqB = H.add(s, 'B', k('Colossus Hammer'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  const it = s.stack[s.stack.length - 1];
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((o) => o.id);
+  if (!cands.includes(ours) || cands.includes(theirs) || cands.includes(eq1)) return 'cibles proposées : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ours }] });
+  H.resolve(s);
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  if (s.cards[eq1].attachedTo !== ours || s.cards[eq2].attachedTo !== ours) return `attachés : eq1=${!!s.cards[eq1].attachedTo}, eq2=${!!s.cards[eq2].attachedTo}`;
+  if (s.cards[eqB].attachedTo) return 'un équipement adverse a été attaché';
+  // Refus : « you may » → rien ne bouge.
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Beatrix, Loyal General'), 'battlefield');
+  const ours2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const eq3 = H.add(s2, 'A', k('Colossus Hammer'), 'battlefield');
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  const it2 = s2.stack[s2.stack.length - 1];
+  H.act(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: ours2 }] });
+  H.yes = false; H.resolve(s2); H.yes = true;
+  if (s2.cards[eq3].attachedTo) return 'un refus a quand même attaché l’équipement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

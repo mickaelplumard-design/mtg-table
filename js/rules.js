@@ -7534,7 +7534,10 @@
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.ConditionDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')) return 'optionnel ' + p.OptionalDecider;
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
-      if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
+      // Attach « Object$ Valid <filtre> » : « you may attach any number of Equipment you control to target creature you control »
+      // (Beatrix, Loyal General) — les objets à attacher sont les permanents qui correspondent au filtre.
+      if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)
+        && !(/^Valid\s+/i.test(String(p.Object).trim()) && fgKnown(String(p.Object).trim().replace(/^Valid\s+/i, '')))) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
@@ -7852,6 +7855,14 @@
         if (!thing && p.Defined === 'Remembered') {
           // carte mémorisée au cimetière = carte défaussée (Malcolm : « RememberDiscarded »)
           try { const rem = defd('Remembered') || []; if (rem.some((o) => o.card && zoneOf(s, o.card.id) === 'graveyard')) thing = 'la carte défaussée'; } catch (e) { /* pas de mémorisé */ }
+        }
+        if (p.DB === 'Attach' && p.Object && /^Valid\s+/i.test(String(p.Object).trim())) {
+          // « Voulez-vous attacher tes équipements à Grizzly Bears ? » plutôt que « … cette carte ? »
+          const sp0 = String(p.Object).trim().replace(/^Valid\s+/i, '');
+          const hs0 = (ctx.last || []).map((t) => (t && t.id ? (cardOf(t.id) || s.cards[t.id]) : null)).filter(Boolean)[0]
+            || (it.targets || []).map((t) => (t && t.id ? (cardOf(t.id) || s.cards[t.id]) : null)).filter(Boolean)[0];
+          thing = (/^Equipment\b/i.test(sp0) ? 'tes équipements' : /^Aura\b/i.test(sp0) ? 'tes auras' : 'tes permanents')
+            + (hs0 ? ` à ${St().cardName(s, hs0)}` : '');
         }
         if (!thing) thing = String(p.DefinedDesc || '').trim() || 'cette carte';
         const q = subCtr ? `${St().cardName(s, me)} : retirer ${subCtr.n} marqueur(s) ${CTRL(subCtr.k)} ?`
@@ -9302,6 +9313,22 @@
         }
 
         case 'Attach': {
+          // Object$ Valid <filtre> : l'hôte est la cible (Defined$ Targeted / ValidTgts), les objets à attacher viennent
+          // du filtre (« you may attach any number of Equipment you control to target creature you control » — Beatrix).
+          if (p.Object && /^Valid\s+/i.test(String(p.Object).trim())) {
+            const tlist = tg.length ? tg : (ctx.last || []);
+            const host = tlist.map((t) => (t && t.id ? (cardOf(t.id) || s.cards[t.id]) : null)).filter((x) => x && onBf(x))[0]
+              || (it.targets || []).map((t) => (t && t.id ? (cardOf(t.id) || s.cards[t.id]) : null)).filter((x) => x && onBf(x))[0]
+              || defd(p.Defined || 'Targeted').map((o) => o.card).filter(Boolean).find(onBf);
+            if (!host) break;
+            const spec = String(p.Object).trim().replace(/^Valid\s+/i, '');
+            const pool = bfCards(s).filter((o) => o && o.id !== host.id && o.id !== me.id && fgValid(s, me, spec, { card: o }));
+            if (!pool.length) break;
+            for (const o of pool) o.attachedTo = host.id;
+            if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
+            L(s, ctrl, `${pool.length} objet(s) attaché(s) à §0.`, [host.key]);
+            break;
+          }
           // Choices$ <filtre> : deux formes.
           // (1) Defined$ Targeted / sans Defined : l'objet à attacher est CHOISI parmi ceux attachés à la source
           //     (« attach an Equipment that was attached to CARDNAME » — Zack Fair).
