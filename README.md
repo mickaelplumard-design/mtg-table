@@ -18,14 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 493 cartes automatisées sur 34 482** (88,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 494 cartes automatisées sur 34 482** (88,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 798 cartes automatisées sur 11 361** soit **95,0 %**, et **99,1 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 563 cartes bloquées, 0 sans fiche.
+  **10 799 cartes automatisées sur 11 361** soit **95,1 %**, et **99,1 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 562 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
 - Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
+- Lot 566 : **Heartstone** (2 decks) — « Activated abilities of creatures cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana. » : la statique Forge `ReduceCost | ValidCard$ Creature | Type$ Ability | Amount$ 1 | MinMana$ 1` est reconnue sans `.YouCtrl` ni `Activator$ You` (réduction globale, tous joueurs, `actReduceAll`), appliquée dans `activateCheck` avec le plancher d'un mana.
+  Campagne 631 : **0 anomalie** avant/après, **1265 tests OK**. Mesure à bases identiques (HEAD c1b4ee3) : decks **10 798 → 10 799 / 11 361** (95,1 %, pondéré 99,1 %), corpus **30 493 → 30 494 / 34 482**, 0 régression.
 - Lot 565 : **Platinum Emperion** (2 decks) — « Your life total can't change. » : la statique Forge `CantChangeLife | ValidPlayer$ You` est reconnue (`SIMPLE` → `fg:CantChangeLife`) et lue par `fgStat` : le total de vie du contrôleur est verrouillé à sa valeur au moment où la statique s'applique (gain, perte, blessures et « devient N » bloqués ; payer des PV refusé), et redevient modifiable quand la carte quitte le champ de bataille.
   Campagne 631 : **0 anomalie** avant/après, **1264 tests OK**. Mesure à bases identiques (HEAD 48eca83) : decks **10 797 → 10 798 / 11 361** (95,0 %, pondéré 99,1 %), corpus **30 492 → 30 493 / 34 482**, 0 régression.
 - Lot 564 : **Throatseeker** (2 decks) — « Unblocked attacking Ninjas you control have lifelink. » : le filtre Forge `unblocked` (`Ninja.attacking+unblocked+YouCtrl`) est reconnu comme propriété (`FG_PROP` + `fgValid` : attaquante sans bloqueur), ce qui applique la statique `Continuous | AddKeyword$ Lifelink` aux ninjas qui attaquent sans être bloqués.

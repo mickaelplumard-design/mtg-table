@@ -26942,5 +26942,51 @@ t('Platinum Emperion : le total de vie ne change plus (ni gain, ni perte, ni ble
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 566. Heartstone : les capacités activées des créatures coûtent {1} de moins, pour tous les joueurs (plancher 1 mana)
+const DB_HEART = Object.assign({}, db, {
+  'test-heartstone': { key: 'test-heartstone', name: 'Heartstone', type: 'Artifact', cost: '{3}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null,
+    text: "Activated abilities of creatures cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana.",
+    forge: "Name:Heartstone\nS:Mode$ ReduceCost | ValidCard$ Creature | Type$ Ability | Amount$ 1 | MinMana$ 1 | AffectedZone$ Battlefield | Description$ Activated abilities of creatures cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana." },
+});
+t('Heartstone : {1} de moins sur les capacités activées des créatures, tous joueurs, plancher 1 mana', () => {
+  const s = H.game(DB_HEART); s.phase = 'game'; s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main';
+  const sun = H.add(s, 'A', k('Sun Warriors'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  const acts = MT.Rules.info(s.db, s.cards[sun]).acts || [];
+  const idx = acts.findIndex((a) => /\{5\}/.test(a.cost || ''));
+  if (idx < 0) return 'capacité {5} introuvable sur Sun Warriors';
+  const sans = MT.Rules.activateCheck(s, 'A', sun, idx, {});
+  if (sans.ok) return 'sans Heartstone : capacité {5} activée avec 4 terrains à tort';
+  H.add(s, 'A', 'test-heartstone', 'battlefield');
+  const avec = MT.Rules.activateCheck(s, 'A', sun, idx, {});
+  if (!avec.ok) return 'avec Heartstone : toujours refusé (' + avec.why + ')';
+  // effet réel : l'activation ne consomme que 4 terrains et crée le jeton
+  H.act(s, 'A', { type: 'activate', id: sun, idx });
+  H.resolve(s);
+  const tapped = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.tapped && /Forest/.test(s.db[c.key].name)).length;
+  if (tapped !== 4) return `${tapped} terrain(s) engagé(s) pour {5} réduit à {4} (4 attendus)`;
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => /Token/.test(s.db[c.key].type || ''));
+  if (!toks.length) return 'aucun jeton créé par la capacité activée';
+  // global : une créature adverse profite aussi de la réduction (Heartstone contrôlé par A)
+  const s2 = H.game(DB_HEART); s2.phase = 'game'; s2.turn.pid = 'B'; s2.turn.step = 'main1'; s2.turn.phase = 'main'; s2.prio = { pid: 'B', passed: [] };
+  H.add(s2, 'A', 'test-heartstone', 'battlefield');
+  const sunB = H.add(s2, 'B', k('Sun Warriors'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s2, 'B', k('Forest'), 'battlefield');
+  const idxB = (MT.Rules.info(s2.db, s2.cards[sunB]).acts || []).findIndex((a) => /\{5\}/.test(a.cost || ''));
+  const opp = MT.Rules.activateCheck(s2, 'B', sunB, idxB, {});
+  if (!opp.ok) return 'capacité de la créature adverse non réduite (' + opp.why + ')';
+  // plancher : une capacité à {1} n'est jamais gratuite
+  const s3 = H.game(DB_HEART); s3.phase = 'game'; s3.turn.pid = 'A'; s3.turn.step = 'main1'; s3.turn.phase = 'main'; s3.prio = { pid: 'A', passed: [] };
+  const gb = H.add(s3, 'A', k('Gingerbrute'), 'battlefield');
+  H.add(s3, 'A', 'test-heartstone', 'battlefield');
+  const gidx = (MT.Rules.info(s3.db, s3.cards[gb]).acts || []).findIndex((a) => /\{1\}/.test(a.cost || ''));
+  if (gidx < 0) return 'capacité {1} introuvable sur Gingerbrute';
+  const floor = MT.Rules.activateCheck(s3, 'A', gb, gidx, {});
+  if (floor.ok) return 'la capacité {1} est devenue gratuite (plancher 1 mana non respecté)';
+  const cov = MT.Rules.coverage(DB_HEART, 'test-heartstone');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
