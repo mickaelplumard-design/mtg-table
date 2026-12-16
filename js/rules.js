@@ -4276,7 +4276,11 @@
     return descs.some((d, di) => {
       const brut = bruts[di] || d;
       if (/any target/.test(d)) return x.pid || (x.id && /\b(Creature|Planeswalker|Battle)\b/.test(info(s.db, s.cards[x.id]).type));
-      if (/\b(spell|ability|card|cards)\b/.test(d)) return true; // pile / cimetière : pas vérifié ici
+      // « target spell or nonland permanent an opponent controls » : la cible peut être un SORT sur la pile
+      // (x.sid) ou un permanent — le permanent reste soumis au type et au contrôleur du descripteur.
+      const mixSp = /\bspell\s+or\s+(?:a\s+|an\s+)?(?:nonland\s+|non-?)?(?:creature|artifact|enchantment|land|planeswalker|permanent)s?\b/i.test(d);
+      if (mixSp && !x.id) return true; // sort (ou capacité) sur la pile
+      if (!mixSp && /\b(spell|ability|card|cards)\b/.test(d)) return true; // pile / cimetière : pas vérifié ici
       const wantsPlayer = /\b(player|opponent)\b/.test(d);
       const types = PTYPES.filter((t) => new RegExp('\\b(?<!non)' + t.toLowerCase() + 's?\\b').test(d));
       const perm = /\bpermanents?\b/.test(d);
@@ -4929,7 +4933,7 @@
         if (/^(?:contrecarrez|counter target)\b[^.]*\b(?:sort|spell)\b/i.test(tx0) && !/\b(?:capacité|ability)\b/i.test(tx0)) onlySpell = true;
         else if (/^(?:contrecarrez|counter target)\b[^.]*\b(?:capacité|ability)\b/i.test(tx0)) wantAbil = true;
       }
-      if ((onlySpell || wantAbil) && !/\bup to\b/i.test(tAll) && !/\bor (?:permanent|creature|artifact|enchantment|land|player|planeswalker)\b/i.test(tAll)) {
+      if ((onlySpell || wantAbil) && !/\bup to\b/i.test(tAll) && !/\bor (?:nonland\s+)?(?:permanent|creature|artifact|enchantment|land|player|planeswalker)\b/i.test(tAll)) {
         const has = (s.stack || []).some((o) => o.cardId !== id && (onlySpell ? o.kind === 'spell' : true));
         if (!has) return { ok: false, why: onlySpell ? 'Il n’y a aucun sort à cibler.' : 'Il n’y a aucune capacité à cibler.' };
       }
@@ -13637,16 +13641,15 @@
       // « Target instant or sorcery card in your graveyard gains flashback until end of turn » (Mage de Snapcaster)
       [/^target ([a-z ]+?) card in your graveyard gains flashback until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'fb' }, it); }],
       [RETURN_STACK_SPELL, (m) => { const t = nextT(); if (t && t.sid) returnStackSpell(s, it, t.sid, !!m[1]); }],
-      [/^return target (?:spell or nonland permanent an opponent controls|spell) to its owner's hand$/i, () => {
+      // « Return target spell or nonland permanent an opponent controls to its owner's hand » (Sink into Stupor,
+      // Venser) : la cible peut être un SORT sur la pile (retiré de la pile, carte en main) ou un permanent.
+      [/^return target .+? to (?:its|their) owner['’]s? hand$/, () => {
         const t = nextT(); if (!t) return false;
-        if (!t.sid) {
-          const c = t.id && s.cards[t.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return false;
-          St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); L(s, ctrl, `§0 est renvoyé dans la main de son propriétaire.`, [c.key]); return;
-        }
-        const idx = (s.stack || []).findIndex((x) => x.sid === t.sid); const o = idx >= 0 ? s.stack[idx] : null;
-        if (!o || o.kind !== 'spell' || !o.cardId || !s.cards[o.cardId]) return false;
-        const c = s.cards[o.cardId]; s.stack.splice(idx, 1); St().placeCard(s, c.id, c.owner, 'hand');
-        L(s, ctrl, `§0 est renvoyé dans la main de son propriétaire.`, [c.key]);
+        if (t.sid) { const o = s.stack.find((x) => x.sid === t.sid && x.sid !== it.sid); if (!o) return false; returnStackSpell(s, it, t.sid, false); return; }
+        const c = t.id && zoneOf(s, t.id) === 'battlefield' ? s.cards[t.id] : null;
+        if (!c) return false;
+        lastC = c; lastPow = pt(s, c).p;
+        St().moveCard(s, ctrl, c.id, { zone: 'hand' });
       }],
       [/^return target .+? to (?:its|their) owner's hand$/, () => { const c = tCard(); if (!c) return true; St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       [/^return (?:CARDNAME|this permanent|this creature) to (?:its owner's|your) hand$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],

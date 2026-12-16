@@ -25787,5 +25787,40 @@ t('Chrome Mox : la carte exilée donne sa couleur, sans elle aucun mana et aucun
   return true;
 });
 
+t('Sink into Stupor : renvoie en main un sort adverse de la pile ou un permanent non-terrain adverse', () => {
+  const key = k('Sink into Stupor // Soporific Springs');
+  for (const mode of ['spell', 'permanent']) {
+    const s = H.game(db);
+    const bolt = mode === 'spell' ? H.add(s, 'B', k('Lightning Bolt'), 'hand') : null;
+    const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+    const forest = H.add(s, 'B', k('Forest'), 'battlefield');
+    const ownRing = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    let boltItem = null;
+    if (bolt) {
+      s.prio = { pid: 'B', passed: [] };
+      H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+      boltItem = s.stack.find((x) => x.cardId === bolt);
+      if (!boltItem) return 'Lightning Bolt doit être sur la pile';
+    }
+    const sink = H.add(s, 'A', key, 'hand');
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'cast', id: sink, free: true });
+    const it = s.stack.find((x) => x.cardId === sink);
+    if (!it) return 'Sink into Stupor n’a pas été lancé : ' + JSON.stringify(s.log.slice(-3));
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+    if (boltItem && !cands.some((x) => x.sid === boltItem.sid)) return 'le sort adverse sur la pile doit être une cible';
+    if (!cands.some((x) => x.id === ring)) return 'le permanent non-terrain adverse doit être une cible';
+    if (cands.some((x) => x.id === forest || x.id === ownRing)) return 'terrain adverse et permanent allié ne doivent pas être proposés';
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [mode === 'spell' ? { sid: boltItem.sid } : { id: ring }] });
+    if (it.needT || !(it.targets || []).length) return 'cible refusée pour le mode ' + mode;
+    H.resolve(s);
+    if ((s.stack || []).length || (s.choices || []).length) return 'la pile ou une question reste en attente (' + mode + ')';
+    if (mode === 'spell' && (!s.players.B.zones.hand.includes(bolt) || s.players.B.life !== 20)) return 'le sort adverse doit revenir en main sans se résoudre (main B : ' + JSON.stringify(s.players.B.zones.hand) + ', vie B ' + s.players.B.life + ')';
+    if (mode === 'permanent' && !s.players.B.zones.hand.includes(ring)) return 'le permanent adverse ciblé doit revenir en main';
+    if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-4).map((e) => e.msg));
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
