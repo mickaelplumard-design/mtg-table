@@ -1922,6 +1922,7 @@
   function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   // Deck « armé » pour la suppression en deux appuis (🗑 → ✓) : l'état survit au redessin de la liste
   let deckArm = { id: '', t: 0 };
+  let fmtHoldAt = 0;
   function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
   // Bracket affiché dans la bibliothèque pour tout le monde (même règle que l'analyse du deck).
   const deckBrCache = new Map();
@@ -6952,6 +6953,18 @@
       return;
     }
     if (modal && modal.type === 'deckView') {
+      const fBtn = e.target.closest('[data-dvfmt]');
+      if (fBtn) {
+        if (Date.now() - fmtHoldAt < 900) return;
+        const w = fBtn.closest('.dv-fmt-wrap');
+        if (w) {
+          const was = w.classList.contains('open');
+          e.currentTarget.querySelectorAll('.dv-fmt-wrap.open').forEach((x) => x.classList.remove('open'));
+          if (!was) w.classList.add('open');
+        }
+        return;
+      }
+      e.currentTarget.querySelectorAll('.dv-fmt-wrap.open').forEach((w) => { if (!w.contains(e.target)) w.classList.remove('open'); });
       const cmBtn = e.target.closest('[data-dvcm]');
       if (cmBtn) { modal.curveMode = cmBtn.dataset.dvcm; modal.curveSel = null; renderModal(); return; }
       const barBtn = e.target.closest('[data-dvb]');
@@ -7290,27 +7303,33 @@
       const brThumbs = (arr) => (arr && arr.length)
         ? `<span class="dv-brd-cards">${arr.map((x) => roundThumb(keyByName.get(norm(x.key)) || keyByName.get(norm(x.name)), x.name, x.n)).join('')}</span>`
         : '<span class="muted">aucun</span>';
-      // Légalité Multi : liste des bannissements Commander, distincte de la liste Duel.
-      const multiBans = (MT.BANNED_CARDS && Array.isArray(MT.BANNED_CARDS.multi)) ? MT.BANNED_CARDS.multi : [];
-      const multiByKey = new Map(), multiByName = new Map();
-      for (const b of multiBans) {
-        if (b && b.key) multiByKey.set(b.key, b);
-        if (b) for (const nm of [b.n, b.nf]) if (nm) multiByName.set(norm(nm), b);
-      }
-      const multiIllegal = [], multiSeen = new Set();
-      for (const e of (dk.cards || []).concat(Array.isArray(dk.comp) ? dk.comp : [])) {
-        const d = db[e.key] || {};
-        const face = (v) => norm(String(v || '').split(' // ')[0]);
-        const b = multiByKey.get(e.key) || multiByName.get(norm(d.name)) || multiByName.get(norm(d.nameFr))
-          || multiByName.get(face(d.name)) || multiByName.get(face(d.nameFr));
-        if (!b) continue;
-        const id = b.key || norm(b.n || b.nf || e.key);
-        if (multiSeen.has(id)) { const prev = multiIllegal.find((x) => x.id === id); if (prev) prev.n += (e.n || 1); continue; }
-        multiSeen.add(id);
-        multiIllegal.push({ id, n: e.n || 1, name: b.nf || b.n || d.nameFr || d.name || '?', img: cardArt(e.key) || b.img || '' });
-      }
-      multiIllegal.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-      const multiBadge = `<span class="dv-multi-wrap"><button type="button" class="small ghost dv-multi ${multiIllegal.length ? 'illegal' : 'legal'}" data-dvmulti aria-label="Multi : ${multiIllegal.length ? 'non légal, ' + multiIllegal.length + ' carte(s) bannie(s)' : 'légal'}" title="${multiIllegal.length ? 'Non légal en Multi : cartes bannies' : 'Légal en Multi'}">multi</button><span class="dv-multi-pop" role="tooltip"><span class="dv-multi-box"><b class="dv-multi-tit">${multiIllegal.length ? `Non légal en Multi — ${multiIllegal.length} carte${multiIllegal.length > 1 ? 's' : ''} bannie${multiIllegal.length > 1 ? 's' : ''}` : 'Légal en Multi'}</b>${multiIllegal.length ? multiIllegal.map((x) => `<span class="dv-multi-row">${x.img ? `<span class="dv-th" data-zimg="${esc(x.img)}" data-img="${esc(x.img)}"><img src="${esc(x.img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}<span class="grow">${esc(x.name)}${x.n > 1 ? ` <span class="muted">× ${x.n}</span>` : ''}</span></span>`).join('') : '<span class="muted dv-multi-ok">Aucune carte de la liste des bannissements Multi (ban list Commander).</span>'}</span></span></span>`;
+      // Légalités Duel et Multi : deux listes de bannissements distinctes.
+      const fmtBadge = (fmt, label) => {
+        const list = (MT.BANNED_CARDS && Array.isArray(MT.BANNED_CARDS[fmt])) ? MT.BANNED_CARDS[fmt] : [];
+        const byKey = new Map(), byName = new Map();
+        for (const b of list) {
+          if (b && b.key) byKey.set(b.key, b);
+          if (b) for (const nm of [b.n, b.nf]) if (nm) byName.set(norm(nm), b);
+        }
+        const illegal = [], seen = new Set();
+        for (const e of (dk.cards || []).concat(Array.isArray(dk.comp) ? dk.comp : [])) {
+          const d = db[e.key] || {};
+          const face = (v) => norm(String(v || '').split(' // ')[0]);
+          const b = byKey.get(e.key) || byName.get(norm(d.name)) || byName.get(norm(d.nameFr))
+            || byName.get(face(d.name)) || byName.get(face(d.nameFr));
+          if (!b) continue;
+          const id = b.key || norm(b.n || b.nf || e.key);
+          if (seen.has(id)) { const prev = illegal.find((x) => x.id === id); if (prev) prev.n += (e.n || 1); continue; }
+          seen.add(id);
+          illegal.push({ id, n: e.n || 1, name: b.nf || b.n || d.nameFr || d.name || '?', img: cardArt(e.key) || b.img || '' });
+        }
+        illegal.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+        const Fmt = label === 'duel' ? 'Duel' : 'Multi';
+        const listLabel = label === 'duel' ? 'Duel (1 contre 1)' : 'Multi (ban list Commander)';
+        return `<span class="dv-fmt-wrap"><button type="button" class="small ghost dv-fmt ${illegal.length ? 'illegal' : 'legal'}" data-dvfmt="${fmt}" aria-label="${Fmt} : ${illegal.length ? 'non légal, ' + illegal.length + ' carte(s) bannie(s)' : 'légal'}" title="${illegal.length ? 'Non légal en ' + Fmt + ' : cartes bannies' : 'Légal en ' + Fmt}">${label}</button><span class="dv-fmt-pop" role="tooltip"><span class="dv-fmt-box"><b class="dv-fmt-tit">${illegal.length ? `Non légal en ${Fmt} — ${illegal.length} carte${illegal.length > 1 ? 's' : ''} bannie${illegal.length > 1 ? 's' : ''}` : `Légal en ${Fmt}`}</b>${illegal.length ? illegal.map((x) => `<span class="dv-fmt-row">${x.img ? `<span class="dv-th" data-zimg="${esc(x.img)}" data-img="${esc(x.img)}"><img src="${esc(x.img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}<span class="grow">${esc(x.name)}${x.n > 1 ? ` <span class="muted">× ${x.n}</span>` : ''}</span></span>`).join('') : `<span class="muted dv-fmt-ok">Aucune carte de la liste des bannissements ${esc(listLabel)}.</span>`}</span></span></span>`;
+      };
+      const duelBadge = fmtBadge('duel', 'duel');
+      const multiBadge = fmtBadge('multi', 'multi');
       const PIE_COL = { W: '#f1e6b8', U: '#5b9bd5', B: '#9a8fb5', R: '#e0665a', G: '#5DB36B', C: '#9aa4b2' };
       const PIE_LAB = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
       const pieNum = (x) => String(Math.round((Number(x) || 0) * 10) / 10).replace('.', ',');
@@ -7371,13 +7390,55 @@
         </div>` : ''}
       </div>` : '';
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
-        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${multiBadge}${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">🏷️ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '🛠️ Modifier'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
+        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${duelBadge}${multiBadge}${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">🏷️ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '🛠️ Modifier'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         ${anaHtml}
         <div class="dv">${parts.join('')}</div></div>`;
       box.onmouseover = null;
       const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }
+      const placeFmt = (w) => {
+        const pop = w.querySelector('.dv-fmt-pop'), b = w.querySelector('.dv-fmt'); if (!pop || !b) return;
+        const br = b.getBoundingClientRect(), wr = w.getBoundingClientRect();
+        const modalRect = (document.getElementById('modal') || document.documentElement).getBoundingClientRect();
+        const pw = pop.offsetWidth || Math.min(320, innerWidth * 0.8);
+        const minL = Math.max(8, modalRect.left + 8), maxR = Math.min(innerWidth - 8, modalRect.right - 8);
+        let left = br.left + br.width / 2 - pw / 2;
+        if (left + pw > maxR) left = maxR - pw;
+        if (left < minL) left = minL;
+        pop.style.left = (left - wr.left) + 'px'; pop.style.transform = 'none';
+      };
+      box.querySelectorAll('.dv-fmt-wrap').forEach((w) => {
+        const b = w.querySelector('.dv-fmt');
+        const open = () => {
+          box.querySelectorAll('.dv-fmt-wrap.open').forEach((x) => { if (x !== w) x.classList.remove('open'); });
+          w.classList.add('open'); placeFmt(w);
+        };
+        w.addEventListener('mouseenter', () => placeFmt(w));
+        let holdT = 0, sx = 0, sy = 0;
+        const cancel = () => { clearTimeout(holdT); holdT = 0; };
+        const start = (ev) => {
+          if (ev.pointerType && ev.pointerType !== 'touch' && ev.type !== 'touchstart') return;
+          const t = (ev.touches && ev.touches[0]) || ev;
+          if (!t || t.clientX == null) return;
+          sx = t.clientX; sy = t.clientY; cancel();
+          holdT = setTimeout(() => { holdT = 0; fmtHoldAt = Date.now(); open(); }, 450);
+        };
+        const move = (ev) => {
+          const t = (ev.touches && ev.touches[0]) || ev;
+          if (t && t.clientX != null && (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10)) cancel();
+        };
+        b.addEventListener('pointerdown', start);
+        b.addEventListener('pointermove', move, { passive: true });
+        b.addEventListener('pointerup', cancel);
+        b.addEventListener('pointercancel', cancel);
+        b.addEventListener('pointerleave', cancel);
+        b.addEventListener('touchstart', start, { passive: true });
+        b.addEventListener('touchmove', move, { passive: true });
+        b.addEventListener('touchend', cancel, { passive: true });
+        b.addEventListener('touchcancel', cancel, { passive: true });
+        b.addEventListener('contextmenu', (ev) => { ev.preventDefault(); fmtHoldAt = Date.now(); open(); });
+      });
     } else if (modal.type === 'library') {
       const sc0 = searchCtx() || { p: me(), other: false };
       const p = sc0.p; const sp = p && p.search;

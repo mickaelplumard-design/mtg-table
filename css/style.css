@@ -243,7 +243,7 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
   .dv-pie-li b { font-size: 11px; }
 }
 @media (max-width: 420px) {
-  .dv-acts { flex-wrap: nowrap; gap: 4px; justify-content: flex-end; min-width: 0; }
+  .dv-acts { flex-wrap: wrap; gap: 4px; justify-content: flex-end; min-width: 0; }
   .dv-acts button { min-width: 0; padding-left: 7px; padding-right: 7px; }
   .dv-acts button[data-dvgaps], .dv-acts button[data-dvdel] { padding: 0; }
   .dv-pies { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; min-width: 0; }
@@ -1234,17 +1234,17 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
 .dv-acts button { min-width: 92px; justify-content: center; }
 /* Loupe et poubelle : bulles carrées de 34 px, icône lisible, sans étirement */
 .dv-acts button[data-dvgaps], .dv-acts button[data-dvdel] { flex: 0 0 34px; min-width: 34px; width: 34px; padding: 0; font-size: 15px; line-height: 1; }
-.dv-acts button.dv-multi { min-width: 0; padding: 0 10px; font-size: 12px; font-weight: 600; }
-.dv-acts button.dv-multi.legal { color: #7dffa8; border-color: #7dffa8; background: color-mix(in srgb, #7dffa8 12%, transparent); }
-.dv-acts button.dv-multi.illegal { color: #ff8a8a; border-color: #ff8a8a; background: color-mix(in srgb, #ff8a8a 12%, transparent); text-decoration: line-through; }
-.dv-multi-wrap { position: relative; display: inline-flex; }
-.dv-multi-pop { display: none; position: absolute; top: 100%; right: 0; padding-top: 6px; z-index: 30; width: min(320px, 80vw); text-align: left; }
-.dv-multi-wrap:hover .dv-multi-pop, .dv-multi-wrap:focus-within .dv-multi-pop, .dv-multi-wrap.open .dv-multi-pop { display: block; }
-.dv-multi-box { display: block; background: #151b23; border: 1px solid #ffffff30; border-radius: 10px; padding: 9px 10px; box-shadow: 0 14px 34px #000b; max-height: 300px; overflow: auto; }
-.dv-multi-tit { display: block; margin-bottom: 6px; font-size: 12.5px; }
-.dv-multi-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; }
-.dv-multi-row .dv-th { flex: 0 0 36px; }
-.dv-multi-ok { display: block; font-size: 12px; }
+.dv-acts button.dv-fmt { min-width: 0; padding: 0 10px; font-size: 12px; font-weight: 600; }
+.dv-acts button.dv-fmt.legal { color: #7dffa8; border-color: #7dffa8; background: color-mix(in srgb, #7dffa8 12%, transparent); }
+.dv-acts button.dv-fmt.illegal { color: #ff8a8a; border-color: #ff8a8a; background: color-mix(in srgb, #ff8a8a 12%, transparent); }
+.dv-fmt-wrap { position: relative; display: inline-flex; }
+.dv-fmt-pop { display: none; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); padding-top: 6px; z-index: 30; width: min(320px, 80vw); text-align: left; }
+html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop { display: block; }
+.dv-fmt-box { display: block; background: #151b23; border: 1px solid #ffffff30; border-radius: 10px; padding: 9px 10px; box-shadow: 0 14px 34px #000b; max-height: 300px; overflow: auto; }
+.dv-fmt-tit { display: block; margin-bottom: 6px; font-size: 12.5px; }
+.dv-fmt-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; }
+.dv-fmt-row .dv-th { flex: 0 0 36px; }
+.dv-fmt-ok { display: block; font-size: 12px; }
 .mh .by { font-size: 13px; font-weight: 400; }
 .mh .by b { color: #d9c08a; font-weight: 600; }
 #deckPanel .deck-list li { padding: 7px 8px; gap: 7px; }
