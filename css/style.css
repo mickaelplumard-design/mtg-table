@@ -2852,11 +2852,18 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
 
 /* ===== Gestion du deck : sections dépliables (Liste, Analyse, Bracket, Combos, Upgrade) ===== */
 details.dv-sec { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-details.dv-sec > summary { cursor: pointer; padding: 6px 0; list-style-position: outside; }
+details.dv-sec > summary { position: relative; cursor: pointer; padding: 6px 0; list-style: none; }
+details.dv-sec > summary::-webkit-details-marker { display: none; }
+/* Flèche maison (triangle) pour maîtriser son décalage : 2 px à droite de la flèche native */
+details.dv-sec > summary::before { content: ''; position: absolute; left: -14px; top: 50%; margin-top: -4px; width: 0; height: 0;
+  border-left: 7px solid #e8ebef; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .12s; }
+details.dv-sec[open] > summary::before { transform: rotate(90deg); }
 details.dv-sec > summary > .dv-sec-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .dv-sec-h > .blk-title { flex: none; }
 .dv-sec-r { margin-left: auto; font-size: 12px; white-space: nowrap; }
 .dv-sec-c { padding-top: 4px; }
+/* Bloc replié : on cache les filtres de vue et les badges de mécaniques (ils n'ont de sens qu'ouverts) */
+details.dv-sec:not([open]) .dv-views, details.dv-sec:not([open]) .dv-ana-mechs { display: none; }
 .dv-sec-c .dv-brd { margin-top: 0; padding-top: 0; border-top: 0; }
 .dv-sec-ana .dv-sec-h .dv-ana-mechs { flex: 1 1 160px; justify-content: center; }
 .dv-sec-list .dv-views { margin-left: auto; }
