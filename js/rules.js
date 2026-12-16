@@ -9636,21 +9636,10 @@
           if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
           break;
         }
-        case 'Clash': { // Clash (701.30) : chacun révèle la carte du dessus, le coût converti le plus élevé l'emporte
-          const opps = s.order.filter((q) => q !== ctrl && s.players[q] && !s.players[q].lost);
-          if (!opps.length) break;
-          if (opps.length > 1) { L(s, ctrl, '✋ Clash : choisis à la main l’adversaire avec qui t’opposer.', [me.key], 'manual'); break; }
-          const foe = opps[0];
-          const topOf = (q) => { const z = s.players[q].zones.library; return z.length ? s.cards[z[0]] : null; };
-          const mine = topOf(ctrl), theirs = topOf(foe);
-          if (!mine || !theirs) break;
-          const cmcOf = (c) => (s.db[c.key] || {}).cmc || 0; const a = cmcOf(mine), b = cmcOf(theirs);
-          L(s, ctrl, `⚔ Clash avec ${pn(s, foe)} : §0 (coût converti ${a}) contre §1 (${b}).`, [mine.key, theirs.key], 'combat');
-          if (p.RememberClasher === 'True') { me.fgMem = (me.fgMem || []).concat(foe); }
-          const sub = a > b ? p.WinSubAbility : b > a ? p.OtherwiseSubAbility : null;
-          if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
-          break;
-        }
+        case 'Clash':
+          startClash(s, it, { srcId: me.id, ref: name, ti: ctx.ti, lki: ctx.lki });
+          return;
+
         case 'ChooseColor': {
           const q = players('You')[0] || ctrl;
           addPick(s, q, `${St().cardName(s, me)} : choisis une couleur`, ['White', 'Blue', 'Black', 'Red', 'Green'], { op: 'fgPick', what: 'color', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
@@ -10931,19 +10920,8 @@
         return true;
       }],
       // « Clash with an opponent » (texte) : même mécanique que l'API Forge ; le résultat sert aux « if you win » suivants
-      [/^clash with an opponent\.?$/i, () => {
-        const opps = s.order.filter((q) => q !== ctrl && s.players[q] && !s.players[q].lost);
-        if (!opps.length) return true;
-        if (opps.length > 1) { L(s, ctrl, '✋ Clash : choisis à la main l’adversaire avec qui t’opposer.', [], 'manual'); return true; }
-        const foe = opps[0];
-        const topOf = (q) => { const z = s.players[q].zones.library; return z.length ? s.cards[z[0]] : null; };
-        const mine = topOf(ctrl), theirs = topOf(foe);
-        if (!mine || !theirs) return true;
-        const cmcOf = (c2) => (s.db[c2.key] || {}).cmc || 0; const a = cmcOf(mine), b = cmcOf(theirs);
-        it.clashWin = a === b ? undefined : a > b;
-        L(s, ctrl, `⚔ Clash avec ${pn(s, foe)} : §0 (coût converti ${a}) contre §1 (${b})${a === b ? ' — égalité' : it.clashWin ? ' — tu gagnes' : ' — tu perds'}.`, [mine.key, theirs.key], 'combat');
-        return true;
-      }],
+      [/^clash with an opponent\.?$/i, () => { startClash(s, it); return true; }],
+
       // « Flip a coin » : le résultat est retenu pour les phrases « if you win/lose, … » qui suivent
       [/^flip a coin\.?$/i, () => { it.coinWin = Math.random() < 0.5; L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${it.coinWin ? 'gagne' : 'perd'}.`, [], 'roll'); return true; }],
       // Populate (701.36) : « create a token that's a copy of a creature token you control » — le joueur choisit le jeton
@@ -16045,8 +16023,57 @@
       { op: 'sylvanOne', id, rest: left.slice(1), life, it }, cc.key, 0,
       [`payer ${life} PV`, 'le remettre sur le dessus de la bibliothèque', 'ne rien faire']);
   }
+  // 701 : révélation simultanée, choix de placement dans l'ordre du tour à partir du joueur actif.
+  function startClash(s, it, forge) {
+    const foes = living(s).filter(q => q !== it.ctrl);
+    if (!foes.length) return;
+    const op = { op: 'clashFoe', it, forge };
+    if (foes.length === 1) revealClash(s, op, foes[0]);
+    else addPick(s, it.ctrl, 'Confrontation : choisis un adversaire', foes, op, it.key, 0, foes.map(q => pn(s, q)));
+  }
+  function revealClash(s, o, foe) {
+    const it = o.it, ctrl = it.ctrl;
+    const cards = [ctrl, foe].map(pid => {
+      const id = s.players[pid].zones.library[0], card = s.cards[id];
+      return { pid, id, key: card && card.key, mv: card ? +(s.db[card.key].cmc || 0) : -1 };
+    });
+    const [a, b] = cards;
+    it.clashWin = a.mv === b.mv ? undefined : a.mv > b.mv;
+    const refs = [], show = x => x.id ? '§' + (refs.push(x.key) - 1) + ' (' + x.mv + ')' : 'bibliothèque vide';
+    L(s, ctrl, `⚔ Clash avec ${pn(s, foe)} : ${show(a)} contre ${show(b)} — ${a.mv === b.mv ? 'égalité' : pn(s, it.clashWin ? ctrl : foe) + ' gagne'}.`, refs, 'combat');
+    const i = s.order.indexOf(s.turn.pid), order = s.order.slice(i).concat(s.order.slice(0, i));
+    o.foe = foe; o.cards = cards.filter(x => x.id).sort((x,y) => order.indexOf(x.pid) - order.indexOf(y.pid));
+    nextClash(s, o);
+  }
+  function nextClash(s, o) {
+    const x = o.cards[0];
+    if (x) return addPick(s, x.pid, 'Confrontation : où remettre ' + St().cardName(s, s.cards[x.id]) + ' ?', ['top', 'bottom'], Object.assign({}, o, { op: 'clashPlace' }), x.key, 0, ['Au-dessus', 'Au-dessous']);
+    if (!o.forge) return;
+    const g = o.forge, me = s.cards[g.srcId], it = o.it, fe = fgEntry(s, it);
+    if (!me || !fe) return;
+    const p = fgNode(fe.sc, g.ref);
+    if (p.RememberClasher === 'True') me.fgMem = (me.fgMem || []).concat(o.foe);
+    const ctx = { me, src: me, ti: g.ti, lki: g.lki, opt: false };
+    const sub = it.clashWin ? p.WinSubAbility : p.OtherwiseSubAbility;
+    if (sub) forgeRun(s, it, fe.sc, sub, ctx);
+    if (p.SubAbility) forgeRun(s, it, fe.sc, p.SubAbility, ctx);
+  }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'clashFoe' || o.op === 'clashPlace') {
+      if (!ch.options.includes(value)) return false;
+      if (o.op === 'clashFoe') revealClash(s, o, value);
+      else {
+        const x = o.cards.shift(), lib = s.players[x.pid].zones.library;
+        if (value === 'bottom' && lib[0] === x.id) lib.push(lib.shift());
+        nextClash(s, o);
+      }
+      const next = s.choices[s.choices.length - 1];
+      if (ch.restText && next && next !== ch) {
+        next.restText = ch.restText; next.restIt = o.it; next.restCard = ch.restCard; delete ch.restText;
+      } else if (ch.restText) ch.restIt = o.it;
+      return true;
+    }
     if (o.op === 'anyGraveExile') {
       const c = s.cards[value];
       if (!c || !ch.options.includes(value) || zoneOf(s, value) !== 'graveyard') return false;

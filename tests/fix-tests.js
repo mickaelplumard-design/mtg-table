@@ -4246,6 +4246,26 @@ t('Dispatch : exil si metalcraft (3 artefacts), sinon seulement engagée', () =>
   return deux.tap ? true : 'avec 2 artefacts, la créature n’est même pas engagée';
 });
 
+t('Clash multijoueur : choisir Carla, révéler puis ranger les cartes et appliquer le gain une seule fois', () => {
+  const s = H.game3(db), id = H.add(s, 'A', k('Paperfin Rascal'), 'hand'); s.choices = [];
+  for (const q of s.order) {
+    H.add(s, q, k(q === 'C' ? 'Grizzly Bears' : 'Grave Titan'), 'library');
+    H.add(s, q, k('Island'), 'library');
+  }
+  const before = s.order.map(q => s.players[q].zones.library.slice());
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield' }, true);
+  for (let i = 0; i < 10 && !s.choices.length && s.stack.length; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  function pick(pid, value) {
+    const ch = s.choices[0]; if (!ch || ch.pid !== pid || !ch.options.includes(value)) return false;
+    H.act(s, pid, { type: 'choose', cid: ch.cid, value }); return true;
+  }
+  if (!pick('A', 'C')) return 'adversaire non proposé';
+  if (!pick('A', 'bottom') || !pick('C', 'top')) return 'placement des deux cartes absent';
+  H.resolve(s);
+  if (s.players.A.zones.library[0] !== before[0][1] || s.players.B.zones.library[0] !== before[1][0] || s.players.C.zones.library[0] !== before[2][0]) return 'ordre incorrect';
+  return s.cards[id].counters['+1/+1'] === 1 && !s.log.some(l => l.kind === 'manual') || 'gain incorrect';
+});
+
 // 296. Clash (Paperfin Rascal) : chacun révèle le dessus, le coût converti le plus élevé gagne
 t('Clash : gagne avec la carte la plus chère, perd sinon', () => {
   const essai = (topA) => {
