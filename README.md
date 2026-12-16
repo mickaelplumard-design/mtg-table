@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 164 cartes automatisées sur 34 482** (87,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 166 cartes automatisées sur 34 482** (87,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 613 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 748 cartes bloquées, 7 sans fiche.
+  **10 614 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 747 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 527 : **Gix, Yawgmoth Praetor** (6 decks ; débloque aussi Dash Hopes au corpus) — déclencheur « Whenever a creature deals combat damage to one of your opponents, its controller may pay 1 life. If they do, they draw a card. » : `UnlessPayer$`/`Defined$ TriggeredSourceController` (le contrôleur de la créature qui a infligé les blessures) est reconnu par `defd`, et `UnlessSwitched$ True` avec `UnlessCost$ PayLife<N>` sans sous-capacité est accepté (payer les PV ouvre l'effet). Vérifié : l'attaquant paie 1 PV et pioche, le refus ne fait rien, et des blessures infligées au contrôleur de Gix ne déclenchent rien.
+  Mesure à bases identiques : decks **10 613 → 10 614 / 11 368**, corpus **30 164 → 30 166 / 34 482**, bloquées **748 → 747** (corpus 4002 → 4000), pondéré **98,7 %**, 0 régression, 1086 → 1088 tests.
 - Lot 526 : **Wrenn and Realmbreaker** (5 decks) et **Nissa, Vital Force** (2 decks) — l'animation Forge `Animate` accepte `Duration$ UntilYourNextTurn` : le permanent reste animé au tour adverse (mots-clés gardés dans `c.anim.kws`, lus par `kwOf`) et l'animation retombe au début du tour suivant de son contrôleur (`newTurn`) ; la meule qui retient les cartes meulées accepte `ChangeZone Origin$ Graveyard,Exile` vers la main filtré sur `Card.Permanent+IsRemembered` ; l'emblème `MayPlay$ True` sur `Card.Permanent+YouOwn` en zone cimetière autorise à jouer les terrains et lancer les sorts de permanent depuis son cimetière (`P2.gyCastPerm`, lu par `altWays`, emblème affiché). 10 cartes de decks débloquées, 0 perte.
   Mesure à bases identiques : decks **10 603 → 10 613 / 11 368** (93,3 → 93,4 %), corpus **30 140 → 30 164 / 34 482**, bloquées **758 → 748** (corpus 4026 → 4002), pondéré **98,7 %**, 0 régression, 1083 → 1086 tests.
 - Lot 525 : **Drana and Linvala** (8 decks) — la statique Forge `GainsAbilitiesOf$ Creature.OppCtrl` (capacités activées des créatures adverses recopiées, via `fgGainActs`) et `ManaConversion$ AnyType->AnyColor` (le mana de n'importe quelle couleur paie les coûts colorés des capacités recopiées) sont reconnues ; la statique `CantBeActivated` existante empêche bien les adversaires d'activer leurs propres capacités. Vérifié avec Forge : la capacité recopiée d'une créature adverse part sur la pile et se règle avec un mana bleu pour un coût `{R}`, et l'activation est refusée côté adversaire.
