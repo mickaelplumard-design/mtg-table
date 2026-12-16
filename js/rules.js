@@ -6525,6 +6525,7 @@
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
     { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon ; Lost Monarch : un joueur blessé par un Zombie
     if (/^PlayerCountOpponents\$Condition(GE|LE|EQ|GT|LT)\d+ (CardsDrawn|ThisTurnEntered_Battlefield_Land(?:\.YouCtrl)?)$/.test(base)) return true; // Smuggler's Share : adversaires ayant pioché / fait arriver des terrains ce tour-ci
+    if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurn$/.test(base)) return true; // Tymna the Weaver : « adversaires qui ont subi des blessures de combat ce tour-ci »
     if (/^PlayerCountDefinedTriggeredPlayer\$HasPropertyattackedYouTheirCurrentTurn$/.test(base)) return true; // Faramir : le joueur du déclencheur différé t'a-t-il attaqué ce tour ?
     if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertyLostLifeThisTurn$/.test(base)) return true; // Teysa, Opulent Oligarch : « investigate for each opponent who lost life this turn »
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -6781,6 +6782,15 @@
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
     else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn') { const P = s.players[you]; n = P && s.turn && P.sacTn === s.turn.n ? P.sacN || 0 : 0; }
+    else if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurn$/.test(base)) {
+      // Tymna the Weaver : nombre de joueurs (adversaires par défaut) qui ont subi des blessures de combat ce tour-ci
+      const grp = base.slice('PlayerCount'.length, base.indexOf('$'));
+      n = living(s).filter((q) => {
+        if (!(grp === 'Players' || grp === 'DefinedRegistered' || q !== you)) return false;
+        const P = s.players[q];
+        return !!(s.turn && P && P.cmbT && P.cmbT.n === s.turn.n && P.cmbT.by && Object.keys(P.cmbT.by).length > 0);
+      }).length;
+    }
     else if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertyLostLifeThisTurn$/.test(base)) {
       // Teysa, Opulent Oligarch : nombre de joueurs (adversaires par défaut) qui ont perdu des PV ce tour-ci
       const grp = base.slice('PlayerCount'.length, base.indexOf('$'));

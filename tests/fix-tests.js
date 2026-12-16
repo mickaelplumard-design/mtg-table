@@ -25544,5 +25544,52 @@ t("Timeline Culler : warp « {B}, Pay 2 life » depuis la main et le cimetière"
   return true;
 });
 
+// Tymna the Weaver : au début de la 2e phase principale, « you may pay X life … Draw X cards »,
+// X = nombre d'adversaires qui ont subi des blessures de combat ce tour-ci (Forge
+// `PlayerCountRegisteredOpponents$HasPropertywasDealtCombatDamageThisTurn` + `Cost$ PayLife<X>`).
+t("Tymna the Weaver : paie X PV pour piocher X, X = adversaires blessés au combat ce tour-ci", () => {
+  const K2 = 'tymna:test';
+  const forge = [
+    'Name:Tymna the Weaver',
+    'ManaCost:1 W B',
+    'Types:Legendary Creature Human Cleric',
+    'PT:2/3',
+    'K:Lifelink',
+    'T:Mode$ Phase | Phase$ Main2 | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ At the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.',
+    'SVar:TrigDraw:AB$ Draw | Cost$ PayLife<X> | NumCards$ X',
+    'SVar:X:PlayerCountRegisteredOpponents$HasPropertywasDealtCombatDamageThisTurn',
+    'K:Partner',
+  ].join('\n');
+  const db2 = Object.assign({}, db, { [K2]: { key: K2, name: 'Tymna the Weaver', nameFr: 'Tymna la Tisseuse', type: 'Legendary Creature — Human Cleric', cost: '{1}{W}{B}', cmc: 3, power: '2', toughness: '3',
+    text: 'Lifelink\nAt the beginning of each of your postcombat main phases, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.\nPartner',
+    forge } });
+  const s = H.game3(db2);
+  const id = H.add(s, 'A', K2, 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const life0 = s.players.A.life;
+  // 1. Blessures NON-combat seulement : X = 0, rien n'est payé ni pioché
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[atk], 'A', { pid: 'B' }, 2, false);
+  H.yes = true;
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  if (s.players.A.life !== life0 || s.players.A.zones.hand.length !== 0) {
+    H.yes = true; return 'des blessures non-combat comptent pour X (vie=' + s.players.A.life + ', main=' + s.players.A.zones.hand.length + ')';
+  }
+  // 2. Deux adversaires blessés au combat ce tour-ci → X = 2, paie 2 PV et pioche 2 cartes
+  MT.Rules.dealDamage(s, s.cards[atk], 'A', { pid: 'B' }, 2, true);
+  MT.Rules.dealDamage(s, s.cards[atk], 'A', { pid: 'C' }, 2, true);
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  const paid = life0 - s.players.A.life, h = s.players.A.zones.hand.length;
+  if (paid !== 2 || h !== 2) { H.yes = true; return 'X=2 : PV payés=' + paid + ' (2 attendus), pioche=' + h + ' (2 attendues)'; }
+  // 3. Refus (« vous pouvez ») : aucune perte de vie, aucune pioche, question consommée
+  H.yes = false;
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  const paid2 = life0 - s.players.A.life, h2 = s.players.A.zones.hand.length;
+  H.yes = true;
+  if (paid2 !== 2 || h2 !== 2) return 'refus : PV payés=' + paid2 + ' (2), pioche=' + h2 + ' (2) — le refus ne doit rien changer';
+  if ((s.choices || []).length) return 'la question de paiement reste ouverte après le refus';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
