@@ -6002,7 +6002,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
@@ -6994,6 +6994,9 @@
       // « tu peux la mettre sur le champ de bataille engagée » : l'engagement et l'invite ne sont écrits que vers
       // le champ de bataille (Explorer's Scope, Fecund Greenshell). `Optional` seul est déjà géré par la fouille.
       if (api === 'Dig' && (p.Tapped != null || p.PromptToSkipOptionalAbility != null || p.OptionalAbilityPrompt != null) && p.DestinationZone !== 'Battlefield') return 'dig opt';
+      // « tu peux révéler la carte du dessus… si c'est une carte de créature, mets-la… » : une seule carte
+      // révélée facultativement et déplacée si elle correspond (Portes de Durin, Tour de guet isolée, Urza).
+      if (api === 'Dig' && p.RevealOptional === 'True' && (String(p.DigNum || '1') !== '1' || !/^All$/.test(String(p.ChangeNum || '')))) return 'dig reveal';
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.ConditionDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')) return 'optionnel ' + p.OptionalDecider;
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
@@ -7044,7 +7047,8 @@
     const seen = new Set(); const walk = (r) => { const p = r && !seen.has(r) && seen.size < 30 && fgNode(sc, r); if (!p) return; seen.add(r); all += ' ' + (p.SpellDescription || '') + ' ' + (p.AdditionalDescription || '') + ' ' + (p.TriggerDescription || '');
       [p.Execute, p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, p.ExtraPhaseDelayedTrigger, p.ExtraPhaseDelayedTriggerExcute, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
     walk(ref);
-    const choice = (t) => t.replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard'); // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
+    const choice = (t) => t.replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard') // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
+      .replace(/\bif a ([a-z' -]+?) card is revealed this way\b/g, 'if it s a $1 card'); // « if a creature card is revealed this way » = « if it's a creature card » (Portes de Durin, Tour de guet isolée, Urza) — fgNorm écrit « it s »
     let A = choice(fgNorm(all.replace(/ VERT /g, ' ')));
     // Différences de formulation entre Oracle et scripts Forge (vérifiées à la main)
     A = A.replace(/that could be attached to [a-z ]+? from/g, 'from')      // Mantle : rappel de légalité de l'aura
@@ -9092,6 +9096,27 @@
           for (let qi = 0; qi < libPids.length; qi++) {
             const q = libPids[qi];
             const n = amt('DigNum'); const top = s.players[q].zones.library.slice(0, n); if (!top.length) continue;
+            // « Scry N, puis tu peux révéler la carte du dessus de ta bibliothèque. Si c'est une carte de
+            // créature, mets-la sur le champ de bataille engagée et attaquante » (Portes de Durin, Tour de
+            // guet isolée, Urza Assembles the Titans) : Dig | RevealOptional$ True | RememberRevealed$ True |
+            // ChangeValid$ …IsRemembered. La révélation est facultative, et seule une carte réellement
+            // révélée est retenue et déplacée (sinon elle reste sur le dessus, LibraryPosition2$ 0).
+            if (p.RevealOptional === 'True' && q === ctrl && n === 1) {
+              let atkPid0 = null;
+              if (p.Attacking === 'True' && s.combat && s.combat.attackers) {
+                const cnt = {};
+                for (const k2 of Object.keys(s.combat.attackers)) {
+                  const q2 = s.combat.attackers[k2];
+                  if (q2 && q2 !== ctrl && s.players[q2]) cnt[q2] = (cnt[q2] || 0) + 1;
+                }
+                atkPid0 = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || null;
+              }
+              addAsk(s, q, `${St().cardName(s, me)} : révéler la carte du dessus de votre bibliothèque ?`,
+                { op: 'fgDigReveal', id: top[0], srcId: me.id, it, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti,
+                  chg: p.ChangeValid || null, dest: p.DestinationZone || 'Hand', tapped: p.Tapped === 'True',
+                  atkPid: atkPid0, mem: p.RememberRevealed === 'True' }, me.key);
+              return;
+            }
             const m = p.ChangeNum === 'All' ? top.length : p.ChangeNum === 'Any' ? 1 : p.ChangeNum ? amt('ChangeNum') : 1;
             const rest = p.DestinationZone2 === 'Graveyard' ? 'gy' : p.DestinationZone2 === 'Hand' ? 'hand' : p.DestinationZone2 === 'Exile' ? 'ex' : p.LibraryPosition2 === '0' ? null : 'bottom';
             // Bibliothèque : la carte gardée revient sur le dessus (LibraryPosition 0) ou au-dessous (-1) — Thassa's Oracle, Counterbalance
@@ -16760,6 +16785,31 @@
       else if (c0) L(s, ch.pid, `${pn(s, ch.pid)} laisse §0 sur le dessus de sa bibliothèque.`, [c0.key], 'sys');
       const fe = me && fgEntry(s, o.it);
       if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+      return true;
+    }
+    if (ch.op && ch.op.op === 'fgDigReveal') { // Dig RevealOptional : « tu peux révéler la carte du dessus… » (Portes de Durin, Tour de guet isolée, Urza)
+      const o = ch.op; const me = s.cards[o.srcId]; const c0 = s.cards[o.id];
+      if (yes && c0 && zoneOf(s, c0.id) === 'library') {
+        L(s, ch.pid, `👁 ${pn(s, ch.pid)} révèle §0.`, [c0.key]);
+        if (o.mem && me) me.fgMem = (me.fgMem || []).concat([c0.id]);
+        const ok = !o.chg || (me && fgValid(s, me, o.chg, { card: c0 }));
+        if (ok) {
+          const dest = String(o.dest || 'Hand');
+          if (/^Battlefield$/i.test(dest)) {
+            St().moveCard(s, ch.pid, c0.id, { zone: 'battlefield', pid: ch.pid }, true);
+            if (o.tapped) c0.tapped = true;
+            if (o.atkPid && s.combat && s.players[o.atkPid]) {
+              s.combat.attackers = s.combat.attackers || {};
+              s.combat.attackers[c0.id] = o.atkPid;
+            }
+            L(s, ch.pid, `§0 arrive sur le champ de bataille${o.tapped ? ' engagé(e)' : ''}${o.atkPid && s.combat && s.combat.attackers && s.combat.attackers[c0.id] ? ' et attaquant ' + pn(s, o.atkPid) : ''}.`, [c0.key]);
+          } else if (/^Hand$/i.test(dest)) { St().moveCard(s, ch.pid, c0.id, { zone: 'hand' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 dans sa main.`, [c0.key]); }
+          else if (/^Exile$/i.test(dest)) { St().moveCard(s, ch.pid, c0.id, { zone: 'exile' }, true); L(s, ch.pid, `${pn(s, ch.pid)} exile §0.`, [c0.key]); }
+          else L(s, ch.pid, `§0 reste sur le dessus de la bibliothèque.`, [c0.key], 'sys');
+        } else L(s, ch.pid, `§0 ne correspond pas : elle reste sur le dessus de la bibliothèque.`, [c0.key], 'sys');
+      } else if (!yes) L(s, ch.pid, `${pn(s, ch.pid)} ne révèle pas la carte du dessus de sa bibliothèque.`, [], 'sys');
+      const fe = me && fgEntry(s, o.it);
+      if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
     if (ch.op && ch.op.op === 'fgPlayAsk') { // « you may cast it without paying its mana cost » (Sunbird's Invocation)

@@ -22667,5 +22667,59 @@ t("Dihada, Binder of Wills : le −3 retient les cartes révélées et crée un 
   return true;
 });
 
+// Doors of Durin : « Whenever you attack, scry 2, then you may reveal the top card of your library. If a
+// creature card is revealed this way, put it onto the battlefield tapped and attacking. Until your next
+// turn, it gains trample if you control a Dwarf and hexproof if you control an Elf. » — Forge
+// Dig | RevealOptional$ True | RememberRevealed$ True | ChangeValid$ Creature.IsRemembered | Attacking$ True :
+// le paramètre Dig.RevealOptional n'était pas lu et la révélation facultative n'avait aucun effet.
+t("Doors of Durin : révèle la carte du dessus et met la créature révélée engagée et attaquante", () => {
+  const key = 'x:doors-of-durin';
+  const doors = { key, name: 'Doors of Durin', type: 'Legendary Artifact', cost: '{3}{R}{G}', cmc: 5,
+    text: 'Whenever you attack, scry 2, then you may reveal the top card of your library. If a creature card is revealed this way, put it onto the battlefield tapped and attacking. Until your next turn, it gains trample if you control a Dwarf and hexproof if you control an Elf.',
+    forge: 'Name:Doors of Durin\nT:Mode$ AttackersDeclared | AttackingPlayer$ You | Execute$ TrigScry | TriggerZones$ Battlefield | TriggerDescription$ Whenever you attack, scry 2, then you may reveal the top card of your library. If it\'s a creature card, put it onto the battlefield tapped and attacking. Until your next turn, it gains trample if you control a Dwarf and hexproof if you control an Elf.\nSVar:TrigScry:DB$ Scry | ScryNum$ 2 | SubAbility$ DBDig\nSVar:DBDig:DB$ Dig | DigNum$ 1 | ChangeNum$ All | RevealOptional$ True | RememberRevealed$ True | ChangeValid$ Creature.IsRemembered | DestinationZone$ Battlefield | Tapped$ True | Attacking$ True | DestinationZone2$ Library | LibraryPosition2$ 0 | SubAbility$ DBPumpTrample\nSVar:DBPumpTrample:DB$ Pump | Defined$ Remembered | KW$ Trample | Duration$ UntilYourNextTurn | ConditionPresent$ Dwarf.YouCtrl | SubAbility$ DBPumpHexproof\nSVar:DBPumpHexproof:DB$ Pump | Defined$ Remembered | KW$ Hexproof | Duration$ UntilYourNextTurn | ConditionPresent$ Elf.YouCtrl | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True' };
+  const db2 = Object.assign({}, db, { [key]: doors });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const run = (cardName, withDwarfElf) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    if (withDwarfElf) { H.add(s, 'A', k('Axgard Cavalry'), 'battlefield'); H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); }
+    const top = H.add(s, 'A', k(cardName), 'library');
+    const lib = s.players.A.zones.library; lib.splice(lib.indexOf(top), 1); lib.unshift(top);
+    s.combat = { attackers: { [atk]: 'B' }, blockers: {}, pw: {} };
+    MT.Rules._fg.fire(s, 'youAttack', { pid: 'A', ids: [atk] });
+    if (!s.stack.length) return { err: 'déclencheur non levé' };
+    H.resolve(s, 80);
+    return { s, top };
+  };
+  // 1) révélé : la créature arrive engagée et attaquante, piétinement (Nain) et hexproof (Elfe)
+  {
+    const r = run('Hill Giant', true); if (r.err) return r.err;
+    const { s, top } = r;
+    if (H.zone(s, top) !== 'battlefield') return 'la créature révélée n’arrive pas : ' + H.zone(s, top);
+    if (!s.cards[top].tapped) return 'la créature n’arrive pas engagée';
+    if (!(s.combat && s.combat.attackers[top] === 'B')) return 'la créature n’est pas attaquante : ' + JSON.stringify(s.combat && s.combat.attackers);
+    const kw = MT.Rules.kwOf(s, s.cards[top]);
+    if (!kw.trample) return 'piétinement absent malgré le Nain';
+    if (!kw.hexproof) return 'défense talismanique absente malgré l’Elfe';
+  }
+  // 2) une carte non-créature révélée reste sur le dessus de la bibliothèque
+  {
+    const r = run('Island', false); if (r.err) return r.err;
+    if (H.zone(r.s, r.top) !== 'library') return 'la carte non-créature a quitté la bibliothèque : ' + H.zone(r.s, r.top);
+    if (r.s.players.A.zones.library[0] !== r.top) return 'la carte non-créature n’est plus sur le dessus';
+  }
+  // 3) refus de révéler : la carte reste sur le dessus
+  {
+    H.yes = false; let r;
+    try { r = run('Hill Giant', true); } finally { H.yes = true; }
+    if (r.err) return r.err;
+    if (H.zone(r.s, r.top) !== 'library') return 'la carte a été déplacée malgré le refus';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
