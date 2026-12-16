@@ -751,7 +751,8 @@
     // « When/Whenever/At ». Sans cette reconnaissance la ligne reste en « à faire à la main » et
     // l'affaire n'est jamais résolue.
     const solveLines = lines2(text).filter((l) => /^To solve\b/i.test(String(l).trim()));
-    const exact = (l) => { const cond = fgNorm(stripName(l.match(/^((?:When|Whenever|At)\b[^,]*?),/i)[1])); return fts.filter((p) => p.TriggerDescription && fgNorm(stripName(String(p.TriggerDescription).split(',')[0])) === cond); };
+    const normCond = (l) => fgNorm(stripName(l)).replace(/^when (?=cardname enters or attacks$)/, 'whenever ');
+    const exact = (l) => { const cond = normCond(l.match(/^((?:When|Whenever|At)\b[^,]*?),/i)[1]); return fts.filter((p) => p.TriggerDescription && normCond(String(p.TriggerDescription).split(',')[0]) === cond); };
     const used = new Set(); for (const l of lines) exact(l).forEach((p) => used.add(p));
     const out = []; const replaced = new Set();
     for (const line of lines) {
@@ -1106,9 +1107,11 @@
       if (mine.length && mine.every(prowlSt)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgprowl', fg: p, sc, prowl: prowlSt(p), p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every((p) => (p.Mode === 'OptionalCost' && /^(Blight<\d+>|Waterbend<\d+>|RevealOrChoose<1\/\w+>|PayLife<2>)$/.test(p.Cost || '')) || (p.Mode === 'OptionalAttackCost' && /^Exert<1\/CARDNAME>$/.test(p.Cost || '')))) { out.lines.push(l); continue; } // lus depuis l'Oracle (optCosts, épuisement)
       // « Creature spells you cast cost {1} less » / « Spells your opponents cast cost {1} more » (ReduceCost / RaiseCost)
+      const linkedTypeCost = (p) => p.Mode === 'ReduceCost' && p.Amount === 'AffectedX'
+        && sc.svar.AffectedX === 'Count$TypesSharedWith ValidExile Card.ExiledWithSource';
       const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && [p.SVarCompare, p.PresentCompare].every((v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
       const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell'].includes(k))
-        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount)) && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         // « … that target enchanted creature » (Strong Back) : la cible de la réduction est la créature enchantée
         // par la source. La réduction est alors subordonnée à la cible choisie (voir castCheck0, tgtOk).
         && (!p.ValidTarget || /^(?:Creature|Permanent)\.EnchantedBy$/.test(p.ValidTarget));
@@ -1125,7 +1128,7 @@
       if (mine.length && mine.every((p) => cost(p) || flashS(p)) && mine.some(cost)) {
         out.lines.push(l);
         for (const p of mine) { if (flashS(p)) { out.statics.push({ scope: 'fg:CastWithFlash', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
-          const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: /^\d+$/.test(p.Amount || '1') ? null : p.Amount, f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null };
+          const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: linkedTypeCost(p) || /^\d+$/.test(p.Amount || '1') ? null : p.Amount, sharedExileTypes: linkedTypeCost(p), f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null };
           out.rmods.push(p.Mode === 'ReduceCost' ? Object.assign({ k: 'reduce', other: false, all: p.Activator !== 'You' }, x) : Object.assign({ k: 'tax', opp: p.Activator === 'Opponent' }, x)); }
         continue;
       }
@@ -2164,6 +2167,9 @@
       if (/You may look at the top card of your library any time/i.test(l)) out.push({ k: 'lookTop' });
       if (/^Play with the top card of your library revealed/i.test(l)) out.push({ k: 'revealTop' });
       // « Dragon spells you cast cost {1} less », « Eminence — …, other Dragon spells you cast… », « Creature spells of the chosen type cost {2} less »
+      if (/^Spells you cast cost \{1\} less to cast for each card type they share with cards exiled with (?:CARDNAME|this creature)$/i.test(l)) {
+        out.push({ k: 'reduce', n: 0, f: '', sharedExileTypes: true }); continue;
+      }
       if ((m = l.match(/(?:^|, )(other )?([a-z ]*?)spells ((?:you cast |of the chosen type )*)cost \{(\d+)\} less to cast/i)))
         out.push({ k: 'reduce', n: +m[4], f: m[2].trim(), other: !!m[1], chosen: /chosen/i.test(m[3] || ''), all: !/you cast/i.test(l), emin: /command zone/i.test(l),
           per: /for each 1 life your opponents have lost this turn/i.test(l) ? 'oppLostLife' : null }); // Rakdos, Lord of Riots
@@ -4619,7 +4625,8 @@
       return tgs.length ? tgs.some((t) => t.id === host.id) : true; };
     for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f) && fgOk(m) && tgtOk(m)) {
       const kk = m.per === 'oppLostLife' ? living(s).reduce((a, q) => a + (q === pid ? 0 : (pst(s, q).lost || 0)), 0) : 1;
-      const nn = m.n * kk; if (nn) { adj -= nn; adjTxt.push('−' + nn); }
+      const nn = m.sharedExileTypes ? sharedExileTypeCount(s, s.cards[m.srcId], i.type) : m.n * kk;
+      if (nn) { adj -= nn; adjTxt.push('−' + nn); }
     }
     for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
     // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci
@@ -4813,6 +4820,7 @@
     if (chk.convoke) for (const x of chk.convoke) { tapSet(s, s.cards[x], true); if (paid) paid.push(St().cardName(s, s.cards[x]) + (isCreature(s.db, s.cards[x]) && info(s.db, c).rmods.some((m) => m.k === 'convoke') ? ' (convocation)' : ' (improvisation)')); }
     const p = s.players[pid];
     s.players[loc.pid].zones[loc.zone].splice(loc.i, 1);
+    if (loc.zone === 'exile' && c.gyExileLink) delete c.gyExileLink;
     p.peek = p.peek.filter((x) => x !== id);
     if (loc.zone === 'command') c.casts = (c.casts || 0) + 1;
     c.ctrl = pid; c.tapped = false; c.faceDown = false;
@@ -6677,6 +6685,31 @@
     const d = src ? String(src.TriggerDescription || src.Description || '') : '';
     return /\bmay\b/i.test(d);
   };
+  // Choix non ciblé et obligatoire d'une carte dans n'importe quel cimetière (pas une fouille).
+  function fgAnyGraveExile(p) {
+    return p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Exile'
+      && p.ChangeType === 'Card' && p.ChangeNum === '1' && p.Hidden === 'True' && p.Mandatory === 'True'
+      && Object.keys(p).every((k) => ['DB', 'Origin', 'Destination', 'ChangeType', 'ChangeNum', 'Hidden', 'Mandatory', 'SelectPrompt', 'AILogic', 'SpellDescription', 'StackDescription'].includes(k));
+  }
+  function chooseGraveExile(s, it, srcId) {
+    const ids = s.order.flatMap((q) => s.players[q].zones.graveyard).filter((id) => s.cards[id]);
+    if (!ids.length) return;
+    const src = s.cards[srcId];
+    addPick(s, it.ctrl, 'Exile une carte d’un cimetière.', ids,
+      { op: 'anyGraveExile', srcId, entry: it.srcBfEntry ?? (src && (src.bfEntry || 0)) }, it.key, 0,
+      ids.map((id) => `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner)}`));
+  }
+  function sharedExileTypeCount(s, src, type) {
+    if (!src) return 0;
+    const types = (line) => (String(line).split(/\s+[—–-]\s+/)[0].match(/\b(?:Artifact|Battle|Creature|Enchantment|Instant|Kindred|Tribal|Land|Planeswalker|Sorcery)\b/g) || []).map((t) => t === 'Tribal' ? 'Kindred' : t);
+    const shared = new Set();
+    for (const q of s.order) for (const id of s.players[q].zones.exile) {
+      const c = s.cards[id]; const link = c && c.gyExileLink;
+      if (link && link.srcId === src.id && link.entry === (src.bfEntry || 0) && !c.faceDown)
+        for (const t of types(info(s.db, c).type)) shared.add(t);
+    }
+    return [...new Set(types(type))].filter((t) => shared.has(t)).length;
+  }
   function fgWhy(sc, ref) {
     const api0 = (p) => fgApi(p) + '.' + p.Cost;
     const seen = new Set(); if (!fgNode(sc, ref)) return 'noeud ' + ref;
@@ -6749,7 +6782,7 @@
           || (p.Origin === 'Exile' && p.Destination === 'Graveyard' && /ExiledWithSource/.test(p.ChangeType || '')); // Currency Converter : carte exilée avec la source → cimetière
         const selfGy = api === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && p.ActivationZone === 'Graveyard' && /Return CARDNAME/i.test(p.SpellDescription || ''); // Razorlash Transmogrant : la carte elle-même revient
         const selfCmd = api === 'ChangeZone' && p.Origin === 'Command' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Command' && /from the command zone/i.test(p.SpellDescription || ''); // Derevi : « {1}{G}{W}{U} : Put CARDNAME onto the battlefield from the command zone. »
-        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy && !selfCmd) return 'r13';
+        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy && !selfCmd && !fgAnyGraveExile(p)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
         if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && String(p.Chooser || '') === 'Targeted' && /^(Battlefield|Hand|Graveyard)$/.test(p.Destination || '') && p.ChangeType) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || ''))) && !(api === 'ChangeZoneAll' && p.Origin === 'Graveyard' && /^(Player|Player\.Opponent|Player\.You|Opponent|TriggeredPlayer)$/.test(String(p.ValidTgts || '')) && /^(Library|Hand|Exile)$/.test(p.Destination || '')) && !(api === 'ChangeZoneAll' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && p.Destination === 'Exile')) return 'cible hors jeu ' + p.Origin;
       }
@@ -7871,6 +7904,7 @@
           }
           break;
         case 'ChangeZone': case 'ChangeZoneAll': {
+          if (api === 'ChangeZone' && fgAnyGraveExile(p)) { chooseGraveExile(s, it, me.id); break; }
           if (p.Unimprint === 'True' && me) me.fgImp = []; // Duplicant : oublie les cartes empreintes précédentes
           const from = ZN[p.Origin];
           let to = ZN[p.Destination];
@@ -10290,6 +10324,7 @@
         s.kefkaEx = [];
         L(s, ctrl, `Tu peux lancer ces sorts sans payer leur coût (leur propriétaire perdra des PV).`, []);
       }],
+      [/^exile a card from a graveyard$/, () => { chooseGraveExile(s, it, it.srcId || (src && src.id)); }],
       [/^exile (up to )?((?:a|one|two|three) )?target cards? from a graveyard$/, (m) => {
         const ids = [];
         for (const q of Object.keys(s.players)) for (const id of (s.players[q].zones.graveyard || [])) if (s.cards[id]) ids.push(id);
@@ -14532,6 +14567,7 @@
         continue;
       }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
+        srcBfEntry: c.bfEntry || 0,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
         ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
@@ -14736,6 +14772,7 @@
     fire(s, 'F:TurnFaceDown', { card: c });
   }
   function onEnter(s, c, from) {
+    c.bfEntry = (c.bfEntry || 0) + 1; // même ID de carte, nouvel objet pour les capacités liées
     // Stuffy Doll : « As CARDNAME enters, choose a player »
     // Pramikon, Sky Rampart : « As CARDNAME enters, choose left or right »
     if (s.phase === 'game' && c.ctrl && /^as cardname enters, choose left or right\.?$/im.test(info(s.db, c).text || '') && !c.chosenDir) {
@@ -15446,6 +15483,16 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'anyGraveExile') {
+      const c = s.cards[value];
+      if (!c || !ch.options.includes(value) || zoneOf(s, value) !== 'graveyard') return false;
+      St().moveCard(s, c.owner, value, { zone: 'exile' }, true);
+      if (zoneOf(s, value) === 'exile') {
+        c.gyExileLink = o.srcId ? { srcId: o.srcId, entry: o.entry } : null;
+        L(s, ch.pid, `${pn(s, ch.pid)} exile §0 d’un cimetière.`, [c.key]);
+      }
+      return true;
+    }
     if (o.op === 'revChoose') { // choix d'une carte dans une main révélée : mémorisé sur la source
       const me = s.cards[o.src];
       if (me && s.cards[value]) { me.pickedId = value; me.revPid = o.q || me.revPid; L(s, ch.pid, `Carte désignée : §0.`, [s.cards[value].key], 'sys'); }
@@ -16916,6 +16963,7 @@
   }
   function onMove(s, c, from, to) {
     if (s.phase !== 'game') return;
+    if (from === 'exile' && to !== 'exile' && c.gyExileLink) delete c.gyExileLink;
     if (to === 'graveyard' && from !== 'graveyard' && c) pstAdd(s, c.owner, 'gy'); // cartes mises au cimetière ce tour (Fraying Sanity)
     if (to === 'battlefield' && from !== 'battlefield') {
       c.enteredN = s.turn ? s.turn.n : 0; // « as long as it entered this turn » (Zurgo and Ojutai)

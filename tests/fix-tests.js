@@ -21934,5 +21934,62 @@ for (const withForge of [true, false]) t(`Bumi, Unleashed (${withForge ? 'Forge'
   return true;
 });
 
+for (const withForge of [true, false]) t(`Cemetery Prowler (${withForge ? 'Forge' : 'Oracle'}) : exil au choix et remise par type distinct`, () => {
+  const key = 'cemeteryProwler';
+  const fixture = Object.assign({}, db, {
+    [key]: { name: 'Cemetery Prowler', type: 'Creature — Wolf', power: '3', toughness: '4', cost: '{1}{G}{G}',
+      text: 'Vigilance\nWhenever this creature enters or attacks, exile a card from a graveyard.\nSpells you cast cost {1} less to cast for each card type they share with cards exiled with this creature.',
+      forge: withForge ? ['Name:Cemetery Prowler', 'K:Vigilance',
+        'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters or attacks, exile a card from a graveyard.',
+        'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigExile | Secondary$ True | TriggerDescription$ Whenever CARDNAME enters or attacks, exile a card from a graveyard.',
+        'SVar:TrigExile:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | ChangeType$ Card | ChangeNum$ 1 | SelectPrompt$ Select a card in a graveyard | Mandatory$ True | Hidden$ True | AILogic$ ExilePreference:MostProminentNonLandNonExiledOwnType',
+        'S:Mode$ ReduceCost | ValidCard$ Card | Type$ Spell | Amount$ AffectedX | Activator$ You | Description$ Spells you cast cost {1} less to cast for each card type they share with cards exiled with CARDNAME.',
+        'SVar:AffectedX:Count$TypesSharedWith ValidExile Card.ExiledWithSource'].join('\n') : '' },
+    prowlerConstruct: { name: 'Construct de test', type: 'Artifact Creature — Construct', cost: '{4}', text: '', power: '2', toughness: '2' },
+  });
+  const s = H.game(fixture); s.choices = [];
+  const wolf = H.add(s, 'A', key, 'hand');
+  const artifactCreature = H.add(s, 'B', 'prowlerConstruct', 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const spell = H.add(s, 'A', 'prowlerConstruct', 'hand');
+  const against = H.add(s, 'B', 'prowlerConstruct', 'hand');
+  const payable = H.add(s, 'A', 'prowlerConstruct', 'hand');
+  const move = (id, zone) => MT.State._.moveCard(s, 'A', id, { zone }, true);
+  const adj = (id, pid = 'A') => MT.Rules.castCheck(s, pid, id, { force: true }).adj || 0;
+  const choose = (id, both = false) => {
+    for (let i = 0; i < 10 && s.stack.length && !s.choices.length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const ch = s.choices[0];
+    if (!ch || ch.pid !== 'A' || !ch.options || !ch.options.includes(id) || (both && ![artifactCreature, bear].every((x) => ch.options.includes(x)))) return false;
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, value: id });
+    return H.zone(s, id) === 'exile' && !s.choices.length;
+  };
+  move(wolf, 'battlefield');
+  if (!choose(artifactCreature, true)) return 'l’arrivée ne permet pas de choisir une carte dans chacun des cimetières';
+  if (adj(spell) !== -2 || adj(against, 'B') !== 0) return 'la remise ne correspond pas aux deux types ou bénéficie à l’adversaire';
+  s.players.A.pool = { C: 2 };
+  H.act(s, 'A', { type: 'cast', id: payable });
+  H.resolve(s);
+  if (H.zone(s, payable) !== 'battlefield' || s.players.A.pool.C !== 0) return 'le sort à {4} n’a pas été payé avec exactement deux manas';
+  s.cards[wolf].sick = false;
+  MT.Rules.enter(s, 'attackers');
+  H.act(s, 'A', { type: 'attack', id: wolf, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (withForge) {
+    const item = s.stack.find((x) => x.srcId === wolf);
+    if (!item) return 'déclenchement Forge absent à l’attaque';
+    item.fgForce = true; // exerce ChangeZone lui-même, même si le texte offre un repli
+  }
+  if (!choose(bear)) return 'l’attaque ne permet pas d’exiler la seconde carte';
+  if (adj(spell) !== -2) return 'un même type est compté deux fois';
+  move(artifactCreature, 'hand');
+  if (adj(spell) !== -1) return 'une carte qui a quitté l’exil compte encore';
+  move(wolf, 'hand');
+  MT.Rules.enter(s, 'main2');
+  H.act(s, 'A', { type: 'cast', id: wolf, free: true });
+  H.resolve(s);
+  if (H.zone(s, wolf) !== 'battlefield' || s.choices.length || adj(spell) !== 0) return 'la source n’est pas revenue, retrouve son ancien exil ou ouvre un choix à vide';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
