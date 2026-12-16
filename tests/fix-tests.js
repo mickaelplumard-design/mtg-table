@@ -27476,5 +27476,33 @@ t("Grim Reaper's Sprint : dégage mes créatures et ajoute un combat en phase pr
   return true;
 });
 
+// 1094. Hormagaunt Horde : vorace (X marqueurs +1/+1, pioche si X ≥ 5) et Endless Swarm (retour du cimetière en payant {2}{G})
+t('Hormagaunt Horde : vorace et Endless Swarm', () => {
+  const cov = MT.Rules.coverage(db, k('Hormagaunt Horde'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears'), k('Grizzly Bears'), k('Grizzly Bears')];
+  s.players.A.zones.hand = [];
+  const c = H.add(s, 'A', k('Hormagaunt Horde'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 1, C: 5 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: c, x: 5 }, 'A');
+  H.resolve(s);
+  if (H.zone(s, c) !== 'battlefield') return 'pas sur le champ de bataille';
+  const ctr = (s.cards[c].counters || {})['+1/+1'] || 0;
+  if (ctr !== 5) return 'marqueurs : ' + ctr + ' (5 attendus)';
+  if (s.players.A.zones.hand.length !== 1) return 'main : ' + s.players.A.zones.hand.length + ' (1 pioche attendue)';
+
+  // Endless Swarm : la carte au cimetière revient en main quand un terrain arrive (coût {2}{G} payé)
+  const s2 = H.game(db);
+  const h = H.add(s2, 'A', k('Hormagaunt Horde'), 'graveyard');
+  s2.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 1, C: 2 };
+  const land = H.add(s2, 'A', k('Forest'), 'hand');
+  MT.State._.moveCard(s2, 'A', land, { zone: 'battlefield' }, true);
+  H.resolve(s2);
+  if (H.zone(s2, h) !== 'hand') return 'Endless Swarm : zone ' + H.zone(s2, h) + ' (main attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

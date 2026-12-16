@@ -2521,7 +2521,7 @@
       if (/^if (?:you )?casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger,? that ability triggers an additional time/i.test(l)) out.push({ k: 'noop' });
       if (/^Devoid(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // 702.114 : la carte est incolore (aucun effet à exécuter)
       if (/^Storied(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // la « histoire durable » est accordée par le test ci-dessous
-      if (/^Ravenous \(/i.test(l)) out.push({ k: 'noop' }); // marqueurs et pioche appliqués à l'arrivée
+      if (/^Ravenous(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // marqueurs et pioche appliqués à l'arrivée (rappel retiré : ligne nue)
       if (/^Creatures you control can boast twice/i.test(l)) out.push({ k: 'noop' }); // limite portée à 2 dans activateCheck
       if (/^Creatures you control are every creature type/i.test(l)) out.push({ k: 'noop' }); // appliqué par sba (c.allTypes)
       if (/^(Choose a Background|CARDNAME can be your commander|Compleated)(?: \(|$)/i.test(l)) out.push({ k: 'noop' });
