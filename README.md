@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 130 cartes automatisées sur 34 482** (87,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 132 cartes automatisées sur 34 482** (87,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 615 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 746 cartes bloquées, 7 sans fiche.
+  **10 617 cartes automatisées sur 11 368** soit **93,4 %**, et **98,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 744 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 519 : **Bumi, Unleashed** (3 decks) — les blessures de combat à un joueur dégagent les terrains de son contrôleur et ajoutent un combat où seules les créatures-terrain peuvent attaquer. La restriction est attachée à ce combat, non au tour entier ni aux autres combats supplémentaires. Vérifié avec le script Forge et avec le texte Oracle, même si Bumi a quitté le champ de bataille entre-temps.
+  Mesure : decks **10 616 → 10 617 / 11 368**, corpus **30 131 → 30 132 / 34 482**, bloquées **745 → 744** (corpus 4034 → 4033), gain 1 carte (3 decks), 0 perte.
 - Lot 518 : **Grimoire of the Dead** (3 decks) — capacité « {T}, retirez trois marqueurs « étude » du Grimoire des morts et sacrifiez-le : mettez toutes les cartes de créature de tous les cimetières sur le champ de bataille sous votre contrôle. Ce sont des zombies noirs en plus de leurs autres couleurs et de leurs autres types. » : `ChangeZoneAll` accepte désormais `StaticEffect$ Animate` (comme le chemin ciblé), appliquant `AddType` / `AddColor` à chaque carte ramenée (types et couleurs ajoutés, pas remplacés) ; le coût « … and sacrifice it » est reconnu comme sacrifice de la source (`sacSelf`), qui quitte donc le champ de bataille.
   Vérifié : une créature de chaque cimetière revient sous contrôle de A, toutes deux noires et Zombies en plus de leur type d'origine (Ours conservé), le grimoire sacrifié ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 615 → 10 616 / 11 368**, corpus **30 130 → 30 131 / 34 482**, bloquées **746 → 745** (corpus 4035 → 4034), gain 1 carte (3 decks), 0 perte.
