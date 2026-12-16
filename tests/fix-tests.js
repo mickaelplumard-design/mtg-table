@@ -25822,5 +25822,31 @@ t('Sink into Stupor : renvoie en main un sort adverse de la pile ou un permanent
   return true;
 });
 
+t('Nesting Grounds : une seule cible sur deux ne résout pas la capacité, deux cibles déplacent le marqueur', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ng = H.add(s, 'A', k('Nesting Grounds'), 'battlefield');
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  s.cards[a].counters = { '+1/+1': 2 };
+  H.act(s, 'A', { type: 'activate', id: ng, idx: 1 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === ng);
+  if (!it) return 'la capacité ne s’est pas activée';
+  const c0 = MT.Rules.tgtCands(s, 'A', it.sid, []);
+  if (!c0.some((x) => x.id === a) || c0.some((x) => x.id === b)) return '1re cible : seul le permanent avec marqueur doit être proposé (' + JSON.stringify(c0.map((x) => x.id)) + ')';
+  // Une seule cible sur deux : la capacité reste en attente de ciblage (601.2c), rien ne se résout.
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: a }] });
+  if (!it.needT || (it.targets || []).length) return 'la capacité ne doit pas accepter une seule cible sur deux';
+  if ((s.cards[a].counters || {})['+1/+1'] !== 2) return 'aucun marqueur ne doit être déplacé tant que la 2e cible manque';
+  // Deux cibles : la capacité se résout et le marqueur passe de l’une à l’autre, sans ✋.
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: a }, { id: b }] });
+  if (it.needT) return 'les deux cibles doivent être acceptées';
+  H.resolve(s);
+  const src = (s.cards[a].counters || {})['+1/+1'] || 0, dst = (s.cards[b].counters || {})['+1/+1'] || 0;
+  if (src !== 1 || dst !== 1) return `source=${src}, destination=${dst} (1 et 1 attendus)`;
+  if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-4).map((e) => e.msg));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

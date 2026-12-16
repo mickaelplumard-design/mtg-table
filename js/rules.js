@@ -20661,6 +20661,17 @@
           const pa = list.slice(0, 2).map((x) => x.id && s.cards[x.id]).filter(Boolean);
           if (pa.length === 2 && !shareCreatureType(s, pa[0], pa[1])) { warn(s, pid, `§0 et §1 ne partagent aucun type de créature : ce n'est pas une paire légale.`, [pa[0].key, pa[1].key]); return false; }
         }
+        // Multi-cible obligatoire (601.2c) : « Move a counter … onto a second target permanent » ne se résout pas
+        // avec une seule cible (sinon l'effet ne fait rien et se termine en « ✋ à faire à la main »). Tant que le
+        // joueur n'a pas désigné toutes ses cibles, la fenêtre de ciblage reste ouverte.
+        // « jusqu'à N cibles », « n'importe quel nombre de cibles », blessures réparties ou « une ou deux cibles »
+        // restent facultatifs : seule une multi-cible STRICTEMENT exigée (une « seconde cible ») bloque le partiel.
+        const optMulti = /\bup to\b[^.]*\btarget/i.test(String(it.tText || it.text || '')) || /\bany number of (?:other )?target/i.test(String(it.tText || it.text || '')) || /\bdivided as you choose\b/i.test(String(it.tText || it.text || '')) || /\b(?:one or two|two or three|one, two, or three)\b[^.]*\btarget/i.test(String(it.tText || it.text || ''));
+        if (!a.manual && !it.optionalTargets && !optMulti && !it.retarget && (it.nT || 0) > 1 && list.length && list.length < it.nT) {
+          const miss = it.nT - list.length;
+          warn(s, pid, `Il manque ${miss} cible${miss > 1 ? 's' : ''} pour §0 (${list.length}/${it.nT}).`, [it.key]);
+          return true;
+        }
         it.targets = list; it.needT = false;
         if (it.optionalTargets || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(list.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
         { const sc0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] && info(s.db, s.cards[it.cardId]).text.match(/^Strive — (?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im); if (sc0 && list.length > 1) { const cost = sc0[1].repeat(list.length - 1); const plan = planPay(s, pid, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
