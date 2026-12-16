@@ -353,6 +353,13 @@
     for (const nm of String(spec || '').split(/[\s,&]+/).map((x) => x.trim()).filter(Boolean)) {
       if (!sc.svar[nm]) return null;
       const p = fgParams(sc.svar[nm]);
+      // Mode$ MustAttack sur la carte animée (« This creature attacks each combat if able », Carnage, Crimson Chaos)
+      if (p.Mode === 'MustAttack') {
+        const okM = ['Mode', 'ValidCreature', 'ValidCard', 'Description', 'Secondary'];
+        if (!Object.keys(p).every((k) => okM.includes(k)) || !/^(Self|Card\.Self|Card)$/i.test(String(p.ValidCreature || p.ValidCard || '').trim())) return null;
+        out.push({ mode: 'MustAttack', p, sc });
+        continue;
+      }
       const aff = String(p.AffectedDefined || p.Affected || '').trim();
       const allowed = ['Mode', 'Affected', 'AffectedDefined', 'AddKeyword', 'Condition', 'Description', 'CharacteristicDefining'];
       if (p.Mode !== 'Continuous' || !/^(Self|Card\.Self|Card)$/.test(aff) || !Object.keys(p).every((k) => allowed.includes(k))) return null;
@@ -2777,6 +2784,12 @@
   // Interdiction de lancer (CantBeCast) : raison, ou null
   // Statique Forge simple (scope 'fg:<Mode>') qui s'applique à la carte c ou au joueur pid
   function fgStat(s, mode, o2) {
+    if (o2.card && o2.card.anim && o2.card.anim.stModes) for (const sm of o2.card.anim.stModes) {
+      if (sm.mode !== mode) continue;
+      if (!fgValid(s, o2.card, sm.p.ValidCreature || sm.p.ValidCard || 'Card', { card: o2.card })) continue;
+      if (!fgCond(s, o2.card, sm.sc || {}, sm.p, { ctrl: o2.card.ctrl }, { me: o2.card, src: o2.card, lki: [] })) continue;
+      return o2.card;
+    }
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fg:' + mode) continue; const p = st.fg;
       if (mode === 'CantAttack' && p.Target) continue; // « ne peut pas t'attaquer » : restriction de DIRECTION, lue au combat
@@ -8804,7 +8817,12 @@
             c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: !adur && p.Duration !== 'Permanent' && !asp, replace: p.RemoveCardTypes === 'True' };
             if (adur) c.anim.dur = { until: 'yourTurn', pid: ctrl, n: s.turn ? s.turn.n : 0 };
             if (asp) c.anim.bySource = me.id; // « for as long as CARDNAME remains on the battlefield » : rendu à son départ
-            if (gStat && gStat.length) c.anim.stKws = gStat; // statique attachée par le script (mots-clés conditionnels : Restless Spire)
+            if (gStat && gStat.length) { // statique attachée par le script (mots-clés conditionnels : Restless Spire ; MustAttack : Carnage)
+              const kwsSt = gStat.filter((x) => x.kws && x.kws.length);
+              const mdSt = gStat.filter((x) => x.mode);
+              if (kwsSt.length) c.anim.stKws = kwsSt;
+              if (mdSt.length) c.anim.stModes = mdSt;
+            }
             c.animT = !adur && p.Duration !== 'Permanent' && !asp; // animation temporaire retirée au nettoyage de fin de tour
             if (gActs && gActs.length) c.anim.acts = gActs; // capacités accordées (Abilities$ : trésor « {T}, Sacrifice … »)
             if (p.RemoveCreatureTypes === 'True') c.anim.rmCre = true; // « … becomes a green Elk creature » : les sous-types d'origine disparaissent (Oko)

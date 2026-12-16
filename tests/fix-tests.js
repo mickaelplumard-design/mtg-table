@@ -23202,5 +23202,44 @@ t('Phyrexian Vindicator : prévention et renvoi des blessures à une autre cible
   return true;
 });
 
+// Carnage, Crimson Chaos : la créature renvoyée du cimetière gagne « attaque à chaque combat si possible »
+// (Animate staticAbilities$ MustAttack) et « quand elle inflige des blessures de combat à un joueur, sacrifiez-la ».
+t('Carnage, Crimson Chaos : MustAttack et sacrifice sur blessures de combat de la créature renvoyée', () => {
+  const key = k('Carnage, Crimson Chaos');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const car = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: car, free: true });
+  H.resolve(s);
+  if (s.players.A.searching) { MT.Rules.action(s, 'A', { type: 'searchPick', id: bear }); H.resolve(s); }
+  if (s.players.A.searching) { MT.Rules.action(s, 'A', { type: 'searchDone' }); H.resolve(s); }
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature n’est pas revenue du cimetière';
+  const an = s.cards[bear].anim || {};
+  if (!an.stModes || !an.stModes.some((x) => x.mode === 'MustAttack')) return 'statique MustAttack absente';
+  if (!s.cards[bear].fgTrig || !s.cards[bear].fgTrig.some((x) => /sacrifice/i.test(String(x.text || '')))) return 'déclencheur de sacrifice absent';
+  // MustAttack : déclarer le combat sans elle est refusé
+  s.cards[bear].sick = false;
+  s.turn = { pid: 'A', n: 30, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.combat && s.combat.declared) return 'combat confirmé sans la créature qui doit attaquer';
+  s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!s.combat || !s.combat.declared) return 'combat refusé alors que la créature attaque';
+  // Blessures de combat à un joueur : la créature est sacrifiée
+  const lifeB = s.players.B.life;
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 2, true);
+  if (!(s.stack || []).some((x) => x.trig)) return 'aucun déclencheur après les blessures de combat';
+  H.resolve(s);
+  if (s.players.B.life !== lifeB - 2) return 'B a ' + s.players.B.life + ' PV (' + (lifeB - 2) + ' attendus)';
+  if (H.zone(s, bear) !== 'graveyard') return 'la créature n’a pas été sacrifiée : ' + H.zone(s, bear);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
