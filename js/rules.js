@@ -1317,12 +1317,15 @@
         && /counters_GE\d+_LEVEL/i.test(String(p.IsPresent)) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v)) && kwOk(p.AddKeyword);
       // « You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast »
       // (Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation) : coût alternatif offert au lancement.
-      const altS = (p) => p.Mode === 'AlternativeCost' && only(p, ['Mode', 'ValidSA', 'ValidPlayer', 'Cost', 'Description'])
+      // « You may pay {0} rather than pay the mana cost for Zombie creature spells you cast » (Rooftop Storm) :
+      // coût nul limité par un filtre de carte (ValidCard$), lu par castCheck0.
+      const altFilt = (p) => String(p.Cost || '').trim() === '0' && p.ValidCard && p.ValidCard !== 'Card.Self' && fgKnown(p.ValidCard);
+      const altS = (p) => p.Mode === 'AlternativeCost' && only(p, ['Mode', 'ValidSA', 'ValidCard', 'ValidPlayer', 'Cost', 'Description'])
         && /^Spell$/.test(String(p.ValidSA || '')) && /^(You)?$/.test(String(p.ValidPlayer || ''))
-        && /^[WUBRG](?: [WUBRG])*$/.test(String(p.Cost || '').trim());
+        && (/^[WUBRG](?: [WUBRG])*$/.test(String(p.Cost || '').trim()) || altFilt(p));
       if (mine.length && mine.every(altS)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgaltcost', cost: '{' + String(p.Cost).trim().split(/\s+/).join('}{') + '}', p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgaltcost', cost: String(p.Cost || '').trim() === '0' ? '{0}' : '{' + String(p.Cost).trim().split(/\s+/).join('}{') + '}', fg: altFilt(p) ? p : undefined, p: 0, t: 0, kw: [] });
         continue;
       }
       // « Craft with … » : le verso a les mots-clés des cartes exilées avec la source (SharedKeywordsZone)
@@ -4800,6 +4803,7 @@
       for (const o of bfCards(s)) {
         if (o.ctrl !== pid) continue;
         const st = (info(s.db, o).statics || []).find((x) => x.scope === 'fgaltcost'); if (!st) continue;
+        if (st.fg && st.fg.ValidCard && c && !fgValid(s, o, st.fg.ValidCard, { card: c })) continue;
         const altCost = st.cost + replExtra;
         const p2 = planPay(s, pid, altCost, opts.x || 0, tax + adj + red, payEx, castOpt);
         if (p2.ok) { plan = p2; cost = altCost; if (!via) via = `en payant ${st.cost} à la place de son coût de mana`; }

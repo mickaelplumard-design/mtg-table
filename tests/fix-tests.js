@@ -22826,5 +22826,24 @@ t("Grist, the Hunger Tide : hors du champ, il est une créature 1/1 Insecte (sta
   return true;
 });
 
+// Rooftop Storm : « You may pay {0} rather than pay the mana cost for Zombie creature spells you cast »
+// — la statique Forge AlternativeCost avec ValidCard$ Creature.Zombie ouvre le coût {0} aux seuls Zombies.
+t('Rooftop Storm : un sort de créature Zombie se lance à {0} sans terrain, une autre créature reste bloquée', () => {
+  const essai = (nom) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Rooftop Storm'), 'battlefield');
+    const sp = H.add(s, 'A', k(nom), 'hand');
+    const chk = MT.Rules.castCheck(s, 'A', sp, {});
+    if (!chk.ok) return { ok: false, why: chk.why };
+    H.act(s, 'A', { type: 'cast', id: sp });
+    for (let i = 0; i < 6 && (s.stack || []).length; i++) H.resolve(s);
+    return { ok: H.zone(s, sp) === 'battlefield', why: 'le sort n’a pas été lancé (zone ' + H.zone(s, sp) + ')' };
+  };
+  const zombie = essai("Stitcher's Supplier"), nonZ = essai('Grizzly Bears');
+  if (!zombie.ok) return 'Zombie refusé : ' + zombie.why;
+  if (nonZ.ok) return 'une créature non-Zombie a été lancée sans mana';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
