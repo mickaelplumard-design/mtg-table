@@ -24193,5 +24193,60 @@ t("Smuggler's Share : pioche par adversaire ayant pioché ≥2, puis Trésor par
 });
 
 
+// Dazzling Sphinx : l'adversaire blessé exile jusqu'à un éphémère/sort, le contrôleur peut le lancer
+// gratuitement, puis les autres cartes exilées retournent au-dessous de sa bibliothèque.
+t("Dazzling Sphinx : exil jusqu'à un éphémère, lancer gratuit facultatif, le reste au fond en ordre aléatoire", () => {
+  const forge = [
+    'Name:Dazzling Sphinx',
+    'K:Flying',
+    'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigDigUntil | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, that player exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren\'t cast this way on the bottom of their library in a random order.',
+    'SVar:TrigDigUntil:DB$ DigUntil | Defined$ TriggeredTarget | Valid$ Instant,Sorcery | ValidDescription$ instant or sorcery | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | RememberRevealed$ True | IsCurse$ True | SubAbility$ DBPlay',
+    'SVar:DBPlay:DB$ Play | Defined$ Remembered | ValidZone$ Exile | Valid$ Instant.IsRemembered,Sorcery.IsRemembered | ValidSA$ Spell | WithoutManaCost$ True | RememberObjects$ Remembered | Optional$ True | ForgetPlayed$ True | SubAbility$ DBRestRandomOrder',
+    'SVar:DBRestRandomOrder:DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Exile | Destination$ Library | LibraryPosition$ -1 | RandomOrder$ True | SubAbility$ DBCleanup',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True'
+  ].join('\n');
+  const text = "Flying\nWhenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way on the bottom of their library in a random order.";
+  const db2 = Object.assign({}, db, { dazSphinx: { key: 'dazSphinx', name: 'Dazzling Sphinx', type: 'Creature — Sphinx', cost: '{3}{U}{U}', cmc: 5, power: '4', toughness: '5', text, forge } });
+  const cov = MT.Rules.coverage(db2, 'dazSphinx');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  const setup = () => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const sp = H.add(s, 'A', 'dazSphinx', 'battlefield');
+    const ids = {};
+    for (const n of ['Grizzly Bears', 'Island', 'Dark Ritual', 'Hill Giant', 'Forest']) ids[n] = H.add(s, 'B', k(n), 'library');
+    s.players.B.zones.library = [ids['Grizzly Bears'], ids['Island'], ids['Dark Ritual'], ids['Hill Giant'], ids['Forest']];
+    return { s, sp, ids };
+  };
+  // 1) A accepte de lancer Dark Ritual gratuitement : le sort part, les deux autres cartes vont au fond
+  {
+    const { s, sp, ids } = setup();
+    MT.Rules.dealDamage(s, s.cards[sp], 'A', { pid: 'B' }, 4, true); H.resolve(s);
+    const lib = s.players.B.zones.library;
+    if (s.players.B.life !== 16) return 'vie B = ' + s.players.B.life;
+    if (MT.State._.locate(s, ids['Dark Ritual']).zone !== 'graveyard') return 'Dark Ritual non résolu au cimetière : ' + JSON.stringify(MT.State._.locate(s, ids['Dark Ritual']));
+    if (MT.State._.locate(s, ids['Grizzly Bears']).zone !== 'library' || MT.State._.locate(s, ids['Island']).zone !== 'library') return 'cartes non lancées pas retournées en bibliothèque';
+    if (lib.length !== 4 || lib[0] !== ids['Hill Giant'] || lib[1] !== ids['Forest']) return 'haut de bibliothèque incorrect : ' + JSON.stringify(lib);
+    const bas = lib.slice(2).sort();
+    if (JSON.stringify(bas) !== JSON.stringify([ids['Grizzly Bears'], ids['Island']].sort())) return 'fond de bibliothèque incorrect : ' + JSON.stringify(lib.slice(2));
+    if ((s.players.B.zones.exile || []).length) return 'exil non vidé : ' + s.players.B.zones.exile.length;
+  }
+  // 2) A refuse : les trois cartes exilées (dont l'éphémère) reviennent au fond, aucune au cimetière
+  {
+    const { s, sp, ids } = setup();
+    H.yes = false;
+    MT.Rules.dealDamage(s, s.cards[sp], 'A', { pid: 'B' }, 4, true); H.resolve(s);
+    H.yes = true;
+    const lib = s.players.B.zones.library;
+    if (lib.length !== 5) return 'bibliothèque non rendue : ' + lib.length;
+    if (lib[0] !== ids['Hill Giant'] || lib[1] !== ids['Forest']) return 'haut de bibliothèque modifié : ' + JSON.stringify(lib);
+    const bas = lib.slice(2).sort();
+    if (JSON.stringify(bas) !== JSON.stringify([ids['Grizzly Bears'], ids['Island'], ids['Dark Ritual']].sort())) return 'fond de bibliothèque incorrect (refus) : ' + JSON.stringify(lib.slice(2));
+    if (s.players.B.zones.graveyard.length) return 'cimetière non vide sur refus : ' + s.players.B.zones.graveyard.length;
+    if ((s.players.B.zones.exile || []).length) return 'exil non vidé sur refus : ' + s.players.B.zones.exile.length;
+  }
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

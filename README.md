@@ -18,13 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 341 cartes automatisées sur 34 482** (88,0 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 344 cartes automatisées sur 34 482** (88,0 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 731 cartes automatisées sur 11 361** soit **94,5 %**, et **99 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 630 cartes bloquées, 0 sans fiche.
+  **10 733 cartes automatisées sur 11 361** soit **94,5 %**, et **99 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 628 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 549 : **Dazzling Sphinx** (3 decks) — « Whenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way on the bottom of their library in a random order. » : `DigUntil` accepte `Defined$ TriggeredTarget` (le joueur blessé), `Play` applique aussi son filtre `Valid$` quand il vient de `Defined$` et honore `ForgetPlayed`, et `ChangeZoneAll` renvoie les cartes retenues au-dessous de la bibliothèque dans un ordre aléatoire ; même mécanique débloquée pour Mirko Vosk, Mind Drinker et Black Widow, Super Spy.
+  Campagne 631 : **0 anomalie**, **1156 tests OK**. Mesure à bases identiques (HEAD 0f49cc6) : decks **10 731 → 10 733 / 11 361** (99 % pondéré), corpus **30 341 → 30 344 / 34 482**, 0 régression.
 - Lot 548 : **Smuggler's Share** (3 decks) — « At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn. » : les quantités Forge `PlayerCountOpponents$ConditionGE2 CardsDrawn` et `PlayerCountOpponents$ConditionGE2 ThisTurnEntered_Battlefield_Land.YouCtrl` sont évaluées (pioches du tour par joueur, terrains arrivés sous le contrôle de chaque adversaire), et le déclencheur de fin d'étape pioche et crée les Trésors correspondants ; plus de « ✋ À faire à la main ».
   Campagne 631 : **0 anomalie**, **1155 tests OK**. Mesure à bases identiques (HEAD 5d8552c) : decks **10 730 → 10 731 / 11 361** (99 % pondéré), corpus **30 340 → 30 341 / 34 482**, 0 régression.
 - Lot 547 : **Frenzied Saddlebrute** (3 decks) — « All creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste. » : statique Forge `CanAttackIfHaste` avec `ValidTarget$` lue au combat (toute créature attaque les adversaires du contrôleur malgré le mal d'invocation, mais jamais celui-ci), surbrillance comprise.

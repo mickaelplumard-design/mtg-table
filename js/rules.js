@@ -6193,7 +6193,7 @@
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
-    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC'],
+    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
@@ -7207,7 +7207,7 @@
       if (api === 'Dig' && p.RevealOptional === 'True' && (String(p.DigNum || '1') !== '1' || !/^All$/.test(String(p.ChangeNum || '')))) return 'dig reveal';
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.ConditionDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')) return 'optionnel ' + p.OptionalDecider;
-      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
+      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
@@ -8475,11 +8475,21 @@
             if (ids.length) L(s, ctrl, `${ids.length} carte(s) révélée(s) mise(s) au-dessous de la bibliothèque${p.RandomOrder === 'True' ? ' dans un ordre aléatoire' : ''} (§0).`, [me.key], 'sys');
             break;
           }
-          if (api === 'ChangeZoneAll' && from === 'exile' && to === 'library' && /IsRemembered/.test(p.ChangeType || '')) { // « put them on top of your library in any order » (Scroll Rack)
+          if (api === 'ChangeZoneAll' && from === 'exile' && to === 'library' && /IsRemembered/.test(p.ChangeType || '')) { // « put them on top / on the bottom of your library in any order » (Scroll Rack, Dazzling Sphinx)
             const ids = ((me && me.fgMem) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'exile' && fgValid(s, me, fgNoRem(p.ChangeType), { card: s.cards[id] }));
             const byO = {}; for (const id of ids) (byO[s.cards[id].owner] = byO[s.cards[id].owner] || []).push(id);
             const os = Object.keys(byO); if (!os.length) break;
-            for (const q of os) for (const id of byO[q].slice().reverse()) { St().moveCard(s, q, id, { zone: 'library' }, true); const lib = s.players[q].zones.library; const k = lib.indexOf(id); if (k > 0) { lib.splice(k, 1); lib.unshift(id); } }
+            const bottom = p.LibraryPosition === '-1';
+            for (const q of os) {
+              const o2 = byO[q].slice();
+              if (p.RandomOrder === 'True') o2.sort(() => Math.random() - 0.5);
+              for (const id of (bottom ? o2 : o2.slice().reverse())) {
+                St().moveCard(s, q, id, { zone: 'library' }, true); const lib = s.players[q].zones.library; const k = lib.indexOf(id);
+                if (k >= 0) { lib.splice(k, 1); if (bottom) lib.push(id); else lib.unshift(id); }
+              }
+            }
+            if (ids.length) L(s, ctrl, `${ids.length} carte(s) mise(s) ${bottom ? 'au-dessous' : 'au-dessus'} de la bibliothèque${p.RandomOrder === 'True' ? ' dans un ordre aléatoire' : ''} (§0).`, [me.key], 'sys');
+            if (bottom || p.RandomOrder === 'True') break; // pas d'ordre à choisir
             const q = os[0]; if (byO[q].length < 2) break; // une seule carte : pas d'ordre à choisir
             startDig(s, q, s.players[q].zones.library.slice(0, byO[q].length), { what: 'card', n: byO[q].length, dest: 'top', rest: null, fgThen: { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } }, it);
             return;
@@ -8854,6 +8864,7 @@
             who = [...new Set(ts.map((t) => t && t.pid).filter((q) => q && s.players[q]))];
           } else if (p.Defined && /^(Player|EachPlayer|All)$/.test(p.Defined)) who = s.order.filter((x) => s.players[x] && !s.players[x].lost);
           else if (p.Defined && /^(Opponent|Player\.Opponent)$/.test(p.Defined)) who = living(s).filter((x) => x !== caster);
+          else if (p.Defined && /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator)$/.test(p.Defined)) { if (it.ctxPid && s.players[it.ctxPid]) who = [it.ctxPid]; }
           else who = [caster];
           for (const q2 of who) digFor(q2);
           break;
@@ -9784,7 +9795,8 @@
         }
         case 'Play': { // lancer / jouer une carte depuis une zone (gratuitement si WithoutManaCost)
           const zn = ZN[p.ValidZone || 'Exile'];
-          const cands = p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => s.players[q].zones[zn] || [])).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c }));
+          const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => s.players[q].zones[zn] || [])).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c })))
+            .filter((c) => c && (!p.Valid || fgValid(s, me, p.Valid, { card: c })));
           const whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
           const budget = p.WithTotalCMC == null ? null : +p.WithTotalCMC;
           if (budget != null) {
@@ -9798,7 +9810,7 @@
           if (!cands.length) break;
           const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True', exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, forgetRem: p.ForgetRemembered === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True', exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
