@@ -26118,5 +26118,36 @@ t('Angelic Skirmisher : capacité choisie accordée aux créatures alliées jusq
   return true;
 });
 
+// 517. Archon of the Wild Rose : les autres créatures alliées enchantées par tes Auras ont une force et une
+// endurance de base de 4/4 et vol (statique Forge Continuous | Affected$ Creature.YouCtrl+Other+EnchantedBy Aura.YouCtrl |
+// SetPower$ 4 | SetToughness$ 4 | AddKeyword$ Flying)
+t('Archon of the Wild Rose : 4/4 de base et vol pour les créatures enchantées par tes Auras', () => {
+  const AR = 'test:archon-wild-rose';
+  const db2 = Object.assign({}, db);
+  db2[AR] = { key: AR, name: 'Test Archon of the Wild Rose', type: 'Creature — Archon', power: '4', toughness: '4', cmc: 4, cost: '{2}{W}{W}', layout: 'normal',
+    text: 'Flying\nOther creatures you control that are enchanted by Auras you control have base power and toughness 4/4 and have flying.',
+    forge: 'Name:Test Archon of the Wild Rose\nK:Flying\nS:Mode$ Continuous | Affected$ Creature.YouCtrl+Other+EnchantedBy Aura.YouCtrl | SetPower$ 4 | SetToughness$ 4 | AddKeyword$ Flying | Description$ Other creatures you control that are enchanted by Auras you control have base power and toughness 4/4 and have flying.' };
+  const s = H.game(db2);
+  H.add(s, 'A', AR, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const au = H.add(s, 'A', k('Rancor'), 'battlefield');
+  s.cards[au].attachedTo = bear;
+  const bare = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const auB = H.add(s, 'B', k('Rancor'), 'battlefield');
+  s.cards[auB].attachedTo = theirs;
+  const p1 = MT.Rules.pt(s, s.cards[bear]);
+  // 4/4 de base + le +2/+0 de Rancor = 6/4
+  if (p1.p !== 6 || p1.t !== 4) return `créature enchantée = ${p1.p}/${p1.t} (6/4 attendu : base 4/4 + Rancor)`;
+  if (!MT.Rules.kwOf(s, s.cards[bear]).flying) return 'la créature enchantée n’a pas gagné le vol';
+  const pBare = MT.Rules.pt(s, s.cards[bare]);
+  if (pBare.p !== 2 || pBare.t !== 2) return `créature alliée non enchantée = ${pBare.p}/${pBare.t} (2/2 attendu)`;
+  if (MT.Rules.kwOf(s, s.cards[bare]).flying) return 'la créature alliée non enchantée a gagné le vol';
+  const pTheirs = MT.Rules.pt(s, s.cards[theirs]);
+  if (pTheirs.p !== 5 || pTheirs.t !== 3) return `créature adverse enchantée par un Rancor adverse = ${pTheirs.p}/${pTheirs.t} (5/3 attendu : Hill Giant 3/3 + Rancor, pas 4/4 de base)`;
+  if (MT.Rules.kwOf(s, s.cards[theirs]).flying) return 'la créature adverse enchantée par une Aura adverse a gagné le vol';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
