@@ -27428,5 +27428,53 @@ t("Ugin's Binding : exil du cimetière puis retour des permanents non-terrain ad
   return true;
 });
 
+// Grim Reaper's Sprint : Aura qui, à l'entrée, dégage toutes les créatures de son contrôleur
+// et ajoute une phase de combat supplémentaire si c'est sa phase principale (ConditionPhases + ConditionPlayerTurn).
+t("Grim Reaper's Sprint : dégage mes créatures et ajoute un combat en phase principale, pas hors phase", () => {
+  const s = H.game(db);
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const cre2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const opp = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[cre].tapped = true; s.cards[cre2].tapped = true; s.cards[opp].tapped = true;
+  const aura = H.add(s, 'A', k("Grim Reaper's Sprint"), 'hand');
+  H.act(s, 'A', { type: 'cast', id: aura, free: true });
+  if (!s.stack.length) return 'sort non lancé';
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: cre }] });
+  H.resolve(s);
+  if ((s.log || []).some((l) => l.kind === 'manual' && /Grim Reaper/.test(l.msg || ''))) return "ligne ✋ pour Grim Reaper's Sprint";
+  if (H.zone(s, aura) !== 'battlefield') return 'aura zone = ' + H.zone(s, aura);
+  if (s.cards[cre].tapped || s.cards[cre2].tapped) return 'mes créatures restent engagées';
+  if (!s.cards[opp].tapped) return 'la créature adverse a été dégagée';
+  if ((s.turn.extraCombat || 0) !== 1) return 'combat supplémentaire = ' + (s.turn.extraCombat || 0) + ' (1 attendu)';
+  MT.Rules.sba(s);
+  const p = MT.Rules.pt(s, s.cards[cre]);
+  if (p.p !== 4 || p.t !== 4) return 'créature enchantée ' + p.p + '/' + p.t + ' (4/4 attendu)';
+  if (!MT.Rules.kwOf(s, s.cards[cre]).haste) return 'la créature enchantée n’a pas la célérité';
+
+  // Témoin 1 : hors phase principale (combat), pas de combat supplémentaire
+  const s2 = H.game(db);
+  const cr2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield'); s2.cards[cr2].tapped = true;
+  const au2 = H.add(s2, 'A', k("Grim Reaper's Sprint"), 'battlefield');
+  s2.cards[au2].attachedTo = cr2;
+  s2.turn.step = 'bcombat';
+  MT.Rules._fg.fire(s2, 'F:ChangesZone', { card: s2.cards[au2], from: 'hand', to: 'battlefield' });
+  H.resolve(s2);
+  if (s2.cards[cr2].tapped) return 'hors phase principale : les créatures ne sont pas dégagées';
+  if ((s2.turn.extraCombat || 0) !== 0) return 'combat supplémentaire ajouté hors phase principale';
+
+  // Témoin 2 : phase principale mais tour adverse (ConditionPlayerTurn), pas de combat supplémentaire
+  const s3 = H.game(db);
+  const cr3 = H.add(s3, 'A', k('Grizzly Bears'), 'battlefield'); s3.cards[cr3].tapped = true;
+  const au3 = H.add(s3, 'A', k("Grim Reaper's Sprint"), 'battlefield');
+  s3.cards[au3].attachedTo = cr3;
+  s3.turn.pid = 'B'; s3.turn.step = 'main1';
+  MT.Rules._fg.fire(s3, 'F:ChangesZone', { card: s3.cards[au3], from: 'hand', to: 'battlefield' });
+  H.resolve(s3);
+  if (s3.cards[cr3].tapped) return 'tour adverse : les créatures ne sont pas dégagées';
+  if ((s3.turn.extraCombat || 0) !== 0) return 'combat supplémentaire ajouté au tour adverse';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
