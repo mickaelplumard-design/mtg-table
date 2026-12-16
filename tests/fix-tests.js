@@ -25167,5 +25167,56 @@ t("Oreskos Explorer : recherche jusqu'à X Plains, X = joueurs qui contrôlent p
   return true;
 });
 
+// Pia's Revolution : « Whenever a nontoken artifact is put into your graveyard from the battlefield, return
+// that card to your hand unless target opponent has this enchantment deal 3 damage to them. »
+// Mécanique Forge UnlessCost$ DamageYou<3> : le payeur ciblé choisit de subir les blessures pour empêcher l'effet.
+t("Pia's Revolution : UnlessCost DamageYou<3> — l'adversaire ciblé subit 3 blessures ou la carte revient en main", () => {
+  const key = 'test-pia';
+  const forge = "Name:Pia's Revolution\nManaCost:2 R\nTypes:Enchantment\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Artifact.YouOwn+!token | TriggerZones$ Battlefield | Execute$ TrigReturn | TriggerDescription$ Whenever a nontoken artifact is put into your graveyard from the battlefield, return that card to your hand unless target opponent has CARDNAME deal 3 damage to them.\nSVar:TrigReturn:DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Hand | UnlessCost$ DamageYou<3> | UnlessPayer$ Targeted | ValidTgts$ Opponent | IsCurse$ True | Hidden$ True | DefinedPlayer$ You";
+  const db2 = Object.assign({}, db, { [key]: {
+    key, name: "Pia's Revolution", nameFr: null, img: null, type: 'Enchantment',
+    text: "Whenever a nontoken artifact is put into your graveyard from the battlefield, return that card to your hand unless target opponent has this enchantment deal 3 damage to them.",
+    textFr: null, cost: '{2}{R}', cmc: 3, forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const run = (accept, owner) => {
+    const s = H.game(db2);
+    H.add(s, 'A', key, 'battlefield');
+    const ring = H.add(s, owner || 'A', k('Sol Ring'), 'battlefield');
+    const ab = H.add(s, 'B', k('Ancient Grudge'), 'hand');
+    s.prio = { pid: 'B', passed: [] };
+    H.act(s, 'B', { type: 'cast', id: ab, free: true });
+    H.act(s, 'B', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: ring }] });
+    let it = null;
+    for (let i = 0; i < 10 && !it && !(s.choices || []).length; i++) {
+      const pid = s.prio ? s.prio.pid : 'A';
+      H.act(s, pid, { type: 'pass' });
+      it = s.stack.find((x) => x.key === key) || null;
+    }
+    if (!it) return { s, ring, fired: false };
+    // 603.3d : la cible (adversaire) se choisit quand la capacité est mise sur la pile
+    if (it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    H.yes = accept;
+    H.resolve(s);
+    H.yes = true;
+    return { s, ring, fired: true };
+  };
+  // Refus de B : la carte revient en main, aucune blessure
+  const r1 = run(false, 'A');
+  if (!r1.fired) return 'déclencheur absent';
+  if (H.zone(r1.s, r1.ring) !== 'hand' || !r1.s.players.A.zones.hand.includes(r1.ring)) return 'B a refusé : la carte devait revenir en main (zone ' + H.zone(r1.s, r1.ring) + ')';
+  if (r1.s.players.B.life !== 20) return 'B a refusé : PV = ' + r1.s.players.B.life + ' (20 attendu)';
+  // Acceptation de B : Pia's Revolution inflige 3 blessures à B, la carte reste au cimetière
+  const r2 = run(true, 'A');
+  if (H.zone(r2.s, r2.ring) !== 'graveyard') return 'B a payé : la carte devait rester au cimetière (zone ' + H.zone(r2.s, r2.ring) + ')';
+  if (r2.s.players.B.life !== 17) return 'B a payé : PV = ' + r2.s.players.B.life + ' (17 attendu)';
+  if (r2.s.players.A.zones.hand.includes(r2.ring)) return 'B a payé : la carte est revenue en main';
+  // Cas négatif : un artefact qui n'appartient pas à A ne déclenche pas la capacité
+  const r3 = run(false, 'B');
+  if (r3.fired) return 'déclencheur à tort pour un artefact appartenant à B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

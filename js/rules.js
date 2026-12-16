@@ -7275,7 +7275,13 @@
         const tapU = /^tapXType<1\/([^/>]+)(?:\/[^>]*)?>$/.exec(uc);
         // « UnlessCost$ Mandatory PayEnergy<X> » (Aether Refinery) : paiement d'énergie déjà choisi (ChooseNumber) donc forcé
         const ucM = /^Mandatory\s+PayEnergy<([^>]+)>$/.exec(uc);
-        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || (!!ucM && fgAmountOk(sc, ucM[1])) || (!!tapU && fgKnown(tapU[1]));
+        // « … unless target opponent has CARDNAME deal N damage to them » (Pia's Revolution) : le payeur
+        // choisit de subir N blessures de la source, ce qui empêche l'effet. Un paiement « any player /
+        // any opponent may » (UnlessPayer Player/Opponent) demanderait d'interroger chaque joueur tour à tour :
+        // non géré, on le laisse bloqué.
+        const ucDmg = /^DamageYou<([^>]+)>$/.exec(uc);
+        const ucDmgOk = !!ucDmg && fgAmountOk(sc, ucDmg[1]) && !/^(Player|Opponent|Player\.Opponent|Player\.Other|Any|All)$/.test(String(p.UnlessPayer || ''));
+        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || (!!ucM && fgAmountOk(sc, ucM[1])) || ucDmgOk || (!!tapU && fgKnown(tapU[1]));
         const unlOk = ucM
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
@@ -8097,15 +8103,16 @@
         const ucRaw = String(p.UnlessCost || '');
         const mandU = /^Mandatory\s+/.test(ucRaw); const uc0 = ucRaw.replace(/^Mandatory\s+/, '');
         const lc = /^PayLife<(\d+)>$/.exec(uc0); const dc = /^Discard<(\d+)\/Card>$/.exec(uc0); const pe = /^PayEnergy<([^>]+)>$/.exec(uc0);
-        const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
+        const dy = /^DamageYou<([^>]+)>$/.exec(uc0); // « … unless target opponent has CARDNAME deal N damage to them »
+        const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
         const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const payersAll = (defd(p.UnlessPayer || 'TargetedController') || []).map((o) => o && o.pid).filter((q, i2, arr) => q && s.players[q] && arr.indexOf(q) === i2);
-        const cost = lc || dc ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
+        const cost = lc || dc || dy ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
         const scx = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0);
-        const sacCand = (!lc && !dc && !pe && scx && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, scx[2], { card: cc })) : [];
-        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= +scx[1] : planPay(s, payer, cost, 0, 0).ok));
+        const sacCand = (!lc && !dc && !pe && !dy && scx && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, scx[2], { card: cc })) : [];
+        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= +scx[1] : dy ? true : planPay(s, payer, cost, 0, 0).ok));
         if (mandU) { // paiement forcé (déjà choisi, ex. ChooseNumber d'énergie) : pas de question
           if (canPay) {
             if (pe) { const pl = s.players[payer]; pl.pc.energy -= n; energySpent(s, payer, n); L(s, payer, `${pn(s, payer)} paie ${n} énergie (§0).`, [me.key], 'sys'); }
@@ -8137,8 +8144,10 @@
           const swTxt = { CopyPermanent: 'créer un jeton copie', Token: 'créer un jeton', Draw: 'piocher une carte', PutCounter: 'poser un marqueur' }[api] || '';
           addAsk(s, payer, sw
             ? `${pn(s, payer)} : payer ${lc ? n + ' PV' : cost} pour ${swTxt || 'appliquer'} « ${desc} » ?`
-            : `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${desc} ») ?`,
-            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, energy: pe ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw, swRes: p.UnlessResolveSubs || '' }, it.key);
+            : dy
+              ? `${pn(s, payer)} : subir ${n} blessure(s) de ${St().cardName(s, me)} pour empêcher l’effet (« ${desc} ») ?`
+              : `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${desc} ») ?`,
+            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, dmg: dy ? n : 0, energy: pe ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw, swRes: p.UnlessResolveSubs || '' }, it.key);
           return;
         }
         if (sw) { // pas de quoi payer : l'effet de ce nœud n'a pas lieu, la sous-capacité « WhenNotPaid » s'applique (pas « WhenPaid », Clackbridge Troll)
@@ -18636,7 +18645,10 @@
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
       let paid = false;
       if (yes) {
-        if (o.life) { if (s.players[o.payer].life >= o.life) { loseLife(s, o.payer, o.life); paid = true; } }
+        if (o.dmg) { // « … unless target opponent has CARDNAME deal N damage to them » : le payeur subit les blessures de la source
+          if (me && s.players[o.payer] && !s.players[o.payer].lost) { dealDamage(s, me, me.ctrl, { pid: o.payer }, o.dmg, false); paid = true; }
+        }
+        else if (o.life) { if (s.players[o.payer].life >= o.life) { loseLife(s, o.payer, o.life); paid = true; } }
         else if (o.disc) { if (s.players[o.payer].zones.hand.length >= o.disc) { addChoice(s, o.payer, 'discard', o.disc, null, `pour empêcher l’effet de ${St().cardName(s, me)}`); paid = true; } }
         else if (o.energy) { const pl = s.players[o.payer]; if (pl && ((pl.pc || {}).energy || 0) >= o.energy) { pl.pc.energy -= o.energy; energySpent(s, o.payer, o.energy); paid = true; } }
         else { const plan = planPay(s, o.payer, o.cost, 0, 0); if (plan.ok) { execPay(s, o.payer, plan); paid = true; } }
@@ -18645,7 +18657,7 @@
       // UnlessSwitched (« vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu ») : le paiement OUVRE l'effet,
       // et c'est le refus qui déclenche la sous-capacité (« If you didn't create a token this way, … »).
       if (o.switched) {
-        L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.cost}${paid ? ' : l’effet a lieu' : ' : pas d’effet'}.`, [ch.key], o.life ? 'life' : undefined);
+        L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.dmg ? o.dmg + ' blessure(s)' : o.cost}${paid ? ' : l’effet a lieu' : ' : pas d’effet'}.`, [ch.key], o.life || o.dmg ? 'life' : undefined);
         if (/^WhenPaid$/.test(o.swRes || '')) { // Lightning Runner : la sous-capacité ne se résout que si le coût est payé
           if (paid) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.lki || [], unl: o.ref, ok: true });
           return;
@@ -18654,7 +18666,8 @@
         else if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
         return;
       }
-      L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.disc ? 'la défausse de ' + o.disc + ' carte(s)' : o.cost}${paid ? ' : l’effet de §0 n’a pas lieu' : ''}.`, [ch.key], o.life ? 'life' : undefined);
+      const payTxt = o.life ? o.life + ' PV' : o.disc ? 'la défausse de ' + o.disc + ' carte(s)' : o.dmg ? `${o.dmg} blessure(s)` : o.cost;
+      L(s, o.payer, `${pn(s, o.payer)} ${paid ? (o.dmg ? 'subit' : 'paie') : (o.dmg ? 'ne subit pas' : 'ne paie pas')} ${payTxt}${paid ? ' : l’effet de §0 n’a pas lieu' : ''}.`, [ch.key], o.life || o.dmg ? 'life' : undefined);
       if (!paid) { forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.lki || [], unl: o.ref, ok: true }); return; }
       if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
       return;
