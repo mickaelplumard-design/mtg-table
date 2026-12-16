@@ -26498,5 +26498,33 @@ t('Bristlebud Farmer : récupérer un permanent de la meule, même exilé à la 
   return true;
 });
 
+t('Copie avec deux déclencheurs : le jeton est exilé au lancement suivant', () => {
+  const local = Object.assign({}, db, { norinTest: { key: 'norinTest', name: 'Norin and Feldon', type: 'Legendary Creature — Human', text: '{2}{R}, {T}: '+"Create a token that's a copy of target creature card in your graveyard, except it's an artifact in addition to its other types, gains haste, and has \"Whenever a player casts a spell or a creature attacks, exile this token.\" Activate only as a sorcery.", forge: "Name:Norin and Feldon\nA:AB$ CopyPermanent | Cost$ 2 R T | SorcerySpeed$ True | TgtZone$ Graveyard | ValidTgts$ Creature.YouOwn | TgtPrompt$ Select target creature card in your graveyard | AddTypes$ Artifact | PumpKeywords$ Haste | AddSVars$ NorinExile | AddTriggers$ Norin1,Norin2 | SpellDescription$ Create a token that's a copy of target creature card in your graveyard, except it's an artifact in addition to its other types, gains haste, and has \"Whenever a player casts a spell or a creature attacks, exile this token.\" Activate only as a sorcery.\nSVar:Norin1:Mode$ SpellCast | ValidCard$ Card | Execute$ NorinExile | TriggerZones$ Battlefield | TriggerDescription$ Whenever a player casts a spell or a creature attacks, exile this token.\nSVar:Norin2:Mode$ Attacks | ValidCard$ Creature | Execute$ NorinExile | TriggerZones$ Battlefield | Secondary$ True | TriggerDescription$ Whenever a player casts a spell or a creature attacks, exile this token.\nSVar:NorinExile:DB$ ChangeZone | Defined$ Self | Origin$ Battlefield | Destination$ Exile" } });
+  const s = H.game(local);
+  const feldon = H.add(s, 'A', 'norinTest', 'battlefield');
+  s.cards[feldon].sick = false;
+  const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  for (let i = 0; i < 3; i++) { const m = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: m }); }
+  const chk = MT.Rules.activateCheck(s, 'A', feldon, 0, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: feldon, idx: 0 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === feldon);
+  if (!it) return 'la capacité ne s’est pas activée';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, []);
+  if (!cands.some((x) => x.id === giant)) return 'la créature du cimetière n’est pas proposée : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: giant }] });
+  H.resolve(s);
+  if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-3).map((e) => e.msg));
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!tok) return 'aucun jeton copie créé';
+  const d = s.db[tok.key] || {};
+  if (!/Hill Giant/.test(String(d.name || ''))) return 'le jeton n’est pas une copie de Hill Giant : ' + d.name;
+  if (!/\bArtifact\b/.test(String(d.type || '')) || !/\bCreature\b/.test(String(d.type || ''))) return 'type du jeton : ' + d.type;
+  if ((tok.fgTrig || []).length !== 2) return 'déclencheurs absents';
+  const spell = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: spell, free: true }); H.resolve(s);
+  return !s.players.A.zones.battlefield.includes(tok.id) || 'jeton encore présent';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

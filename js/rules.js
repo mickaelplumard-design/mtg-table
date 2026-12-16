@@ -7565,7 +7565,7 @@
       // AddTriggers$ / AddSVars$ (Delina, Wild Mage) : le jeton copié reçoit un déclencheur du script
       if (api === 'CopyPermanent' && (p.AddTriggers || p.AddSVars)) {
         for (const nm of String(p.AddSVars || '').split(' & ').map((x) => x.trim()).filter(Boolean)) if (!sc.svar[nm]) return 'copie svar ' + nm;
-        for (const nm of String(p.AddTriggers || '').split(' & ').map((x) => x.trim()).filter(Boolean)) {
+        for (const nm of String(p.AddTriggers || '').split(/\s*[,&]\s*/).map((x) => x.trim()).filter(Boolean)) {
           const v = sc.svar[nm], tp = v && fgParams(v);
           if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp)) return 'copie déclencheur ' + nm;
           FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'copie déclencheur: ' + w;
@@ -9657,7 +9657,7 @@
               // (« At end of combat, exile this token. ») — fgGrant porte la clé de la source pour retrouver son script.
               if (p.AddTriggers) {
                 const trs = [];
-                for (const nm2 of String(p.AddTriggers).split(' & ')) {
+                for (const nm2 of String(p.AddTriggers).split(/\s*[,&]\s*/)) {
                   const v = sc.svar[nm2.trim()], tp = v && fgParams(v);
                   if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) continue;
                   const m2 = String(tp.TriggerDescription || '').match(/^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
