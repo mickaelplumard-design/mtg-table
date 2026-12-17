@@ -2415,6 +2415,8 @@
         out.push({ scope: 'player', equipOverride: +m[1], needArtifacts: m[2] ? (NA[m[2].toLowerCase()] || +m[2] || 0) : null }); // Puresteel Paladin
       } else if ((m = l.match(/^Activated abilities of creatures you control cost \{(\d+)\} less to activate/i))) {
         out.push({ scope: 'player', actReduce: +m[1] }); // Training Grounds (plancher : 1 mana, géré par planPay)
+      } else if ((m = l.match(/^Cycling abilities you activate cost \{(\d+)\} less to activate\.?$/i))) {
+        out.push({ scope: 'player', p: 0, t: 0, kw: [], cycLess: +m[1] }); // Fluctuator (remise sans plancher : appliquée dans specialCheck)
       } else if (/^During your turn, you may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
         out.push({ scope: 'self', equipInstant: true });
       } else if (/^As long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time$/.test(l)) {
@@ -5869,6 +5871,13 @@
       // « ne peut pas réduire le coût à moins d'un mana » : le générique reste ≥ 1
       if (kind === 'ninjutsu') for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessNinjutsu) abilRed -= st.costLessNinjutsu;
       if (abilRed < 0) { const g0 = parseCost(cost).generic || 0; if (g0 > 0) abilRed = Math.max(abilRed, 1 - g0); }
+    }
+    // « Cycling abilities you activate cost {N} less to activate » (Fluctuator) : remise sur le générique
+    // du coût de recyclage, sans plancher à un mana (un cyclage {2} devient {0}, un cyclage {U} reste {U}).
+    if (kind === 'cycling') {
+      let cycRed = 0;
+      for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.cycLess) cycRed += st.cycLess;
+      if (cycRed) { const g0 = parseCost(cost).generic || 0; abilRed -= Math.min(cycRed, g0); }
     }
     const plan = planPay(s, pid, cost, 0, abilRed);
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost}.` };

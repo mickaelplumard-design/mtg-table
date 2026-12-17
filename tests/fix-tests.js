@@ -28136,5 +28136,56 @@ t("Intégration Friday : Curse of Death's Hold suit le changement de joueur ench
     ? true : `B enchanté ${pB}, A enchanté ${pA}`;
 });
 
+// Fluctuator : « Cycling abilities you activate cost {2} less to activate. » (Forge : S:Mode$ ReduceCost |
+// ValidCard$ Card | ValidSpell$ Activated.Cycling | Activator$ You | Amount$ 2). La capacité de recyclage
+// coûte {2} de moins, sans plancher à un mana : cyclage {2} → gratuit, cyclage {3} → {1}, cyclage {U} inchangé.
+t('Fluctuator : les capacités de recyclage coûtent {2} de moins', () => {
+  const FL = "Name:Fluctuator\nS:Mode$ ReduceCost | ValidCard$ Card | ValidSpell$ Activated.Cycling | Activator$ You | Amount$ 2 | Description$ Cycling abilities you activate cost {2} less to activate.";
+  const db2 = Object.assign({}, db, {
+    fluc: { key: 'fluc', name: 'Fluctuator', type: 'Artifact', cost: '{2}', cmc: 2, power: null, toughness: null, loyalty: null, layout: 'normal', text: 'Cycling abilities you activate cost {2} less to activate.', forge: FL },
+  });
+  const cov = MT.Rules.coverage(db2, 'fluc');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // sans Fluctuator, cyclage {2} impossible sans mana
+  const s0 = H.game(db2);
+  const th0 = H.add(s0, 'A', k('Festering Thicket'), 'hand');
+  if (MT.Rules.specialCheck(s0, 'A', th0, 'cycling').ok) return 'cyclage {2} activable sans mana ni Fluctuator';
+  // avec Fluctuator : cyclage {2} gratuit, la carte va au cimetière et la pioche se résout
+  const s = H.game(db2);
+  H.add(s, 'A', 'fluc', 'battlefield');
+  const th = H.add(s, 'A', k('Festering Thicket'), 'hand');
+  const drawn = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const chk = MT.Rules.specialCheck(s, 'A', th, 'cycling');
+  if (!chk.ok) return 'cyclage {2} refusé avec Fluctuator : ' + chk.why;
+  H.act(s, 'A', { type: 'special', id: th, kind: 'cycling' });
+  if (H.zone(s, th) !== 'graveyard') return 'carte non défaussée : ' + H.zone(s, th);
+  H.resolve(s);
+  if (!s.players.A.zones.hand.includes(drawn)) return 'carte non piochée après le cyclage';
+  // cyclage {3} : ne coûte plus que {1} — refusé sans mana, payable avec un seul terrain
+  const s2 = H.game(db2);
+  H.add(s2, 'A', 'fluc', 'battlefield');
+  const st = H.add(s2, 'A', k('Starstorm'), 'hand');
+  if (MT.Rules.specialCheck(s2, 'A', st, 'cycling').ok) return 'cyclage {3} gratuit avec Fluctuator ({1} attendu)';
+  const mt = H.add(s2, 'A', k('Mountain'), 'battlefield');
+  H.act(s2, 'A', { type: 'tapMana', id: mt });
+  if (!MT.Rules.specialCheck(s2, 'A', st, 'cycling').ok) return 'cyclage {3} non payable avec 1 mana (ne devrait coûter que {1})';
+  // cyclage {U} : la remise ne touche pas le mana coloré
+  const s3 = H.game(db2);
+  H.add(s3, 'A', 'fluc', 'battlefield');
+  const ls = H.add(s3, 'A', k('Lonely Sandbar'), 'hand');
+  if (MT.Rules.specialCheck(s3, 'A', ls, 'cycling').ok) return 'cyclage {U} devenu gratuit';
+  return true;
+});
+
+// Sonde indépendante d'intégration : deux Fluctuators cumulent la remise ({3} → gratuit).
+t('Intégration Friday : Fluctuator se cumule avec un second Fluctuator', () => {
+  const FL = "Name:Fluctuator\nS:Mode$ ReduceCost | ValidCard$ Card | ValidSpell$ Activated.Cycling | Activator$ You | Amount$ 2 | Description$ Cycling abilities you activate cost {2} less to activate.";
+  const s = H.game(Object.assign({}, db, { fluc2: { key: 'fluc2', name: 'Fluctuator', type: 'Artifact', cost: '{2}', cmc: 2, power: null, toughness: null, loyalty: null, layout: 'normal', text: 'Cycling abilities you activate cost {2} less to activate.', forge: FL } }));
+  H.add(s, 'A', 'fluc2', 'battlefield'); H.add(s, 'A', 'fluc2', 'battlefield');
+  const st = H.add(s, 'A', k('Starstorm'), 'hand');
+  return MT.Rules.specialCheck(s, 'A', st, 'cycling').ok ? true : 'cyclage {3} refusé avec deux Fluctuators';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
