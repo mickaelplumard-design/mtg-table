@@ -26526,5 +26526,46 @@ t('Copie avec deux déclencheurs : le jeton est exilé au lancement suivant', ()
   return !s.players.A.zones.battlefield.includes(tok.id) || 'jeton encore présent';
 });
 
+// Rise of the Witch-king : le script Forge « ChangeZone | ChangeType$ Permanent.YouCtrl+!IsRemembered »
+// était refusé (fgNoRem laissait « YouCtrl+! ») et la carte tombait en ✋ ; la carte doit rendre un AUTRE
+// permanent du cimetière (pas la créature qu'on vient de sacrifier, ni un sort), et rester optionnelle.
+t('Rise of the Witch-king : chaque joueur sacrifie, puis on peut renvoyer un autre permanent du cimetière', () => {
+  const RISE = 'Name:Rise of the Witch-king\nA:SP$ Sacrifice | SacValid$ Creature | Defined$ Player | RememberSacrificed$ True | SubAbility$ DBChangeZone | SpellDescription$ Each player sacrifices a creature. If you sacrificed a creature this way, you may return another permanent card from your graveyard to the battlefield.\nSVar:DBChangeZone:DB$ ChangeZone | ConditionDefined$ Remembered | ConditionPresent$ Card.Permanent+YouCtrl | ConditionCompare$ GE1 | Origin$ Graveyard | Destination$ Battlefield | Hidden$ True | ChangeType$ Permanent.YouCtrl+!IsRemembered | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True';
+  const db2 = Object.assign({}, db, {
+    rise: { key: 'rise', name: 'Rise of the Witch-king', type: 'Sorcery', cost: '{2}{B}{G}', cmc: 4, text: 'Each player sacrifices a creature of their choice. If you sacrificed a creature this way, you may return another permanent card from your graveyard to the battlefield.', forge: RISE },
+  });
+  const prep = () => {
+    const s = H.game(db2); s.players.A.pool = { B: 1, G: 1, C: 2 };
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const hills = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const ring = H.add(s, 'A', k('Sol Ring'), 'graveyard');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+    const card = H.add(s, 'A', 'rise', 'hand');
+    MT.Rules.action(s, 'A', { type: 'cast', id: card }, 'A'); H.resolve(s);
+    return { s, bear, hills, ring, bolt, card };
+  };
+  { const { s, bear, hills, ring, bolt, card } = prep();
+    if (H.zone(s, card) !== 'graveyard' || H.zone(s, bear) !== 'graveyard' || H.zone(s, hills) !== 'graveyard') return 'sacrifices ou résolution du sort manquants';
+    if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return '✋ sur la carte : ' + JSON.stringify(s.log.slice(-3).map((e) => e.msg));
+    if (!s.players.A.searching) return 'aucune fenêtre de choix dans le cimetière';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: bolt }); if (H.zone(s, bolt) !== 'graveyard') return 'un éphémère a été renvoyé';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: bear }); if (H.zone(s, bear) !== 'graveyard') return 'la créature sacrifiée (mémorisée) a été renvoyée : « un autre permanent » attendu';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: ring });
+    if (H.zone(s, ring) !== 'battlefield' || s.cards[ring].ctrl !== 'A') return 'Sol Ring n’est pas revenu sous ton contrôle';
+    if (s.players.A.searching) return 'fenêtre de choix restée ouverte'; }
+  { const { s, ring } = prep();
+    if (!s.players.A.searching) return 'aucune fenêtre de choix (refus)';
+    MT.Rules.action(s, 'A', { type: 'searchDone' });
+    if (H.zone(s, ring) !== 'graveyard' || s.players.A.searching) return 'le refus de renvoyer une carte n’est pas respecté'; }
+  { // condition fausse : A n'a sacrifié aucune créature (seul B en avait une)
+    const s = H.game(db2); s.players.A.pool = { B: 1, G: 1, C: 2 };
+    H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const ring = H.add(s, 'A', k('Sol Ring'), 'graveyard');
+    const card = H.add(s, 'A', 'rise', 'hand');
+    MT.Rules.action(s, 'A', { type: 'cast', id: card }, 'A'); H.resolve(s);
+    if (s.players.A.searching || H.zone(s, ring) !== 'graveyard') return 'la condition « If you sacrificed a creature this way » n’est pas respectée'; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

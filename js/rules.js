@@ -7304,7 +7304,7 @@
     }
     return out;
   }
-  const fgNoRem = (spec) => String(spec).split(',').map((a) => a.trim().replace(/\+?IsRemembered\b/, '').replace(/\.\+/, '.').replace(/\.$/, '')).join(',');
+  const fgNoRem = (spec) => String(spec).split(',').map((a) => a.trim().replace(/\+?!?IsRemembered\b/g, '').replace(/\.\+/, '.').replace(/\.$/, '')).join(',');
   // Coût de MANA d'un nœud Forge, écrit en symboles séparés par des espaces (« GW » = {G/W}, « 2 W » = {2}{W}) :
   // payé au moment de la résolution (« you may pay {G/W}. If you do, … »), donc pas un coût non-mana inconnu.
   // Renvoie la forme à braces lisible par planPay (« {G/W} »), ou null si ce n'est pas un pur coût de mana.
@@ -9027,7 +9027,7 @@
           // « Return CARDNAME from your graveyard to the battlefield » sans Defined$ (Persistent Marshstalker, Nemesis Phoenix,
           // Otharri) : la carte déplacée est la source elle-même, qui se trouve dans le cimetière.
           if (api === 'ChangeZone' && from === 'graveyard' && to === 'battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && me && zoneOf(s, me.id) === 'graveyard') p = Object.assign({}, p, { Defined: 'Self' });
-          if (api === 'ChangeZone' && from === 'graveyard' && /IsRemembered/.test(p.ChangeType || '')) { // « Return a creature card put into a graveyard this way » (Danse Macabre) : choix parmi les cartes retenues
+          if (api === 'ChangeZone' && from === 'graveyard' && /IsRemembered/.test(p.ChangeType || '') && !/!IsRemembered/.test(p.ChangeType || '')) { // « Return a creature card put into a graveyard this way » (Danse Macabre) : choix parmi les cartes retenues (mais pas « !IsRemembered » : un AUTRE permanent, cf. Rise of the Witch-king)
             const n = p.ChangeNum ? amt('ChangeNum') : 1; const spec = fgNoRem(p.ChangeType);
             const ids = ((me && me.fgMem) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard' && fgValid(s, me, spec, { card: s.cards[id] }));
             if (!ids.length) { L(s, ctrl, `Aucune carte à renvoyer (§0).`, [me.key], 'sys'); break; }
