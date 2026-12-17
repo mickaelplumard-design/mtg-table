@@ -6794,7 +6794,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -6997,7 +6997,7 @@
     if (/^Spawner>TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nine-Lives Familiar : « draw a card for each -1/-1 counter on it »
     if (/^Remembered\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nils : {X} = marqueurs de la créature attaquante retenue
     if (/^TriggeredTarget\$Counters\.[A-Za-z0-9]+$/.test(base)) return true; // Whispering Specter : marqueurs du joueur blessé par le déclencheur
-    if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
+    if (/^(?:Spawner>)?TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
     if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Cait Sith : valeur de mana de la carte retenue par le déclencheur immédiat
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
     if (base === 'TriggerObjectsAttackers$Amount') return true; // Rabble Rousing : « create that many » (attaquantes du lot de déclenchement)
@@ -7232,7 +7232,7 @@
     }
     else if (base === 'TriggerObjectsAttackers$Amount') // Rabble Rousing : nombre d'attaquantes du lot de déclenchement
       n = (it && it.ctxN != null) ? it.ctxN : (((it && it.ctxIds) || []).length);
-    else if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) { // valeur de mana du sort qui a déclenché (it.ctxSid -> pile)
+    else if (/^(?:Spawner>)?TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) { // valeur de mana du sort qui a déclenché (it.ctxSid -> pile)
       const sp = it && it.ctxSid && (s.stack || []).find((z) => z.sid === it.ctxSid);
       const c0 = sp && sp.cardId && s.cards[sp.cardId];
       n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : (sp ? ((s.db[sp.key] || {}).cmc || 0) : 0);
@@ -8015,7 +8015,7 @@
   function fgLeft(sc, ref, desc, items, name) {
     let all = String(desc || '');
     const seen = new Set(); const walk = (r) => { const p = r && !seen.has(r) && seen.size < 30 && fgNode(sc, r); if (!p) return; seen.add(r); all += ' ' + (p.SpellDescription || '') + ' ' + (p.AdditionalDescription || '') + ' ' + (p.TriggerDescription || '');
-      [p.Execute, p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, p.ExtraPhaseDelayedTrigger, p.ExtraPhaseDelayedTriggerExcute, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
+      [p.Execute, p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, p.OtherwiseSubAbility, p.WinSubAbility, p.LoseSubAbility, p.ExtraPhaseDelayedTrigger, p.ExtraPhaseDelayedTriggerExcute, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
     walk(ref);
     const choice = (t) => t.replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard') // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
       .replace(/\bif a ([a-z' -]+?) card is revealed this way\b/g, 'if it s a $1 card'); // « if a creature card is revealed this way » = « if it's a creature card » (Portes de Durin, Tour de guet isolée, Urza) — fgNorm écrit « it s »
@@ -8613,7 +8613,7 @@
             case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
             // « RememberObjects$ ChosenCardController » (Orzhov Advokist) : les joueurs qui ont choisi une carte
             case 'ChosenCardController': { const seen = new Set(); ((cardOf(me.id) || me).chosenCards || []).forEach((id) => { const cc = cardOf(id); if (cc && cc.ctrl && !seen.has(cc.ctrl)) { seen.add(cc.ctrl); add({ pid: cc.ctrl }); } }); break; }
-            case 'TriggeredSpellAbility': case 'TriggeredSourceSA': add(it.ctxSid && s.stack.some((y) => y.sid === it.ctxSid) ? { sid: it.ctxSid } : null); break;
+            case 'TriggeredSpellAbility': case 'TriggeredSourceSA': case 'Spawner>TriggeredSpellAbility': add(it.ctxSid && s.stack.some((y) => y.sid === it.ctxSid) ? { sid: it.ctxSid } : null); break;
             case 'TriggeredSourceSAController': { const y = it.ctxSid && s.stack.find((z) => z.sid === it.ctxSid); add(y && y.ctrl && s.players[y.ctrl] ? { pid: y.ctrl } : null); break; }
             // « Defined$ DiscardedCards » (Kogla and Yidaro) : la carte défaussée comme coût d'activation (« Discard CARDNAME »)
             case 'DiscardedCards': for (const id of (it.discIds || [])) { const cc = cardOf(id) || s.cards[id]; if (cc) add({ card: cc }); } break;
@@ -10821,7 +10821,7 @@
           const tx = String(p.TriggerDescription || p.SpellDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
           const memT = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean).map((c) => c.id) : [];
           const trigAmt = p.RememberSVarAmount ? fgAmount(s, it, sc, p.RememberSVarAmount, ctx) : null; // Count$TriggerRememberAmount sur la capacité réflexive
-          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [] });
+          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids });
           L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
           break;
         }
@@ -17185,6 +17185,8 @@
       if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false;
         while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') imm = true; // capacité réflexive : sa cible se choisit au déclenchement immédiat, pas ici
+          // « flip a coin. When you win/lose the flip, … » : les branches Win/Lose sont des déclencheurs immédiats (ImmediateTrigger) — leurs cibles se choisissent à leur mise sur la pile, pas au déclenchement du FlipCoin.
+          if (fgApi(nd) === 'FlipCoin' && ['WinSubAbility', 'LoseSubAbility'].some((sx) => { const nb = nd[sx] && fgNode(sc2, nd[sx]); return nb && fgApi(nb) === 'ImmediateTrigger'; })) imm = true;
           // « put a +1/+1 counter on each of any number of target creatures and … any number of target
           // artifacts » (Filigree Vector) : le nombre n'est pas fixe — la sélection se fait à la résolution
           // par liste à cocher (TargetOnly différé), pas dans la fenêtre de ciblage à compte fixe.

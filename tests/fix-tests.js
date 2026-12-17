@@ -28800,5 +28800,78 @@ t('Wildfire Devils : le joueur choisi exile un éphémère/rituel de son cimeti�
   return true;
 });
 
+// 604. Breeches, the Blastmaker : « Whenever you cast your second spell each turn, you may sacrifice an
+// artifact. If you do, flip a coin. When you win the flip, copy that spell. … When you lose the flip,
+// CARDNAME deals damage equal to that spell's mana value to any target. » — `Defined$ Spawner>TriggeredSpellAbility`
+// (Copie du sort déclencheur depuis le FlipCoin réflexif) était refusé (« def Spawner>TriggeredSpellAbility »),
+// le nœud CopySpellAbility et la branche LoseSubAbility tombaient.
+const brForge = `Name:Breeches, the Blastmaker
+K:Menace
+T:Mode$ SpellCast | ValidCard$ Card.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigFlip | ValidActivatingPlayer$ You | ActivatorThisTurnCast$ EQ2 | TriggerDescription$ Whenever you cast your second spell each turn, you may sacrifice an artifact. If you do, flip a coin. When you win the flip, copy that spell. You may choose new targets for the copy. When you lose the flip, CARDNAME deals damage equal to that spell's mana value to any target.
+SVar:TrigFlip:AB$ FlipCoin | Cost$ Sac<1/Artifact> | WinSubAbility$ DBImmediateTrigDamageCopy | LoseSubAbility$ DBImmediateTrigDamage
+SVar:DBImmediateTrigDamageCopy:DB$ ImmediateTrigger | Execute$ TrigCopy | TriggerDescription$ When you win the flip, copy that spell. You may choose new targets for the copy.
+SVar:TrigCopy:DB$ CopySpellAbility | Defined$ Spawner>TriggeredSpellAbility | MayChooseTarget$ True
+SVar:DBImmediateTrigDamage:DB$ ImmediateTrigger | Execute$ TrigDamage | TriggerDescription$ When you lose the flip, CARDNAME deals damage equal to that spell's mana value to any target.
+SVar:TrigDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ X
+SVar:X:Spawner>TriggeredSpellAbility$CardManaCost`;
+const brText = `Menace
+Whenever you cast your second spell each turn, you may sacrifice an artifact. If you do, flip a coin. When you win the flip, copy that spell. You may choose new targets for the copy. When you lose the flip, Breeches deals damage equal to that spell's mana value to any target.`;
+const dbBr = Object.assign({}, db, { brBlast1: { key: 'brBlast1', name: 'Breeches, the Blastmaker', type: 'Legendary Creature — Goblin Pirate', cost: '{1}{U}{R}', cmc: 3, power: '3', toughness: '3', text: brText, forge: brForge } });
+function brResolve(s) {
+  for (let i = 0; i < 120 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    const tgt = s.stack.find((x) => x.needT && !(x.targets || []).length);
+    if (tgt) { MT.Rules.action(s, tgt.ctrl, { type: 'setTargets', sid: tgt.sid, targets: [{ pid: 'B' }] }); continue; }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+}
+
+t('Breeches, the Blastmaker : reconnue par la couverture (copie du sort, dégâts = valeur de mana)', () => {
+  const cov = MT.Rules.coverage(dbBr, 'brBlast1');
+  return cov.manual.length || cov.trigUnknown.length || cov.other.length ? 'lignes non couvertes : ' + JSON.stringify(cov) : true;
+});
+
+t('Breeches, the Blastmaker : 2ᵉ sort + pièce gagnée → artefact sacrifié, sort copié et résolu deux fois', () => {
+  H.yes = true;
+  const s = H.game(dbBr); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'brBlast1', 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const first = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const second = H.add(s, 'A', k('Ponder'), 'hand');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+  H.act(s, 'A', { type: 'cast', id: first, free: true }); H.resolve(s);
+  if (H.zone(s, ring) !== 'battlefield') return 'le premier sort ne doit pas déclencher Breeches';
+  const rnd = Math.random; Math.random = () => 0.1; // gagne la pièce
+  try { H.act(s, 'A', { type: 'cast', id: second, free: true }); brResolve(s); } finally { Math.random = rnd; }
+  if (H.zone(s, ring) !== 'graveyard') return 'Sol Ring non sacrifié : ' + H.zone(s, ring);
+  const msgs = H.log(s, 200);
+  if (!msgs.some((m) => /^Micka copie Ponder\.$/.test(m))) return 'Ponder n’a pas été copié';
+  const res = msgs.filter((m) => /^(?:La copie de )?Ponder se résout\.$/.test(m)).length;
+  if (res !== 2) return 'résolutions de Ponder = ' + res + ' (2 attendues : original + copie)';
+  if ((s.choices || []).length || s.stack.length) return 'choix/pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (msgs.some((m) => /✋/.test(m))) return '✋ dans le journal';
+  return true;
+});
+
+t('Breeches, the Blastmaker : 2ᵉ sort + pièce perdue → dégâts = valeur de mana du sort (4 pour Hill Giant)', () => {
+  H.yes = true;
+  const s = H.game(dbBr); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.B.life = 20;
+  H.add(s, 'A', 'brBlast1', 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const first = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const second = H.add(s, 'A', k('Hill Giant'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: first, free: true }); H.resolve(s);
+  const rnd = Math.random; Math.random = () => 0.9; // perd la pièce
+  try { H.act(s, 'A', { type: 'cast', id: second, free: true }); brResolve(s); } finally { Math.random = rnd; }
+  if (H.zone(s, ring) !== 'graveyard') return 'Sol Ring non sacrifié : ' + H.zone(s, ring);
+  if (s.players.B.life !== 16) return 'vie de Bob = ' + s.players.B.life + ' (16 attendu : 20 − 4)';
+  const msgs = H.log(s, 200);
+  if (msgs.some((m) => /copie de Hill Giant/.test(m))) return 'un sort ne doit pas être copié en cas de pièce perdue';
+  if ((s.choices || []).length || s.stack.length) return 'choix/pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (msgs.some((m) => /✋/.test(m))) return '✋ dans le journal';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
