@@ -28400,5 +28400,46 @@ t('Swordsworn Cavalier : initiative tant qu’un autre Chevalier est arrivé che
   return true;
 });
 
+// Lot 597 : Tempting Contract — RepeatOptionalForEachPlayer (chaque adversaire décide) + PlayerCountRememberedOwner$Amount
+// « Au début de votre entretien, chaque adversaire peut créer un jeton Trésor. Pour chaque adversaire qui fait ainsi, vous créez un jeton Trésor. »
+t('Tempting Contract : chaque adversaire peut créer un Trésor, toi un par adversaire qui accepte', () => {
+  const ck = k('Tempting Contract');
+  const cov = MT.Rules.coverage(db, ck);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game3(db);
+  H.add(s, 'A', ck, 'battlefield');
+  MT.Rules.enter(s, 'upkeep');
+  const asked = [];
+  for (let i = 0; i < 40 && (s.stack.length || (s.choices || []).length); i++) {
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      if (ch.kind === 'ask') asked.push(ch.pid);
+      MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: ch.pid === 'B' });
+      continue;
+    }
+    const q = s.prio ? s.prio.pid : 'A';
+    MT.Rules.action(s, q, { type: 'pass' });
+  }
+  if (asked.join(',') !== 'B,C') return 'questions posées à ' + JSON.stringify(asked);
+  const tre = (p) => Object.values(s.cards).filter((c) => c.token && s.players[p].zones.battlefield.includes(c.id) && /treasure/.test(c.key)).length;
+  if (tre('B') !== 1) return 'B (accepte) devrait avoir 1 trésor, a ' + tre('B');
+  if (tre('C') !== 0) return 'C (refuse) ne devrait pas avoir de trésor, a ' + tre('C');
+  if (tre('A') !== 1) return 'A (un adversaire a accepté) devrait avoir 1 trésor, a ' + tre('A');
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  if ((s.choices || []).length) return 'question restée en attente';
+  // les deux adversaires acceptent : A crée 2 trésors
+  const s2 = H.game3(db);
+  H.add(s2, 'A', ck, 'battlefield');
+  MT.Rules.enter(s2, 'upkeep');
+  for (let i = 0; i < 40 && (s2.stack.length || (s2.choices || []).length); i++) {
+    const ch = (s2.choices || [])[0];
+    if (ch) { if (ch.kind === 'ask') MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, answer: true }); continue; }
+    MT.Rules.action(s2, s2.prio ? s2.prio.pid : 'A', { type: 'pass' });
+  }
+  const tre2 = Object.values(s2.cards).filter((c) => c.token && s2.players.A.zones.battlefield.includes(c.id) && /treasure/.test(c.key)).length;
+  if (tre2 !== 2) return 'A (deux adversaires acceptent) devrait avoir 2 trésors, a ' + tre2;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

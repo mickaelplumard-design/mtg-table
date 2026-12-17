@@ -6743,7 +6743,7 @@
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
-    RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder'],
+    RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
@@ -6853,7 +6853,7 @@
   const FGX_D = /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCard|TriggeredCardLKICopy|TriggeredSpellAbility|Targeted|TargetedPlayer|TargetedCard|Remembered|RememberedLKI|Enchanted|Equipped|Sacrificed|You|Self)$/;
   function fgxOk(base) { let m;
     if ((m = base.match(/^(\w+)\$(\w+(?:\.[A-Z0-9_]+)?)$/)) && FGX_D.test(m[1]) && (FGX_PP.test(m[2]) || FGX_CP.test(m[2]))) return true;
-    if ((m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|Remembered)\$(Highest|Lowest)?(\w+)$/)) && FGX_PP.test(m[3])) return true;
+    if ((m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|Remembered|RememberedOwner)\$(Highest|Lowest)?(\w+)$/)) && FGX_PP.test(m[3])) return true;
     if ((m = base.match(/^PlayerCount(Players|Opponents)\$(Highest|Lowest)Valid (.+)$/))) return fgKnown(m[3]);
     if ((m = base.match(/^PlayerCount(Players|Opponents)\$(Highest|Lowest)Valid(Graveyard|Hand|Exile|Library) (.+)$/))) return fgKnown(m[4]);
     // « that player has more cards in hand / lands / life than each other player » (Battle Angels of Tyr) :
@@ -6895,6 +6895,9 @@
     if ((m = base.match(/^(\w+)\$(\w+(?:\.[A-Z0-9_]+)?)$/)) && FGX_D.test(m[1])) { const k = m[2].replace(/LKI$/, ''); return objs(m[1]).reduce((a, o) => a + (o.pid ? (FGX_PP.test(k) ? pp(o.pid, k) : 0) : (FGX_CP.test(m[2]) ? cp(o.card, k) : 0)), 0); }
     const group = (g) => (g === 'Players' ? living(s) : g === 'Remembered' ? (ctx.remP ? [ctx.remP] : []) : living(s).filter((q) => q !== you));
     const agg = (h, vals) => (!vals.length ? 0 : h === 'Highest' ? Math.max(...vals) : h === 'Lowest' ? Math.min(...vals) : vals.reduce((a, b) => a + b, 0));
+    // « PlayerCountRememberedOwner$Amount » (Tempting Contract) : nombre de propriétaires distincts des cartes retenues
+    // (les jetons Trésor créés par les adversaires qui ont accepté) — « pour chaque adversaire qui fait ainsi »
+    if (base === 'PlayerCountRememberedOwner$Amount') { const seen = new Set(); for (const id of ((me && me.fgMem) || [])) { const c = s.cards[id]; if (c && c.owner) seen.add(c.owner); } return seen.size; }
     if ((m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|Remembered)\$(Highest|Lowest)?(\w+)$/))) return agg(m[2], group(m[1].replace('Registered', '')).map((q) => pp(q, m[3])));
     if ((m = base.match(/^PlayerCount(Players|Opponents)\$(Highest|Lowest)Valid(Graveyard|Hand|Exile|Library)? (.+)$/))) { const z = m[3] ? m[3].toLowerCase() : null;
       return agg(m[2], group(m[1]).map((q) => { const who = Object.assign({}, me || {}, { ctrl: q }); const pool = z ? s.players[q].zones[z].map((id) => s.cards[id]) : bfCards(s); return pool.filter((c) => c && fgValid(s, who, m[4], { card: c })).length; })); }
@@ -10000,6 +10003,7 @@
           if (!each.length) { if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: ctx.ti || 0, last: ctx.last }); return; }
           const bodyCh = cardOf(me.id) || me;
           it.fgRE = { each, i: 0, sc, sub: p.RepeatSubAbility, main: p.SubAbility || null, ctx, me, src: me, lki: ctx.lki || [], ti: ctx.ti || 0, last: ctx.last,
+            optEach: p.RepeatOptionalForEachPlayer === 'True', optMsg: p.RepeatOptionalMessage || '',
             hadCh: Object.prototype.hasOwnProperty.call(bodyCh, 'chosenType'), oldCh: bodyCh.chosenType };
           fgRENext(s, it); return; }
         case 'CopyPermanent': {
@@ -11400,6 +11404,16 @@
   function fgRENext(s, it) {
     const st = it.fgRE; if (!st) return;
     while (st.i < st.each.length) {
+      // « each opponent may … » (Tempting Contract, Tempt with …) : la question est posée au joueur concerné,
+      // et la sous-capacité ne s'exécute que s'il accepte (RepeatOptionalForEachPlayer).
+      if (st.optEach && st.each[st.i].remP != null) {
+        const q = st.each[st.i].remP;
+        if (!s.players[q] || s.players[q].lost) { st.i++; continue; }
+        const meO = s.cards[st.me.id] || st.me;
+        const fr = frSentence(s, meO && meO.key, it.text || '') || String(st.optMsg || '');
+        addAsk(s, q, `${St().cardName(s, meO)} : ${fr ? '« ' + fr + ' » — ' : ''}le faire ?`, { op: 'fgREOpt', it }, meO.key);
+        return;
+      }
       if (st.each[st.i].ctype) { const bodyCh = s.cards[st.me.id] || st.me; bodyCh.chosenType = st.each[st.i].ctype; }
       const cx = Object.assign({}, st.ctx, st.each[st.i], { ok: false, opt: false });
       const n0 = (s.choices || []).length;
@@ -19255,6 +19269,19 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'fgREOpt') { // « chaque adversaire peut … » (RepeatOptionalForEachPlayer : Tempting Contract, Tempt with …)
+      const it0 = ch.op.it; const st = it0 && it0.fgRE; if (!st) return true;
+      const ent = st.each[st.i]; if (!ent) return true;
+      const me0 = s.cards[st.me.id] || st.me;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} choisit de ne pas le faire (§0).`, [me0 && me0.key], 'sys'); st.i++; fgRENext(s, it0); return true; }
+      const cx = Object.assign({}, st.ctx, ent, { ok: false, opt: false });
+      const n0 = (s.choices || []).length;
+      cx.reAfter = () => { st.i++; fgRENext(s, it0); };
+      forgeRun(s, it0, st.sc, st.sub, cx);
+      if ((s.choices || []).length > n0) return true;
+      st.i++; fgRENext(s, it0);
+      return true;
+    }
     if (ch.op && ch.op.op === 'fgVoteMore') { // vote supplémentaire facultatif (Ballot Broker, Tivit)
       const v = ch.op.v;
       if (yes) votePick(s, v, ch.pid);
