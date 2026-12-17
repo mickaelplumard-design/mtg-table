@@ -28589,5 +28589,166 @@ t('The Foretold Soldier : doit être bloquée si possible ; blessures → exilé
   return true;
 });
 
+// 602. Infiltration (Sneak) : coût alternatif pendant l'étape de déclaration des bloqueurs — on renvoie un
+// attaquant non bloqué que l'on contrôle, la créature arrive engagée et attaquante. Karai et Turncoat Kunoichi
+// lisent en plus « Card.sneaked » / « Card.ThisTurnEntered+sneaked » (« si le coût d'infiltration a été payé »).
+const mkSneak = (key, name, type, cost, cmc, p, t, text, forge) => ({ key, name, type, cost, cmc, power: p, toughness: t, text, forge });
+const splForge = `Name:Splinter, Hamato Yoshi
+K:Sneak:B
+K:Menace
+S:Mode$ Continuous | Affected$ Ninja.Other+YouCtrl | AddPower$ 1 | AddToughness$ 1 | Description$ Other Ninjas you control get +1/+1.`;
+const splText = `Sneak {B} (You may cast this spell for {B} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)
+Menace (This creature can't be blocked except by two or more creatures.)
+Other Ninjas you control get +1/+1.`;
+const dbSpl = Object.assign({}, db, { splSneak1: mkSneak('splSneak1', 'Splinter, Hamato Yoshi', 'Legendary Creature — Mutant Ninja Rat', '{1}{B}', 2, '1', '3', splText, splForge) });
+
+t('Splinter, Hamato Yoshi : infiltration — renvoie un attaquant non bloqué, arrive engagé et attaquant', () => {
+  const cov = MT.Rules.coverage(dbSpl, 'splSneak1');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(dbSpl); s.turn = { pid: 'A', n: 20, step: 'blockers' }; s.prio = { pid: 'A', passed: [] };
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const sp = H.add(s, 'A', 'splSneak1', 'hand');
+  s.combat = { attackers: { [atk]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+  s.players.A.pool = { B: 1 }; // le coût imprimé {1}{B} n'est pas payable : seul le coût d'infiltration {B} part
+  const ha = MT.Rules.handAlts(s, 'A', s.cards[sp]);
+  const idx = ha.findIndex((h) => h.sneak);
+  if (idx < 0) return 'voie d’infiltration absente : ' + JSON.stringify(ha.map((h) => h.via));
+  if (!ha[idx].ok || !ha[idx].cands.includes(atk)) return 'attaquant non bloqué attendu comme candidat : ' + JSON.stringify(ha[idx]);
+  if (MT.Rules.castCheck(s, 'A', sp, { hAlt: idx }).ok) return 'lancement accepté sans créature à renvoyer';
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp, hAlt: idx, pick: atk }, 'A');
+  if (!s.players.A.zones.hand.includes(atk)) return 'l’attaquant n’est pas revenu en main';
+  H.resolve(s);
+  const c = s.cards[sp];
+  if (!s.players.A.zones.battlefield.includes(sp)) return 'Splinter n’arrive pas : ' + H.zone(s, sp);
+  if (!c.tapped) return 'Splinter n’est pas engagé';
+  if (!(s.combat && s.combat.attackers && s.combat.attackers[sp] === 'B')) return 'Splinter n’attaque pas : ' + JSON.stringify(s.combat && s.combat.attackers);
+  if (c.sneakT !== s.turn.n) return 'sneakT=' + c.sneakT;
+  // un attaquant bloqué ne peut pas être renvoyé pour infiltration
+  const s2 = H.game(dbSpl); s2.turn = { pid: 'A', n: 20, step: 'blockers' }; s2.prio = { pid: 'A', passed: [] };
+  const a2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield'); const b2 = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  const sp2 = H.add(s2, 'A', 'splSneak1', 'hand');
+  s2.combat = { attackers: { [a2]: 'B' }, blockers: { [b2]: a2 }, extra: {}, pw: {}, pending: [] };
+  const ha2 = MT.Rules.handAlts(s2, 'A', s2.cards[sp2]).find((h) => h.sneak);
+  if (ha2.ok || ha2.cands.length) return 'un attaquant bloqué est accepté : ' + JSON.stringify(ha2);
+  // hors de l'étape de déclaration des bloqueurs : aucune cible
+  s2.turn.step = 'main1'; s2.combat = { attackers: { [a2]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+  const ha3 = MT.Rules.handAlts(s2, 'A', s2.cards[sp2]).find((h) => h.sneak);
+  if (ha3.ok || ha3.cands.length) return 'infiltration possible hors de l’étape des bloqueurs : ' + JSON.stringify(ha3);
+  return true;
+});
+
+const karForge = `Name:Karai, Future of the Foot
+K:Sneak:2 W B
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigReturn | TriggerZones$ Battlefield | TriggerDescription$ Whenever NICKNAME deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.
+SVar:TrigReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature card in your graveyard | ConditionDefined$ Self | ConditionPresent$ Card.ThisTurnEntered+sneaked | ConditionCompare$ EQ0 | SubAbility$ DBRevive
+SVar:DBRevive:DB$ ChangeZone | Defined$ Targeted | Origin$ Graveyard | Destination$ Battlefield | ConditionDefined$ Self | ConditionPresent$ Card.ThisTurnEntered+sneaked`;
+const karText = `Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. She enters tapped and attacking.)
+Whenever Karai deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.`;
+const dbKar = Object.assign({}, db, { karSneak1: mkSneak('karSneak1', 'Karai, Future of the Foot', 'Legendary Creature — Human Ninja', '{1}{W}{B}', 3, '3', '3', karText, karForge) });
+
+t('Karai, Future of the Foot : infiltration → la carte revient sur le champ de bataille au lieu de la main', () => {
+  const cov = MT.Rules.coverage(dbKar, 'karSneak1');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  // 1) lancée par infiltration : le déclencheur renvoie la carte sur le champ de bataille
+  {
+    const s = H.game(dbKar); s.turn = { pid: 'A', n: 30, step: 'blockers' }; s.prio = { pid: 'A', passed: [] };
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const kar = H.add(s, 'A', 'karSneak1', 'hand');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+    s.combat = { attackers: { [atk]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+    s.players.A.pool = { C: 2, W: 1, B: 1 };
+    const hi = MT.Rules.handAlts(s, 'A', s.cards[kar]).findIndex((h) => h.sneak);
+    if (hi < 0) return 'voie d’infiltration absente';
+    MT.Rules.action(s, 'A', { type: 'cast', id: kar, hAlt: hi, pick: atk }, 'A');
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(kar)) return 'Karai n’arrive pas : ' + H.zone(s, kar);
+    if (!(s.combat && s.combat.attackers && s.combat.attackers[kar] === 'B')) return 'Karai n’attaque pas';
+    MT.Rules.dealDamage(s, s.cards[kar], 'A', { pid: 'B' }, 3, true);
+    for (let i = 0; i < 30; i++) {
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.nT && !(top.targets || []).length) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: giant }] }); continue; }
+      if (!s.stack.length && !(s.choices || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (H.zone(s, giant) !== 'battlefield') return 'infiltrée : la carte va en ' + H.zone(s, giant) + ' au lieu du champ de bataille';
+  }
+  // 2) lancée normalement (sans infiltration) : la carte revient en main
+  {
+    const s = H.game(dbKar); s.turn = { pid: 'A', n: 31, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const kar = H.add(s, 'A', 'karSneak1', 'hand');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+    s.players.A.pool = { C: 1, W: 1, B: 1 };
+    MT.Rules.action(s, 'A', { type: 'cast', id: kar }, 'A');
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(kar)) return 'Karai (lancement normal) n’arrive pas';
+    MT.Rules.dealDamage(s, s.cards[kar], 'A', { pid: 'B' }, 3, true);
+    for (let i = 0; i < 30; i++) {
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.nT && !(top.targets || []).length) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: giant }] }); continue; }
+      if (!s.stack.length && !(s.choices || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (!s.players.A.zones.hand.includes(giant)) return 'sans infiltration : la carte va en ' + H.zone(s, giant) + ' au lieu de la main';
+  }
+  return true;
+});
+
+const tcForge = `Name:Turncoat Kunoichi
+K:Sneak:2 W B
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTrap | TriggerDescription$ When this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile the chosen creature.
+SVar:TrigTrap:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | Duration$ UntilHostLeavesPlay | ConditionDefined$ TriggeredCard | ConditionPresent$ Card.sneaked | ConditionCompare$ EQ0 | SubAbility$ DBExile
+SVar:DBExile:DB$ ChangeZone | Defined$ Targeted | Origin$ Battlefield | Destination$ Exile | ConditionDefined$ TriggeredCard | ConditionPresent$ Card.sneaked`;
+const tcText = `Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. It enters tapped and attacking.)
+When this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile the chosen creature.`;
+const dbTc = Object.assign({}, db, { tcSneak1: mkSneak('tcSneak1', 'Turncoat Kunoichi', 'Creature — Mutant Ninja Fox', '{2}{W}', 3, '3', '2', tcText, tcForge) });
+
+t('Turncoat Kunoichi : infiltration → exile définitive ; lancement normal → exil jusqu’au départ de la créature', () => {
+  const cov = MT.Rules.coverage(dbTc, 'tcSneak1');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  // 1) infiltrée : la cible est exilée définitivement
+  {
+    const s = H.game(dbTc); s.turn = { pid: 'A', n: 40, step: 'blockers' }; s.prio = { pid: 'A', passed: [] };
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const tc = H.add(s, 'A', 'tcSneak1', 'hand');
+    const prey = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.combat = { attackers: { [atk]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+    s.players.A.pool = { C: 2, W: 1, B: 1 };
+    const hi = MT.Rules.handAlts(s, 'A', s.cards[tc]).findIndex((h) => h.sneak);
+    if (hi < 0) return 'voie d’infiltration absente';
+    MT.Rules.action(s, 'A', { type: 'cast', id: tc, hAlt: hi, pick: atk }, 'A');
+    for (let i = 0; i < 40; i++) {
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.nT && !(top.targets || []).length) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: prey }] }); continue; }
+      if (!s.stack.length && !(s.choices || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (H.zone(s, prey) !== 'exile') return 'cible non exilée : ' + H.zone(s, prey);
+    MT.Rules.dealDamage(s, s.cards[atk], 'A', s.cards[tc], 5, false); MT.Rules.sba(s); H.resolve(s);
+    if (H.zone(s, tc) !== 'graveyard') return 'Turncoat ne meurt pas : ' + H.zone(s, tc);
+    if (H.zone(s, prey) !== 'exile') return 'infiltrée : la cible revient du ' + H.zone(s, prey) + ' au départ de Turncoat';
+  }
+  // 2) lancée normalement : exil jusqu'au départ de Turncoat, puis retour
+  {
+    const s = H.game(dbTc); s.turn = { pid: 'A', n: 41, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const tc = H.add(s, 'A', 'tcSneak1', 'hand');
+    const prey = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.players.A.pool = { C: 2, W: 1 };
+    MT.Rules.action(s, 'A', { type: 'cast', id: tc }, 'A');
+    for (let i = 0; i < 40; i++) {
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.nT && !(top.targets || []).length) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: prey }] }); continue; }
+      if (!s.stack.length && !(s.choices || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (H.zone(s, prey) !== 'exile') return 'sans infiltration : cible non exilée : ' + H.zone(s, prey);
+    MT.Rules.dealDamage(s, s.cards[prey], 'B', s.cards[tc], 0, false);
+    const src = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[tc], 5, false); MT.Rules.sba(s); H.resolve(s);
+    if (H.zone(s, tc) !== 'graveyard') return 'Turncoat (normale) ne meurt pas : ' + H.zone(s, tc);
+    if (H.zone(s, prey) !== 'battlefield') return 'la cible n’est pas revenue du ' + H.zone(s, prey) + ' après le départ de Turncoat';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
