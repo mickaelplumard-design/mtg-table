@@ -2453,6 +2453,8 @@
         out.push({ scope: 'player', untapOneLand: true, needsUntapped: true }); // Winter Orb
       } else if ((m = l.match(/^Face-down creature spells you cast cost \{(\d+)\} less to cast\.?$/i))) {
         out.push({ scope: 'self', chiselFaceDown: +m[1] }); // Dream Chisel
+      } else if (/^All creatures able to block (?:enchanted|equipped) creature do so\.?$/i.test(l)) {
+        out.push({ scope: 'att', kw: [], lureAll: true }); // Lure, Nemesis Mask
       } else if (/^Enchanted creature has protection from the chosen colou?r\.?(?: This effect doesn't remove CARDNAME\.?)?$/i.test(l)) {
         out.push({ scope: 'att', kw: [], attProChosenColor: true }); // Flickering Ward
       } else if (/^Enchanted permanent is a colorless land with "\{T\}: Add \{C\}" and loses all other card types and abilities\.?$/i.test(l)) {
@@ -22580,7 +22582,8 @@
           const b = s.cards[id]; if (!b || b.tapped || !isCreature(s.db, b)) continue;
           const mb = b.mustBlock && s.turn && b.mustBlock.turn === s.turn.n && s.cards[b.mustBlock.att] && cb.attackers[b.mustBlock.att] ? s.cards[b.mustBlock.att] : null;
           if (mb && !blockedBy(s, id).includes(mb.id) && myDefs.indexOf(cb.attackers[mb.id]) >= 0 && canBlockAtt(s, b, mb)) { warn(s, pid, '§0 doit bloquer §1 si possible.', [b.key, mb.key]); return true; }
-          { const lure = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && cb.attackers[a.id] === b.ctrl && info(s.db, a).rmods.some((r) => r.k === 'lureAll') && canBlockAtt(s, b, a));
+          { const isLure = (a) => info(s.db, a).rmods.some((r) => r.k === 'lureAll') || bfCards(s).some((o) => o.attachedTo === a.id && info(s.db, o).statics.some((st) => st.lureAll));
+            const lure = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && cb.attackers[a.id] === b.ctrl && isLure(a) && canBlockAtt(s, b, a));
             if (lure.length && canBlockAny(s, b, b.ctrl) && !lure.some((a) => blockedBy(s, id).includes(a.id))) { warn(s, pid, '§0 doit bloquer §1 (toutes les créatures capables de la bloquer le font).', [b.key, lure[0].key]); return true; } }
           // « That creature must be blocked this combat if able » (Neyith of the Dire Hunt) : 509.1c, le défenseur
           // doit bloquer si un de ses bloqueurs disponibles le peut. Échappatoire après trois refus (joueur automatique).

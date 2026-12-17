@@ -29848,5 +29848,39 @@ t('Metalworker : révèle n’importe quel nombre de cartes d’artefact de la m
   } finally { H.multiValues = old; }
 });
 
+// Lure / Nemesis Mask : « All creatures able to block enchanted/equipped creature do so. » — la statique portée
+// par l'aura ou l'équipement impose au défenseur de bloquer la créature attaquante si un bloqueur le peut.
+t('Lure et Nemesis Mask : toutes les créatures capables de bloquer l’attaquante le font', () => {
+  for (const key of [k('Lure'), k('Nemesis Mask')]) {
+    const nom = db[key].name;
+    const cov = MT.Rules.coverage(db, key);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return nom + ' encore bloquée : ' + JSON.stringify(gaps);
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 90, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const blk = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const att = H.add(s, 'A', key, 'battlefield');
+    s.cards[att].attachedTo = atk;
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    MT.Rules.enter(s, 'blockers');
+    H.act(s, 'B', { type: 'confirmBlock' });
+    if (!s.lastWarn || !/doit bloquer/.test(s.lastWarn.msg || '')) return nom + ' : blocage nul accepté : ' + JSON.stringify(s.lastWarn);
+    H.act(s, 'B', { type: 'block', id: blk, att: atk });
+    H.act(s, 'B', { type: 'confirmBlock' });
+    if (s.combat.blockers[blk] !== atk) return nom + ' : blocage refusé : ' + JSON.stringify(s.combat.blockers);
+  }
+  // Témoin : sans Lure, le défenseur peut ne pas bloquer.
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 90, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const a2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: a2, def: 'B' }); H.act(s2, 'A', { type: 'confirmAttack' });
+  MT.Rules.enter(s2, 'blockers');
+  H.act(s2, 'B', { type: 'confirmBlock' });
+  if ((s2.combat.pending || []).includes('B')) return 'sans Lure, le refus de bloquer est refusé à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
