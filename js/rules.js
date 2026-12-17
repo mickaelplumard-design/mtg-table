@@ -2263,6 +2263,7 @@
       }
       if ((m = l.match(/^Creatures you control(?: with (\w+))? can attack as though they didn't have defender$/i))) { out.push({ scope: 'you', withKw: m[1] ? m[1].toLowerCase() : null, p: 0, t: 0, kw: ['attackDef'] }); continue; }
       if ((m = l.match(/^Each (legendary|token) creature you control gets ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', sub: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), p: +m[2], t: +m[3], kw: [] }); continue; }
+      if (/^(?:CARDNAME|this creature) must be blocked if able$/i.test(l)) { out.push({ scope: 'self', mustBlocked: true, p: 0, t: 0, kw: [] }); continue; } // The Foretold Soldier
       if (/^(?:prevent all combat damage that would be dealt to and dealt by CARDNAME|prevent all combat damage that would be dealt to or dealt by CARDNAME)$/i.test(l)) { out.push({ scope: 'self', fogSelf: true, p: 0, t: 0, kw: [] }); continue; } // Fog Bank
       if (/^prevent all combat damage that would be dealt to CARDNAME$/i.test(l)) { out.push({ scope: 'self', fogTo: true, p: 0, t: 0, kw: [] }); continue; } // Seraph of the Sword
       if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) { out.push({ scope: 'you', fogCre: true, p: 0, t: 0, kw: [] }); continue; } // Statecraft
@@ -4915,7 +4916,11 @@
         && (!mp0 || !mp0.selfType || new RegExp('\\b' + mp0.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
       const permanentOk = !mp0 || !mp0.permanentSpell || (!land && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type));
       if (mp0 && mpSub && permanentOk && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey });
-      const fo = rmk('foretell'); if (c.foretold && c.owner === pid && fo && s.turn && s.turn.n > c.foretold) out.push({ alt: 'foretell', via: 'prédite', cost: fo.cost });
+      const fo = rmk('foretell');
+      if (c.foretold && c.owner === pid && s.turn && s.turn.n > c.foretold) {
+        if (c.foretoldCost) out.push({ alt: 'foretell', via: 'prédite', cost: c.foretoldCost });
+        else if (fo) out.push({ alt: 'foretell', via: 'prédite', cost: fo.cost });
+      }
       if (c.plotted && c.owner === pid && s.turn && s.turn.n > c.plotted && my) out.push({ alt: 'plot', via: 'préparée (plot), sans payer son coût', free: true, sorcery: true });
       if (my && c.owner !== pid && rm.stash.some((k) => (c.counters || {})[k] > 0)) out.push({ alt: 'stash', via: 'depuis l’exil (marqueur)', anyMana: true, land });
       // « you may play cards exiled with CARDNAME » (Evendo Brushrazer)
@@ -5583,7 +5588,7 @@
     if (loc.zone === 'command') c.casts = (c.casts || 0) + 1;
     c.ctrl = pid; c.tapped = false; c.faceDown = false;
     const way = chk.way;
-    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.plotted = 0; c.escaped = false;
+    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0; c.escaped = false;
     if (way) {
       if (way.back) c.back = true; // perturbation : lancée sur sa face arrière
       if (way.gySrc) { p.gyUsed = p.gyUsed || {}; p.gyUsed[way.gySrc] = s.turn.n; }
@@ -6735,7 +6740,7 @@
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
@@ -8196,6 +8201,19 @@
     return p.DB === 'ChangeTargets' && p.Defined === 'ValidStack SpellAbility' && p.Optional === 'True' &&
       Object.keys(p).every((k) => ['DB', 'Defined', 'Optional', 'SpellDescription', 'StackDescription'].includes(k));
   }
+  // « It becomes foretold. Its foretell cost is its mana cost reduced by {2}. » (ChangeZone Forge
+  // Foretold$ True + ForetoldCost$ True — Ethereal Valkyrie, The Foretold Soldier). Un card exilé
+  // ainsi peut être lancé à partir d'un tour ultérieur pour ce coût de prédiction.
+  function fgForetellCard(s, cc, p, byPid) {
+    if (!cc || !p || p.Foretold !== 'True') return;
+    cc.foretold = s.turn ? s.turn.n : 1;
+    if (p.ForetoldCost === 'True') {
+      const mc = String(((s.db[cc.key] || {}).cost) || '');
+      const g = parseCost(mc).generic || 0; const cut = Math.min(2, g);
+      cc.foretoldCost = cut ? (g > cut ? mc.replace('{' + g + '}', '{' + (g - cut) + '}') : mc.replace('{' + g + '}', '')) : mc;
+    }
+    fire(s, 'F:Foretell', { pid: byPid, card: cc });
+  }
   function forgeRun(s, it, sc, ref, ctx) {
     const ctrl = it.ctrl; const me = ctx.me;
     if (!ctx.resK && me && s.cards[me.id]) { const cc = s.cards[me.id];
@@ -9568,7 +9586,7 @@
             // Le choix d'une carte retenue (IsRemembered, exilée par la sous-capacité précédente) doit attendre la
             // fenêtre : la suite (Cleanup qui vide fgMem) ne peut pas s'exécuter avant que le joueur ait choisi.
             const pickSub = wait || (!!p.SubAbility && /IsRemembered/.test(p.ChangeType || ''));
-            startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, fd: p.ExileFaceDown === 'True', mem: wait ? me.id : null, atkPid, eotHome, eotSac, srcId: to === 'exile' ? me.id : undefined, fgThen: pickSub ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, fd: p.ExileFaceDown === 'True', foretold: p.Foretold === 'True', foretoldCost: p.ForetoldCost === 'True', mem: wait ? me.id : null, atkPid, eotHome, eotSac, srcId: to === 'exile' ? me.id : undefined, fgThen: pickSub ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (pickSub) return;
             break;
           }
@@ -9684,6 +9702,7 @@
             else if (to === 'library') { St().moveCard(s, ctrl, c.id, { zone: 'library', pos: p.LibraryPosition === '-1' ? 'bottom' : null }, true); if (p.Shuffle === 'True' && api === 'ChangeZone') St().shuffleLib(s, c.owner); }
             else {
               St().moveCard(s, ctrl, c.id, { zone: to }, true); if (to === 'exile' && p.ExileFaceDown === 'True') c.faceDown = true;
+              if (to === 'exile' && p.Foretold === 'True') { if (c.faceDown) c.exileLook = ctrl; fgForetellCard(s, c, p, ctrl); }
               if (to === 'exile' && me && ((info(s.db, me).statics || []).some((st) => st.gainActs && st.gainFrom === 'exile'))) c.exBy = me.id; // Agatha's Soul Cauldron
               // « Card.ExiledWithSource » (Currency Converter) : carte exilée par un effet de la source — retenue
               // ici car s.resSrc est effacé par sba() quand un choix (you may) s'intercale avant la suite.
@@ -16786,7 +16805,7 @@
     const p = s.players[pid];
     const spec = cardSpec(o.what);
     p.searching = true; p.peek = [];
-    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: !!o.optional, zone: o.zone || 'graveyard', fd: !!o.fd, atkPid: o.atkPid || null, eotHome: !!o.eotHome, eotSac: !!o.eotSac }, spec);
+    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: !!o.optional, zone: o.zone || 'graveyard', fd: !!o.fd, foretold: !!o.foretold, foretoldCost: !!o.foretoldCost, atkPid: o.atkPid || null, eotHome: !!o.eotHome, eotSac: !!o.eotSac }, spec);
     if (o.dest === 'bottom' || (o.dest === 'top' && o.zone === 'hand')) p.search.reveal = false; // carte cachée : pas révélée
     if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
     if (o.attachTo) p.search.attachTo = o.attachTo;                       // la carte choisie arrive attachée
@@ -16915,7 +16934,7 @@
     else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) hs.hideId = id; if (sp.permSelf) { c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid, until: 'forever', n: 0, selfType: sp.permSelf }); L(s, pid, `§0 reste exilée : tu peux la lancer si c'est un sort de ${sp.permSelf === 'Creature' ? 'créature' : sp.permSelf}.`, [c.key], 'sys'); } L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
     else if (dest === 'mark') { /* reste dans la bibliothèque, retenue (sp.mem) */ }
     else if (dest === 'hand') { St().moveCard(s, pid, id, { zone: 'hand' }, true); if (!sp.reveal) L(s, pid, `${pn(s, pid)} prend une carte dans sa bibliothèque.`); else L(s, pid, `${pn(s, pid)} met §0 dans sa main.`, [c.key]); }
-    else { const toZ = dest === 'gy' ? 'graveyard' : 'exile'; const keepSrc = s.resSrc; if (toZ === 'exile' && sp.srcId && s.cards[sp.srcId]) s.resSrc = sp.srcId; try { St().moveCard(s, pid, id, { zone: toZ }, true); } finally { s.resSrc = keepSrc; } L(s, pid, toZ === 'exile' ? `${pn(s, pid)} exile §0${sp.fd ? ' face cachée' : ''}${LQ !== pid ? ' (bibliothèque de ' + pn(s, LQ) + ')' : ''}.` : `${pn(s, pid)} met §0 au cimetière.`, [c.key]); }
+    else { const toZ = dest === 'gy' ? 'graveyard' : 'exile'; const keepSrc = s.resSrc; if (toZ === 'exile' && sp.srcId && s.cards[sp.srcId]) s.resSrc = sp.srcId; try { St().moveCard(s, pid, id, { zone: toZ }, true); } finally { s.resSrc = keepSrc; } if (toZ === 'exile' && sp.fd) c.faceDown = true; if (toZ === 'exile' && sp.foretold) { if (c.faceDown) c.exileLook = pid; fgForetellCard(s, c, { Foretold: 'True', ForetoldCost: sp.foretoldCost ? 'True' : 'False' }, pid); } L(s, pid, toZ === 'exile' ? `${pn(s, pid)} exile §0${sp.fd ? ' face cachée' : ''}${LQ !== pid ? ' (bibliothèque de ' + pn(s, LQ) + ')' : ''}.` : `${pn(s, pid)} met §0 au cimetière.`, [c.key]); }
     if (sp.mem && s.cards[sp.mem]) s.cards[sp.mem].fgMem = (s.cards[sp.mem].fgMem || []).concat(id);
     if (sp.picked >= (sp.n || 1)) finishSearch(s, pid); // n absent = une seule carte : sinon la fenêtre reste ouverte
   }
@@ -22123,7 +22142,7 @@
             if (lure.length && canBlockAny(s, b, b.ctrl) && !lure.some((a) => blockedBy(s, id).includes(a.id))) { warn(s, pid, '§0 doit bloquer §1 (toutes les créatures capables de la bloquer le font).', [b.key, lure[0].key]); return true; } }
           // « That creature must be blocked this combat if able » (Neyith of the Dire Hunt) : 509.1c, le défenseur
           // doit bloquer si un de ses bloqueurs disponibles le peut. Échappatoire après trois refus (joueur automatique).
-          { const mustB = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && s.turn && (a.mustBeBlockedT === s.turn.n || bfCards(s).some((o) => o.attachedTo === a.id && info(s.db, o).statics.some((st) => st.mustBlocked && st.scope === 'att'))) && myDefs.indexOf(cb.attackers[a.id]) >= 0 && canBlockAtt(s, b, a));
+          { const mustB = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && s.turn && (a.mustBeBlockedT === s.turn.n || (info(s.db, a).statics || []).some((st) => st.mustBlocked && st.scope === 'self') || bfCards(s).some((o) => o.attachedTo === a.id && info(s.db, o).statics.some((st) => st.mustBlocked && st.scope === 'att'))) && myDefs.indexOf(cb.attackers[a.id]) >= 0 && canBlockAtt(s, b, a));
             if (mustB.length && canBlockAny(s, b, b.ctrl) && !mustB.some((a) => blockedBy(s, id).includes(a.id))) {
               cb.mustBf = (cb.mustBf || 0) + 1;
               if (cb.mustBf > 3) { cb.blockers[id] = mustB[0].id; cb.mustBf = 0; L(s, pid, `§0 doit bloquer : le blocage est appliqué d'office sur §1.`, [b.key, mustB[0].key], 'combat'); continue; }

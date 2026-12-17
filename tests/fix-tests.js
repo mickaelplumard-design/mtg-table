@@ -28501,5 +28501,93 @@ t('The Ninth Doctor : se dégager à l’étape de dégagement donne un entretie
   return true;
 });
 
+// 600. Ethereal Valkyrie : « Whenever this creature enters or attacks, draw a card, then exile a card from
+// your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}. »
+// ChangeZone Forge Foretold$ / ForetoldCost$ n'étaient acceptés ni par fgWhy ni appliqués : la carte
+// restait en « ✋ à faire à la main » et aucune prédiction n'était posée.
+t('Ethereal Valkyrie : exil face cachée, devient prédite, coût de prédiction = coût de mana − {2}', () => {
+  const kv = 'f0f7c3df-52f8-4835-a18f-69e56ffa3432';
+  const db2 = Object.assign({}, db, {
+    [kv]: { key: kv, name: 'Ethereal Valkyrie', type: 'Creature — Spirit Angel', cost: '{4}{W}{U}', cmc: 6, power: '4', toughness: '4',
+      text: "Flying\nWhenever this creature enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}. (On a later turn, you may cast it for its foretell cost, even if this creature has left the battlefield.)",
+      forge: 'Name:Ethereal Valkyrie\nK:Flying\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ DBDraw | TriggerDescription$ Whenever CARDNAME enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}.\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ DBDraw | Secondary$ True | TriggerDescription$ Whenever CARDNAME enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}.\nSVar:DBDraw:DB$ Draw | SubAbility$ DBExile\nSVar:DBExile:DB$ ChangeZone | Origin$ Hand | Destination$ Exile | ChangeType$ Card | ChangeNum$ 1 | ExileFaceDown$ True | Mandatory$ True | Foretold$ True | ForetoldCost$ True' } });
+  const cov = MT.Rules.coverage(db2, kv);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db2);
+  const valk = H.add(s, 'A', kv, 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Island'), 'library');
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: valk, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (!s.players.A.searching) return 'l’exil de la main n’a pas ouvert de choix (pile=' + s.stack.length + ')';
+  H.act(s, 'A', { type: 'searchPick', id: bears });
+  if (s.players.A.searching) H.act(s, 'A', { type: 'searchDone' });
+  if (H.zone(s, bears) !== 'exile') return 'la carte choisie n’est pas en exil : ' + H.zone(s, bears);
+  const ex = s.cards[bears];
+  if (!ex.faceDown) return 'la carte exilée n’est pas face cachée';
+  if (ex.foretold !== s.turn.n) return 'foretold=' + ex.foretold + ' (tour ' + s.turn.n + ' attendu)';
+  if (ex.foretoldCost !== '{G}') return 'coût de prédiction=' + ex.foretoldCost + ' ({G} attendu, {1}{G} − {2})';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  // Même tour : pas de lancement pour le coût de prédiction.
+  const sameTurn = MT.Rules.castCheck(s, 'A', bears, { alt: 'foretell' });
+  if (sameTurn.ok) return 'lancement possible le tour même';
+  // Tour suivant : lançable pour {G} avec un seul terrain vert (le coût normal {1}{G} en demanderait deux).
+  s.turn = { pid: 'A', n: 32, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ways = (MT.Rules.altPlays(s, 'A') || []).find((x) => x.id === bears);
+  if (!ways || !ways.ways.some((w) => w.alt === 'foretell')) return 'voie de prédiction absente : ' + JSON.stringify(ways);
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: forest });
+  const chk = MT.Rules.castCheck(s, 'A', bears, { alt: 'foretell' });
+  if (!chk.ok) return 'lancement refusé au tour suivant : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: bears, alt: 'foretell' });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'battlefield') return 'la carte prédite n’arrive pas en jeu : ' + H.zone(s, bears);
+  if (!s.cards[forest].tapped) return 'le coût {G} n’a pas été payé';
+  return true;
+});
+
+// 601. The Foretold Soldier : « This creature must be blocked if able. » + « Whenever this creature deals
+// damage, exile it face down. It becomes foretold. » — la ligne statique n'était pas lue (donc « other »)
+// et ChangeZone Foretold$ refusé ; la créature ne devenait jamais prédite en quittant le champ de bataille.
+t('The Foretold Soldier : doit être bloquée si possible ; blessures → exilée face cachée et prédite', () => {
+  const ks = '02a45719-ee4a-49c4-96ec-a140cd6e1547';
+  const db2 = Object.assign({}, db, {
+    [ks]: { key: ks, name: 'The Foretold Soldier', type: 'Creature — Alien Zombie Soldier', cost: '{2}{G}{G}', cmc: 4, power: '6', toughness: '6',
+      text: "This creature must be blocked if able.\nThis creature can't be blocked by more than one creature.\nWhenever this creature deals damage, exile it face down. It becomes foretold.\nForetell {1}{G} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+      forge: 'Name:The Foretold Soldier\nK:Foretell:1 G\nK:CARDNAME must be blocked if able.\nS:Mode$ MinMaxBlocker | ValidCard$ Card.Self | Max$ 1 | Description$ CARDNAME can\'t be blocked by more than one creature.\nT:Mode$ DamageDealtOnce | ValidSource$ Card.Self | Execute$ TrigExile | TriggerDescription$ Whenever CARDNAME deals damage, exile it face down. It becomes foretold.\nSVar:TrigExile:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | Defined$ Self | ExileFaceDown$ True | Mandatory$ True | Foretold$ True' } });
+  const cov = MT.Rules.coverage(db2, ks);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const st = MT.Rules.info(db2, { key: ks }).statics;
+  if (!st.some((x) => x.mustBlocked && x.scope === 'self')) return 'statique « doit être bloquée » absente : ' + JSON.stringify(st);
+  // 1) Blocage obligatoire : B ne peut pas confirmer sans bloquer.
+  const s = H.game(db2); s.turn = { pid: 'A', n: 40, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const sold = H.add(s, 'A', ks, 'battlefield');
+  const blk = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: sold, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' }); H.resolve(s);
+  MT.Rules.enter(s, 'blockers');
+  H.act(s, 'B', { type: 'confirmBlock' });
+  if (!s.lastWarn || !/doit être bloquée/.test(s.lastWarn.msg || '')) return 'blocage nul accepté : ' + JSON.stringify(s.lastWarn);
+  H.act(s, 'B', { type: 'block', id: blk, att: sold }); H.act(s, 'B', { type: 'confirmBlock' });
+  if (s.combat.blockers[blk] !== sold) return 'blocage refusé : ' + JSON.stringify(s.combat.blockers);
+  // 2) Blessures → exilée face cachée, prédite, coût de prédiction = son coût imprimé {1}{G}
+  const s2 = H.game(db2); s2.turn = { pid: 'A', n: 41, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const sold2 = H.add(s2, 'A', ks, 'battlefield');
+  const giant = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[sold2], 'A', s2.cards[giant], 1, false);
+  H.resolve(s2);
+  if (H.zone(s2, sold2) !== 'exile') return 'après blessures, zone=' + H.zone(s2, sold2);
+  const ex = s2.cards[sold2];
+  if (!ex.faceDown || ex.foretold !== s2.turn.n) return 'faceDown=' + ex.faceDown + ' foretold=' + ex.foretold;
+  if (s2.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  s2.turn = { pid: 'A', n: 42, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const ways = (MT.Rules.altPlays(s2, 'A') || []).find((x) => x.id === sold2);
+  if (!ways || !ways.ways.some((w) => w.alt === 'foretell')) return 'voie de prédiction absente : ' + JSON.stringify(ways);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
