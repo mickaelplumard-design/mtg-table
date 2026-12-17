@@ -28187,5 +28187,28 @@ t('Intégration Friday : Fluctuator se cumule avec un second Fluctuator', () => 
   return MT.Rules.specialCheck(s, 'A', st, 'cycling').ok ? true : 'cyclage {3} refusé avec deux Fluctuators';
 });
 
+// Grumgully, the Generous : « Each other non-Human creature you control enters with an additional +1/+1 counter on it. »
+// (Forge : K:ETBReplacement:Other:AddExtraCounter sur Creature.YouCtrl+Other+nonHuman). Statique etbCtr avec
+// filtre de sous-type exclu (etbNoSub) : les Humains de son contrôleur sont écartés, les créatures adverses aussi.
+t('Grumgully, the Generous : marqueur +1/+1 en plus pour chaque autre créature non-Humaine que je contrôle', () => {
+  const cov = MT.Rules.coverage(db, k('Grumgully, the Generous'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const grum = H.add(s, 'A', k('Grumgully, the Generous'), 'hand');
+  MT.State._.moveCard(s, 'A', grum, { zone: 'battlefield', pid: 'A' });
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'hand'); // Ours : non-Humain
+  MT.State._.moveCard(s, 'A', ours, { zone: 'battlefield', pid: 'A' });
+  const human = H.add(s, 'A', k('Mother of Runes'), 'hand'); // Humain
+  MT.State._.moveCard(s, 'A', human, { zone: 'battlefield', pid: 'A' });
+  const opp = H.add(s, 'B', k('Grizzly Bears'), 'hand'); // non-Humain mais adverse
+  MT.State._.moveCard(s, 'B', opp, { zone: 'battlefield', pid: 'B' });
+  const other = H.add(s, 'A', k('Grumgully, the Generous'), 'hand'); // second Grumgully : reçoit du premier
+  MT.State._.moveCard(s, 'A', other, { zone: 'battlefield', pid: 'A' });
+  const ctr = (id) => ((s.cards[id].counters || {})['+1/+1'] || 0);
+  const res = `non-Humain=${ctr(ours)} (1), Humain=${ctr(human)} (0), adverse=${ctr(opp)} (0), second Grumgully=${ctr(other)} (1)`;
+  return ctr(ours) === 1 && ctr(human) === 0 && ctr(opp) === 0 && ctr(other) === 1 ? true : res;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2298,6 +2298,8 @@
         out.push({ scope: 'self', etbCtr: m[2], etbSub: m[1], p: 0, t: 0, kw: [] }); // Globe de tempête draconique
       } else if ((m = l.match(/^Each other nontoken creature you control enters with an additional ([+-]1\/[+-]1) counter on it$/i))) {
         out.push({ scope: 'self', etbCtr: m[1], etbNonToken: true, p: 0, t: 0, kw: [] }); // Tromell, Seymour's Butler
+      } else if ((m = l.match(/^Each other (non-)?([A-Z][a-z]+) creature you control enters with an additional ([+-]1\/[+-]1) counter on it$/i))) {
+        out.push(m[1] ? { scope: 'self', etbCtr: m[3], etbNoSub: m[2], p: 0, t: 0, kw: [] } : { scope: 'self', etbCtr: m[3], etbSub: m[2], p: 0, t: 0, kw: [] }); // Grumgully, the Generous (non-Human)
       } else if ((m = l.match(/^Creatures your opponents control get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'opp', p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^All creatures get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
@@ -17435,6 +17437,7 @@
       for (const st of info(s.db, o).statics) {
         if (!st.etbCtr || o.ctrl !== c.ctrl) continue;
         if (st.etbSub && !new RegExp('\\b' + st.etbSub + '\\b', 'i').test(info(s.db, c).type)) continue;
+        if (st.etbNoSub && new RegExp('\\b' + st.etbNoSub + '\\b', 'i').test(info(s.db, c).type)) continue;
         if (st.etbNonToken && c.token) continue;
         addCtr(s, c, st.etbCtr, st.etbN ? Math.max(0, st.etbN === 'power' ? pt(s, o).p : pt(s, o).t) : 1);
         if (st.etbType && isCreature(s.db, c)) { // Master Biomancer : « and as a Mutant in addition to its other types »
