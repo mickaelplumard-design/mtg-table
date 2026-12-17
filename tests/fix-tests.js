@@ -29578,5 +29578,55 @@ t('Raph & Mikey, Troublemakers : DigUntil Attacking$ True — la créature trouv
   return true;
 });
 
+// Neera, Wild Mage : « Whenever you cast a spell, you may put it on the bottom of its owner's library. If you do,
+// reveal cards ... until you reveal a nonland card. You may cast that card without paying its mana cost. Then put all
+// revealed cards not cast this way on the bottom of your library in a random order. »
+const NEERA_FORGE = "Name:Neera, Wild Mage\nT:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ You | Execute$ TrigPutBottom | TriggerZones$ Battlefield | ActivationLimit$ 1 | OptionalDecider$ You | TriggerDescription$ Whenever you cast a spell, you may put it on the bottom of its owner's library. If you do, reveal cards from the top of your library until you reveal a nonland card. You may cast that card without paying its mana cost. Then put all revealed cards not cast this way on the bottom of your library in a random order. This ability triggers only once each turn.\nSVar:TrigPutBottom:DB$ ChangeZone | Origin$ Stack | Destination$ Library | LibraryPosition$ -1 | Defined$ TriggeredSpellAbility | RememberChanged$ True | SubAbility$ DBDig\nSVar:DBDig:DB$ DigUntil | Valid$ Card.nonLand | ForgetOtherRemembered$ True | ImprintFound$ True | RememberFound$ True | RememberRevealed$ True | NoMoveRevealed$ True | ConditionDefined$ Remembered | ConditionPresent$ Card | SubAbility$ DBPlay\nSVar:DBPlay:DB$ Play | Defined$ Imprinted | ValidZone$ Library | ValidSA$ Spell | WithoutManaCost$ True | Optional$ True | ForgetPlayed$ True | SubAbility$ DBBottom\nSVar:DBBottom:DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Library | Destination$ Library | LibraryPosition$ -1 | RandomOrder$ True | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True";
+const NEERA_DB = { key: 'test:neera', name: 'Neera, Wild Mage', type: 'Legendary Creature — Human Wizard', cost: '{4}{U}{R}', cmc: 6, power: 5, toughness: 5,
+  text: "Whenever you cast a spell, you may put it on the bottom of its owner's library. If you do, reveal cards from the top of your library until you reveal a nonland card. You may cast that card without paying its mana cost. Then put all revealed cards not cast this way on the bottom of your library in a random order. This ability triggers only once each turn.",
+  forge: NEERA_FORGE };
+t('Neera, Wild Mage : le sort lancé au fond, la carte non-terrain lancée gratuitement, le reste au fond', () => {
+  const db2 = Object.assign({}, db, { 'test:neera': NEERA_DB });
+  const cov = MT.Rules.coverage(db2, 'test:neera');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const essai = (declencher, lancer) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 40, step: 'main1', phase: 'main' }); s.prio = { pid: 'A', passed: [] };
+    const neera = H.add(s, 'A', 'test:neera', 'battlefield');
+    const top = H.add(s, 'A', k('Mountain'), 'library'); // révélée, pas trouvée
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'library'); // non-terrain trouvé
+    const below = H.add(s, 'A', k('Island'), 'library');
+    const cast = H.add(s, 'A', k('Sol Ring'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: cast, free: true });
+    const y0 = H.yes;
+    if (declencher && lancer) { H.yes = true; H.resolve(s); }
+    else if (!declencher) { H.yes = false; H.resolve(s); }
+    else {
+      // répondre OUI au déclencheur, puis NON à « lancer la carte sans payer »
+      H.yes = true;
+      for (let i = 0; i < 12 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+      if ((s.choices || []).length) H.answer(s);
+      H.yes = false; H.resolve(s);
+    }
+    H.yes = y0;
+    return { s, top, bear, below, cast, neera };
+  };
+  const a = essai(true, true);
+  if (H.zone(a.s, a.bear) !== 'battlefield') return 'oui : la carte trouvée n’est pas sur le champ de bataille (zone ' + H.zone(a.s, a.bear) + ')';
+  if (H.zone(a.s, a.cast) !== 'library') return 'oui : le sort lancé n’a pas été mis au fond de la bibliothèque (zone ' + H.zone(a.s, a.cast) + ')';
+  const libA = a.s.players.A.zones.library;
+  if (!libA.includes(a.top) || !libA.includes(a.below)) return 'oui : une carte révélée a quitté la bibliothèque';
+  if (libA.indexOf(a.below) > libA.indexOf(a.top)) return 'oui : les cartes révélées non lancées ne sont pas au fond : ' + JSON.stringify(libA);
+  const b = essai(true, false);
+  if (H.zone(b.s, b.bear) !== 'library') return 'non au lancement : la carte trouvée ne devait pas quitter la bibliothèque (zone ' + H.zone(b.s, b.bear) + ')';
+  if (H.zone(b.s, b.cast) !== 'library') return 'non au lancement : le sort lancé n’a pas été mis au fond (zone ' + H.zone(b.s, b.cast) + ')';
+  const libB = b.s.players.A.zones.library;
+  if (libB.indexOf(b.bear) < libB.length - 2) return 'non au lancement : la carte trouvée n’est pas au fond : ' + JSON.stringify(libB);
+  const c = essai(false, false);
+  if (H.zone(c.s, c.bear) !== 'library' || H.zone(c.s, c.cast) !== 'battlefield') return 'refus du déclencheur : la bibliothèque ou le sort a bougé (' + H.zone(c.s, c.bear) + ',' + H.zone(c.s, c.cast) + ')';
+  if ((c.s.log || []).some((l) => l.kind === 'manual' || /À faire à la main/.test(String(l.msg || l)))) return 'ligne ✋ à faire à la main : ' + JSON.stringify(H.log(c.s, 6));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
