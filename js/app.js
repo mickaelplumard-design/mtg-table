@@ -1317,9 +1317,11 @@
         <span class="muted">${plTxtGame({ pl: plTxtJeu(V), code: curCode })}</span></span>
         <button class="small primary" data-rreprendre="1" title="Reprendre la partie là où elle en était">Reprendre</button></li>` : '';
     const rl = $('#roomsList');
-    // La liste est bloquée à 4 salles ouvertes visibles : ma partie en pause (s'il y en a une),
-    // puis les salles annoncées et mes parties sauvegardées (hors salle où je suis déjà).
-    const shownRows = [pausedHere].concat(otherRows, mineRows).filter(Boolean).slice(0, 4);
+    // La liste est bloquée à 4 salles ouvertes visibles (salles annoncées et mes parties sauvegardées,
+    // hors salle où je suis déjà). Ma partie en pause dans la salle courante reste au-dessus sans
+    // manger une des 4 places, sinon il n'en restait toujours que 3.
+    const openRows = otherRows.concat(mineRows).filter(Boolean).slice(0, 4);
+    const shownRows = [pausedHere].concat(openRows).filter(Boolean);
     const html = shownRows.join('') || '<li class="muted">Aucune salle ouverte.</li>';
     roomTips = tips;
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
@@ -2306,8 +2308,8 @@
           <button type="button" class="gc-fmt${gcState.banFmt === 'multi' ? ' on' : ''}" data-banfmt="multi" aria-pressed="${gcState.banFmt === 'multi'}">Multi</button>
         </div>
         <span class="gc-tabs" role="tablist">
-          <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}">Game Changers</button>
-          <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}">Règles des Brackets</button>
+          <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}"><span class="gc-lbl-lg">Game Changers</span><span class="gc-lbl-sm">GC</span></button>
+          <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}"><span class="gc-lbl-lg">Règles des Brackets</span><span class="gc-lbl-sm">Brackets</span></button>
           <button type="button" data-gctab="bans" class="${gcState.tab === 'bans' ? 'on' : ''}">Bans</button>
         </span>
         </div>

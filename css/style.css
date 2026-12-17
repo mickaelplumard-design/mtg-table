@@ -3042,3 +3042,20 @@ html.touch #room #roomsList li:has(.cmdart) > .grow {
 html.touch #roomsList li .grow::-webkit-scrollbar { display: none; }
 html.touch #room #roomsList li > .grow.scrolled,
 html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: clip; }
+
+
+/* iPhone : les 4 bulles du bloc Règles (🃏 Règles / GC / Brackets / Bans) tiennent sur une seule
+   ligne ; les libellés longs ne servent que sur ordinateur. */
+#gcBox .gc-lbl-sm { display: none; }
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  #gcBox .gc-lbl-lg { display: none; }
+  #gcBox .gc-lbl-sm { display: inline; }
+  #gcBox .gc-head { gap: 4px; }
+  #gcBox .gc-head h3 { flex: 0 0 auto; margin-right: auto; }
+  #gcBox .gc-head .blk-title { padding: 0 6px; }
+  #gcBox .gc-tabs { flex-wrap: nowrap; gap: 4px; white-space: nowrap; margin-left: 0; }
+  #gcBox .gc-tabs button { padding: 0 6px; white-space: nowrap; flex: 0 0 auto; }
+}
+@media (max-width: 519px) {
+  html.txt-grand #room #gcBox .gc-tabs { flex-wrap: nowrap; justify-content: flex-end; max-width: 100%; gap: 4px; }
+}
