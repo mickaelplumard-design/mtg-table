@@ -325,7 +325,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?)$/; // « Time Lord » : sous-type en deux mots (cartes Doctor Who)
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -1123,6 +1123,16 @@
         opts.push({ tok: nd.TokenScript, desc: nd.SpellDescription || c }); return true;
       })) return { k: 'tokOpt', opts };
     }
+    // « The first time you would create one or more tokens during each of your turns, you may instead
+    // choose a creature other than CARDNAME and create that many tokens that are copies of that creature. »
+    // (Esix, Fractal Bloom) : remplacement facultatif conditionnel (CheckSVar/SVarCompare) qui copie une créature.
+    if (p.Event === 'CreateToken' && p.Optional === 'True' && p.ValidPlayer === 'You' && p.Layer === 'Copy'
+      && only(['CheckSVar', 'SVarCompare', 'ValidPlayer', 'PlayerTurn', 'Optional', 'Layer']) && p.CheckSVar
+      && /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.SVarCompare || '') && /^(True|False)?$/.test(p.PlayerTurn || '')
+      && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceToken' && body.ValidChoices === 'Creature.Other' && body.TokenScript === 'Chosen'
+      && Object.keys(body).every((k) => ['DB', 'Type', 'ValidChoices', 'TokenScript'].includes(k))
+      && fgAmountOk(sc, p.CheckSVar))
+      return { k: 'tokCopy', cond: { sc, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, PlayerTurn: p.PlayerTurn || undefined } };
     if (p.Event === 'CreateToken' && only(['ValidToken']) && okSpec(p.ValidToken)) r = body ? (body.DB === 'ReplaceToken' && body.Type === 'Amount' && (!body.Amount || val(body.Amount)) ? (body.Amount ? val(body.Amount) : { mult: 2 }) : null) : FG_RNAME[p.ReplaceWith];
     else if (p.Event === 'AddCounter' && only(['ValidCard', 'ValidObject', 'ValidCounterType', 'ValidSource', 'ValidPlayer']) && okSpec(p.ValidCard) && okSpec(p.ValidObject) && /^(You|Opponent)?$/.test(p.ValidSource || '') && /^(You|Opponent|Player)?$/.test(p.ValidPlayer || '') && /^[A-Z0-9]*$/.test(p.ValidCounterType || ''))
       r = body ? (body.DB === 'ReplaceCounter' && (!body.ValidSource || body.ValidSource === p.ValidSource) && Object.keys(body).every((k) => ['DB', 'ValidCounterType', 'ValidSource', 'ChooseCounter', 'Amount', 'SpellDescription', 'Description', 'StackDescription'].includes(k)) ? val(body.Amount) : null) : FG_RNAME[p.ReplaceWith];
@@ -6736,6 +6746,21 @@
         return;
       }
     }
+    // « The first time you would create one or more tokens during each of your turns, you may instead choose
+    // a creature other than CARDNAME and create that many tokens that are copies of that creature » (Esix).
+    const copyR = n > 0 && !noEach ? fgRepls(s, 'tokCopy').find(([o, p, r]) => o.ctrl === pid && !(rdone || []).includes(o.id) && tokOk(o, p, data.key)
+      && (!r.cond || fgCond(s, o, r.cond.sc, r.cond, {}, { me: o, src: o, lki: [] }))) : null;
+    if (copyR) {
+      const [o0, p0, r0] = copyR;
+      const cands = bfCards(s).filter((c) => c.id !== o0.id && isCreature(s.db, c));
+      if (cands.length) {
+        addPick(s, pid, `${St().cardName(s, o0)} : remplacer ces jetons par des copies d'une créature ?`,
+          ['none'].concat(cands.map((c) => c.id)),
+          { op: 'tokCopy', srcId: o0.id, dkey: data.key, n, tapped: !!tapped, noEach: !!noEach, rd: (rdone || []).concat(o0.id) }, o0.key, 0,
+          ['Créer les jetons normalement'].concat(cands.map((c) => St().cardName(s, c))));
+        return;
+      }
+    }
     // « you may instead create that many … or … » (Jinnie Fay) : remplacement facultatif choisi par le joueur
     const optR = n > 0 && !noEach ? fgRepls(s, 'tokOpt').find(([o, p, r]) => o.ctrl === pid && !(rdone || []).includes(o.id) && tokOk(o, p, data.key)) : null;
     if (optR) {
@@ -6766,7 +6791,7 @@
   }
 
   // Jeton copie d'une carte (« except it isn't legendary », « except it has haste »…). La règle des légendes s'applique ensuite.
-  function copyToken(s, pid, c, n, except, mods) {
+  function copyToken(s, pid, c, n, except, mods, rd) {
     const base = c.copyOf || c.key; const d = s.db[base] || {};
     const nonLeg = /isn't legendary|aren't legendary|not legendary/i.test(except);
     const half = /half .*power|power is half/i.test(except);
@@ -6810,7 +6835,7 @@
       return Array.from({ length: n }, () => putToken(s, pid, data.key, false)).filter(Boolean);
     }
     const before = s.players[pid].zones.battlefield.length;
-    makeTokens(s, pid, data, n);
+    makeTokens(s, pid, data, n, false, false, rd);
     const ids = s.players[pid].zones.battlefield.slice(before);
     if (/has haste|gains? haste/i.test(except)) for (const id of ids) { const t = s.cards[id]; if (t) t.permKw = Object.assign({}, t.permKw, { haste: true }); }
     return ids;
@@ -19337,6 +19362,15 @@
       const fe2 = me0 && fgEntry(s, o.it);
       if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
       L(s, ch.pid, `${pn(s, ch.pid)} ne renvoie rien : l'effet s'applique.`);
+      return true;
+    }
+    if (o.op === 'tokCopy') { // Esix, Fractal Bloom : « vous pouvez choisir une autre créature et créer des jetons copies »
+      const v = String(value);
+      if (v === 'none') { makeTokens(s, ch.pid, s.db[o.dkey], o.n, o.tapped, o.noEach, o.rd); return true; }
+      const c0 = s.cards[v];
+      if (!c0 || zoneOf(s, v) !== 'battlefield' || !isCreature(s.db, c0) || v === o.srcId) return false;
+      const ids = copyToken(s, ch.pid, c0, o.n, '', null, o.rd);
+      L(s, ch.pid, `${pn(s, ch.pid)} crée ${(ids && ids.length) || o.n} jeton(s) copie(s) de §0.`, [c0.key]);
       return true;
     }
     if (o.op === 'tokOpt') { // Jinnie Fay : jetons remplacés (ou non) par le choix du joueur

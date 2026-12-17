@@ -29628,5 +29628,66 @@ t('Neera, Wild Mage : le sort lancé au fond, la carte non-terrain lancée gratu
   return true;
 });
 
+// Esix, Fractal Bloom : « The first time you would create one or more tokens during each of your turns, you may
+// instead choose a creature other than CARDNAME and create that many tokens that are copies of that creature. »
+const ESIX_FORGE = "Name:Esix, Fractal Bloom\nK:Flying\nR:Event$ CreateToken | ActiveZones$ Battlefield | CheckSVar$ X | SVarCompare$ EQ0 | ValidPlayer$ You | PlayerTurn$ True | Optional$ True | Layer$ Copy | ReplaceWith$ DBCopy | Description$ The first time you would create one or more tokens during each of your turns, you may instead choose a creature other than CARDNAME and create that many tokens that are copies of that creature.\nSVar:DBCopy:DB$ ReplaceToken | Type$ ReplaceToken | ValidChoices$ Creature.Other | TokenScript$ Chosen\nSVar:X:Count$ThisTurnEntered_Battlefield_Card.tokenCreated+YouOwn";
+const ESIX_DB = { key: 'test:esix', name: 'Esix, Fractal Bloom', type: 'Legendary Creature — Fractal', cost: '{3}{G}{U}{U}', cmc: 6, power: 4, toughness: 5, colors: 'U',
+  text: 'Flying\nThe first time you would create one or more tokens during each of your turns, you may instead choose a creature other than Esix and create that many tokens that are copies of that creature.', forge: ESIX_FORGE };
+t("Esix, Fractal Bloom : jetons remplacés par une copie d'une autre créature, une seule fois par tour", () => {
+  const db2 = Object.assign({}, db, { 'test:esix': ESIX_DB });
+  const cov = MT.Rules.coverage(db2, 'test:esix');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 60, step: 'main1', phase: 'main' });
+    const esix = H.add(s, 'A', 'test:esix', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const before = new Set(Object.keys(s.cards));
+    return { s, esix, bear, giant, before };
+  };
+  const toks = (o) => Object.keys(o.s.cards).filter((id) => !o.before.has(id) && o.s.cards[id].token).map((id) => o.s.cards[id]);
+  const old = H.pickValue;
+  try {
+    // 1) accepter et choisir l'ours : deux jetons copies 2/2 Grizzly Bears
+    let o = mk(); H.pickValue = o.bear;
+    MT.Rules._apply(o.s, { kind: 'ability', ctrl: 'A', key: 'test:esix', targets: [] }, 'Create two 1/1 white Soldier creature tokens.', o.s.cards[o.esix]);
+    const ch = (o.s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'tokCopy');
+    if (!ch) return 'aucune question tokCopy : ' + JSON.stringify((o.s.choices || []).map((x) => x.op && x.op.op));
+    if ((ch.options || []).includes(o.esix)) return 'Esix proposé comme choix (une AUTRE créature attendue)';
+    if (!(ch.options || []).includes(o.giant)) return 'créature adverse absente des choix';
+    H.answer(o.s);
+    let list = toks(o);
+    if (list.length !== 2) return 'accepter : ' + list.length + ' jeton(s) (2 attendu)';
+    let pt0 = MT.Rules.pt(o.s, list[0]);
+    if (pt0.p !== 2 || pt0.t !== 2) return 'accepter : jeton ' + pt0.p + '/' + pt0.t + ' (copie de l\'ours 2/2 attendu)';
+    if (list[0].key !== 'tok:copy:' + k('Grizzly Bears')) return 'accepter : clé=' + list[0].key;
+    // 2) deuxième création du même tour : plus de remplacement (première fois seulement)
+    const before2 = new Set(Object.keys(o.s.cards));
+    MT.Rules._apply(o.s, { kind: 'ability', ctrl: 'A', key: 'test:esix', targets: [] }, 'Create a 1/1 white Soldier creature token.', o.s.cards[o.esix]);
+    if ((o.s.choices || []).some((x) => x.kind === 'pick' && x.op && x.op.op === 'tokCopy')) return 'deuxième création : question reposée alors que ce n\'est plus la première fois';
+    const list2 = Object.keys(o.s.cards).filter((id) => !before2.has(id) && o.s.cards[id].token).map((id) => o.s.cards[id]);
+    if (list2.length !== 1) return 'deuxième création : ' + list2.length + ' jeton(s) (1 attendu)';
+    pt0 = MT.Rules.pt(o.s, list2[0]);
+    if (pt0.p !== 1 || pt0.t !== 1 || /^tok:copy:/.test(list2[0].key)) return 'deuxième création : jeton ' + pt0.p + '/' + pt0.t + ' clé=' + list2[0].key + ' (Soldat 1/1 normal attendu)';
+    // 3) refus : rien n'est copié, le jeton d'origine arrive
+    o = mk(); H.pickValue = 'none';
+    MT.Rules._apply(o.s, { kind: 'ability', ctrl: 'A', key: 'test:esix', targets: [] }, 'Create a 1/1 white Soldier creature token.', o.s.cards[o.esix]);
+    if (!(o.s.choices || []).some((x) => x.kind === 'pick' && x.op && x.op.op === 'tokCopy')) return 'refus : aucune question posée';
+    H.answer(o.s);
+    list = toks(o);
+    if (list.length !== 1) return 'refus : ' + list.length + ' jeton(s) (1 attendu)';
+    pt0 = MT.Rules.pt(o.s, list[0]);
+    if (pt0.p !== 1 || pt0.t !== 1 || /^tok:copy:/.test(list[0].key)) return 'refus : jeton ' + pt0.p + '/' + pt0.t + ' clé=' + list[0].key + ' (Soldat 1/1 normal attendu)';
+    // 4) hors du tour d'Esix : pas de remplacement
+    o = mk(); o.s.turn.pid = 'B'; H.pickValue = o.bear;
+    MT.Rules._apply(o.s, { kind: 'ability', ctrl: 'A', key: 'test:esix', targets: [] }, 'Create a 1/1 white Soldier creature token.', o.s.cards[o.esix]);
+    if ((o.s.choices || []).some((x) => x.kind === 'pick' && x.op && x.op.op === 'tokCopy')) return 'hors du tour : question posée à tort';
+    list = toks(o);
+    if (!list.length || MT.Rules.pt(o.s, list[0]).p !== 1) return 'hors du tour : jeton ' + (list[0] ? MT.Rules.pt(o.s, list[0]).p : 'aucun') + ' (Soldat 1/1 attendu)';
+    return true;
+  } finally { H.pickValue = old; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
