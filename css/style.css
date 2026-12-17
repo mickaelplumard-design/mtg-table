@@ -3122,9 +3122,10 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
      « Annuler » garde sa propre ligne en dessous. */
   #room .play-head:has(.seatpick) {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    column-gap: 6px; row-gap: 6px;
+    /* Tout sur une seule ligne : « Jouer » · billes de couleur (qui défilent au doigt) · « Annuler » */
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    column-gap: 6px; row-gap: 0;
     align-items: center;
     flex-wrap: nowrap;
   }
@@ -3135,10 +3136,15 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
     width: 100%; min-width: 0; margin-left: 0; flex: 0 1 auto;
   }
   #room .play-head:has(.seatpick) > #soloBox .seatpick { flex: 1 1 auto; width: 100%; max-width: 100%; gap: 3px; padding: 0 4px; }
-  #room .play-head:has(.seatpick) > #soloBox .seatpick .swrow { gap: 3px; scroll-snap-type: x proximity; }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick .swrow {
+    gap: 3px; scroll-snap-type: x proximity;
+    padding-right: 16px; /* la dernière bille s'arrête avant le dégradé quand on a fini de défiler */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent 100%);
+  }
   #room .play-head:has(.seatpick) > #soloBox .seatpick .swatch { width: 15px; height: 15px; max-height: 15px; scroll-snap-align: start; }
   #room .play-head:has(.seatpick) > #soloBox .seatpick .seatx { width: 18px; height: 18px; max-height: 18px; }
-  #room .play-head:has(.seatpick) > #cancelBtn { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-left: 6px; }
+  #room .play-head:has(.seatpick) > #cancelBtn { grid-column: 3; grid-row: 1; justify-self: end; margin-left: 0; }
 }
 
 /* Le nombre de decks dans le titre « Bibliothèque » a la même couleur que le mot, donc il suit
