@@ -2053,7 +2053,8 @@
       const local = locals.includes(pid); // un siège que je joue depuis cet appareil
       // Siège en cours : sa cellule prend sa couleur (et pas celle du salon) — c'est celle qu'on révise
       const on = local && pid === viewSeat;
-      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}${on ? ' on' : ''}"${local ? ` data-seat="${esc(pid)}" style="--seat:${esc(pcol(pid) || p.color || '')}"` : ''}>
+      const seatCol = pcol(pid) || p.color || '';
+      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}${on ? ' on' : ''}"${local ? ` data-seat="${esc(pid)}"` : ''}${seatCol ? ` style="--seat:${esc(seatCol)}"` : ''}>
         <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(pcol(pid) || p.color || 'inherit')}"`}>${esc(p.name)}</b></span>
 
         ${p.deck ? (() => {
