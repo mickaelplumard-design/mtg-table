@@ -29739,5 +29739,56 @@ t('Flash Photography : flash si le sort cible un permanent que tu contrôles (et
   return true;
 });
 
+// Fblthp, Lost on the Range : le dessus de la bibliothèque a plot (coût = coût de mana) et les cartes
+// non-terrain du dessus peuvent être préparées (PlotZone), en payant le coût de mana.
+const FBLTHP_FORGE = "Name:Fblthp, Lost on the Range\nK:Ward:2\nS:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | MayLookAt$ You | Description$ You may look at the top card of your library any time.\nS:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | AddKeyword$ Plot:CardManaCost | Description$ The top card of your library has plot. The plot cost is equal to its mana cost.\nS:Mode$ PlotZone | ValidCard$ Card.TopLibrary+YouCtrl+nonLand | Description$ You may plot nonland cards from the top of your library.";
+const FBLTHP_DB = { key: 'test:fblthp', name: 'Fblthp, Lost on the Range', type: 'Legendary Creature — Homunculus', cost: '{1}{U}{U}', cmc: 3, power: '1', toughness: '1', colors: 'U',
+  text: "Ward {2}\nYou may look at the top card of your library any time.\nThe top card of your library has plot. The plot cost is equal to its mana cost.\nYou may plot nonland cards from the top of your library.", forge: FBLTHP_FORGE };
+t('Fblthp, Lost on the Range : le dessus de la bibliothèque a plot et se prépare depuis le dessus', () => {
+  const db2 = Object.assign({}, db, { 'test:fblthp': FBLTHP_DB });
+  const cov = MT.Rules.coverage(db2, 'test:fblthp');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const mk = (o) => {
+    const s = H.game(db2);
+    s.players.A.pool = { W: 0, U: 2, B: 0, R: 0, G: 2, C: 0 };
+    s.turn = { pid: 'A', n: 9, step: 'main1' };
+    if (o.fblthp !== false) H.add(s, 'A', 'test:fblthp', 'battlefield');
+    let bear, island;
+    if (o.topIsland) { island = H.add(s, 'A', k('Island'), 'library'); bear = H.add(s, 'A', k('Grizzly Bears'), 'library'); }
+    else { bear = H.add(s, 'A', k('Grizzly Bears'), 'library'); island = H.add(s, 'A', k('Island'), 'library'); }
+    return { s, bear, island };
+  };
+  // 1) refus sans Fblthp sur le champ
+  { const { s, bear } = mk({ fblthp: false }); if (MT.Rules.specialCheck(s, 'A', bear, 'plot').ok) return 'préparable sans Fblthp'; }
+  // 2) les deux cartes proposées par altPlays : ours (plot), pas le terrain
+  { const { s, bear, island } = mk({}); const alts = MT.Rules.altPlays(s, 'A');
+    const eb = alts.find((a) => a.id === bear), ei = alts.find((a) => a.id === island);
+    if (!eb || !eb.ways.some((w) => w.alt === 'plot')) return 'plot absent des voies de l’ours : ' + JSON.stringify(eb);
+    if (ei && ei.ways.some((w) => w.alt === 'plot')) return 'un terrain du dessus est proposé au plot';
+  }
+  // 3) check : refusé si le terrain est au-dessus, ou si la carte n'est pas au sommet
+  { const { s, bear, island } = mk({ topIsland: true });
+    if (MT.Rules.specialCheck(s, 'A', island, 'plot').ok) return 'terrain au sommet préparé à tort';
+    if (MT.Rules.specialCheck(s, 'A', bear, 'plot').ok) return 'carte sous le terrain préparée à tort';
+  }
+  // 4) préparation réelle depuis le dessus : coût = coût de mana, carte exilée et marquée préparée
+  { const { s, bear } = mk({});
+    const chk = MT.Rules.specialCheck(s, 'A', bear, 'plot');
+    if (!chk.ok) return 'plot refusé : ' + chk.why;
+    if (chk.cost !== '{1}{G}') return 'coût du plot = ' + chk.cost + ' (coût de mana {1}{G} attendu)';
+    H.act(s, 'A', { type: 'special', id: bear, kind: 'plot' });
+    if (MT.State._.locate(s, bear).zone !== 'exile') return 'la carte n’est pas exilée : ' + MT.State._.locate(s, bear).zone;
+    if (s.cards[bear].plotted !== 9) return 'carte non marquée préparée (plotted=' + s.cards[bear].plotted + ')';
+    if (s.players.A.pool.G !== 1 || s.players.A.pool.U !== 1) return 'coût non prélevé : ' + JSON.stringify(s.players.A.pool);
+    if (!s.log.some((l) => /prépare/i.test(l.msg || l))) return 'journal sans préparation';
+    // 5) au tour suivant : lançable gratuitement par le plot
+    s.turn = { pid: 'A', n: 10, step: 'main1' };
+    const cc = MT.Rules.castCheck(s, 'A', bear);
+    if (!cc.ok) return 'préparée non lançable au tour suivant : ' + cc.why;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1656,6 +1656,18 @@
         && /^(Creature\.EnchantedBy|Land\.EnchantedBy|Permanent\.EnchantedBy|Permanent|Creature)$/.test(String(p.Affected || '').trim())
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '');
       if (mine.length && mine.every(ctlAura)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgctl', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+      // « The top card of your library has plot. The plot cost is equal to its mana cost. » et
+      // « You may plot nonland cards from the top of your library. » (Fblthp, Lost on the Range) :
+      // le dessus de la bibliothèque reçoit plot (coût = coût de mana) et la zone bibliothèque autorise
+      // l'action spéciale pour les cartes non-terrain (lues par topPlotMod / altPlays / specialCheck).
+      const topPlotSt = (p) => p.Mode === 'Continuous' && p.AffectedZone === 'Library' && /^Card\.TopLibrary\+YouCtrl$/.test(String(p.Affected || '').trim())
+        && /^Plot:CardManaCost$/.test(String(p.AddKeyword || '').trim()) && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone'])
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      if (mine.length && mine.every(topPlotSt)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgTopPlot', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+      const plotZoneSt = (p) => p.Mode === 'PlotZone' && /TopLibrary/.test(String(p.ValidCard || ''))
+        && only(p, ['Mode', 'ValidCard', 'Description', 'EffectZone'])
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield') && fgKnown(String(p.ValidCard).replace(/TopLibrary\+?|\+TopLibrary/g, ''));
+      if (mine.length && mine.every(plotZoneSt)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgPlotZone', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every((p) => cb(p) || mab(p) || top(p))) {
         out.lines.push(l);
         for (const p of mine) {
@@ -5124,6 +5136,27 @@
     return null; // forme inconnue : ne pas inventer un 0
   }
   // Liste des cartes jouables hors de la main pour un joueur (affichées à côté de la main).
+  // Fblthp, Lost on the Range : le dessus de la bibliothèque a plot (coût = son coût de mana) et
+  // « You may plot nonland cards from the top of your library » autorise l'action depuis le dessus.
+  function topPlotMod(s, pid, c) {
+    const loc = c && St().locate(s, c.id);
+    if (!loc || loc.zone !== 'library' || loc.i !== 0 || loc.pid !== pid) return null;
+    let grant = false, zone = false;
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid) continue;
+      for (const st of info(s.db, o).statics) {
+        if (st.scope === 'fgTopPlot') grant = true;
+        if (st.scope === 'fgPlotZone') {
+          const f = String(st.fg.ValidCard || '');
+          if (!/nonLand/i.test(f) || !/\bLand\b/.test(info(s.db, c).type)) zone = true;
+        }
+      }
+    }
+    if (!zone) return null;
+    if (grant) return { k: 'plot', cost: (s.db[c.key] || {}).cost || '{0}' };
+    const own = info(s.db, c).rmods.find((m) => m.k === 'plot');
+    return own || null;
+  }
   function altPlays(s, pid) {
     const p = s.players && s.players[pid]; if (!p) return [];
     const out = []; const seen = new Set();
@@ -5151,6 +5184,7 @@
       const prev = c.half; c.half = null;
       const i = info(s.db, c); const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
       ways.push(...altWays(s, pid, c, loc, i, land));
+      if (zone === 'library' && loc.pid === pid) { const tp = topPlotMod(s, pid, c); if (tp) ways.push({ alt: 'plot', via: 'du dessus de la bibliothèque (plot)', special: true, cost: tp.cost }); }
       if (zone === 'hand' && loc.pid === pid) for (const m of i.rmods) if (m.k === 'impending') ways.push({ alt: 'impending', via: 'avec impending', special: true, cost: m.cost });
       if (zone === 'hand' && loc.pid === pid) for (const m of i.rmods) if (m.k === 'bestow' && bfCards(s).some((o) => o.ctrl === pid && isCreature(s.db, o))) ways.push({ alt: 'bestow', via: 'avec bestow (aura)', special: true, cost: m.cost }); // Overlord of the Mistmoors
       if (zone === 'graveyard' && loc.pid === pid) for (const m of i.rmods) if (/^(unearth|embalm|eternalize|encore)$/.test(m.k)) ways.push({ alt: m.k, via: { unearth: 'exhumer', embalm: 'embaumer', eternalize: 'éterniser', encore: 'avec encore' }[m.k], special: true, cost: m.cost });
@@ -6001,7 +6035,7 @@
       if (!/\bInstant\b/.test(fc.type || '') && !sorceryTime(s, pid)) return { ok: false, why: 'Ce sort se lance pendant ta phase principale, pile vide.' };
       const plan = planPay(s, pid, String(fc.cost || ''), x || 0, 0); if (!plan.ok) return { ok: false, why: 'Pas assez de mana pour lancer la copie.' };
       return { ok: true, plan, fc }; }
-    const m = info(s.db, c).rmods.find((x) => x.k === kind); if (!m) return { ok: false, why: 'Cette carte n’a pas cette capacité.' };
+    const m = info(s.db, c).rmods.find((x) => x.k === kind) || (kind === 'plot' && loc.zone === 'library' ? topPlotMod(s, pid, c) : null); if (!m) return { ok: false, why: 'Cette carte n’a pas cette capacité.' };
     if (!s.turn || s.turn.step === 'mulligan' || pending(s)) return { ok: false, why: 'Pas maintenant.' };
     if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
     if (kind === 'foretell') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prédit depuis la main.' }; if (s.turn.pid !== pid) return { ok: false, why: 'On prédit pendant son propre tour.' }; }
@@ -6010,7 +6044,11 @@
       // aussi pendant l'étape de fin de combat : quand aucun bloqueur n'est possible, le jeu saute
       // directement à « ecombat » et le ninjutsu n'avait plus aucune fenêtre
       if (!s.combat || !['blockers', 'fsdamage', 'damage', 'ecombat'].includes(s.turn.step) || !ninUnbl(s, pid).length) return { ok: false, why: 'Il faut une de tes créatures attaquantes non bloquées (après la déclaration des bloqueurs).' }; }
-    else if (kind === 'plot') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prépare depuis la main.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Se prépare pendant ta phase principale, pile vide.' }; }
+    else if (kind === 'plot') {
+      if (loc.zone === 'library') { if (!topPlotMod(s, pid, c)) return { ok: false, why: 'Se prépare depuis la main (ou selon l’effet qui l’autorise).' }; }
+      else if (loc.zone !== 'hand') return { ok: false, why: 'Se prépare depuis la main.' };
+      if (!sorceryTime(s, pid)) return { ok: false, why: 'Se prépare pendant ta phase principale, pile vide.' };
+    }
     else if (/^(unearth|embalm|eternalize|encore)$/.test(kind)) { if (loc.zone !== 'graveyard') return { ok: false, why: 'Depuis le cimetière seulement.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Seulement pendant ta phase principale, pile vide (comme un rituel).' }; }
     else if (kind === 'cycling') { if (loc.zone !== 'hand') return { ok: false, why: 'Le cyclage se fait depuis la main.' }; }
     else if (kind === 'reinforce') { if (loc.zone !== 'hand') return { ok: false, why: 'Le renfort se fait depuis la main.' }; }
