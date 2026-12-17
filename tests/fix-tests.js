@@ -28441,5 +28441,33 @@ t('Tempting Contract : chaque adversaire peut créer un Trésor, toi un par adve
   return true;
 });
 
+// Lot 598 : Raggadragga, Goreguts Boss — filtre Forge hasManaAbility (statique + déclencheur d'attaque)
+// « Each creature you control with a mana ability gets +2/+2. » / « Whenever a creature you control with a mana ability attacks, untap it. »
+t('Raggadragga, Goreguts Boss : créatures à capacité de mana +2/+2 et dégagées en attaquant', () => {
+  const ck = k('Raggadragga, Goreguts Boss');
+  const cov = MT.Rules.coverage(db, ck);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  H.add(s, 'A', ck, 'battlefield');
+  const elves = H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); // {T} : ajoute {G} → capacité de mana
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // aucune capacité de mana
+  const oppElves = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  MT.Rules.sba(s);
+  const pe = MT.Rules.pt(s, s.cards[elves]), pb = MT.Rules.pt(s, s.cards[bears]), po = MT.Rules.pt(s, s.cards[oppElves]);
+  if (pe.p !== 3 || pe.t !== 3) return 'Llanowar Elves devrait être 3/3, obtenu ' + pe.p + '/' + pe.t;
+  if (pb.p !== 2 || pb.t !== 2) return 'Grizzly Bears ne doit pas grossir, obtenu ' + pb.p + '/' + pb.t;
+  if (po.p !== 1 || po.t !== 1) return 'Llanowar Elves adverse ne doit pas grossir, obtenu ' + po.p + '/' + po.t;
+  // Attaque avec les Elfes : ils s'engagent, le déclencheur les dégage ensuite.
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: elves, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (s.cards[elves].tapped) return 'Llanowar Elves attaquant devrait être dégagé par le déclencheur';
+  if (s.combat.attackers[elves] !== 'B') return 'Llanowar Elves n’attaque plus B : ' + JSON.stringify(s.combat.attackers);
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
