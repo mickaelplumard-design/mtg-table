@@ -1128,6 +1128,7 @@
     if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver
     if ((m = k.match(/^Fabricate:(\d+)$/i))) return 'fabricate:' + m[1]; // Cayth : « Other nontoken creatures you control have fabricate 1 »
     if ((m = k.match(/^Firebending:(\d+)$/i))) return 'firebend:' + m[1]; // 702.188 : mot-clé accordé (Pump KW$)
+    if ((m = k.match(/^(Annihilator|Bloodthirst):(\d+)$/i))) return m[1].toLowerCase() + ':' + m[2]; // mot-clé numéroté accordé (Idol of False Gods, Flayer of Loyalties)
     if ((m = k.match(/^Protection:([A-Z][a-z]+)(?::[a-z ]+)?$/)) && proType(m[1])) return 'pro:' + proType(m[1]); // Protection:Assassin, Protection:Instant:instants
     return null; }
   // Mot-clé déclencheur accordé (« have afflict 3 », « have poisonous 1 ») : ligne de mot-clé relue par kwRules / parseTriggers
@@ -20147,7 +20148,7 @@
         let affOk = fgValid(s, o, p.Affected || 'Card.Self', { card: c });
         if (!affOk) { // « Card.Self+counters_GE8_CHARGE » (vaisseaux Station) : condition sur les marqueurs
           const cm = String(p.Affected || '').match(/^(.*)counters_GE(\d+)_(\w+)$/i);
-          if (cm) { const need = +cm[2]; const k = cm[3].toLowerCase() === 'charge' ? 'charge' : cm[3].toLowerCase();
+          if (cm) { const need = +cm[2]; const k = FG_CTR[cm[3].toUpperCase()] || cm[3].toLowerCase();
             const have = (c.counters || {})[k] || 0;
             const base = String(p.Affected).replace(/\+counters_GE\d+_\w+/i, '').replace(/\+$/, ''); // « Card.Self+counters… » → « Card.Self »
             affOk = have >= need && (!base || base === 'Card.Self' ? true : fgValid(s, o, base, { card: c })); }

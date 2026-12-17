@@ -28210,5 +28210,31 @@ t('Grumgully, the Generous : marqueur +1/+1 en plus pour chaque autre créature 
   return ctr(ours) === 1 && ctr(human) === 0 && ctr(opp) === 0 && ctr(other) === 1 ? true : res;
 });
 
+// Idol of False Gods : « As long as this artifact has eight or more +1/+1 counters on it, it's a 0/0 creature
+// in addition to its other types and it has annihilator 2. » (statique Forge Continuous | Affected$
+// Card.Self+counters_GE8_P1P1 | SetPower$ 0 | SetToughness$ 0 | AddType$ Creature | AddKeyword$ Annihilator:2)
+t('Idol of False Gods : 8 marqueurs +1/+1 → créature 8/8 avec annihilateur 2 (7 marqueurs : reste un artefact)', () => {
+  const s = H.game(db);
+  const idol = H.add(s, 'A', k('Idol of False Gods'), 'battlefield');
+  s.cards[idol].counters = { '+1/+1': 7 };
+  MT.Rules.sba(s);
+  if (MT.Rules.isType(s, s.cards[idol], 'Creature')) return 'avec 7 marqueurs, la carte ne doit pas être une créature';
+  s.cards[idol].counters['+1/+1'] = 8;
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[idol], 'Creature')) return 'avec 8 marqueurs, la carte doit devenir une créature';
+  const p = MT.Rules.pt(s, s.cards[idol]);
+  if (p.p !== 8 || p.t !== 8) return '8/8 attendu (0/0 + 8 marqueurs), obtenu ' + p.p + '/' + p.t;
+  if (!MT.Rules.kwOf(s, s.cards[idol])['annihilator:2']) return 'annihilator 2 manquant : ' + JSON.stringify(MT.Rules.kwOf(s, s.cards[idol]));
+  for (const nm of ['Forest', 'Grizzly Bears', 'Hill Giant']) H.add(s, 'B', k(nm), 'battlefield');
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: idol, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!(s.stack || []).some((x) => x.trig && /sacrifices 2 permanents/i.test(String(x.text || '')))) return 'déclencheur annihilateur 2 absent : ' + JSON.stringify((s.stack || []).map((x) => x.text));
+  H.resolve(s);
+  if (s.players.B.zones.battlefield.length !== 1) return 'permanents restants à B : ' + s.players.B.zones.battlefield.length + ' (1 attendu : 2 sacrifiés)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
