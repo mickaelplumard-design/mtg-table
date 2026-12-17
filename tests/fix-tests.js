@@ -28873,5 +28873,88 @@ t('Breeches, the Blastmaker : 2ᵉ sort + pièce perdue → dégâts = valeur de
   return true;
 });
 
-console.log(`\n${ok} OK, ${ko} échec(s)`);
+// 605. Cybership / The Cyber-Controller : cartes mises face cachée « 2/2 Cyberman artifact creatures »
+// (FaceDown$ + FaceDownPower$ + FaceDownToughness$ + FaceDownSetType$ sur Dig et ChangeZone, GainControl$ sur Dig,
+// Defined$ Remembered.Creature). Avant : « param Dig.GainControl » / « param ChangeZone.FaceDownPower », aucune
+// carte déplacée, aucun type Cyberman.
+const cybForge = `Name:Cybership
+K:Flying
+K:Crew:4
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | Execute$ TrigDig | CombatDamage$ True | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+SVar:TrigDig:DB$ Dig | Defined$ TriggeredTarget | DigNum$ 2 | GainControl$ True | ChangeNum$ All | DestinationZone$ Battlefield | FaceDown$ True | FaceDownPower$ 2 | FaceDownToughness$ 2 | FaceDownSetType$ Artifact & Creature & Cyberman`;
+const cybText = `Flying
+Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+Crew 4`;
+const ctlForge = `Name:The Cyber-Controller
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill1 | TriggerDescription$ When CARDNAME enters, each opponent mills X cards. Put all creature cards milled this way onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+SVar:TrigMill1:DB$ Mill | Defined$ Opponent | NumCards$ X | RememberMilled$ True | SubAbility$ DBChangeZoneAll
+SVar:DBChangeZoneAll:DB$ ChangeZone | Origin$ Graveyard,Exile | GainControl$ True | Destination$ Battlefield | Defined$ Remembered.Creature | FaceDown$ True | FaceDownPower$ 2 | FaceDownToughness$ 2 | FaceDownSetType$ Artifact & Creature & Cyberman | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+S:Mode$ Continuous | Affected$ Creature.Artifact+YouCtrl+Other | AddToughness$ 1 | AddPower$ 1 | Description$ Other artifact creatures you control get +1/+1.
+SVar:X:Count$xPaid`;
+const ctlText = `When The Cyber-Controller enters, each opponent mills X cards. Put all creature cards milled this way onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+Other artifact creatures you control get +1/+1.`;
+const dbCyber = Object.assign({}, db, {
+  cybShip: { key: 'cybShip', name: 'Cybership', type: 'Artifact — Vehicle', cost: '{6}', cmc: 6, power: '8', toughness: '8', text: cybText, forge: cybForge },
+  cybCtl: { key: 'cybCtl', name: 'The Cyber-Controller', type: 'Legendary Artifact Creature — Cyberman', cost: '{X}{U}{U}{B}', cmc: 3, power: '3', toughness: '3', text: ctlText, forge: ctlForge },
+});
+
+t('Cybership : reconnue par la couverture (cartes face cachée 2/2 Cyberman)', () => {
+  const cov = MT.Rules.coverage(dbCyber, 'cybShip');
+  return cov.manual.length || cov.trigUnknown.length || cov.other.length ? 'lignes non couvertes : ' + JSON.stringify(cov) : true;
+});
+
+t('Cybership : blessures de combat → 2 cartes de la bibliothèque adverse face cachée sous contrôle de A (artefact créature Cyberman 2/2)', () => {
+  const s = H.game(dbCyber); s.turn = { pid: 'A', n: 50, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+  const ship = H.add(s, 'A', 'cybShip', 'battlefield'); s.cards[ship].crewed = true; // piloté : c'est une créature
+  const l1 = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const l2 = H.add(s, 'B', k('Sol Ring'), 'library');
+  s.combat = { attackers: { [ship]: 'B' }, blockers: {}, blocked: {}, pw: {}, declared: true };
+  MT.Rules._combatDamage(s, false);
+  H.resolve(s);
+  const mine = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && (c.id === l1 || c.id === l2));
+  if (mine.length !== 2) return 'cartes arrivées sous le contrôle de A : ' + mine.length + ' (2 attendues)';
+  if (s.players.B.zones.library.includes(l1) || s.players.B.zones.library.includes(l2)) return 'des cartes sont restées dans la bibliothèque de B';
+  for (const c of mine) {
+    if (!c.faceDown) return 'carte pas face cachée : ' + c.key;
+    const ty = MT.Rules.info(s.db, c).type;
+    if (!MT.Rules.isType(s.db, c, 'Artifact') || !MT.Rules.isType(s.db, c, 'Creature') || !MT.Rules.isType(s.db, c, 'Cyberman')) return 'type face cachée = ' + ty;
+    const p = MT.Rules.pt(s, c);
+    if (p.p !== 2 || p.t !== 2) return 'force/endurance face cachée = ' + p.p + '/' + p.t + ' (2/2 attendu)';
+  }
+  if ((s.choices || []).length || s.stack.length) return 'choix/pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (H.log(s, 200).some((m) => /✋/.test(m))) return '✋ dans le journal';
+  return true;
+});
+
+t('The Cyber-Controller : reconnue par la couverture (meule X, cartes de créature face cachée 2/2 Cyberman)', () => {
+  const cov = MT.Rules.coverage(dbCyber, 'cybCtl');
+  return cov.manual.length || cov.trigUnknown.length || cov.other.length ? 'lignes non couvertes : ' + JSON.stringify(cov) : true;
+});
+
+t('The Cyber-Controller : à l’arrivée avec X=2, l’adversaire meule 2 cartes — la créature arrive face cachée (artefact Cyberman 2/2, +1/+1 de la statique → 3/3), l’artefact reste au cimetière', () => {
+  const s = H.game(dbCyber); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const creLib = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const artLib = H.add(s, 'B', k('Sol Ring'), 'library');
+  s.players.B.zones.library = [creLib, artLib];
+  const ctl = H.add(s, 'A', 'cybCtl', 'hand');
+  H.act(s, 'A', { type: 'cast', id: ctl, free: true, x: 2 });
+  H.resolve(s);
+  if (H.zone(s, ctl) !== 'battlefield') return 'The Cyber-Controller n’est pas arrivé : ' + H.zone(s, ctl);
+  if (H.zone(s, artLib) !== 'graveyard') return 'Sol Ring meulé n’est pas au cimetière : ' + H.zone(s, artLib);
+  if (H.zone(s, creLib) !== 'battlefield') return 'la créature meulée n’est pas sur le champ de bataille : ' + H.zone(s, creLib);
+  const c = s.cards[creLib];
+  if (c.ctrl !== 'A') return 'contrôleur de la carte face cachée = ' + c.ctrl + ' (A attendu)';
+  if (!c.faceDown) return 'la carte n’est pas face cachée';
+  const ty = MT.Rules.info(s.db, c).type;
+  if (!MT.Rules.isType(s.db, c, 'Artifact') || !MT.Rules.isType(s.db, c, 'Creature') || !MT.Rules.isType(s.db, c, 'Cyberman')) return 'type face cachée = ' + ty;
+  const p = MT.Rules.pt(s, c);
+  if (p.p !== 3 || p.t !== 3) return 'force/endurance = ' + p.p + '/' + p.t + ' (3/3 attendu : 2/2 Cyberman + « autres créatures-artefacts +1/+1 »)';
+  if ((s.choices || []).length || s.stack.length) return 'choix/pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (H.log(s, 200).some((m) => /✋/.test(m))) return '✋ dans le journal';
+  return true;
+});
+
+console.log(`
+${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

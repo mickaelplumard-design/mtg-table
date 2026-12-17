@@ -2639,7 +2639,7 @@
     if (!db) return EMPTY; // UI sans db (shim) : ne jamais jeter au milieu d'un rendu
     if (!c || !c.key) return EMPTY;
     if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
-    if (c.faceDown && !c.exileLook) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
+    if (c.faceDown && !c.exileLook) return { type: c.fdType || 'Creature', name: '', text: '', power: String(c.fdP != null ? c.fdP : 2), toughness: String(c.fdT != null ? c.fdT : 2), kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
     const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.copyName ? '#cn' + c.copyName : '') + (c.copyTy ? '#cy' + c.copyTy : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '') + (c.etbTypes && c.etbTypes.length ? '#et' + c.etbTypes.join(',') : '');
     const kt = k + (c.foreignPermNotCre ? '#fnc' : '') + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
@@ -2800,7 +2800,7 @@
   const typeOfCard = (db, c) => {
     if (!c) return '';
     if (c.faceDown && c.fdForest) return 'Land';
-    if (c.faceDown) return 'Creature';
+    if (c.faceDown) return c.fdType || 'Creature';
     if (c.copyTy) return c.copyTy;
     const key = c.copyOf || c.key;
     const a = (db || {})[key] || {};
@@ -3298,9 +3298,29 @@
     }
     return false;
   }
+  // Face cachée : type / force / endurance imposés par l'effet qui la met face cachée
+  // (`FaceDownSetType$ Artifact & Creature & Cyberman`, `FaceDownPower$ 2`, `FaceDownToughness$ 2`).
+  function fgFaceDownSet(c, p) {
+    if (!c) return;
+    if (!p) return;
+    c.faceDown = true;
+    const raw = String(p.FaceDownSetType || '').trim();
+    if (raw) {
+      if (/\bForest\b/i.test(raw)) { c.fdForest = true; c.fdType = null; } // Yedora : « a Forest land »
+      else {
+        const toks = raw.split(/\s*(?:&|,)\s*/).map((x) => x.trim()).filter(Boolean);
+        const bases = toks.filter((x) => FG_BASE_TYPE.test(x)), subs = toks.filter((x) => !FG_BASE_TYPE.test(x));
+        c.fdForest = false;
+        c.fdType = (bases.length ? bases : ['Creature']).join(' ') + (subs.length ? ' — ' + subs.join(' ') : '');
+      }
+    }
+    if (p.FaceDownPower != null && p.FaceDownPower !== '') c.fdP = Number(p.FaceDownPower);
+    if (p.FaceDownToughness != null && p.FaceDownToughness !== '') c.fdT = Number(p.FaceDownToughness);
+  }
+  function fgFaceDownClear(c) { if (!c) return; c.fdType = null; c.fdP = null; c.fdT = null; c.fdForest = false; }
   // Force/endurance d'une créature face cachée : base 2/2 + statiques « face cachée +X/+Y » + marqueurs
   function faceDownPT(s, c) {
-    let p = 2, t = 2;
+    let p = c.fdP != null ? c.fdP : 2, t = c.fdT != null ? c.fdT : 2;
     for (const o of bfCards(s)) {
       if (!o || o.ctrl !== c.ctrl) continue;
       for (const st of (info(s.db, o).statics || [])) if (st && st.faceDownOnly) { p += Number(st.p) || 0; t += Number(st.t) || 0; }
@@ -4203,7 +4223,7 @@
   function cloak(s, pid, id, src) { manifest(s, pid, id, src); const c = s.cards[id]; if (c) c.cloaked = true; L(s, pid, '(Voilé : protection (ward) {2}.)', [], 'sys'); }
   function manifest(s, pid, id, src) {
     const c = s.cards[id]; if (!c) return;
-    c.faceDown = true; St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); c.faceDown = true; c.manifested = true; c.ctrl = pid; // face cachée avant d'arriver : pas de capacité d'arrivée
+    fgFaceDownClear(c); c.faceDown = true; St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); c.faceDown = true; c.manifested = true; c.ctrl = pid; // face cachée avant d'arriver : pas de capacité d'arrivée
     L(s, pid, `${pn(s, pid)} manifeste une carte (créature 2/2 face cachée)${src ? ' (§0)' : ''}.`, src ? [src.key] : []);
   }
   // « Manifest dread » : regarder les deux cartes du dessus, en manifester une, l'autre au cimetière
@@ -5958,7 +5978,7 @@
     if (!chk.ok) { warn(s, pid, chk.why); return; }
     if (/^unlock[01]$/.test(kind)) { const paid = execPay(s, pid, chk.plan); unlockDoor(s, pid, c, chk.door, paid); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'unmorph') {
-      const turnUp = (paidTxt) => { c.faceDown = false; c.cloaked = false; c.manifested = false;
+      const turnUp = (paidTxt) => { fgFaceDownClear(c); c.faceDown = false; c.cloaked = false; c.manifested = false;
         L(s, pid, `${pn(s, pid)} ${paidTxt || 'paie ' + chk.cost} et retourne §0 face visible (${chk.mk}).`, [c.key]);
         if (chk.mk === 'megamorph') addCtr(s, c, '+1/+1', 1);
         const nStack0 = s.stack.length;
@@ -6128,7 +6148,7 @@
           if (tp && s.players[tp] && s.players[tp].lost !== true) { c.enchPlayer = tp; L(s, it.ctrl, `§0 est attaché(e) au joueur ${pn(s, tp)}.`, [c.key]); } }
         if (it.giftAsk) c.giftP = !!it.giftTo;
         if (it.bestow) { c.bestow = true; L(s, c.ctrl, `Bestow : §0 est une aura tant qu'elle est attachée.`, [c.key]); }
-        if (c.morphCast) { c.faceDown = true; c.cloaked = c.morphCast === 'disguise'; c.morphCast = null; } // arrive face cachée (déguisement : protection {2})
+        if (c.morphCast) { fgFaceDownClear(c); c.faceDown = true; c.cloaked = c.morphCast === 'disguise'; c.morphCast = null; } // arrive face cachée (déguisement : protection {2})
         if (c.beheld) { const b0 = s.cards[c.beheld]; if (b0) b0.exBy = c.id; c.beheld = null; } // « beholder » : la carte exilée est liée au permanent
         L(s, it.ctrl, `§0 se résout et arrive sur le champ de bataille.`, [c.key], 'resolve');
         if (c.dashed) { c.dashed = false; c.permKw = Object.assign({}, c.permKw, { haste: true }); s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'hand', key: c.key }); L(s, it.ctrl, `§0 a été lancé(e) avec Dash : célérité, et retour dans la main au début de la prochaine étape de fin.`, [c.key]); }
@@ -6753,7 +6773,7 @@
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
@@ -6766,7 +6786,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
@@ -6813,6 +6833,7 @@
     // auquel la carte déclencheuse était attachée
     if (/^AttachedBy /.test(sx)) return fgDefOk(sx.replace(/^AttachedBy /, ''));
     if (/^Remembered(?:Card)?\.ExiledWithSource$/.test(sx)) return true;
+    { const mRemF = /^Remembered(?:Cards?)?\.(?!withoutSuspend$)(.+)$/.exec(sx); if (mRemF && fgKnown(mRemF[1])) return true; } // « Defined$ Remembered.Creature » (The Cyber-Controller)
     // « Defined$ TriggeredCardLKICopy.Spider » (Aunt May) : la carte du déclencheur, si elle passe le filtre
     const mTCD = /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\.(.+)$/.exec(sx);
     if (mTCD) return fgKnown(mTCD[1]);
@@ -8608,6 +8629,8 @@
             for (const id of (me.fgMem || [])) { const cc = cardOf(id); if (cc && (cc.exBy === me.id || !cc.exBy) && zoneOf(s, cc.id) === 'exile') add({ card: cc }); }
             continue;
           }
+          { const mRemD = /^Remembered(?:Cards?)?\.(?!withoutSuspend$)(.+)$/.exec(d0); // « Defined$ Remembered.Creature » (The Cyber-Controller) : cartes retenues, filtrées
+            if (mRemD) { for (const id of (me.fgMem || [])) { const cc = cardOf(id) || s.cards[id]; if (cc && fgValid(s, me, mRemD[1], { card: cc })) add({ card: cc }); } continue; } }
           switch (d0.replace(/\.withoutSuspend$/i, '')) { // « Remembered.withoutSuspend » : propriété de filtre Forge (Taigam)
             case 'You': add({ pid: ctrl }); break;
             case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
@@ -9703,10 +9726,9 @@
                   || (it.ctxPid && it.ctxPid !== ctrl ? it.ctxPid : null) || null;
                 if (tp && s.players[tp]) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[c.id] = tp; }
               }
-              // « return it to the battlefield face down … It's a Forest land » (Yedora)
-              if (p.FaceDown === 'True') { c.faceDown = true; const ft = String(p.FaceDownSetType || '');
-                if (/\bForest\b/i.test(ft)) c.fdForest = true;
-                else if (/\bCreature\b/i.test(ft)) c.fdForest = false; }
+              // « return it to the battlefield face down … It's a Forest land » (Yedora) ; type / force /
+              // endurance imposés (« They're 2/2 Cyberman artifact creatures », The Cyber-Controller)
+              if (p.FaceDown === 'True') fgFaceDownSet(c, p);
               if (p.WithCountersType) for (const ck of fgCtrNames(p.WithCountersType)) addCtr(s, c, ck, p.WithCountersAmount ? amt('WithCountersAmount') : 1);
               // « StaticEffect$ Animate » (Grimoire of the Dead : « They're black Zombies in addition to their other colors and types »)
               if (p.StaticEffect && sc && sc.svar && sc.svar[p.StaticEffect]) {
@@ -10451,8 +10473,12 @@
             }
             if (p.ChangeNum === 'All') {
               const got = top.filter((id) => fgValid(s, me, p.ChangeValid || 'Card', { card: s.cards[id] })); const keys = got.map((id) => s.cards[id].key);
+              // « put them onto the battlefield face down under your control » (Cybership) : le choix du
+              // contrôleur (GainControl$ True) et l'état face cachée imposé par l'effet s'appliquent après le déplacement.
+              const bfPid = p.GainControl === 'True' ? ctrl : q;
               if (libBot) { const LB = s.players[q].zones.library; for (const id of got) { const j = LB.indexOf(id); if (j >= 0) { LB.splice(j, 1); LB.push(id); } } }
-              else if (!libTop) for (const id of got) St().moveCard(s, q, id, p.DestinationZone === 'Battlefield' ? { zone: 'battlefield', pid: q } : p.DestinationZone === 'Exile' ? { zone: 'exile' } : { zone: 'hand' }, true);
+              else if (!libTop) for (const id of got) St().moveCard(s, q, id, p.DestinationZone === 'Battlefield' ? { zone: 'battlefield', pid: bfPid } : p.DestinationZone === 'Exile' ? { zone: 'exile' } : { zone: 'hand' }, true);
+              if (p.FaceDown === 'True') for (const id of got) if (zoneOf(s, id) === 'battlefield') fgFaceDownSet(s.cards[id], p);
               if (p.RememberChanged) {
                 me.fgMem = (me.fgMem || []).concat(got);
                 if (p.DestinationZone === 'Exile') ctx.digExiled = got;
@@ -11023,11 +11049,11 @@
         }
         case 'SetState': if (p.Mode === 'TurnFaceDown') { // « turn all other nontoken creatures face down » (Ixidron)
           const tds = defd(p.Defined || 'Self').map((o) => o.card).filter((c) => c && onBf(c) && !c.token && !c.faceDown);
-          for (const c of tds) { c.faceDown = true; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face cachée (§0).`, [me.key, c.key]); }
+          for (const c of tds) { fgFaceDownClear(c); c.faceDown = true; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face cachée (§0).`, [me.key, c.key]); }
           break;
         }
         case 'SetState': if (p.Mode === 'TurnFaceUp') { // « turn a face-down permanent you control face up » (Zimone, Ugin's Mastery)
-          const up = (c) => { c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face visible (§0).`, [me.key, c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); };
+          const up = (c) => { fgFaceDownClear(c); c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face visible (§0).`, [me.key, c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); };
           if (!p.Choices) { for (const c of cards('Self').filter(onBf).filter((c) => c.faceDown)) up(c); break; }
           const cands = bfCards(s).filter((c) => c.faceDown && fgValid(s, me, p.Choices, { card: c })); if (!cands.length) break;
           addMulti(s, ctrl, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un permanent face cachée'}${p.Optional === 'True' ? ' (facultatif)' : ''}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: 'Carte face cachée n°' + (j + 1), sel: p.Optional !== 'True' && !j })),
@@ -17409,7 +17435,7 @@
   const VESUP = 'At the beginning of your upkeep, you may turn CARDNAME face down.';
   function turnFaceDown(s, c) {
     if (!c || c.faceDown) return;
-    c.faceDown = true; c.copyOf = null; c.vesPend = false; c.setP = null; c.setT = null;
+    c.faceDown = true; c.copyOf = null; c.vesPend = false; c.setP = null; c.setT = null; fgFaceDownClear(c);
     c.grantTxt = (c.grantTxt || []).filter((z) => !/turn cardname face down/i.test(z));
     L(s, c.ctrl, `§0 est retournée face cachée (2/2 sans nom).`, [c.key]);
     fire(s, 'F:TurnFaceDown', { card: c });
@@ -18123,7 +18149,7 @@
       if (o.mand) for (const y of ch.items) if (pick.length < Math.min(o.n, ch.items.length) && !pick.includes(y.v)) pick.push(y.v);
       const me = s.cards[o.srcId]; if (!me) return; me.chosenCards = o.g ? (me.chosenCards || []).concat(pick) : pick; if (o.mem) me.fgMem = (me.fgMem || []).concat(pick); if (o.imp) me.fgImp = (me.fgImp || []).filter((x) => !pick.includes(x)).concat(pick);
       if (o.untap) for (const x of pick) { const c = s.cards[x]; if (c && zoneOf(s, x) === 'battlefield') { tapSet(s, c, false); L(s, ch.pid, `§0 est dégagé(e).`, [c.key]); } }
-      if (o.up) for (const x of pick) { const c = s.cards[x]; if (c && c.faceDown) { c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ch.pid, `§0 est retourné(e) face visible.`, [c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); } }
+      if (o.up) for (const x of pick) { const c = s.cards[x]; if (c && c.faceDown) { fgFaceDownClear(c); c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ch.pid, `§0 est retourné(e) face visible.`, [c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); } }
       if (pick.length && !o.up) L(s, ch.pid, `${pn(s, ch.pid)} ${o.rev ? 'révèle' : 'choisit'} ${pick.map((_, j) => '§' + j).join(', ')}.`, pick.map((x) => s.cards[x].key));
       if (o.g) fgDone(s, o.g, pick);
       const fe = fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
@@ -18748,7 +18774,7 @@
       const card = s.cards[o.id];
       if (!card || zoneOf(s, card.id) !== 'graveyard') return false;
       St().moveCard(s, card.owner, card.id, { zone: 'battlefield', pid: card.owner }, true);
-      if (value === 'down') { card.faceDown = true; L(s, card.owner, `§0 revient face cachée (créature 2/2 sans texte).`, [card.key]); }
+      if (value === 'down') { fgFaceDownClear(card); card.faceDown = true; L(s, card.owner, `§0 revient face cachée (créature 2/2 sans texte).`, [card.key]); }
       else L(s, card.owner, `§0 revient face visible.`, [card.key]);
       return true;
     }
@@ -19597,7 +19623,7 @@
       return;
     }
 
-    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
+    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; fgFaceDownClear(card); card.faceDown = false; card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
     if (o.op === 'ward') {
       const k = s.stack.findIndex((x) => x.sid === o.sid); if (k < 0) return;
       const x = s.stack[k];
