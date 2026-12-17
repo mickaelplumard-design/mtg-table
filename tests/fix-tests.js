@@ -30757,5 +30757,50 @@ t('Jubilant Skybonder : les sorts adverses qui ciblent une créature volante co�
   return true;
 });
 
+// Linvala, Shield of Sea Gate : « At the beginning of combat on your turn, if you have a full party, choose
+// target nonland permanent an opponent controls. Until your next turn, it can't attack or block, and its
+// activated abilities can't be activated. » (statique combinée CantAttack,CantBlock,CantBeActivated).
+t('Linvala, Shield of Sea Gate : groupe complet → le permanent adverse ciblé est détenu jusqu’au prochain tour', () => {
+  const key = k('Linvala, Shield of Sea Gate');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield'); // Linvala = Sorcier
+  H.add(s, 'A', k('Doomed Necromancer'), 'battlefield'); // Clerc
+  H.add(s, 'A', k('Faerie Mastermind'), 'battlefield'); // Gredin
+  H.add(s, 'A', k('Mindblade Render'), 'battlefield'); // Guerrier
+  const target = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const other = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'le déclencheur ne s’est pas levé : ' + H.log(s, 5).join(' / ');
+  if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: target }] });
+  H.resolve(s);
+  const logs = H.log(s, 12).join(' / ');
+  if (/✋|À faire à la main/.test(logs)) return 'ligne manuelle : ' + logs;
+  if (MT.Rules.canAttack(s, s.cards[target])) return 'la cible détenue peut encore attaquer';
+  if (MT.Rules.canBlockAny(s, s.cards[target], 'B')) return 'la cible détenue peut encore bloquer';
+  if (MT.Rules.activateCheck(s, 'B', target, 0, { force: true }).ok) return 'la capacité de mana de la cible reste activable';
+  if (!MT.Rules.canAttack(s, s.cards[other])) return 'une autre créature adverse est bloquée à tort (attaque)';
+  if (!MT.Rules.canBlockAny(s, s.cards[other], 'B')) return 'une autre créature adverse est bloquée à tort (blocage)';
+  H.nextTurn(s); // tour de B : l'effet tient
+  if (MT.Rules.canAttack(s, s.cards[target])) return 'la cible peut attaquer au tour adverse (effet expiré trop tôt)';
+  H.nextTurn(s); // retour au tour de A : l'effet expire
+  if (!MT.Rules.canAttack(s, s.cards[target])) return 'la cible reste détenue au tour suivant de A';
+  if (!MT.Rules.canBlockAny(s, s.cards[target], 'B')) return 'la cible reste bloquée au tour suivant de A';
+  if (!MT.Rules.activateCheck(s, 'B', target, 0, { force: true }).ok) return 'la capacité reste bloquée au tour suivant de A';
+  // Sans groupe complet : aucun déclencheur
+  const s2 = H.game(db); s2.turn = { pid: 'A', n: 6, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  H.add(s2, 'A', key, 'battlefield');
+  H.add(s2, 'A', k('Doomed Necromancer'), 'battlefield');
+  H.add(s2, 'A', k('Faerie Mastermind'), 'battlefield'); // seulement Clerc + Gredin + Sorcier
+  const t2 = H.add(s2, 'B', k('Llanowar Elves'), 'battlefield');
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if (s2.stack.length) return 'déclencheur levé sans groupe complet';
+  if (!MT.Rules.canAttack(s2, s2.cards[t2])) return 'la cible est restreinte sans groupe complet';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

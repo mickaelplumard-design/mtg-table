@@ -7957,6 +7957,12 @@
       // n'assignera pas ses blessures de combat.
       else if (st.Mode === 'AssignNoCombatDamage' && /^(?:Card|Creature|Permanent)\.EffectSource$/.test(String(st.ValidCard || ''))
         && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'noDmg', st });
+      // « Mode$ CantAttack,CantBlock,CantBeActivated | ValidCard$ Card.IsRemembered » (Linvala, Shield of Sea Gate) :
+      // Forge regroupe plusieurs modes dans une même statique ; toutes les clauses visent la carte mémorisée par
+      // l'effet, qui ne peut plus attaquer, bloquer ni activer de capacité jusqu'au prochain tour (comme « Detain »).
+      else if (String(st.Mode || '').split(',').map((x) => x.trim()).sort().join(',') === 'CantAttack,CantBeActivated,CantBlock'
+        && /^(?:Card|Permanent|Creature)\.IsRemembered$/.test(String(st.ValidCard || '')) && p.RememberObjects
+        && FG_EDUR[dur] !== null && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'detainMem', st });
       // « it can't be sacrificed this turn » (Slicer) : statique CantSacrifice portée par l'effet sur la carte
       // mémorisée ; le drapeau vit dans fgEff jusqu'à la fin du tour (lu par fgStat CantSacrifice).
       else if (st.Mode === 'CantSacrifice' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(String(st.ValidCard || ''))
@@ -11055,6 +11061,10 @@
             if (k === 'cantSac') for (const c of rem.filter(onBf)) { // Slicer : « it can't be sacrificed this turn »
               s.fgEff = (s.fgEff || []).concat({ k: 'cantSac', ids: [c.id], ctrl, srcId: me.id, until, n: n0 });
               L(s, ctrl, `§1 ne peut pas être sacrifié(e) ${until && until !== 'turn' ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key, c.key]);
+            }
+            if (k === 'detainMem') for (const c of rem.filter(onBf)) { // Linvala, Shield of Sea Gate : détenu jusqu'au prochain tour
+              c.detained = { by: ctrl };
+              L(s, ctrl, `§1 ne peut pas attaquer ni bloquer, et ses capacités ne peuvent pas être activées jusqu'au prochain tour de ${pn(s, ctrl)} (§0).`, [me.key, c.key]);
             }
             if (k === 'loyX') { // The Chain Veil : une activation de loyauté supplémentaire par planeswalker ce tour-ci
               const nn0 = s.turn ? s.turn.n : 0; const P = s.players[ctrl];
