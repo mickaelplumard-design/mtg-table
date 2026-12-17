@@ -7715,10 +7715,15 @@
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
       if (p.ReplacementEffects && !fgReplList(sc, p.ReplacementEffects)) return 'param ' + api + '.ReplacementEffects';
       // DestinationAlternative (Emeria Shepherd) : seul le remplacement conditionné à la carte du DÉCLENCHEUR est
-      // exécuté (« If that land is a Plains, … to the battlefield instead »). Les autres formes (choix du
-      // propriétaire entre deux zones, position dans la bibliothèque, comparaison de SVar) restent bloquées
-      // plutôt que comptées à moitié.
-      if (api === 'ChangeZone' && p.DestinationAlternative && !/^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)\$Valid\s+.+$/.test(String(p.DestAltSVar || '').trim()) && !(p.DestinationAlternative === 'Library' && p.LibraryPositionAlternative === '-1' && /^TargetedOwner$/.test(String(p.AlternativeDecider || '')))) return 'param ChangeZone.DestinationAlternative';
+      // exécuté (« If that land is a Plains, … to the battlefield instead »). S'y ajoute le choix libre du
+      // contrôleur entre deux zones sur des cartes DÉSIGNÉES (« Put that card onto the battlefield or into your
+      // hand », Illuna / Ketria : Defined$ Remembered, sans DestAltSVar ni AlternativeDecider). Les autres formes
+      // (choix du propriétaire entre deux zones en cible, position dans la bibliothèque, comparaison de SVar)
+      // restent bloquées plutôt que comptées à moitié.
+      const altFree = !!p.Defined && !String(p.DestAltSVar || '').trim() && /^(?:You)?$/.test(String(p.AlternativeDecider || ''))
+        && /^(Battlefield|Hand|Graveyard|Exile|Library)$/.test(String(p.Destination || '')) && /^(Battlefield|Hand|Graveyard|Exile|Library)$/.test(String(p.DestinationAlternative || ''))
+        && p.Destination !== p.DestinationAlternative;
+      if (api === 'ChangeZone' && p.DestinationAlternative && !/^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)\$Valid\s+.+$/.test(String(p.DestAltSVar || '').trim()) && !(p.DestinationAlternative === 'Library' && p.LibraryPositionAlternative === '-1' && /^TargetedOwner$/.test(String(p.AlternativeDecider || ''))) && !altFree) return 'param ChangeZone.DestinationAlternative';
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
       if (api === 'PumpAll' && (p.SharedKeywordsZone != null || p.SharedRestrictions != null)
         && (p.SharedKeywordsZone !== 'Graveyard' || p.SharedRestrictions !== 'Creature.YouCtrl'
@@ -9601,6 +9606,19 @@
           if (p.RememberTargets === 'True') me.fgMem = (p.ForgetOtherTargets === 'True' ? [] : me.fgMem || []).concat(list.map((c) => c.id));
           if (p.ForgetOtherRemembered === 'True' || p.RememberChanged === 'True') me.fgMem = p.ForgetOtherRemembered === 'True' ? [] : me.fgMem || [];
           const gainP = p.GainControl && p.GainControl !== 'True' ? (((defd(p.GainControl).find((o) => o.pid && s.players[o.pid])) || {}).pid || null) : null; // GainControl$ DelayTriggerRemembered (Plague Reaver)
+          // « Put that card onto the battlefield or into your hand » (Illuna, Ketria) : ChangeZone avec
+          // DestinationAlternative sans DestAltSVar ni AlternativeDecider — le contrôleur choisit l'une des deux
+          // zones pour les cartes désignées (Defined$ Remembered). La question suspend la chaîne, la réponse
+          // déplace puis reprend la sous-capacité (DBCleanup).
+          if (api === 'ChangeZone' && p.DestinationAlternative && to && ZN[p.DestinationAlternative] && ZN[p.DestinationAlternative] !== to
+            && p.Defined && !String(p.DestAltSVar || '').trim() && /^(?:You)?$/.test(String(p.AlternativeDecider || '')) && list.length) {
+            const altTo = ZN[p.DestinationAlternative];
+            const lbl = { battlefield: 'sur le champ de bataille', hand: 'dans ta main', graveyard: 'au cimetière', exile: 'en exil', library: 'dans la bibliothèque' };
+            const nm = list.map((c) => St().cardName(s, c)).join(', ');
+            addAsk(s, ctrl, `${St().cardName(s, me)} : mettre ${nm} ${lbl[to] || to} ? (Non = ${lbl[altTo] || altTo})`,
+              { op: 'fgDestAlt', it, ref: p.SubAbility || null, srcId: me.id, ids: list.map((c) => c.id), from, to, alt: altTo, tapped: p.Tapped === 'True', gain: p.GainControl === 'True', lki: ctx.lki, ti: ctx.ti }, me.key);
+            return;
+          }
           for (const c of list) {
             if (to === 'battlefield') {
               St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: gainP || (p.GainControl === 'True' ? ctrl : c.owner), back: p.Transformed === 'True' && ((s.db[c.key] || {}).faces || []).length > 1 }, true); if (p.Tapped === 'True') c.tapped = true;
@@ -19279,6 +19297,21 @@
           else L(s, ch.pid, `§0 reste sur le dessus de la bibliothèque.`, [c0.key], 'sys');
         } else L(s, ch.pid, `§0 ne correspond pas : elle reste sur le dessus de la bibliothèque.`, [c0.key], 'sys');
       } else if (!yes) L(s, ch.pid, `${pn(s, ch.pid)} ne révèle pas la carte du dessus de sa bibliothèque.`, [], 'sys');
+      const fe = me && fgEntry(s, o.it);
+      if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
+    if (ch.op && ch.op.op === 'fgDestAlt') { // ChangeZone : destination alternative choisie par le contrôleur (Illuna, Ketria)
+      const o = ch.op; const me = s.cards[o.srcId];
+      const dest = yes ? o.to : o.alt;
+      const FR = { battlefield: 'arrive sur le champ de bataille', hand: 'va en main', graveyard: 'va au cimetière', exile: 'est exilé(e)', library: 'va dans la bibliothèque' };
+      for (const id of o.ids || []) {
+        const c = s.cards[id]; if (!c || (o.from && zoneOf(s, id) !== o.from)) continue;
+        if (dest === 'battlefield') St().moveCard(s, ch.pid, id, { zone: 'battlefield', pid: o.gain ? ch.pid : (c.owner || ch.pid) }, true);
+        else St().moveCard(s, ch.pid, id, { zone: dest }, true);
+        if (dest === 'battlefield' && o.tapped) c.tapped = true;
+        L(s, ch.pid, `§0 ${FR[dest] || 'change de zone'}.`, [c.key]);
+      }
       const fe = me && fgEntry(s, o.it);
       if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;

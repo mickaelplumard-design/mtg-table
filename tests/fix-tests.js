@@ -28236,5 +28236,48 @@ t('Idol of False Gods : 8 marqueurs +1/+1 → créature 8/8 avec annihilateur 2 
   return true;
 });
 
+t('Illuna, Apex of Wishes : mutation → exil jusqu\'à un permanent non-terrain, puis champ de bataille ou main au choix', () => {
+  const cov0 = MT.Rules.coverage(db, k('Illuna, Apex of Wishes'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const noms = (s, zone) => s.players.A.zones[zone].map((id) => (s.db[s.cards[id].key] || {}).name);
+  const lancer = (yes) => {
+    const s = H.game(db);
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    for (const n of ['Lightning Bolt', 'Hill Giant', 'Forest']) H.add(s, 'A', k(n), 'library');
+    const ill = H.add(s, 'A', k('Illuna, Apex of Wishes'), 'hand');
+    const alts = MT.Rules.handAlts(s, 'A', s.cards[ill]);
+    const h = alts.findIndex((a) => a.pick === 'mutate');
+    if (h < 0) return { err: 'coût de mutation absent : ' + JSON.stringify(alts) };
+    const yes0 = H.yes; H.yes = yes;
+    try {
+      H.act(s, 'A', { type: 'cast', id: ill, free: true, hAlt: h, pick: bears });
+      // avance jusqu'à la question de destination (les autres questions sont répondables par le harnais)
+      for (let i = 0; i < 40 && !(s.choices || []).some((x) => x.op && x.op.op === 'fgDestAlt'); i++) {
+        if ((s.choices || []).length) { const n = JSON.stringify(s.choices); H.answer(s); if (JSON.stringify(s.choices) === n) s.choices.shift(); }
+        else { const p = (s.prio && s.prio.pid) || s.turn.pid; H.act(s, p, { type: 'pass' }); }
+      }
+      const ch0 = (s.choices || []).find((x) => x.kind === 'ask' && x.op && x.op.op === 'fgDestAlt');
+      H.resolve(s);
+      return { s, asked: !!ch0, reste: (s.choices || []).length };
+    } finally { H.yes = yes0; }
+  };
+  // Oui : le permanent trouvé arrives sur le champ de bataille
+  const a = lancer(true);
+  if (a.err) return a.err;
+  if (!a.asked) return 'aucune question de destination posée';
+  if (a.reste) return 'question restée en attente après la réponse';
+  if (!noms(a.s, 'battlefield').includes('Hill Giant')) return 'choix champ de bataille : permanent = ' + JSON.stringify(noms(a.s, 'battlefield'));
+  if (!noms(a.s, 'exile').includes('Lightning Bolt')) return 'choix champ de bataille : exil = ' + JSON.stringify(noms(a.s, 'exile'));
+  if (!noms(a.s, 'library').includes('Forest') || noms(a.s, 'library').includes('Hill Giant')) return 'choix champ de bataille : bibliothèque = ' + JSON.stringify(noms(a.s, 'library'));
+  // Non : le permanent trouvé va dans la main
+  const b = lancer(false);
+  if (b.err) return b.err;
+  if (!b.asked) return 'aucune question de destination posée (main)';
+  if (!noms(b.s, 'hand').includes('Hill Giant')) return 'choix main : main = ' + JSON.stringify(noms(b.s, 'hand'));
+  if (noms(b.s, 'battlefield').some((n) => n === 'Hill Giant')) return 'choix main : le permanent est allé sur le champ de bataille';
+  if (!noms(b.s, 'exile').includes('Lightning Bolt')) return 'choix main : exil = ' + JSON.stringify(noms(b.s, 'exile'));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
