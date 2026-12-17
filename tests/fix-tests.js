@@ -28321,5 +28321,38 @@ t("Jinnie Fay : jetons remplacés facultativement en Chat 2/2 célérité ou Chi
   return pt.p === 1 && pt.t === 1 ? true : 'adversaire : jeton ' + pt.p + '/' + pt.t + ' (Soldat 1/1 attendu)';
 });
 
+// Green Goblin, Revenant : « Whenever ~ attacks, discard a card. Then draw a card for each card you've discarded
+// this turn. » (PlayerCountPropertyYou$CardsDiscardedThisTurn absente de fgBaseOk/fgAmount → repli texte et ✋)
+t('Green Goblin, Revenant : attaque → défausse 1, puis pioche 1 par carte défaussée ce tour', () => {
+  const gk = k('Green Goblin, Revenant');
+  const cov = MT.Rules.coverage(db, gk);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 91, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const gob = H.add(s, 'A', gk, 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'hand'); H.add(s, 'A', k('Hill Giant'), 'hand');
+  const lib = []; for (const n of ['Island', 'Forest', 'Mountain', 'Plains', 'Swamp', 'Island']) lib.push(H.add(s, 'A', k(n), 'library'));
+  s.players.A.zones.library = lib;
+  const attack = () => {
+    s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: gob, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s);
+  };
+  attack();
+  if (s.players.A.zones.hand.length !== 2) return '1re attaque : main ' + s.players.A.zones.hand.length + ' (2 attendu : défausse 1 puis pioche 1)';
+  if (s.players.A.zones.library.length !== 5) return '1re attaque : bibliothèque ' + s.players.A.zones.library.length + ' (5 attendu : 1 carte piochée)';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  s.cards[gob].tapped = false; s.cards[gob].sick = false;
+  attack();
+  if (s.players.A.zones.hand.length !== 3) return '2e attaque : main ' + s.players.A.zones.hand.length + ' (3 attendu : 2 cartes défaussées ce tour → pioche 2)';
+  if (s.players.A.zones.library.length !== 3) return '2e attaque : bibliothèque ' + s.players.A.zones.library.length + ' (3 attendu)';
+  // nouveau tour : le compte repart de 0 (une seule carte défaussée → pioche 1)
+  s.turn = { pid: 'A', n: 92, step: 'attackers' }; s.cards[gob].tapped = false; s.cards[gob].sick = false;
+  attack();
+  if (s.players.A.zones.library.length !== 2) return 'tour suivant : bibliothèque ' + s.players.A.zones.library.length + ' (2 attendu : compte remis à 0)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
