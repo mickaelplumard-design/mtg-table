@@ -21876,3 +21876,5 @@
       return out.slice(0, 6);
     }, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
+
+// Chaîne de publication automatique des imports : test sans effet fonctionnel.
