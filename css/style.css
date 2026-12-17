@@ -3170,7 +3170,7 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
   content: ''; position: absolute; left: 2px; top: 2px; width: 22px; height: 22px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 3px #0007, 0 0 0 .5px #0002; transition: transform .18s;
 }
-.ctx.opts .it.chk.on .cbx { background: #5DB36B; border-color: #5DB36B; }
+.ctx.opts .it.chk.on .cbx { background: var(--accent, #5DB36B); border-color: var(--accent, #5DB36B); }
 .ctx.opts .it.chk.on .cbx::before { transform: translateX(18px); }
 .ctx.opts .it.chk .cbx::after,
 .ctx.opts .it.chk.radio .cbx::after,
