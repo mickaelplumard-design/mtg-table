@@ -18,13 +18,14 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 584 cartes automatisées sur 34 482** (88,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 585 cartes automatisées sur 34 482** (88,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 845 cartes automatisées sur 11 361** soit **95,5 %**, et **99,2 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 516 cartes bloquées, 0 sans fiche.
+  **10 846 cartes automatisées sur 11 361** soit **95,5 %**, et **99,2 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 515 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 594 : **Stigma Lasher** (2 decks) — « Whenever this creature deals damage to a player, that player can't gain life for the rest of the game. » Le script Forge retient le joueur blessé par `RememberObjects$ TriggeredTarget`, forme que `fgEff` refusait pour la statique `CantGainLife` (seule `Player.IsRemembered` était acceptée, cas Screaming Nemesis) : la ligne restait en « ✋ à faire à la main ». Test d'effet rouge puis vert, **1297 tests OK**, campagne 631 : 0 anomalie avant et après. Decks **10 845 → 10 846 / 11 361**, corpus **30 584 → 30 585 / 34 482**, aucune perte.
 - Intégration Friday après le lot 557 : 47 lots, +40 cartes des decks et +89 du corpus, aucune perte de couverture. 1 251 tests réussis, aucune anomalie signalée sur le banc des 631 cartes.
 - Lot 593 : **Boltbender** (2 decks) — au retournement face visible, permet de garder ou de changer les cibles des sorts et capacités sur la pile, sans en changer le contrôle ni le nombre de cibles. Test d’effet rouge puis vert, **1296 tests OK**, campagne 631 : 0 anomalie avant et après. Decks **10 844 → 10 845 / 11 361**, corpus **30 583 → 30 584 / 34 482**, aucune perte.
 - Lot 592 : **Bleeding Effect** (2 decks) — au début de ton combat, tes créatures gagnent jusqu’à la fin du tour les mots-clés prévus par la carte, selon les cartes de créature présentes dans ton cimetière à la résolution. Test d’effet rouge puis vert, **1295 tests OK**, campagne 631 : 0 anomalie avant et après. Decks **10 843 → 10 844 / 11 361**, corpus **30 582 → 30 583 / 34 482**, aucune perte.
