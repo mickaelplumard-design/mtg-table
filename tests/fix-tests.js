@@ -30448,5 +30448,78 @@ t('SOLDIER Military Program : CharmNum conditionnel et PutCounter jusqu’à deu
   return true;
 });
 
+// Glimpse the Cosmos : « As long as you control a Giant, you may cast CARDNAME from your graveyard by paying {U}
+// rather than paying its mana cost. If you cast CARDNAME this way and it would be put into your graveyard, exile it instead. »
+// La statique Forge `MayPlay$ True | EffectZone$ Graveyard | MayPlayAltManaCost$ U | IsPresent$ Giant.YouCtrl` était
+// refusée (MayPlayAltManaCost n'acceptait que PayLife<ConvertedManaCost> ou 0) et le remplacement
+// `R: Moved | ValidLKI$ Card.CastSa Spell.MayPlaySource` était inconnu : la carte restait bloquée.
+t('Glimpse the Cosmos : lancé du cimetière pour {U} avec un Géant, puis exilé au lieu d’aller au cimetière', () => {
+  const key = 'lot640:glimpse';
+  const oracle = 'Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.';
+  const desc = 'As long as you control a Giant, you may cast CARDNAME from your graveyard by paying {U} rather than paying its mana cost. If you cast CARDNAME this way and it would be put into your graveyard, exile it instead.';
+  const FS = [
+    'Name:Glimpse the Cosmos',
+    'ManaCost:1 U',
+    'Types:Sorcery',
+    'A:SP$ Dig | DigNum$ 3 | ChangeNum$ 1 | NoReveal$ True | StackDescription$ SpellDescription | SpellDescription$ ' + oracle,
+    'S:Mode$ Continuous | Affected$ Card.Self | EffectZone$ Graveyard | AffectedZone$ Graveyard | MayPlay$ True | MayPlayAltManaCost$ U | IsPresent$ Giant.YouCtrl | Description$ ' + desc,
+    'R:Event$ Moved | ValidLKI$ Card.CastSa Spell.MayPlaySource | Origin$ Stack | Destination$ Graveyard | ReplaceWith$ MoveExile',
+    'SVar:MoveExile:DB$ ChangeZone | Defined$ ReplacedCard | Origin$ Stack | Destination$ Exile',
+    'Oracle:' + oracle + '\n' + desc,
+  ].join('\n');
+  const mk = () => H.game({ ...db,
+    [key]: { key, name: 'Glimpse the Cosmos', type: 'Sorcery', cost: '{1}{U}', cmc: 2, text: oracle + '\n' + desc, forge: FS },
+  });
+  // 1) sans Géant : pas de lancement depuis le cimetière
+  {
+    const s = mk();
+    const id = H.add(s, 'A', key, 'graveyard');
+    const isl0 = H.add(s, 'A', k('Island'), 'battlefield');
+    H.act(s, 'A', { type: 'tapMana', id: isl0 });
+    const chk = MT.Rules.castCheck(s, 'A', id);
+    if (chk.ok) return 'sans Géant, la carte ne doit pas être lançable depuis le cimetière';
+    if (!/effet de carte/.test(chk.why || '')) return 'refus inattendu sans Géant : ' + chk.why;
+  }
+  // 2) avec un Géant : {U} depuis le cimetière, puis exilée au lieu du cimetière
+  {
+    const s = mk();
+    H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const id = H.add(s, 'A', key, 'graveyard');
+    const isl = H.add(s, 'A', k('Island'), 'battlefield');
+    for (const n of ['Grizzly Bears', 'Grizzly Bears', 'Grizzly Bears']) { const t0 = H.add(s, 'A', k(n), 'library'); const L = s.players.A.zones.library; L.pop(); L.unshift(t0); }
+    const hand0 = s.players.A.zones.hand.length;
+    H.act(s, 'A', { type: 'tapMana', id: isl });
+    const chk = MT.Rules.castCheck(s, 'A', id);
+    if (!chk.ok) return 'avec un Géant, lancement refusé : ' + chk.why;
+    if (!chk.way || chk.way.alt !== 'fgmay' || chk.way.cost !== '{U}') return 'voie ou coût inattendu : ' + JSON.stringify(chk.way);
+    H.act(s, 'A', { type: 'cast', id });
+    H.resolve(s);
+    for (let j = 0; j < 4 && s.players.A.searching; j++) { const libre = s.players.A.zones.library.find((x) => s.players.A.zones.library.slice(0, 3).includes(x)); if (!libre) break; MT.Rules.action(s, 'A', { type: 'searchPick', id: libre }); }
+    if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' });
+    if ((s.choices || []).length) return 'question restée : ' + s.choices[0].kind;
+    const z = MT.State._.locate(s, id);
+    if (!z || z.zone !== 'exile') return 'la carte lancée ainsi doit être exilée, elle est en ' + (z && z.zone);
+    if (s.players.A.zones.hand.length !== hand0 + 1) return 'une carte doit revenir en main (' + s.players.A.zones.hand.length + ' vs ' + (hand0 + 1) + ')';
+    if (s.players.A.zones.library.length !== 2) return 'les deux autres cartes restent en bibliothèque (' + s.players.A.zones.library.length + ')';
+    if (s.cards[isl].tapped !== true) return 'le terrain doit être engagé (coût {U})';
+    if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  }
+  // 3) lancé normalement depuis la main : il va au cimetière
+  {
+    const s = mk();
+    H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const id = H.add(s, 'A', key, 'hand');
+    const i1 = H.add(s, 'A', k('Island'), 'battlefield'), i2 = H.add(s, 'A', k('Island'), 'battlefield');
+    for (const n of ['Grizzly Bears', 'Grizzly Bears', 'Grizzly Bears']) { const t0 = H.add(s, 'A', k(n), 'library'); const L = s.players.A.zones.library; L.pop(); L.unshift(t0); }
+    H.act(s, 'A', { type: 'tapMana', id: i1 }); H.act(s, 'A', { type: 'tapMana', id: i2 });
+    H.act(s, 'A', { type: 'cast', id });
+    H.resolve(s);
+    const z = MT.State._.locate(s, id);
+    if (!z || z.zone !== 'graveyard') return 'lancé depuis la main, il doit aller au cimetière : ' + (z && z.zone);
+    if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

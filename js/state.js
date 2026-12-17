@@ -336,10 +336,10 @@
     c.mayPlay = vmp; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; if (zone !== 'stack') c.mdfcB = false; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.ctrlTmp = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; if (zone !== 'stack') c.mdfcB = false; c.castMaySrc = null; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.ctrlTmp = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
       if (zone !== 'stack') c.proto = null; // 702.144 : le prototype ne survit pas à la sortie du champ / de la pile
     } else {
-      c.ctrl = pid; c.tapped = false; c.notCre = false;
+      c.ctrl = pid; c.tapped = false; c.notCre = false; c.castMaySrc = null;
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
     }
     s.players[pid].zones[zone].push(id);
