@@ -324,7 +324,7 @@
   });
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
-  const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+)$/;
+  const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?)$/; // « Time Lord » : sous-type en deux mots (cartes Doctor Who)
   const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
@@ -2101,7 +2101,13 @@
         : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths'
         : /Activate only if you have the city['’]s blessing/i.test(effect) ? 'Blessing' : null;
       const enPaid = (effect.match(/Activate only if you(?:'|’)ve paid or lost (one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn/i) || [])[1]; // Izzet Generatorium
-      const actIf2 = enPaid ? 'EnergyPaid' : actIf, actN2 = enPaid ? (({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[enPaid.toLowerCase()] || +enPaid || 4) : undefined;
+      // « Activate only if you control a Time Lord » (Trenzalore Clocktower), « un Sliver », « un Swamp » : condition d'activation
+      // sur un type contrôlé. Les formulations composées (« une créature de force 4 ou plus », « attaquante modifiée ») restent
+      // au script Forge (IsPresent) ; ici on ne traite que les types simples (matchF : mots du type, alternatives « or »).
+      const ctrlRaw = (!actIf && !enPaid && !raidN) ? (effect.match(/Activate only if you control (?:a|an) ([^.;,]+)(?=[.;,]|$)/i) || [])[0] : null;
+      const ctrlPlain = ctrlRaw && !/\b(?:with|that|attacking|modified|power|toughness|less|more)\b/i.test(ctrlRaw) ? ctrlRaw.replace(/^.*?\bcontrol (?:a|an) /i, '').trim() : null;
+      if (ctrlPlain) effect = effect.replace(new RegExp(ctrlRaw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?', 'i'), '').trim();
+      const actIf2 = enPaid ? 'EnergyPaid' : ctrlPlain ? 'ControlOne' : actIf, actN2 = enPaid ? (({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[enPaid.toLowerCase()] || +enPaid || 4) : undefined;
       effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more (?:card|permanent) types among cards in your graveyard|you have the city['’]s blessing)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you control a creature that fought this turn\.?/gi, '').trim();
@@ -2112,13 +2118,15 @@
       const en = cost.match(/(?:^|,\s*)(?:pay\s+)?(?:(\d+|[a-z]+(?:-[a-z]+)?)\s+)?((?:\{E\})+)(?=\s*(?:,|$))/i);
       const enWords = en && en[1] ? en[1].toLowerCase().split('-') : [];
       const payEnergy = en ? (enWords.length ? enWords.reduce((sum, w) => sum + (ENERGY_NUM[w] ?? +w), 0) : en[2].length / 3) : undefined;
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf: actIf2, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
         // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
         // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
         cost, effect, tap: /\{T\}/.test(cost), mana: !(loy && WALKER_MANA_PER_WALKER.test(effect)) && /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
         sacSelf: /sacrifice (?:CARDNAME|it|this (?:creature|artifact|enchantment|land|permanent|planeswalker))\b/i.test(cost),
+        // coût « … and exile it » / « Exile CARDNAME » : la carte s'exile elle-même pour payer (Trenzalore, Plaza of Heroes…)
+        exileSelf: /\bexile (?:it|CARDNAME|this (?:creature|artifact|enchantment|land|permanent|planeswalker))\b/i.test(cost) && !/from your (?:hand|graveyard)/i.test(cost),
         payLife: +((cost.match(/pay (\d+) life/i) || [])[1] || 0), payEnergy,
       });
     }
@@ -3819,6 +3827,11 @@
     let units = null; const single = new Set(); let dyn = false;
     for (const ab of i.acts) {
       if (!ab.mana || !/^(?:\{\d+\},)?\{T\}$/.test(ab.cost.replace(/\s/g, ''))) continue; // « {T} » ou « {N}, {T} » (cachets)
+      if (!fgActCondOk(s, c, ab, c.ctrl)) { dyn = true; continue; } // condition lue dans le script Forge (nœud A:AB, IsPresent…)
+      if (ab.actIf === 'ControlOne') { // « Add {W} or {B}. Activate only if you control a Swamp. » (Tainted Field) : la capacité de mana est conditionnée
+        dyn = true;
+        if (!ab.actSub || !bfCards(s).some((o) => o.ctrl === c.ctrl && matchF(s, o, ab.actSub))) continue;
+      }
       let u = parseManaEffect(ab.effect);
       if (!u) { const ex = manaExiledColors(s, c, ab.effect); if (ex !== null) { u = ex; dyn = true; } }
       if (!u) continue;
@@ -21410,10 +21423,9 @@
   // Vérifie qu'une capacité activée peut être activée maintenant. opts: {x, force, free}
   // Coût « Remove a -1/-1 counter from CARDNAME » (Doyen aux rameaux d'osier) : lu sur le texte du coût
   function ctrCostOf(cost) {
-    const m = /remove (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) ([a-z0-9]+(?:\/[a-z0-9]+)?|[+-]\d+\/[+-]\d+) counters? from (?:CARDNAME|this (?:creature|permanent|artifact|enchantment|land))\b/i.exec(String(cost || ''));
+    const m = /remove (a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|\d+) ([a-z0-9]+(?:\/[a-z0-9]+)?|[+-]\d+\/[+-]\d+) counters? from (?:CARDNAME|this (?:creature|permanent|artifact|enchantment|land))\b/i.exec(String(cost || ''));
     if (!m) return null;
-    const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-    const n = /^\d+$/.test(m[1]) ? +m[1] : NUM[m[1].toLowerCase()] || 0;
+    const n = /^\d+$/.test(m[1]) ? +m[1] : ENERGY_NUM[m[1].toLowerCase()] || 0;
     if (!n) return null;
     return { k: m[2].includes('/') ? m[2] : m[2].toLowerCase(), n };
   }
@@ -21438,7 +21450,23 @@
     for (const id of ((s.players[pid] || {}).zones || {}).graveyard || []) { const o = s.cards[id]; if (ok(o)) out.push(o); }
     return out;
   }
+  // Condition d'activation écrite dans le script Forge : `IsPresent$ Time Lord.YouCtrl` sur le nœud A:AB de la capacité
+  // (« Activate only if you control a Time Lord »). Lus comme sur un déclencheur : IsPresent, PresentCompare, Condition.
+  function fgActCondOk(s, c, ab, pid) {
+    if (!c || !ab || !ab.fgx) return true;
+    const d = s.db[c.copyOf || c.key] || s.db[c.key]; if (!d) return true;
+    const sc = fgScript(d, info(s.db, c).name); const nd = sc && fgNode(sc, ab.fgx);
+    if (!nd || (nd.IsPresent == null && nd.PresentCompare == null && nd.Condition == null)) return true;
+    try { return !!fgCond(s, c, sc, nd, { ctrl: pid }, { me: c, src: c, lki: [] }); } catch (e) { return true; }
+  }
   function activateCheck(s, pid, id, idx, opts) {
+    { // Condition d'activation du script Forge (« IsPresent$ Time Lord.YouCtrl » : « Activate only if you control a Time Lord »)
+      const abC = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
+      if (abC && abC.fgx && !(opts && opts.force) && !fgActCondOk(s, s.cards[id], abC, pid)) {
+        const cnd = (String(abC.effect || '').match(/Activate only if[^.]*/i) || [])[0];
+        return { ok: false, why: `§0 : condition d’activation non remplie${cnd ? ' (' + cnd + ')' : ''}.` };
+      }
+    }
     { // Lagomos : « Activate only if five or more creatures died this turn »
       const ab0 = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
       const mm = ab0 && String(ab0.effect || '').match(/activate only if (\w+) or more creatures died this turn/i);
@@ -21503,7 +21531,7 @@
     // Capacité activée depuis la zone de commandement : « Put CARDNAME onto the battlefield from the command zone » (Derevi)
     const fromCmd = zn === 'command' && ab0 && c.owner === pid && /^Put CARDNAME onto the battlefield from the command zone\.?$/i.test(String(ab0.effect || '').trim());
     if (!c || (!fromHand && !fromGy && !fromCmd && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
-    if (zn === 'battlefield' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
+    if (zn === 'battlefield' && ab0 && (/\bDiscard CARDNAME(?=$|,| from your hand)/i.test(ab0.cost) || /\bExile CARDNAME from your hand\b/i.test(ab0.cost))) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
     if (ab.craft && !opts.force) { const min = ab.craft.min || 4; const n = craftCands(s, pid, c, ab.craft).length;
       if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler (${n} disponible(s)).` }; }
@@ -21569,11 +21597,15 @@
           .some((c) => c && s.turn && c.gyFromBf === s.turn.n && c.gyCtrl === pid && !/Skeleton/i.test(info(s.db, c).type || '')
             && /Creature/i.test(info(s.db, c).type || ''));
         if (!ok) return { ok: false, why: 'Il faut qu’une créature non-Squelette soit morte sous ton contrôle ce tour-ci.' }; }
+      if (ab.actIf === 'ControlOne') { // « Activate only if you control a Time Lord » (Trenzalore) : type simple relu par matchF
+        const ph = String(ab.actSub || '').trim();
+        if (!ph || !bfCards(s).some((o) => o.ctrl === pid && matchF(s, o, ph))) return { ok: false, why: `§0 ne peut être activée que si tu contrôles : ${ph}.` };
+      }
       if (ab.actIf === 'EnergyPaid') { // Izzet Generatorium : « payé ou perdu au moins quatre {E} ce tour-ci »
         const P0E = s.players[pid] || {}; const haveE = (P0E.enRem && s.turn && P0E.enRem.n === s.turn.n) ? P0E.enRem.c : 0; const needE = ab.actN || 4;
         if (haveE < needE) return { ok: false, why: `Cette capacité ne s’active que si tu as payé ou perdu au moins ${needE} énergie ce tour-ci (${haveE} pour l’instant).` };
       }
-      if (ab.actIf && ab.actIf !== 'EnergyPaid' && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).', Blessing: 'Il faut la bénédiction de la cité pour activer cette capacité.' }[ab.actIf] };
+      if (ab.actIf && ab.actIf !== 'EnergyPaid' && ab.actIf !== 'ControlOne' && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).', Blessing: 'Il faut la bénédiction de la cité pour activer cette capacité.' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n) {
         const P0 = s.players[pid] || {};
         const extra = (P0.loyExtra && P0.loyExtra.n === t.n ? P0.loyExtra.k : 0) + (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 1 : 0);
@@ -22214,6 +22246,7 @@
         if (abItem) abItem.paySnap = paySnap;
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
+        if (ab.exileSelf) { St().moveCard(s, pid, c.id, { zone: 'exile' }, true); }
         if (/\bexile (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost) && zoneOf(s, c.id) === 'graveyard') St().moveCard(s, pid, c.id, { zone: 'exile' });
         fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item: abItem });
         if (s.prio) startPrio(s, pid);

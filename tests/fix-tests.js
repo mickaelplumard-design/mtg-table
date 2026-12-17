@@ -29485,5 +29485,69 @@ t('The Lord of Pain : premier sort de chaque tour → 1re cible joueur SAUF le l
   return true;
 });
 
+
+const TRENZ_FORGE = "Name:Trenzalore Clocktower\nA:AB$ Mana | Cost$ T | Produced$ U | SubAbility$ DBPutCounter | SpellDescription$ Add {U}.\nSVar:DBPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ TIME | SpellDescription$ Put a time counter on CARDNAME.\nA:AB$ ChangeZoneAll | Cost$ 1 U T SubCounter<12/TIME> Exile<1/CARDNAME> | IsPresent$ Time Lord.YouCtrl | Origin$ Graveyard,Hand | Destination$ Library | ChangeType$ Card.YouOwn | Shuffle$ True | SubAbility$ DBDraw | SpellDescription$ Shuffle your graveyard and hand into your library, then draw seven cards. Activate only if you control a Time Lord.\nSVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ 7";
+const TRENZ_DB = { key: 'test:trenzalore', name: 'Trenzalore Clocktower', type: 'Legendary Land', cost: '', cmc: 0, power: null, toughness: null,
+  text: '{T}: Add {U}. Put a time counter on Trenzalore Clocktower.\n{1}{U}, {T}, Remove twelve time counters from Trenzalore Clocktower and exile it: Shuffle your graveyard and hand into your library, then draw seven cards. Activate only if you control a Time Lord.',
+  forge: TRENZ_FORGE };
+t('Trenzalore Clocktower : « Activate only if you control a Time Lord » (IsPresent + ControlOne), coût 12 marqueurs temps et exil, puis mélange et pioche 7', () => {
+  const db2 = Object.assign({}, db, { 'test:trenzalore': TRENZ_DB });
+  const cov = MT.Rules.coverage(db2, 'test:trenzalore');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const inf = MT.Rules.info(db2, { key: 'test:trenzalore' });
+  if (inf.acts.length !== 2) return 'capacités vues : ' + inf.acts.length + ' (2 attendues)';
+  if (!/^Shuffle your graveyard and hand .* then draw seven cards\.$/i.test(inf.acts[1].effect)) return 'phrase « Activate only if… » encore collée à l’effet : ' + inf.acts[1].effect;
+  const mk = (ctr) => {
+    const s = H.game(db2);
+    const id = H.add(s, 'A', 'test:trenzalore', 'battlefield');
+    s.cards[id].sick = false; s.cards[id].counters = { time: ctr };
+    s.players.A.pool = { U: 2 };
+    for (let i = 0; i < 12; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+    H.add(s, 'A', k('Grizzly Bears'), 'hand'); H.add(s, 'A', k('Grizzly Bears'), 'hand'); H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    return [s, id];
+  };
+  // 1re capacité : {T} ajoute {U} et pose un marqueur temps (sous-capacité PutCounter)
+  { const [s, id] = mk(0); const pU0 = (s.players.A.pool || {}).U || 0; H.act(s, 'A', { type: 'tapMana', id, color: 'U' });
+    if ((s.players.A.pool || {}).U !== pU0 + 1) return 'le mana {U} n’est pas produit';
+    if ((s.cards[id].counters || {}).time !== 1) return 'le marqueur temps n’est pas posé : ' + JSON.stringify(s.cards[id].counters); }
+  // sans Time Lord : refusée, rien n'est payé, refus journalisé
+  { const [s, id] = mk(12); H.act(s, 'A', { type: 'activate', id, idx: 1 });
+    if (s.stack.length) return 'activation permise sans Time Lord';
+    if (s.cards[id].tapped || (s.cards[id].counters || {}).time !== 12) return 'coût payé malgré le refus';
+    const last = s.log[s.log.length - 1]; if (!last || !/condition d.activation non remplie/i.test(String(last.msg || last))) return 'refus non journalisé : ' + JSON.stringify(last); }
+  // 5 marqueurs temps seulement : refusée
+  { const [s, id] = mk(5); H.add(s, 'A', k('The Second Doctor'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id, idx: 1 });
+    if (s.stack.length) return 'activation permise avec 5 marqueurs temps (12 exigés)'; }
+  // avec un Time Lord : 12 marqueurs retirés, carte exilée en coût, mélange (main + cimetière) puis pioche 7
+  { const [s, id] = mk(12); H.add(s, 'A', k('The Second Doctor'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id, idx: 1 });
+    if (!s.stack.length) return 'la capacité ne part pas sur la pile avec un Time Lord';
+    if ((s.cards[id].counters || {}).time) return 'les 12 marqueurs temps ne sont pas retirés : ' + JSON.stringify(s.cards[id].counters);
+    if (H.zone(s, id) !== 'exile') return 'la carte ne s’exile pas comme coût (zone ' + H.zone(s, id) + ')';
+    H.resolve(s);
+    if (s.players.A.zones.graveyard.length) return 'le cimetière n’est pas mélangé dans la bibliothèque';
+    if (s.players.A.zones.hand.length !== 7) return 'main = ' + s.players.A.zones.hand.length + ' (7 attendus)';
+    if (s.players.A.zones.library.length !== 8) return 'bibliothèque = ' + s.players.A.zones.library.length + ' (8 attendues : 12 + 2 + 1 − 7)';
+    if (s.players.A.life !== 20) return 'le joueur a perdu la partie : ' + s.players.A.life;
+    if ((s.log || []).some((l) => l.kind === 'manual' || /À faire à la main/.test(String(l.msg || l)))) return 'ligne ✋ à faire à la main : ' + JSON.stringify(H.log(s, 6)); }
+  return true;
+});
+t('Condition d’activation dans le script Forge : Tainted Field (« Activate only if you control a Swamp ») ne produit {W}/{B} sans marais, les rend avec', () => {
+  const s = H.game(db);
+  const tf = H.add(s, 'A', k('Tainted Field'), 'battlefield'); s.cards[tf].sick = false;
+  const u0 = MT.Rules.manaUnits(s, s.cards[tf]);
+  if (JSON.stringify(u0) !== JSON.stringify([['C']])) return 'sans marais, mana produit = ' + JSON.stringify(u0) + ' (seul {C} attendu)';
+  H.act(s, 'A', { type: 'activate', id: tf, idx: 1 });
+  if (s.stack.length || s.cards[tf].tapped) return 'la capacité {W}/{B} s’active sans marais';
+  H.add(s, 'A', k('Swamp'), 'battlefield');
+  const u1 = MT.Rules.manaUnits(s, s.cards[tf]);
+  if (JSON.stringify(u1) !== JSON.stringify([['C', 'W', 'B']])) return 'avec marais, mana produit = ' + JSON.stringify(u1);
+  H.act(s, 'A', { type: 'tapMana', id: tf, color: 'W' });
+  if ((s.players.A.pool || {}).W !== 1) return 'le mana {W} n’est pas produit avec un marais : ' + JSON.stringify(s.players.A.pool);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
