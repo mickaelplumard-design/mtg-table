@@ -30521,5 +30521,82 @@ t('Glimpse the Cosmos : lancé du cimetière pour {U} avec un Géant, puis exil�
   return true;
 });
 
+// Nine-Fingers Keene : « Whenever Nine-Fingers Keene deals combat damage to a player, look at the top nine cards
+// of your library. You may put a Gate card from among them onto the battlefield. Then if you control nine or more
+// Gates, put the rest into your hand. Otherwise, put the rest on the bottom of your library in a random order. »
+// Le filtre Forge `Card.Gate+IsRemembered` était refusé (sous-type de terrain Gate inconnu de fgKnown/fgValid) :
+// le déclencheur partait en « à faire à la main » et la carte restait bloquée.
+t('Nine-Fingers Keene : Gate du dessus posée au champ, le reste en main à 9 Gates sinon au fond', () => {
+  const key = 'lot641:nine';
+  const oracle = "Menace\nWard—Pay 9 life.\nWhenever Nine-Fingers Keene deals combat damage to a player, look at the top nine cards of your library. You may put a Gate card from among them onto the battlefield. Then if you control nine or more Gates, put the rest into your hand. Otherwise, put the rest on the bottom of your library in a random order.";
+  const desc = 'Whenever CARDNAME deals combat damage to a player, look at the top nine cards of your library. You may put a Gate card from among them onto the battlefield. Then if you control nine or more Gates, put the rest into your hand. Otherwise, put the rest on the bottom of your library in a random order.';
+  const FS = [
+    'Name:Nine-Fingers Keene',
+    'ManaCost:1 B G U',
+    'Types:Legendary Creature Human Rogue',
+    'PT:4/4',
+    'K:Menace',
+    'K:Ward:PayLife<9>',
+    'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | Execute$ TrigPeek | CombatDamage$ True | TriggerZones$ Battlefield | TriggerDescription$ ' + desc,
+    'SVar:TrigPeek:DB$ PeekAndReveal | PeekAmount$ 9 | NoReveal$ True | RememberPeeked$ True | SubAbility$ PickOne',
+    'SVar:PickOne:DB$ ChooseCard | Defined$ You | Amount$ 1 | ChoiceTitle$ Choose a Gate card to put onto the battlefield | Choices$ Card.Gate+IsRemembered | ChoiceZone$ Library | SubAbility$ MoveChosen',
+    'SVar:MoveChosen:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | Defined$ ChosenCard | SubAbility$ DBBranch',
+    'SVar:DBBranch:DB$ Branch | BranchConditionSVar$ X | BranchConditionSVarCompare$ GE9 | TrueSubAbility$ DBHand | FalseSubAbility$ DBBottom | SubAbility$ DBCleanup',
+    'SVar:DBBottom:DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Library | Destination$ Library | LibraryPosition$ -1 | RandomOrder$ True',
+    'SVar:DBHand:DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Library | Destination$ Hand',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearChosenCard$ True',
+    'SVar:X:Count$Valid Gate.YouCtrl',
+    'DeckNeeds:Type$Gate',
+    'Oracle:' + oracle,
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Nine-Fingers Keene', type: 'Legendary Creature — Human Rogue', cost: '{1}{B}{G}{U}', cmc: 4, power: '4', toughness: '4', text: oracle, forge: FS },
+    '641:gate': { key: '641:gate', name: 'Boros Guildgate', type: 'Land — Gate', text: '{T}: Add {R} or {W}.' },
+    '641:bears': { key: '641:bears', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', text: '' },
+  });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const setup = (gatesOnBf) => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const nine = H.add(s, 'A', key, 'battlefield');
+    for (let i = 0; i < gatesOnBf; i++) H.add(s, 'A', '641:gate', 'battlefield');
+    const gate = H.add(s, 'A', '641:gate', 'library');
+    const others = [];
+    for (let i = 0; i < 8; i++) others.push(H.add(s, 'A', '641:bears', 'library'));
+    s.players.A.zones.library = [gate].concat(others);
+    return { s, nine, gate, others };
+  };
+  // 1) 8 Gates puis le Gate du dessus : on atteint 9 → la Gate arrive au champ, les 8 autres cartes vont en main
+  {
+    const { s, nine, gate, others } = setup(8);
+    H.multiValues = [gate];
+    MT.Rules.dealDamage(s, s.cards[nine], 'A', { pid: 'B' }, 4, true);
+    H.resolve(s, 40);
+    H.multiValues = null;
+    if ((s.choices || []).length) return 'question restée : ' + s.choices[0].kind;
+    if (MT.State._.locate(s, gate).zone !== 'battlefield') return 'le Gate choisi doit arriver au champ, il est en ' + (MT.State._.locate(s, gate) || {}).zone;
+    if (s.cards[gate].ctrl !== 'A') return 'le Gate doit être sous le contrôle de A';
+    for (const id of others) if (MT.State._.locate(s, id).zone !== 'hand') return 'les autres cartes doivent aller en main, une est en ' + (MT.State._.locate(s, id) || {}).zone;
+    if (s.players.A.zones.library.length) return 'bibliothèque non vidée : ' + s.players.A.zones.library.length;
+    if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  }
+  // 2) 2 Gates seulement : la Gate choisie arrive au champ, le reste reste en bibliothèque (au fond)
+  {
+    const { s, nine, gate, others } = setup(2);
+    H.multiValues = [gate];
+    MT.Rules.dealDamage(s, s.cards[nine], 'A', { pid: 'B' }, 4, true);
+    H.resolve(s, 40);
+    H.multiValues = null;
+    if ((s.choices || []).length) return 'question restée (2 Gates) : ' + s.choices[0].kind;
+    if (MT.State._.locate(s, gate).zone !== 'battlefield') return 'le Gate choisi doit arriver au champ (2 Gates), il est en ' + (MT.State._.locate(s, gate) || {}).zone;
+    if (s.players.A.zones.hand.length) return 'aucune carte ne doit aller en main sous 9 Gates : ' + s.players.A.zones.hand.length;
+    const lib = s.players.A.zones.library;
+    if (lib.length !== 8 || !others.every((id) => lib.includes(id))) return 'les 8 autres cartes doivent rester en bibliothèque : ' + lib.length;
+    if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
