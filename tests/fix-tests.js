@@ -27847,5 +27847,78 @@ t('Lot 590 : Averna, the Chaos Bloom — choix d’un terrain de cette cascade a
   return true;
 });
 
+t('Lot 591 : Balor — modes et adversaires distincts avant résolution', () => {
+  const key = 'balor591';
+  const d = { name:'Balor', type:'Creature — Demon', power:'5', toughness:'5', text:[
+    'Flying', 'Whenever this creature attacks or dies, choose one or more. Each mode must target a different player.',
+    '• Target opponent draws three cards, then discards three cards at random.',
+    '• Target opponent sacrifices a nontoken artifact of their choice.',
+    '• This creature deals damage to target opponent equal to the number of cards in their hand.'
+  ].join('\n'), forge:[
+    'Name:Balor', 'K:Flying',
+    'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigChoose | TriggerDescription$ Whenever CARDNAME attacks or dies, ABILITY',
+    'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigChoose | Secondary$ True | TriggerDescription$ Whenever CARDNAME attacks or dies, ABILITY',
+    'SVar:TrigChoose:DB$ Charm | MinCharmNum$ 1 | CharmNum$ MaxUniqueOpponents | Choices$ TrigDrawDiscard,TrigSacrifice,TrigDmg | AdditionalDescription$ or more. Each mode must target a different player.',
+    'SVar:TrigDrawDiscard:DB$ Draw | ValidTgts$ Opponent | TargetUnique$ True | NumCards$ 3 | SubAbility$ Discard3 | SpellDescription$ Target opponent draws three cards, then discards three cards at random.',
+    'SVar:Discard3:DB$ Discard | Defined$ ParentTarget | Mode$ Random | NumCards$ 3',
+    'SVar:TrigSacrifice:DB$ Sacrifice | ValidTgts$ Opponent | TargetUnique$ True | SacValid$ Artifact.!token | SpellDescription$ Target opponent sacrifices a nontoken artifact. | SacMessage$ nontoken artifact',
+    'SVar:TrigDmg:DB$ DealDamage | ValidTgts$ Opponent | TargetUnique$ True | NumDmg$ X | SpellDescription$ CARDNAME deals damage to target opponent equal to the number of cards in their hand.',
+    'SVar:X:TargetedPlayer$CardsInHand', 'SVar:MaxUniqueOpponents:PlayerCountOpponents$Amount'
+  ].join('\n') };
+  for (const [mode, dies] of [['1,2', false], ['0,1', true], ['0,2', false]]) {
+    const s = H.game3({ ...db, [key]:d });
+    const id = H.add(s, 'A', key, 'battlefield');
+    const art = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+    const art2 = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+    const tok = H.add(s, 'B', k('Sol Ring'), 'battlefield', { token:true });
+    const ctrlArt = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    for (const q of ['B', 'C']) for (let j = 0; j < 3; j++) H.add(s, q, k('Forest'), 'library');
+    for (let j = 0; j < 4; j++) H.add(s, 'C', k('Forest'), 'hand');
+    if (dies) MT.State._.moveCard(s, 'A', id, { zone:'graveyard' }, true);
+    else {
+      s.turn.step = 'attackers';
+      s.combat = { attackers:{}, blockers:{}, pw:{}, pending:[], declared:false };
+      H.act(s, 'A', { type:'attack', id, def:'B' }); H.act(s, 'A', { type:'confirmAttack' });
+    }
+    const it = s.stack.at(-1), ch = s.choices.find((x) => x.kind === 'pick');
+    if (!it || it.srcId !== id || !ch?.options.includes(mode) || ch.options.includes('0,1,2')) return 'les modes doivent être proposés à la mise en pile, au plus deux en trio';
+    H.act(s, 'A', { type:'choose', cid:ch.cid, value:mode });
+    const first = dies ? 'C' : 'B', second = dies ? 'B' : 'C';
+    const choice = (targets) => H.act(s, 'A', { type:'setTargets', sid:it.sid, targets });
+    const view = { ...MT.State.viewFor(s, 'A'), db:s.db };
+    const cands = MT.Rules.tgtCands(view, 'A', it.sid, [{ pid:first }]);
+    if (!it.needT || it.nT !== 2 || cands.map((x) => x.pid).join(',') !== 'B,C') return 'seuls les deux adversaires doivent rester affichés au ciblage';
+    choice([{ pid:first }, { pid:'A' }]);
+    if (!it.needT) return 'le contrôleur ne peut pas se cibler';
+    choice([{ pid:first }, { pid:first }]);
+    if (!it.needT) return 'la même cible a été acceptée deux fois';
+    choice([{ pid:first }, { pid:second }]);
+    if (it.needT || s.players.C.life !== 20) return 'les cibles sont légales, mais les effets ne doivent pas encore se résoudre';
+    if (mode === '0,2') s.players.B.lost = true;
+    for (let j = 0; j < 8 && s.stack.includes(it) && s.prio; j++) H.act(s, s.prio.pid, { type:'pass' });
+    if (mode.includes('1')) {
+      const sac = s.choices.find((x) => x.kind === 'sacrifice' && x.pid === 'B');
+      if (!sac || s.players.C.life !== 20) return 'Bob doit choisir son sacrifice avant les blessures du mode suivant';
+      H.act(s, 'B', { type:'choose', cid:sac.cid, id:tok });
+      if (!s.choices.includes(sac) || H.zone(s, tok) !== 'battlefield') return 'un jeton ne peut pas être sacrifié par cet effet';
+      H.act(s, 'B', { type:'choose', cid:sac.cid, id:art2 });
+      if (H.zone(s, art2) !== 'graveyard' || H.zone(s, art) !== 'battlefield' || H.zone(s, ctrlArt) !== 'battlefield') return 'mauvais artefact sacrifié';
+    }
+    if (s.players.C.life !== (mode.includes('2') ? 16 : 20)) return 'les blessures doivent compter la main du seul adversaire de ce mode';
+    if (dies && (s.players.C.zones.library.length !== 0 || s.players.C.zones.hand.length !== 4 || s.players.C.zones.graveyard.length !== 3)) return 'l’adversaire ciblé doit piocher, puis défausser trois cartes au hasard';
+    if (mode === '0,2' && s.players.B.zones.library.length !== 3) return 'la cible devenue illégale ne doit pas recevoir son effet';
+    if (s.choices.length || s.log.some((x) => x.kind === 'manual')) return 'choix bloqué ou intervention manuelle';
+  }
+  for (const protAll of [false, true]) {
+    const s = H.game({ ...db, [key]:d });
+    const id = H.add(s, 'A', key, 'battlefield');
+    s.players.B.protAll = protAll;
+    MT.State._.moveCard(s, 'A', id, { zone:'graveyard' }, true);
+    const opts = s.choices?.find((x) => x.kind === 'pick')?.options;
+    if (protAll ? !!opts || !!s.stack.length : opts?.join(';') !== '0;1;2') return 'en duel, un seul mode et seulement face à une cible légale';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

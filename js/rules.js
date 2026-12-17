@@ -4056,6 +4056,7 @@
     if (/[|]disc$/.test(ch.filter || '')) { if (loc.zone === 'hand' && loc.pid === ch.pid) return true; ch = Object.assign({}, ch, { filter: ch.filter.slice(0, -5) }); } // « sacrifice an artifact or discard a card »
     if (ch.kind === 'discard') return loc.zone === 'hand' && loc.pid === ch.pid && (ch.filter !== 'land' || isType(s.db, c, 'Land'));
     if (loc.zone !== 'battlefield' || c.ctrl !== ch.pid) return false;
+    if (ch.filter === 'nontoken artifact') return !c.token && isType(s.db, c, 'Artifact');
     if (!ch.filter || ch.filter === 'permanent') return true;
     if (ch.filter === 'nonland permanent') return !isType(s.db, c, 'Land');
     return ch.filter.split(/\s+or\s+|\s*,\s*/).filter(Boolean).some((f) => isType(s.db, c, f.charAt(0).toUpperCase() + f.slice(1))); // « creature or planeswalker », « artifact, creature, … »
@@ -4114,7 +4115,7 @@
       if (ch.then && ch.then.op === 'cb') ch.then.fn(id);
       return;
     }
-    if (!validFor(s, ch, c)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
+    if (!validFor(s, ch, c) || (ch.filter === 'nontoken artifact' && !candidates(s, ch).includes(id))) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
     const abSac = ch.then && ch.then.op === 'abSac' ? ch.then : null;
     if (abSac && abSac.self === id) { warn(s, pid, 'Il faut sacrifier une autre carte.'); return; }
     if (ch.mark && !abSac) { if (ch.kind === 'discard') ch.mark.discKey = c.key; else ch.mark.sacKey = c.key; ch.mark.sacMV = (s.db[c.key] || {}).cmc || 0; } // « shares a card type with the sacrificed permanent » (Rancœur fatale)
@@ -4288,12 +4289,30 @@
     return out;
   }
   function pushItem(s, item) {
+    const modal = item.trig && !item.modeSel && !item.op && fgEntry(s, item);
+    const modalNode = modal && fgNode(modal.sc, modal.ref);
+    const uniqueModes = modalNode && fgApi(modalNode) === 'Charm' && fgUniqueModes(modal.sc, modalNode);
+    if (uniqueModes && !uniqueModeOpps(s, item).length) return null;
     s.nextSid = (s.nextSid || 0) + 1;
     item.sid = 's' + s.nextSid;
     if (item.trig && item.srcId && s.cards[item.srcId]) item.srcZoneRev = s.cards[item.srcId].zoneRev || 0;
     item.targets = item.targets || [];
     s.stack.push(item);
-    if (!item.dry && !item.op && !item.modeSel && item.from !== 'copy' && item.text && item.kind !== 'mana') castMode(s, item);
+    if (uniqueModes) {
+      item.fgRef = modal.ref;
+      item.fgSrcKey = item.fgSrcKey || modal.card.txtKey || modal.card.copyOf || item.key;
+      item.distinctModes = uniqueModes;
+      const max = uniqueModeOpps(s, item).length;
+      const sets = [];
+      for (let mask = 1; mask < (1 << uniqueModes.length); mask++) {
+        const set = uniqueModes.map((_, i) => i).filter((i) => mask & (1 << i));
+        if (set.length <= max) sets.push(set);
+      }
+      const bullets = uniqueModes.map((ref) => fgNode(modal.sc, ref).SpellDescription || ref);
+      item.modePend = true; item.needT = false;
+      addPick(s, item.ctrl, `${St().cardName(s, modal.card)} : choisis ${max > 1 ? 'un ou plusieurs modes, chacun pour un adversaire différent' : 'un mode'}`,
+        sets.map((set) => set.join(',')), { op:'castMode', sid:item.sid, bullets }, item.key, null, modeLabels(s, item, { bullets, mcost:[] }, sets));
+    } else if (!item.dry && !item.op && !item.modeSel && item.from !== 'copy' && item.text && item.kind !== 'mana') castMode(s, item);
     return item;
   }
   // Bloc modal d'un texte : « Choose one — • … », « Choose four / up to four / X », « Choose one. If …, choose both instead. »,
@@ -4608,6 +4627,8 @@
     // filtrer la 2ᵉ cible sur le type de la 1ʳᵉ (« deux créatures qui partagent un type de créature »).
     const chosen = Array.isArray(picked) ? picked : [];
     const nPicked = Array.isArray(picked) ? chosen.length : (picked || 0);
+    // Garder les joueurs déjà sélectionnés visibles pour permettre de les désélectionner.
+    if (it.distinctModes) return uniqueModeOpps(s, it).map((q) => ({ pid:q }));
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     const bounce = String(txt || '').trim().match(RETURN_STACK_SPELL);
     if (bounce) return s.stack.filter((o) => returnSpellTarget(it, o, !!bounce[1])).map((o) => ({ sid: o.sid }));
@@ -7734,7 +7755,7 @@
       for (const k of ['PresentZone', 'ConditionZone']) if (p[k] != null && !/^(Battlefield|Graveyard|Hand|Exile)$/.test(p[k])) return 'zone ' + p[k];
       if (p.ChangeValid != null && !fgKnown(p.ChangeValid)) return 'filtre ' + p.ChangeValid;
       for (const k of ['DigNum', 'Num', 'ScryNum', 'Multiplier', 'WithCountersAmount']) if (!fgAmountOk(sc, p[k])) return 'qte ' + p[k];
-      if (api === 'Charm') { const ch = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean); if (ch.length < 2) return 'charm'; for (const x of ch) { const w = fgWhy(sc, x); if (w) return 'mode: ' + w; } if (p.CharmNum && !/^\d+$/.test(p.CharmNum)) return 'charm num'; }
+      if (api === 'Charm') { const ch = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean); if (ch.length < 2) return 'charm'; for (const x of ch) { const w = fgWhy(sc, x); if (w) return 'mode: ' + w; } if (p.CharmNum && !/^\d+$/.test(p.CharmNum) && !fgUniqueModes(sc, p)) return 'charm num'; }
       if (api === 'TwoPiles') { if (p.Zone && p.Zone !== 'Battlefield') return 'tas ' + p.Zone; if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards; if (!/^(You|Opponent)?$/.test(p.Separator || '') || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui'; for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; } }
       if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted|Harnessed|Saddled)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
       if (api === 'Vote') for (const x of [...String(p.Choices || '').split(','), p.VoteSubAbility, p.VoteTiedAbility].map((y) => String(y || '').trim()).filter(Boolean)) { if (!sc.svar[x]) return 'vote ' + x; const w = fgWhy(sc, x); if (w) return 'vote: ' + w; }
@@ -7880,6 +7901,35 @@
     const mem = Object.values(sc.svar).some((v) => /Remember/.test(v)) || sc.abil.some((p) => Object.keys(p).some((k) => /Remember/.test(k)));
     return ref && fgChainOk(sc, ref) ? { sc, ref, opt, desc, mem, card: c } : null;
   }
+  // Un adversaire distinct par mode : ne pas adopter les variantes à cibles multiples ou facultatives.
+  function fgUniqueModes(sc, p) {
+    if (p.DB !== 'Charm' || p.MinCharmNum !== '1' || sc.svar[p.CharmNum] !== 'PlayerCountOpponents$Amount' || p.SubAbility || p.Random || p.CanRepeatModes || p.ChoiceRestriction) return null;
+    const refs = String(p.Choices || '').split(',').map((x) => x.trim());
+    return refs.length >= 2 && refs.length <= 6 && refs.every((ref) => {
+      const m = fgNode(sc, ref);
+      if (!m || m.TargetUnique !== 'True' || m.ValidTgts !== 'Opponent' || m.TargetMin || m.TargetMax || m.Defined || m.Optional || m.OptionalDecider || m.Cost || m.UnlessCost) return false;
+      const sub = m.SubAbility && fgNode(sc, m.SubAbility);
+      return (m.DB === 'Sacrifice' && m.SacValid === 'Artifact.!token' && !m.SubAbility && !m.RememberSacrificed)
+        || (m.DB === 'DealDamage' && !m.SubAbility)
+        || (m.DB === 'Draw' && (!m.SubAbility || (sub && sub.DB === 'Discard' && sub.Mode === 'Random' && sub.Defined === 'ParentTarget' && !sub.SubAbility)));
+    }) ? refs : null;
+  }
+  function uniqueModeOpps(s, it) {
+    return living(s).filter((q) => q !== it.ctrl && !playerProtected(s, q, it.ctrl));
+  }
+  function runUniqueModes(s, it, start) {
+    const fe = fgEntry(s, it);
+    if (!fe) return;
+    const legal = uniqueModeOpps(s, it);
+    for (let i = start; i < (it.modeSel || []).length; i++) {
+      const t = it.targets[i], ref = it.distinctModes[it.modeSel[i]];
+      if (!ref || !t || !legal.includes(t.pid)) continue;
+      const sub = { ...it, targets:[t] };
+      const ctx = { me:fe.card, src:fe.card, lki:[t], ti:0, modeRest:i + 1 < it.modeSel.length ? { it, start:i + 1 } : null };
+      forgeRun(s, sub, fe.sc, ref, ctx);
+      if (ctx.modePaused) return;
+    }
+  }
   // Parties du texte Oracle non comprises que la chaîne Forge ne décrit pas non plus (coût alternatif, tempête, cumul…)
   function fgLeft(sc, ref, desc, items, name) {
     let all = String(desc || '');
@@ -7989,6 +8039,7 @@
   function runEffects(s, it, text, src) {
     // Un nouvel objet au cimetière (même carte physique) ne satisfait pas le « si » du déclencheur.
     if (it.gyVisit != null && (!src || zoneOf(s, src.id) !== 'graveyard' || (src.gyVisit || 0) !== it.gyVisit)) return;
+    if (it.distinctModes) return runUniqueModes(s, it, 0);
     { const gm = !it.giftDone && !it.dry && String(text || '').match(GIFT_RE);
       if (gm && it.giftAsk) return giftRun(s, { it, text, srcId: src ? src.id : null, gift: gm[1] }, it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null); // promesse faite au lancement
       if (gm) return addAsk(s, it.ctrl, `${St().cardName(s, src || { key: it.key })} : promettre « ${gm[1]} » à un adversaire ?`, { op: 'gift', it, text, srcId: src ? src.id : null, gift: gm[1] }, it.key); }
@@ -8026,7 +8077,7 @@
   }
   // La suite de la chaîne (g.ref) attend les choix des joueurs (sacrifier / défausser) ; g.mem : retenir les cartes choisies
   function fgWait(s, pids, mk, g) {
-    if (!g.ref && !g.mem) { for (const q of pids) mk(q, null); return false; }
+    if (!g.ref && !g.mem && !g.modeRest) { for (const q of pids) mk(q, null); return false; }
     s.fgGrp = s.fgGrp || {}; const gid = 'g' + (s.fgGid = (s.fgGid || 0) + 1); s.fgGrp[gid] = Object.assign({ left: 0 }, g);
     for (const q of pids) { const n0 = (s.choices || []).length; mk(q, { op: 'fgRest', g: gid }); if ((s.choices || []).length > n0) s.fgGrp[gid].left++; }
     if (!s.fgGrp[gid].left) { delete s.fgGrp[gid]; return false; }
@@ -8038,6 +8089,7 @@
     if (g.mem && me) me.fgMem = (me.fgMem || []).concat(got);
     if (--g.left > 0) return;
     delete s.fgGrp[gid];
+    if (g.modeRest) return runUniqueModes(s, g.modeRest.it, g.modeRest.start);
     // fgEntry renvoie null pour un remplacement (pas de kind/trigger) : on prend le script de la carte source
     const fe = me && (fgEntry(s, g.it) || { sc: fgScript(txtDb(s.db, me), info(s.db, me).name) });
     if (fe && fe.sc && g.ref) forgeRun(s, g.it, fe.sc, g.ref, { me, src: me, lki: g.lki || [], ti: g.ti || 0, last: g.last });
@@ -8994,9 +9046,9 @@
         case 'Sacrifice': {
           const sv = p.SacValid || 'Self';
           if (sv === 'Self' || sv === 'Card.Self') { const c = cardOf(me.id); if (onBf(c) && !fgStat(s, 'CantSacrifice', { card: c, trig: !!it.trig, trigCtrl: it.ctrl })) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }, true); L(s, ctrl, `${pn(s, ctrl)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); if (p.RememberSacrificed) me.fgMem = (me.fgMem || []).concat(c.id); } break; }
-          // Le choix du site prend un filtre en anglais : on traduit le type principal (« Creature.nonToken » → « nontoken creature » non géré : creature)
-          const tys = String(sv).split(',').map((x) => x.split('.')[0].toLowerCase()); const f = tys.some((ty) => ty === 'card' || ty === 'permanent') ? 'permanent' : tys.join(' or ');
-          if (fgWait(s, players('You'), (q, then) => addChoice(s, q, 'sacrifice', p.Amount ? amt('Amount') : 1, f, `effet de ${St().cardName(s, me)}`, then), { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberSacrificed })) return;
+          // Le choix du site prend un filtre en anglais ; la restriction « artefact non-jeton » est conservée.
+          const tys = String(sv).split(',').map((x) => x.split('.')[0].toLowerCase()); const f = sv === 'Artifact.!token' ? 'nontoken artifact' : tys.some((ty) => ty === 'card' || ty === 'permanent') ? 'permanent' : tys.join(' or ');
+          if (fgWait(s, players('You'), (q, then) => addChoice(s, q, 'sacrifice', p.Amount ? amt('Amount') : 1, f, `effet de ${St().cardName(s, me)}`, then), { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberSacrificed, modeRest:ctx.modeRest })) { if (ctx.modeRest) ctx.modePaused = true; return; }
           break;
         }
         case 'Discard': {
@@ -17012,7 +17064,8 @@
         castId: ev === 'cast' && ctx.item && ctx.item.cardId ? ctx.item.cardId : undefined,
         // Permanents attachés à la carte déclencheuse au moment du déclenchement (auras, équipements)
         ctxAttached: ctx.card ? [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id]))).filter((a) => a && a.attachedTo === ctx.card.id).map((a) => a.id) : undefined });
-      if (item && tgtDefer) item.fgDeferTgt = true;
+      if (!item) continue;
+      if (tgtDefer) item.fgDeferTgt = true;
       // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
       // sinon la fenêtre de ciblage s'ouvre vide (Kamiz sur une créature protégée).
       if (item && nT > 0 && !(item.targets || []).length) {
@@ -18687,8 +18740,9 @@
     }
     if (o.op === 'castMode') { const it = s.stack.find((x) => x.sid === o.sid); if (!it) return true; const v = String(value); const k = (ch.options || []).indexOf(v); if (k < 0) return false;
       const cost = (o.costs || [])[k]; if (cost) { const plan = planPay(s, ch.pid, cost, 0, 0); if (!plan.ok) { warn(s, ch.pid, `Pas assez de mana pour ${cost}.`); return false; } const paid = execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${cost} pour les modes de §0${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); }
-      const ms = modeSpec(it.text); const idx = v === 'none' ? [] : v.split(',').map(Number).filter((j) => ms && ms.bullets[j] != null);
-      it.modeSel = idx; it.tText = idx.map((j) => ms.bullets[j]).join('\n'); it.nT = countTargets(it.tText); it.needT = it.nT > 0; delete it.modePend;
+      const bullets = o.bullets || modeSpec(it.text)?.bullets;
+      const idx = v === 'none' ? [] : v.split(',').map(Number).filter((j) => bullets && bullets[j] != null);
+      it.modeSel = idx; it.tText = idx.map((j) => bullets[j]).join('\n'); it.nT = it.distinctModes ? idx.length : countTargets(it.tText); it.needT = it.nT > 0; delete it.modePend;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${(ch.labels || [])[k] || v} » (§0).`, [it.key]); return true; }
     if (o.op === 'mode') {
       if (!(ch.options || []).includes(String(value))) return false;
@@ -21275,6 +21329,12 @@
       case 'setTargets': {
         const it = s.stack.find((x) => x.sid === a.sid); if (!it || (it.ctrl !== pid && it.retarget !== pid)) return true;
         const requested = a.targets || [];
+        if (it.distinctModes) {
+          const legal = uniqueModeOpps(s, it);
+          if (it.modePend || requested.length !== it.nT || !requested.every((t) => t && !t.id && !t.sid && legal.includes(t.pid)) || new Set(requested.map((t) => t.pid)).size !== requested.length) {
+            warn(s, pid, `Choisis un adversaire distinct pour chaque mode de §0.`, [it.key]); return true;
+          }
+        }
         const bounce = String(it.tText || it.text || '').trim().match(RETURN_STACK_SPELL);
         if (!a.manual && bounce && requested.length && (requested.length !== 1 || !requested[0] || !s.stack.some((o) => o.sid === requested[0].sid && returnSpellTarget(it, o, !!bounce[1])))) {
           warn(s, pid, `Choisis un sort légal sur la pile pour §0.`, [it.key]); return true;
@@ -21313,7 +21373,7 @@
           if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
           const vk = ki > 0 && fvt[ki] && fvt[ki] !== fvt[0] ? fvt[ki] : null;
           const legalFg = vk && s.cards[x.id] && fgValid(s, s.cards[it.srcId] || s.cards[it.cardId] || null, vk, { card: s.cards[x.id], tp: it.ctxPid });
-          if (!a.manual && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, pid)) {
+          if (!a.manual && !it.distinctModes && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, pid)) {
             if (x.pid) warn(s, pid, `${pn(s, x.pid)} n'est pas une cible légale pour §0.`, [it.key]);
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
             return false;
