@@ -303,7 +303,7 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders', 'ValidDefender',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
@@ -825,7 +825,7 @@
       && !(p.Mode === 'Phase' && fgStepList(p).some((x) => x == null))
       && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmpOk(p.SVarCompare) && cmpOk(p.PresentCompare)
       && (p.PresentZone == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.PresentZone))
-      && (p.CounterType == null || /^[A-Z0-9]+$/.test(p.CounterType)) && (p.Number == null || /^\d+$/.test(p.Number))
+      && (p.CounterType == null || /^[A-Z0-9]+$/.test(p.CounterType)) && (p.Number == null || /^\d+$/.test(p.Number)) && (p.OneOff == null || p.OneOff === 'True')
       && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
@@ -1912,7 +1912,7 @@
     if (!c.emblem && where !== 'battlefield' && !selfT && !(p.TriggerZones && FG_ZONE[where] && p.TriggerZones.split(',').map((x) => x.trim()).includes(FG_ZONE[where]))) return false;
     const zoneIn = (list, z) => list == null || list.split(',').map((x) => x.trim()).some((x) => x === 'Any' || x === FG_ZONE[z]);
     // Pour un événement concernant une autre carte, la source doit être dans une zone autorisée.
-    if (p.TriggerZones && !selfT && !zoneIn(p.TriggerZones, where)) return false;
+    if (p.TriggerZones && !selfT && !c.emblem && !zoneIn(p.TriggerZones, where)) return false;
     const ctrOk = () => p.CounterType == null || ctx.ctr === (FG_CTR[p.CounterType] || p.CounterType.toLowerCase());
     let r;
     switch (p.Mode) {
@@ -8286,7 +8286,12 @@
     const seen = new Set(); const walk = (r) => { const p = r && !seen.has(r) && seen.size < 30 && fgNode(sc, r); if (!p) return; seen.add(r); all += ' ' + (p.SpellDescription || '') + ' ' + (p.AdditionalDescription || '') + ' ' + (p.TriggerDescription || '');
       [p.Execute, p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, p.OtherwiseSubAbility, p.WinSubAbility, p.LoseSubAbility, p.ExtraPhaseDelayedTrigger, p.ExtraPhaseDelayedTriggerExcute, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
     walk(ref);
-    const choice = (t) => t.replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard') // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
+    // « your choice of a vigilance counter, a reach counter, or a trample counter » : Forge et l'Oracle
+    // n'énumèrent pas les choix dans le même ordre (Vivien, Monsters' Advocate) — trier les « X counter ».
+    const sortChoice = (t) => t.replace(/\byour choice of ((?:(?:a|an) [a-z'’+-]+ counter)(?:\s*(?:,|\bor\b|\band\b)?\s*(?:a|an) [a-z'’+-]+ counter)*)/gi,
+      (m, list) => { const parts = (list.match(/(?:a|an) [a-z'’+-]+ counter/gi) || []).sort();
+        return 'your choice of ' + parts.join(', ').replace(/, ([^,]*)$/, ', or $1'); });
+    const choice = (t) => sortChoice(t).replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard') // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
       .replace(/\bif a ([a-z' -]+?) card is revealed this way\b/g, 'if it s a $1 card'); // « if a creature card is revealed this way » = « if it's a creature card » (Portes de Durin, Tour de guet isolée, Urza) — fgNorm écrit « it s »
     let A = choice(fgNorm(all.replace(/ VERT /g, ' ')));
     const nName = name ? fgNorm(name) : '';
@@ -9719,7 +9724,13 @@
               break;
             }
           }
-          { const subX = (v) => v && String(v).replace(/(power|toughness|cmc)(GE|LE|EQ|GT|LT)X\b/g, (_, a, b) => a + b + Math.max(0, it.x || 0)); if (/(GE|LE|EQ|GT|LT)X\b/.test((p.ChangeType || '') + (p.ValidTgts || ''))) p = Object.assign({}, p, { ChangeType: subX(p.ChangeType), ValidTgts: p.ValidTgts }); }
+          { const subX = (v) => v && String(v).replace(/(power|toughness|cmc)(GE|LE|EQ|GT|LT)X\b/g, (_, a, b) => {
+            // X = SVar:X du script quand il existe (Vivien, Monsters' Advocate : TriggeredSpellAbility$CardManaCostLKI),
+            // sinon le X payé pour le sort/la capacité.
+            let xv = it.x || 0;
+            if (sc && sc.svar && sc.svar.X != null) { try { const q = fgAmount(s, it, sc, 'X', ctx); if (q != null) xv = q; } catch (e) {} }
+            return a + b + Math.max(0, xv); });
+            if (/(GE|LE|EQ|GT|LT)X\b/.test((p.ChangeType || '') + (p.ValidTgts || ''))) p = Object.assign({}, p, { ChangeType: subX(p.ChangeType), ValidTgts: p.ValidTgts }); }
           if (api === 'ChangeZoneAll' && from === 'library' && to === 'library' && /Is(?:Remembered|Imprinted)/.test(p.ChangeType || '')) { // Sunbird's Invocation, Atraxa : « Put the rest on the bottom of your library in a random order »
             const poolImp = /IsImprinted/.test(p.ChangeType || '');
             const ids = [...new Set((me && (poolImp ? me.fgImp : me.fgMem)) || [])].filter((id) => s.cards[id] && zoneOf(s, id) === 'library' && fgValid(s, me, p.ChangeType, { card: s.cards[id] }));
@@ -11015,7 +11026,7 @@
             if (k === 'trig') {
               const id = 'c' + s.nextId++;              const m = String(st.tp.TriggerDescription).match(/^((?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
               const tr = { ev: 'F:' + (st.tp.Mode === 'SpellCast' && st.tp.TargetsValid ? 'SpellCastT' : st.tp.Mode), fg: st.tp, f: {}, cond: m ? m[1] : '', eff: m ? m[2] : String(st.tp.TriggerDescription || ''), text: st.tp.TriggerDescription, fgx: st.tp.Execute, fgOpt: !!st.tp.OptionalDecider, fgDesc: st.tp.TriggerDescription };
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [tr], fgMem: rem.map((c) => c.id), selfId: me.id, counters: {}, mods: [], kwTemp: {} };
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, once: st.tp.OneOff === 'True' || undefined }, fgTrig: [tr], fgMem: rem.map((c) => c.id), selfId: me.id, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
               L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${tr.text.replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
             }

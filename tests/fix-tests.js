@@ -30278,5 +30278,63 @@ t('Omo, Queen of Vesuva : tout marqueur everything → tous les types de terrain
   return true;
 });
 
+// Vivien, Monsters' Advocate : −2 = « When you next cast a creature spell this turn, search your library
+// for a creature card with lesser mana value, put it onto the battlefield, then shuffle. » — déclencheur
+// différé Forge `Triggers$` avec `OneOff$ True` : ce paramètre n'était pas connu de fgTOk, la capacité
+// −2 était refusée et ne faisait rien (✋ dans le banc). Il est accepté (True uniquement) et l'emblème
+// est consommé après le premier déclenchement ; l'ordre des choix de marqueurs (vigilance / reach /
+// trample) est normalisé pour que la capacité +1, qui jouait déjà, ne compte plus comme un manque.
+t("Vivien, Monsters' Advocate : −2 cherche une créature de valeur inférieure, une seule fois", () => {
+  const FV = "Name:Vivien, Monsters' Advocate\nS:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | MayLookAt$ You | Description$ You may look at the top card of your library any time.\nS:Mode$ Continuous | Affected$ Creature.TopLibrary+YouCtrl | MayPlay$ True | AffectedZone$ Library | Description$ You may cast creature spells from the top of your library.\nA:AB$ Token | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | TokenScript$ g_3_3_beast | TokenOwner$ You | RememberTokens$ True | SubAbility$ DBCounter | SpellDescription$ Create a 3/3 green Beast creature token. Put your choice of a vigilance counter, a reach counter, or a trample counter on it.\nSVar:DBCounter:DB$ PutCounter | Defined$ Remembered | CounterType$ Vigilance,Reach,Trample | CounterNum$ 1 | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nA:AB$ Effect | Cost$ SubCounter<2/LOYALTY> | Planeswalker$ True | Ultimate$ True | Triggers$ TrigSearch | AILogic$ WillCastCreature | SpellDescription$ When you cast your next creature spell this turn, search your library for a creature card with lesser mana value, put it onto the battlefield, then shuffle.\nSVar:TrigSearch:Mode$ SpellCast | ValidCard$ Creature | ValidActivatingPlayer$ You | OneOff$ True | TriggerZones$ Command | Execute$ DBSearch | TriggerDescription$ When you cast your next creature spell this turn, search your library for a creature card with lesser mana value, put it onto the battlefield, then shuffle.\nSVar:DBSearch:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | ChangeType$ Creature.cmcLTX | ChangeNum$ 1\nSVar:X:TriggeredSpellAbility$CardManaCostLKI";
+  const db2 = Object.assign({}, db, {
+    tviv: { key: 'tviv', name: "Vivien, Monsters' Advocate", type: 'Legendary Planeswalker — Vivien', cmc: 5, cost: '{3}{G}{G}', loyalty: '3',
+      text: "You may look at the top card of your library any time.\nYou may cast creature spells from the top of your library.\n+1: Create a 3/3 green Beast creature token. Put your choice of a reach counter, a vigilance counter, or a trample counter on it.\n−2: When you next cast a creature spell this turn, search your library for a creature card with lesser mana value, put it onto the battlefield, then shuffle.",
+      forge: FV },
+  });
+  const s = H.game(db2);
+  const viv = H.add(s, 'A', 'tviv', 'battlefield');
+  s.cards[viv].counters['loyauté'] = 3;
+  const cast1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');   // valeur de mana 2
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'library'); // 1 < 2 : éligible
+  const hill = H.add(s, 'A', k('Hill Giant'), 'library');   // 4 : trop cher
+  const cast2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  const ai = MT.Rules.info(s.db, s.cards[viv]).acts.findIndex((a) => /when you next cast a creature spell/i.test(a.effect || ''));
+  if (ai < 0) return 'capacité −2 introuvable dans info().acts';
+  H.act(s, 'A', { type: 'activate', id: viv, idx: ai });
+  if (!s.stack.length) return 'la capacité −2 n’est pas allée sur la pile';
+  H.resolve(s);
+  if ((s.choices || []).length) return 'question restée après −2 : ' + s.choices[0].kind;
+  if ((s.cards[viv].counters['loyauté'] || 0) !== 1) return 'loyauté après −2 : ' + s.cards[viv].counters['loyauté'] + ' (1 attendu)';
+  H.act(s, 'A', { type: 'cast', id: cast1, free: true });
+  H.resolve(s, 30);
+  if (!s.players.A.searching) return 'la recherche de la bibliothèque ne s’est pas ouverte';
+  if (!/cmcLT2\b/.test(String(s.players.A.search.fg))) return 'filtre de recherche : ' + s.players.A.search.fg + ' (cmcLT2 attendu, valeur du sort lancé)';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: elf });
+  if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' });
+  H.resolve(s, 30);
+  const bf = s.players.A.zones.battlefield;
+  if (!bf.includes(cast1)) return 'le premier sort de créature ne s’est pas résolu';
+  if (!bf.includes(elf)) return 'Llanowar Elves (valeur 1 < 2) n’a pas été cherchée';
+  if (bf.includes(hill)) return 'Hill Giant (valeur 4) a été cherchée alors que le sort n’a que 2';
+  if ((s.fgEmb || []).length) return 'l’effet OneOff est resté après le déclenchement : ' + JSON.stringify(s.fgEmb);
+  H.act(s, 'A', { type: 'cast', id: cast2, free: true });
+  H.resolve(s, 30);
+  if (s.players.A.searching) return 'une deuxième recherche s’est ouverte alors que le déclencheur est OneOff';
+  if (bf.includes(hill) || (s.fgEmb || []).length) return 'une deuxième recherche a eu lieu alors que le déclencheur est OneOff';
+  // +1 : le jeton 3/3 Beast reçoit un des trois marqueurs (le moteur en propose le choix)
+  const s2 = H.game(db2);
+  const v2 = H.add(s2, 'A', 'tviv', 'battlefield');
+  s2.cards[v2].counters['loyauté'] = 3;
+  H.act(s2, 'A', { type: 'activate', id: v2, idx: 0 });
+  H.resolve(s2, 30);
+  const bf2 = s2.players.A.zones.battlefield;
+  const beast = bf2.find((id) => id !== v2 && (s2.cards[id].token || /Beast/.test(MT.Rules.info(s2.db, s2.cards[id]).type || '')));
+  if (!beast) return 'la capacité +1 ne crée pas le jeton 3/3 Beast';
+  const cs = Object.keys(s2.cards[beast].counters || {}).filter((x) => /vigilance|reach|trample/i.test(x));
+  if (cs.length !== 1) return 'marqueurs du jeton : ' + JSON.stringify(s2.cards[beast].counters);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
