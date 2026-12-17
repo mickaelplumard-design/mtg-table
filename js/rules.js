@@ -1864,9 +1864,17 @@
     const pres = pre ? k('Present') : p.IsPresent;
     if (pres != null) {
       const zone = String((pre ? k('Zone') : p.PresentZone) || 'Battlefield').toLowerCase();
-      const pool = pre && k('Defined') && defs ? defs(k('Defined')).map((o) => o.card).filter(Boolean) : zone === 'battlefield' ? bfCards(s) : [].concat(...s.order.map((q) => (s.players[q].zones[zone] || []).map((id) => s.cards[id]))).filter(Boolean);
       const tgid = it && (it.ctxId || it.srcId); // carte du déclencheur, pour « !TriggeredCard »
-      if (!cmp(pool.filter((x) => fgValid(s, c, pres, { card: x, trigId: tgid })).length, pre ? k('Compare') : p.PresentCompare)) return false;
+      // Le jeu défini par ConditionDefined$ peut contenir des JOUEURS (RememberPut sur un marqueur de
+      // joueur : « ConditionDefined$ Remembered | ConditionPresent$ Player », Synth Eradicator, Play with
+      // Fire) — les anciens filtres ne gardaient que les cartes et « Player » comptait donc toujours 0.
+      if (pre && k('Defined') && defs) {
+        const items = defs(k('Defined')).map((o) => (o.card ? { card: o.card, trigId: tgid } : (o.pid ? { pid: o.pid } : null))).filter(Boolean);
+        if (!cmp(items.filter((x) => fgValid(s, c, pres, x)).length, k('Compare'))) return false;
+      } else {
+        const pool = zone === 'battlefield' ? bfCards(s) : [].concat(...s.order.map((q) => (s.players[q].zones[zone] || []).map((id) => s.cards[id]))).filter(Boolean);
+        if (!cmp(pool.filter((x) => fgValid(s, c, pres, { card: x, trigId: tgid })).length, pre ? k('Compare') : p.PresentCompare)) return false;
+      }
     }
     const sv = pre ? k('CheckSVar') : p.CheckSVar;
     if (sv != null && !cmp(amount(sv), pre ? k('SVarCompare') : p.SVarCompare)) return false;
@@ -7997,8 +8005,18 @@
       // possible). Pour une bibliothèque, l'ordre compte : Expressive Iteration garde donc la lecture du texte.
       if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '')) return 'param Dig.SkipReorder';
       if (api === 'Dig' && p.Imprint != null) {
-        const next = p.SubAbility && fgNode(sc, p.SubAbility);
-        if (p.Imprint !== 'True' || p.ChangeNum !== 'All' || p.DestinationZone !== 'Exile' || p.ExileFaceDown || !next || next.DB !== 'Effect' || next.RememberObjects !== 'Imprinted') return 'param Dig.Imprint';
+        // « Imprint$ True » : la carte exilée est retenue sur la source (me.fgImp) pour un nœud
+        // « RememberObjects$ Imprinted » plus loin dans la CHAÎNE (Synth Eradicator : Dig → PutCounter
+        // d'énergie optionnel → Effect « vous pouvez jouer cette carte », auparavant refusé parce que
+        // le nœud suivant n'était pas immédiatement l'Effect).
+        let qE = p, okImp = false;
+        for (let j = 0; j < 8 && qE && qE.SubAbility; j++) {
+          const nx = fgNode(sc, qE.SubAbility);
+          if (!nx) break;
+          if (nx.DB === 'Effect' && nx.RememberObjects === 'Imprinted') { okImp = true; break; }
+          qE = nx;
+        }
+        if (p.Imprint !== 'True' || p.ChangeNum !== 'All' || p.DestinationZone !== 'Exile' || p.ExileFaceDown || !okImp) return 'param Dig.Imprint';
       }
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent|Delirium|Blessing)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
@@ -8533,7 +8551,10 @@
             // « ConditionDefined$ Imprinted | ConditionPresent$ Card | ConditionCompare$ EQ0 » (Fishing Gear :
             // aucun empreint → le jeton Poisson). Sans le jeu défini, « Card » était testé contre le plateau.
             const impCd2 = /^Imprinted(\.ExiledWithSource)?$/.test(cd0);
-            const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : undefined))
+            // Joueurs retenus par « RememberPut$ True » sur un marqueur de joueur (énergie/expérience) :
+            // ils vivent dans me.fgMemP et ConditionPresent$ Player doit pouvoir les compter.
+            const remPl2 = (me.fgMemP || []).filter((q) => s.players[q]).map((q) => ({ pid: q }));
+            const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })).concat(/^Chosen/.test(String(d).trim()) ? [] : remPl2) : undefined))
               : impCd2 ? ((d) => (/^Imprinted(\.ExiledWithSource)?$/.test(String(d).trim()) ? fgImpSet(s, me, /ExiledWithSource$/.test(d)).map((x) => ({ card: x })) : undefined))
               : tgCd2 ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it2.ctxId] }] : undefined)) : undefined;
             if (p.Condition && !fgCond(s, me, sc, p, it2, ctx2)) condOk = false;
@@ -8787,7 +8808,8 @@
           const impCd = /^Imprinted(\.ExiledWithSource)?$/.test(cd0); // Fishing Gear : condition sur les empreintes
           const remSet = remCd ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean)
             : chCd ? ((cardOf(me.id) || me).chosenCards || []).map((id) => cardOf(id)).filter(Boolean) : null;
-          const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : []))
+          const remPl = (me.fgMemP || []).filter((q) => s.players[q]).map((q) => ({ pid: q }));
+          const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })).concat(/^Chosen/.test(String(d).trim()) ? [] : remPl) : []))
             : impCd ? ((d) => (/^Imprinted(\.ExiledWithSource)?$/.test(String(d).trim()) ? fgImpSet(s, me, /ExiledWithSource$/.test(d)).map((x) => ({ card: x })) : []))
             : tgCd ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it.ctxId] }] : [])) : undefined;
           // « Condition$ Blessing » (Ocelot Pride : jetons copiés seulement avec la bénédiction de la cité) : mot
@@ -9280,6 +9302,10 @@
           if (/^(Experience|Energy)$/i.test(p.CounterType || '')) { // « you get an experience/energy counter » : marqueur de JOUEUR
             const who = p.Defined ? defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]) : [ctrl];
             const n2 = amt('CounterNum') || 1;
+            // « RememberPut$ True » sur un marqueur de joueur (Synth Eradicator : « you may get {E}{E}.
+            // If you don't, … ») : le joueur qui a reçu le marqueur est retenu (me.fgMemP), lu ensuite
+            // par ConditionDefined$ Remembered | ConditionPresent$ Player.
+            if (p.RememberPut === 'True' && me) me.fgMemP = [...new Set([...(me.fgMemP || []), ...who])];
             for (const q of who) { const pl = s.players[q]; pl.pc = pl.pc || {};
               if (/^Energy$/i.test(p.CounterType)) { const got = fgPcN(s, q, 'ENERGY', n2); pl.pc.energy = (pl.pc.energy || 0) + got; pctr(s, q, got); L(s, q, `${pn(s, q)} reçoit ${got} énergie (total ${pl.pc.energy}).`, [], 'sys'); }
               else { const got = fgPcN(s, q, 'EXPERIENCE', n2); pl.pc.xp = (pl.pc.xp || 0) + got; pctr(s, q, got); L(s, q, `${pn(s, q)} reçoit ${got} marqueur(s) expérience (total ${pl.pc.xp}).`, [], 'sys'); } }
@@ -9520,7 +9546,7 @@
           }
         } break;
         case 'Cleanup':
-          if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; }
+          if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; me.fgMemP = []; }
           if (p.ClearImprinted) { const hsC = cardOf(me.id) || me; for (const oid of (hsC.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id) oc.mayPlay = null; } hsC.fgImp = []; } // Mimic Vat : les anciennes empreintes retournent au cimetière
           if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
           if (p.ClearChosenColor === 'True') { (cardOf(me.id) || me).chosenColor = null; } // Skrelv : la couleur choisie ne sert plus

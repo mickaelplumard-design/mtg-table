@@ -30031,5 +30031,56 @@ t('Frogmyr Enforcer : prototype {3}{R} — 2/2, puis retour aux caractéristique
   return true;
 });
 
+// Synth Eradicator : à l'attaque, exile le dessus (Imprint) et propose {E}{E} (PutCounter optionnel,
+// RememberPut) ; « If you don't » conditionne l'effet « vous pouvez jouer cette carte ce tour-ci »
+// (ConditionDefined$ Remembered | ConditionPresent$ Player | ConditionCompare$ EQ0). Le gain d'énergie
+// passe par me.fgMemP (joueur retenu) et la condition compte désormais les joueurs retenus.
+t('Synth Eradicator : attaque → exil, {E}{E} facultatif refusé → la carte exilée est jouable ce tour-ci', () => {
+  const cov = MT.Rules.coverage(db, k('Synth Eradicator'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'Synth Eradicator encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const synth = H.add(s, 'A', k('Synth Eradicator'), 'battlefield');
+  const top = H.add(s, 'A', k('Sol Ring'), 'library');
+  s.players.A.zones.library = [top];
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  attackWith(s, synth);
+  const yes0 = H.yes; H.yes = false;
+  try { H.resolve(s); } finally { H.yes = yes0; }
+  if (H.zone(s, top) !== 'exile') return 'la carte du dessus n’est pas exilée : ' + H.zone(s, top);
+  if (((s.players.A.pc || {}).energy || 0) !== 0) return 'énergie inattendue après refus : ' + (s.players.A.pc || {}).energy;
+  const mp = s.cards[top].mayPlay;
+  if (!mp) return 'aucune permission de jouer la carte exilée (mayPlay absent)';
+  s.turn.step = 'main1'; s.turn.phase = 'main'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'tapMana', id: mtn });
+  const chk = MT.Rules.castCheck(s, 'A', top);
+  if (!chk.ok) return 'la carte exilée n’est pas jouable ce tour-ci : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: top });
+  H.resolve(s);
+  if (H.zone(s, top) !== 'battlefield') return 'le sort exilé n’a pas été résolu : ' + H.zone(s, top);
+  if ((s.choices || []).length) return 'question laissée en attente';
+  return true;
+});
+
+// Contre-épreuve : si le joueur prend {E}{E}, « If you don't » est faux → la carte exilée reste non jouable.
+t('Synth Eradicator : {E}{E} accepté → 2 énergie et la carte exilée n’est PAS jouable', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 61, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const synth = H.add(s, 'A', k('Synth Eradicator'), 'battlefield');
+  const top = H.add(s, 'A', k('Sol Ring'), 'library');
+  s.players.A.zones.library = [top];
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  attackWith(s, synth);
+  const yes0 = H.yes; H.yes = true;
+  try { H.resolve(s); } finally { H.yes = yes0; }
+  if (H.zone(s, top) !== 'exile') return 'la carte du dessus n’est pas exilée : ' + H.zone(s, top);
+  if (((s.players.A.pc || {}).energy || 0) !== 2) return 'énergie = ' + (s.players.A.pc || {}).energy + ' (2 attendue)';
+  if (s.cards[top].mayPlay) return 'permission donnée alors que l’énergie a été prise : ' + JSON.stringify(s.cards[top].mayPlay);
+  H.act(s, 'A', { type: 'tapMana', id: mtn });
+  const chk = MT.Rules.castCheck(s, 'A', top);
+  if (chk.ok) return 'la carte exilée ne devrait pas être jouable';
+  if ((s.choices || []).length) return 'question laissée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
