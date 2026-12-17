@@ -30722,5 +30722,40 @@ t('Karplusan Minotaur : la cible du déclencheur de perte est choisie par l’ad
   return true;
 });
 
+// Jubilant Skybonder : « Creatures you control with flying have "Spells your opponents cast that target this
+// creature cost {2} more to cast." » (AddStaticAbility$ RaiseCost | ValidTarget$ Card.Self sur la créature affectée).
+t('Jubilant Skybonder : les sorts adverses qui ciblent une créature volante coûtent {2} de plus', () => {
+  const key = k('Jubilant Skybonder');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  const fl = H.add(s, 'A', k('Drumbellower'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bFl = H.add(s, 'B', k('Drumbellower'), 'battlefield');
+  s.turn.pid = 'B'; s.turn.step = 'main1'; s.prio = { pid: 'B', passed: [] };
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const boltA = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const c1 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: fl }], force: true });
+  const c2 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: bear }], force: true });
+  const c3 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: bFl }], force: true });
+  const c4 = MT.Rules.castCheck(s, 'A', boltA, { targets: [{ id: fl }], force: true });
+  if (c1.adj !== 2) return 'Foudre adverse sur la volante : adj=' + c1.adj + ' (2 attendu)';
+  if (c2.adj !== 0) return 'Foudre adverse sur une non-volante : adj=' + c2.adj + ' (0 attendu)';
+  if (c3.adj !== 0) return 'Foudre sur sa propre volante : adj=' + c3.adj + ' (0 attendu)';
+  if (c4.adj !== 0) return 'Foudre de A sur sa volante : adj=' + c4.adj + ' (0 attendu)';
+  // Paiement réel : la Foudre coûte {R}, puis {2} à la sélection de la cible volante (3 montagnes engagées)
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Mountain'), 'battlefield');
+  H.act(s, 'B', { type: 'cast', id: bolt });
+  const bi = s.stack.find((x) => x.cardId === bolt);
+  if (!bi) return 'Foudre non lancée';
+  H.act(s, 'B', { type: 'setTargets', sid: bi.sid, targets: [{ id: fl }] });
+  const tappedB = bfCardsOf(s, 'B').filter((c) => c.tapped && /Mountain/.test(String((s.db[c.key] || {}).type || ''))).length;
+  if (tappedB !== 3) return 'montagnes engagées = ' + tappedB + ' (3 attendues) | log=' + H.log(s, 4).join(' / ');
+  if (!s.log.some((e) => /taxe de Jubilant Skybonder/i.test(String(e.msg || '')))) return 'taxe non journalisée : ' + H.log(s, 5).join(' / ');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1402,6 +1402,24 @@
         for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, loyTax: +String(p.Cost).match(/<(\d+)\//)[1], p: 0, t: 0, kw: [] });
         continue;
       }
+      // « Creatures you control with flying have "Spells your opponents cast that target this creature cost {2}
+      // more to cast." » (Jubilant Skybonder) : S:Mode$ Continuous | Affected$ Creature.YouCtrl+withFlying |
+      // AddStaticAbility$ RaiseCost — le SVar RaiseCost vise la créature affectée elle-même (ValidTarget$ Card.Self) :
+      // la taxe est lue à la sélection des cibles (setTargets) sur chaque créature affectée.
+      const grantTax = (p) => { if (!(p.Mode === 'Continuous' && p.Affected && p.AddStaticAbility)) return null;
+        if (!only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddStaticAbility', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])) return null;
+        if (!safe(p.Affected)) return null;
+        const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
+        if (!hp || hp.Mode !== 'RaiseCost' || hp.Type !== 'Spell' || !/^(Opponent|Player\.Opponent)$/.test(hp.Activator || '')) return null;
+        if (!only(hp, ['Mode', 'ValidTarget', 'Type', 'Activator', 'Amount', 'Description', 'EffectZone'])) return null;
+        if (!hp.ValidTarget || !/^(?:Card\.)?Self$/i.test(String(hp.ValidTarget).trim()) || !/^\d+$/.test(hp.Amount || '1')) return null;
+        if (hp.EffectZone != null && hp.EffectZone !== 'Battlefield') return null;
+        return hp; };
+      if (mine.length && mine.every(grantTax)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: grantTax(p), sc, raiseTax: true, raiseAff: p.Affected, p: 0, t: 0, kw: [] });
+        continue;
+      }
       // « CARDNAME has all activated abilities of creatures you control that don't have the same name as this
       // creature » (Marvin, Murderous Mimic) et « Foods you control have all activated abilities of all creature
       // cards exiled with CARDNAME » (Hazel's Brewmaster) : la statique est reconnue, les capacités sont
@@ -5585,6 +5603,8 @@
         for (const st of info(s.db, o).statics) {
           if (st.taxCmdr && tgs.some((t) => t.isCmd && t.ctrl === o.ctrl)) { adj += st.taxCmdr; adjTxt.push('+' + st.taxCmdr + ' (Esior)'); }
           if (st.taxSelf && tgs.some((t) => t.id === o.id)) { adj += st.taxSelf; adjTxt.push('+' + st.taxSelf); }
+          // Capacité accordée à la créature affectée (Jubilant Skybonder) : « Spells your opponents cast that target this creature cost {2} more to cast »
+          if (st.raiseTax && st.raiseAff && st.fg && st.fg.ValidTarget && tgs.some((t) => fgValid(s, o, st.raiseAff, { card: t }) && fgValid(s, t, st.fg.ValidTarget, { card: t }))) { const n0 = +(st.fg.Amount || 1); adj += n0; adjTxt.push('+' + n0); }
         } } }
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
@@ -22280,7 +22300,9 @@
             if (it.kind === 'spell' && !it.copy && !it.taxTgtPaid) {
               for (const o of bfCards(s)) { if (o.ctrl === it.ctrl) continue;
                 for (const st of info(s.db, o).statics) if (st.raiseTax && st.fg && st.fg.ValidTarget) {
-                  if (tgcs.some((t) => fgValid(s, o, st.fg.ValidTarget, { card: t }))) { taxTgt += +(st.fg.Amount || 1); taxSrc = o; } } }
+                  if (st.raiseAff) { // capacité accordée à la créature affectée (Jubilant Skybonder) : ValidTarget « Card.Self » = cette créature
+                    if (tgcs.some((t) => fgValid(s, o, st.raiseAff, { card: t }) && fgValid(s, t, st.fg.ValidTarget, { card: t }))) { taxTgt += +(st.fg.Amount || 1); taxSrc = o; } }
+                  else if (tgcs.some((t) => fgValid(s, o, st.fg.ValidTarget, { card: t }))) { taxTgt += +(st.fg.Amount || 1); taxSrc = o; } } }
             } else if (it.kind === 'ability' && !it.trig) {
               for (const o of bfCards(s)) { if (o.ctrl === it.ctrl) continue;
                 for (const st of info(s.db, o).statics) if (st.raiseAbTax) {
