@@ -1668,6 +1668,13 @@
         && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && ((p.AdditionalOptionalVote && !p.AdditionalVote && /^\d+$/.test(p.AdditionalOptionalVote)) || (p.AdditionalVote && !p.AdditionalOptionalVote && /^\d+$/.test(p.AdditionalVote)));
       if (mine.length && mine.every(voteAdd)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: p.AdditionalVote ? 'fg:AdditionalVote' : 'fg:AdditionalOptionalVote', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+      // « If an opponent would face a villainous choice, they face that choice an additional time. » (The Valeyard) :
+      // statique Forge lue par le nœud VillainousChoice (fgRun).
+      const vcAdd = (p) => p.Mode === 'Continuous' && /^(Opponent|Player\.Opponent)$/.test(String(p.Affected || ''))
+        && only(p, ['Mode', 'Affected', 'AdditionalVillainousChoice', 'Description', 'EffectZone'])
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && p.AdditionalVillainousChoice && /^\d+$/.test(p.AdditionalVillainousChoice);
+      if (mine.length && mine.every(vcAdd)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fg:AdditionalVillainousChoice', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every(gyEsc)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgEscape', fg: p.Affected, n: +p.AddKeyword.match(/ExileFromGrave<(\d+)/)[1] }); continue; }
       if (mine.length && mine.every(gyRetr)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgRetrace', fg: p.Affected, turnOnly: p.Condition === 'PlayerTurn' }); continue; }
       if (mine.length && mine.every(sacMana)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgSacMana', fg: p, sc, n: sacMana(p), p: 0, t: 0, kw: [] }); continue; }
@@ -11461,9 +11468,10 @@
           for (const o of objs('Targeted')) { const x = o.pid ? s.players[o.pid] : o.card; if (!x) continue; x.prevShield = (x.prevShield || 0) + n;
             L(s, ctrl, `Les ${n} prochaines blessures infligées à ${o.pid ? pn(s, o.pid) : '§1'} ce tour-ci seront prévenues (§0).`, o.pid ? [me.key] : [me.key, o.card.key]); }
           break; }
-        case 'VillainousChoice': { // choix crapuleux : un adversaire choisit l'option
+        case 'VillainousChoice': { // choix crapuleux : un adversaire choisit l'option (répété par AdditionalVillainousChoice, The Valeyard)
           const q = players('Opponent')[0]; if (!q) break; const ch = String(p.Choices).split(',').map((x) => x.trim()); const lab = (r) => String((fgNode(sc, r) || {}).SpellDescription || r).replace(/CARDNAME/g, St().cardName(s, me));
-          addPick(s, q, `${St().cardName(s, me)} : choix crapuleux — choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
+          const extra = fgStatsAll(s, 'AdditionalVillainousChoice').reduce((n, [o, vp]) => n + (fgValid(s, o, vp.Affected || 'Opponent', { pid: q }) ? (+vp.AdditionalVillainousChoice || 1) : 0), 0);
+          addPick(s, q, `${St().cardName(s, me)} : choix crapuleux — choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, vcLeft: extra }, it.key, 0, ch.map(lab));
           return;
         }
         case 'Cloak': { // voiler : manifester avec la protection (ward) {2}
@@ -19675,6 +19683,11 @@
       if (!fe || !fe.sc.svar[value]) return false;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${String((fgNode(fe.sc, value) || {}).SpellDescription || value).replace(/CARDNAME/g, '~')} » (§0).`, [ch.key]);
       const cx = { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last || [] }; forgeRun(s, o.it, fe.sc, value, cx);
+      if (o.vcLeft > 0) { // « they face that choice an additional time » (The Valeyard) : le même choix est reposé une fois de plus
+        L(s, ch.pid, `${pn(s, ch.pid)} affronte à nouveau le choix crapuleux (§0).`, [ch.key]);
+        addPick(s, ch.pid, ch.q, ch.options, Object.assign({}, o, { vcLeft: o.vcLeft - 1 }), ch.key, 0, ch.labels);
+        return true;
+      }
       if (o.rest) forgeRun(s, o.it, fe.sc, o.rest, Object.assign(cx, { ok: false, opt: false }));
       return true;
     }

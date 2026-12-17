@@ -30802,5 +30802,41 @@ t('Linvala, Shield of Sea Gate : groupe complet → le permanent adverse ciblé 
   return true;
 });
 
+// The Valeyard : « If an opponent would face a villainous choice, they face that choice an additional time. »
+// statique Forge AdditionalVillainousChoice (Affected$ Opponent) lue par le nœud VillainousChoice de fgRun.
+t('The Valeyard : un adversaire qui affronte un choix crapuleux le fait une fois de plus', () => {
+  const key = k('The Valeyard');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const choix = (owner) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 5, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Dr. Eggman'), 'battlefield');
+    for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'library');
+    if (owner) H.add(s, owner, key, 'battlefield');
+    H.add(s, 'B', k('Grizzly Bears'), 'hand'); H.add(s, 'B', k('Hill Giant'), 'hand');
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+    for (let i = 0; i < 12 && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    let n = 0; const pids = [];
+    for (let i = 0; i < 8 && (s.choices || []).length; i++) {
+      const ch = s.choices[0];
+      if (ch.kind === 'pick' && /choix crapuleux/.test(ch.q)) {
+        n++; pids.push(ch.pid);
+        MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: 'DBDiscard' });
+      } else H.answer(s);
+    }
+    const logs = H.log(s, 20).join(' / ');
+    if (/✋|À faire à la main/.test(logs)) throw new Error('ligne manuelle : ' + logs);
+    return { n, pids };
+  };
+  const sans = choix(null);
+  if (sans.n !== 1) return 'sans The Valeyard : ' + sans.n + ' choix (1 attendu)';
+  const avec = choix('A');
+  if (avec.n !== 2 || avec.pids.some((p) => p !== 'B')) return 'avec The Valeyard contrôlé par A : ' + JSON.stringify(avec) + ' (2 choix pour B attendus)';
+  const reverse = choix('B');
+  if (reverse.n !== 1) return 'The Valeyard contrôlé par B (qui affronte le choix) : ' + reverse.n + ' choix (1 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
