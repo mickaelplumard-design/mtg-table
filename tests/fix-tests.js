@@ -29990,5 +29990,46 @@ t('Rampant Frogantua : meule N cartes puis met jusqu’à N terrains meulés sur
   } finally { H.multiValues = old; H.yes = oldYes; }
 });
 
+// Frogmyr Enforcer : Prototype {3}{R} — 2/2 (702.144) — coût alternatif proposé depuis la main ; la carte
+// arrive 2/2 avec le coût de prototype tant qu'elle est sur la pile ou le champ, puis reprend 4/4 {7} ailleurs.
+t('Frogmyr Enforcer : prototype {3}{R} — 2/2, puis retour aux caractéristiques normales en quittant le champ', () => {
+  const key = k('Frogmyr Enforcer');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'Frogmyr Enforcer encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game';
+  const id = H.add(s, 'A', key, 'hand');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Mountain'), 'battlefield');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[id]);
+  const ai = alts.findIndex((h) => h.proto);
+  if (ai < 0) return 'pas de coût alternatif prototype : ' + JSON.stringify(alts);
+  if (alts[ai].cost !== '{3}{R}') return 'coût de prototype = ' + alts[ai].cost;
+  if (MT.Rules.castCheck(s, 'A', id).ok) return 'le sort ne devrait pas être payable à {7} avec quatre terrains';
+  const chk = MT.Rules.castCheck(s, 'A', id, { hAlt: ai });
+  if (!chk.ok) return 'prototype refusé : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id, hAlt: ai });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'pas sur le champ de bataille : ' + H.zone(s, id);
+  const pt = MT.Rules.pt(s, s.cards[id]);
+  if (pt.p !== 2 || pt.t !== 2) return `force/endurance de prototype = ${pt.p}/${pt.t} (2/2 attendu)`;
+  if (MT.Rules.info(s.db, s.cards[id]).cost !== '{3}{R}') return 'coût affiché = ' + MT.Rules.info(s.db, s.cards[id]).cost;
+  const mtns = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((o) => o.key === k('Mountain'));
+  if (!mtns.every((o) => o.tapped)) return 'les quatre montagnes n’ont pas payé le coût de prototype';
+  MT.Rules.dealDamage(s, s.cards[id], s.cards[id].ctrl, s.cards[id], 5, false); MT.Rules.sba(s);
+  if (H.zone(s, id) !== 'graveyard') return 'la créature 2/2 aurait dû mourir : ' + H.zone(s, id);
+  const info2 = MT.Rules.info(s.db, s.cards[id]);
+  if (info2.cost !== '{7}' || String(info2.power) !== '4' || String(info2.toughness) !== '4') return `au cimetière : ${info2.cost} ${info2.power}/${info2.toughness} (4/4 {7} attendu)`;
+  // Témoin : lancée à son coût normal {7}, elle arrive 4/4.
+  const s2 = H.game(db); s2.phase = 'game';
+  const id2 = H.add(s2, 'A', key, 'hand');
+  for (let i = 0; i < 7; i++) H.add(s2, 'A', k('Mountain'), 'battlefield');
+  H.act(s2, 'A', { type: 'cast', id: id2 });
+  H.resolve(s2);
+  if (H.zone(s2, id2) !== 'battlefield') return 'lancement normal refusé : ' + H.zone(s2, id2);
+  const pt2 = MT.Rules.pt(s2, s2.cards[id2]);
+  if (pt2.p !== 4 || pt2.t !== 4) return `coût normal : ${pt2.p}/${pt2.t} (4/4 attendu)`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

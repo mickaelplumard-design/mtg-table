@@ -95,6 +95,7 @@
     const kw = {};
     for (const line of text.split('\n')) {
       if (/^warp(?:\s|—|–|-)/i.test(line)) { kw.warp = true; continue; } // Warp—{B}, Pay 2 life. : coût additionnel non-mana
+      if (/^Prototype \{/i.test(line)) { kw.prototype = true; continue; } // 702.144 : coût alternatif lu par handAlts
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
       const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|freerunning|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+|firebending \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
@@ -2742,9 +2743,12 @@
     if (c.faceDown && !c.exileLook) return { type: c.fdType || 'Creature', name: '', text: '', power: String(c.fdP != null ? c.fdP : 2), toughness: String(c.fdT != null ? c.fdT : 2), kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
     const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.copyName ? '#cn' + c.copyName : '') + (c.copyTy ? '#cy' + c.copyTy : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '') + (c.etbTypes && c.etbTypes.length ? '#et' + c.etbTypes.join(',') : '');
-    const kt = k + (c.foreignPermNotCre ? '#fnc' : '') + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
+    const kt = k + (c.foreignPermNotCre ? '#fnc' : '') + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '') + (c.proto ? '#pt' + c.proto.cost + ':' + c.proto.p + '/' + c.proto.t : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
+    if (c.proto) { // 702.144 : prototype — coût, couleur (via le coût) et force/endurance de prototype
+      f.cost = c.proto.cost; f.power = String(c.proto.p); f.toughness = String(c.proto.t);
+    }
     if (c.copyTypes) { // copie qui « est aussi un artefact » (Phyrexian Metamorph) : type avant le tiret
       const t0 = String(f.type || ''); const pi = t0.indexOf(' — ');
       f.type = pi > 0 ? t0.slice(0, pi).trim() + ' ' + c.copyTypes + t0.slice(pi) : t0.trim() + ' ' + c.copyTypes;
@@ -2847,6 +2851,7 @@
     const dsc = (c.tyMod && c.tyMod.noAb) || (c.anim && c.anim.noAb) ? null : (dt || db[base]); const fst = forgeStatics(dsc, f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
     const r = { src: db[base], type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
       kw: Object.assign(parseKw(otx), ...((c.tyMod && c.tyMod.kw) || []).map((k) => { const x = fgKwKey(k); return x ? { [x]: true } : {}; })), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: dsc ? forgeActs(dsc, f.name, parseActs(text)) : parseActs(text), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
+    if (c.proto) { const pc = parseCost(c.proto.cost); r.cmc = pc.generic + pc.sym.length + pc.x; } // valeur de mana du coût de prototype
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
     // Déclencheur d'une statique Forge (AddTrigger, palier Station « STATION N+ … ») : s'il correspond à une ligne
     // Oracle déjà lue par parseTriggers, on lui donne l'exécution Forge (fgx) au lieu d'ajouter un second déclencheur.
@@ -3802,6 +3807,10 @@
     if (o.anim && o.anim.cols) return fin(o.anim.cols.split('')); // 613.1d : couleur fixée par une animation (Oko : « becomes a green Elk »)
     if (o.tyMod && o.tyMod.col != null) return fin(o.tyMod.col.split('')); // 613.1d : couleur fixée par un effet
     const d = s.db[o.key] || {}; const out = new Set(); if (/^Devoid\b/m.test(d.text || "")) return fin([]); // 702.114 : incolore
+    if (o.proto && o.proto.cost) { // 702.144 : la couleur est celle du coût de prototype
+      for (const m of String(o.proto.cost).matchAll(/\{([^}]+)\}/g)) for (const ch of m[1]) if ('WUBRG'.includes(ch)) out.add(ch);
+      return fin([...out]);
+    }
     const cost = (o.back && d.faces && d.faces[1] ? d.faces[1].cost : d.cost) || '';
     for (const m of String(cost).matchAll(/\{([^}]+)\}/g)) for (const ch of m[1]) if ('WUBRG'.includes(ch)) out.add(ch);
     if (d.colors && typeof d.colors === 'string') for (const ch of d.colors.toUpperCase()) if ('WUBRG'.includes(ch)) out.add(ch);
@@ -5272,6 +5281,7 @@
       if ((m = morphOf(i.text))) out.push(Object.assign({}, nm, { via: 'face cachée (' + m.kind + ', créature 2/2 sans nom)', cost: '{3}', morph: m.kind }));
       if ((m = i.text.match(/^Dash ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec Dash (célérité, revient en main à la fin du tour)', cost: m[1], dash: true }));
       if ((m = i.text.match(/^Blitz ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec blitz (célérité, “quand elle meurt, piochez une carte”, sacrifiée à la fin du tour)', cost: m[1], blitz: true })); // 702.152
+      if ((m = i.text.match(/^Prototype ((?:\{[^}]+?\})+)\s*(?:—|–|-)\s*(\d+)\/(\d+)/m))) out.push(Object.assign({}, nm, { via: 'avec prototype (coût, couleur et taille réduits)', cost: m[1], proto: { cost: m[1], p: +m[2], t: +m[3] } })); // 702.144
       if ((m = warpOf(i.text))) out.push(Object.assign({}, nm, { via: 'avec warp (exilée à la fin du tour, relançable depuis l’exil)', cost: m.cost, life: m.life, warp: true })); // Haliya, Timeline Culler
       if ((m = i.text.match(/^Web-slinging ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.ctrl === pid && o.tapped && isCreature(s.db, o)).map((o) => o.id); // 702.188
         out.push(Object.assign({}, nm, { via: 'avec web-slinging', cost: m[1], pick: 'return', pf: 'tapped creature', cands, ok: cands.length > 0, why: 'Il faut renvoyer une de tes créatures engagées.' })); }
@@ -5878,6 +5888,7 @@
         lands.map((o) => o.id), { op: 'sacLandCast', srcId: c.id }, c.key, 0);
     } if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
     c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash); c.warped = !!((way && way.hAlt && way.hAlt.warp) || (way && way.warp)); c.blitzed = !!(way && way.hAlt && way.hAlt.blitz); c.prowled = !!(way && way.hAlt && way.hAlt.prowled); c.sneaked = !!(way && way.hAlt && way.hAlt.sneak);
+    c.proto = (way && way.hAlt && way.hAlt.proto) ? way.hAlt.proto : null; // 702.144 : caractéristiques de prototype tant que le sort/permanent est sur la pile ou le champ
     if (way && way.hAlt) { item.altPaid = true;
       const h = way.hAlt; const pk = s.cards[way.pick];
       if (h.sneak) { if (s.turn) c.sneakT = s.turn.n; item.sneakDef = (pk && s.combat && s.combat.attackers[pk.id] != null) ? s.combat.attackers[pk.id] : null; }

@@ -287,6 +287,7 @@
       c.lastCounters = c.counters || {}; c.gyFromBf = from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn ? s.turn.n : 0;
       if (from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn) c.gyCtrl = c.ctrl; // « a non-Skeleton creature died under your control this turn » (Cult Conscript) // Revivify : « mis au cimetière depuis le champ de bataille ce tour-ci »
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; if (to.zone !== 'stack') c.mdfcB = false; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.ctrlTmp = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; c.leaveExile = false; if (to.zone !== 'graveyard') c.notCre = false;
+      if (to.zone !== 'stack') c.proto = null; // 702.144 : le prototype ne survit pas à la sortie du champ
     } else {
       c.ctrl = dest; if (from.zone !== 'battlefield') c.notCre = false; c.faceDown = !!to.faceDown;
       // Room : la moitié lancée est la porte déverrouillée (sans lancer : les deux restent verrouillées)
@@ -336,6 +337,7 @@
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; if (zone !== 'stack') c.mdfcB = false; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.ctrlTmp = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
+      if (zone !== 'stack') c.proto = null; // 702.144 : le prototype ne survit pas à la sortie du champ / de la pile
     } else {
       c.ctrl = pid; c.tapped = false; c.notCre = false;
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
