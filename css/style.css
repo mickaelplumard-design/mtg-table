@@ -3068,3 +3068,19 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
   html.txt-grand #room #gcBox .gc-tabs button { height: 36px; min-height: 36px; font-size: 14px; padding: 0 5px; }
   html.txt-grand #room #gcBox .gc-head .blk-title { padding: 0 5px; }
 }
+
+
+/* iPhone (portrait, paysage et grands modèles en paysage > 800 px) : le bloc « Jouer » prend
+   exactement la hauteur de ce qui est affiché dedans. La règle desktop `min-height: 194px`
+   s'appliquait encore en paysage sur les iPhone larges et laissait un vide sous le contenu
+   (surtout quand les réglages de l'hôte sont masqués) ; les enfants vides ou masqués ne
+   doivent plus ajouter de marge en bas. */
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  #room .room-col:first-child > .panel:first-child {
+    min-height: 0 !important; height: auto !important; max-height: none !important;
+    flex: 0 0 auto !important;
+  }
+  #room .room-col:first-child > .panel:first-child > #noRoom:not([hidden]) { margin-bottom: 0; }
+  #room .room-col:first-child > .panel:first-child > #playerList:empty,
+  #room .room-col:first-child > .panel:first-child > #hostControls:empty { display: none !important; }
+}
