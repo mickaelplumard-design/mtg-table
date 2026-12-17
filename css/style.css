@@ -3123,10 +3123,8 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
   #room .play-head:has(.seatpick) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    /* La 2e rangée (30 px) est celle qu'occupait la barre de billes avant : on la garde vide
-       pour que « Annuler » (et tout ce qui suit) ne bouge pas d'un pixel. */
-    grid-template-rows: auto 30px auto;
-    column-gap: 8px; row-gap: 6px;
+    grid-template-rows: auto auto;
+    column-gap: 6px; row-gap: 6px;
     align-items: center;
     flex-wrap: nowrap;
   }
@@ -3136,8 +3134,11 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
     grid-column: 2; grid-row: 1; justify-self: stretch;
     width: 100%; min-width: 0; margin-left: 0; flex: 0 1 auto;
   }
-  #room .play-head:has(.seatpick) > #soloBox .seatpick { flex: 1 1 auto; width: 100%; max-width: 100%; }
-  #room .play-head:has(.seatpick) > #cancelBtn { grid-column: 1 / -1; grid-row: 3; justify-self: start; margin-left: 6px; }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick { flex: 1 1 auto; width: 100%; max-width: 100%; gap: 3px; padding: 0 4px; }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick .swrow { gap: 3px; scroll-snap-type: x proximity; }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick .swatch { width: 15px; height: 15px; max-height: 15px; scroll-snap-align: start; }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick .seatx { width: 18px; height: 18px; max-height: 18px; }
+  #room .play-head:has(.seatpick) > #cancelBtn { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-left: 6px; }
 }
 
 /* Le nombre de decks dans le titre « Bibliothèque » a la même couleur que le mot, donc il suit
