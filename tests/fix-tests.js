@@ -29943,5 +29943,52 @@ t('Phyrexian Atlas : Corrupted ne draine que les adversaires à trois marqueurs 
   return true;
 });
 
+// Rampant Frogantua : blessures de combat → meule N cartes (« that many » = blessures infligées), puis met
+// n'importe quel nombre de terrains parmi les cartes meulées sur le champ de bataille engagés.
+// Le nœud Forge ChangeZone porte AnyNumber$ True avec Origin$ Graveyard,Exile et ChangeType$ Land.IsRemembered.
+const RAMPANT_FORGE = "Name:Rampant Frogantua\nK:Trample\nS:Mode$ Continuous | AddPower$ X | AddToughness$ X | AffectedDefined$ Self | Description$ CARDNAME gets +10/+10 for each player who has lost the game.\nSVar:X:PlayerCountHasLost$Amount/Times.10\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigMill | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, you may mill that many cards. Put any number of land cards from among them onto the battlefield tapped.\nSVar:TrigMill:DB$ Mill | Defined$ You | NumCards$ Y | RememberMilled$ True | Optional$ True | SubAbility$ DBChangeZone\nSVar:DBChangeZone:DB$ ChangeZone | Origin$ Graveyard,Exile | Destination$ Battlefield | ChangeType$ Land.IsRemembered | Tapped$ True | Hidden$ True | ChangeNum$ Z | AnyNumber$ True | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:Y:TriggerCount$DamageAmount\nSVar:Z:Count$ValidGraveyard Land.YouOwn+IsRemembered";
+const RAMPANT_DB = { key: 'test:rampant', name: 'Rampant Frogantua', type: 'Creature — Frog', cost: '{2}{G}', cmc: 3, power: '3', toughness: '3',
+  text: 'Trample\nThis creature gets +10/+10 for each player who has lost the game.\nWhenever this creature deals combat damage to a player, you may mill that many cards. Put any number of land cards from among them onto the battlefield tapped.', forge: RAMPANT_FORGE };
+t('Rampant Frogantua : meule N cartes puis met jusqu’à N terrains meulés sur le champ de bataille engagés', () => {
+  const db2 = Object.assign({}, db, { 'test:rampant': RAMPANT_DB });
+  const cov = MT.Rules.coverage(db2, 'test:rampant');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const old = H.multiValues, oldYes = H.yes;
+  try {
+    H.multiValues = null; H.yes = true;
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+    const frog = H.add(s, 'A', 'test:rampant', 'battlefield');
+    const forest = H.add(s, 'A', k('Forest'), 'library');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const island = H.add(s, 'A', k('Island'), 'library');
+    s.combat = { attackers: { [frog]: 'B' }, pw: {}, blockers: {}, blocked: {}, declared: true };
+    s.cards[frog].atkTurn = s.turn.n;
+    MT.Rules._combatDamage(s, false);
+    H.multiValues = [forest];
+    H.resolve(s);
+    H.multiValues = null;
+    if (s.players.B.life !== 17) return 'B devrait avoir 17 PV : ' + s.players.B.life;
+    if (H.zone(s, forest) !== 'battlefield') return 'le terrain choisi n’est pas sur le champ de bataille : ' + H.zone(s, forest);
+    if (!s.cards[forest].tapped) return 'le terrain arrivé n’est pas engagé';
+    if (H.zone(s, island) !== 'graveyard') return 'le terrain non choisi aurait dû rester au cimetière : ' + H.zone(s, island);
+    if (H.zone(s, bear) !== 'graveyard') return 'la créature meulée aurait dû rester au cimetière : ' + H.zone(s, bear);
+    if ((s.choices || []).length) return 'question laissée en attente';
+    // Refus du « you may mill » : rien n'est meulé ni déplacé.
+    H.yes = false;
+    const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 5, step: 'combat' }; s2.prio = { pid: 'A', passed: [] };
+    const f2 = H.add(s2, 'A', 'test:rampant', 'battlefield');
+    const for2 = H.add(s2, 'A', k('Forest'), 'library');
+    const isl2 = H.add(s2, 'A', k('Island'), 'library');
+    s2.combat = { attackers: { [f2]: 'B' }, pw: {}, blockers: {}, blocked: {}, declared: true };
+    s2.cards[f2].atkTurn = s2.turn.n;
+    MT.Rules._combatDamage(s2, false);
+    H.resolve(s2);
+    if (s2.players.B.life !== 17) return 'refus : B devrait quand même avoir 17 PV : ' + s2.players.B.life;
+    if (H.zone(s2, for2) !== 'library' || H.zone(s2, isl2) !== 'library') return 'refus : des cartes ont été meulées';
+    return true;
+  } finally { H.multiValues = old; H.yes = oldYes; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
