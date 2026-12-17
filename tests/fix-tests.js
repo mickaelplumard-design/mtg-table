@@ -29549,5 +29549,34 @@ t('Condition d’activation dans le script Forge : Tainted Field (« Activate on
   return true;
 });
 
+const RAPH_FORGE = "Name:Raph & Mikey, Troublemakers\nK:Trample\nK:Haste\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigDigUntil | TriggerZones$ Battlefield | TriggerDescription$ Whenever NICKNAME attack, reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield tapped and attacking and the rest on the bottom of your library in a random order.\nSVar:TrigDigUntil:DB$ DigUntil | Valid$ Creature | ValidDescription$ Creature | FoundDestination$ Battlefield | Tapped$ True | Attacking$ True | RevealedDestination$ Library | RevealedLibraryPosition$ -1 | RevealRandomOrder$ True";
+const RAPH_DB = { key: 'test:raphmikey', name: 'Raph & Mikey, Troublemakers', type: 'Legendary Creature — Mutant Ninja Turtle', cost: '{5}{R/G}{R/G}', cmc: 7, power: 7, toughness: 7,
+  text: 'Trample, haste\nWhenever Raph & Mikey attack, reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield tapped and attacking and the rest on the bottom of your library in a random order.',
+  forge: RAPH_FORGE };
+t('Raph & Mikey, Troublemakers : DigUntil Attacking$ True — la créature trouvée arrive engagée et attaquante, le reste au fond', () => {
+  const db2 = Object.assign({}, db, { 'test:raphmikey': RAPH_DB });
+  const cov = MT.Rules.coverage(db2, 'test:raphmikey');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 50, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const rm = H.add(s, 'A', 'test:raphmikey', 'battlefield');
+  const m1 = H.add(s, 'A', k('Mountain'), 'library');
+  const m2 = H.add(s, 'A', k('Mountain'), 'library');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: rm, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (s.combat.attackers[rm] !== 'B') return 'l’attaquant n’est pas déclaré sur B : ' + JSON.stringify(s.combat.attackers);
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature révélée n’est pas sur le champ de bataille (zone ' + H.zone(s, bear) + ')';
+  if (!s.cards[bear].tapped) return 'la créature révélée n’est pas engagée';
+  if (s.combat.attackers[bear] !== 'B') return 'la créature révélée n’est pas attaquante sur B : ' + JSON.stringify(s.combat.attackers);
+  const lib = s.players.A.zones.library.slice().sort();
+  const want = [m1, m2].sort();
+  if (JSON.stringify(lib) !== JSON.stringify(want)) return 'le reste révélé n’est pas au fond de la bibliothèque : ' + JSON.stringify(lib) + ' (attendu ' + JSON.stringify(want) + ')';
+  if ((s.log || []).some((l) => l.kind === 'manual' || /À faire à la main/.test(String(l.msg || l)))) return 'ligne ✋ à faire à la main : ' + JSON.stringify(H.log(s, 6));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

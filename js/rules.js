@@ -6864,7 +6864,7 @@
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
     Bookkeeping: ['ForgetImprinted', 'NoteCards'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
-    DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound', 'GainControl',
+    DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'Attacking', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound', 'GainControl',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
     Attach: ['Object', 'Choices', 'ChoiceTitle'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
@@ -9934,7 +9934,15 @@
             if (!revealed.length) { L(s, caster, `${pn(s, who)} n'a pas de bibliothèque à révéler.`, [], 'sys'); return; }
             for (const id of found) {
               const to = ZD[p.FoundDestination || 'Hand'];
-              if (to === 'battlefield') { const putPid = (p.GainControl === 'True') ? caster : who; St().moveCard(s, who, id, { zone: to, pid: putPid }, true); if (p.Tapped === 'True') s.cards[id].tapped = true; }
+              if (to === 'battlefield') { const putPid = (p.GainControl === 'True') ? caster : who; St().moveCard(s, who, id, { zone: to, pid: putPid }, true); if (p.Tapped === 'True') s.cards[id].tapped = true;
+                // Attacking$ True : « Put that card onto the battlefield tapped and attacking » (Raph & Mikey) —
+                // même défenseur que les attaquantes déjà déclarées (celui de la source si elle attaque).
+                if (p.Attacking === 'True' && s.combat) {
+                  const tp = (s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt
+                    || Object.keys(s.combat.attackers || {}).map((x) => s.combat.attackers[x]).find((q) => s.players[q] && q !== caster)
+                    || (it.ctxPid && it.ctxPid !== caster ? it.ctxPid : null) || null;
+                  if (tp && s.players[tp]) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[id] = tp; }
+                } }
               else St().moveCard(s, who, id, { zone: to }, true);
             }
             const rd = ZD[p.RevealedDestination || 'Graveyard'];
