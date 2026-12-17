@@ -30598,5 +30598,68 @@ t('Nine-Fingers Keene : Gate du dessus posée au champ, le reste en main à 9 Ga
   return true;
 });
 
+// The Deck of Many Things : le script Forge (RollDice + Effect à déclencheur statique Static$ True sans
+// TriggerDescription) était refusé (« dé: effet déclencheur ChangesZone ») → les trois lignes de la table d20
+// restaient en « other » et les résultats 1—9 / 10—19 / 20 ne s'appliquaient jamais. Le choix « any graveyard »
+// (ChangeZone sans Defined ni ValidTgts, SpellDescription « from any graveyard ») lit maintenant tous les cimetières.
+t('The Deck of Many Things : d20 moins les cartes en main, table 1—9 / 10—19 / 20 jouée', () => {
+  const key = k('The Deck of Many Things');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db);
+    const deck = H.add(s, 'A', key, 'battlefield');
+    H.lands(s, 'A', k('Mountain'), 3);
+    return { s, deck };
+  };
+  const roll = (s, deck, r, multi) => {
+    const old = Math.random; Math.random = () => r;
+    try {
+      H.act(s, 'A', { type: 'activate', id: deck, idx: 0 });
+      if (multi) H.multiValues = multi;
+      H.resolve(s);
+      H.multiValues = null;
+    } finally { Math.random = old; }
+  };
+  // 1—9 : une carte au hasard du cimetière revient en main
+  {
+    const { s, deck } = setup();
+    const relic = H.add(s, 'A', k('Forest'), 'graveyard');
+    roll(s, deck, 0.15); // 1 + floor(0.15 × 20) = 4
+    if (H.zone(s, relic) !== 'hand') return '1—9 : la carte du cimetière doit revenir en main (zone ' + H.zone(s, relic) + ')';
+  }
+  // 10—19 : deux cartes piochées
+  {
+    const { s, deck } = setup();
+    H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Swamp'), 'library');
+    const h0 = s.players.A.zones.hand.length;
+    roll(s, deck, 0.5); // 11
+    if (s.players.A.zones.hand.length - h0 !== 2) return '10—19 : 2 cartes attendues en main, +' + (s.players.A.zones.hand.length - h0);
+  }
+  // 20 : réanimation depuis le cimetière ADVERSE, puis « quand elle meurt, son propriétaire perd la partie »
+  {
+    const { s, deck } = setup();
+    const bears = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+    roll(s, deck, 0.999, [bears]); // 20
+    if (H.zone(s, bears) !== 'battlefield' || s.cards[bears].ctrl !== 'A') return '20 : la créature adverse doit arriver sur le champ sous le contrôle de A';
+    const src = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    MT.Rules.dealDamage(s, s.cards[src], 'A', s.cards[bears], 5, false);
+    MT.Rules.sba(s);
+    H.resolve(s);
+    if (!s.players.B.lost) return '20 : le propriétaire de la créature doit perdre la partie quand elle meurt';
+  }
+  // Modificateur : 20 − 1 carte en main = 19 → deux cartes piochées, pas de réanimation
+  {
+    const { s, deck } = setup();
+    H.add(s, 'A', k('Forest'), 'hand');
+    H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Island'), 'library');
+    const h0 = s.players.A.zones.hand.length;
+    roll(s, deck, 0.999);
+    if (s.players.A.zones.hand.length - h0 !== 2) return 'modificateur : 20 − 1 = 19 doit piocher 2 cartes, +' + (s.players.A.zones.hand.length - h0);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

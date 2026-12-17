@@ -303,7 +303,7 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders', 'ValidDefender',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
@@ -1919,7 +1919,7 @@
     const ctrOk = () => p.CounterType == null || ctx.ctr === (FG_CTR[p.CounterType] || p.CounterType.toLowerCase());
     let r;
     switch (p.Mode) {
-      case 'ChangesZone': case 'ChangesZoneAll': r = zoneIn(p.Origin, ctx.from) && zoneIn(p.Destination, ctx.to) && vc('ValidCard', { card: o }) && vc('ValidCards', { card: o }); break;
+      case 'ChangesZone': case 'ChangesZoneAll': r = zoneIn(p.Origin, ctx.from) && zoneIn(p.Destination, ctx.to) && (!p.ExcludedDestinations || !zoneIn(p.ExcludedDestinations, ctx.to)) && vc('ValidCard', { card: o }) && vc('ValidCards', { card: o }); break;
       case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': case 'AttackerUnblockedOnce': r = vc('ValidCard', { card: o }) && (p.ValidAttackingPlayer == null || vc('ValidAttackingPlayer', { pid: o.ctrl })) && ((p.ValidDefenders == null && p.ValidDefender == null) || (() => {
         // « ValidDefenders$ You » (Coveted Jewel) : le défenseur de CETTE attaquante est bien le contrôleur de la source
         // « ValidDefender$ Player » (Master of Cruelties) : le défenseur est un joueur (pas un planeswalker), singulier Forge
@@ -7793,6 +7793,14 @@
     const names = String(p.StaticAbilities || '').split(',').map((x) => x.trim()).filter(Boolean); const out = [];
     for (const n of String(p.Triggers || '').split(',').map((x) => x.trim()).filter(Boolean)) {
       if (!sc.svar[n]) return 'déclencheur ' + n; const tp = fgParams(sc.svar[n]);
+      // Déclencheur statique d'un effet Forge (Static$ True sans TriggerDescription : nettoyage « quand la carte
+      // retenue quitte le champ, exiler cet effet » — The Deck of Many Things) : résolu sans la pile.
+      if (tp.Static === 'True' && !tp.TriggerDescription) {
+        const chk = Object.assign({}, tp); delete chk.Static;
+        if (!fgTOk(sc, chk) || !tp.Execute) return 'déclencheur ' + tp.Mode;
+        if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'déclencheur: ' + w;
+        out.push({ k: 'trig', tp }); continue;
+      }
       if (!fgTOk(sc, tp) || !tp.Execute || !tp.TriggerDescription || !/^(?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*,/i.test(tp.TriggerDescription)) return 'déclencheur ' + tp.Mode;
       if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'déclencheur: ' + w;
       out.push({ k: 'trig', tp });
@@ -9961,6 +9969,20 @@
               me.key, 0, ids.map((id) => St().cardName(s, s.cards[id])));
             break;
           }
+          // « Put a creature card from any graveyard onto the battlefield under your control » (The Deck of Many Things,
+          // Breaking, Extract from Darkness) : Forge n'écrit ni Defined$ ni ValidTgts$, mais la description dit « from a /
+          // any graveyard » — le choix porte sur TOUS les cimetières (pas seulement celui du contrôleur).
+          if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && from === 'graveyard' && to && p.ChangeType && /from (?:any|a) graveyard/i.test(String(p.SpellDescription || ''))) {
+            const n = p.ChangeNum ? Math.max(1, amt('ChangeNum')) : 1;
+            const ids = [].concat(...s.order.map((q) => s.players[q].zones.graveyard || []))
+              .filter((id) => s.cards[id] && fgValid(s, me, p.ChangeType, { card: s.cards[id] }));
+            if (!ids.length) { L(s, ctrl, `Aucune carte valide dans les cimetières (§0).`, [me.key], 'sys'); break; }
+            const opG = { op: 'fgGyT', n, to, it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, gain: p.GainControl === 'True', tapped: p.Tapped === 'True', bottom: p.LibraryPosition === '-1', remember: p.RememberChanged === 'True' };
+            const itemsG = ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (cimetière de ${pn(s, s.cards[id].owner)})`, sel: false }));
+            if (ids.length <= n) { answerMulti(s, { pid: ctrl, items: itemsG, op: opG }, ids); return; }
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis une carte dans un cimetière (${p.ChangeTypeDesc || p.ChangeType}).`, itemsG, opG, me.key);
+            return;
+          }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && from !== 'library') { // « put a creature card from your hand onto the battlefield »
             const who = p.DefinedPlayer === 'TriggeredPlayer' && it.ctxPid && s.players[it.ctxPid] ? it.ctxPid // Braids, Conjurer Adept : le joueur de l'entretien
               : /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer || '')) ? (((cardOf(me.id) || me).chosenPlayer) || ctrl) // Skullwinder : c'est le joueur choisi qui choisit dans son propre cimetière
@@ -11047,11 +11069,11 @@
               L(s, ctrl, `§1 gagne ${a || d ? (a < 0 ? '' : '+') + a + '/' + (d < 0 ? '' : '+') + d : ''}${st.AddKeyword ? ' ' + String(st.AddKeyword).toLowerCase() : ''} jusqu'à la fin du tour (§0).`, [me.key, c.key]);
             }
             if (k === 'trig') {
-              const id = 'c' + s.nextId++;              const m = String(st.tp.TriggerDescription).match(/^((?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
-              const tr = { ev: 'F:' + (st.tp.Mode === 'SpellCast' && st.tp.TargetsValid ? 'SpellCastT' : st.tp.Mode), fg: st.tp, f: {}, cond: m ? m[1] : '', eff: m ? m[2] : String(st.tp.TriggerDescription || ''), text: st.tp.TriggerDescription, fgx: st.tp.Execute, fgOpt: !!st.tp.OptionalDecider, fgDesc: st.tp.TriggerDescription };
+              const id = 'c' + s.nextId++;              const m = String(st.tp.TriggerDescription || '').match(/^((?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
+              const tr = { ev: 'F:' + (st.tp.Mode === 'SpellCast' && st.tp.TargetsValid ? 'SpellCastT' : st.tp.Mode), fg: st.tp, f: {}, cond: m ? m[1] : '', eff: m ? m[2] : String(st.tp.TriggerDescription || ''), text: st.tp.TriggerDescription || '', fgx: st.tp.Execute, fgOpt: !!st.tp.OptionalDecider, fgDesc: st.tp.TriggerDescription || '' };
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, once: st.tp.OneOff === 'True' || undefined }, fgTrig: [tr], fgMem: rem.map((c) => c.id), selfId: me.id, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
-              L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${tr.text.replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
+              if (tr.text) L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${tr.text.replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
             }
             if (k === 'cont') {
               const id = 'c' + s.nextId++;
