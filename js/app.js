@@ -221,6 +221,9 @@
       }
     }
     document.body.classList.toggle('rotate', game && !land);
+    // Téléphone (pas tablette) tenu en paysage hors partie : connexion et salle d'attente bloquées en portrait.
+    const telPaysage = PHONE && land && Math.min(window.innerWidth, window.innerHeight) <= 560;
+    document.body.classList.toggle('rotateP', !game && telPaysage);
   }
   let relayoutT = 0;
   landQ.addEventListener('change', fitPhone);
