@@ -30336,5 +30336,37 @@ t("Vivien, Monsters' Advocate : −2 cherche une créature de valeur inférieure
   return true;
 });
 
+// Sorin, Lord of Innistrad : −6 = « Destroy up to three target creatures and/or other planeswalkers.
+// Return each card put into a graveyard this way to the battlefield under your control. » — le nœud Forge
+// `Destroy | RememberTargets$ True | ForgetOtherTargets$ True` était refusé (paramètres inconnus de la
+// porte Destroy), donc rien n'était détruit ni renvoyé. Les cibles retenues (`me.fgMem`) sont relues par
+// la `ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Graveyard | Destination$ Battlefield`.
+t('Sorin, Lord of Innistrad : le −6 détruit les cibles et les renvoie sous ton contrôle', () => {
+  const FS = 'Name:Sorin, Lord of Innistrad\nA:AB$ Token | Cost$ AddCounter<1/LOYALTY> | TokenScript$ b_1_1_vampire_lifelink | Planeswalker$ True | SpellDescription$ Create a 1/1 black Vampire creature token with lifelink.\nA:AB$ Effect | Cost$ SubCounter<2/LOYALTY> | Name$ Emblem — Sorin, Lord of Innistrad | Image$ emblem_sorin_lord_of_innistrad | StaticAbilities$ STPump | Planeswalker$ True | Duration$ Permanent | AILogic$ Always | SpellDescription$ You get an emblem with "Creatures you control get +1/+0."\nSVar:STPump:Mode$ Continuous | AffectedZone$ Battlefield | Affected$ Creature.YouCtrl | AddPower$ 1 | Description$ Creatures you control get +1/+0.\nA:AB$ Destroy | Cost$ SubCounter<6/LOYALTY> | Planeswalker$ True | Ultimate$ True | ValidTgts$ Creature,Planeswalker.Other | TargetMin$ 0 | TargetMax$ 3 | TgtPrompt$ Select target creatures or other planeswalkers | RememberTargets$ True | ForgetOtherTargets$ True | SubAbility$ DBChangeZoneAll | SpellDescription$ Destroy up to three target creatures and/or other planeswalkers. Return each card put into a graveyard this way to the battlefield under your control.\nSVar:DBChangeZoneAll:DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Graveyard | Destination$ Battlefield | GainControl$ True | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True';
+  const db2 = Object.assign({}, db, {
+    tsor: { key: 'tsor', name: 'Sorin, Lord of Innistrad', type: 'Legendary Planeswalker — Sorin', cost: '{2}{W}{B}', cmc: 4, loyalty: '4',
+      text: '+1: Create a 1/1 black Vampire creature token with lifelink.\n−2: You get an emblem with "Creatures you control get +1/+0."\n−6: Destroy up to three target creatures and/or other planeswalkers. Return each card put into a graveyard this way to the battlefield under your control.',
+      forge: FS },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const sor = H.add(s, 'A', 'tsor', 'battlefield');
+  s.cards[sor].counters['loyauté'] = 6; MT.Rules.sba(s);
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const idx = MT.Rules.info(db2, s.cards[sor]).acts.findIndex((a) => a.loyalty === -6);
+  if (idx < 0) return 'capacité −6 introuvable dans info().acts';
+  MT.Rules.action(s, 'A', { type: 'activate', id: sor, idx });
+  const top = s.stack[s.stack.length - 1];
+  if (!top) return 'la capacité −6 n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: ours }, { id: foe }] });
+  H.resolve(s, 30);
+  if ((s.choices || []).length) return 'question restée après −6 : ' + s.choices[0].kind;
+  if (H.zone(s, foe) !== 'battlefield' || H.zone(s, ours) !== 'battlefield') return 'cibles non renvoyées (foe=' + H.zone(s, foe) + ', ours=' + H.zone(s, ours) + ')';
+  if (s.cards[foe].ctrl !== 'A') return 'la créature adverse n’est pas sous le contrôle de A (ctrl=' + s.cards[foe].ctrl + ')';
+  if (s.players.B.zones.battlefield.includes(foe)) return 'la créature adverse est restée chez B';
+  if (s.cards[sor].counters['loyauté'] !== 0) return 'loyauté de Sorin = ' + s.cards[sor].counters['loyauté'] + ' (0 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
