@@ -1171,6 +1171,7 @@
     if (/^Protection:Player\./i.test(k)) return 'pro:player'; // protection d'un JOUEUR contre un joueur désigné (Noble Heritage : Protection:Player.PlayerUID_ChosenPlayerUID:ChosenPlayerName)
     if (/^Ward$/i.test(k)) return 'ward';
     if (/^Hexproof:CardColors$/i.test(k)) return 'hexFrom:cardColors'; // Tam : défense talismanique contre chacune de ses couleurs
+    if (/^Protection:Card\.nonColorless:each color(?::.*)?$/i.test(k)) return 'pro:colors'; // Spectra Ward : « protection from each color » (l'exception Aura ne change rien ici, le moteur ne retire pas les auras par la protection)
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
     if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver

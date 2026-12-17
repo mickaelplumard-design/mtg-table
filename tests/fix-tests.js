@@ -29331,6 +29331,36 @@ t("Descendants' Fury : sacrificer un attaquant (coût) puis révéler jusqu'à u
   return true;
 });
 
+const SW_DB = { key: 'swX', name: 'Spectra Ward', type: 'Enchantment — Aura', cost: '{3}{W}{W}', cmc: 5,
+  text: "Enchant creature\nEnchanted creature gets +2/+2 and has protection from each color. This effect doesn't remove Auras. (It can't be blocked, targeted, or dealt damage by anything that's white, blue, black, red, or green.)",
+  forge: "Name:Spectra Ward\nManaCost:3 W W\nTypes:Enchantment Aura\nK:Enchant:Creature\nSVar:AttachAILogic:Pump\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Protection:Card.nonColorless:each color:Aura | Description$ Enchanted creature gets +2/+2 and has protection from each color. This effect doesn't remove auras." };
+
+t('Spectra Ward : +2/+2 et protection contre chaque couleur (blessures prévenues, ciblage refusé, incolore non protégé)', () => {
+  const db2 = Object.assign({}, db, { swX: SW_DB });
+  const cov = MT.Rules.coverage(db2, 'swX');
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov);
+  const s = H.game(db2);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const sw = H.add(s, 'A', 'swX', 'battlefield');
+  s.cards[sw].attachedTo = bear;
+  const v = MT.Rules.pt(s, s.cards[bear]);
+  if (v.p !== 4 || v.t !== 4) return 'force/endurance = ' + v.p + '/' + v.t + ' (4/4 attendu)';
+  const red = H.add(s, 'B', k('Skirk Prospector'), 'battlefield');
+  const col = H.add(s, 'B', k('Wall of Junk'), 'battlefield');
+  if (!MT.Rules.protects(s, s.cards[bear], s.cards[red])) return 'la protection ne couvre pas une source rouge';
+  if (MT.Rules.protects(s, s.cards[bear], s.cards[col])) return 'la protection couvre à tort une source incolore';
+  // Blessures d'une source rouge : prévenues ; d'une source incolore : appliquées.
+  MT.Rules.dealDamage(s, s.cards[red], 'B', s.cards[bear], 3, false);
+  if ((s.cards[bear].damage || 0) !== 0) return 'blessures rouges non prévenues (marqueurs ' + s.cards[bear].damage + ')';
+  MT.Rules.dealDamage(s, s.cards[col], 'B', s.cards[bear], 2, false);
+  if ((s.cards[bear].damage || 0) !== 2) return 'blessures incolores prévenues à tort (marqueurs ' + s.cards[bear].damage + ')';
+  // Ciblage : un sort rouge de B ne propose plus la créature protégée.
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.stack = [{ sid: 'sw1', kind: 'spell', cardId: bolt, key: s.cards[bolt].key, ctrl: 'B', text: 'Lightning Bolt deals 3 damage to any target.', tText: 'Lightning Bolt deals 3 damage to any target.', targets: [] }];
+  if (MT.Rules.tgtCands(s, 'B', 'sw1').some((x) => x.id === bear)) return 'la créature protégée reste proposée comme cible';
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 
