@@ -6934,6 +6934,7 @@
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins
     if (/^Spawner>TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nine-Lives Familiar : « draw a card for each -1/-1 counter on it »
     if (/^Remembered\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nils : {X} = marqueurs de la créature attaquante retenue
+    if (/^TriggeredTarget\$Counters\.[A-Za-z0-9]+$/.test(base)) return true; // Whispering Specter : marqueurs du joueur blessé par le déclencheur
     if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
     if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Cait Sith : valeur de mana de la carte retenue par le déclencheur immédiat
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
@@ -7044,6 +7045,13 @@
     else if ((mm = base.match(/^Remembered\$CardCounters\.([A-Za-z0-9]+)$/))) { const rc = ctx.atk ? (s.cards[ctx.atk.id] || ctx.atk) : null; const t2 = mm[1]; // Nils : marqueurs de la créature attaquante retenue
       if (/^ALL$/i.test(t2)) n = Object.values((rc && rc.counters) || {}).reduce((a, x) => a + (+x || 0), 0);
       else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
+    else if ((mm = base.match(/^TriggeredTarget\$(?:Counters\.([A-Za-z0-9]+))$/))) {
+      // Marqueurs d'un joueur cible du déclencheur (Whispering Specter : marqueurs poison du joueur blessé)
+      const P = it.ctxPid != null ? s.players[it.ctxPid] : null;
+      const kind = String(mm[1] || '').toUpperCase();
+      const kk = kind.toLowerCase();
+      n = P ? (kind === 'POISON' ? (P.poison || 0) : (((P.pc || {})[kk] || P[kk]) || 0)) : 0;
+    }
     else if (base === 'PlayerCountOpponents$Amount') n = Math.max(0, living(s).length - 1);
     else if ((mm = base.match(/^PlayerCountOpponents\$Condition(GE|LE|EQ|GT|LT)(\d+) (CardsDrawn|ThisTurnEntered_Battlefield_Land(?:\.YouCtrl)?)$/))) {
       // Smuggler's Share : « draw a card for each opponent who drew two or more cards this turn » / « lands enter under their control »
@@ -8262,7 +8270,8 @@
         const sacC = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost);
         if (sacC) { // « you may sacrifice … If you do » (Gut, Khan) : payer, c'est choisir
           const nSac = +sacC[1];
-          const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ctrl && fgValid(s, me, sacC[2], { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc }));
+          const sacF = /^CARDNAME$/i.test(sacC[2]) ? 'Card.Self' : sacC[2]; // « Sac<1/CARDNAME> » : la carte elle-même
+          const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ctrl && fgValid(s, me, sacF, { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc }));
           if (cands.length < nSac) return; // rien à sacrifier : la capacité ne fait rien
           const dsc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
           addAsk(s, ctrl, `${St().cardName(s, me)} : ${sacC[3] || 'sacrifier ' + nSac + ' permanent(s)'} ? (« ${dsc} »)`,
@@ -19590,7 +19599,7 @@
     if (o.op === 'fgSacCost') { // « you may sacrifice … If you do » (Gut, Khan)
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
       if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien (§0).`, [ch.key]); return; }
-      const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ch.pid && fgValid(s, me, o.sac, { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc })).map((cc) => cc.id);
+      const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ch.pid && fgValid(s, me, /^CARDNAME$/i.test(String(o.sac)) ? 'Card.Self' : o.sac, { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc })).map((cc) => cc.id);
       if (!cands.length) { L(s, ch.pid, `Rien à sacrifier pour §0.`, [ch.key]); return; }
       const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
       addPick(s, ch.pid, `§0 : quel permanent sacrifier ?`, cands, { op: 'fgSacPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, sac: o.sac, nSac: o.nSac, done: o.done || 0 }, ch.key, cands.length, cands.map(nm));

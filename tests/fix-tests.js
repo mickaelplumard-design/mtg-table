@@ -28032,5 +28032,67 @@ t('Lot 594 : Stigma Lasher — le joueur blessé ne peut plus gagner de PV (scri
   return true;
 });
 
+t('Lot 595 : Whispering Specter — le joueur blessé défausse autant de cartes que de marqueurs poison', () => {
+  const key = k('Whispering Specter');
+  const jouer = (s, poison, yes) => {
+    H.yes = yes;
+    const id = H.add(s, 'A', key, 'battlefield');
+    s.players.B.poison = poison;
+    for (let i = 0; i < 5; i++) H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    MT.Rules.dealDamage(s, s.cards[id], 'A', { pid: 'B' }, 2, true);
+    if (!(s.stack || []).some((x) => x.srcId === id && /poison counter/i.test(String(x.text)))) return { erreur: 'déclencheur absent de la pile' };
+    let tours = 0;
+    while ((s.stack.length || (s.choices || []).length) && tours++ < 30) {
+      const ch = (s.choices || [])[0];
+      if (ch) {
+        if (ch.kind === 'discard') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, id: s.players[ch.pid].zones.hand[0] });
+        else H.answer(s);
+      } else if (s.prio) H.act(s, s.prio.pid, { type: 'pass' });
+      else break;
+    }
+    return { id, tours };
+  };
+  const s1 = H.game(db); const r1 = jouer(s1, 1, true); if (r1.erreur) return r1.erreur;
+  if (s1.players.B.poison !== 3) return 'infect doit ajouter 2 marqueurs poison (1 → 3), vu ' + s1.players.B.poison;
+  if (s1.players.B.zones.hand.length !== 2) return 'Bob doit défausser 3 cartes (5 → 2), reste ' + s1.players.B.zones.hand.length;
+  if (!s1.players.A.zones.graveyard.includes(r1.id)) return 'la carte doit être sacrifiée';
+  if (s1.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  const s2 = H.game(db); const r2 = jouer(s2, 0, true); if (r2.erreur) return r2.erreur;
+  if (s2.players.B.zones.hand.length !== 3) return 'avec 2 marqueurs poison, Bob en défausse 2 seulement (5 → 3), reste ' + s2.players.B.zones.hand.length;
+  const s3 = H.game(db); const r3 = jouer(s3, 1, false); if (r3.erreur) return r3.erreur;
+  if (s3.players.B.zones.hand.length !== 5 || !s3.players.A.zones.battlefield.includes(r3.id)) return 'refuser le sacrifice ne défausse rien et garde la carte';
+  const s4 = H.game(db); const id4 = H.add(s4, 'A', key, 'battlefield'); const bear = H.add(s4, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s4, s4.cards[id4], 'A', { id: bear }, 1, true);
+  if ((s4.stack || []).length) return 'des blessures à une créature ne déclenchent pas la capacité';
+  const cov = MT.Rules.coverage(db, key); const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'la ligne reste comptée bloquée : ' + gaps.join(' · ');
+  H.yes = true;
+  return true;
+});
+
+t('Lot 595 : Vexing Radgull — rad counters si le joueur blessé n\'en a pas, sinon prolifération', () => {
+  const key = k('Vexing Radgull');
+  const frapper = (rad0) => {
+    const s = H.game(db);
+    const id = H.add(s, 'A', key, 'battlefield');
+    s.players.B.rad = rad0;
+    MT.Rules.dealDamage(s, s.cards[id], 'A', { pid: 'B' }, 2, true);
+    let g = 0;
+    while ((s.stack.length || (s.choices || []).length) && g++ < 20) {
+      if ((s.choices || []).length) H.answer(s); else if (s.prio) H.act(s, s.prio.pid, { type: 'pass' }); else break;
+    }
+    return s;
+  };
+  const s1 = frapper(0);
+  if (s1.players.B.rad !== 2 || !s1.log.some((x) => /reçoit 2 marqueur\(s\) rad/.test(x.msg))) return 'sans marqueur rad, le joueur blessé doit en recevoir 2 (vu ' + s1.players.B.rad + ')';
+  if (s1.log.some((x) => x.kind === 'manual')) return 'intervention manuelle (rad)';
+  const s2 = frapper(2);
+  if (!s2.log.some((x) => /prolifère/.test(x.msg))) return 'avec des marqueurs rad, la capacité doit proliférer';
+  if (s2.players.B.rad !== 2) return 'la prolifération ne redonne pas 2 marqueurs rad (vu ' + s2.players.B.rad + ')';
+  const cov = MT.Rules.coverage(db, key); const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'Vexing Radgull reste compté bloqué : ' + gaps.join(' · ');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
