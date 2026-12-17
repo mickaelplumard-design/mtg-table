@@ -6690,7 +6690,7 @@
 
   // Clics sur boutons
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#ctxMenu')) {
+    if (!e.target.closest('#ctxMenu') && !e.target.closest('#roomSettingsBtn') && !e.target.closest('[data-top="more"]')) {
       // Un même appui (surtout au doigt) peut envoyer son « click » APRÈS l'ouverture du menu :
       // ce click-là ne doit pas fermer le menu qu'il vient d'ouvrir (même règle que les options).
       const memeAppui = menuDownAt && Date.now() - menuDownAt < 2000 && menuDownAt <= menuOpenedAt;
@@ -6899,6 +6899,8 @@
     return items;
   }
   function openOptionsMenu(x, y) {
+    // Deuxième appui sur la bulle ⚙ : le menu Options déjà ouvert se referme.
+    if (!menu.hidden && menu.classList.contains('opts')) { hideMenu(); return; }
     // `true` : menu stable — un rafraîchissement de l'état le refermait aussitôt.
     // 700 ms : sur iPhone le clic du même appui arrive après l'ouverture et refermait le menu.
     setTimeout(() => showMenu(x, y, optionsItems(), true, 700, 'opts'), 0);
