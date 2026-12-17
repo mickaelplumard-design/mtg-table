@@ -150,7 +150,7 @@
 
   // ---------- Petits utilitaires ----------
   let toastT;
-  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+  function toast(msg, illustration = false) { const t = $('#toast'); t.classList.toggle('art-count', illustration === true); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone();
     // Accueil : le bouton « Entrer » suit le champ, et le curseur va dans le champ s'il est vide
@@ -221,6 +221,9 @@
       }
     }
     document.body.classList.toggle('rotate', game && !land);
+    // Téléphone (pas tablette) tenu en paysage hors partie : connexion et salle d'attente bloquées en portrait.
+    const telPaysage = PHONE && land && Math.min(window.innerWidth, window.innerHeight) <= 560;
+    document.body.classList.toggle('rotateP', !game && telPaysage);
   }
   let relayoutT = 0;
   landQ.addEventListener('change', fitPhone);
@@ -507,6 +510,85 @@
     const myName = LS.get('mt.name', '') || '';
     if (!myName || pubKey(name) === pubKey(myName)) LS.set('mt.accent', col);
   }
+  // Couleur choisie depuis le menu ⚙ : mémorisée pour ce pseudo et appliquée tout de suite à mon siège
+  function setMyColor(col) {
+    const c = PALETTE_REMAP[String(col || '').toUpperCase()] || String(col || '');
+    if (!/^#[0-9a-f]{6}$/i.test(c)) return;
+    const nm = majPseudo((LS.get('mt.name', '') || '').trim());
+    if (nm.length < 2) { pendingColor = c; LS.set('mt.accent', c); return; }
+    rememberColor(nm, c); LS.set('mt.accent', c);
+    // Toute l'interface (pas seulement les pseudos) : racine, salon et accueil partagent la couleur.
+    try {
+      applyAccentTo(document.documentElement, c);
+      const roomEl = $('#room'); if (roomEl) { applyAccentTo(roomEl, c); roomEl.classList.add('own-color'); }
+      applyAccentTo($('#home'), c);
+    } catch (e) { /* ignore */ }
+    try { refreshHomeColors(); } catch (e) { /* accueil déjà refermé */ }
+    if (MT.Srv) { try { MT.Srv.garderProfil(nm, c); } catch (e) { /* hors ligne */ } }
+    try {
+      colorAppliedFor = '';
+      for (const k in colorTries) delete colorTries[k];
+      if (net && net.code) renderRoom();
+    } catch (e) { /* pas en salle */ }
+    try { if (V && V.phase === 'game') renderGame(); } catch (e) { /* pas en partie */ }
+  }
+  // Couleurs d'affichage : si plusieurs joueurs ont choisi la même, chacun reçoit une teinte voisine
+  // (calcul déterministe d'après l'ordre de la table : même résultat sur tous les écrans).
+  let effColSig = '', effColMap = {};
+  function tintHex(hex, k) {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return hex;
+    const r = parseInt(m[1].slice(0, 2), 16) / 255, g = parseInt(m[1].slice(2, 4), 16) / 255, b = parseInt(m[1].slice(4, 6), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    let h = 0, sat = 0;
+    if (mx !== mn) {
+      const d = mx - mn;
+      sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      if (mx === r) h = (g - b) / d + (g < b ? 6 : 0); else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    h = (h + k * 0.085) % 1;
+    const dl = [0, 0.18, -0.16, 0.30, -0.26, 0.12, -0.11, 0.24, -0.22][k] || (k % 2 ? 0.14 : -0.14);
+    const nl = Math.max(0.32, Math.min(0.80, l + dl));
+    const ns = Math.max(0.42, Math.min(1, sat * (k % 2 ? 0.82 : 1.08)));
+    const q = nl < 0.5 ? nl * (1 + ns) : nl + ns - nl * ns, p0 = 2 * nl - q;
+    const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p0 + (q - p0) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p0 + (q - p0) * (2 / 3 - t) * 6 : p0; };
+    const x = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
+    return '#' + x(f(h + 1 / 3)) + x(f(h)) + x(f(h - 1 / 3));
+  }
+  function effColorsMap() {
+    if (!V || !V.players) return {};
+    const ids = (V.order && V.order.length) ? V.order : Object.keys(V.players);
+    const sig = ids.map((q) => (V.players[q] || {}).color || '').join(',') + '|' + ids.join(',');
+    if (sig === effColSig) return effColMap;
+    effColSig = sig; effColMap = {};
+    const used = new Set(), cnt = {};
+    for (const q of ids) {
+      const p = V.players[q]; if (!p) continue;
+      const base = String(p.color || '').toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(base)) { effColMap[q] = p.color || ''; continue; }
+      let col = base;
+      if (used.has(col)) {
+        let k = cnt[base] || 1, guard = 0;
+        do { col = tintHex(base, k); k++; guard++; } while (used.has(col) && guard < 20);
+        cnt[base] = k;
+      }
+      used.add(col); effColMap[q] = col;
+    }
+    return effColMap;
+  }
+  // Couleur affichée d'un joueur (par identifiant interne, ou par objet joueur)
+  function pcol(pid) {
+    if (!V || !V.players || !V.players[pid]) return '';
+    return effColorsMap()[pid] || V.players[pid].color || '';
+  }
+  function pcolOf(p) {
+    if (!p) return '';
+    if (V && V.players) {
+      for (const q of (V.order && V.order.length ? V.order : Object.keys(V.players))) if (V.players[q] === p) return pcol(q);
+    }
+    if (p.name && V && V.players) for (const q of (V.order || [])) { const x = V.players[q]; if (x && norm(x.name || '') === norm(p.name)) return pcol(q); }
+    return String(p.color || '');
+  }
   homeTab(qs.get('join') ? 'join' : 'create');
 
   // Choix de la couleur dès l'écran du pseudo (elle colore aussi cette page)
@@ -518,6 +600,8 @@
   // Même ordre que le nuancier du moteur : les teintes franches d'abord (voir COLORS dans state.js).
   const HOME_COLORS = ['#CE8B5C', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#D6C36B', '#5DB36B', '#FF69B4',
     '#7DD3FC', '#5f8fb0', '#8a5a8f', '#A0522D', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
+  // Palette du menu ⚙ : les 12 teintes du salon puis les 4 teintes de sièges, toutes sur une ligne.
+  const MENU_COLORS = HOME_ROW.concat(HOME_COLORS.filter((c) => !HOME_ROW.includes(c)));
   // Anciennes teintes du nuancier remplacées (orange vif, jaune vif, violet vif).
   const PALETTE_REMAP = { '#FF8000': '#CE8B5C', '#FFD700': '#D6C36B', '#7F00FF': '#5DB36B' };
   try {
@@ -531,6 +615,36 @@
     }
     if (changed) LS.set('mt.colors', m);
   } catch (e) { /* stockage indisponible */ }
+  // Texte des titres de blocs selon la couleur d'accent : sombre sur les teintes claires
+  // (jaune, beige, or…), blanc sur les teintes foncées et sur les violets soutenus.
+  const accentInk = (hex) => {
+    const h = String(hex || '').trim().replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return '#1b1407';
+    const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, L = (mx + mn) / 2;
+    let hu = 0;
+    if (d) {
+      if (mx === r) hu = 60 * (((g - b) / d) % 6);
+      else if (mx === g) hu = 60 * ((b - r) / d + 2);
+      else hu = 60 * ((r - g) / d + 4);
+      if (hu < 0) hu += 360;
+    }
+    const sat = d ? d / (1 - Math.abs(2 * L - 1)) : 0;
+    const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    // Violet soutenu (#B39DFF…) : le blanc ressort mieux que le noir
+    if (hu >= 235 && hu <= 285 && sat >= 0.5 && L >= 0.45) return '#fff';
+    const cw = 1.05 / (lum + 0.05);
+    const cd = (lum + 0.05) / (0.2126 * lin(27 / 255) + 0.7152 * lin(20 / 255) + 0.0722 * lin(7 / 255) + 0.05);
+    return cw > cd ? '#fff' : '#1b1407';
+  };
+  // Applique la couleur d'accent à une portée donnée (racine, #room, #home…). #room porte sa propre
+  // variable inline : sans mise à jour ici, changer sa couleur dans ⚙ ne repeignait que les pseudos.
+  function applyAccentTo(el, col) {
+    if (!el) return;
+    if (col) { el.style.setProperty('--accent', col); el.style.setProperty('--accent-ink', accentInk(col)); }
+    else { el.style.removeProperty('--accent'); el.style.removeProperty('--accent-ink'); }
+  }
   let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
@@ -539,10 +653,10 @@
     const cur = pendingColor || colorMemo(nm) || LS.get('mt.accent', '') || '';
     box.innerHTML = HOME_ROW.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur · ${c}" aria-label="Choisir la couleur ${c}" style="--c:${c}"></button>`).join('');
     const he = $('#home');
-    if (he) { if (cur) he.style.setProperty('--accent', cur); else he.style.removeProperty('--accent'); }
+    if (he) { if (cur) { he.style.setProperty('--accent', cur); he.style.setProperty('--accent-ink', accentInk(cur)); } else { he.style.removeProperty('--accent'); he.style.removeProperty('--accent-ink'); } }
     // La couleur du joueur colore toute la page (la bibliothèque est hors de #home, elle restait verte)
     const rt = document.documentElement;
-    if (cur) rt.style.setProperty('--accent', cur); else rt.style.removeProperty('--accent');
+    if (cur) { rt.style.setProperty('--accent', cur); rt.style.setProperty('--accent-ink', accentInk(cur)); } else { rt.style.removeProperty('--accent'); rt.style.removeProperty('--accent-ink'); }
   }
   { const hc = $('#homeColors'); if (hc) hc.onclick = (e) => {
       const b = e.target.closest('[data-hcol]'); if (!b) return;
@@ -835,11 +949,152 @@
     if (e.sig && e.sig !== roomSig(r)) return false; // la salle a changé : autre partie
     return true;
   }
+  // ---------- Infobulle des salles ouvertes : résumé au survol du nom de la salle ----------
+  let roomTips = new Map();
+  let roomTipEl = null, roomTipCode = '', roomTipShowT = null, roomTipHideT = null;
+  const roomStateCache = new Map();
+  function tipArt(k, i) { try { return artResolue(k || '', i || ''); } catch (e) { return i || ''; } }
+  function roomTipPlayers(pl, names, cols) {
+    const list = Array.isArray(pl) && pl.length ? pl : (Array.isArray(names) ? names : []).map((n) => ({ n, c: '' }));
+    return list.filter((x) => x && x.n).map((x) => {
+      const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '') || ((cols && cols[x.n]) || '');
+      const ks = Array.isArray(x.ks) && x.ks.length ? x.ks.slice() : (x.k ? [x.k] : []);
+      const is = Array.isArray(x.is) ? x.is.slice() : (x.i ? [x.i] : []);
+      const cmds = [];
+      for (let i = 0; i < Math.max(ks.length, is.length); i++) { const im = tipArt(ks[i] || '', is[i] || ''); if (im) cmds.push(im); }
+      const pv = (x.pv !== undefined && x.pv !== null && x.pv !== '') ? Number(x.pv) : null;
+      const bf = Array.isArray(x.bf) ? x.bf.filter(Boolean) : null;
+      return { n: x.n, c, pv: Number.isFinite(pv) ? pv : null, cmds, bf };
+    });
+  }
+  function roomStateTip(st) {
+    const out = [];
+    if (!st || !st.players) return out;
+    for (const q of (st.order || Object.keys(st.players))) {
+      const p = st.players[q]; if (!p || !p.name) continue;
+      const d = p.deck || {};
+      const keys = []; const add = (k) => { if (k && !keys.includes(k)) keys.push(k); };
+      for (const cid of ((p.zones && p.zones.command) || [])) add(((st.cards || {})[cid] || {}).key);
+      if (!keys.length && Array.isArray(d.cards)) for (const e of d.cards) if (e && e.cmd && e.key) add(e.key);
+      if (!keys.length) for (const e of (d.cmds || [])) if (e && e.key) add(e.key);
+      const cmds = keys.map((k) => {
+        const ent = (st.db || {})[k] || (d.db || {})[k] || {};
+        return ent.img || ent.imgSmall || tipArt(k, '');
+      }).filter(Boolean);
+      const bf = [];
+      for (const cid of ((p.zones && p.zones.battlefield) || [])) {
+        const c = st.cards && st.cards[cid]; const k = c && c.key;
+        const ent = (st.db || {})[k] || {};
+        const im = ent.img || ent.imgSmall || (k ? tipArt(k, '') : '');
+        if (im) bf.push(im);
+      }
+      const pv = (p.life !== undefined && p.life !== null && p.life !== '') ? Number(p.life) : (Number(st.startLife) || 40);
+      out.push({ n: p.name, c: p.color || '', pv: Number.isFinite(pv) ? pv : 40, cmds, bf });
+    }
+    return out;
+  }
+  function fetchRoomState(code) {
+    const cle = String(code || '').toUpperCase();
+    const c = roomStateCache.get(cle);
+    if (c && Date.now() - c.t < 5000) return Promise.resolve(c.players);
+    return fetch('/api/saves/' + encodeURIComponent(cle), { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const arr = (j && j.state) ? roomStateTip(j.state) : [];
+        roomStateCache.set(cle, { t: Date.now(), players: arr });
+        return arr;
+      }).catch(() => []);
+  }
+  function mergeRoomTip(d, arr) {
+    for (const sp of (arr || [])) {
+      const p = d.players.find((x) => pubKey(String(x.n || '')) === pubKey(String(sp.n || '')));
+      if (!p) { d.players.push(sp); continue; }
+      if (sp.pv !== null && sp.pv !== undefined) p.pv = sp.pv;
+      if (sp.c && !p.c) p.c = sp.c;
+      if ((!p.cmds || !p.cmds.length) && sp.cmds && sp.cmds.length) p.cmds = sp.cmds;
+      if (sp.bf) p.bf = sp.bf;
+    }
+  }
+  function roomTipHTML(d) {
+    const h = [`<div class="rtip-hd"><b>${esc(d.code)}</b></div>`];
+    for (const p of d.players) {
+      h.push('<div class="rtip-pl"><div class="rtip-line">');
+      h.push(`<span class="rtip-nm"${p.c ? ` style="color:${esc(p.c)};font-weight:600"` : ''}>${esc(p.n)}</span>`);
+      if (p.pv !== null && p.pv !== undefined) h.push(`<span class="rtip-pv">❤ ${esc(String(p.pv))} PV</span>`);
+      for (const im of (p.cmds || []).slice(0, 2)) h.push(`<span class="rtip-cmd"><img src="${esc(im)}" alt="" draggable="false"></span>`);
+      h.push('</div>');
+      if (d.phase === 'game') {
+        if (p.bf === null || p.bf === undefined) h.push(`<div class="rtip-bf rtip-wait">${d.noState ? 'Aperçu indisponible' : 'Chargement de l’aperçu…'}</div>`);
+        else if (!p.bf.length) h.push('<div class="rtip-bf rtip-empty">Plateau vide</div>');
+        else {
+          const show = p.bf.slice(0, 10);
+          h.push(`<div class="rtip-bf">${show.map((im) => `<img src="${esc(im)}" alt="" draggable="false">`).join('')}${p.bf.length > show.length ? `<span class="rtip-more">+${p.bf.length - show.length}</span>` : ''}</div>`);
+        }
+      }
+      h.push('</div>');
+    }
+    if (!d.players.length) h.push('<div class="rtip-empty">Aucun joueur</div>');
+    return `<div class="rtip">${h.join('')}</div>`;
+  }
+  function positionRoomTip(anchor) {
+    if (!roomTipEl || roomTipEl.hidden) return;
+    const r = roomTipEl.getBoundingClientRect();
+    const a = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+    let x = a ? a.left : (innerWidth - r.width) / 2;
+    let y = a ? a.bottom + 8 : 80;
+    if (a && y + r.height > innerHeight - 8) y = Math.max(8, a.top - r.height - 8);
+    x = Math.max(8, Math.min(x, innerWidth - r.width - 8));
+    roomTipEl.style.left = x + 'px'; roomTipEl.style.top = y + 'px';
+  }
+  function hideRoomTip() {
+    roomTipCode = '';
+    if (roomTipEl) { roomTipEl.hidden = true; roomTipEl.innerHTML = ''; }
+  }
+  function showRoomTip(code, anchor) {
+    const d = roomTips.get(code); if (!d) return;
+    if (!roomTipEl) { roomTipEl = document.getElementById('roomTip'); if (!roomTipEl) { roomTipEl = document.createElement('div'); roomTipEl.id = 'roomTip'; roomTipEl.setAttribute('role', 'tooltip'); document.body.appendChild(roomTipEl); } }
+    roomTipCode = code;
+    roomTipEl.innerHTML = roomTipHTML(d);
+    roomTipEl.hidden = false;
+    positionRoomTip(anchor);
+    if (d.needState) {
+      const code0 = code;
+      fetchRoomState(code).then((arr) => {
+        d.needState = false;
+        if (arr && arr.length) mergeRoomTip(d, arr); else d.noState = true;
+        if (!roomTipEl.hidden && roomTipCode === code0) { roomTipEl.innerHTML = roomTipHTML(d); positionRoomTip(anchor); }
+      });
+    }
+  }
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const t = e.target.closest && e.target.closest('#roomsList [data-rtip]');
+    if (t) {
+      clearTimeout(roomTipHideT);
+      clearTimeout(roomTipShowT);
+      roomTipShowT = setTimeout(() => { if (t.isConnected) showRoomTip(t.dataset.rtip, t); }, 100);
+    }
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (e.pointerType === 'touch') return;
+    const t = e.target.closest && e.target.closest('#roomsList [data-rtip]');
+    if (t) { clearTimeout(roomTipShowT); roomTipHideT = setTimeout(hideRoomTip, 60); }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    const t = e.target.closest && e.target.closest('#roomsList [data-rtip]'); if (!t) return;
+    clearTimeout(roomTipShowT);
+    roomTipShowT = setTimeout(() => { if (t.isConnected) showRoomTip(t.dataset.rtip, t); }, 450);
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.pointerType === 'touch') { clearTimeout(roomTipShowT); hideRoomTip(); } }));
+  document.addEventListener('scroll', () => hideRoomTip(), true);
+
   function renderRooms(rooms) {
     // Une salle que je viens de fermer avec « Annuler » disparaît tout de suite, même si le serveur
     // l'annonce encore quelques secondes (sinon on voit une salle ouverte impossible à rejoindre).
     if (sallesFermees.size) rooms = (Array.isArray(rooms) ? rooms : []).filter((r) => !sallesFermees.has(String(r.code || '').toUpperCase()));
     rooms = rooms || [];
+    const tips = new Map();
     const last = LS.get('mt.lastjoin', null);
     let saves = MT.Net.savedGames();
     if (sallesFermees.size) saves = saves.filter((g) => !sallesFermees.has(String(g.code || '').toUpperCase()));
@@ -951,8 +1206,8 @@
           if (!art && i === 0 && !key && imgs[0]) art = artResolue('', imgs[0]);
           dots += cmdDot(cs[i] || '', art, key);
         }
-        return dots + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>`;
-      }).join('<span class="vs">vs</span>');
+        return `<span class="plg">${dots}<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span></span>`;
+      }).join(' ' + DOT + ' ');
     };
     // Joueurs d'une partie complète (état sauvegardé ou partie en cours) avec leurs commandants :
     // sert aux parties enregistrées et à la partie en pause dans la salle où je suis.
@@ -972,15 +1227,23 @@
         const ci = typeof raw === 'string' ? raw : (Array.isArray(raw) ? raw.join('') : '');
         return { k, i: img, c: ci };
       });
+      const bf = [];
+      for (const cid of ((p.zones && p.zones.battlefield) || [])) {
+        const k = st.cards && st.cards[cid] && st.cards[cid].key;
+        const ent = (k && (st.db || {})[k]) || (d.db || {})[k] || {};
+        const im = ent.img || ent.imgSmall || (k ? artResolue(k, '') : '');
+        if (im) bf.push(im);
+      }
+      const pv = (p.life !== undefined && p.life !== null && p.life !== '') ? Number(p.life) : (Number(st.startLife) || 40);
       return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
-        k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '' };
+        k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '', pv: Number.isFinite(pv) ? pv : 40, bf };
     }).filter((x) => x.n));
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
     // Une salle de SALON qui n'est plus annoncée n'existe plus : elle ne doit pas traîner dans la
     // liste (elle n'apparaissait que sur l'appareil qui l'avait ouverte, d'où des listes différentes
     // d'un appareil à l'autre). Seules les parties commencées restent, pour pouvoir les reprendre.
-    const mineHTML = saves.filter((g) => {
+    const mineRows = saves.filter((g) => {
       if (liveCodes.has(String(g.code || '').toUpperCase())) return false;
       if (effacee(g)) return false;   // supprimée par l'hôte (ou sur un autre appareil)
       const st = g.state || null;
@@ -992,7 +1255,6 @@
       const names = st
         ? st.order.map((q) => st.players[q] && st.players[q].name).filter(Boolean)
         : (Array.isArray(g.players) ? g.players : []);
-      const where = paused ? `Tour ${st && st.turn ? st.turn.n : (g.turn || 1)}` : 'Salon';
       // Suis-je joueur de cette partie ? (l'hôte qui reprend sa partie joue, il n'est pas spectateur)
       const meKey = pubKey(LS.get('mt.name', ''));
       const estAdmin = estAdminNom(LS.get('mt.name', ''));
@@ -1006,12 +1268,16 @@
       // Sans etat local (l'appareil n'a jamais ouvert cette partie), le serveur fournit les
       // commandants : la liste doit être la même sur l'iPhone et sur l'ordinateur.
       const plSave = !st ? (Array.isArray(g.pl) ? g.pl : []) : plTxtJeu(st);
-      const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, cols);
-      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> ${DOT} <span class="muted">${where}</span>
-        <span class="muted">${DOT} ${who}</span></span>
+      const who = plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, cols);
+      const codeCle = String(g.code || '').toUpperCase();
+      const playersTip = roomTipPlayers(paused ? plSave : [], names, cols);
+      tips.set(codeCle, { code: g.code, phase: paused ? 'game' : 'lobby', turn: (st && st.turn ? st.turn.n : (g.turn || 1)), players: playersTip,
+        needState: paused && (!st || playersTip.some((p) => p.bf === null)) });
+      return `<li class="mine"><span class="grow"><b class="room-name" data-rtip="${esc(codeCle)}">${esc(g.code)}</b>
+        <span class="muted">${who}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
         ${(estHote || estAdmin) ? `<button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button>` : ''}</li>`;
-    }).join('');
+    });
     // 2) Salles ouvertes par d'autres
     const mineCodes = new Set(saves.map((g) => g.code));
     // Toutes les salles annoncées sont visibles par tout le monde : plus de masquage local.
@@ -1029,7 +1295,7 @@
       }) : plS);
       return Object.assign({}, r, { pl });
     };
-    const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode)).map((r) => {
+    const otherRows = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode)).map((r) => {
       const inGame = r.phase === 'game';
       // Salle créée avec mon pseudo (la mention « (admin) » ne compte pas) : je dois pouvoir la reprendre,
       // et la rejoindre en violet comme mes parties sauvegardées. Un admin peut supprimer n'importe laquelle.
@@ -1039,29 +1305,51 @@
       const inPlayers = (r.players || []).some((n) => meKey && pubKey(String(n)) === meKey);
       const isAdmin = estAdminNom(LS.get('mt.name', ''));
       const back = (last && last.code === r.code) || hostedByMe;
-      return `<li><span class="grow"><b>${esc(r.code)}</b> ${DOT} ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">${DOT} ${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], colsOf(r))}</span></span>
+      const plRoom = inGame ? (Array.isArray(plSalle(r).pl) ? plSalle(r).pl : []) : (Array.isArray(r.pl) ? r.pl : []);
+      const playersTip = roomTipPlayers(plRoom, r.players || [], colsOf(r));
+      const roomCle = String(r.code || '').toUpperCase();
+      tips.set(roomCle, { code: r.code, phase: r.phase || 'lobby', turn: r.turn, players: playersTip,
+        needState: inGame || playersTip.some((p) => p.pv === null) });
+      return `<li><span class="grow"><b class="room-name" data-rtip="${esc(roomCle)}">${esc(r.code)}</b>
+        <span class="muted">${plTxtGame({ pl: plRoom, players: r.players || [], code: r.code })}</span></span>
         ${inGame
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
           ? ((inPlayers || hostedByMe ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>` : '')
             + (hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
           : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
-    }).join('');
-    // La salle où je suis (encore au salon) reste visible en tête de liste
-    const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
-      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> ${DOT} <span class="ok">Salle ouverte</span> <span class="muted">${DOT} Tu es dedans</span></span></li>` : '';
+    });
+    // La salle où je suis n'occupe pas une ligne de « Salles ouvertes » : son code est déjà dans
+    // l'en-tête du salon ; les 4 lignes servent aux 4 salles ouvertes que je peux rejoindre.
     // Partie en cours ramenée au salon (« Quitter » en partie) : elle reste dans Salles ouvertes,
     // avec un bouton « Reprendre » (au lieu d'un bouton séparé dans le bloc Jouer).
-    const pausedHere = (V && V.phase === 'game' && V.auSalon && /^[A-Z0-9]{4,}$/.test(curCode))
-      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> ${DOT} <span class="muted">Tour ${(V.turn && V.turn.n) || 1}</span>
-        <span class="muted">${DOT} ${plTxtGame({ pl: plTxtJeu(V), code: curCode })}</span></span>
+    const pausedHereOk = !!(V && V.phase === 'game' && V.auSalon && /^[A-Z0-9]{4,}$/.test(curCode));
+    if (pausedHereOk) {
+      tips.set(curCode, { code: curCode, phase: 'game', turn: (V.turn && V.turn.n) || 1,
+        players: roomTipPlayers(plTxtJeu(V)), needState: false });
+    }
+    const pausedHere = pausedHereOk
+      ? `<li class="here"><span class="grow"><b class="room-name" data-rtip="${esc(curCode)}">${esc(curCode)}</b>
+        <span class="muted">${plTxtGame({ pl: plTxtJeu(V), code: curCode })}</span></span>
         <button class="small primary" data-rreprendre="1" title="Reprendre la partie là où elle en était">Reprendre</button></li>` : '';
     const rl = $('#roomsList');
-    const html = pausedHere + hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
+    // La liste est bloquée à 4 salles ouvertes visibles (salles annoncées et mes parties sauvegardées,
+    // hors salle où je suis déjà). Ma partie en pause dans la salle courante reste au-dessus sans
+    // manger une des 4 places, sinon il n'en restait toujours que 3.
+    const openRows = otherRows.concat(mineRows).filter(Boolean).slice(0, 4);
+    const shownRows = [pausedHere].concat(openRows).filter(Boolean);
+    const html = shownRows.join('') || '<li class="muted">Aucune salle ouverte.</li>';
+    roomTips = tips;
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
     // reconstruisait la liste et effaçait le ✓ armé, la suppression ne partait jamais.
-    if (rl && rl.dataset.html !== html) { rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl); }
+    if (rl && rl.dataset.html !== html) {
+      hideRoomTip(); rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl);
+      // iPhone : le texte d'une ligne défile horizontalement au doigt ; tant qu'on n'a pas
+      // défilé il montre « … », une fois défilé on retire l'ellipse pour lire la fin.
+      rl.querySelectorAll('.grow').forEach((g) => {
+        g.addEventListener('scroll', () => g.classList.toggle('scrolled', g.scrollLeft > 1), { passive: true });
+      });
+    }
   }
   // Codes dont la poubelle est armée (✓) : conservés hors du HTML pour survivre à un redessin
   const armes = new Map();
@@ -1706,36 +1994,44 @@
       // La couleur du salon reste celle de MON joueur, même quand l'écran joue le 2ᵉ joueur (même ordinateur)
       const ownPid = (net && net.localPids && net.localPids()[0]) || PID;
       const meP = V && V.players && V.players[ownPid];
+      // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
+      // Aussi en cours de partie : l'invité qui a choisi sa couleur après le lancement la gardait pour lui
+      // seul et son pseudo restait neutre sur les autres appareils. Fait avant de lire la couleur du salon :
+      // l'action d'état redessine le salon, et la couleur recalculée ensuite est bien la nouvelle.
+      if (meP && meP.name && ownPid === PID) {
+        const key = ((net && net.code) || '') + '|' + meP.name;
+        if (colorAppliedFor !== key) {
+          const want = colorMemo(meP.name);
+          const has = String(meP.color || '').toLowerCase();
+          if (!want || has === String(want).toLowerCase() || (colorTries[key] || 0) >= 4) colorAppliedFor = key;
+          else { colorTries[key] = (colorTries[key] || 0) + 1; act({ type: 'setColor', color: want }); }
+        }
+      }
       if (roomEl) {
         // La couleur retenue pour ce pseudo passe avant celle de l'état (et s'applique dès l'écran créer/rejoindre)
         const myName = (meP && meP.name) || LS.get('mt.name', '') || '';
         const memoCol = colorMemo(myName);
-        const col = memoCol || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
-        // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
-        // Aussi en cours de partie : l'invité qui a choisi sa couleur après le lancement la gardait pour lui
-        // seul et son pseudo restait neutre sur les autres appareils.
-        if (meP && meP.name && ownPid === PID) {
-          const key = ((net && net.code) || '') + '|' + meP.name;
-          if (colorAppliedFor !== key) {
-            const want = colorMemo(meP.name);
-            const has = String(meP.color || '').toLowerCase();
-            if (!want || has === want || (colorTries[key] || 0) >= 4) colorAppliedFor = key;
-            else { colorTries[key] = (colorTries[key] || 0) + 1; act({ type: 'setColor', color: want }); }
-          }
-        }
+        const col = memoCol || (ownPid ? pcol(ownPid) : '') || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
         // Nouvelle salle : on rafraîchit tout de suite « Parties en cours » (sinon il faut attendre 20 s)
         const rcNow = ((document.querySelector('#roomCode') || {}).textContent || '').trim();
         if (rcNow && rcNow !== lastRoomCode) { lastRoomCode = rcNow; setTimeout(() => { try { refreshRooms(); } catch (e) { /* pas prêt */ } }, 300); }
-        if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
-        else { roomEl.style.removeProperty('--accent'); roomEl.classList.remove('own-color'); }
+        if (col) { roomEl.style.setProperty('--accent', col); roomEl.style.setProperty('--accent-ink', accentInk(col)); roomEl.classList.add('own-color'); }
+        else { roomEl.style.removeProperty('--accent'); roomEl.style.removeProperty('--accent-ink'); roomEl.classList.remove('own-color'); }
         const rt2 = document.documentElement;
-        if (col) rt2.style.setProperty('--accent', col); else rt2.style.removeProperty('--accent');
+        if (col) { rt2.style.setProperty('--accent', col); rt2.style.setProperty('--accent-ink', accentInk(col)); } else { rt2.style.removeProperty('--accent'); rt2.style.removeProperty('--accent-ink'); }
         // La salle fait foi : si l'état a retenu une couleur pour mon pseudo et que rien n'est mémorisé, on la garde
         // La partie en cours fait foi : si une couleur a changé, la mémoire locale se met à jour
         // (sinon une ancienne couleur, rose par exemple, revenait dans les autres listes).
         for (const q of (V.order || Object.keys(V.players || {}))) {
           const p = V.players && V.players[q];
-          if (p && p.name && p.color && String(colorMemo(p.name)) !== String(p.color)) rememberColor(p.name, String(p.color));
+          if (!p || !p.name || !p.color) continue;
+          // Mon propre siège : tant que la couleur que je viens de choisir dans ⚙ n'est pas
+          // encore revenue dans l'état, ne pas l'écraser avec l'ancienne couleur de l'état.
+          if (ownPid && q === ownPid && meP && p.name === meP.name) {
+            const key = ((net && net.code) || '') + '|' + p.name;
+            if (colorAppliedFor !== key) continue;
+          }
+          if (String(colorMemo(p.name) || '').toLowerCase() !== String(p.color || '').toLowerCase()) rememberColor(p.name, String(p.color));
         }
         // Noms colorés : on redessine bibliothèque et statistiques quand joueurs ou couleurs changent
         const sig = (V && V.order ? V.order : []).map((pid) => { const p = V.players[pid] || {}; return (p.name || '') + ':' + (p.color || ''); }).join('|');
@@ -1757,8 +2053,8 @@
       const local = locals.includes(pid); // un siège que je joue depuis cet appareil
       // Siège en cours : sa cellule prend sa couleur (et pas celle du salon) — c'est celle qu'on révise
       const on = local && pid === viewSeat;
-      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}${on ? ' on' : ''}"${local ? ` data-seat="${esc(pid)}" style="--seat:${esc(p.color || '')}"` : ''}>
-        <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b></span>
+      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}${on ? ' on' : ''}"${local ? ` data-seat="${esc(pid)}" style="--seat:${esc(pcol(pid) || p.color || '')}"` : ''}>
+        <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(pcol(pid) || p.color || 'inherit')}"`}>${esc(p.name)}</b></span>
 
         ${p.deck ? (() => {
           const lib = p.deck.id ? MT.Lib.get(p.deck.id) : null;
@@ -1802,7 +2098,7 @@
           ${b('Duel', duel)}
           ${b('Multi', !duel)}
           <button type="button" class="fmt soon ro" disabled title="Moderne : mode à définir ensemble (pas encore jouable)">🚫 Moderne</button>
-          <button type="button" class="fmt soon ro" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll à deux têtes</button>
+          <button type="button" class="fmt soon ro" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll 2 têtes</button>
         </div>
         <div class="fmt-line">
           <div class="fmt-row two">
@@ -1828,7 +2124,7 @@
             <button type="button" id="fmtDuel" class="fmt on">Duel</button>
             <button type="button" id="fmtMulti" class="fmt">Multi</button>
             <button type="button" id="fmtModern" class="fmt soon" disabled title="Moderne : mode à définir ensemble (pas encore jouable)">🚫 Moderne</button>
-            <button type="button" id="fmtTroll" class="fmt soon" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll à deux têtes</button>
+            <button type="button" id="fmtTroll" class="fmt soon" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll 2 têtes</button>
           </div>
           <div class="fmt-line">
             <div class="fmt-row two">
@@ -1999,13 +2295,17 @@
       const la = a.nf || a.n, lb = b.nf || b.n;
       return sortKey(la).localeCompare(sortKey(lb), 'fr', { sensitivity: 'base' }) || String(la).localeCompare(String(lb), 'fr', { sensitivity: 'base' });
     });
-    ul.innerHTML = list.length ? list.map((c) => {
+    ul.innerHTML = list.length ? list.map((c, i) => {
       const saved = (artCloud(c.key) || LS.get('mt.arts', {})[c.key] || {}).img;
       const img = saved || c.img;
+      // Vignette : version « small » de Scryfall (même image, beaucoup plus légère) ; l'aperçu garde
+      // l'image complète via data-zimg. Les 16 premières sont chargées d'emblée : dans un onglet
+      // affiché après coup, les images lazy d'iOS Safari restaient bloquées en « ? ».
+      const th = String(img || '').startsWith('https://cards.scryfall.io/normal/') ? String(img).replace('/normal/', '/small/') : img;
       const lab = c.nf || c.n;
       const tip = c.n && c.n !== lab ? `${lab} — ${c.n}` : lab;
       return `<li class="gc-r">
-        <span class="gc-art" data-zimg="${esc(img)}" data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>
+        <span class="gc-art" data-zimg="${esc(img)}" data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="Survoler la miniature pour voir l’illustration"><img src="${esc(th)}" alt="" loading="${i < 16 ? 'eager' : 'lazy'}" draggable="false"></span>
         <span class="gc-info"><b class="gc-name" title="${esc(tip)}">${esc(lab)}</b></span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte.</li>';
   }
@@ -2020,7 +2320,7 @@
         <div class="gc-filters gc-filters-cards"${gcState.tab === 'cards' ? '' : ' hidden'}>
           <input id="gcSearch" class="gc-search" placeholder="Recherche" autocomplete="off" aria-label="Rechercher une carte Game Changer" title="Rechercher une carte">
           <select id="gcType" aria-label="Filtrer par type">${opt(GC_TYPE_OPTS)}</select>
-          <button type="button" id="gcColorBtn" class="gc-dd-btn" aria-haspopup="listbox" aria-label="Filtrer par couleur">${gcColorHTML(gcState.color)}</button>
+          <button type="button" id="gcColorBtn" class="gc-dd-btn${gcState.color !== 'all' ? ' fil-on' : ''}" aria-haspopup="listbox" aria-label="Filtrer par couleur">${gcColorHTML(gcState.color)}</button>
         </div>
         <div class="gc-filters gc-filters-bans"${gcState.tab === 'bans' ? '' : ' hidden'}>
           <input id="gcBanSearch" class="gc-search" placeholder="Recherche" autocomplete="off" aria-label="Rechercher une carte bannie" title="Rechercher une carte">
@@ -2029,7 +2329,7 @@
         </div>
         <span class="gc-tabs" role="tablist">
           <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}">Game Changers</button>
-          <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}">Règles des Brackets</button>
+          <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}"><span class="gc-lbl-lg">Règles des Brackets</span><span class="gc-lbl-sm">Brackets</span></button>
           <button type="button" data-gctab="bans" class="${gcState.tab === 'bans' ? 'on' : ''}">Bans</button>
         </span>
         </div>
@@ -2050,6 +2350,7 @@
       </div>`;
     $('#gcSearch').value = gcState.q; $('#gcBanSearch').value = gcState.banQ;
     $('#gcType').value = gcState.type;
+    $('#gcType').classList.toggle('fil-on', gcState.type !== 'all');
     box.oninput = (e) => {
       const t = e.target;
       if (t.id === 'gcSearch') { gcState.q = t.value; renderGCList_(); }
@@ -2060,8 +2361,16 @@
       if (cbtn) {
         const r = cbtn.getBoundingClientRect();
         showMenu(r.left, r.bottom + 4, GC_COLOR_OPTS.map(([v, l]) => ({ html: gcColorHTML(v), cls: gcState.color === v ? 'on' : '', fn: () => {
-          gcState.color = v; const b = $('#gcColorBtn'); if (b) b.innerHTML = gcColorHTML(v); renderGCList_();
+          gcState.color = v; const b = $('#gcColorBtn'); if (b) { b.innerHTML = gcColorHTML(v); b.classList.toggle('fil-on', v !== 'all'); } renderGCList_();
         } })));
+        return;
+      }
+      // Au doigt (iPhone), toucher la miniature ouvre l'aperçu comme le survol sur ordinateur
+      // (l'appui long reste disponible aussi).
+      const art = e.target.closest('#gcBanList .gc-art, #gcList .gc-art');
+      if (art && document.documentElement.classList.contains('touch')) {
+        const r = art.getBoundingClientRect();
+        openTouchZoom(art, r.left + r.width / 2, r.top + r.height / 2, false);
         return;
       }
       const bf = e.target.closest('[data-banfmt]');
@@ -2083,10 +2392,13 @@
       if (bn) bn.hidden = gcState.tab !== 'bans';
       if (fc) fc.hidden = gcState.tab !== 'cards';
       if (fb) fb.hidden = gcState.tab !== 'bans';
+      // Reconstruire la liste Bans quand elle devient visible : iOS Safari ne chargeait pas
+      // toujours les images créées pendant que l'onglet était masqué.
+      if (gcState.tab === 'bans') renderBanList_();
     };
     box.onchange = (e) => {
       const t = e.target;
-      if (t.id === 'gcType') { gcState.type = t.value; renderGCList_(); }
+      if (t.id === 'gcType') { gcState.type = t.value; t.classList.toggle('fil-on', t.value !== 'all'); renderGCList_(); }
       if (t && t.blur) t.blur();
     };
     box.dataset.built = '1';
@@ -2109,7 +2421,6 @@
   function renderDeckList_() {
     rebuildXDB(); preEnrichCmds();
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
-    try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${all.length})`; } catch (e) { /* ignore */ }
     const sel = LS.get('mt.selDeck', null);
     const q = norm($('#deckSearch').value.trim());
     const favs = favSet();
@@ -2123,21 +2434,22 @@
     for (const d of all) if (d.author) authorMap.set(norm(pubN(d.author)), pubN(d.author));
     if (myName) authorMap.set(norm(myName), myName);
     const authors = [...authorMap.values()].sort((a, b) => norm(a).localeCompare(norm(b)));
-    const mineLabel = `Decks de ${myName || 'Moi'}`;
+    // Filtre par joueur : on n'affiche que le pseudo (« Micka », « Ali »…), pas « Decks de … »
+    const mineLabel = myName || 'Moi';
     const selEl = $('#deckWhoSel'); const prevWho = selEl.value || LS.get('mt.deckWho', 'all');
     let opts = '<option value="all">Tous les decks</option><option disabled>────────────</option>' + authors.map((a) => {
       if (myName && norm(a) === norm(myName)) return `<option value="mine">${esc(mineLabel)}</option>`;
-      return `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`;
+      return `<option value="a:${esc(norm(a))}">${esc(a)}</option>`;
     }).join('');
     if (!myName) opts += `<option value="mine">${esc(mineLabel)}</option>`;
     if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'all'; }
-    { const wb = $('#deckWho'); if (wb) { const o = selEl.options[selEl.selectedIndex] || selEl.options[0]; wb.textContent = o ? o.textContent : 'Tous les decks'; } }
+    { const wb = $('#deckWho'); if (wb) { const o = selEl.options[selEl.selectedIndex] || selEl.options[0]; wb.textContent = o ? o.textContent : 'Tous les decks'; wb.classList.toggle('fil-on', selEl.value !== 'all'); } }
     const who = selEl.value;
     // Deck pris par un joueur : on retient SON nom et SA couleur (la ligne prend cette couleur,
     // plus de texte « joué par … » dans la bibliothèque)
     const inUse = {}; if (V) for (const pid of V.order) {
       const p = V.players[pid];
-      if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: p.color || nameColor(p.name) || '' });
+      if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: pcol(pid) || p.color || nameColor(p.name) || '' });
     }
     // Les decks du filtre choisi (Mes decks / Tous / Decks de …), puis la recherche par-dessus :
     // « aucun résultat » et « pas encore de deck » ne sont pas la même chose.
@@ -2150,6 +2462,8 @@
       return norm(d.name).includes(q) || norm(d.author).includes(q);
     })
       .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
+    // Le compteur suit ce qui est réellement affiché : filtre (Tous / mes decks / un joueur) puis recherche.
+    try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${list.length})`; } catch (e) { /* ignore */ }
     const triListe = (a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name));
     const listNormale = list.slice().sort(triListe);
     const listEpinglee = list.filter((d) => favs.has(d.id)).sort(triListe);
@@ -2209,7 +2523,7 @@
     const inUse = {};
     if (V) for (const pid of V.order) {
       const p = V.players[pid];
-      if (p && p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: p.color || nameColor(p.name) || '' });
+      if (p && p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: pcol(pid) || p.color || nameColor(p.name) || '' });
     }
     for (const li of document.querySelectorAll('#deckList li[data-deck]')) {
       const pris = inUse[li.dataset.deck];
@@ -2227,7 +2541,7 @@
     const sel = $('#deckWhoSel'); if (!sel) return;
     sel.value = v; if (sel.value !== v) sel.value = 'all';
     LS.set('mt.deckWho', sel.value);
-    const b = $('#deckWho'); if (b) { const o = sel.options[sel.selectedIndex] || sel.options[0]; b.textContent = o ? o.textContent : 'Tous les decks'; }
+    const b = $('#deckWho'); if (b) { const o = sel.options[sel.selectedIndex] || sel.options[0]; b.textContent = o ? o.textContent : 'Tous les decks'; b.classList.toggle('fil-on', sel.value !== 'all'); }
     renderDeckList();
     try { const b = $('#deckWho'); if (b) b.blur(); } catch (e) { /* ignore */ }
   }
@@ -2703,7 +3017,7 @@
   dvTip.id = 'dvTip'; dvTip.setAttribute('role', 'tooltip'); dvTip.hidden = true;
   document.body.appendChild(dvTip);
   let dvTipFor = null, dvTipHoldTimer = 0, dvTipHoldAt = 0;
-  const dvTipBtn = (e) => (e.target && e.target.closest ? e.target.closest('.dv-acts button[data-tip]') : null);
+  const dvTipBtn = (e) => (e.target && e.target.closest ? e.target.closest('.dv-acts button[data-tip], #modal .dv-mech[data-tip], #modal .dv-views button[data-tip]') : null);
   function dvTipPlace(btn) {
     const r = btn.getBoundingClientRect(), tr = dvTip.getBoundingClientRect();
     let left = r.left + r.width / 2 - tr.width / 2;
@@ -3645,7 +3959,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${pcolOf(o)}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -3667,14 +3981,14 @@
     const shown = [main].concat(others.filter((q) => q !== main));
     const inOrder = (V.order || []).filter((q) => V.players[q] && shown.includes(q));
     const list = inOrder.length > 1 ? inOrder : shown;
-    const c1 = V.players[list[0]].color || '#8a8a8a';
-    const c2 = list[1] && V.players[list[1]] ? V.players[list[1]].color : c1;
+    const c1 = pcol(list[0]) || '#8a8a8a';
+    const c2 = list[1] && V.players[list[1]] ? (pcol(list[1]) || c1) : c1;
     hud.style.setProperty('--c1', c1); hud.style.setProperty('--c2', c2);
     const keep = {}; [...hud.querySelectorAll('.hudP')].forEach((d) => { const w = d.querySelector('.hwrap'); if (w && w.scrollLeft) keep[d.dataset.hud] = w.scrollLeft; });
     // « Deuz joueurs sur un écran » : la bulle d'un siège joué ici devient une commande de changement de vue
     const loc = soloOn() ? net.localPids() : [];
     const viewable = (pid) => loc.includes(pid) && pid !== PID;
-    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}${V.prio && V.prio.pid === pid && !V.winner ? ' prio' : ''}${viewable(pid) ? ' canview' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
+    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}${V.prio && V.prio.pid === pid && !V.winner ? ' prio' : ''}${viewable(pid) ? ' canview' : ''}" data-hud="${pid}" style="--pc:${pcol(pid)}">${headHTML(pid, pid === main)}</div>`).join('');
     Object.keys(keep).forEach((pid) => { const w = hud.querySelector(`.hudP[data-hud="${pid}"] .hwrap`); if (w) w.scrollLeft = keep[pid]; });
     // Posé en direct (la délégation rate parfois l'appui sur iPhone) : un clic sur la bulle montre la vue
     // de ce siège, sauf s'il tombe sur une commande de la bulle.
@@ -3728,7 +4042,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${pcolOf(o)}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator; // le spectateur voit toutes les mains
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -3739,7 +4053,7 @@
     // le cimetière et l'exil séparés.
     const cmds = cmdersOf([pid]);
     const partner = cmds.length > 1 && cmds.every((c) => z.command.includes(c.id));
-    return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
+    return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${pcol(pid) || p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
         <div class="zcol${zcolOff(pid) ? ' off' : ''}${partner ? ' partner' : ''}"${mine ? ' id="myZcol"' : ''}>
@@ -3917,7 +4231,7 @@
   // Un SEUL passage (alternation triée du plus long au plus court) : avec des remplacements
   // successifs, « Micka » venait se réinsérer dans « Micka (2) » déjà coloré et prenait sa couleur.
   function colorPlayerNames(html) {
-    const ps = ((V && V.order) || []).map((q) => V.players[q])
+    const ps = ((V && V.order) || []).map((q) => { const p = V.players[q]; return p ? { name: p.name, color: pcol(q) || p.color } : null; })
       .filter((p) => p && p.name && p.color && String(p.name).trim().length >= 2)
       .sort((a, b) => String(b.name).length - String(a.name).length);
     if (!ps.length) return String(html);
@@ -3967,7 +4281,7 @@
       let msg = manaTxt(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
       // La main du journal est celle à peau claire (✋🏻), pas la main jaune par défaut.
       msg = msg.replace(/\u270B(?!\u{1F3FB})/gu, '\u270B\u{1F3FB}');
-      if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
+      if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? pcol(l.pid) : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
       else msg = colorPlayerNames(msg); // y compris les lignes système : le pseudo garde sa couleur
       return `<div class="l ${l.kind}">${msg}</div>`;
     }).join('');
@@ -4725,6 +5039,13 @@
   })();
   $('#sideBugBtn').onclick = () => $('#bugTab').click(); // en partie : le bouton flottant est caché, celui-ci le remplace
   { const rb = $('#roomBugBtn'); if (rb) rb.onclick = () => $('#bugTab').click(); } // salon : bouton dans le bandeau du haut
+  // ⚙ du salon : même menu que la roue crantée en jeu (texte, zoom, couleur)
+  { const rs = $('#roomSettingsBtn'); if (rs) {
+      let at = 0;
+      const ouvrir = () => { const r = rs.getBoundingClientRect(); openOptionsMenu(r.left, r.bottom + 4); };
+      rs.onclick = () => { if (Date.now() - at < 700) return; ouvrir(); };
+      rs.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'touch') return; at = Date.now(); ev.preventDefault(); ouvrir(); });
+    } }
   // Lexique complet : nos définitions (MT.LEXICON) + tous les mots de smfcorp.net (MT.LEXICON_SMF_ALL), sans doublons
   var lexAll = null; // var : renderLex peut être appelé avant cette ligne (onglet restauré au démarrage)
   function lexEntries() {
@@ -5060,9 +5381,9 @@
       const sel = targeting && targeting.list.some((x) => x.sid === it.sid);
       const raw = String(it.text || '').replace(/CARDNAME/g, '~');
       const txt = spText(it);
-      return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
+      return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? pcolOf(p) : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
-        <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="sowner" style="color:${esc((p && p.color) || '#9aa4b2')}">· ${esc(p ? p.name : '')}</span>
+        <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="sowner" style="color:${esc(p ? pcolOf(p) : '#9aa4b2')}">· ${esc(p ? p.name : '')}</span>
           <div class="stext">${manaTxt(txt)}</div>
           ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
           ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
@@ -5190,7 +5511,7 @@
       if (selAtk && V.cards[selAtk]) {
         big = true;
         h = `<div>⚔ Qui attaque <b>${esc(cname(V.cards[selAtk].key))}</b> ?</div>
-          <div class="row">${opts.map((o) => { const pc = (!o.pw && V.players[o.v] && V.players[o.v].color) || ''; return `<button class="${o.pw ? '' : 'primary'}${pc ? ' pdef' : ''}"${pc ? ` style="--pc:${pc}"` : ''} data-atkdef="${esc(o.v)}">${o.pw ? '🌟 ' : '👤 '}${esc(o.l)}</button>`; }).join('')}<button class="ghost" data-atkdef="">Annuler</button></div>
+          <div class="row">${opts.map((o) => { const pc = (!o.pw && V.players[o.v] && (pcol(o.v) || V.players[o.v].color)) || ''; return `<button class="${o.pw ? '' : 'primary'}${pc ? ' pdef' : ''}"${pc ? ` style="--pc:${pc}"` : ''} data-atkdef="${esc(o.v)}">${o.pw ? '🌟 ' : '👤 '}${esc(o.l)}</button>`; }).join('')}<button class="ghost" data-atkdef="">Annuler</button></div>
           <div class="muted" style="font-size:13px">Tu peux aussi cliquer directement sur le planeswalker adverse.</div>`;
       } else h = ''; // plus de phrase d'explication : le bouton « Suivant » dit quoi faire
     } else if (blockMode()) h = '';
@@ -6038,7 +6359,7 @@
     }
     pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
     if (net) act({ type: 'setArt', key, img: p.def ? null : p.img, imgBack: p.def ? null : p.imgBack });
-    toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
+    toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`, true);
   }
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -6484,39 +6805,7 @@
       } case 'more': {
         // Appui au doigt : le premier passage vient de pointerdown, le second est le clic du navigateur
         if (moreBypass === 1) moreBypass = 2; else if (moreBypass === 2) { moreBypass = 0; break; }
-        const r = b.getBoundingClientRect();
-        const items = [{ title: '⚙ Options' }];
-        // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
-        if (V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
-        items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
-        // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
-        const gr = LS.get('mt.txtSize', 'normal') === 'grand';
-        items.push('-', { title: '🔠 Taille du texte' });
-        items.push({ check: !gr, cls: 'radio', label: 'Normale', hint: 'La taille d’origine : journal et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
-        items.push({ check: gr, cls: 'radio', label: 'Grande', hint: 'Agrandit le journal, les rappels, la pile et les fenêtres : plus lisible sur un grand écran ou un portable.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
-        items.push('-', { title: '▨ Hachures du tour en cours' });
-        const hatch = LS.get('mt.hatch', 'all');
-        items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
-        items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
-        items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
-        // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
-        items.push({ label: '↺ Rétablir l’affichage (zoom de la page)', fn: () => resetPageZoom() });
-        // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
-        items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
-        items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
-        // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
-        const modeNow = (me() && me().pmode) || 'auto';
-        const full = modeNow === 'full', idle = modeNow === 'idle';
-        const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
-        items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi' });
-        items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
-        items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
-        items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
-        // La section « Partie » (recommencer / salon / abandonner / quitter) a été retirée :
-        // ces commandes sont déjà dans le bandeau du haut.
-        // `true` : menu stable — un rafraîchissement de l'état le refermait aussitôt.
-        // 700 ms : sur iPhone le clic du même appui arrive après l'ouverture et refermait le menu.
-        setTimeout(() => showMenu(r.left, r.bottom + 4, items, true, 700), 0);
+        const r = b.getBoundingClientRect(); openOptionsMenu(r.left, r.bottom + 4);
         break;
       }
       case 'leave': leave(); break;
@@ -6556,14 +6845,62 @@
         const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${manaTxt(r.label)}</button>`; }).join('');
         return `<div class="row"><span>${manaTxt(it.label)}</span>${btns}</div>`;
       }
+      if (it.colors) {
+        return `<div class="menu-colpick">${it.colors.map((c) => { menuItems.push(c.fn); return `<span class="sw${c.on ? ' on' : ''}" role="button" tabindex="0" data-mi="${menuItems.length - 1}" style="--c:${esc(c.c)}" title="Choisir cette couleur · ${esc(c.c)}" aria-label="Choisir la couleur ${esc(c.c)}"></span>`; }).join('')}</div>`;
+      }
       menuItems.push(it.fn);
       if (it.check != null) return `<div class="it chk ${it.check ? 'on' : ''} ${it.cls || ''}" data-mi="${menuItems.length - 1}"><span class="cbx"></span><span>${manaTxt(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
       return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}">${it.html || manaTxt(it.label)}</div>`;
     }).join('');
     menu.hidden = false;
     const r = menu.getBoundingClientRect();
-    menu.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
-    menu.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+    menu.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 8)) + 'px';
+    menu.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  }
+  // Menu ⚙ : le même dans le bandeau de la partie et dans celui du salon (texte, zoom, couleur).
+  // En salon, seules les options utiles hors partie sont proposées.
+  function optionsItems() {
+    const inGame = !!(V && V.phase === 'game' && me());
+    const items = [{ title: '⚙ Options' }];
+    // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
+    if (inGame && V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
+    items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+    // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
+    const gr = LS.get('mt.txtSize', 'normal') === 'grand';
+    items.push('-', { title: '🔠 Taille du texte' });
+    items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'La taille d’origine : journal, listes du salon et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
+    items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Agrandit le journal, les rappels, la pile, les listes du salon et de la bibliothèque, et les fenêtres : plus lisible sur un grand écran ou de loin.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
+    // Ma couleur : la palette du salon, utilisable aussi en cours de partie
+    const myN = majPseudo((LS.get('mt.name', '') || '').trim());
+    const curC = String(pendingColor || colorMemo(myN) || LS.get('mt.accent', '') || '').toLowerCase();
+    items.push('-', { title: '🎨 Ma couleur' });
+    items.push({ colors: MENU_COLORS.map((c) => ({ c, on: c.toLowerCase() === curC, fn: () => setMyColor(c) })) });
+    if (inGame) {
+      items.push('-', { title: '▨ Hachures du tour en cours' });
+      const hatch = LS.get('mt.hatch', 'all');
+      items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
+      items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
+      items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
+      // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
+      items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
+      items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
+      // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
+      const modeNow = (me() && me().pmode) || 'auto';
+      const full = modeNow === 'full', idle = modeNow === 'idle';
+      const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
+      items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi' });
+      items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
+      items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
+      items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
+    }
+    // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
+    items.push('-', { label: '↺ Rétablir l’affichage (zoom de la page)', fn: () => resetPageZoom() });
+    return items;
+  }
+  function openOptionsMenu(x, y) {
+    // `true` : menu stable — un rafraîchissement de l'état le refermait aussitôt.
+    // 700 ms : sur iPhone le clic du même appui arrive après l'ouverture et refermait le menu.
+    setTimeout(() => showMenu(x, y, optionsItems(), true, 700), 0);
   }
   menu.addEventListener('click', (e) => {
     const it = e.target.closest('[data-mi]'); if (!it) return;
@@ -7058,6 +7395,7 @@
       return;
     }
     if (modal && modal.type === 'deckView') {
+      if (e.target.closest('details.dv-sec > summary button, details.dv-sec > summary a')) e.preventDefault();
       const fBtn = e.target.closest('[data-dvfmt]');
       if (fBtn) {
         if (Date.now() - fmtHoldAt < 900) return;
@@ -7070,6 +7408,8 @@
         return;
       }
       e.currentTarget.querySelectorAll('.dv-fmt-wrap.open').forEach((w) => { if (!w.contains(e.target)) w.classList.remove('open'); });
+      const viewBtn = e.target.closest('[data-dvview]');
+      if (viewBtn) { try { LS.set('mt.dvf', viewBtn.dataset.dvview); } catch (err) { /* ignore */ } renderModal(); return; }
       const cmBtn = e.target.closest('[data-dvcm]');
       if (cmBtn) { modal.curveMode = cmBtn.dataset.dvcm; modal.curveSel = null; renderModal(); return; }
       const barBtn = e.target.closest('[data-dvb]');
@@ -7085,7 +7425,7 @@
         toast(on ? 'Deck épinglé en favori.' : 'Deck retiré des favoris.');
         return;
       }
-      if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; renderModal(); return; }
+      if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; if (modal.edit) { modal.dvOpen = modal.dvOpen || {}; modal.dvOpen.list = true; } renderModal(); return; }
       if (e.target.closest('[data-dvren]')) {
         const h3 = e.currentTarget.querySelector('.mh h3');
         if (!h3) return;
@@ -7155,8 +7495,8 @@
         deckEditSave({ cards });
         return;
       }
-      const r = e.target.closest('.dv-r[data-key], .dv-th-item[data-key]');
-      if (r) { const back = { type: 'deckView', deck: modal.deck, static: true, edit: modal.edit }; openArts(r.dataset.key, back); return; }
+      const r = e.target.closest('.dv-r[data-key], .dv-th-item[data-key], .dv-card[data-key]');
+      if (r) { const back = { type: 'deckView', deck: modal.deck, static: true, edit: modal.edit, dvOpen: modal.dvOpen }; openArts(r.dataset.key, back); return; }
       return;
     }
     const card = e.target.closest('.grid .card[data-id]');
@@ -7214,7 +7554,7 @@
   // Bulle de rappel de la carte source (même présentation que la fenêtre de cibles) : vignette + nom + texte
   function tgreCard(key, who) {
     const d = key ? (DB[key] || null) : null; if (!d) return '';
-    const col = (who && who.color) || '#888';
+    const col = pcolOf(who) || '#888';
     const txt = String(d.textFr || d.text || '').replace(/\s*\n+\s*/g, ' · ').trim();
     return `<div class="tgre"><div class="sitem" data-key="${esc(key)}" style="--pc:${esc(col)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(key))}</b>${who ? ` <span class="sowner" style="color:${esc(col)}">· ${esc(who.name || '')}</span>` : ''}<div class="stext">${manaTxt(txt.slice(0, 300))}</div></div></div></div>`;
   }
@@ -7233,7 +7573,7 @@
       if (!targeting) { closeModal(); return; }
       try {
       const cands = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
-      const pn = (p, name) => `<b style="color:${esc((p && p.color) || 'inherit')}">${esc(name || '?')}</b>`;
+      const pn = (p, name) => `<b style="color:${esc(pcolOf(p) || 'inherit')}">${esc(name || '?')}</b>`;
       const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${pn(ctl, ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${pn(own, own.name)})</span>` : ''}`; };
       const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]);
       // Filtres : « valides », par type, par joueur (comme la recherche dans la bibliothèque)
@@ -7270,7 +7610,7 @@
       if (tgi) {
         // Bulle de la capacité (même présentation que la pile) + vignette de la carte source :
         // survol (ou appui long sur iPhone) = illustration en grand.
-        const tp = V.players[tgi.ctrl] || {}, tc = (tp && tp.color) || '#888';
+        const tp = V.players[tgi.ctrl] || {}, tc = pcolOf(tp) || '#888';
         let ti = '';
         try { ti = (artOf(tgi.ctrl, tgi.key) || {}).img || (DB[tgi.key] || {}).img || ''; } catch (e) { ti = ''; }
         tgre = `<div class="tgre"><div class="sitem tgcarte" data-key="${esc(tgi.key)}" style="--pc:${esc(tc)}">${ti ? `<img src="${esc(ti)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(tgi.key))}</b> <span class="sowner" style="color:${esc(tc)}">· ${esc(tp.name || '')}</span><div class="stext">${manaTxt(String(spText(tgi)).slice(0, 300))}</div></div></div></div>`;
@@ -7381,36 +7721,25 @@
       const delArmed = mine && deckArm.id === dk.id && Date.now() - deckArm.t < 6000;
       const estFavDeck = estFav(dk.id);
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
-      const seen = new Set(); const parts = [];
+      const seen = new Set(); const grouped = [];
       for (const [label, ty] of groups) {
         const rows = dk.cards.filter((e) => !seen.has(e) && (ty === null ? e.cmd : ty === '' ? true : !e.cmd && new RegExp('\\b' + ty + '\\b').test((db[e.key] || {}).type || '')));
         rows.forEach((e) => seen.add(e));
-        if (!rows.length) continue;
-        const myArts = LS.get('mt.arts', {});
-        parts.push(`<div class="dv-g"><h4>${label} (${rows.reduce((t, e) => t + e.n, 0)})</h4>${rows.map((e) => {
-          const d = db[e.key] || {}; const a = myArts[e.key]; const i = dk.cards.indexOf(e);
-          const tools = edit ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}</span>` : '';
-          return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc((a && a.img) || d.img || '')}" data-zimg="${esc((a && a.img) || d.img || '')}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</span>${tools}</div>`;
-        }).join('')}</div>`);
+        if (rows.length) grouped.push({ label, rows });
       }
       // Compagnon : il vit hors du deck, donc à part et sans compter dans les 100
-      if (Array.isArray(dk.comp) && dk.comp.length) {
-        const artsC = LS.get('mt.arts', {});
-        parts.push(`<div class="dv-g"><h4>Compagnon (${dk.comp.reduce((t, e) => t + e.n, 0)})</h4>${dk.comp.map((e) => {
-          const d = db[e.key] || {}; const a = artsC[e.key]; const img = (a && a.img) || d.img || '';
-          return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</span></div>`;
-        }).join('')}</div>`);
-      }
+      if (Array.isArray(dk.comp) && dk.comp.length) grouped.push({ label: 'Compagnon', rows: dk.comp, comp: true });
       const chk = MT.Deck.checkCommander(dk.cards, db, dk.comp);
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
       // Analyse : courbe de mana et coût pour tous ; bracket affiché pour tout le monde.
       const an = MT.Deck.deckStats ? MT.Deck.deckStats(dk.cards, db) : null;
-      const cmode = modal.curveMode || 'spells';
+      const cmode = (!modal.curveMode || modal.curveMode === 'creatures') ? 'spells' : modal.curveMode;
       const cdata = an ? (an.modes[cmode] || an.modes.spells) : [];
       const cmax = Math.max(1, ...cdata);
       const csel = modal.curveSel;
       const selCards = an && csel != null ? ((an.byMv[cmode] || [])[csel] || []) : null;
       const br = MT.Deck.deckBracket ? MT.Deck.deckBracket(dk.cards, db) : null;
+      const mechs = MT.Deck.deckMechanics ? MT.Deck.deckMechanics(dk.cards, db) : [];
       const ms = MT.Deck.manaStats ? MT.Deck.manaStats(dk.cards, db) : null;
       const mvTxt = (x) => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
       // Miniatures rondes : illustration de la carte (choix perso > cloud > base), comme les
@@ -7495,36 +7824,119 @@
           <div class="dv-pie-row"><div class="dv-pie-c">${total ? `<svg class="dv-pie" viewBox="0 0 100 100" role="img" aria-label="${esc(title)}">${svg}</svg>` : '<span class="muted">—</span>'}</div>
           <div class="dv-pie-l">${leg || '<span class="muted">aucun</span>'}</div></div></div>`;
       };
-      const anaHtml = an && !edit ? `<div class="dv-ana">
-        <div class="dv-ana-h"><b class="t">📊 Analyse</b>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}</div>
-        <div class="dv-ana-c">
-          <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
-          <span>Médiane <b>${mvTxt(an.medianWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.medianWithLands)})</span></span>
-          <span>Total <b>${mvTxt(an.totalMv)}</b></span>
-          <span class="muted">${an.spellCount} sorts · ${an.landCount} terrains</span>
-        </div>
-        <div class="dv-charts">
-          <div class="dv-curve">
-            <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['creatures', 'Créatures'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
-            <div class="dv-bars">${cdata.map((v, i) => {
-              const h = v ? Math.max(5, Math.round(v / cmax * 64)) : 0;
-              return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
-            }).join('')}</div>
+      // Le badge « Combo » classe la stratégie ; les boucles sont visibles indépendamment du classement.
+      const loops = an && !edit ? MT.Deck.infiniteCombos(dk.cards, db) : [];
+      // État déplié/replié des sections (mémorisé le temps de la fenêtre ouverte)
+      const dvOpen = modal.dvOpen || {};
+      const secOpen = (k, dflt) => ((k in dvOpen ? dvOpen[k] : !!dflt) ? ' open' : '');
+      // ---------- Upgrades EDHREC (js/edhrec-upgrades.js) ----------
+      const euNorm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      const euOwn = new Set();
+      for (const e of (dk.cards || [])) { const d = db[e.key] || {}; if (d.name) euOwn.add(euNorm(d.name)); if (d.nameFr) euOwn.add(euNorm(d.nameFr)); }
+      const euKey = (dk.cards || []).filter((e) => e.cmd).map((e) => String((db[e.key] || {}).name || e.key).split(' // ')[0]).map(euNorm).sort().join('|');
+      const eu = (MT.edhrecUpgrades && MT.edhrecUpgrades[euKey]) || null;
+      const euName = (e) => { const d = db[e.key] || {}; return d.nameFr || d.name || '?'; };
+      const euPct = (d) => String(Math.round((Number(d) || 0) * 10) / 10).replace('.', ',') + ' %';
+      const euSyn = (s) => { const v = Math.round((Number(s) || 0) * 100); return (v > 0 ? '+' : '') + v + ' %'; };
+      const euThumb = (img, nom) => `<span class="dv-th-item"${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''} title="${esc(nom)}">${img ? `<span class="dv-th"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}</span>`;
+      const euRow = (img, nom, s, d) => `<div class="dv-up-row">${euThumb(img, nom)}<span class="dv-up-n"><b>${esc(nom)}</b></span><span class="dv-up-s" title="Écart de synergie EDHREC avec ce commandant">Synergie <b>${euSyn(s)}</b></span><span class="dv-up-s" title="Part des decks de ce commandant qui jouent la carte">Inclus <b>${euPct(d)}</b></span></div>`;
+      let upBody = '';
+      if (!eu) upBody = `<div class="muted">${MT.edhrecUpgrades ? 'Pas encore de données EDHREC pour ce commandant.' : 'Suggestions EDHREC indisponibles.'}</div>`;
+      else {
+        const euSy = eu.sy.filter((x) => !euOwn.has(euNorm(x[0])));
+        const euPop = eu.pop.filter((x) => !euOwn.has(euNorm(x[0])) && !euSy.some((y) => euNorm(y[0]) === euNorm(x[0])));
+        const euSt = new Map(); for (const row of eu.st) euSt.set(euNorm(row[0]), [row[1], row[2]]);
+        const cuts = [];
+        for (const e of (dk.cards || [])) {
+          if (e.cmd) continue;
+          const d = db[e.key] || {};
+          if (/\bBasic\b/.test(d.type || '')) continue;
+          const r = euSt.get(euNorm(d.name)) || euSt.get(euNorm(d.nameFr));
+          if (!r) continue;
+          cuts.push({ key: e.key, nom: euName(e), s: r[0], d: r[1], score: r[1] - 100 * r[0] });
+        }
+        cuts.sort((x, y) => x.score - y.score);
+        const cutList = cuts.slice(0, 8);
+        upBody = '<div class="muted">D’après les decks EDHREC de ce commandant. Suggestions indicatives, à adapter à ta table.</div>';
+        if (euSy.length) upBody += `<div class="dv-up-g"><h4>🔥 Meilleures synergies avec le commandant</h4><div class="dv-up-list">${euSy.map((x) => euRow(x[2], x[1] || x[0], x[3], x[4])).join('')}</div></div>`;
+        if (euPop.length) upBody += `<div class="dv-up-g"><h4>📈 Les plus jouées avec ce commandant</h4><div class="dv-up-list">${euPop.map((x) => euRow(x[2], x[1] || x[0], x[3], x[4])).join('')}</div></div>`;
+        if (!euSy.length && !euPop.length) upBody += '<div class="muted">Ton deck joue déjà toutes les cartes recommandées par EDHREC pour ce commandant.</div>';
+        upBody += `<div class="dv-up-g"><h4>✂️ Cartes à retirer <span class="muted">(les moins jouées avec ce commandant)</span></h4>${cutList.length ? `<div class="dv-up-list">${cutList.map((c) => `<div class="dv-up-row">${roundThumb(c.key, c.nom, 1)}<span class="dv-up-n"><b>${esc(c.nom)}</b></span><span class="dv-up-s" title="Part des decks de ce commandant qui jouent la carte">Inclus <b>${euPct(c.d)}</b></span><span class="dv-up-s" title="Écart de synergie EDHREC avec ce commandant">Synergie <b>${euSyn(c.s)}</b></span></div>`).join('')}</div>` : '<div class="muted">Aucune carte du deck n’est assez peu jouée pour être proposée.</div>'}</div>`;
+        upBody += `<a class="dv-up-link" href="${esc(eu.u)}" target="_blank" rel="noopener noreferrer">Page EDHREC de ${esc(eu.n)} (anglais) ↗</a>`;
+      }
+      const upSec = `<details class="dv-sec dv-sec-up" data-dvsec="up"${secOpen('up', 1)}>
+        <summary><span class="dv-sec-h"><span class="blk-title">⬆️ Upgrade</span><span class="dv-sec-r muted">selon EDHREC</span></span></summary>
+        <div class="dv-sec-c dv-up">${upBody}</div>
+      </details>`;
+      const loopSec = `<details class="dv-sec dv-sec-combo" data-dvsec="combo"${secOpen('combo', 1)}>
+        <summary><span class="dv-sec-h"><span class="blk-title">♾️ Combos (${loops.length})</span></span></summary>
+        <div class="dv-sec-c">${loops.length ? `<div class="muted">Cartes présentes dans le deck. Vérifie les conditions avant de lancer une boucle. Le Bracket reste inchangé.</div>
+        ${loops.map(r => {
+          const pieces = r.keys.map((key, i) => ({ key, name: db[key].nameFr || db[key].name || r.cards[i] }));
+          return `<details class="dv-loop"><summary><span class="dv-loop-head"><span class="dv-loop-cards">${pieces.map(x => roundThumb(x.key, x.name, 1)).join('')}</span></span><span class="dv-loop-res">${esc(r.result)}</span></summary>
+            <div class="dv-steps">
+              <p><b>Conditions :</b> ${esc(r.setup)}</p>
+              <p><b>${r.once ? 'Déroulé' : 'Boucle'} :</b> ${esc(r.loop)}</p>
+              ${r.id ? `<a href="https://commanderspellbook.com/combo/${encodeURIComponent(r.id)}/" target="_blank" rel="noopener noreferrer">Fiche Commander Spellbook (anglais) ↗</a>` : ''}
+            </div></details>`;
+        }).join('')}` : '<div class="muted">Aucun combo reconnu dans le catalogue.</div>'}</div>
+      </details>`;
+      const anaSec = an && !edit ? `<details class="dv-sec dv-sec-ana" data-dvsec="ana"${secOpen('ana', 1)}>
+        <summary><span class="dv-sec-h"><span class="blk-title">📊 Analyse</span>${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</span></summary>
+        <div class="dv-sec-c">
+          <div class="dv-ana-c">
+            <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
+            <span>Médiane <b>${mvTxt(an.medianWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.medianWithLands)})</span></span>
+            <span>Total <b>${mvTxt(an.totalMv)}</b></span>
+            <span class="muted">${an.spellCount} sorts · ${an.landCount} terrains</span>
           </div>
-          ${ms ? `<div class="dv-pies">${manaPie('Production de mana', ms.production, 'Sources (terrains, rituels, artefacts, créatures) pouvant produire chaque couleur')}${manaPie('Manas sur les cartes', ms.pips, 'Nombre total de symboles de mana colorés dans les coûts des cartes (hybrides comptés pour moitié)')}</div>` : ''}
+          <div class="dv-charts">
+            <div class="dv-curve">
+              <div class="dv-ctabs"><b class="dv-ctit">Courbe de mana</b>${[['spells', 'Tous les sorts'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
+              <div class="dv-bars">${cdata.map((v, i) => {
+                const h = v ? Math.max(5, Math.round(v / cmax * 64)) : 0;
+                return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
+              }).join('')}</div>
+            </div>
+            ${ms ? `<div class="dv-pies">${manaPie('Production de mana', ms.production, 'Sources (terrains, rituels, artefacts, créatures) pouvant produire chaque couleur')}${manaPie('Manas sur les cartes', ms.pips, 'Nombre total de symboles de mana colorés dans les coûts des cartes (hybrides comptés pour moitié)')}</div>` : ''}
+          </div>
+          ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b>${selCards.length ? ` <span class="muted">· ${selCards.reduce((t, x) => t + (Number(x.n) || 0), 0)} carte(s)</span><div class="dv-sel-cards">${selCards.map((x) => roundThumb(x.key, x.name, x.n)).join('')}</div>` : ' <span class="muted">· aucune carte</span>'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
         </div>
-        ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b>${selCards.length ? ` <span class="muted">· ${selCards.reduce((t, x) => t + (Number(x.n) || 0), 0)} carte(s)</span><div class="dv-sel-cards">${selCards.map((x) => roundThumb(x.key, x.name, x.n)).join('')}</div>` : ' <span class="muted">· aucune carte</span>'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
-        ${br ? `<div class="dv-brd"><b>Bracket ${br.bracket} — ${esc(br.label)}</b> <span class="muted">estimation indicative · règles du 14 décembre 2026</span>
+      </details>` : '';
+      const brkSec = br && !edit ? `<details class="dv-sec dv-sec-brk" data-dvsec="brk"${secOpen('brk', 1)}>
+        <summary><span class="dv-sec-h"><span class="blk-title dv-brkt" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span></span></summary>
+        <div class="dv-sec-c"><div class="dv-brd">
+          <div class="muted">Estimation indicative · règles du 14 décembre 2026</div>
           <ul>
             <li><div class="dv-brd-li"><span>Game Changers (${br.gcCount}) :</span>${brThumbs(br.gameChangers)}</div></li>
             <li><div class="dv-brd-li"><span>Permanent Fast Mana (${br.fastCount}) :</span>${brThumbs(br.fastMana)}</div></li>
             <li><div class="dv-brd-li"><span>Tours supplémentaires (${br.extraTurnCount}) :</span>${brThumbs(br.extraTurns)}</div></li>
             <li><div class="dv-brd-li"><span>Terrain denial massive (${br.massLandCount}) :</span>${brThumbs(br.massLandDenial)}</div></li>
-            <li>Combos à deux cartes : non vérifiés automatiquement.</li>
           </ul>
           ${br.bracket <= 2 ? '<div class="muted">Les brackets 1 et 2 ont les mêmes restrictions : seul le thème ou l’intention les distingue.</div>' : ''}
-        </div>` : ''}
-      </div>` : '';
+        </div></div>
+      </details>` : '';
+      // Liste du deck : trois formats d'affichage (texte, miniatures rondes, cartes avec nom)
+      let dvf = 'text';
+      try { dvf = LS.get('mt.dvf', 'text') || 'text'; } catch (err) { dvf = 'text'; }
+      if (edit || !['text', 'round', 'card'].includes(dvf)) dvf = 'text';
+      const myArtsV = LS.get('mt.arts', {});
+      const gCount = (rows) => rows.reduce((t, e) => t + (Number(e.n) || 0), 0);
+      const gName = (e) => { const d = db[e.key] || {}; return d.nameFr || d.name || '?'; };
+      const textGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4>${grp.rows.map((e) => {
+        const d = db[e.key] || {}; const a = myArtsV[e.key]; const i = dk.cards.indexOf(e);
+        const tools = edit && !grp.comp ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}</span>` : '';
+        const img = (a && a.img) || d.img || '';
+        return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(gName(e))}${a ? ' <span class="muted">🎨</span>' : ''}</span>${tools}</div>`;
+      }).join('')}</div>`).join('');
+      const roundGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-thumbs">${grp.rows.map((e) => roundThumb(e.key, gName(e), e.n)).join('')}</div></div>`).join('');
+      const cardGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-cards">${grp.rows.map((e) => {
+        const d = db[e.key] || {}; const nm = gName(e); const img = d.img || cardArt(e.key) || '';
+        return `<div class="dv-card" data-key="${esc(e.key)}"${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''} title="Clic : changer l’illustration"><span class="dv-card-im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" draggable="false">` : '🃏'}${e.n > 1 ? `<b class="dv-th-n">${e.n}</b>` : ''}</span><span class="dv-card-n">${esc(nm)}</span></div>`;
+      }).join('')}</div></div>`).join('');
+      const listViews = `${edit ? '' : `<span class="dv-views" role="group" aria-label="Format d’affichage de la liste du deck">${[['text', 'Texte', 'Voir le deck en format texte'], ['round', 'Miniatures', 'Voir le deck en format miniature (rond)'], ['card', 'Cartes', 'Voir le deck en format carte normal, avec le nom de la carte en dessous']].map(([k, l, t]) => `<button type="button" class="small ${dvf === k ? 'primary' : 'ghost'}" data-dvview="${k}" data-tip="${esc(t)}" title="${esc(t)}" aria-pressed="${dvf === k ? 'true' : 'false'}">${l}</button>`).join('')}</span>`}`;
+      const listHtml = dvf === 'round' ? `<div class="dv-groups">${roundGroups}</div>` : dvf === 'card' ? `<div class="dv-groups">${cardGroups}</div>` : `<div class="dv">${textGroups}</div>`;
+      const listSec = `<details class="dv-sec dv-sec-list" data-dvsec="list"${edit ? ' open' : secOpen('list', 1)}>\n        <summary><span class="dv-sec-h"><span class="blk-title">🃏 Liste du deck</span>${listViews}</span></summary>\n        <div class="dv-sec-c">${listHtml}</div>\n      </details>`;
       const gapInfo = (MT.Rules && MT.Rules.coverage) ? auditDeck(dk.db || {}, dk.cards || []) : null;
       const gapCards = gapInfo ? (gapInfo.gaps || []) : [];
       let gapPopHtml = '';
@@ -7539,12 +7951,18 @@
         }).join('');
       }
       const gapWrap = `<span class="dv-fmt-wrap"><button type="button" class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button><span class="dv-fmt-pop dv-gap-pop" role="tooltip"><span class="dv-fmt-box">${gapPopHtml}</span></span></span>`;
-      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
-        <span class="dv-acts">${duelBadge}${multiBadge}${gapWrap}<button type="button" class="small ghost dv-fav${estFavDeck ? ' on' : ''}" data-dvfav data-tip="${estFavDeck ? 'Retirer des favoris' : 'Épingler en favori'}" title="${estFavDeck ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${estFavDeck ? 'true' : 'false'}">⭐</button>${mine ? `<button class="small ghost" data-dvren data-tip="Renommer le deck" title="Renommer ce deck" aria-label="Renommer ce deck">📝</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit data-tip="${edit ? 'Terminer la modification' : 'Modifier le deck'}" title="${edit ? 'Terminer la modification' : 'Modifier ce deck'}" aria-label="${edit ? 'Terminer la modification' : 'Modifier ce deck'}">${edit ? '✓' : '🛠️'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel data-tip="${delArmed ? 'Confirmer la suppression' : 'Supprimer le deck'}" title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
+      box.innerHTML = `<div class="mh dv-mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
+        <span class="dv-acts">${duelBadge}${multiBadge}${gapWrap}<button type="button" class="small ghost dv-fav${estFavDeck ? ' on' : ''}" data-dvfav data-tip="${estFavDeck ? 'Retirer des favoris' : 'Épingler en favori'}" title="${estFavDeck ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${estFavDeck ? 'true' : 'false'}">⭐</button>${mine ? `<button class="small ghost" data-dvren data-tip="Renommer le deck" title="Renommer ce deck" aria-label="Renommer ce deck">📝</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit data-tip="${edit ? 'Terminer la modification' : 'Modifier le deck'}" title="${edit ? 'Terminer la modification' : 'Modifier ce deck'}" aria-label="${edit ? 'Terminer la modification' : 'Modifier ce deck'}">${edit ? '✓' : '🛠️'}</button><button class="small ghost dv-ico${delArmed ? ' armed' : ''}" data-dvdel data-tip="${delArmed ? 'Confirmer la suppression' : 'Supprimer le deck'}" title="${delArmed ? 'Appuie encore pour supprimer' : 'Supprimer ce deck (pour tout le monde)'}">${delArmed ? '✓' : '🗑'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span><span class="dv-mh-brk" aria-hidden="true"></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
-        ${anaHtml}
-        <div class="dv">${parts.join('')}</div></div>`;
+        ${listSec}
+        ${anaSec}
+        ${brkSec}
+        ${loopSec}
+        ${upSec}</div>`;
+      box.querySelectorAll('details.dv-sec').forEach((d) => {
+        d.addEventListener('toggle', () => { modal.dvOpen = modal.dvOpen || {}; modal.dvOpen[d.dataset.dvsec] = d.open; });
+      });
       box.onmouseover = null;
       const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }
       const placeFmt = (w) => {
@@ -7693,7 +8111,7 @@
       const ks = (modal.keys || []).filter((k) => DB[k]);
       if (!ks.length) { closeModal(); return; }
       const rp = modal.by != null ? V.players[modal.by] : null;
-      const rby = rp ? `<div class="revby">Révélée par <b style="color:${esc(rp.color || 'inherit')}">${esc(rp.name || '?')}</b></div>` : '';
+      const rby = rp ? `<div class="revby">Révélée par <b style="color:${esc(pcolOf(rp) || 'inherit')}">${esc(rp.name || '?')}</b></div>` : '';
       box.innerHTML = `<div class="mh"><h3>👁 Carte révélée</h3><button data-close class="primary">Fermer</button></div>
         <div class="mb">${rby}<div class="revrow">${ks.map((k) => `<figure class="revc"><img src="${esc((DB[k] || {}).img || '')}" alt=""><figcaption>${esc(cname(k))}</figcaption></figure>`).join('')}</div></div>`;
       return;

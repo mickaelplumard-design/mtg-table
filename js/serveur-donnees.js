@@ -96,17 +96,35 @@
   }
 
   // Decks : on pousse seulement les versions qui ont changé, on tire ce que les autres ont publié.
+  // Envoi par lots : autrefois seuls les 60 premiers partaient, et un deck importé au-delà
+  // (bibliothèque de plus de 60 entrées en comptant les suppressions) n'arrivait jamais au serveur.
   const pousses = new Map();            // id -> dernière version envoyée
+  const MAX_ENVOI_DECKS = 7 * 1024 * 1024;
   async function pousserDecks(decks) {
     if (absent || !Array.isArray(decks)) return null;
-    const neufs = decks.filter((d) => d && d.id && d.v > (pousses.get(d.id) || -1)).slice(0, 60);
+    const neufs = decks.filter((d) => d && d.id && d.v > (pousses.get(d.id) || -1));
     if (!neufs.length) return null;
-    let corps;
-    try { corps = JSON.stringify({ decks: neufs }); } catch (e) { return null; }
-    if (corps.length > MAX_DECKS) return null;
-    const j = await appeler('/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps });
-    if (j) for (const d of neufs) pousses.set(d.id, d.v);
-    return j;
+    let lot = [], taille = 0, dernier = null;
+    const envoyer = async () => {
+      if (!lot.length) return true;
+      let corps;
+      try { corps = JSON.stringify({ decks: lot }); } catch (e) { lot = []; taille = 0; return false; }
+      const j = await appeler('/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps });
+      if (j) for (const d of lot) pousses.set(d.id, d.v);
+      lot = []; taille = 0; dernier = j;
+      return true;
+    };
+    for (const d of neufs) {
+      let s;
+      try { s = JSON.stringify(d).length; } catch (e) { continue; }
+      if (lot.length && (lot.length >= 60 || taille + s > MAX_ENVOI_DECKS)) {
+        if (!(await envoyer())) return null;
+      }
+      if (s > MAX_ENVOI_DECKS) continue;
+      lot.push(d); taille += s + 1;
+    }
+    if (lot.length && !(await envoyer())) return null;
+    return dernier;
   }
 
   async function tirerDecks() {

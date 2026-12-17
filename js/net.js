@@ -8,8 +8,9 @@
   // L'hôte publie régulièrement un petit résumé (code, pseudos, phase) ; l'accueil lit les annonces récentes.
   const ROOMS_URL = 'https://ntfy.sh/mtgtable-fr-v1-salles-k7q2' + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '-test' : '');
   function announce(info) {
-    // keepalive : l'annonce de fermeture doit partir même si la page se décharge (fermeture de l'onglet)
-    try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info), keepalive: true }).catch(() => {}); } catch (e) { /* ignore */ }
+    // ntfy refuse désormais les publications depuis une autre origine (CORS) : le serveur relaie
+    // l'annonce sur le même sujet public. keepalive : la fermeture part même si la page se décharge.
+    try { fetch('/api/annonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(info), keepalive: true }).catch(() => {}); } catch (e) { /* ignore */ }
   }
   // Fermer une salle depuis la liste (l'hôte, ou un admin) : n'importe qui peut publier sur le flux public
   function closeRoom(code) { announce({ code: String(code || '').toUpperCase(), closed: true }); }
@@ -168,8 +169,10 @@
         // commandants, dans l'ordre, pour afficher les deux bulles d'un deck partenaire.
         pl: pids.map((q) => {
           const infos = cmdInfoOf(q);
-          return { n: state.players[q].name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
-            k: (infos[0] && infos[0].k) || '', ks: infos.map((x) => x.k), is: infos.map((x) => x.i), col: state.players[q].color || '' };
+          const p = state.players[q] || {};
+          const pv = (p.life !== undefined && p.life !== null && p.life !== '') ? Number(p.life) : (Number(state.startLife) || 40);
+          return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
+            k: (infos[0] && infos[0].k) || '', ks: infos.map((x) => x.k), is: infos.map((x) => x.i), col: p.color || '', pv: Number.isFinite(pv) ? pv : 40 };
         }) };
     }
     // Salle inactive : retirée de la liste (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h).

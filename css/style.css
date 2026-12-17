@@ -6,6 +6,7 @@
   --text: #e8ebef;
   --muted: #95a0ad;
   --accent: #e0a63b;
+  --accent-ink: #1b1407;
   --accent2: #4f8fe6;
   --danger: #e0565b;
   --ok: #3fb57a;
@@ -64,7 +65,7 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .home-actions { display: grid; gap: 10px; }
 .home-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 0; }
 .home-tabs button { border-radius: 10px 10px 0 0; border-bottom: none; background: var(--bg2); color: var(--muted); padding: 10px 6px; }
-.home-tabs button.on { background: var(--bg); color: var(--text, #fff); border-color: var(--accent); font-weight: 600; }
+.home-tabs button.on { background: var(--bg); color: var(--text, #fff); border-color: var(--accent); font-weight: 700; }
 .home-pane { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--accent); border-radius: 0 0 10px 10px; background: var(--bg); }
 .home-pane[hidden] { display: none; }
 .home-pane p { margin: 0; font-size: 13px; }
@@ -157,8 +158,9 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 html.touch body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html.touch input, html.touch textarea, html.touch [contenteditable] { -webkit-user-select: text; user-select: text; }
 /* Téléphone tenu en portrait pendant une partie : la table ne tient qu'en paysage */
-#rotateMsg { display: none; }
-body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column; gap: 24px; align-items: center; justify-content: center; text-align: center; padding: 30px; font-size: 22px; background: var(--bg, #11151c); color: #fff; }
+#rotateMsg, #rotatePortrait { display: none; }
+body.rotate #game #rotateMsg, body.rotateP #rotatePortrait { position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column; gap: 24px; align-items: center; justify-content: center; text-align: center; padding: 30px; font-size: 22px; background: var(--bg, #11151c); color: #fff; }
+body.rotateP { overflow: hidden; }
 #zoom img { width: 300px; border-radius: 14px; box-shadow: 0 10px 40px #000c; display: block; }
 #zoom .ztext { width: 300px; height: 418px; box-sizing: border-box; border-radius: 14px; box-shadow: 0 10px 40px #000c; background: #1d2230; border: 10px solid #0b0d12; color: #eee; padding: 14px; display: flex; flex-direction: column; gap: 10px; position: relative; }
 #zoom .ztr-name { position: absolute; left: 18px; right: 18px; top: 17px; height: 24px; background: #f3efe6; color: #111; font-weight: 700; font-size: 14px; line-height: 24px; padding: 0 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -190,10 +192,28 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 .dv-r { font-size: 13px; padding: 1px 0; cursor: pointer; }
 .dv-r:hover { color: #ffe39a; text-decoration: underline dotted; }
 /* Analyse d'un deck : courbe de mana, coût et bracket (bracket réservé aux admins, côté HTML) */
-.dv-ana { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #ffffff05; }
-.dv-ana-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; }
-.dv-ana-h .t { color: var(--accent); }
-.dv-badge { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 6px; color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* Analyse : plus de cadre englobant, seul le titre « Analyse » reste en bulle */
+.dv-ana { margin: 0 0 10px; }
+.dv-ana-h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; font-size: 12.5px; }
+.dv-ana-h > .blk-title:not(.dv-brkt) { grid-column: 1; grid-row: 1; justify-self: start; }
+.dv-ana-h > .dv-brkt { grid-column: 3; grid-row: 1; justify-self: end; }
+.dv-ana-mechs { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; min-width: 0; }
+#modal .blk-title { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 600;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-ink); border-radius: 6px; }
+.dv-lh { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.dv-views { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.dv-views button { padding: 0 10px; }
+.dv-groups .dv-g { margin-bottom: 14px; }
+.dv-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.dv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; align-items: start; margin-top: 4px; }
+.dv-card { min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.dv-card-im { position: relative; width: 100%; aspect-ratio: 488 / 680; border-radius: 6px; overflow: hidden; border: 1px solid #ffffff40; background: #0b0d12; display: grid; place-items: center; color: var(--muted); font-size: 22px; }
+.dv-card:hover .dv-card-im { border-color: var(--accent); }
+.dv-card-im img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.dv-card-n { font-size: 11.5px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; color: #dfe4ea; }
+.dv-badge { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid #3a434f; border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .dv-ana-c { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .dv-ana-c b { color: #eee; font-weight: 600; }
 .dv-charts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: stretch; margin-top: 6px; }
@@ -264,6 +284,22 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 .dv-brd { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.4; }
 .dv-brd ul { margin: 4px 0 0; padding-left: 16px; }
 .dv-brd li { margin: 2px 0; }
+.dv-infinite { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.dv-infinite summary { cursor: pointer; padding: 7px 0; font-weight: 600; }
+.dv-infinite > summary, .dv-infinite a, .dv-loop summary .dv-loop-res { color: var(--accent); }
+.dv-loop { margin-top: 5px; border-top: 1px solid var(--line); }
+details.dv-loop > summary { position: relative; list-style: none; cursor: pointer; padding: 2px 0 0; }
+details.dv-loop > summary::-webkit-details-marker { display: none; }
+/* Flèche maison centrée sur la première ligne de miniatures (36 px) */
+details.dv-loop > summary::before { content: ''; position: absolute; left: -11px; top: 16px; width: 0; height: 0;
+  border-left: 7px solid #e8ebef; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .12s; }
+details.dv-loop[open] > summary::before { transform: rotate(90deg); }
+.dv-loop summary .dv-loop-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+.dv-loop summary .dv-loop-cards { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 0 0 auto; }
+.dv-loop summary .dv-loop-res { display: block; font-size: 12px; font-weight: 500; }
+.dv-steps { padding-bottom: 6px; }
+.dv-steps p { margin: 5px 0; }
+.dv-steps a { font-size: 12px; }
 .dv-brd-li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .dv-brd-cards { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dv-brd-cards .dv-th { flex-basis: 30px; width: 30px; height: 30px; }
@@ -638,8 +674,12 @@ html.touch .room-head { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; margin
 html.touch .room-head .status:empty { display: none; } /* sinon une ligne vide épaissit le bandeau */
 /* Téléphone : nom du site, version, bug et Quitter sur UNE ligne ; le code de la salle passe dessous */
 html.touch .room-head .rh-top { display: flex; align-items: center; gap: 8px; flex: 1 0 100%; min-width: 0; }
-html.touch .room-head .brand-mini { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html.touch .room-head .brand-mini { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 html.touch .room-head .brand-mini { font-size: 14px; gap: 5px; }
+@media (max-width: 519px) {
+  html.touch .room-head .rh-top { gap: 5px; }
+  html.touch .room-head .brand-mini { font-size: 13px; gap: 4px; }
+}
 html.touch .room-head .brand-mini img { width: 20px; height: 20px; }
 html.touch #roomVer.ver-chip { font-size: 10px; height: 18px; padding: 0 5px; white-space: nowrap; flex: none; }
 html.touch .room-acts { margin-left: auto; gap: 4px; }
@@ -775,7 +815,7 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .opp-hand .mini { width: 12px; height: 17px; border-radius: 2px; background: #3c2a6b; border: 1px solid #c3802f88; }
 
 /* Menu contextuel, fenêtres */
-.ctx { position: fixed; z-index: 2000; background: #20262e; border: 1px solid #3c4552; border-radius: 8px; padding: 4px; min-width: 210px; box-shadow: 0 10px 30px #000a; max-height: 80vh; overflow: auto; }
+.ctx { position: fixed; z-index: 2000; background: #20262e; border: 1px solid #3c4552; border-radius: 8px; padding: 4px; min-width: 210px; max-width: min(480px, calc(100vw - 12px)); box-shadow: 0 10px 30px #000a; max-height: 80vh; overflow: auto; }
 .ctx .it { padding: 6px 10px; border-radius: 5px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .ctx .it:hover { background: #2f3844; }
 .ctx .it.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
@@ -784,6 +824,9 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .ctx .ttl { padding: 4px 10px; color: var(--muted); font-size: 12px; }
 .ctx .row { display: flex; gap: 4px; padding: 2px 6px; align-items: center; }
 .ctx .row span { flex: 1; }
+.ctx .menu-colpick { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 10px 6px; max-width: 196px; }
+.ctx .menu-colpick .sw { width: 24px; height: 24px; border-radius: 50%; border: 1px solid #ffffff30; background: var(--c); cursor: pointer; flex: none; }
+.ctx .menu-colpick .sw.on { box-shadow: 0 0 0 2px #fff9; border-color: #fff; }
 .fbar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .fbar input[type=search] { width: 100%; max-width: 340px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: #10131a; color: inherit; font-size: 13px; }
 .frow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -810,6 +853,9 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000d; padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 3000; }
 #toast.on { opacity: 1; }
+/* Devant le zoom et son fond, sans intercepter les gestes. */
+#toast.art-count { z-index: 3002; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box;
+  bottom: max(20px, env(safe-area-inset-bottom, 0px)); text-align: center; overflow-wrap: anywhere; }
 .kbd { font-size: 11px; color: var(--muted); }
 button.primary .kbd { color: #5a3f0c; }
 
@@ -990,6 +1036,7 @@ body:has(#game:not([hidden])) #verTag { display: none; } /* en partie : la versi
 h1.brand { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .brand-mini { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: var(--text, #eee); text-decoration: none; white-space: nowrap; }
 .brand-mini span { color: var(--accent); }
+.brand-mini > .brand-txt { color: var(--text, #eee); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-mini img { filter: drop-shadow(0 2px 5px #0008); }
 .brand-mini:hover { opacity: .85; }
 #roomCode { cursor: pointer; }
@@ -1126,7 +1173,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #importPanel .gapbox li { margin: 0 0 3px; color: var(--txt); display: flex; align-items: center; gap: 7px; }
 #importPanel .gapbox li b { color: inherit; }
 #importPanel .gapbox li i { color: var(--muted); }
-#roomMe { position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; color: var(--accent); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+#roomMe { position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; color: var(--accent); font-weight: 600; padding: 2px 10px; border-radius: 6px; border: 1px solid #3a434f; background: color-mix(in srgb, var(--accent) 16%, transparent); }
 #roomMe:empty { display: none; }
 #noRoom .home-tabs button:focus { outline: none; }
 #noRoom .home-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1137,7 +1184,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #noRoom .home-tabs { display: flex; align-items: flex-end; gap: 0; margin: 0; padding: 0; background: none; border-bottom: 1px solid #ffffff42; }
 #noRoom .home-tabs button { flex: 1 1 0; min-width: 0; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: #ffffff08; color: var(--muted); padding: 8px 6px; font-size: 13px; font-weight: 500; margin-bottom: 0; }
 #noRoom .home-tabs button:hover { background: #ffffff12; }
-#noRoom .home-tabs button.on { background: #0c1015; color: var(--accent); border-color: #ffffff42; border-bottom: 0; margin-bottom: -1px; height: 36px; padding-bottom: 9px; z-index: 2; font-weight: 600; }
+#noRoom .home-tabs button.on { background: #0c1015; color: var(--accent); border-color: #ffffff42; border-bottom: 0; margin-bottom: -1px; height: 36px; padding-bottom: 9px; z-index: 2; font-weight: 700; }
 #noRoom .home-pane { border: 1px solid #ffffff42; border-top: 0; border-radius: 0 0 10px 10px; background: #0c1015; padding: 12px 14px; gap: 8px; box-shadow: 0 2px 10px #00000045; }
 #noRoom .home-pane p { font-size: 12.5px; }
 #roomsBox h3 { display: flex; align-items: center; justify-content: space-between; }
@@ -1162,7 +1209,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .stats-tabs > button { min-width: 0; }
 .stats-tabs button { flex: none; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
 .stats-tabs button:hover { background: #ffffff14; }
-.stats-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+.stats-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }
 .stats-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; align-content: start; }
 .stats-list li { display: flex; align-items: center; gap: 8px; background: #0003; border-radius: 8px; padding: 7px 9px; font-size: 13px; }
 .stats-list .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1258,7 +1305,7 @@ html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop {
 .dv-gap-pop .dv-fmt-row { align-items: flex-start; }
 .dv-gap-pop .dv-fmt-row i { color: #c9c9c9; }
 .dv-gap-pop .dv-fmt-row .grow { min-width: 0; }
-#dvTip { position: fixed; z-index: 10000; pointer-events: none; background: #151b23; border: 1px solid #ffffff30; border-radius: 8px; padding: 6px 9px; color: #fff; font-size: 12.5px; line-height: 1.25; white-space: nowrap; box-shadow: 0 8px 22px #000b; max-width: min(260px, 80vw); }
+#dvTip { position: fixed; z-index: 10000; pointer-events: none; background: #151b23; border: 1px solid #ffffff30; border-radius: 8px; padding: 6px 9px; color: #fff; font-size: 12.5px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; text-align: left; box-shadow: 0 8px 22px #000b; max-width: min(260px, 80vw); }
 #dvTip[hidden] { display: none; }
 .mh .by { font-size: 13px; font-weight: 400; }
 .mh h3 .dv-ren { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; flex: 0 1 auto; }
@@ -1278,6 +1325,9 @@ html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop {
 #roomVer.ver-chip { display: inline-flex; align-items: center; padding: 0 8px; height: 22px; font-size: 14px; /* même taille que les boutons voisins */ color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 6px; background: #ffffff06; }
 #roomBugBtn:hover { opacity: 1; background: #ffffff12; border-color: color-mix(in srgb, var(--line) 70%, transparent); }
+#roomSettingsBtn { padding: 0 8px; min-width: 34px; font-size: 16px; line-height: 1; }
+#roomSettingsBtn:hover { opacity: 1; background: #ffffff12; border-color: color-mix(in srgb, var(--line) 70%, transparent); }
+html.touch .room-acts #roomSettingsBtn { padding: 0 8px; font-size: 15px; }
 #roomVer { font-size: 10.5px; opacity: .7; margin-right: 4px; }
 
 /* Deck sélectionné : bordure orange dans la bibliothèque */
@@ -1298,7 +1348,7 @@ html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop {
   border: 1px solid transparent; border-radius: 7px; background: #ffffff08; color: var(--muted); }
 #noRoom .home-tabs button:hover { background: #ffffff14; }
 #noRoom .home-tabs button.on { height: auto; margin: 0; padding: 7px 10px; background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }
 #noRoom .home-pane { border: 0; border-radius: 8px; background: #0003; box-shadow: none; padding: 10px 12px; gap: 9px; }
 #noRoom .home-pane p { font-size: 12px; color: var(--muted); }
 
@@ -1345,8 +1395,8 @@ html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop {
 #homeTabs button { min-width: 0; }
 .join-row { flex-wrap: wrap; }
 .join-row button { flex: 0 0 auto; }
-.blk-title { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border: 1px solid #ffffff26; border-radius: 999px;
-  background: #ffffff08; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.blk-title { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; height: 34px; border: 1px solid var(--accent); border-radius: 6px;
+  background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600; white-space: nowrap; }
 #importPanel .import-head h3 { font-size: inherit; }
 #room #homeTabs { display: flex; gap: 2px; margin: 0 0 0 auto; flex: none; }
 #room #homeTabs[hidden] { display: none; }
@@ -1354,7 +1404,7 @@ html:not(.touch) .dv-fmt-wrap:hover .dv-fmt-pop, .dv-fmt-wrap.open .dv-fmt-pop {
   border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
 #room #homeTabs button:hover { background: #ffffff14; }
 #room #homeTabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }
 #statsBox .stats-tabs { margin: 0 0 0 auto; flex: none; gap: 6px; }
 #statsBox .stats-tabs button { padding: 4px 8px; font-size: 11.5px; }
 #statsBox > h3 { flex-wrap: wrap; row-gap: 6px; }
@@ -1397,9 +1447,9 @@ html.touch #topbar #gameVer.ver-chip { font-size: 10px; height: 18px; padding: 0
 
 /* Titres de blocs : même bulle (taille et couleurs) que le bouton « Importer » */
 .panel .blk-title { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 600;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  color: var(--accent); }
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-ink); }
 /* Parties en cours : bordures neutres comme les autres blocs */
 .rooms-list li.mine { border: 1px solid #ffffff1f; }
 #room .rooms-list li { box-shadow: none; }
@@ -1414,17 +1464,17 @@ html.touch #topbar #gameVer.ver-chip { font-size: 10px; height: 18px; padding: 0
 #zoom img.zback { margin-top: 8px; }
 #zoom.wide img.zback, #zoom.haskw img.zback { width: 250px; }
 
-/* Bulles : mêmes coins arrondis que les autres (8 px), pas de pastille pleine */
-.panel .blk-title { border-radius: 8px; }
+/* Bulles : mêmes coins arrondis que les autres (6 px), pas de pastille pleine */
+.panel .blk-title { border-radius: 6px; }
 #room .room-head h2.blk-title { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap;
-  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 600;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-ink); }
+#room .room-head h2.blk-title code#roomCode { padding: 0; border: 0; background: none; border-radius: 0; color: inherit; font-weight: 700; }
+#room .room-head #roomVer.ver-chip { height: 30px; padding: 0 12px; border-radius: 6px; font-weight: 400;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  color: var(--accent); }
-#room .room-head h2.blk-title code#roomCode { padding: 0; border: 0; background: none; border-radius: 0; color: var(--accent); font-weight: 700; }
-#room .room-head #roomVer.ver-chip { height: 30px; padding: 0 12px; border-radius: 8px; font-weight: 400;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border: 1px solid #3a434f;
   color: var(--accent); }
 /* Même hauteur pour tous les contrôles des blocs */
 #deckPanel .deck-filter input, #deckPanel .deck-filter select, #deckPanel .deck-filter button,
@@ -1479,8 +1529,8 @@ button:not(.sw):not(.swatch):not(.seatx):not(.dcmd):not(.pcmd) { height: 34px; b
 .deck-list li .by { font-size: 11px; line-height: 1.15; }
 
 /* Bulle « Salle XXXX » : même hauteur, texte plus grand et en gras, toute la bulle cliquable */
-#room .room-head h2.blk-title { font-size: 15px; font-weight: 700; cursor: pointer; }
-#room .room-head h2.blk-title code#roomCode { font-size: 15px; letter-spacing: .04em; }
+#room .room-head h2.blk-title { font-size: 13px; font-weight: 600; cursor: pointer; }
+#room .room-head h2.blk-title code#roomCode { font-size: 13px; letter-spacing: .04em; }
 /* Format et options en bulles plutôt qu'en menu déroulant */
 #hostControls .fmt-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 6px; }
 #hostControls .mull-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
@@ -1501,7 +1551,7 @@ button:not(.sw):not(.swatch):not(.seatx):not(.dcmd):not(.pcmd) { height: 34px; b
   border: 1px solid #ffffff1f; border-radius: 6px; background: #ffffff08; font-size: 11.5px; color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-#room .room-head h2.blk-title code#roomCode { font-size: 16px; }
+#room .room-head h2.blk-title code#roomCode { font-size: 13px; }
 
 /* Parties en cours : plus de bordure blanche sur les lignes */
 .rooms-list li { border: 1px solid transparent; }
@@ -1782,6 +1832,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #roomsList .cmdart { display: inline-block; width: 30px; height: 30px; border-radius: 50%; overflow: hidden;
   vertical-align: middle; margin: 0 6px 0 0; box-shadow: 0 0 0 1px #0009, 0 0 0 2px #ffffff12; background: #222; cursor: zoom-in; }
 #roomsList .cmdart img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
+/* Repli sans illustration : même gabarit rond que les miniatures de commandant (30 px) */
+#roomsList .cmddot { width: 30px; height: 30px; margin: 0 6px 0 0; vertical-align: middle; box-sizing: border-box;
+  border: 1px solid #3a434f; box-shadow: none; flex: none; }
 
 /* ---- Modale de paiement : responsive --------------------------------------
    La grille des sources défile, la barre d'action reste visible. Sur une
@@ -1852,6 +1905,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 }
 #room .seatpick .swatch, #room .seatpick .seatx { min-height: 0; }
 #room .seatpick .seatx { height: 22px; font-size: 12px; }
+/* Le sélecteur de couleur (qui remplace « + 2ᵉ joueur ») a la même hauteur que ses voisines
+   (bulle « Jouer », « Annuler »…) dans tous les formats : 34 px, 38 px en texte agrandi. */
+#room .seatpick { height: var(--bh); min-height: var(--bh); max-height: var(--bh); }
 
 /* une ligne de liste a la même hauteur partout */
 #room #roomsList li, #room #statsList li, #room #playerList li { min-height: 40px; }
@@ -1870,7 +1926,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room #deckList li { padding-top: 7px; padding-bottom: 7px; }
 
 /* Uniformité : barre du haut, onglets Créer/Rejoindre et lignes de decks à 13 px, bulles d'en-tête à 34 px */
-#room #roomBugBtn, #room #leaveBtn, #room #tabCreate, #room #tabJoin { font-size: var(--bf); height: var(--bh); min-height: var(--bh); }
+#room #roomBugBtn, #roomSettingsBtn, #room #leaveBtn, #room #tabCreate, #room #tabJoin { font-size: var(--bf); height: var(--bh); min-height: var(--bh); }
 #room #tabCreate, #room #tabJoin { display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; line-height: 1; }
 #room #deckList li { font-size: 13px; }
 
@@ -2577,8 +2633,8 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 #gcBox .gc-tabs button { height: 34px; min-height: 34px; padding: 0 7px; font-size: 13px; font-weight: 700; line-height: 1; border-radius: 6px;
   border: 1px solid #3a434f; background: transparent; color: var(--text); }
 #gcBox .gc-tabs button:hover { background: #ffffff10; color: #fff; }
-#gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, #3a434f); }
+#gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+  border-color: #3a434f; font-weight: 700; }
 #gcCards { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
 .gc-filters { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: none; }
 /* Même flèche vers le bas pour tous les filtres du salon (Coût, Types, Couleurs, Decks de …) */
@@ -2626,8 +2682,11 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 .gc-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
 
 /* Grands écrans : Jouer et Statistiques côte à côte (même hauteur), Salles ouvertes en dessous,
-   puis le bloc Game Changers occupe l'espace restant. L'ordre iPhone ne change pas. */
-@media (min-width: 1100px) {
+   puis le bloc Game Changers occupe l'espace restant. L'ordre iPhone ne change pas.
+   1760 px : sous cette largeur, le bloc Jouer coupé en deux colonnes rognait « Moderne »,
+   les libellés de Mulligan et « Troll 2 têtes » ; on garde la colonne unique jusqu'à ce que
+   toutes les bulles tiennent. */
+@media (min-width: 1760px) {
   #room .room-col:first-child {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: max-content max-content minmax(170px, 1fr);
@@ -2640,8 +2699,8 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
   #room #roomsBox #roomsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; }
   #room #gcBox { grid-column: 1 / -1; grid-row: 3; min-height: 150px; overflow: hidden; }
 }
-/* Écrans intermédiaires (801–1099 px) : pas de côte à côte, mais le nouveau bloc reste sous les statistiques. */
-@media (min-width: 801px) and (max-width: 1099px) {
+/* Écrans intermédiaires (801–1759 px) : pas de côte à côte, mais le nouveau bloc reste sous les statistiques. */
+@media (min-width: 801px) and (max-width: 1759px) {
   #room .room-col:first-child { display: flex; flex-direction: column; overflow-y: auto; }
   #room .room-col:first-child > .panel { flex: 0 0 auto; }
   #room #roomsBox #roomsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; }
@@ -2766,3 +2825,336 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   cursor: default;
   pointer-events: none;
 }
+
+/* ---------- Gestion du deck sur téléphone (iPhone) : tout se replie au lieu de déborder ----------
+   Safari agrandit la modale si un enfant flex refuse de rétrécir (les 8 bulles d'action sur une
+   seule ligne) : la largeur de la modale est bornée et les groupes passent à la ligne. */
+#modalWrap { grid-template-columns: minmax(0, 1fr); }
+#modal { min-width: 0; max-width: 100%; }
+#modal .mb { min-width: 0; max-width: 100%; box-sizing: border-box; }
+#modal .dv-mh-brk { display: none; }
+@media (max-width: 560px) {
+  #modal .dv-mh { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  #modal .dv-mh { justify-content: center; column-gap: 5px; row-gap: 5px; }
+  #modal .dv-mh h3 { order: 0; flex: 1 1 0%; min-width: 0; overflow-wrap: anywhere; }
+  #modal .dv-mh h3 .by { display: none; }
+  /* Les actions deviennent des éléments directs de l'en-tête : Fermer reste sur la ligne du nom, les autres bulles sont centrées en dessous */
+  #modal .dv-acts { display: contents; --dv-w: 42px; }
+  #modal .dv-acts > * { order: 4; }
+  #modal .dv-acts > [data-close] { order: 2; }
+  #modal .dv-mh-brk { display: block; order: 3; flex: 0 0 100%; height: 0; }
+  #modal .dv-acts > button, #modal .dv-acts > .dv-fmt-wrap { flex: 0 0 var(--dv-w); width: var(--dv-w); min-width: 0; }
+  #modal .dv-acts > button[data-close] { flex: 0 0 auto; width: auto; min-width: 92px; }
+  /* Sept actions : Duel et Multi se partagent la place disponible. */
+  #modal .dv-acts:has(> [data-dvren]) { --dv-w: min(42px, (100% - 114px) / 5); }
+  #modal .dv-acts:has(> [data-dvren]) > .dv-fmt-wrap:has(> [data-dvfmt]) { flex: 1 0 42px; }
+  #modal .dv-ana-h { grid-template-columns: auto minmax(0, 1fr); min-width: 0; max-width: 100%; gap: 5px 6px; }
+  #modal .dv-ana-h > .blk-title:not(.dv-brkt) { grid-column: 1; grid-row: 1; }
+  #modal .dv-ana-h > .dv-brkt { grid-column: 2; grid-row: 1; justify-self: end; }
+  #modal .dv-ana-mechs { grid-column: 1 / -1; grid-row: 2; min-width: 0; max-width: 100%; justify-content: flex-start; gap: 5px 6px; }
+  #modal .dv-ana-c { min-width: 0; max-width: 100%; }
+  #modal .dv-ana-c > span { min-width: 0; max-width: 100%; }
+  #modal .dv-lh { min-width: 0; max-width: 100%; }
+  #modal .dv-views { flex: 1 1 100%; width: 100%; margin-left: 0; gap: 6px; }
+  #modal .dv-views button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+  #modal .dv-charts, #modal .dv-curve, #modal .dv-pies, #modal .dv-brd, #modal .dv-sel { min-width: 0; max-width: 100%; }
+  #modal .dv-ctabs { min-width: 0; max-width: 100%; }
+  #modal .dv-pies { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; width: 100%; }
+  #modal .dv-pie-box { width: auto; min-width: 0; padding: 4px 5px 5px; }
+  #modal .dv-pie-row { gap: 4px; min-width: 0; }
+  #modal .dv-pie-c { flex: 0 0 52px; width: 52px; height: 52px; }
+  #modal .dv-pie { width: 52px; height: 52px; }
+  #modal .dv-pie-l { min-width: 0; }
+  #modal .dv-pie-li { gap: 2px; font-size: 10px; }
+  #modal .dv-pie-li .pip.sym { width: 11px; height: 11px; flex-basis: 11px; }
+  #modal .dv-pie-li b { font-size: 10px; }
+}
+
+/* ===== Gestion du deck : sections dépliables (Liste, Analyse, Bracket, Combos, Upgrade) ===== */
+details.dv-sec { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+details.dv-sec > summary { position: relative; cursor: pointer; padding: 6px 0; list-style: none; }
+details.dv-sec > summary::-webkit-details-marker { display: none; }
+/* Flèche maison (triangle) pour maîtriser son décalage : 2 px à droite de la flèche native */
+details.dv-sec > summary::before { content: ''; position: absolute; left: -11px; top: 50%; margin-top: -4px; width: 0; height: 0;
+  border-left: 7px solid #e8ebef; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .12s; }
+details.dv-sec[open] > summary::before { transform: rotate(90deg); }
+details.dv-sec > summary > .dv-sec-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.dv-sec-h > .blk-title { flex: none; }
+.dv-sec-r { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.dv-sec-c { padding-top: 4px; }
+/* Bloc replié : on cache les filtres de vue et les badges de mécaniques (ils n'ont de sens qu'ouverts) */
+details.dv-sec:not([open]) .dv-views, details.dv-sec:not([open]) .dv-ana-mechs { display: none; }
+.dv-sec-c .dv-brd { margin-top: 0; padding-top: 0; border-top: 0; }
+.dv-sec-ana .dv-sec-h .dv-ana-mechs { flex: 1 1 160px; justify-content: center; }
+.dv-sec-list .dv-views { margin-left: auto; }
+/* Upgrades EDHREC */
+.dv-up > .muted:first-child { font-size: 12px; }
+.dv-up-g { margin-top: 10px; }
+.dv-up-g h4 { margin: 0 0 3px; font-size: 13px; }
+.dv-up-g h4 .muted { font-weight: 400; font-size: 12px; }
+.dv-up-list { display: flex; flex-direction: column; }
+.dv-up-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.dv-up-list > .dv-up-row:first-child { border-top: 0; }
+.dv-up-row .dv-th-item { flex: none; }
+.dv-up-row .dv-th { flex: 0 0 30px; width: 30px; height: 30px; }
+.dv-up-n { flex: 1 1 130px; min-width: 0; font-size: 13px; }
+.dv-up-s { flex: 0 0 auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.dv-up-s b { color: #eee; font-weight: 600; }
+.dv-up-link { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--accent); }
+/* Palette du menu ⚙ : toutes les teintes sur une seule ligne (PC et iPhone) */
+.ctx .menu-colpick { flex-wrap: nowrap; max-width: none; gap: 5px; padding: 4px 10px 8px; }
+.ctx .menu-colpick .sw { width: 22px; height: 22px; flex: 0 0 22px; }
+@media (max-width: 520px) {
+  .ctx .menu-colpick { gap: 3px; padding: 4px 6px 8px; }
+  .ctx .menu-colpick .sw { width: 18px; height: 18px; flex-basis: 18px; }
+}
+/* Grand texte : le salon (salle d'attente, bibliothèque, salles ouvertes) et la gestion du deck */
+html.txt-grand #room { --bf: 15px; --bh: 38px; --bh2: 34px; }
+html.txt-grand #room #playerList li .grow b { font-size: 17px; }
+html.txt-grand #room #playerList li .muted, html.txt-grand #room #playerList li .pinfo { font-size: 15px; }
+html.txt-grand #room #deckList li, html.txt-grand #room #roomsList li, html.txt-grand #room #statsList li { font-size: 15px; }
+html.txt-grand #room #deckList li, html.txt-grand #room #roomsList li, html.txt-grand #room #statsList li, html.txt-grand #room #playerList li { height: auto; min-height: 48px; }
+html.txt-grand #room .panel .muted, html.txt-grand #room #noRoom .muted { font-size: 14px; }
+html.txt-grand #room .status { font-size: 15px; }
+html.txt-grand #modal .dv-sec, html.txt-grand #modal .dv-r, html.txt-grand #modal .dv-g h4 { font-size: 15px; }
+html.txt-grand #modal .dv-up-n { font-size: 15px; }
+html.txt-grand #modal .dv-up-s, html.txt-grand #modal .dv-loop-res, html.txt-grand #modal .dv-ana-c { font-size: 14px; }
+
+/* Choix actif (onglets, formats, filtres de vue) : fond accent léger, bord accent et fin liseré
+   bas — moins flashy que l'accent plein, réservé aux noms de blocs. */
+#room #statsBox .stats-tabs button.on,
+#room #gcBox .gc-tabs button.on,
+#room #gcBox .gc-fmt.on,
+#room #hostControls .fmt.on,
+#room #homeTabs button.on,
+#modal .dv-views button.primary {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Noms de blocs en accent plein : bordure assortie (la règle « bordures neutres » du salon ne
+   s'applique plus qu'aux choix inactifs). */
+#room .panel .blk-title, #room .panel-head > h3 > .blk-title, #room .room-head h2.blk-title,
+#room #gcBox .gc-head .blk-title { border-color: var(--accent); }
+
+/* Bouton Fermer de la gestion du deck : mêmes couleurs que « Quitter » (taille inchangée) */
+#modal .mh .dv-acts > button[data-close] { background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#modal .mh .dv-acts > button[data-close]:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+
+/* Miniature au survol dans « Salles ouvertes » : le liseré dépasse de 2 px, on lui laisse
+   de la place dans la ligne (sinon overflow:hidden du .grow le coupait en haut et en bas). */
+#roomsList li .grow:has(.cmdart) { padding: 3px 4px; margin: -3px -4px; }
+/* Boutons « Rejoindre » (liste et code) et « Créer la salle » : skin des choix actifs */
+#room #createBtn, #room #joinBtn,
+#room #roomsList li > button.small[data-rjoin] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+#room #createBtn:hover, #room #joinBtn:hover,
+#room #roomsList li > button.small[data-rjoin]:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+
+/* Titres de blocs : même taille de texte partout (13 px ; 15 px en grand texte, y compris
+   le code de salle, les titres de la fenêtre de deck et les compteurs .muted imbriqués). */
+html.txt-grand .blk-title,
+html.txt-grand #modal .blk-title,
+html.txt-grand #room .blk-title,
+html.txt-grand #room .room-head h2.blk-title,
+html.txt-grand #room .room-head h2.blk-title code#roomCode,
+html.txt-grand #room #deckPanel .blk-title { font-size: 15px; }
+html.txt-grand .blk-title .muted,
+html.txt-grand #room .panel .blk-title .muted { font-size: 15px; }
+
+/* iPhone portrait : une partie en cours montre deux joueurs et leurs commandants ; la ligne
+   s'agrandit sur deux lignes plutôt que de couper le second pseudo et sa miniature. */
+@media (max-width: 519px) {
+  /* iPhone portrait : la ligne reste sur une seule ligne et se termine par « … » plutôt que
+     de renvoyer le second pseudo à la ligne (quitte à masquer la fin). Miniatures 30 px partout. */
+  html.touch #room #roomsList li:has(.cmdart) { height: 44px; min-height: 44px; }
+  html.touch #room #roomsList li:has(.cmdart) > .grow {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: normal;
+  }
+  html.touch #roomsList li:has(.cmdart) .plg { white-space: nowrap; }
+}
+
+/* Grand texte : les onglets du bloc Règles (Game Changers, Règles des Brackets, Bans)
+   suivent la même taille que « Actualiser » et les autres bulles de première ligne. */
+html.txt-grand #room #gcBox .gc-tabs button { height: 38px; min-height: 38px; font-size: 15px; }
+@media (max-width: 519px) {
+  html.txt-grand #room #gcBox .gc-tabs { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; gap: 4px 6px; }
+}
+
+/* Filtres du salon (type, couleur, auteur des decks) : peau de sélection dès qu'une valeur
+   réelle est choisie ; les valeurs par défaut « Tous les … » restent neutres. */
+#gcBox .gc-filters select.fil-on,
+#gcBox .gc-filters .gc-dd-btn.fil-on,
+#deckPanel #deckWho.fil-on {
+  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ---- Infobulle « Salles ouvertes » : nom de la salle au survol (ou appui long au doigt) ---- */
+#roomsList .room-name { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media (hover: hover) { #roomsList .room-name:hover { text-decoration: underline dotted; text-underline-offset: 3px; } }
+#roomTip { position: fixed; z-index: 1700; pointer-events: none; max-width: min(360px, calc(100vw - 16px)); }
+#roomTip[hidden] { display: none; }
+#roomTip .rtip { background: #12171e; border: 1px solid #3a434f; border-radius: 8px; box-shadow: 0 12px 34px #000b;
+  padding: 10px 12px; font-size: 12.5px; color: #e8ebef; display: flex; flex-direction: column; gap: 7px; }
+#roomTip .rtip-hd { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid #ffffff14; }
+#roomTip .rtip-hd b { font-size: 13px; letter-spacing: .04em; color: var(--accent, #e0a63b); }
+#roomTip .rtip-st { color: #9aa5b1; font-size: 11.5px; }
+#roomTip .rtip-pl { display: flex; flex-direction: column; gap: 5px; background: #ffffff05; border: 1px solid #ffffff0d;
+  border-radius: 6px; padding: 6px 8px; }
+#roomTip .rtip-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#roomTip .rtip-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+#roomTip .rtip-pv { flex: none; margin-left: auto; font-size: 11.5px; font-weight: 700; color: #ffb3ad;
+  background: #e5484d1f; border: 1px solid #e5484d4d; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+#roomTip .rtip-cmd { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; flex: none; border: 1px solid #ffffff24;
+  background: #222; display: inline-block; }
+#roomTip .rtip-cmd img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
+#roomTip .rtip-bf { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#roomTip .rtip-bf img { width: 26px; height: 36px; object-fit: cover; border-radius: 3px; border: 1px solid #ffffff1f;
+  background: #0d1116; display: block; }
+#roomTip .rtip-more { font-size: 11px; color: #9aa5b1; padding: 0 2px; }
+#roomTip .rtip-empty, #roomTip .rtip-wait { font-size: 11px; color: #8c98a5; font-style: italic; }
+
+
+/* iPhone : les 4 salles doivent être visibles entières (la hauteur naturelle de la liste peut
+   dépasser 194 px selon l'arrondi de Police/WebKit ; on ne rogne plus la 4e ligne). Le texte
+   d'une ligne reste sur une ligne et se balaie horizontalement au doigt pour lire la fin ;
+   « … » reste affiché au repos, puis s'efface dès qu'on a défilé. */
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  #room #roomsBox #roomsList {
+    height: auto !important; min-height: 0 !important; max-height: none !important;
+    overflow-y: visible !important; flex: 0 0 auto;
+  }
+}
+html.touch #room #roomsList li > .grow,
+html.touch #room #roomsList li:has(.cmdart) > .grow {
+  overflow-x: auto; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none; -ms-overflow-style: none;
+  overscroll-behavior-x: contain; touch-action: pan-x pan-y;
+}
+html.touch #roomsList li .grow::-webkit-scrollbar { display: none; }
+html.touch #room #roomsList li > .grow.scrolled,
+html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: clip; }
+
+
+/* iPhone : les 4 bulles du bloc Règles (🃏 Règles / GC / Brackets / Bans) tiennent sur une seule
+   ligne ; les libellés longs ne servent que sur ordinateur. */
+#gcBox .gc-lbl-sm { display: none; }
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  #gcBox .gc-lbl-lg { display: none; }
+  #gcBox .gc-lbl-sm { display: inline; }
+  #gcBox .gc-head { gap: 4px; }
+  #gcBox .gc-head h3 { flex: 0 0 auto; margin-right: auto; }
+  #gcBox .gc-head .blk-title { padding: 0 6px; }
+  #gcBox .gc-tabs { flex-wrap: nowrap; gap: 4px; white-space: nowrap; margin-left: 0; }
+  #gcBox .gc-tabs button { padding: 0 6px; white-space: nowrap; flex: 0 0 auto; }
+}
+@media (max-width: 519px) {
+  html.txt-grand #room #gcBox .gc-tabs { flex-wrap: nowrap; justify-content: flex-end; max-width: 100%; gap: 4px; }
+}
+
+/* Grand texte sur iPhone : « Game Changers » revient en entier, on resserre un peu les bulles
+   pour que les 4 (🃏 Règles / Game Changers / Brackets / Bans) tiennent toujours sur une ligne,
+   alignées sur le bord droit du bloc. */
+@media (max-width: 519px) {
+  html.txt-grand #room #gcBox .gc-head h3 { font-size: 14px; }
+  html.txt-grand #room #gcBox .gc-tabs button { height: 36px; min-height: 36px; font-size: 14px; padding: 0 5px; }
+  html.txt-grand #room #gcBox .gc-head .blk-title { padding: 0 5px; }
+}
+
+
+/* iPhone portrait : le bloc « Jouer » prend exactement la hauteur de ce qui est affiché dedans.
+   (Le paysage garde son affichage « comme sur un petit ordinateur », avec le min-height 194 px
+   de la règle desktop : ne pas l'inclure ici.) Les enfants vides ou masqués n'ajoutent plus
+   de marge en bas. */
+@media (max-width: 800px) and (orientation: portrait) {
+  #room .room-col:first-child > .panel:first-child {
+    min-height: 0 !important; height: auto !important; max-height: none !important;
+    flex: 0 0 auto !important;
+  }
+  #room .room-col:first-child > .panel:first-child > #noRoom:not([hidden]) { margin-bottom: 0; }
+  #room .room-col:first-child > .panel:first-child > #noRoom #homeStatus2:empty { display: none !important; }
+  #room .room-col:first-child > .panel:first-child > #playerList:empty,
+  #room .room-col:first-child > .panel:first-child > #hostControls:empty { display: none !important; }
+}
+
+
+/* Onglet Bans sur iPhone portrait : recherche pleine largeur, puis Duel / Multi alignés à droite. */
+@media (max-width: 800px) and (orientation: portrait) {
+  #gcBox .gc-filters-bans { flex: 0 0 100%; width: 100%; flex-wrap: nowrap; justify-content: flex-end; }
+  #gcBox .gc-filters-bans #gcBanSearch { flex: 1 1 auto; width: auto; min-width: 0; }
+}
+
+/* Règles des Brackets : chaque bracket dans sa propre bulle au lieu d'un simple trait. */
+#gcRules { display: flex; flex-direction: column; gap: 6px; }
+.gc-rule { padding: 7px 8px; border: 1px solid #3a434f; border-radius: 6px; background: rgba(255, 255, 255, 0.025); }
+.gc-rule:last-of-type { border-bottom: 1px solid #3a434f; }
+
+
+/* iPhone paysage (large écran ≥ 801 px) : même présentation « petit ordinateur » qu'en desktop,
+   deux colonnes — Jouer / Salles / Statistiques / Règles à gauche, Bibliothèque / Importer à droite. */
+@media (min-width: 801px) and (max-height: 500px) and (orientation: landscape) {
+  #room .room-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 16px; padding-top: 16px; align-items: start; }
+  #room .room-col, #room #deckSide { display: grid; gap: 16px; align-content: start; align-items: start; justify-items: stretch; height: auto; }
+  /* La colonne de gauche gardait le display:flex de la règle 801–1759 px (plus spécifique) : ses blocs
+     se réduisaient à la largeur de leur contenu (Salles ouvertes plus étroit quand la liste est vide). */
+  #room .room-col:first-child { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; justify-items: stretch; height: auto; }
+  #room .room-col:first-child > .panel { width: auto; min-width: 0; }
+  #room .room-col > .panel { margin-bottom: 0; }
+  #room .room-col:first-child > .panel:first-child { order: 0; min-height: 194px; }
+  #room #roomsBox, #room #deckPanel, #room #importPanel, #room #statsBox, #room #gcBox { order: 0; }
+}
+
+
+/* iPhone portrait : les billes de couleur du sélecteur de siège centrées dans leur barre ;
+   si elles ne tiennent pas toutes, la rangée défile horizontalement au doigt (le ✕ reste visible).
+   Le bouton « Annuler » du bloc Jouer garde sa position. */
+@media (max-width: 800px) and (orientation: portrait) {
+  #room .seatpick { justify-content: center; }
+  #room .seatpick .swrow { flex: 0 1 auto; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
+  #room .seatpick .swatch:first-child { margin-left: auto; }
+  #room .seatpick .swatch:last-child { margin-right: auto; }
+  /* Le sélecteur de couleur reste sur la ligne du titre « Jouer » (et non en dessous) :
+     titre à gauche, billes centrées dans l'espace restant, défilement au doigt si besoin.
+     « Annuler » garde sa propre ligne en dessous. */
+  #room .play-head:has(.seatpick) {
+    display: grid;
+    /* Tout sur une seule ligne : « Jouer » · billes de couleur (qui défilent au doigt) · « Annuler » */
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    column-gap: 6px; row-gap: 0;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  #room .play-head:has(.seatpick) > .blk-title { grid-column: 1; grid-row: 1; margin-right: 0; }
+  #room .play-head:has(.seatpick) > #homeTabs { grid-column: 1 / -1; }
+  #room .play-head:has(.seatpick) > #soloBox {
+    grid-column: 2; grid-row: 1; justify-self: stretch;
+    width: 100%; min-width: 0; margin-left: 0; flex: 0 1 auto;
+  }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick { flex: 1 1 auto; width: 100%; max-width: 100%; gap: 3px; padding: 0 4px; }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick .swrow {
+    gap: 3px; scroll-snap-type: x proximity;
+    padding-right: 16px; /* la dernière bille s'arrête avant le dégradé quand on a fini de défiler */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent 100%);
+  }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick .swatch { width: 15px; height: 15px; max-height: 15px; scroll-snap-align: start; }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick .seatx { width: 18px; height: 18px; max-height: 18px; }
+  #room .play-head:has(.seatpick) > #cancelBtn { grid-column: 3; grid-row: 1; justify-self: end; margin-left: 0; }
+}
+
+/* Le nombre de decks dans le titre « Bibliothèque » a la même couleur que le mot, donc il suit
+   la couleur du joueur (comme toute la bulle de titre). */
+#deckPanel .blk-title #deckCount { color: inherit; }
