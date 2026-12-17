@@ -28395,5 +28395,890 @@ t('Rise of the Witch-king : chaque joueur sacrifie, puis on peut renvoyer un aut
   return true;
 });
 
+// Lot 596 : Shaile, Dean of Radiance — filtre Forge « EnteredUnder You » (ThisTurnEntered+EnteredUnder)
+// Shaile : « {T} : Put a +1/+1 counter on each creature that entered the battlefield under your control this turn. »
+t('Shaile, Dean of Radiance : {T} → marqueur +1/+1 sur les seules créatures arrivées chez toi ce tour', () => {
+  const sk = k('Shaile, Dean of Radiance // Embrose, Dean of Shadow');
+  const cov = MT.Rules.coverage(db, sk);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  const shaile = H.add(s, 'A', sk, 'battlefield');
+  const ownNew = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ownOld = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const oppNew = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[ownNew].zT = s.turn.n; s.cards[ownOld].zT = s.turn.n - 1; s.cards[oppNew].zT = s.turn.n;
+  const acts = MT.Rules.info(db, { key: sk, level: 99, counters: {} }).acts; // avant activation
+  const idx = acts.findIndex((a) => /entered the battlefield/.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité PutCounterAll introuvable dans info().acts';
+  if (H.act(s, 'A', { type: 'activate', id: shaile, idx }) === false) return 'activation refusée';
+  H.resolve(s);
+  if (!(s.cards[ownNew].counters || {})['+1/+1']) return 'la créature arrivée ce tour chez toi n’a pas reçu de marqueur';
+  if ((s.cards[ownOld].counters || {})['+1/+1']) return 'une créature arrivée plus tôt a reçu un marqueur';
+  if ((s.cards[oppNew].counters || {})['+1/+1']) return 'une créature adverse a reçu un marqueur';
+  if ((s.cards[shaile].counters || {})['+1/+1']) return 'Shaile elle-même a reçu un marqueur';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  return true;
+});
+
+// Swordsworn Cavalier : « CARDNAME has first strike as long as another Knight entered the battlefield under your control this turn. »
+t('Swordsworn Cavalier : initiative tant qu’un autre Chevalier est arrivé chez toi ce tour', () => {
+  const ck = k('Swordsworn Cavalier');
+  const cov = MT.Rules.coverage(db, ck);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  const cav = H.add(s, 'A', ck, 'battlefield');
+  const knight = H.add(s, 'A', k('Knight of the White Orchid'), 'battlefield');
+  s.cards[knight].zT = s.turn.n;
+  MT.Rules.sba(s);
+  if (!MT.Rules.kwOf(s, s.cards[cav])['first strike']) return 'pas d’initiative avec un Chevalier allié arrivé ce tour';
+  s.turn = { pid: 'A', n: s.turn.n + 1, step: 'main1' };
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[cav])['first strike']) return 'initiative conservée au tour suivant';
+  const oppK = H.add(s, 'B', k('Knight of the White Orchid'), 'battlefield');
+  s.cards[oppK].zT = s.turn.n;
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[cav])['first strike']) return 'un Chevalier adverse a donné l’initiative';
+  return true;
+});
+
+// Lot 597 : Tempting Contract — RepeatOptionalForEachPlayer (chaque adversaire décide) + PlayerCountRememberedOwner$Amount
+// « Au début de votre entretien, chaque adversaire peut créer un jeton Trésor. Pour chaque adversaire qui fait ainsi, vous créez un jeton Trésor. »
+t('Tempting Contract : chaque adversaire peut créer un Trésor, toi un par adversaire qui accepte', () => {
+  const ck = k('Tempting Contract');
+  const cov = MT.Rules.coverage(db, ck);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game3(db);
+  H.add(s, 'A', ck, 'battlefield');
+  MT.Rules.enter(s, 'upkeep');
+  const asked = [];
+  for (let i = 0; i < 40 && (s.stack.length || (s.choices || []).length); i++) {
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      if (ch.kind === 'ask') asked.push(ch.pid);
+      MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: ch.pid === 'B' });
+      continue;
+    }
+    const q = s.prio ? s.prio.pid : 'A';
+    MT.Rules.action(s, q, { type: 'pass' });
+  }
+  if (asked.join(',') !== 'B,C') return 'questions posées à ' + JSON.stringify(asked);
+  const tre = (p) => Object.values(s.cards).filter((c) => c.token && s.players[p].zones.battlefield.includes(c.id) && /treasure/.test(c.key)).length;
+  if (tre('B') !== 1) return 'B (accepte) devrait avoir 1 trésor, a ' + tre('B');
+  if (tre('C') !== 0) return 'C (refuse) ne devrait pas avoir de trésor, a ' + tre('C');
+  if (tre('A') !== 1) return 'A (un adversaire a accepté) devrait avoir 1 trésor, a ' + tre('A');
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  if ((s.choices || []).length) return 'question restée en attente';
+  // les deux adversaires acceptent : A crée 2 trésors
+  const s2 = H.game3(db);
+  H.add(s2, 'A', ck, 'battlefield');
+  MT.Rules.enter(s2, 'upkeep');
+  for (let i = 0; i < 40 && (s2.stack.length || (s2.choices || []).length); i++) {
+    const ch = (s2.choices || [])[0];
+    if (ch) { if (ch.kind === 'ask') MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, answer: true }); continue; }
+    MT.Rules.action(s2, s2.prio ? s2.prio.pid : 'A', { type: 'pass' });
+  }
+  const tre2 = Object.values(s2.cards).filter((c) => c.token && s2.players.A.zones.battlefield.includes(c.id) && /treasure/.test(c.key)).length;
+  if (tre2 !== 2) return 'A (deux adversaires acceptent) devrait avoir 2 trésors, a ' + tre2;
+  return true;
+});
+
+// Lot 598 : Raggadragga, Goreguts Boss — filtre Forge hasManaAbility (statique + déclencheur d'attaque)
+// « Each creature you control with a mana ability gets +2/+2. » / « Whenever a creature you control with a mana ability attacks, untap it. »
+t('Raggadragga, Goreguts Boss : créatures à capacité de mana +2/+2 et dégagées en attaquant', () => {
+  const ck = k('Raggadragga, Goreguts Boss');
+  const cov = MT.Rules.coverage(db, ck);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  H.add(s, 'A', ck, 'battlefield');
+  const elves = H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); // {T} : ajoute {G} → capacité de mana
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // aucune capacité de mana
+  const oppElves = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  MT.Rules.sba(s);
+  const pe = MT.Rules.pt(s, s.cards[elves]), pb = MT.Rules.pt(s, s.cards[bears]), po = MT.Rules.pt(s, s.cards[oppElves]);
+  if (pe.p !== 3 || pe.t !== 3) return 'Llanowar Elves devrait être 3/3, obtenu ' + pe.p + '/' + pe.t;
+  if (pb.p !== 2 || pb.t !== 2) return 'Grizzly Bears ne doit pas grossir, obtenu ' + pb.p + '/' + pb.t;
+  if (po.p !== 1 || po.t !== 1) return 'Llanowar Elves adverse ne doit pas grossir, obtenu ' + po.p + '/' + po.t;
+  // Attaque avec les Elfes : ils s'engagent, le déclencheur les dégage ensuite.
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: elves, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (s.cards[elves].tapped) return 'Llanowar Elves attaquant devrait être dégagé par le déclencheur';
+  if (s.combat.attackers[elves] !== 'B') return 'Llanowar Elves n’attaque plus B : ' + JSON.stringify(s.combat.attackers);
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  return true;
+});
+
+// 599. The Ninth Doctor : entretien supplémentaire après l’étape de dégagement
+t('The Ninth Doctor : se dégager à l’étape de dégagement donne un entretien supplémentaire', () => {
+  const kn = 'c99f59c0-5cce-41a4-908f-d34e2c697419';
+  const db2 = Object.assign({}, db, {
+    [kn]: { key: kn, name: 'The Ninth Doctor', type: 'Legendary Creature — Time Lord Doctor', cost: '{1}{U}{R}', cmc: 3, power: '2', toughness: '2',
+      text: 'Haste\nInto the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step.',
+      forge: 'Name:The Ninth Doctor\nK:Haste\nT:Mode$ Untaps | Phase$ Untap | ValidCard$ Card.Self+ActivePlayerCtrl | TriggerZones$ Battlefield | Execute$ TrigAddPhase | TriggerDescription$ Into the TARDIS — Whenever CARDNAME becomes untapped during your untap step, you get an additional upkeep step after this step.\nSVar:TrigAddPhase:DB$ AddPhase | ExtraPhase$ Upkeep' },
+  });
+  const mk = (pid, step) => { const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 7, step }; s.prio = { pid: 'A', passed: [] };
+    const id = H.add(s, pid, kn, 'battlefield'); s.cards[id].tapped = true; return { s, id }; };
+  // 1) Il se dégage pendant l'étape de dégagement de A : déclencheur, +1 entretien
+  const { s } = mk('A', 'untap');
+  MT.Rules.enter(s, 'untap');
+  H.resolve(s);
+  if (s.turn.extraUpkeep !== 1) return 'The Ninth Doctor : extraUpkeep=' + s.turn.extraUpkeep;
+  // 2) L'étape de pioche est bien remplacée par l'entretien supplémentaire (consommé)
+  MT.Rules.enter(s, 'draw');
+  if (s.turn.step !== 'upkeep' || s.turn.extraUpkeep !== 0) return 'entretien supplémentaire non joué (step=' + s.turn.step + ', extra=' + s.turn.extraUpkeep + ')';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  // 3) Dégager hors de l'étape de dégagement ne déclenche rien
+  const { s: s2, id: id2 } = mk('A', 'main1');
+  MT.Rules._apply(s2, { kind: 'spell', ctrl: 'A', key: kn, targets: [{ id: id2 }] }, 'Untap target creature.', s2.cards[id2]);
+  if (s2.cards[id2].tapped) return 'la créature n’a pas été dégagée par l’effet';
+  if (s2.stack.length || s2.turn.extraUpkeep != null) return 'déclenchement hors étape de dégagement (stack=' + s2.stack.length + ')';
+  // 4) La créature d'un autre joueur ne se dégage pas pendant l'étape de dégagement de A
+  const { s: s3, id: id3 } = mk('B', 'untap');
+  MT.Rules.enter(s3, 'untap');
+  if (!s3.cards[id3].tapped) return 'la créature de B s’est dégagée pendant le tour de A';
+  if (s3.stack.length || s3.turn.extraUpkeep != null) return 'déclenchement pour la créature de B';
+  return true;
+});
+
+// 600. Ethereal Valkyrie : « Whenever this creature enters or attacks, draw a card, then exile a card from
+// your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}. »
+// ChangeZone Forge Foretold$ / ForetoldCost$ n'étaient acceptés ni par fgWhy ni appliqués : la carte
+// restait en « ✋ à faire à la main » et aucune prédiction n'était posée.
+t('Ethereal Valkyrie : exil face cachée, devient prédite, coût de prédiction = coût de mana − {2}', () => {
+  const kv = 'f0f7c3df-52f8-4835-a18f-69e56ffa3432';
+  const db2 = Object.assign({}, db, {
+    [kv]: { key: kv, name: 'Ethereal Valkyrie', type: 'Creature — Spirit Angel', cost: '{4}{W}{U}', cmc: 6, power: '4', toughness: '4',
+      text: "Flying\nWhenever this creature enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}. (On a later turn, you may cast it for its foretell cost, even if this creature has left the battlefield.)",
+      forge: 'Name:Ethereal Valkyrie\nK:Flying\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ DBDraw | TriggerDescription$ Whenever CARDNAME enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}.\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ DBDraw | Secondary$ True | TriggerDescription$ Whenever CARDNAME enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}.\nSVar:DBDraw:DB$ Draw | SubAbility$ DBExile\nSVar:DBExile:DB$ ChangeZone | Origin$ Hand | Destination$ Exile | ChangeType$ Card | ChangeNum$ 1 | ExileFaceDown$ True | Mandatory$ True | Foretold$ True | ForetoldCost$ True' } });
+  const cov = MT.Rules.coverage(db2, kv);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db2);
+  const valk = H.add(s, 'A', kv, 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Island'), 'library');
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: valk, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (!s.players.A.searching) return 'l’exil de la main n’a pas ouvert de choix (pile=' + s.stack.length + ')';
+  H.act(s, 'A', { type: 'searchPick', id: bears });
+  if (s.players.A.searching) H.act(s, 'A', { type: 'searchDone' });
+  if (H.zone(s, bears) !== 'exile') return 'la carte choisie n’est pas en exil : ' + H.zone(s, bears);
+  const ex = s.cards[bears];
+  if (!ex.faceDown) return 'la carte exilée n’est pas face cachée';
+  if (ex.foretold !== s.turn.n) return 'foretold=' + ex.foretold + ' (tour ' + s.turn.n + ' attendu)';
+  if (ex.foretoldCost !== '{G}') return 'coût de prédiction=' + ex.foretoldCost + ' ({G} attendu, {1}{G} − {2})';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  // Même tour : pas de lancement pour le coût de prédiction.
+  const sameTurn = MT.Rules.castCheck(s, 'A', bears, { alt: 'foretell' });
+  if (sameTurn.ok) return 'lancement possible le tour même';
+  // Tour suivant : lançable pour {G} avec un seul terrain vert (le coût normal {1}{G} en demanderait deux).
+  s.turn = { pid: 'A', n: 32, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ways = (MT.Rules.altPlays(s, 'A') || []).find((x) => x.id === bears);
+  if (!ways || !ways.ways.some((w) => w.alt === 'foretell')) return 'voie de prédiction absente : ' + JSON.stringify(ways);
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: forest });
+  const chk = MT.Rules.castCheck(s, 'A', bears, { alt: 'foretell' });
+  if (!chk.ok) return 'lancement refusé au tour suivant : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: bears, alt: 'foretell' });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'battlefield') return 'la carte prédite n’arrive pas en jeu : ' + H.zone(s, bears);
+  if (!s.cards[forest].tapped) return 'le coût {G} n’a pas été payé';
+  return true;
+});
+
+// 601. The Foretold Soldier : « This creature must be blocked if able. » + « Whenever this creature deals
+// damage, exile it face down. It becomes foretold. » — la ligne statique n'était pas lue (donc « other »)
+// et ChangeZone Foretold$ refusé ; la créature ne devenait jamais prédite en quittant le champ de bataille.
+t('The Foretold Soldier : doit être bloquée si possible ; blessures → exilée face cachée et prédite', () => {
+  const ks = '02a45719-ee4a-49c4-96ec-a140cd6e1547';
+  const db2 = Object.assign({}, db, {
+    [ks]: { key: ks, name: 'The Foretold Soldier', type: 'Creature — Alien Zombie Soldier', cost: '{2}{G}{G}', cmc: 4, power: '6', toughness: '6',
+      text: "This creature must be blocked if able.\nThis creature can't be blocked by more than one creature.\nWhenever this creature deals damage, exile it face down. It becomes foretold.\nForetell {1}{G} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+      forge: 'Name:The Foretold Soldier\nK:Foretell:1 G\nK:CARDNAME must be blocked if able.\nS:Mode$ MinMaxBlocker | ValidCard$ Card.Self | Max$ 1 | Description$ CARDNAME can\'t be blocked by more than one creature.\nT:Mode$ DamageDealtOnce | ValidSource$ Card.Self | Execute$ TrigExile | TriggerDescription$ Whenever CARDNAME deals damage, exile it face down. It becomes foretold.\nSVar:TrigExile:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | Defined$ Self | ExileFaceDown$ True | Mandatory$ True | Foretold$ True' } });
+  const cov = MT.Rules.coverage(db2, ks);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const st = MT.Rules.info(db2, { key: ks }).statics;
+  if (!st.some((x) => x.mustBlocked && x.scope === 'self')) return 'statique « doit être bloquée » absente : ' + JSON.stringify(st);
+  // 1) Blocage obligatoire : B ne peut pas confirmer sans bloquer.
+  const s = H.game(db2); s.turn = { pid: 'A', n: 40, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const sold = H.add(s, 'A', ks, 'battlefield');
+  const blk = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: sold, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' }); H.resolve(s);
+  MT.Rules.enter(s, 'blockers');
+  H.act(s, 'B', { type: 'confirmBlock' });
+  if (!s.lastWarn || !/doit être bloquée/.test(s.lastWarn.msg || '')) return 'blocage nul accepté : ' + JSON.stringify(s.lastWarn);
+  H.act(s, 'B', { type: 'block', id: blk, att: sold }); H.act(s, 'B', { type: 'confirmBlock' });
+  if (s.combat.blockers[blk] !== sold) return 'blocage refusé : ' + JSON.stringify(s.combat.blockers);
+  // 2) Blessures → exilée face cachée, prédite, coût de prédiction = son coût imprimé {1}{G}
+  const s2 = H.game(db2); s2.turn = { pid: 'A', n: 41, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const sold2 = H.add(s2, 'A', ks, 'battlefield');
+  const giant = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[sold2], 'A', s2.cards[giant], 1, false);
+  H.resolve(s2);
+  if (H.zone(s2, sold2) !== 'exile') return 'après blessures, zone=' + H.zone(s2, sold2);
+  const ex = s2.cards[sold2];
+  if (!ex.faceDown || ex.foretold !== s2.turn.n) return 'faceDown=' + ex.faceDown + ' foretold=' + ex.foretold;
+  if (s2.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  s2.turn = { pid: 'A', n: 42, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const ways = (MT.Rules.altPlays(s2, 'A') || []).find((x) => x.id === sold2);
+  if (!ways || !ways.ways.some((w) => w.alt === 'foretell')) return 'voie de prédiction absente : ' + JSON.stringify(ways);
+  return true;
+});
+
+// 602. Infiltration (Sneak) : coût alternatif pendant l'étape de déclaration des bloqueurs — on renvoie un
+// attaquant non bloqué que l'on contrôle, la créature arrive engagée et attaquante. Karai et Turncoat Kunoichi
+// lisent en plus « Card.sneaked » / « Card.ThisTurnEntered+sneaked » (« si le coût d'infiltration a été payé »).
+const mkSneak = (key, name, type, cost, cmc, p, t, text, forge) => ({ key, name, type, cost, cmc, power: p, toughness: t, text, forge });
+const splForge = `Name:Splinter, Hamato Yoshi
+K:Sneak:B
+K:Menace
+S:Mode$ Continuous | Affected$ Ninja.Other+YouCtrl | AddPower$ 1 | AddToughness$ 1 | Description$ Other Ninjas you control get +1/+1.`;
+const splText = `Sneak {B} (You may cast this spell for {B} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)
+Menace (This creature can't be blocked except by two or more creatures.)
+Other Ninjas you control get +1/+1.`;
+const dbSpl = Object.assign({}, db, { splSneak1: mkSneak('splSneak1', 'Splinter, Hamato Yoshi', 'Legendary Creature — Mutant Ninja Rat', '{1}{B}', 2, '1', '3', splText, splForge) });
+
+t('Splinter, Hamato Yoshi : infiltration — renvoie un attaquant non bloqué, arrive engagé et attaquant', () => {
+  const cov = MT.Rules.coverage(dbSpl, 'splSneak1');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(dbSpl); s.turn = { pid: 'A', n: 20, step: 'blockers' }; s.prio = { pid: 'A', passed: [] };
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const sp = H.add(s, 'A', 'splSneak1', 'hand');
+  s.combat = { attackers: { [atk]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+  s.players.A.pool = { B: 1 }; // le coût imprimé {1}{B} n'est pas payable : seul le coût d'infiltration {B} part
+  const ha = MT.Rules.handAlts(s, 'A', s.cards[sp]);
+  const idx = ha.findIndex((h) => h.sneak);
+  if (idx < 0) return 'voie d’infiltration absente : ' + JSON.stringify(ha.map((h) => h.via));
+  if (!ha[idx].ok || !ha[idx].cands.includes(atk)) return 'attaquant non bloqué attendu comme candidat : ' + JSON.stringify(ha[idx]);
+  if (MT.Rules.castCheck(s, 'A', sp, { hAlt: idx }).ok) return 'lancement accepté sans créature à renvoyer';
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp, hAlt: idx, pick: atk }, 'A');
+  if (!s.players.A.zones.hand.includes(atk)) return 'l’attaquant n’est pas revenu en main';
+  H.resolve(s);
+  const c = s.cards[sp];
+  if (!s.players.A.zones.battlefield.includes(sp)) return 'Splinter n’arrive pas : ' + H.zone(s, sp);
+  if (!c.tapped) return 'Splinter n’est pas engagé';
+  if (!(s.combat && s.combat.attackers && s.combat.attackers[sp] === 'B')) return 'Splinter n’attaque pas : ' + JSON.stringify(s.combat && s.combat.attackers);
+  if (c.sneakT !== s.turn.n) return 'sneakT=' + c.sneakT;
+  // un attaquant bloqué ne peut pas être renvoyé pour infiltration
+  const s2 = H.game(dbSpl); s2.turn = { pid: 'A', n: 20, step: 'blockers' }; s2.prio = { pid: 'A', passed: [] };
+  const a2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield'); const b2 = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  const sp2 = H.add(s2, 'A', 'splSneak1', 'hand');
+  s2.combat = { attackers: { [a2]: 'B' }, blockers: { [b2]: a2 }, extra: {}, pw: {}, pending: [] };
+  const ha2 = MT.Rules.handAlts(s2, 'A', s2.cards[sp2]).find((h) => h.sneak);
+  if (ha2.ok || ha2.cands.length) return 'un attaquant bloqué est accepté : ' + JSON.stringify(ha2);
+  // hors de l'étape de déclaration des bloqueurs : aucune cible
+  s2.turn.step = 'main1'; s2.combat = { attackers: { [a2]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+  const ha3 = MT.Rules.handAlts(s2, 'A', s2.cards[sp2]).find((h) => h.sneak);
+  if (ha3.ok || ha3.cands.length) return 'infiltration possible hors de l’étape des bloqueurs : ' + JSON.stringify(ha3);
+  return true;
+});
+
+const karForge = `Name:Karai, Future of the Foot
+K:Sneak:2 W B
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigReturn | TriggerZones$ Battlefield | TriggerDescription$ Whenever NICKNAME deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.
+SVar:TrigReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature card in your graveyard | ConditionDefined$ Self | ConditionPresent$ Card.ThisTurnEntered+sneaked | ConditionCompare$ EQ0 | SubAbility$ DBRevive
+SVar:DBRevive:DB$ ChangeZone | Defined$ Targeted | Origin$ Graveyard | Destination$ Battlefield | ConditionDefined$ Self | ConditionPresent$ Card.ThisTurnEntered+sneaked`;
+const karText = `Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. She enters tapped and attacking.)
+Whenever Karai deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.`;
+const dbKar = Object.assign({}, db, { karSneak1: mkSneak('karSneak1', 'Karai, Future of the Foot', 'Legendary Creature — Human Ninja', '{1}{W}{B}', 3, '3', '3', karText, karForge) });
+
+t('Karai, Future of the Foot : infiltration → la carte revient sur le champ de bataille au lieu de la main', () => {
+  const cov = MT.Rules.coverage(dbKar, 'karSneak1');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  // 1) lancée par infiltration : le déclencheur renvoie la carte sur le champ de bataille
+  {
+    const s = H.game(dbKar); s.turn = { pid: 'A', n: 30, step: 'blockers' }; s.prio = { pid: 'A', passed: [] };
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const kar = H.add(s, 'A', 'karSneak1', 'hand');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+    s.combat = { attackers: { [atk]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+    s.players.A.pool = { C: 2, W: 1, B: 1 };
+    const hi = MT.Rules.handAlts(s, 'A', s.cards[kar]).findIndex((h) => h.sneak);
+    if (hi < 0) return 'voie d’infiltration absente';
+    MT.Rules.action(s, 'A', { type: 'cast', id: kar, hAlt: hi, pick: atk }, 'A');
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(kar)) return 'Karai n’arrive pas : ' + H.zone(s, kar);
+    if (!(s.combat && s.combat.attackers && s.combat.attackers[kar] === 'B')) return 'Karai n’attaque pas';
+    MT.Rules.dealDamage(s, s.cards[kar], 'A', { pid: 'B' }, 3, true);
+    for (let i = 0; i < 30; i++) {
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.nT && !(top.targets || []).length) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: giant }] }); continue; }
+      if (!s.stack.length && !(s.choices || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (H.zone(s, giant) !== 'battlefield') return 'infiltrée : la carte va en ' + H.zone(s, giant) + ' au lieu du champ de bataille';
+  }
+  // 2) lancée normalement (sans infiltration) : la carte revient en main
+  {
+    const s = H.game(dbKar); s.turn = { pid: 'A', n: 31, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const kar = H.add(s, 'A', 'karSneak1', 'hand');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+    s.players.A.pool = { C: 1, W: 1, B: 1 };
+    MT.Rules.action(s, 'A', { type: 'cast', id: kar }, 'A');
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(kar)) return 'Karai (lancement normal) n’arrive pas';
+    MT.Rules.dealDamage(s, s.cards[kar], 'A', { pid: 'B' }, 3, true);
+    for (let i = 0; i < 30; i++) {
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.nT && !(top.targets || []).length) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: giant }] }); continue; }
+      if (!s.stack.length && !(s.choices || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (!s.players.A.zones.hand.includes(giant)) return 'sans infiltration : la carte va en ' + H.zone(s, giant) + ' au lieu de la main';
+  }
+  return true;
+});
+
+const tcForge = `Name:Turncoat Kunoichi
+K:Sneak:2 W B
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTrap | TriggerDescription$ When this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile the chosen creature.
+SVar:TrigTrap:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | Duration$ UntilHostLeavesPlay | ConditionDefined$ TriggeredCard | ConditionPresent$ Card.sneaked | ConditionCompare$ EQ0 | SubAbility$ DBExile
+SVar:DBExile:DB$ ChangeZone | Defined$ Targeted | Origin$ Battlefield | Destination$ Exile | ConditionDefined$ TriggeredCard | ConditionPresent$ Card.sneaked`;
+const tcText = `Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. It enters tapped and attacking.)
+When this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile the chosen creature.`;
+const dbTc = Object.assign({}, db, { tcSneak1: mkSneak('tcSneak1', 'Turncoat Kunoichi', 'Creature — Mutant Ninja Fox', '{2}{W}', 3, '3', '2', tcText, tcForge) });
+
+t('Turncoat Kunoichi : infiltration → exile définitive ; lancement normal → exil jusqu’au départ de la créature', () => {
+  const cov = MT.Rules.coverage(dbTc, 'tcSneak1');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  // 1) infiltrée : la cible est exilée définitivement
+  {
+    const s = H.game(dbTc); s.turn = { pid: 'A', n: 40, step: 'blockers' }; s.prio = { pid: 'A', passed: [] };
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const tc = H.add(s, 'A', 'tcSneak1', 'hand');
+    const prey = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.combat = { attackers: { [atk]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+    s.players.A.pool = { C: 2, W: 1, B: 1 };
+    const hi = MT.Rules.handAlts(s, 'A', s.cards[tc]).findIndex((h) => h.sneak);
+    if (hi < 0) return 'voie d’infiltration absente';
+    MT.Rules.action(s, 'A', { type: 'cast', id: tc, hAlt: hi, pick: atk }, 'A');
+    for (let i = 0; i < 40; i++) {
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.nT && !(top.targets || []).length) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: prey }] }); continue; }
+      if (!s.stack.length && !(s.choices || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (H.zone(s, prey) !== 'exile') return 'cible non exilée : ' + H.zone(s, prey);
+    MT.Rules.dealDamage(s, s.cards[atk], 'A', s.cards[tc], 5, false); MT.Rules.sba(s); H.resolve(s);
+    if (H.zone(s, tc) !== 'graveyard') return 'Turncoat ne meurt pas : ' + H.zone(s, tc);
+    if (H.zone(s, prey) !== 'exile') return 'infiltrée : la cible revient du ' + H.zone(s, prey) + ' au départ de Turncoat';
+  }
+  // 2) lancée normalement : exil jusqu'au départ de Turncoat, puis retour
+  {
+    const s = H.game(dbTc); s.turn = { pid: 'A', n: 41, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const tc = H.add(s, 'A', 'tcSneak1', 'hand');
+    const prey = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.players.A.pool = { C: 2, W: 1 };
+    MT.Rules.action(s, 'A', { type: 'cast', id: tc }, 'A');
+    for (let i = 0; i < 40; i++) {
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.nT && !(top.targets || []).length) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: prey }] }); continue; }
+      if (!s.stack.length && !(s.choices || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (H.zone(s, prey) !== 'exile') return 'sans infiltration : cible non exilée : ' + H.zone(s, prey);
+    MT.Rules.dealDamage(s, s.cards[prey], 'B', s.cards[tc], 0, false);
+    const src = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[tc], 5, false); MT.Rules.sba(s); H.resolve(s);
+    if (H.zone(s, tc) !== 'graveyard') return 'Turncoat (normale) ne meurt pas : ' + H.zone(s, tc);
+    if (H.zone(s, prey) !== 'battlefield') return 'la cible n’est pas revenue du ' + H.zone(s, prey) + ' après le départ de Turncoat';
+  }
+  return true;
+});
+
+// 603. Wildfire Devils : « When CARDNAME enters and at the beginning of your upkeep, choose a player at random.
+// That player exiles an instant or sorcery card from their graveyard. Copy that card. You may cast the copy
+// without paying its mana cost. » — ChangeZone (DefinedPlayer$ ChosenPlayer, Origin$ Graveyard, Hidden$ True)
+// était refusé (« r13 ») : le déclencheur entier tombait (aucune carte exilée, aucune copie lancée).
+const wdForge = `Name:Wildfire Devils
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChoosePlayer | TriggerDescription$ When CARDNAME enters and at the beginning of your upkeep, choose a player at random. That player exiles an instant or sorcery card from their graveyard. Copy that card. You may cast the copy without paying its mana cost.
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | Execute$ TrigChoosePlayer | TriggerZones$ Battlefield | Secondary$ True | TriggerDescription$ When CARDNAME enters and at the beginning of your upkeep, choose a player at random. That player exiles an instant or sorcery card from their graveyard. Copy that card. You may cast the copy without paying its mana cost.
+SVar:TrigChoosePlayer:DB$ ChoosePlayer | Defined$ You | Choices$ Player | Random$ True | SubAbility$ DBExile
+SVar:DBExile:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | DefinedPlayer$ ChosenPlayer | Mandatory$ True | ChangeType$ Instant,Sorcery | ChangeNum$ 1 | Hidden$ True | IsCurse$ True | Chooser$ ChosenPlayer | RememberChanged$ True | SubAbility$ DBPlay
+SVar:DBPlay:DB$ Play | Valid$ Card.IsRemembered+ExiledWithSource | ValidSA$ Spell | ValidZone$ Exile | Amount$ All | WithoutManaCost$ True | Optional$ True | CopyCard$ True | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearChosenPlayer$ True`;
+const wdText = `When Wildfire Devils enters and at the beginning of your upkeep, choose a player at random. That player exiles an instant or sorcery card from their graveyard. Copy that card. You may cast the copy without paying its mana cost.`;
+const dbWd = Object.assign({}, db, { wdDevils1: { key: 'wdDevils1', name: 'Wildfire Devils', type: 'Creature — Devil', cost: '{2}{R}{R}', cmc: 4, power: '4', toughness: '3', text: wdText, forge: wdForge } });
+
+t('Wildfire Devils : reconnue par la couverture (joueur au hasard, exil du cimetière, copie lancée)', () => {
+  const cov = MT.Rules.coverage(dbWd, 'wdDevils1');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  return true;
+});
+
+t('Wildfire Devils : le joueur choisi exile un éphémère/rituel de son cimetière, la copie est lancée gratuitement', () => {
+  H.yes = true;
+  const s = H.game(dbWd); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const wd = H.add(s, 'A', 'wdDevils1', 'hand');
+  const tuneA = H.add(s, 'A', k('Tune the Narrative'), 'graveyard');
+  const tuneB = H.add(s, 'B', k('Tune the Narrative'), 'graveyard');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  for (const id of H.lands(s, 'A', k('Mountain'), 4)) H.act(s, 'A', { type: 'tapMana', id });
+  H.act(s, 'A', { type: 'cast', id: wd });
+  H.resolve(s);
+  if (H.zone(s, wd) !== 'battlefield') return 'Wildfire Devils n’arrive pas : ' + H.zone(s, wd);
+  const chosen = s.cards[wd].chosenPlayer;
+  if (chosen !== 'A' && chosen !== 'B') return 'aucun joueur choisi : ' + chosen;
+  // le joueur choisi choisit la carte de son cimetière
+  const pCh = s.players[chosen];
+  if (!pCh.searching || !pCh.search) return 'aucune fenêtre de cimetière pour le joueur choisi (' + chosen + ')';
+  const pick = chosen === 'A' ? tuneA : tuneB;
+  const other = chosen === 'A' ? tuneB : tuneA;
+  MT.Rules.action(s, chosen, { type: 'searchPick', id: pick });
+  H.resolve(s);
+  if (H.zone(s, pick) !== 'exile') return 'la carte du joueur choisi n’est pas exilée : ' + H.zone(s, pick);
+  if (H.zone(s, other) !== 'graveyard') return 'la carte de l’autre cimetière a été déplacée : ' + H.zone(s, other);
+  if (!(s.cards[pick].exBy === wd)) return 'la carte exilée n’est pas rattachée à Wildfire Devils (exBy)';
+  if (!s.players.A.zones.graveyard.includes(pick) && H.zone(s, pick) !== 'exile') return 'la copie a déplacé la carte : ' + H.zone(s, pick);
+  if (H.zone(s, pick) !== 'exile') return 'la carte physique ne reste pas en exil après la copie : ' + H.zone(s, pick);
+  if (!s.players.A.zones.hand.length) return 'la copie de Tune the Narrative ne s’est pas résolue (A n’a pas pioché)';
+  if (((s.players.A.pc || {}).energy || 0) < 2) return 'la copie ne s’est pas résolue (pas d’énergie gagnée)';
+  return true;
+});
+
+// 604. Breeches, the Blastmaker : « Whenever you cast your second spell each turn, you may sacrifice an
+// artifact. If you do, flip a coin. When you win the flip, copy that spell. … When you lose the flip,
+// CARDNAME deals damage equal to that spell's mana value to any target. » — `Defined$ Spawner>TriggeredSpellAbility`
+// (Copie du sort déclencheur depuis le FlipCoin réflexif) était refusé (« def Spawner>TriggeredSpellAbility »),
+// le nœud CopySpellAbility et la branche LoseSubAbility tombaient.
+const brForge = `Name:Breeches, the Blastmaker
+K:Menace
+T:Mode$ SpellCast | ValidCard$ Card.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigFlip | ValidActivatingPlayer$ You | ActivatorThisTurnCast$ EQ2 | TriggerDescription$ Whenever you cast your second spell each turn, you may sacrifice an artifact. If you do, flip a coin. When you win the flip, copy that spell. You may choose new targets for the copy. When you lose the flip, CARDNAME deals damage equal to that spell's mana value to any target.
+SVar:TrigFlip:AB$ FlipCoin | Cost$ Sac<1/Artifact> | WinSubAbility$ DBImmediateTrigDamageCopy | LoseSubAbility$ DBImmediateTrigDamage
+SVar:DBImmediateTrigDamageCopy:DB$ ImmediateTrigger | Execute$ TrigCopy | TriggerDescription$ When you win the flip, copy that spell. You may choose new targets for the copy.
+SVar:TrigCopy:DB$ CopySpellAbility | Defined$ Spawner>TriggeredSpellAbility | MayChooseTarget$ True
+SVar:DBImmediateTrigDamage:DB$ ImmediateTrigger | Execute$ TrigDamage | TriggerDescription$ When you lose the flip, CARDNAME deals damage equal to that spell's mana value to any target.
+SVar:TrigDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ X
+SVar:X:Spawner>TriggeredSpellAbility$CardManaCost`;
+const brText = `Menace
+Whenever you cast your second spell each turn, you may sacrifice an artifact. If you do, flip a coin. When you win the flip, copy that spell. You may choose new targets for the copy. When you lose the flip, Breeches deals damage equal to that spell's mana value to any target.`;
+const dbBr = Object.assign({}, db, { brBlast1: { key: 'brBlast1', name: 'Breeches, the Blastmaker', type: 'Legendary Creature — Goblin Pirate', cost: '{1}{U}{R}', cmc: 3, power: '3', toughness: '3', text: brText, forge: brForge } });
+function brResolve(s) {
+  for (let i = 0; i < 120 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    const tgt = s.stack.find((x) => x.needT && !(x.targets || []).length);
+    if (tgt) { MT.Rules.action(s, tgt.ctrl, { type: 'setTargets', sid: tgt.sid, targets: [{ pid: 'B' }] }); continue; }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+}
+
+t('Breeches, the Blastmaker : reconnue par la couverture (copie du sort, dégâts = valeur de mana)', () => {
+  const cov = MT.Rules.coverage(dbBr, 'brBlast1');
+  return cov.manual.length || cov.trigUnknown.length || cov.other.length ? 'lignes non couvertes : ' + JSON.stringify(cov) : true;
+});
+
+t('Breeches, the Blastmaker : 2ᵉ sort + pièce gagnée → artefact sacrifié, sort copié et résolu deux fois', () => {
+  H.yes = true;
+  const s = H.game(dbBr); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'brBlast1', 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const first = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const second = H.add(s, 'A', k('Ponder'), 'hand');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+  H.act(s, 'A', { type: 'cast', id: first, free: true }); H.resolve(s);
+  if (H.zone(s, ring) !== 'battlefield') return 'le premier sort ne doit pas déclencher Breeches';
+  const rnd = Math.random; Math.random = () => 0.1; // gagne la pièce
+  try { H.act(s, 'A', { type: 'cast', id: second, free: true }); brResolve(s); } finally { Math.random = rnd; }
+  if (H.zone(s, ring) !== 'graveyard') return 'Sol Ring non sacrifié : ' + H.zone(s, ring);
+  const msgs = H.log(s, 200);
+  if (!msgs.some((m) => /^Micka copie Ponder\.$/.test(m))) return 'Ponder n’a pas été copié';
+  const res = msgs.filter((m) => /^(?:La copie de )?Ponder se résout\.$/.test(m)).length;
+  if (res !== 2) return 'résolutions de Ponder = ' + res + ' (2 attendues : original + copie)';
+  if ((s.choices || []).length || s.stack.length) return 'choix/pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (msgs.some((m) => /✋/.test(m))) return '✋ dans le journal';
+  return true;
+});
+
+t('Breeches, the Blastmaker : 2ᵉ sort + pièce perdue → dégâts = valeur de mana du sort (4 pour Hill Giant)', () => {
+  H.yes = true;
+  const s = H.game(dbBr); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.B.life = 20;
+  H.add(s, 'A', 'brBlast1', 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const first = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const second = H.add(s, 'A', k('Hill Giant'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: first, free: true }); H.resolve(s);
+  const rnd = Math.random; Math.random = () => 0.9; // perd la pièce
+  try { H.act(s, 'A', { type: 'cast', id: second, free: true }); brResolve(s); } finally { Math.random = rnd; }
+  if (H.zone(s, ring) !== 'graveyard') return 'Sol Ring non sacrifié : ' + H.zone(s, ring);
+  if (s.players.B.life !== 16) return 'vie de Bob = ' + s.players.B.life + ' (16 attendu : 20 − 4)';
+  const msgs = H.log(s, 200);
+  if (msgs.some((m) => /copie de Hill Giant/.test(m))) return 'un sort ne doit pas être copié en cas de pièce perdue';
+  if ((s.choices || []).length || s.stack.length) return 'choix/pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (msgs.some((m) => /✋/.test(m))) return '✋ dans le journal';
+  return true;
+});
+
+// 605. Cybership / The Cyber-Controller : cartes mises face cachée « 2/2 Cyberman artifact creatures »
+// (FaceDown$ + FaceDownPower$ + FaceDownToughness$ + FaceDownSetType$ sur Dig et ChangeZone, GainControl$ sur Dig,
+// Defined$ Remembered.Creature). Avant : « param Dig.GainControl » / « param ChangeZone.FaceDownPower », aucune
+// carte déplacée, aucun type Cyberman.
+const cybForge = `Name:Cybership
+K:Flying
+K:Crew:4
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | Execute$ TrigDig | CombatDamage$ True | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+SVar:TrigDig:DB$ Dig | Defined$ TriggeredTarget | DigNum$ 2 | GainControl$ True | ChangeNum$ All | DestinationZone$ Battlefield | FaceDown$ True | FaceDownPower$ 2 | FaceDownToughness$ 2 | FaceDownSetType$ Artifact & Creature & Cyberman`;
+const cybText = `Flying
+Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+Crew 4`;
+const ctlForge = `Name:The Cyber-Controller
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill1 | TriggerDescription$ When CARDNAME enters, each opponent mills X cards. Put all creature cards milled this way onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+SVar:TrigMill1:DB$ Mill | Defined$ Opponent | NumCards$ X | RememberMilled$ True | SubAbility$ DBChangeZoneAll
+SVar:DBChangeZoneAll:DB$ ChangeZone | Origin$ Graveyard,Exile | GainControl$ True | Destination$ Battlefield | Defined$ Remembered.Creature | FaceDown$ True | FaceDownPower$ 2 | FaceDownToughness$ 2 | FaceDownSetType$ Artifact & Creature & Cyberman | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+S:Mode$ Continuous | Affected$ Creature.Artifact+YouCtrl+Other | AddToughness$ 1 | AddPower$ 1 | Description$ Other artifact creatures you control get +1/+1.
+SVar:X:Count$xPaid`;
+const ctlText = `When The Cyber-Controller enters, each opponent mills X cards. Put all creature cards milled this way onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.
+Other artifact creatures you control get +1/+1.`;
+const dbCyber = Object.assign({}, db, {
+  cybShip: { key: 'cybShip', name: 'Cybership', type: 'Artifact — Vehicle', cost: '{6}', cmc: 6, power: '8', toughness: '8', text: cybText, forge: cybForge },
+  cybCtl: { key: 'cybCtl', name: 'The Cyber-Controller', type: 'Legendary Artifact Creature — Cyberman', cost: '{X}{U}{U}{B}', cmc: 3, power: '3', toughness: '3', text: ctlText, forge: ctlForge },
+});
+
+t('Cybership : reconnue par la couverture (cartes face cachée 2/2 Cyberman)', () => {
+  const cov = MT.Rules.coverage(dbCyber, 'cybShip');
+  return cov.manual.length || cov.trigUnknown.length || cov.other.length ? 'lignes non couvertes : ' + JSON.stringify(cov) : true;
+});
+
+t('Cybership : blessures de combat → 2 cartes de la bibliothèque adverse face cachée sous contrôle de A (artefact créature Cyberman 2/2)', () => {
+  const s = H.game(dbCyber); s.turn = { pid: 'A', n: 50, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+  const ship = H.add(s, 'A', 'cybShip', 'battlefield'); s.cards[ship].crewed = true; // piloté : c'est une créature
+  const l1 = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const l2 = H.add(s, 'B', k('Sol Ring'), 'library');
+  s.combat = { attackers: { [ship]: 'B' }, blockers: {}, blocked: {}, pw: {}, declared: true };
+  MT.Rules._combatDamage(s, false);
+  H.resolve(s);
+  const mine = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && (c.id === l1 || c.id === l2));
+  if (mine.length !== 2) return 'cartes arrivées sous le contrôle de A : ' + mine.length + ' (2 attendues)';
+  if (s.players.B.zones.library.includes(l1) || s.players.B.zones.library.includes(l2)) return 'des cartes sont restées dans la bibliothèque de B';
+  for (const c of mine) {
+    if (!c.faceDown) return 'carte pas face cachée : ' + c.key;
+    const ty = MT.Rules.info(s.db, c).type;
+    if (!MT.Rules.isType(s.db, c, 'Artifact') || !MT.Rules.isType(s.db, c, 'Creature') || !MT.Rules.isType(s.db, c, 'Cyberman')) return 'type face cachée = ' + ty;
+    const p = MT.Rules.pt(s, c);
+    if (p.p !== 2 || p.t !== 2) return 'force/endurance face cachée = ' + p.p + '/' + p.t + ' (2/2 attendu)';
+  }
+  if ((s.choices || []).length || s.stack.length) return 'choix/pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (H.log(s, 200).some((m) => /✋/.test(m))) return '✋ dans le journal';
+  return true;
+});
+
+t('The Cyber-Controller : reconnue par la couverture (meule X, cartes de créature face cachée 2/2 Cyberman)', () => {
+  const cov = MT.Rules.coverage(dbCyber, 'cybCtl');
+  return cov.manual.length || cov.trigUnknown.length || cov.other.length ? 'lignes non couvertes : ' + JSON.stringify(cov) : true;
+});
+
+t('The Cyber-Controller : à l’arrivée avec X=2, l’adversaire meule 2 cartes — la créature arrive face cachée (artefact Cyberman 2/2, +1/+1 de la statique → 3/3), l’artefact reste au cimetière', () => {
+  const s = H.game(dbCyber); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const creLib = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const artLib = H.add(s, 'B', k('Sol Ring'), 'library');
+  s.players.B.zones.library = [creLib, artLib];
+  const ctl = H.add(s, 'A', 'cybCtl', 'hand');
+  H.act(s, 'A', { type: 'cast', id: ctl, free: true, x: 2 });
+  H.resolve(s);
+  if (H.zone(s, ctl) !== 'battlefield') return 'The Cyber-Controller n’est pas arrivé : ' + H.zone(s, ctl);
+  if (H.zone(s, artLib) !== 'graveyard') return 'Sol Ring meulé n’est pas au cimetière : ' + H.zone(s, artLib);
+  if (H.zone(s, creLib) !== 'battlefield') return 'la créature meulée n’est pas sur le champ de bataille : ' + H.zone(s, creLib);
+  const c = s.cards[creLib];
+  if (c.ctrl !== 'A') return 'contrôleur de la carte face cachée = ' + c.ctrl + ' (A attendu)';
+  if (!c.faceDown) return 'la carte n’est pas face cachée';
+  const ty = MT.Rules.info(s.db, c).type;
+  if (!MT.Rules.isType(s.db, c, 'Artifact') || !MT.Rules.isType(s.db, c, 'Creature') || !MT.Rules.isType(s.db, c, 'Cyberman')) return 'type face cachée = ' + ty;
+  const p = MT.Rules.pt(s, c);
+  if (p.p !== 3 || p.t !== 3) return 'force/endurance = ' + p.p + '/' + p.t + ' (3/3 attendu : 2/2 Cyberman + « autres créatures-artefacts +1/+1 »)';
+  if ((s.choices || []).length || s.stack.length) return 'choix/pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (H.log(s, 200).some((m) => /✋/.test(m))) return '✋ dans le journal';
+  return true;
+});
+
+const ravForge = `Name:Ravenous Slime
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerLE2 | Description$ CARDNAME can't be blocked by creatures with power 2 or less.
+R:Event$ Moved | ActiveZones$ Battlefield | Origin$ Battlefield | Destination$ Graveyard | ValidLKI$ Creature.OppCtrl | ReplaceWith$ Exile | Description$ If a creature an opponent controls would die, instead exile it and put a number of +1/+1 counters equal to that creature's power on CARDNAME.
+SVar:Exile:DB$ ChangeZone | Defined$ ReplacedCard | Origin$ Battlefield | Destination$ Exile | SubAbility$ DBPutCounter
+SVar:DBPutCounter:DB$ PutCounter | CounterType$ P1P1 | CounterNum$ X | Defined$ Self
+SVar:X:ReplacedCardLKI$CardPower`;
+const ravText = `This creature can't be blocked by creatures with power 2 or less.
+If a creature an opponent controls would die, instead exile it and put a number of +1/+1 counters equal to that creature's power on this creature.`;
+const dbRav = Object.assign({}, db, {
+  ravSlime: { key: 'ravSlime', name: 'Ravenous Slime', type: 'Creature — Ooze', cost: '{2}{G}', cmc: 3, power: '1', toughness: '1', text: ravText, forge: ravForge },
+});
+
+t('Ravenous Slime : reconnue par la couverture (remplacement : exil et marqueurs +1/+1 = force)', () => {
+  const cov = MT.Rules.coverage(dbRav, 'ravSlime');
+  return cov.manual.length || cov.trigUnknown.length || cov.other.length ? 'lignes non couvertes : ' + JSON.stringify(cov) : true;
+});
+
+t('Ravenous Slime : une créature adverse 2/2 qui meurt est exilée et donne deux marqueurs +1/+1 à la Limace', () => {
+  const s = H.game(dbRav); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const slime = H.add(s, 'A', 'ravSlime', 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[slime], 'A', s.cards[bear], 5, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, bear) !== 'exile') return 'la créature morte n’est pas exilée : ' + H.zone(s, bear);
+  if (H.zone(s, slime) !== 'battlefield') return 'la Limace a quitté le champ de bataille : ' + H.zone(s, slime);
+  const ctr = (s.cards[slime].counters || {})['+1/+1'] || 0;
+  if (ctr !== 2) return 'marqueurs +1/+1 sur la Limace = ' + ctr + ' (2 attendu, force de la créature exilée)';
+  const p = MT.Rules.pt(s, s.cards[slime]);
+  if (p.p !== 3 || p.t !== 3) return 'force/endurance = ' + p.p + '/' + p.t + ' (3/3 attendu)';
+  return true;
+});
+
+t('Nightkin Ambusher : imblocable seulement quand le joueur défenseur a un marqueur rad (Player.Condition Counters.RAD)', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nk = H.add(s, 'A', k('Nightkin Ambusher'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  if (!MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[nk])) return 'sans marqueur rad, le bloqueur est refusé à tort';
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Nightkin Ambusher'), targets: [{ pid: 'B' }] }, 'target player gets four rad counters', s.cards[nk]);
+  if (!((s.players.B.pc || {}).rad > 0)) return 'l’effet n’a pas donné de marqueur rad à B : ' + JSON.stringify(s.players.B.pc);
+  if (MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[nk])) return 'avec un marqueur rad, le bloqueur est encore accepté';
+  const s2 = H.game(db); s2.turn = { pid: 'A', n: 50, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const nk2 = H.add(s2, 'A', k('Nightkin Ambusher'), 'battlefield');
+  const bear2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  s2.players.B.rad = 1;
+  if (MT.Rules.canBlockAtt(s2, s2.cards[bear2], s2.cards[nk2])) return 'un marqueur rad (champ rad) n’est pas pris en compte';
+  const s3 = H.game(db); s3.turn = { pid: 'A', n: 50, step: 'main1' }; s3.prio = { pid: 'A', passed: [] };
+  const nk3 = H.add(s3, 'A', k('Nightkin Ambusher'), 'battlefield');
+  const bear3 = H.add(s3, 'B', k('Grizzly Bears'), 'battlefield');
+  s3.players.A.rad = 1;
+  if (!MT.Rules.canBlockAtt(s3, s3.cards[bear3], s3.cards[nk3])) return 'un rad sur l’attaquant ne doit pas rendre la créature imblocable';
+  const cov = MT.Rules.coverage(db, k('Nightkin Ambusher'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'lignes non couvertes : ' + JSON.stringify(gaps) : true;
+});
+
+const nwForge = `Name:Nowhere to Run
+K:Flash
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPump | TriggerDescription$ When CARDNAME enters, target creature an opponent controls gets -3/-3 until end of turn.
+SVar:TrigPump:DB$ Pump | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | NumAtt$ -3 | NumDef$ -3 | IsCurse$ True
+S:Mode$ IgnoreHexproof | ValidEntity$ Creature.OppCtrl | Description$ Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.
+S:Mode$ DisableTriggers | Secondary$ True | ValidTrigger$ Triggered.Ward | ValidCard$ Creature.OppCtrl+inZoneBattlefield | Description$ Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.`;
+const nwText = `Flash
+When this enchantment enters, target creature an opponent controls gets -3/-3 until end of turn.
+Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.`;
+const dbNW = Object.assign({}, db, {
+  nwRun: { key: 'nwRun', name: 'Nowhere to Run', type: 'Enchantment', cost: '{1}{B}', cmc: 2, text: nwText, forge: nwForge },
+});
+
+t('Nowhere to Run : reconnue par la couverture (IgnoreHexproof + DisableTriggers Ward)', () => {
+  const cov = MT.Rules.coverage(dbNW, 'nwRun');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'lignes non couvertes : ' + JSON.stringify(gaps) : true;
+});
+
+t('Nowhere to Run : les créatures adverses ciblables malgré hexproof et sans déclencher ward', () => {
+  const castAndTargetIds = (withNW, targetName) => {
+    const s = H.game(dbNW); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (withNW) H.add(s, 'A', 'nwRun', 'battlefield');
+    const foe = H.add(s, 'B', k(targetName), 'battlefield');
+    const mur = H.add(s, 'A', k('Murder'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: mur, free: true });
+    const it = s.stack.find((x) => x.cardId === mur);
+    if (!it) return { err: 'le sort n’a pas été lancé' };
+    const ids = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((t) => t.id).filter(Boolean);
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: foe }] });
+    const ward = (s.choices || []).some((c) => c.op && c.op.op === 'ward');
+    return { ids, hasFoe: ids.includes(foe), ward };
+  };
+  const sans = castAndTargetIds(false, 'Geist of Saint Traft');
+  if (sans.hasFoe) return 'sans Nowhere to Run, Geist (hexproof) est proposé à tort';
+  const avec = castAndTargetIds(true, 'Geist of Saint Traft');
+  if (avec.err) return avec.err;
+  if (!avec.hasFoe) return 'avec Nowhere to Run, Geist (hexproof) n’est pas proposé';
+  const mahaSans = castAndTargetIds(false, 'Maha, Its Feathers Night');
+  if (!mahaSans.ward) return 'sans Nowhere to Run, la protection (ward) de Maha ne se déclenche pas';
+  const mahaAvec = castAndTargetIds(true, 'Maha, Its Feathers Night');
+  if (mahaAvec.err) return mahaAvec.err;
+  if (!mahaAvec.hasFoe) return 'avec Nowhere to Run, Maha n’est pas proposé comme cible';
+  if (mahaAvec.ward) return 'avec Nowhere to Run, la protection (ward) de Maha se déclenche encore';
+  return true;
+});
+
+const cmForge = `Name:Captain Marvel, Apex Avenger
+K:Flying
+K:Double Strike
+K:Indestructible
+T:Mode$ CounterPlayerAddedAll | ValidObject$ Creature.inRealZoneBattlefield+Other+nonKree | TriggerZones$ Battlefield | ValidSource$ You | Execute$ TrigPutCounter | TriggerDescription$ Whenever you put one or more counters on another creature, if it's not a Kree, you may put the same number and kind of counters on NICKNAME.
+SVar:TrigPutCounter:DB$ PutCounter | Placer$ TriggeredSource | TriggeredCounterMap$ True | Defined$ Self | Optional$ True | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ0
+SVar:X:TriggeredObject$Valid Kree`;
+const cmText = `Flying, double strike, indestructible
+Whenever you put one or more counters on another creature, if it's not a Kree, you may put the same number and kind of counters on Captain Marvel.`;
+const dbCM = Object.assign({}, db, {
+  cmApex: { key: 'cmApex', name: 'Captain Marvel, Apex Avenger', type: 'Legendary Creature — Human Kree Hero', cost: '{5}{R}{W}', cmc: 7, power: '4', toughness: '4', text: cmText, forge: cmForge },
+  cmKree: { key: 'cmKree', name: 'Kree Trooper', type: 'Creature — Kree Soldier', cost: '{1}{R}', cmc: 2, power: '2', toughness: '2', text: 'Flying', forge: 'Name:Kree Trooper\nK:Flying' },
+});
+
+t('Captain Marvel, Apex Avenger : reconnue par la couverture (CounterPlayerAddedAll + TriggeredCounterMap)', () => {
+  const cov = MT.Rules.coverage(dbCM, 'cmApex');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const inf = MT.Rules.info(dbCM, dbCM.cmApex);
+  if (!inf.trig.some((x) => x.fg && x.fg.Mode === 'CounterPlayerAddedAll' && x.fgx === 'TrigPutCounter')) return 'déclencheur Forge absent de info().trig : ' + JSON.stringify(inf.trig.map((x) => x.ev));
+  return true;
+});
+
+t('Captain Marvel, Apex Avenger : les mêmes marqueurs (sorte et nombre) qu’un autre non-Kree, jamais sur un Kree ni si on refuse', () => {
+  const run = (otherKey, yes) => {
+    const s = H.game(dbCM); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const cm = H.add(s, 'A', 'cmApex', 'battlefield');
+    const other = H.add(s, 'A', otherKey, 'battlefield');
+    H.yes = yes;
+    try {
+      MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: otherKey, targets: [{ id: other }] }, 'Put two +1/+1 counters on target creature.', s.cards[other]);
+      MT.Rules.sba(s);
+      const declenche = s.stack.length;
+      for (let i = 0; i < 20 && (s.stack.length || (s.choices || []).length); i++) {
+        if ((s.choices || []).length) { H.answer(s); continue; }
+        const p = s.prio ? s.prio.pid : 'A'; MT.Rules.action(s, p, { type: 'pass' });
+      }
+      return { declenche, autre: ((s.cards[other].counters || {})['+1/+1'] || 0), marvel: ((s.cards[cm].counters || {})['+1/+1'] || 0) };
+    } finally { H.yes = true; }
+  };
+  const oui = run(k('Grizzly Bears'), true);
+  if (!oui.declenche) return 'aucun déclencheur quand un autre non-Kree reçoit des marqueurs';
+  if (oui.autre !== 2 || oui.marvel !== 2) return 'marqueurs : autre=' + oui.autre + ', Captain Marvel=' + oui.marvel + ' (2 et 2 attendus)';
+  const non = run(k('Grizzly Bears'), false);
+  if (non.marvel !== 0) return 'refuser le « you may » donne quand même ' + non.marvel + ' marqueur(s) à Captain Marvel';
+  const kree = run('cmKree', true);
+  if (kree.declenche || kree.marvel !== 0) return 'un Kree ne doit pas déclencher la capacité (déclencheur=' + kree.declenche + ', marvel=' + kree.marvel + ')';
+  return true;
+});
+
+t('Feather, the Redeemed : un sort ciblant une créature qu’on contrôle est exilé à la résolution puis revient en main au début de l’étape de fin', () => {
+  const featherKey = k('Feather, the Redeemed'), shockKey = k('Shock');
+  const run = (withFeather, targetOwn) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const fev = withFeather ? H.add(s, 'A', featherKey, 'battlefield') : null;
+    const bear = H.add(s, targetOwn ? 'A' : 'B', k('Grizzly Bears'), 'battlefield');
+    const sh = H.add(s, 'A', shockKey, 'hand');
+    H.act(s, 'A', { type: 'cast', id: sh, free: true });
+    const it = s.stack.find((x) => x.cardId === sh);
+    if (!it) return { err: 'Shock non lancé' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: targetOwn && fev ? fev : bear }] });
+    H.resolve(s);
+    const z1 = H.zone(s, sh);
+    MT.Rules._forceStep(s, 'end'); H.resolve(s);
+    return { z1, z2: H.zone(s, sh) };
+  };
+  const own = run(true, true);
+  if (own.err) return own.err;
+  if (own.z1 !== 'exile') return 'avec Feather, le sort devrait être exilé à la résolution (zone ' + own.z1 + ')';
+  if (own.z2 !== 'hand') return 'avec Feather, le sort devrait revenir en main au début de l’étape de fin (zone ' + own.z2 + ')';
+  const noF = run(false, true);
+  if (noF.z1 !== 'graveyard') return 'sans Feather, le sort doit aller au cimetière (zone ' + noF.z1 + ')';
+  const opp = run(true, false);
+  if (opp.z1 !== 'graveyard') return 'avec Feather, un sort ciblant une créature adverse ne doit pas être exilé (zone ' + opp.z1 + ')';
+  const cov = MT.Rules.coverage(db, featherKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
+t('Quickling : renvoyer une autre créature qu’on contrôle en main empêche le sacrifice ; sans renvoi, Quickling est sacrifié', () => {
+  const run = (choice) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const qk = H.add(s, 'A', k('Quickling'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.pickValue = choice === 'bear' ? bear : choice;
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[qk], pid: 'A', from: 'hand', to: 'battlefield' });
+    H.resolve(s, 12);
+    H.pickValue = null;
+    return { qk: H.zone(s, qk), bear: H.zone(s, bear) };
+  };
+  const ret = run('bear');
+  if (ret.bear !== 'hand') return 'la créature renvoyée devrait être en main (zone ' + ret.bear + ')';
+  if (ret.qk !== 'battlefield') return 'Quickling ne devrait pas être sacrifié quand on renvoie une créature (zone ' + ret.qk + ')';
+  const no = run('__none');
+  if (no.qk !== 'graveyard') return 'sans renvoi, Quickling doit être sacrifié (zone ' + no.qk + ')';
+  if (no.bear !== 'battlefield') return 'sans renvoi, l’autre créature reste sur le champ (zone ' + no.bear + ')';
+  const cov = MT.Rules.coverage(db, k('Quickling'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
+t('Halo Forager : payer {X}, lancer gratuitement un éphémère de valeur X du cimetière puis l’exiler ; un X sans cible ne pose rien', () => {
+  const run = (x) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const hf = H.add(s, 'A', k('Halo Forager'), 'hand');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+    for (let i = 0; i < 5; i++) { H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield'); }
+    H.act(s, 'A', { type: 'cast', id: hf, free: true });
+    for (let i = 0; i < 22; i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.op && ch.op.op === 'fgXGen') { H.act(s, ch.pid, { type: 'choose', cid: ch.cid, value: String(x) }); continue; }
+        H.answer(s); continue;
+      }
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.needT && !(top.targets || []).length) {
+        const cands = MT.Rules.tgtCands(s, 'A', top.sid, 0);
+        if (cands.length) {
+          if (cands.some((t) => t.id === bolt)) H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: bolt }] });
+          else H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ pid: 'B' }] });
+        }
+        continue;
+      }
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    return { boltZone: H.zone(s, bolt), lifeB: s.players.B.life, hfZone: H.zone(s, hf), stack: s.stack.length, choices: (s.choices || []).length };
+  };
+  const un = run(1);
+  if (un.boltZone !== 'exile') return 'avec X=1, Lightning Bolt (valeur 1) doit être lancé sans payer puis exilé (zone ' + un.boltZone + ')';
+  if (un.lifeB !== 17) return 'avec X=1, Lightning Bolt doit infliger 3 blessures (vie B = ' + un.lifeB + ')';
+  if (un.hfZone !== 'battlefield') return 'Halo Forager doit rester sur le champ (zone ' + un.hfZone + ')';
+  const deux = run(2);
+  if (deux.boltZone !== 'graveyard') return 'avec X=2, Lightning Bolt (valeur 1) ne doit pas être lancé (zone ' + deux.boltZone + ')';
+  if (deux.lifeB !== 20) return 'avec X=2, aucune blessure attendue (vie B = ' + deux.lifeB + ')';
+  if (deux.stack || deux.choices) return 'avec X=2 et aucune carte de valeur 2, la capacité ne doit pas rester en attente (pile ' + deux.stack + ', choix ' + deux.choices + ')';
+  const cov = MT.Rules.coverage(db, k('Halo Forager'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
+t('Carth the Lion : les capacités de loyauté que tu actives coûtent +1 (un +2 pose deux marqueurs, une −10 passe avec 9)', () => {
+  const essai = (avecCarth) => {
+    const s = H.game(db);
+    if (avecCarth) H.add(s, 'A', k('Carth the Lion'), 'battlefield');
+    const jace = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+    for (let i = 0; i < 3; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    MT.Rules.sba(s);
+    s.cards[jace].counters['loyauté'] = 3; // loyalty imprimée (le banc ne passe pas par onEnter)
+    const acts = MT.Rules.info(db, s.cards[jace]).acts;
+    const idxPlus = acts.findIndex((a) => a.loyalty === 2);
+    if (idxPlus < 0) return 'capacité +2 introuvable : ' + JSON.stringify(acts.map((a) => a.loyalty));
+    MT.Rules.action(s, 'A', { type: 'activate', id: jace, idx: idxPlus });
+    H.resolve(s);
+    const apres = s.cards[jace].counters['loyauté'];
+    // −10 avec 9 marqueurs : refusée sans la taxe (−10), acceptée avec (−10 + 1 = −9)
+    const s2 = H.game(db);
+    if (avecCarth) H.add(s2, 'A', k('Carth the Lion'), 'battlefield');
+    const j2 = H.add(s2, 'A', k('Jace Beleren'), 'battlefield');
+    MT.Rules.sba(s2); s2.cards[j2].counters['loyauté'] = 9;
+    const i10 = MT.Rules.info(db, s2.cards[j2]).acts.findIndex((a) => a.loyalty === -10);
+    const chk = i10 < 0 ? null : MT.Rules.activateCheck(s2, 'A', j2, i10, {});
+    return { apres, ok10: !!(chk && chk.ok), why10: chk && chk.why };
+  };
+  const sans = essai(false), avec = essai(true);
+  if (typeof sans === 'string') return sans;
+  if (typeof avec === 'string') return avec;
+  if (sans.apres !== 5) return 'sans Carth, +2 doit laisser 5 marqueurs (3 + 2), vu ' + sans.apres;
+  if (avec.apres !== 6) return 'avec Carth, +2 doit laisser 6 marqueurs (3 + 2 + 1), vu ' + avec.apres;
+  if (sans.ok10) return 'sans Carth, −10 avec 9 marqueurs doit être refusée';
+  if (!avec.ok10) return 'avec Carth, −10 avec 9 marqueurs doit être acceptée (' + avec.why10 + ')';
+  const cov = MT.Rules.coverage(db, k('Carth the Lion'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
+console.log(`
+${ok} OK, ${ko} échec(s)`);
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
