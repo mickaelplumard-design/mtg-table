@@ -3021,3 +3021,24 @@ html.txt-grand #room #gcBox .gc-tabs button { height: 38px; min-height: 38px; fo
   background: #0d1116; display: block; }
 #roomTip .rtip-more { font-size: 11px; color: #9aa5b1; padding: 0 2px; }
 #roomTip .rtip-empty, #roomTip .rtip-wait { font-size: 11px; color: #8c98a5; font-style: italic; }
+
+
+/* iPhone : les 4 salles doivent être visibles entières (la hauteur naturelle de la liste peut
+   dépasser 194 px selon l'arrondi de Police/WebKit ; on ne rogne plus la 4e ligne). Le texte
+   d'une ligne reste sur une ligne et se balaie horizontalement au doigt pour lire la fin ;
+   « … » reste affiché au repos, puis s'efface dès qu'on a défilé. */
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  #room #roomsBox #roomsList {
+    height: auto !important; min-height: 0 !important; max-height: none !important;
+    overflow-y: visible !important; flex: 0 0 auto;
+  }
+}
+html.touch #room #roomsList li > .grow,
+html.touch #room #roomsList li:has(.cmdart) > .grow {
+  overflow-x: auto; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none; -ms-overflow-style: none;
+  overscroll-behavior-x: contain; touch-action: pan-x pan-y;
+}
+html.touch #roomsList li .grow::-webkit-scrollbar { display: none; }
+html.touch #room #roomsList li > .grow.scrolled,
+html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: clip; }

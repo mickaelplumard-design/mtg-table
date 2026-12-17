@@ -1303,17 +1303,8 @@
             + (hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
           : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     });
-    // La salle où je suis (encore au salon) reste visible en tête de liste
-    const hereOk = /^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game');
-    let hereWho = plTxt([LS.get('mt.name', '')], {});
-    if (hereOk) {
-      const herePl = (V && V.order && V.order.length) ? plTxtJeu(V) : [];
-      hereWho = plTxtGame({ pl: herePl, players: [LS.get('mt.name', '')], code: curCode });
-      tips.set(curCode, { code: curCode, phase: 'lobby', turn: 0,
-        players: roomTipPlayers(herePl, [LS.get('mt.name', '')], {}), needState: false });
-    }
-    const hereHTML = hereOk
-      ? `<li class="here"><span class="grow"><b class="room-name" data-rtip="${esc(curCode)}">${esc(curCode)}</b> <span class="muted">${hereWho}</span></span></li>` : '';
+    // La salle où je suis n'occupe pas une ligne de « Salles ouvertes » : son code est déjà dans
+    // l'en-tête du salon ; les 4 lignes servent aux 4 salles ouvertes que je peux rejoindre.
     // Partie en cours ramenée au salon (« Quitter » en partie) : elle reste dans Salles ouvertes,
     // avec un bouton « Reprendre » (au lieu d'un bouton séparé dans le bloc Jouer).
     const pausedHereOk = !!(V && V.phase === 'game' && V.auSalon && /^[A-Z0-9]{4,}$/.test(curCode));
@@ -1326,14 +1317,21 @@
         <span class="muted">${plTxtGame({ pl: plTxtJeu(V), code: curCode })}</span></span>
         <button class="small primary" data-rreprendre="1" title="Reprendre la partie là où elle en était">Reprendre</button></li>` : '';
     const rl = $('#roomsList');
-    // La liste est bloquée à 4 salles ouvertes visibles (les plus prioritaires : ma salle en pause,
-    // la salle où je suis, les salles annoncées puis mes parties sauvegardées).
-    const shownRows = [pausedHere, hereHTML].concat(otherRows, mineRows).filter(Boolean).slice(0, 4);
+    // La liste est bloquée à 4 salles ouvertes visibles : ma partie en pause (s'il y en a une),
+    // puis les salles annoncées et mes parties sauvegardées (hors salle où je suis déjà).
+    const shownRows = [pausedHere].concat(otherRows, mineRows).filter(Boolean).slice(0, 4);
     const html = shownRows.join('') || '<li class="muted">Aucune salle ouverte.</li>';
     roomTips = tips;
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
     // reconstruisait la liste et effaçait le ✓ armé, la suppression ne partait jamais.
-    if (rl && rl.dataset.html !== html) { hideRoomTip(); rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl); }
+    if (rl && rl.dataset.html !== html) {
+      hideRoomTip(); rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl);
+      // iPhone : le texte d'une ligne défile horizontalement au doigt ; tant qu'on n'a pas
+      // défilé il montre « … », une fois défilé on retire l'ellipse pour lire la fin.
+      rl.querySelectorAll('.grow').forEach((g) => {
+        g.addEventListener('scroll', () => g.classList.toggle('scrolled', g.scrollLeft > 1), { passive: true });
+      });
+    }
   }
   // Codes dont la poubelle est armée (✓) : conservés hors du HTML pour survivre à un redessin
   const armes = new Map();
