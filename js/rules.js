@@ -6514,6 +6514,7 @@
     } else if (tgt.id) {
       const c = s.cards[tgt.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return 0;
       if (isCreature(s.db, c)) { const left = Math.max(0, pt(s, c).t - (c.damage || 0)); excess = n - (kw.deathtouch ? Math.min(1, left) : left); } // blessures en trop (ExcessDamage)
+      c.lastExcess = excess > 0 ? excess : 0; // « ExcessSVar$ X » (DealDamage) : relu par la suite de la chaîne Forge
       if (isType(s.db, c, 'Planeswalker') && !isCreature(s.db, c)) {
         c.counters['loyauté'] = Math.max(0, (c.counters['loyauté'] || 0) - n);
       } else if (kw.infect || kw.wither || (src && fgStat(s, 'WitherDamage', { card: src }))) {
@@ -6820,7 +6821,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'TriggeredCounterMap'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -7104,6 +7105,8 @@
     if (/^\d+$/.test(m[2])) return true;
     if (m[2] === 'VoteNum') return true; // nombre de voix (Vote StoreVoteNum)
     if (m[2] === 'Wins') return true; // gains d'une série « flip a coin until you lose » (FlipCoin), lu par NumCopies$ Wins
+    // SVar rempli à la résolution par « DealDamage | ExcessSVar$ X » (blessures en trop), relu par LifeAmount$ X
+    if (Object.values(sc.svar || {}).some((v) => new RegExp('(^|[|\\s])ExcessSVar\\$ ' + m[2] + '(?=[|\\s]|$)').test(String(v)))) return true;
     if (m[2] === 'OddResults' || m[2] === 'EvenResults') return true; // dés impairs / pairs du dernier RollDice (Clown Car)
     if (m[2] === 'ConvertedManaCost') return true; // valeur de mana de la carte concernée (PlayCost$ PayEnergy<ConvertedManaCost>)
     if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) return true; // X payé (Memory Deluge) — sauf si un SVar X décrit la valeur
@@ -9016,7 +9019,11 @@
             break;
           }
           let dealt = 0; // « RememberAmount$ True » : total réellement infligé (Count$RememberedNumber)
-          for (const o of objs('Self')) { const dg = (dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0); dealt += dg;
+          let excessD = 0; // « ExcessSVar$ X » : blessures en trop infligées de cette façon
+          for (const o of objs('Self')) {
+            if (o.card && s.cards[o.card.id]) s.cards[o.card.id].lastExcess = 0;
+            const dg = (dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0); dealt += dg;
+            if (o.card && s.cards[o.card.id]) excessD += s.cards[o.card.id].lastExcess || 0;
             // « If a permanent dealt damage this way would die this turn, exile it instead » (Chandra, Spikefield Hazard)
             if (dg > 0 && p.ReplaceDyingDefined && o.card && s.cards[o.card.id] && zoneOf(s, o.card.id) === 'battlefield') o.card.dieExileT = s.turn ? s.turn.n : -1;
             if (p.RememberDamaged === 'True') { // « … if a player is dealt damage this way » (Screaming Nemesis)
@@ -9025,6 +9032,7 @@
             }
             L(s, ctrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [me.key] : [me.key, o.card.key]); }
           if (p.RememberAmount === 'True') me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: dealt });
+          if (p.ExcessSVar) me.fgSv = Object.assign({}, me.fgSv, { [p.ExcessSVar]: excessD });
           break;
         }
         case 'GainLife': for (const q of players('You')) { const n = gainLife(s, q, amt('LifeAmount')); if (n) L(s, q, `${pn(s, q)} gagne ${n} PV (§0).`, [me.key], 'life'); } break;
@@ -17797,6 +17805,8 @@
       c.chosenType = null;
       addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un type de carte`, opts, { op: 'cmodetype', id: c.id }, c.key, null, opts.map((x) => FR[x.toLowerCase()] || x));
     }
+    // Room : la porte de la moitié lancée s'ouvre à l'arrivée (« When you unlock this door », 709.5)
+    if (s.phase === 'game' && c.doors && from === 'stack' && h0 != null) fire(s, 'F:UnlockDoor', { pid: c.ctrl, card: c, door: h0 });
     const wasCreature = isCreature(s.db, c);
     fire(s, 'etb', { card: c });
     fire(s, 'creatureEtb', { card: c, wasCreature });

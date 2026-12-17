@@ -29277,6 +29277,26 @@ t('Carth the Lion : les capacités de loyauté que tu actives coûtent +1 (un +2
   return true;
 });
 
+t('Cramped Vents : déverrouiller la porte inflige 6 blessures et fait gagner les blessures en trop (ExcessSVar)', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Swamp'), 'library');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const rv = H.add(s, 'A', k('Cramped Vents // Access Maze'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: rv, half: 0, free: true });
+  for (let i = 0; i < 12 && !(s.stack || []).some((x) => x.trig); i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const it = (s.stack || []).find((x) => x.trig);
+  if (!it) return 'le déclencheur « When you unlock this door » ne se déclenche pas à l’arrivée du Room';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'graveyard') return 'Grizzly Bears doit mourir (zone ' + H.zone(s, bear) + ')';
+  if (s.players.A.life !== 24) return 'vie A = ' + s.players.A.life + ' (24 attendu : 20 + 4 blessures en trop)';
+  const cov = MT.Rules.coverage(db, k('Cramped Vents // Access Maze'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 
