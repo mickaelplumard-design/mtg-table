@@ -4374,6 +4374,9 @@
       if (it2 && it2.cardId === id && o.exile) it2.flashback = true;
       if (it2 && o.copy) it2.fgCopy = true; // c'est une COPIE lancée, pas un sort lancé (707.10)
       if (o.mem && s.cards[o.srcId]) s.cards[o.srcId].fgMem = (s.cards[o.srcId].fgMem || []).concat(id);
+      // ImprintPlayed$ True : la carte jouée par cet effet est empreinte sur la source (Rashmi and Ragavan :
+      // « ConditionDefined$ Imprinted » ne vaut rien de ce côté, l'effet « tu peux la jouer ce tour » s'applique).
+      if (o.imp && it2 && s.cards[o.srcId]) s.cards[o.srcId].fgImp = (s.cards[o.srcId].fgImp || []).concat(id);
       // ForgetRemembered$ True : la carte jouée n'est plus « retenue » (Rashmi, Eternities Crafter) — sinon la
       // condition « Defined$ Remembered | Origin$ Library » de la phrase suivante retrouverait une carte partie.
       if (o.forgetRem && s.cards[o.srcId]) s.cards[o.srcId].fgMem = (s.cards[o.srcId].fgMem || []).filter((x) => x !== id);
@@ -7007,7 +7010,7 @@
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
-    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost'],
+    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
@@ -11221,7 +11224,7 @@
           // PlayCost$ PayEnergy<X> : coût alternatif payé en énergie au lieu du coût de mana (Amped Raptor).
           const pce = p.PlayCost ? /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()) : null;
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),

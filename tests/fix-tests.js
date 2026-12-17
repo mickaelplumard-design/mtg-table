@@ -30210,5 +30210,45 @@ t('Dance of the Dead : réanimation engagée, +1/+1 et paiement {1}{B} à l’en
   return true;
 });
 
+// Rashmi and Ragavan : au premier sort de ton tour, exile le dessus de la bibliothèque d'un adversaire,
+// crée un Trésor, puis tu peux lancer la carte exilée sans payer si sa valeur de mana est inférieure au
+// nombre d'artefacts que tu contrôles (ImprintPlayed$ True). Sinon, tu peux la jouer ce tour-ci.
+const RASHMI_FORGE = "Name:Rashmi and Ragavan\nT:Mode$ SpellCast | ValidActivatingPlayer$ You | ActivatorThisTurnCast$ EQ1 | PlayerTurn$ True | ValidCard$ Card | Execute$ TrigExile | TriggerZones$ Battlefield | TriggerDescription$ Whenever you cast your first spell during each of your turns, exile the top card of target opponent's library and create a Treasure token. Then you may cast the exiled card without paying its mana cost if it's a spell with mana value less than the number of artifacts you control. If you don't cast it this way, you may cast it this turn.\nSVar:TrigExile:DB$ Dig | DigNum$ 1 | ChangeNum$ All | Defined$ Targeted | ValidTgts$ Opponent | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBToken\nSVar:DBToken:DB$ Token | TokenScript$ c_a_treasure_sac | TokenOwner$ You | SubAbility$ DBPlay\nSVar:DBPlay:DB$ Play | Valid$ Card.IsRemembered | ValidSA$ Spell.cmcLTX | ValidZone$ Exile | ImprintPlayed$ True | Controller$ You | WithoutManaCost$ True | Optional$ True | Amount$ All | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | StaticAbilities$ STPlay | ForgetOnMoved$ Exile | RememberObjects$ RememberedCard | ConditionDefined$ Imprinted | ConditionPresent$ Card | ConditionCompare$ EQ0 | SubAbility$ DBCleanup\nSVar:STPlay:Mode$ Continuous | Affected$ Card.IsRemembered+nonLand | MayPlay$ True | AffectedZone$ Exile | Description$ Until the end of turn, you may play the exiled card.\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True\nSVar:X:Count$Valid Artifact.YouCtrl";
+const RASHMI_DB = { key: 'test:rashmi', name: 'Rashmi and Ragavan', type: 'Legendary Creature — Elf Monkey', cost: '{1}{G}{U}{R}', cmc: 4, power: '2', toughness: '4',
+  text: "Whenever you cast your first spell during each of your turns, exile the top card of target opponent's library and create a Treasure token. Then you may cast the exiled card without paying its mana cost if it's a spell with mana value less than the number of artifacts you control. If you don't cast it this way, you may cast it this turn.", forge: RASHMI_FORGE };
+t('Rashmi and Ragavan : exil du dessus adverse, Trésor, lancement gratuit (ImprintPlayed) ou jouable ce tour', () => {
+  const db2 = Object.assign({}, db, { 'test:rashmi': RASHMI_DB });
+  const cov = MT.Rules.coverage(db2, 'test:rashmi');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const setup = (artefacts, exiledKey) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 10, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', 'test:rashmi', 'battlefield');
+    for (let i = 0; i < artefacts; i++) H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    const cast = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    const top = H.add(s, 'B', exiledKey, 'library');
+    const libB = s.players.B.zones.library; const i = libB.indexOf(top); if (i > 0) { libB.splice(i, 1); libB.unshift(top); }
+    H.act(s, 'A', { type: 'cast', id: cast, free: true });
+    const it = s.stack.find((x) => x.kind === 'ability');
+    if (it && it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    return { s, top, cast };
+  };
+  // 3 artefacts ≥ valeur de mana 2 de l'Ours : lancement gratuit accepté.
+  const a = setup(3, k('Grizzly Bears'));
+  H.yes = true; H.resolve(a.s); H.yes = true;
+  const bfA = a.s.players.A.zones.battlefield;
+  if (H.zone(a.s, a.top) !== 'battlefield' || a.s.cards[a.top].ctrl !== 'A') { H.yes = true; return 'l’Ours exilé n’est pas lancé gratuitement sous ton contrôle'; }
+  if (!bfA.some((id) => a.s.cards[id].token && /treasure/i.test(String(a.s.cards[id].tkey || (a.s.db[a.s.cards[id].key] || {}).name || '')))) { H.yes = true; return 'aucun jeton Trésor créé'; }
+  if ((a.s.choices || []).length) { H.yes = true; return 'question laissée en attente'; }
+  // 0 artefact : pas de lancement gratuit, la carte reste en exil et reste jouable ce tour-ci.
+  const b = setup(0, k('Lightning Bolt'));
+  H.yes = true; H.resolve(b.s); H.yes = true;
+  if (H.zone(b.s, b.top) !== 'exile') return 'sans artefact, la carte exilée ne doit pas être lancée gratuitement (zone ' + H.zone(b.s, b.top) + ')';
+  const mp = b.s.cards[b.top].mayPlay;
+  if (!mp || mp.pid !== 'A' || !(mp.zones || []).includes('exile')) return 'la carte exilée n’est pas jouable ce tour-ci : ' + JSON.stringify(mp);
+  if ((b.s.choices || []).length) return 'question laissée en attente (branche sans lancement)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
