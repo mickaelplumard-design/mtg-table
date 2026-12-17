@@ -28279,5 +28279,47 @@ t('Illuna, Apex of Wishes : mutation → exil jusqu\'à un permanent non-terrain
   return true;
 });
 
+// Jinnie Fay : remplacement facultatif des jetons — Chat 2/2 vert célérité, Chien 3/1 vert vigilance
+t("Jinnie Fay : jetons remplacés facultativement en Chat 2/2 célérité ou Chien 3/1 vigilance", () => {
+  const key = k("Jinnie Fay, Jetmir's Second");
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const run = (choice, creator) => {
+    const s = H.game(db);
+    const jf = H.add(s, 'A', key, 'battlefield');
+    const before = new Set(Object.keys(s.cards));
+    const old = H.pickValue; H.pickValue = choice;
+    try {
+      MT.Rules._apply(s, { kind: 'ability', ctrl: creator, key, targets: [] }, 'Create two 1/1 white Soldier creature tokens.', s.cards[jf]);
+      const asked = (s.choices || []).some((ch) => ch.kind === 'pick' && ch.op && ch.op.op === 'tokOpt');
+      if (asked) H.answer(s);
+      const toks = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token).map((id) => s.cards[id]);
+      return { s, asked, toks };
+    } finally { H.pickValue = old; }
+  };
+  let r = run('c0', 'A');
+  if (!r.asked) return 'aucune question de remplacement posée';
+  if (r.toks.length !== 2) return 'Chat : ' + r.toks.length + ' jeton(s) (2 attendu)';
+  let pt = MT.Rules.pt(r.s, r.toks[0]);
+  if (pt.p !== 2 || pt.t !== 2) return 'Chat ' + pt.p + '/' + pt.t + ' (2/2 attendu)';
+  if (!MT.Rules.kwOf(r.s, r.toks[0]).haste) return 'Chat sans célérité';
+  if (!/\bCat\b/.test(MT.Rules.info(r.s.db, r.toks[0]).type || '')) return 'type Chat : ' + MT.Rules.info(r.s.db, r.toks[0]).type;
+  r = run('c1', 'A');
+  if (!r.asked || r.toks.length !== 2) return 'Chien : question=' + r.asked + ', jetons=' + r.toks.length;
+  pt = MT.Rules.pt(r.s, r.toks[0]);
+  if (pt.p !== 3 || pt.t !== 1) return 'Chien ' + pt.p + '/' + pt.t + ' (3/1 attendu)';
+  if (!MT.Rules.kwOf(r.s, r.toks[0]).vigilance) return 'Chien sans vigilance';
+  if (!/\bDog\b/.test(MT.Rules.info(r.s.db, r.toks[0]).type || '')) return 'type Chien : ' + MT.Rules.info(r.s.db, r.toks[0]).type;
+  r = run('none', 'A');
+  if (!r.asked || r.toks.length !== 2) return 'refus : question=' + r.asked + ', jetons=' + r.toks.length;
+  pt = MT.Rules.pt(r.s, r.toks[0]);
+  if (pt.p !== 1 || pt.t !== 1) return 'refus : jeton ' + pt.p + '/' + pt.t + ' (Soldat 1/1 attendu)';
+  r = run('c0', 'B');
+  if (r.asked) return 'un adversaire créant ses jetons a reçu la question de Jinnie Fay';
+  pt = MT.Rules.pt(r.s, r.toks[0]);
+  return pt.p === 1 && pt.t === 1 ? true : 'adversaire : jeton ' + pt.p + '/' + pt.t + ' (Soldat 1/1 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

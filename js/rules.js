@@ -1065,6 +1065,19 @@
     if (p.Event === 'CreateToken' && only(['ValidToken', 'ValidPlayer', 'ActiveZones']) && (!p.ActiveZones || p.ActiveZones === 'Battlefield') && /^(You)?$/.test(p.ValidPlayer || '') && okSpec(p.ValidToken) && body && body.DB === 'ReplaceToken' && /^(AddToken|ReplaceToken)$/.test(body.Type) && body.TokenScript && fgToken(body.TokenScript)
       && Object.keys(body).every((k) => ['DB', 'Type', 'TokenScript', 'Amount', 'ValidCard', 'SpellDescription'].includes(k)) && (!body.ValidCard || fgKnown(body.ValidCard)) && /^(\d+)?$/.test(body.Amount || '') && !(body.Type === 'ReplaceToken' && body.Amount))
       return body.Type === 'AddToken' ? { k: 'tokAdd', tok: body.TokenScript, amt: body.Amount ? +body.Amount : null } : { k: 'tokRep', tok: body.TokenScript };
+    // « If you would create one or more tokens, you may instead create that many … or that many … »
+    // (Jinnie Fay) : remplacement facultatif, choix entre deux (ou plus) ReplaceToken.
+    if (p.Event === 'CreateToken' && only(['ValidPlayer', 'Optional']) && p.ValidPlayer === 'You' && p.Optional === 'True' && okSpec(p.ValidToken)
+      && body && body.DB === 'GenericChoice' && body.Choices && Object.keys(body).every((k) => ['DB', 'Choices'].includes(k))) {
+      const ch = String(body.Choices).split(',').map((x) => x.trim()).filter(Boolean);
+      const opts = [];
+      if (ch.length >= 2 && ch.every((c) => {
+        const nd = fgNode(sc, c);
+        if (!nd || nd.DB !== 'ReplaceToken' || nd.Type !== 'ReplaceToken' || !nd.TokenScript || /,/.test(nd.TokenScript) || !fgToken(nd.TokenScript)) return false;
+        if (!Object.keys(nd).every((k) => ['DB', 'Type', 'TokenScript', 'SpellDescription'].includes(k))) return false;
+        opts.push({ tok: nd.TokenScript, desc: nd.SpellDescription || c }); return true;
+      })) return { k: 'tokOpt', opts };
+    }
     if (p.Event === 'CreateToken' && only(['ValidToken']) && okSpec(p.ValidToken)) r = body ? (body.DB === 'ReplaceToken' && body.Type === 'Amount' && (!body.Amount || val(body.Amount)) ? (body.Amount ? val(body.Amount) : { mult: 2 }) : null) : FG_RNAME[p.ReplaceWith];
     else if (p.Event === 'AddCounter' && only(['ValidCard', 'ValidObject', 'ValidCounterType', 'ValidSource', 'ValidPlayer']) && okSpec(p.ValidCard) && okSpec(p.ValidObject) && /^(You|Opponent)?$/.test(p.ValidSource || '') && /^(You|Opponent|Player)?$/.test(p.ValidPlayer || '') && /^[A-Z0-9]*$/.test(p.ValidCounterType || ''))
       r = body ? (body.DB === 'ReplaceCounter' && (!body.ValidSource || body.ValidSource === p.ValidSource) && Object.keys(body).every((k) => ['DB', 'ValidCounterType', 'ValidSource', 'ChooseCounter', 'Amount', 'SpellDescription', 'Description', 'StackDescription'].includes(k)) ? val(body.Amount) : null) : FG_RNAME[p.ReplaceWith];
@@ -6594,6 +6607,15 @@
         for (const x in cnt) makeTokens(s, pid, Object.assign({ key: 'tok:named:' + x }, NAMED_TOKENS[x]), cnt[x], tapped, true);
         return;
       }
+    }
+    // « you may instead create that many … or … » (Jinnie Fay) : remplacement facultatif choisi par le joueur
+    const optR = n > 0 && !noEach ? fgRepls(s, 'tokOpt').find(([o, p, r]) => o.ctrl === pid && !(rdone || []).includes(o.id) && tokOk(o, p, data.key)) : null;
+    if (optR) {
+      const [o0, p0, r0] = optR;
+      addPick(s, pid, `${St().cardName(s, o0)} : remplacer les jetons créés ?`, ['none'].concat(r0.opts.map((_, j) => 'c' + j)),
+        { op: 'tokOpt', srcId: o0.id, dkey: data.key, n, tapped: !!tapped, noEach: !!noEach, rd: (rdone || []).concat(o0.id), opts: r0.opts }, o0.key, 0,
+        ['Créer les jetons normalement'].concat(r0.opts.map((x) => 'Au lieu : ' + (frSentence(s, o0.key, x.desc) || x.desc))));
+      return;
     }
     // Saison de la multiplication, Vies parallèles, Procession consacrée : deux fois plus de jetons (par carte)
     const dbl = n > 0 && s.players && s.players[pid] ? ruleMods(s, pid).tokDouble : 0;
@@ -18977,6 +18999,16 @@
       const fe2 = me0 && fgEntry(s, o.it);
       if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
       L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien : l'effet s'applique.`);
+      return true;
+    }
+    if (o.op === 'tokOpt') { // Jinnie Fay : jetons remplacés (ou non) par le choix du joueur
+      const v = String(value); let d2 = null;
+      if (v === 'none') d2 = s.db[o.dkey];
+      else { const mm = /^c(\d+)$/.exec(v); if (mm && o.opts[+mm[1]]) d2 = fgToken(o.opts[+mm[1]].tok); }
+      if (!d2) return false;
+      const sk = s.cards[o.srcId] ? s.cards[o.srcId].key : null;
+      L(s, ch.pid, v === 'none' ? `${pn(s, ch.pid)} garde les jetons d'origine.` : `${pn(s, ch.pid)} remplace les jetons par ceux de §0.`, v === 'none' || !sk ? [] : [sk]);
+      makeTokens(s, ch.pid, d2, o.n, o.tapped, o.noEach, o.rd);
       return true;
     }
     if (o.op === 'fgChoice') { // GenericChoice : la sous-capacité choisie, puis la suite
