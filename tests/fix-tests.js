@@ -29790,5 +29790,63 @@ t('Fblthp, Lost on the Range : le dessus de la bibliothèque a plot et se prépa
   return true;
 });
 
+// Metalworker : « {T}: Reveal any number of artifact cards in your hand. Add {C}{C} for each card
+// revealed this way. » Le nœud Forge Reveal avec AnyNumber$ True (0 à N cartes de la main, retenues
+// pour la suite de la chaîne) n'était pas reconnu : la capacité ne faisait rien.
+const METALWORKER_FORGE = "Name:Metalworker\nA:AB$ Reveal | Cost$ T | RevealValid$ Card.Artifact+YouCtrl | AnyNumber$ True | RememberRevealed$ True | SubAbility$ DBMetalWorkerMana | SpellDescription$ Reveal any number of artifact cards in your hand. Add {C}{C} for each card revealed this way.\nSVar:DBMetalWorkerMana:DB$ Mana | Produced$ C | Amount$ MetalWorkerX | SubAbility$ DBMetalWorkerCleanup\nSVar:DBMetalWorkerCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:MetalWorkerX:Remembered$Amount/Twice";
+const METALWORKER_DB = { key: 'test:metalworker', name: 'Metalworker', type: 'Artifact Creature — Construct', cost: '{3}', cmc: 3, power: '1', toughness: '2',
+  text: '{T}: Reveal any number of artifact cards in your hand. Add {C}{C} for each card revealed this way.', forge: METALWORKER_FORGE };
+t('Metalworker : révèle n’importe quel nombre de cartes d’artefact de la main, {C}{C} par carte', () => {
+  const db2 = Object.assign({}, db, { 'test:metalworker': METALWORKER_DB });
+  const cov = MT.Rules.coverage(db2, 'test:metalworker');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const old = H.multiValues;
+  try {
+    const run = (pickCount) => {
+      const s = H.game(db2);
+      s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+      const mw = H.add(s, 'A', 'test:metalworker', 'battlefield');
+      const sol = H.add(s, 'A', k('Sol Ring'), 'hand');
+      const signet = H.add(s, 'A', k('Arcane Signet'), 'hand');
+      const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+      H.act(s, 'A', { type: 'activate', id: mw, idx: 0 });
+      H.multiValues = [sol, signet, bear].slice(0, pickCount);
+      H.resolve(s);
+      const ch = (s.choices || [])[0];
+      return { s, mw, ch, pool: s.players.A.pool.C || 0 };
+    };
+    // 1) deux artefacts choisis : {C}{C} chacun → 4 manas incolores ; l'ours non-artefact n'est pas proposé
+    { const s = H.game(db2); s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+      const mw = H.add(s, 'A', 'test:metalworker', 'battlefield');
+      const sol = H.add(s, 'A', k('Sol Ring'), 'hand'); const signet = H.add(s, 'A', k('Arcane Signet'), 'hand'); const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+      H.act(s, 'A', { type: 'activate', id: mw, idx: 0 });
+      for (let k2 = 0; k2 < 10 && (s.stack || []).length && !(s.choices || []).length; k2++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+      const ch = (s.choices || [])[0];
+      if (!ch || ch.kind !== 'multi') return 'aucune question posée par la capacité';
+      const vals = (ch.items || []).map((x) => x.v);
+      if (!vals.includes(sol) || !vals.includes(signet)) return 'les artefacts de la main ne sont pas proposés : ' + JSON.stringify(vals);
+      if (vals.includes(bear)) return 'une créature non-artefact est proposée';
+      H.multiValues = [sol, signet]; H.answer(s); H.multiValues = null;
+      if ((s.players.A.pool.C || 0) !== 4) return 'deux artefacts révélés → ' + s.players.A.pool.C + ' manas (4 attendus)';
+      if (!s.cards[mw].tapped) return 'capacité activée sans engager Metalworker';
+      if ((s.cards[mw].fgMem || []).length) return 'cartes encore retenues après nettoyage : ' + JSON.stringify(s.cards[mw].fgMem);
+    }
+    // 2) un seul artefact → 2 manas
+    { const o = run(1); if (o.pool !== 2) return 'un artefact révélé → ' + o.pool + ' manas (2 attendus)'; }
+    // 3) aucun (choix vide) → 0 mana et la question est bien consommée
+    { const o = run(0); if (o.pool !== 0) return 'aucun artefact révélé → ' + o.pool + ' manas (0 attendu)';
+      if ((o.s.choices || []).length) return 'question laissée en attente après le choix vide'; }
+    // 4) main sans artefact : pas de question, pas de mana
+    { const s = H.game(db2); s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+      const mw = H.add(s, 'A', 'test:metalworker', 'battlefield'); H.add(s, 'A', k('Grizzly Bears'), 'hand');
+      H.act(s, 'A', { type: 'activate', id: mw, idx: 0 }); H.resolve(s);
+      if ((s.choices || []).length) return 'question posée sans carte d’artefact en main';
+      if ((s.players.A.pool.C || 0) !== 0) return 'manas ajoutés sans artefact révélé';
+    }
+    return true;
+  } finally { H.multiValues = old; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -6993,7 +6993,7 @@
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
-    Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
+    Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
@@ -11259,6 +11259,15 @@
           }
           if (p.RevealDefined) { const cs = defd(p.RevealDefined).map((o) => o.card).filter(Boolean); L(s, ctrl, `👁 ${pn(s, ctrl)} révèle ${cs.map((_, j) => '§' + (j + 1)).join(', ') || 'rien'} (§0).`, [me.key].concat(cs.map((c) => c.key)));
             if (p.RememberRevealed) me.fgMem = (me.fgMem || []).concat(cs.map((c) => c.id)); break; }
+          if (p.AnyNumber === 'True') { // « Reveal any number of artifact cards in your hand » (Metalworker) : 0 à N cartes, retenues pour la suite de la chaîne
+            const q = players('You')[0] || ctrl; const cands = (s.players[q].zones.hand || []).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.RevealValid, { card: c }));
+            if (p.RememberRevealed) me.fgMem = [];
+            if (!cands.length) { L(s, ctrl, `${pn(s, ctrl)} ne révèle aucune carte.`, [me.key], 'sys');
+              const fe0 = fgEntry(s, it); if (p.SubAbility && fe0) forgeRun(s, it, fe0.sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti }); break; }
+            addMulti(s, q, `${St().cardName(s, me)} : révèle n'importe quel nombre de cartes de ta main`, cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })),
+              { op: 'fgCard', n: cands.length, mand: false, mem: !!p.RememberRevealed, rev: true, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+            return;
+          }
           const q = players('You')[0] || ctrl; const cands = s.players[q].zones.hand.map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.RevealValid, { card: c }));
           if (!cands.length) { (cardOf(me.id) || me).chosenCards = []; break; }
           addMulti(s, q, `${St().cardName(s, me)} : révéler une carte de ta main${p.Optional === 'True' ? ' (facultatif)' : ''}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: p.Optional !== 'True' && !j })),
