@@ -29424,5 +29424,45 @@ t("Kutzil's Flanker : +1/+1 par créature partie du champ de bataille sous ton c
   return true;
 });
 
+const TORALF_FORGE = [
+  'Name:Toralf, God of Fury', 'K:Trample',
+  'T:Mode$ ExcessDamage | ValidTarget$ Creature.OppCtrl,Planeswalker.OppCtrl | CombatDamage$ False | TriggerZones$ Battlefield | Execute$ TrigDamage | TriggerDescription$ Whenever a creature or planeswalker an opponent controls is dealt excess noncombat damage, NICKNAME deals damage equal to the excess to any target other than that permanent.',
+  'SVar:TrigDamage:DB$ DealDamage | ValidTgts$ Creature.!TriggeredTarget,Player,Planeswalker.!TriggeredTarget,Battle.!TriggeredTarget | TgtPrompt$ Select any target | NumDmg$ X',
+  'SVar:X:TriggerCount$DamageAmount',
+  'AlternateMode:Modal',
+  'ALTERNATE',
+  "Name:Toralf's Hammer",
+  'S:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddAbility$ HammerDamage | Description$ Equipped creature has "{1}{R}, {T}, Unattach CARDNAME: It deals 3 damage to any target. Return CARDNAME to it owner\'s hand."',
+  'SVar:HammerDamage:AB$ DealDamage | Cost$ 1 R T Unattach<OriginalHost/Toralf\'s Hammer> | NumDmg$ 3 | DamageSource$ OriginalHost | ValidTgts$ Any | SubAbility$ HammerCatch | SpellDescription$ It deals 3 damage to any target. Return ORIGINALHOST to its owner\'s hand.',
+  'SVar:HammerCatch:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | Defined$ OriginalHost',
+  "S:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Card.Legendary | AddPower$ 3 | Description$ Equipped creature gets +3/+0 as long as it's legendary.",
+  'K:Equip:1 R',
+].join('\n');
+const TORALF_DB = { key: 'test:toralf', name: 'Toralf, God of Fury', type: 'Legendary Creature — God', cost: '{2}{R}{R}', cmc: 4, power: '5', toughness: '4',
+  text: "Trample\nWhenever a creature or planeswalker an opponent controls is dealt excess noncombat damage, Toralf deals damage equal to the excess to any target other than that permanent.\n//\nEquipped creature has \"{1}{R}, {T}, Unattach Toralf's Hammer: It deals 3 damage to any target. Return Toralf's Hammer to its owner's hand.\"\nEquipped creature gets +3/+0 as long as it's legendary.\nEquip {1}{R}",
+  forge: TORALF_FORGE };
+t('Toralf, God of Fury : les blessures en excès déclenchent le contrecoup (TriggerCount$DamageAmount) vers toute cible SAUF le permanent blessé', () => {
+  const db2 = Object.assign({}, db, { 'test:toralf': TORALF_DB });
+  const cov = MT.Rules.coverage(db2, 'test:toralf');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const tor = H.add(s, 'A', 'test:toralf', 'battlefield');
+  const myr = H.add(s, 'B', k('Darksteel Myr'), 'battlefield'); // 0/1 indestructible : survit aux 3 blessures
+  MT.Rules.sba(s);
+  MT.Rules.dealDamage(s, s.cards[tor], 'A', s.cards[myr], 3, false);
+  MT.Rules.sba(s);
+  const it = (s.stack || []).find((x) => x.trig && /excess|Toralf/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur ExcessDamage ne se déclenche pas (3 blessures non-combat sur un 0/1 : 2 en excès)';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (cands.some((c) => c.id === myr)) return 'le permanent blessé ne doit pas être proposé comme cible';
+  if (!cands.some((c) => c.pid === 'B')) return 'le joueur adverse doit être une cible valide';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'vie B = ' + s.players.B.life + ' (18 attendu : 2 blessures en excès)';
+  if (H.zone(s, myr) !== 'battlefield') return 'le Myr indestructible doit rester sur le champ';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
