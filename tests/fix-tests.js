@@ -27920,5 +27920,42 @@ t('Lot 591 : Balor — modes et adversaires distincts avant résolution', () => 
   return true;
 });
 
+t('Lot 592 : Bleeding Effect — capacités des créatures de son cimetière à la résolution', () => {
+  const key = 'lot592:bleeding';
+  const text = 'At the beginning of combat on your turn, creatures you control gain flying until end of turn if a creature card in your graveyard has flying. The same is true for first strike, double strike, deathtouch, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance.';
+  const creature = (name, text) => ({ name, type:'Creature — Bird', power:'2', toughness:'2', text });
+  const s = H.game({ ...db,
+    [key]: { name:'Bleeding Effect', type:'Enchantment', text, forge:[
+      'Name:Bleeding Effect',
+      'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPump | TriggerDescription$ ' + text,
+      'SVar:TrigPump:DB$ PumpAll | ValidCards$ Creature.YouCtrl | KW$ First Strike & Flying & Deathtouch & Double Strike & Hexproof & Indestructible & Lifelink & Menace & Reach & Trample & Vigilance | SharedKeywordsZone$ Graveyard | SharedRestrictions$ Creature.YouCtrl',
+    ].join('\n') },
+    '592:plain': creature('Témoin', ''), '592:fly': creature('Volante', 'Flying, haste'),
+    '592:guard': creature('Vigie', 'First strike, vigilance'), '592:reach': creature('Écartée', 'Reach'),
+    '592:opp': creature('Adverse', 'Lifelink'),
+    '592:artifact': { name:'Artefact', type:'Artifact', text:'Indestructible' },
+  });
+  H.add(s, 'A', key, 'battlefield');
+  const ally = H.add(s, 'A', '592:plain', 'battlefield');
+  const opp = H.add(s, 'B', '592:plain', 'battlefield');
+  const removed = H.add(s, 'A', '592:reach', 'graveyard');
+  H.add(s, 'A', '592:fly', 'graveyard');
+  H.add(s, 'A', '592:artifact', 'graveyard');
+  H.add(s, 'B', '592:opp', 'graveyard');
+  MT.Rules._fg.enter(s, 'bcombat');
+  if (!s.stack.some((it) => it.key === key)) return 'aucun déclencheur au début du combat';
+  MT.State._.moveCard(s, 'A', removed, { zone:'exile' }, true);
+  H.add(s, 'A', '592:guard', 'graveyard');
+  H.resolve(s);
+  const kw = () => Object.keys(MT.Rules.kwOf(s, s.cards[ally])).sort().join(',');
+  if (kw() !== 'first strike,flying,vigilance') return 'capacités accordées à la résolution : ' + (kw() || 'aucune');
+  if (Object.keys(MT.Rules.kwOf(s, s.cards[opp])).length) return 'la créature adverse ne doit rien gagner';
+  const later = H.add(s, 'A', '592:plain', 'battlefield');
+  if (Object.keys(MT.Rules.kwOf(s, s.cards[later])).length) return 'une créature arrivée après la résolution ne doit rien gagner';
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  H.nextTurn(s);
+  return kw() === '' || 'les capacités accordées doivent expirer';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

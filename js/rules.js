@@ -6690,7 +6690,7 @@
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
-    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
+    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
@@ -7698,6 +7698,9 @@
       // plutôt que comptées à moitié.
       if (api === 'ChangeZone' && p.DestinationAlternative && !/^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)\$Valid\s+.+$/.test(String(p.DestAltSVar || '').trim()) && !(p.DestinationAlternative === 'Library' && p.LibraryPositionAlternative === '-1' && /^TargetedOwner$/.test(String(p.AlternativeDecider || '')))) return 'param ChangeZone.DestinationAlternative';
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
+      if (api === 'PumpAll' && (p.SharedKeywordsZone != null || p.SharedRestrictions != null)
+        && (p.SharedKeywordsZone !== 'Graveyard' || p.SharedRestrictions !== 'Creature.YouCtrl'
+          || !p.KW || !p.KW.split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) return 'param PumpAll.SharedKeywordsZone';
       if ((api === 'ControlSpell' && !/^(Gain|Exchange)$/.test(p.Mode || '')) || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
       // « Any player may activate this ability » (Xantcha) : Activator$ Player = la capacité est ouverte à tous
       // (activée par le texte, anyPlayer) ; les valeurs restreintes (Opponent…) ne sont pas exécutées.
@@ -8816,7 +8819,19 @@
               return;
             }
           }
-          const kwP = api === 'Pump' && p.KWChoice ? it.fgKwSel : p.KW;
+          let kwP = api === 'Pump' && p.KWChoice ? it.fgKwSel : p.KW;
+          if (api === 'PumpAll' && p.SharedKeywordsZone === 'Graveyard') {
+            // Le cimetière est celui du contrôleur de la capacité. Les octrois réservés au champ
+            // de bataille ne s'appliquent pas aux cartes qui s'y trouvent.
+            const shared = new Set();
+            for (const id of s.players[ctrl].zones.graveyard) {
+              const c = s.cards[id];
+              if (!c || !isCreature(s.db, c)) continue;
+              const k = info(s.db, c).kw;
+              for (const name of Object.keys(k)) if (k[name]) shared.add(name);
+            }
+            kwP = String(kwP).split(' & ').filter((k) => shared.has(k.trim().toLowerCase())).join(' & ');
+          }
           // « … gains suspend » (Taigam, Master Opportunist) : la carte visée est en EXIL, la suspension s'y pose
           // (c.suspended, lu par l'entretien qui retire les marqueurs temps). Aucun effet de force/endurance ici.
           if (api === 'Pump' && /Exile/i.test(String(p.PumpZone || ''))) {
