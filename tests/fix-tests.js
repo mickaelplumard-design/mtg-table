@@ -28094,5 +28094,47 @@ t('Lot 595 : Vexing Radgull — rad counters si le joueur blessé n\'en a pas, s
   return true;
 });
 
+// Curse of Death's Hold : « Creatures enchanted player controls get -1/-1 » (statique Forge
+// Affected$ Creature.EnchantedPlayerCtrl) — seules les créatures du joueur enchanté sont touchées.
+t("Curse of Death's Hold : -1/-1 aux créatures du joueur enchanté, pas à celles de l'enchanteur", () => {
+  const FC = "Name:Curse of Death's Hold\nK:Enchant:Player\nS:Mode$ Continuous | Affected$ Creature.EnchantedPlayerCtrl | AddPower$ -1 | AddToughness$ -1 | Description$ Creatures enchanted player controls gets -1/-1.";
+  const db2 = Object.assign({}, db, {
+    codh: { key: 'codh', name: "Curse of Death's Hold", type: 'Enchantment — Aura Curse', cost: '{2}{B}{B}', cmc: 4,
+      text: "Enchant player\nCreatures enchanted player controls get -1/-1.", forge: FC },
+  });
+  const cov = MT.Rules.coverage(db2, 'codh');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const aura = H.add(s, 'A', 'codh', 'battlefield');
+  s.cards[aura].enchPlayer = 'B';
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const pA = MT.Rules.pt(s, s.cards[ours]);
+  const pB = MT.Rules.pt(s, s.cards[theirs]);
+  if (pA.p !== 2 || pA.t !== 2) return 'créature de l’enchanteur : ' + pA.p + '/' + pA.t + ' (2/2 attendu)';
+  if (pB.p !== 2 || pB.t !== 2) return 'créature du joueur enchanté : ' + pB.p + '/' + pB.t + ' (Hill Giant 3/3 → 2/2 attendu)';
+  return true;
+});
+
+// Sonde indépendante d'intégration : changer le joueur enchanté déplace le -1/-1 sans toucher aux autres.
+t("Intégration Friday : Curse of Death's Hold suit le changement de joueur enchanté en multi", () => {
+  const FC = "Name:Curse of Death's Hold\nK:Enchant:Player\nS:Mode$ Continuous | Affected$ Creature.EnchantedPlayerCtrl | AddPower$ -1 | AddToughness$ -1 | Description$ Creatures enchanted player controls gets -1/-1.";
+  const s = H.game3(Object.assign({}, db, {
+    codhProbe: { key: 'codhProbe', name: "Curse of Death's Hold", type: 'Enchantment — Aura Curse', cost: '{2}{B}{B}', cmc: 4,
+      text: "Enchant player\nCreatures enchanted player controls get -1/-1.", forge: FC },
+  }));
+  const aura = H.add(s, 'C', 'codhProbe', 'battlefield');
+  const bears = ['A', 'B', 'C'].map((pid) => H.add(s, pid, k('Grizzly Bears'), 'battlefield'));
+  const powers = () => bears.map((id) => MT.Rules.pt(s, s.cards[id]).p);
+  s.cards[aura].enchPlayer = 'B'; MT.Rules.sba(s);
+  const pB = powers();
+  s.cards[aura].enchPlayer = 'A'; MT.Rules.sba(s);
+  const pA = powers();
+  return JSON.stringify(pB) === JSON.stringify([2, 1, 2]) && JSON.stringify(pA) === JSON.stringify([1, 2, 2])
+    ? true : `B enchanté ${pB}, A enchanté ${pA}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
