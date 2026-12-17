@@ -401,7 +401,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -471,6 +471,12 @@
         // « Player.wasDealtCombatDamageThisTurnBySource » (Hope of Ghirapur) : ce joueur a subi des
         // blessures de combat infligées par la source ce tour-ci (p.cmbT, posé par dealDamage)
         if (props.includes('wasDealtCombatDamageThisTurnBySource')) { const P = s.players[o.pid]; return !!(src && src.id && P && s.turn && P.cmbT && P.cmbT.n === s.turn.n && P.cmbT.by && P.cmbT.by[src.id]); }
+        // « Opponent.IsCorrupted » (Ixhel, Scion of Atraxa) : le joueur a trois marqueurs poison ou plus
+        if (props.includes('IsCorrupted')) {
+          if (props.includes('Opponent') && you) return false;
+          if (props.includes('You') && !you) return false;
+          return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && !!(s.players[o.pid] && (+s.players[o.pid].poison || 0) >= 3);
+        }
         // « Player.withMostLife » (The Black Gate) : le joueur au plus haut total de vie (à égalité compris)
         if (props.includes('withMostLife')) { const ls = living(s).map((q) => (s.players[q] ? s.players[q].life : -Infinity)); return !!s.players[o.pid] && s.players[o.pid].life >= Math.max(...ls); }
         // « Player.Condition Counters.RAD » (Nightkin Ambusher) : le joueur a au moins un marqueur du type nommé
@@ -7023,6 +7029,8 @@
     // « Defined$ TriggeredCardLKICopy.Spider » (Aunt May) : la carte du déclencheur, si elle passe le filtre
     const mTCD = /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\.(.+)$/.exec(sx);
     if (mTCD) return fgKnown(mTCD[1]);
+    // « Defined$ Opponent.IsCorrupted » (Ixhel, Scion of Atraxa) : filtre de joueur reconnu (comme dans un ValidTgts)
+    if (/^(?:You|Opponent|Player)\./.test(sx) && fgKnown(sx)) return true;
     return (/^Valid\b/i.test(sx) ? [sx] : sx.replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
       || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   };
@@ -8821,7 +8829,7 @@
             if (tc && fgValid(s, me, mTCD[1], { card: tc })) add({ card: tc });
             continue;
           }
-          if (/^(?:You|Opponent|Player)\.(?:NonActive|LostLifeThisTurn|descended|withMostLife|attackedYouTheirLastTurn)$/.test(d0)) {
+          if (/^(?:You|Opponent|Player)\.(?:NonActive|LostLifeThisTurn|descended|withMostLife|attackedYouTheirLastTurn|IsCorrupted)$/.test(d0)) {
             for (const q of living(s)) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
             continue;
           }
@@ -8845,6 +8853,11 @@
           if (/^Player(?:\.[A-Za-z]+)?\+controls/.test(d0)) { // « Player.Opponent+controlsLegendary.Creature_EQ0+… » (Nicol Bolas)
             const pool = /^(?:Player\.)?Opponent/.test(d0) ? opps : living(s);
             for (const q of pool) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
+            continue;
+          }
+          if (/^(?:You|Opponent|Player)\.[A-Za-z]+(?:\+[A-Za-z][A-Za-z0-9]*)+$/.test(d0) && fgKnown(d0)) {
+            // « Defined$ Player.Opponent+IsCorrupted » (Phyrexian Atlas) : filtre de joueur composé (type + propriétés)
+            for (const q of living(s)) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
             continue;
           }
           if (/^Remembered(?:Card)?\.ExiledWithSource$/.test(d0)) { // cartes retenues encore en exil, exilées par la source
@@ -10747,6 +10760,8 @@
               if (libBot) { const LB = s.players[q].zones.library; for (const id of got) { const j = LB.indexOf(id); if (j >= 0) { LB.splice(j, 1); LB.push(id); } } }
               else if (!libTop) for (const id of got) St().moveCard(s, q, id, p.DestinationZone === 'Battlefield' ? { zone: 'battlefield', pid: bfPid } : p.DestinationZone === 'Exile' ? { zone: 'exile' } : { zone: 'hand' }, true);
               if (p.FaceDown === 'True') for (const id of got) if (zoneOf(s, id) === 'battlefield') fgFaceDownSet(s.cards[id], p);
+              // « exiles the top card of their library face down » (Ixhel, Scion of Atraxa) : la carte part face cachée en exil
+              if (p.ExileFaceDown === 'True') for (const id of got) if (zoneOf(s, id) === 'exile' && s.cards[id]) s.cards[id].faceDown = true;
               if (p.RememberChanged) {
                 me.fgMem = (me.fgMem || []).concat(got);
                 if (p.DestinationZone === 'Exile') ctx.digExiled = got;

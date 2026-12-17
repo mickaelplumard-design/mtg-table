@@ -29882,5 +29882,66 @@ t('Lure et Nemesis Mask : toutes les créatures capables de bloquer l’attaquan
   return true;
 });
 
+// Ixhel, Scion of Atraxa : Corrupted — à la fin de votre tour, chaque adversaire qui a trois marqueurs poison
+// ou plus exile la carte du dessus de sa bibliothèque face cachée ; vous pouvez la jouer tant qu'elle reste
+// en exil, avec du mana de n'importe quelle couleur.
+t('Ixhel, Scion of Atraxa : Corrupted exilé face cachée et jouable avec n’importe quelle couleur', () => {
+  const key = k('Ixhel, Scion of Atraxa');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'Ixhel encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db); s.phase = 'game';
+  H.add(s, 'A', key, 'battlefield');
+  const topB = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  H.add(s, 'C', k('Grizzly Bears'), 'library');
+  s.players.B.poison = 3; s.players.C.poison = 2;
+  s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.combat = null;
+  MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur Corrupted ne s’est pas levé';
+  H.resolve(s);
+  if (H.zone(s, topB) !== 'exile') return 'carte de B non exilée : ' + H.zone(s, topB);
+  if (!s.cards[topB].faceDown) return 'carte exilée face visible';
+  if (H.zone(s, s.players.C.zones.library[0]) !== 'library') return 'C n’a que 2 poison mais sa carte est partie';
+  const mp = s.cards[topB].mayPlay;
+  if (!mp || mp.pid !== 'A') return 'A ne peut pas jouer la carte exilée : ' + JSON.stringify(mp || null);
+  s.players.A.pool = { R: 2 };
+  const chk = MT.Rules.castCheck(s, 'A', topB, { force: true });
+  if (!chk.ok) return 'carte non lançable depuis l’exil : ' + chk.why;
+  if (!chk.way || !chk.way.anyMana) return 'mana de n’importe quelle couleur non accordé : ' + JSON.stringify(chk.way || null);
+  // Témoin : aucun adversaire à trois marqueurs poison → pas de déclencheur.
+  const s2 = H.game(db); s2.phase = 'game';
+  H.add(s2, 'A', key, 'battlefield');
+  const b2 = H.add(s2, 'B', k('Grizzly Bears'), 'library'); s2.players.B.poison = 2;
+  s2.turn = { pid: 'A', n: 4, step: 'end' }; s2.prio = { pid: 'A', passed: [] };
+  s2.stack = []; s2.combat = null;
+  MT.Rules.fire(s2, 'F:Phase', { step: 'end', pid: 'A' });
+  if (s2.stack.length) H.resolve(s2);
+  if (H.zone(s2, b2) !== 'library') return 'carte exilée avec seulement 2 marqueurs poison';
+  if (s2.cards[b2].faceDown || s2.cards[b2].mayPlay) return 'carte de B marquée face cachée ou jouable sans Corrupted';
+  return true;
+});
+
+// Phyrexian Atlas : Corrupted — quand il devient engagé, chaque adversaire avec trois marqueurs poison ou plus
+// perd 1 point de vie (Defined$ Player.Opponent+IsCorrupted).
+t('Phyrexian Atlas : Corrupted ne draine que les adversaires à trois marqueurs poison', () => {
+  const key = k('Phyrexian Atlas');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'Phyrexian Atlas encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db); s.phase = 'game';
+  const atl = H.add(s, 'A', key, 'battlefield');
+  s.players.A.poison = 4; s.players.B.poison = 3; s.players.C.poison = 2;
+  s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.combat = null;
+  MT.Rules.fire(s, 'F:Taps', { card: s.cards[atl], pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur Corrupted ne s’est pas levé';
+  H.resolve(s);
+  if (s.players.B.life !== 19) return 'B (3 poison) devrait perdre 1 PV : ' + s.players.B.life;
+  if (s.players.A.life !== 20) return 'A (4 poison, contrôleur) ne doit pas être drainé : ' + s.players.A.life;
+  if (s.players.C.life !== 20) return 'C (2 poison) ne doit pas être drainé : ' + s.players.C.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
