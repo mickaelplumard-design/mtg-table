@@ -4541,6 +4541,9 @@
     if (/^you control a commander as you cast this spell$/.test(t)) {
       return bf.some((o) => !o.token && (o.isCmd || (p.deck && Array.isArray(p.deck.cards) && p.deck.cards.some((e) => e && e.cmd && e.key === o.key))));
     }
+    if (/^you control a commander$/.test(t)) { // « If you control a commander, you may choose both instead. » (SOLDIER Military Program)
+      return bf.some((o) => !o.token && (o.isCmd || (p.deck && Array.isArray(p.deck.cards) && p.deck.cards.some((e) => e && e.cmd && e.key === o.key))));
+    }
     if (/^this spell was (?:cast using )?teamwork$/.test(t)) return !!(opts && opts.teamwork);
     if (/^this spell was kicked$/.test(t)) return !!(opts && (opts.kicked || opts.kick));
     if (/^this spell's additional cost was paid$/.test(t)) return !!(opts && opts.opt && opts.opt !== false);
@@ -8101,7 +8104,7 @@
       for (const k of ['PresentZone', 'ConditionZone']) if (p[k] != null && !/^(Battlefield|Graveyard|Hand|Exile)$/.test(p[k])) return 'zone ' + p[k];
       if (p.ChangeValid != null && !fgKnown(p.ChangeValid)) return 'filtre ' + p.ChangeValid;
       for (const k of ['DigNum', 'Num', 'ScryNum', 'Multiplier', 'WithCountersAmount']) if (!fgAmountOk(sc, p[k])) return 'qte ' + p[k];
-      if (api === 'Charm') { const ch = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean); if (ch.length < 2) return 'charm'; for (const x of ch) { const w = fgWhy(sc, x); if (w) return 'mode: ' + w; } if (p.CharmNum && !/^\d+$/.test(p.CharmNum) && !fgUniqueModes(sc, p)) return 'charm num'; }
+      if (api === 'Charm') { const ch = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean); if (ch.length < 2) return 'charm'; for (const x of ch) { const w = fgWhy(sc, x); if (w) return 'mode: ' + w; } if (p.CharmNum && !/^\d+$/.test(p.CharmNum) && !fgUniqueModes(sc, p) && !(/^Count\$/.test(p.CharmNum) && fgAmountOk(sc, p.CharmNum))) return 'charm num'; }
       if (api === 'TwoPiles') { if (p.Zone && p.Zone !== 'Battlefield') return 'tas ' + p.Zone; if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards; if (!/^(You|Opponent)?$/.test(p.Separator || '') || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui'; for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; } }
       if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted|Harnessed|Saddled)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
       if (api === 'Vote') for (const x of [...String(p.Choices || '').split(','), p.VoteSubAbility, p.VoteTiedAbility].map((y) => String(y || '').trim()).filter(Boolean)) { if (!sc.svar[x]) return 'vote ' + x; const w = fgWhy(sc, x); if (w) return 'vote: ' + w; }
@@ -9399,6 +9402,19 @@
               return;
             }
             break;
+          }
+          // « PutCounter | Choices$ Soldier.YouCtrl | ChoiceAmount$ 2 | MinChoiceAmount$ 0 » (SOLDIER Military Program) :
+          // le joueur choisit jusqu'à ChoiceAmount créatures parmi Choices$ (MinChoiceAmount$ 0 = facultatif).
+          if (p.Choices && p.ChoiceAmount != null && p.DividedAsYouChoose == null) {
+            const kq = String(p.CounterType || 'P1P1').split(',')[0].trim(); const kc = FG_CTR[kq] || kq.toLowerCase();
+            const cq = p.CounterNum ? amt('CounterNum') : 1;
+            const candsQ = all(p.Choices);
+            const maxQ = amt('ChoiceAmount') || 0, minQ = p.MinChoiceAmount != null ? amt('MinChoiceAmount') : 1;
+            if (!candsQ.length || maxQ <= 0) break;
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis jusqu’à ${maxQ} ${CTRL(kc)} parmi ${p.Choices}${minQ > 0 ? ' (au moins ' + minQ + ')' : ' (facultatif)'}.`,
+              candsQ.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: j < Math.max(minQ, Math.min(maxQ, candsQ.length)) })),
+              { op: 'putCtrPick', n: maxQ, ctr: kc, cnum: cq, mand: minQ > 0, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+            return;
           }
           // « PutCounter | Choices$ Creature.YouCtrl | CounterNum$ Y | DividedAsYouChoose$ Y » (Vastwood Hydra) :
           // le joueur choisit les créatures, puis répartit les marqueurs librement entre elles.
@@ -10728,11 +10744,13 @@
         case 'Charm': { // modes choisis au lancement (it.modeSel), sinon à la résolution (les cibles des modes non choisis sont sautées)
           const ch = String(p.Choices).split(',').map((x) => x.trim());
           const usedTurn = p.ChoiceRestriction === 'ThisTurn' ? ((me.fgChosenT && me.fgChosenT.n === s.turn.n) ? me.fgChosenT.ks : []) : [];
-          if (p.Random === 'True') { const n = +(p.CharmNum || 1); const ix = ch.map((_, k) => k).sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a - b);
+          // CharmNum peut être une expression (« Count$Compare Y GE1.2.1 » : un mode, ou deux si la condition tient)
+          const charmN = () => { if (!p.CharmNum) return 1; if (/^\d+$/.test(String(p.CharmNum))) return +p.CharmNum; const v = amt('CharmNum'); return Number.isFinite(v) ? Math.max(1, Math.floor(v)) : 1; };
+          if (p.Random === 'True') { const n = charmN(); const ix = ch.map((_, k) => k).sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a - b);
             L(s, ctrl, `🎲 Mode(s) tiré(s) au hasard pour §0 : ${ix.map((k) => String((fgNode(sc, ch[k]) || {}).SpellDescription || ch[k]).replace(/CARDNAME/g, '~')).join(' + ')}.`, [me.key]);
             for (const k of ix) { const cx = Object.assign({}, ctx); forgeRun(s, it, sc, ch[k], cx); ctx.ti = cx.ti; } break; }
           if (it.modeSel && it.modeSel.every((k) => ch[k])) { for (const k of it.modeSel) { const cx = Object.assign({}, ctx); forgeRun(s, it, sc, ch[k], cx); ctx.ti = cx.ti; } break; }
-          const n = +(p.CharmNum || 1), min = p.MinCharmNum != null ? +p.MinCharmNum : n;
+          const n = charmN(), min = p.MinCharmNum != null ? (/^\d+$/.test(String(p.MinCharmNum)) ? +p.MinCharmNum : amt('MinCharmNum')) : n;
           const sets = [];
           for (let mask = 1; mask < (1 << ch.length) && ch.length <= 6; mask++) { const ix = []; for (let k = 0; k < ch.length; k++) if ((mask >> k) & 1) ix.push(k); if (ix.length >= Math.max(1, min) && ix.length <= n && !ix.some((k) => usedTurn.includes(k))) sets.push(ix); }
           if (!sets.length) { L(s, ctrl, `§0 : aucun mode encore disponible ce tour-ci.`, [me.key], 'sys'); break; }
@@ -18528,6 +18546,14 @@
     if (o.op === 'support') { // Soutien N : un marqueur +1/+1 par créature choisie
       const picked = values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n);
       for (const v of picked) { const c = s.cards[v]; if (c && isCreature(s.db, c)) { addCtr(s, c, '+1/+1', 1); L(s, ch.pid, `${pn(s, ch.pid)} met un marqueur +1/+1 sur §0 (soutien).`, [c.key]); } }
+      return;
+    }
+    if (o.op === 'putCtrPick') { // PutCounter | Choices$ … | ChoiceAmount$ N : marqueurs sur les cartes choisies, puis suite éventuelle
+      const picked = values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n);
+      const me = o.srcId ? s.cards[o.srcId] : null;
+      for (const v of picked) { const c = s.cards[v]; if (!c || zoneOf(s, v) !== 'battlefield') continue;
+        const got = addCtr(s, c, o.ctr, o.cnum || 1); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(o.ctr)} sur §1.`, [me ? me.key : ch.key, c.key]); }
+      if (o.rest && me) { const fe = fgEntry(s, o.it); if (fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
       return;
     }
     if (o.op === 'fgGyT') { // cible choisie dans un cimetière (fgGyT) : déplacement, puis suite de la chaîne Forge

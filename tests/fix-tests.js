@@ -30368,5 +30368,85 @@ t('Sorin, Lord of Innistrad : le −6 détruit les cibles et les renvoie sous to
   return true;
 });
 
+// SOLDIER Military Program : « At the beginning of combat on your turn, choose one. If you control a commander,
+// you may choose both instead. » — le nœud Forge `Charm | CharmNum$ Count$Compare Y GE1.2.1` était refusé
+// (« charm num » : seuls un nombre ou les modes d'adversaires distincts étaient acceptés) et `PutCounter |
+// Choices$ Soldier.YouCtrl | ChoiceAmount$ 2 | MinChoiceAmount$ 0` n'appliquait rien (Choices/ChoiceAmount
+// seulement whitelistés). Le nombre de modes se calcule désormais par fgAmount et PutCounter demande les
+// créatures parmi Choices$ avant de poser les marqueurs.
+t('SOLDIER Military Program : CharmNum conditionnel et PutCounter jusqu’à deux Soldats choisis', () => {
+  const key = 'lot639:soldier';
+  const text = "At the beginning of combat on your turn, choose one. If you control a commander, you may choose both instead.\n• Create a 1/1 white Soldier creature token.\n• Put a +1/+1 counter on each of up to two Soldiers you control.";
+  const FS = [
+    'Name:SOLDIER Military Program',
+    'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ TrigCharm | TriggerZones$ Battlefield | TriggerDescription$ ' + text,
+    'SVar:TrigCharm:DB$ Charm | Choices$ DBToken,DBPutCounters | MinCharmNum$ 1 | CharmNum$ Count$Compare Y GE1.2.1 | AdditionalDescription$ . If you control a commander, you may choose both instead.',
+    'SVar:DBToken:DB$ Token | TokenOwner$ You | TokenScript$ w_1_1_soldier | SpellDescription$ Create a 1/1 white Soldier creature token.',
+    'SVar:DBPutCounters:DB$ PutCounter | CounterType$ P1P1 | CounterNum$ 1 | ChoiceAmount$ 2 | MinChoiceAmount$ 0 | Choices$ Soldier.YouCtrl | ChoiceTitle$ Choose up to two Soldiers you control | SpellDescription$ Put a +1/+1 counter on each of up to two Soldiers you control.',
+    'SVar:Y:Count$Valid Card.IsCommander+YouCtrl',
+  ].join('\n');
+  const mk = () => H.game({ ...db,
+    [key]: { key, name: 'SOLDIER Military Program', type: 'Enchantment', cost: '{2}{W}', cmc: 3, text, forge: FS },
+    '639:cmd': { name: 'Commandant', type: 'Legendary Creature — Humain', power: '2', toughness: '2', text: '' },
+    '639:soldat': { name: 'Soldat', type: 'Creature — Soldier', power: '2', toughness: '2', text: '' },
+    '639:ours': { name: 'Ours', type: 'Creature — Bear', power: '2', toughness: '2', text: '' },
+  });
+  // 1) avec un commandant : deux modes possibles, les deux choisis ensemble
+  {
+    const s = mk();
+    s.cards[H.add(s, 'A', '639:cmd', 'battlefield')].isCmd = true;
+    H.add(s, 'A', key, 'battlefield');
+    const s1 = H.add(s, 'A', '639:soldat', 'battlefield');
+    const s2 = H.add(s, 'A', '639:soldat', 'battlefield');
+    const bear = H.add(s, 'A', '639:ours', 'battlefield');
+    const before = s.players.A.zones.battlefield.length;
+    MT.Rules._fg.enter(s, 'bcombat');
+    const trig = s.stack.find((it) => it.key === key);
+    if (!trig) return 'déclencheur absent au début du combat';
+    const ch0 = (s.choices || [])[0];
+    if (!ch0 || ch0.kind !== 'pick') return 'aucun choix de modes proposé (' + (ch0 && ch0.kind) + ')';
+    if (!ch0.options.includes('0,1')) return 'avec un commandant, les deux modes doivent être proposables : ' + ch0.options.join(' ; ');
+    H.pickValue = '0,1'; H.multiValues = [s1, s2];
+    H.resolve(s, 40);
+    H.pickValue = null; H.multiValues = null;
+    if ((s.choices || []).length) return 'question restée : ' + s.choices[0].kind;
+    if ((s.cards[s1].counters['+1/+1'] || 0) !== 1 || (s.cards[s2].counters['+1/+1'] || 0) !== 1) return 'les deux Soldats doivent recevoir un marqueur : ' + JSON.stringify([s.cards[s1].counters, s.cards[s2].counters]);
+    if ((s.cards[bear].counters['+1/+1'] || 0) !== 0) return 'un non-Soldat ne doit pas recevoir de marqueur';
+    if (s.players.A.zones.battlefield.length !== before + 1) return 'le jeton Soldat 1/1 n’a pas été créé';
+    if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  }
+  // 2) sans commandant : un seul mode, et « jusqu’à deux » accepte un seul Soldat choisi
+  {
+    const s = mk();
+    H.add(s, 'A', key, 'battlefield');
+    const s1 = H.add(s, 'A', '639:soldat', 'battlefield');
+    const s2 = H.add(s, 'A', '639:soldat', 'battlefield');
+    MT.Rules._fg.enter(s, 'bcombat');
+    const ch0 = (s.choices || [])[0];
+    if (!ch0 || ch0.kind !== 'pick') return 'aucun choix de mode sans commandant';
+    if (ch0.options.join(';') !== '0;1') return 'sans commandant, un seul mode à la fois : ' + ch0.options.join(' ; ');
+    H.pickValue = '1'; H.multiValues = [s1];
+    H.resolve(s, 40);
+    H.pickValue = null; H.multiValues = null;
+    if ((s.choices || []).length) return 'question restée après le mode 1 : ' + s.choices[0].kind;
+    if ((s.cards[s1].counters['+1/+1'] || 0) !== 1) return 'le Soldat choisi doit recevoir son marqueur';
+    if ((s.cards[s2].counters['+1/+1'] || 0) !== 0) return 'le Soldat non choisi ne doit pas recevoir de marqueur';
+    if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  }
+  // 3) « jusqu’à deux » : choisir aucun Soldat ne pose aucun marqueur
+  {
+    const s = mk();
+    H.add(s, 'A', key, 'battlefield');
+    const s1 = H.add(s, 'A', '639:soldat', 'battlefield');
+    H.pickValue = '1'; H.multiValues = [];
+    MT.Rules._fg.enter(s, 'bcombat');
+    H.resolve(s, 40);
+    H.pickValue = null; H.multiValues = null;
+    if ((s.choices || []).length) return 'question restée : ' + s.choices[0].kind;
+    if ((s.cards[s1].counters['+1/+1'] || 0) !== 0) return 'aucun marqueur ne doit être posé quand aucun Soldat n’est choisi';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
