@@ -3158,3 +3158,20 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
 /* Le nombre de decks dans le titre « Bibliothèque » a la même couleur que le mot, donc il suit
    la couleur du joueur (comme toute la bulle de titre). */
 #deckPanel .blk-title #deckCount { color: inherit; }
+
+/* Options : interrupteurs façon iPhone (glissière arrondie, pastille blanche) */
+.ctx.opts .it.chk { align-items: center; }
+.ctx.opts .it.chk .cbx {
+  width: 44px; height: 26px; flex: 0 0 44px; border: 0; border-radius: 999px;
+  background: #4a5361; box-shadow: inset 0 0 0 1px #ffffff14; transition: background .18s;
+}
+.ctx.opts .it.chk .cbx::before {
+  content: ''; position: absolute; left: 2px; top: 2px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px #0007, 0 0 0 .5px #0002; transition: transform .18s;
+}
+.ctx.opts .it.chk.on .cbx { background: #5DB36B; border-color: #5DB36B; }
+.ctx.opts .it.chk.on .cbx::before { transform: translateX(18px); }
+.ctx.opts .it.chk .cbx::after,
+.ctx.opts .it.chk.radio .cbx::after,
+.ctx.opts .it.chk.radio.on .cbx::after { content: none; }
+.ctx.opts .it.chk small { padding-left: 52px; }

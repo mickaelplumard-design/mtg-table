@@ -6832,9 +6832,10 @@
   let menuStable = false;
   let menuGuardMs = 250;   // délai pendant lequel un clic ailleurs ne ferme pas le menu qui vient de s'ouvrir
   document.addEventListener('pointerdown', () => { menuDownAt = Date.now(); }, true);
-  function showMenu(x, y, items, stable, guardMs) {
+  function showMenu(x, y, items, stable, guardMs, classe) {
     menuStable = !!stable;
     menuGuardMs = guardMs || 250;
+    menu.classList.toggle('opts', classe === 'opts');
     menuPos = { x, y }; menuOpenedAt = Date.now();
     menuItems = [];
     menu.innerHTML = items.map((it) => {
@@ -6900,7 +6901,7 @@
   function openOptionsMenu(x, y) {
     // `true` : menu stable — un rafraîchissement de l'état le refermait aussitôt.
     // 700 ms : sur iPhone le clic du même appui arrive après l'ouverture et refermait le menu.
-    setTimeout(() => showMenu(x, y, optionsItems(), true, 700), 0);
+    setTimeout(() => showMenu(x, y, optionsItems(), true, 700, 'opts'), 0);
   }
   menu.addEventListener('click', (e) => {
     const it = e.target.closest('[data-mi]'); if (!it) return;
