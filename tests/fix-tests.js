@@ -30250,5 +30250,33 @@ t('Rashmi and Ragavan : exil du dessus adverse, Trésor, lancement gratuit (Impr
   return true;
 });
 
+// Omo, Queen of Vesuva : chaque terrain à marqueur « everything » est de tous les types de terrain,
+// chaque créature non-terrain à marqueur « everything » est de tous les types de créature.
+t('Omo, Queen of Vesuva : tout marqueur everything → tous les types de terrain / de créature', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 10, step: 'main1' };
+  H.add(s, 'A', k('Omo, Queen of Vesuva'), 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  const forest2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const hill = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.cards[forest].counters = { everything: 1 };
+  s.cards[bear].counters = { everything: 1 };
+  MT.Rules.sba(s);
+  for (const T of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Gate', 'Desert']) {
+    if (!MT.Rules.isType(s, s.cards[forest], T)) return 'le terrain à marqueur everything n’est pas ' + T + ' : ' + JSON.stringify(MT.Rules.info(s.db, s.cards[forest]).type);
+    if (MT.Rules.isType(s, s.cards[forest2], T) && T === 'Plains') return 'un terrain sans marqueur everything ne doit pas devenir Plains';
+  }
+  if (!MT.Rules.isType(s, s.cards[bear], 'Angel') || !MT.Rules.isType(s, s.cards[bear], 'Cat')) return 'la créature à marqueur everything n’a pas tous les types de créature';
+  if (MT.Rules.isType(s, s.cards[hill], 'Angel')) return 'une créature sans marqueur everything ne doit pas avoir tous les types';
+  // Retrait du marqueur : les types ajoutés disparaissent (le calcul n’est pas collant).
+  s.cards[forest].counters = {};
+  MT.Rules.sba(s);
+  if (MT.Rules.isType(s, s.cards[forest], 'Plains')) return 'après retrait du marqueur, le terrain garde des types de terrain ajoutés';
+  s.cards[bear].counters = {};
+  MT.Rules.sba(s);
+  if (MT.Rules.isType(s, s.cards[bear], 'Angel')) return 'après retrait du marqueur, la créature garde tous les types de créature';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

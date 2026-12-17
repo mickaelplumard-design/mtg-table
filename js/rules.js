@@ -807,7 +807,7 @@
           return fgCmp(v, m[2], +m[3]);
         }
         if ((m = x.match(/^counters_(GE|LE|EQ|GT|LT)(\d+)_([A-Z0-9]+)$/))) return fgCmp((c.counters || {})[FG_CTR[m[3]] || m[3].toLowerCase()] || 0, m[1], +m[2]);
-        if (FG_CTYPES.has(x.toLowerCase())) return new RegExp('\\b' + x + '\\b').test(i.type) || !!(kwOf(s, c).changeling && isCreature(s.db, c));
+        if (FG_CTYPES.has(x.toLowerCase())) return new RegExp('\\b' + x + '\\b').test(i.type) || !!(c.allTypes && isCreature(s.db, c)) || !!(kwOf(s, c).changeling && isCreature(s.db, c));
         if (FG_ATYPES.has(x.toLowerCase())) return new RegExp('\\b' + x + '\\b').test(i.type);
         return false;
       }
@@ -1482,9 +1482,9 @@
         const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
         return hp && (ok(hp) || may(hp)) ? hp : null; };
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
-      const tyOk = (p, stk) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && (stk ? /^(Battlefield|Stack)(,(Battlefield|Stack))*$/.test(p.AffectedZone || '') : /^(All|Battlefield)?$/.test(p.AffectedZone || '')) && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+      const tyOk = (p, stk) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor || p.AddAllCreatureTypes === 'True') && (stk ? /^(Battlefield|Stack)(,(Battlefield|Stack))*$/.test(p.AffectedZone || '') : /^(All|Battlefield)?$/.test(p.AffectedZone || '')) && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'AddAllCreatureTypes', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && (!p.AffectedDefined || /^(Self|Card\.Self)$/i.test(String(p.AffectedDefined).trim())) && (!p.AddAbility || String(p.AddAbility).split(' & ').every((n) => { const a = fgParams(sc.svar[String(n).trim()] || ''); return a && a.AB && a.SpellDescription; })) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (p.SetColor && p.EffectZone === 'All'))
-        && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || /^[A-Z][a-z]+$/.test(x.trim())) && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType))
+        && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || x.trim() === 'AllBasicLandType' || x.trim() === 'AllNonBasicLandType' || /^[A-Z][a-z]+$/.test(x.trim())) && /^(True)?$/.test(p.AddAllCreatureTypes || '') && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType))
         && /^(True)?$/.test(p.RemoveCardTypes || '') && /^(True)?$/.test(p.RemoveCreatureTypes || '') && /^(True)?$/.test(p.RemoveAllAbilities || '') && (/^(\d+)?$/.test(p.SetPower || '') || fgAmountOk(sc, p.SetPower)) && (/^(\d+)?$/.test(p.SetToughness || '') || fgAmountOk(sc, p.SetToughness))
         && /^((White|Blue|Black|Red|Green|Colorless|All)( & |,)?)*$/.test(p.SetColor || '') && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim())));
       // « Nonland permanents you control and permanent spells you control are enchantments in addition to
@@ -20769,7 +20769,7 @@
     let ch = false;
     for (const c of bfCards(s)) {
       if (!src.length && !c.tyMod) continue;
-      const add = []; let rm = null, rmLand = false, rmCard = false, rmCre = false, noAb = false, col = null, sp = null, st2 = null; const kw = []; const acts = []; const grants = [];
+      const add = []; let rm = null, rmLand = false, rmCard = false, rmCre = false, noAb = false, col = null, sp = null, st2 = null; const kw = []; const acts = []; const grants = []; let allTypes = false;
       for (const [o, st] of src) {
         const p = st.fg;
         if (st.ctr && !(((c.counters || {})[st.ctr] || 0) > 0)) continue; // ForgetCounter : le marqueur a été retiré
@@ -20782,7 +20782,8 @@
             affOk = have >= need && (!base || base === 'Card.Self' ? true : fgValid(s, o, base, { card: c })); }
         }
         if (!affOk || (st.scope !== 'fgcont' && !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }))) continue;
-        for (const x of String(p.AddType || '').split(' & ').map((y) => y.trim()).filter(Boolean)) { if (x === 'ImprintedCreatureType') { const imp = fgImpSet(s, o); for (let i = imp.length - 1; i >= 0; i--) { if (!isCreature(s.db, imp[i])) continue; const seg = String((s.db[imp[i].key] || {}).type || '').split(/\s+[—-]\s+/)[1] || ''; for (const t of seg.split(/\s+/)) if (t && !add.includes(t)) add.push(t); break; } continue; } const T = x === 'ChosenType' ? o.chosenType : x; if (T && !add.includes(T)) add.push(T); }
+        for (const x of String(p.AddType || '').split(' & ').map((y) => y.trim()).filter(Boolean)) { if (x === 'AllBasicLandType') { for (const T of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) if (!add.includes(T)) add.push(T); continue; } if (x === 'AllNonBasicLandType') { for (const T of ['Desert', 'Gate', 'Lair', 'Locus', 'Mine', 'Power-Plant', 'Tower', "Urza's", 'Cave', 'Sphere', 'Town']) if (!add.includes(T)) add.push(T); continue; } if (x === 'ImprintedCreatureType') { const imp = fgImpSet(s, o); for (let i = imp.length - 1; i >= 0; i--) { if (!isCreature(s.db, imp[i])) continue; const seg = String((s.db[imp[i].key] || {}).type || '').split(/\s+[—-]\s+/)[1] || ''; for (const t of seg.split(/\s+/)) if (t && !add.includes(t)) add.push(t); break; } continue; } const T = x === 'ChosenType' ? o.chosenType : x; if (T && !add.includes(T)) add.push(T); }
+        if (p.AddAllCreatureTypes === 'True') allTypes = true;
         if (p.RemoveType) rm = p.RemoveType; if (p.RemoveLandTypes === 'True') rmLand = true;
         if (p.RemoveCardTypes === 'True') rmCard = true; if (p.RemoveCreatureTypes === 'True') rmCre = true; if (p.RemoveAllAbilities === 'True') noAb = true;
         if (p.SetColor) col = String(p.SetColor).split(/ & |,/).map((x) => /^all$/i.test(x.trim()) ? 'WUBRG' : FG_COL[x.trim().toLowerCase()]).filter(Boolean).join('');
@@ -20793,8 +20794,9 @@
         if (st.eq && st.eq.acts) for (const a of st.eq.acts) if (!acts.some((x) => JSON.stringify(x) === JSON.stringify(a))) acts.push(a); // équipement accordé (Gemcutter)
         if (st.eq && st.eq.grants) for (const g of st.eq.grants) if (!grants.includes(g)) grants.push(g); // texte accordé à l'équipé (Gemcutter)
       }
-      const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || kw.length || acts.length || grants.length ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, p: sp, t: st2, kw, acts: acts.length ? acts : undefined, grants: grants.length ? grants : undefined } : null;
+      const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || kw.length || acts.length || grants.length || allTypes ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, p: sp, t: st2, kw, acts: acts.length ? acts : undefined, grants: grants.length ? grants : undefined, allTypes: allTypes || undefined } : null;
       if (JSON.stringify(m) !== JSON.stringify(c.tyMod || null)) { c.tyMod = m; ch = true; }
+      if (m && m.allTypes && isCreature(s.db, c)) c.allTypes = true;
     }
     return ch;
   }
@@ -20816,13 +20818,6 @@
       if (!bf2.some((x) => /^Storied/m.test((s.db[x.key] || {}).text || ''))) continue;
       const nSt = bf2.filter((x) => isType(s.db, x, 'Artifact') || /\bLegendary\b/.test(info(s.db, x).type) || isType(s.db, x, 'Saga')).length;
       if (nSt >= 3) { P2.story = true; L(s, q, `📖 ${pn(s, q)} a maintenant une histoire durable (Storied).`, [], 'sys'); }
-    }
-    // « Creatures you control are every creature type » (Maskwood Nexus) : marque les créatures du joueur
-    if (s.phase === 'game' && s.turn) for (const q of s.order) {
-      const P3 = s.players[q]; if (!P3) continue;
-      const bf3 = bfCards(s).filter((x) => x.ctrl === q);
-      const allT = bf3.some((x) => /are every creature type/i.test(String((s.db[x.key] || {}).text || '')));
-      for (const x of bf3) if (isCreature(s.db, x)) x.allTypes = allT || !!(x.anim && x.anim.allTypes);
     }
     if (s.tapBatch && s.tapBatch.length) { const ids = s.tapBatch; s.tapBatch = []; fire(s, 'F:TapAll', { ids }); } // « one or more … become tapped » (Forge TapAll)
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !((x.leaves && zoneOf(s, x.src) !== 'battlefield') || (x.aura && (!s.cards[x.src] || s.cards[x.src].attachedTo !== c.id)) || (x.lose && (!s.cards[x.src] || zoneOf(s, x.src) !== 'battlefield' || s.cards[x.src].ctrl !== x.by))));
@@ -20849,6 +20844,13 @@
     fgGrant(s);
     fgGainActs(s); // capacités activées recopiées (« Marvin has all activated abilities of … »)
     for (let k = 0; k < 3 && fgTypes(s); k++);
+    // « Creatures you control are every creature type » (Maskwood Nexus) : marque les créatures du joueur
+    if (s.phase === 'game' && s.turn) for (const q of s.order) {
+      const P3 = s.players[q]; if (!P3) continue;
+      const bf3 = bfCards(s).filter((x) => x.ctrl === q);
+      const allT = bf3.some((x) => /are every creature type/i.test(String((s.db[x.key] || {}).text || '')));
+      for (const x of bf3) if (isCreature(s.db, x)) x.allTypes = allT || !!(x.anim && x.anim.allTypes) || !!(x.tyMod && x.tyMod.allTypes);
+    }
     fgAttMod(s);
     fgZoneKw(s); // Blood Moon retire la capacité d'Urborg : on recalcule jusqu'à stabilité
     const battlefield = bfCards(s);
