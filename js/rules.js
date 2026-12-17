@@ -1352,6 +1352,18 @@
         for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, equipLess: +(p.Amount || 1), p: 0, t: 0, kw: [] });
         continue;
       }
+      // « Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate » (Carth the Lion) :
+      // S:Mode$ RaiseCost | ValidCard$ Planeswalker.YouCtrl | ValidSpell$ Activated.Loyalty | Cost$ AddCounter<1/LOYALTY>
+      // Le coût en loyauté est augmenté d'autant (lu par activateCheck : loyTax).
+      const costLoy = (p) => p.Mode === 'RaiseCost' && /^Planeswalker\.YouCtrl$/.test(String(p.ValidCard || '')) && p.ValidSpell === 'Activated.Loyalty'
+        && /^AddCounter<(\d+)\/LOYALTY>$/i.test(String(p.Cost || ''))
+        && only(p, ['Mode', 'ValidCard', 'ValidSpell', 'Cost', 'Activator', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'])
+        && costC(p) && (p.Activator == null || p.Activator === 'You') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      if (mine.length && mine.every(costLoy)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, loyTax: +String(p.Cost).match(/<(\d+)\//)[1], p: 0, t: 0, kw: [] });
+        continue;
+      }
       // « CARDNAME has all activated abilities of creatures you control that don't have the same name as this
       // creature » (Marvin, Murderous Mimic) et « Foods you control have all activated abilities of all creature
       // cards exiled with CARDNAME » (Hazel's Brewmaster) : la statique est reconnue, les capacités sont
@@ -21522,7 +21534,19 @@
       if (fgStat(s, 'CantPayLife', { pid }) || fgStat(s, 'CantChangeLife', { pid })) return { ok: false, why: 'Tu ne peux pas payer de points de vie (effet de carte).' };
       if ((s.players[pid] || {}).life < ab.payLife) return { ok: false, why: `Il faut au moins ${ab.payLife} PV pour activer §0.` };
     }
-    const loyD = ab.loyalty != null ? ab.loyalty : ab.loyX ? -(opts.x || 0) : 0;
+    let loyD = ab.loyalty != null ? ab.loyalty : ab.loyX ? -(opts.x || 0) : 0;
+    if (ab.loyalty !== undefined || ab.loyX) {
+      // « Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate » (Carth the Lion) :
+      // coût en loyauté augmenté d'autant (un [+1] ajouté compense un coût négatif).
+      let loyTax = 0;
+      for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) {
+        if (!st.loyTax) continue;
+        if (st.fg && st.fg.ValidCard && !fgValid(s, o, st.fg.ValidCard, { card: c })) continue;
+        if (st.fg && !fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        loyTax += st.loyTax;
+      }
+      loyD += loyTax;
+    }
     if ((ab.loyalty !== undefined || ab.loyX) && (c.counters['loyauté'] || 0) + loyD < 0) return { ok: false, why: 'Pas assez de loyauté sur §0.' };
     if (ab.payEnergy != null && (!Number.isFinite(ab.payEnergy) || ((s.players[pid].pc || {}).energy || 0) < ab.payEnergy))
       return { ok: false, why: Number.isFinite(ab.payEnergy) ? `Il faut au moins ${ab.payEnergy} énergie pour activer §0.` : 'Coût en énergie non reconnu.' };

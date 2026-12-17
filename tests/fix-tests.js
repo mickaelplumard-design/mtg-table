@@ -29200,6 +29200,42 @@ t('Halo Forager : payer {X}, lancer gratuitement un éphémère de valeur X du c
   return true;
 });
 
+t('Carth the Lion : les capacités de loyauté que tu actives coûtent +1 (un +2 pose deux marqueurs, une −10 passe avec 9)', () => {
+  const essai = (avecCarth) => {
+    const s = H.game(db);
+    if (avecCarth) H.add(s, 'A', k('Carth the Lion'), 'battlefield');
+    const jace = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+    for (let i = 0; i < 3; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    MT.Rules.sba(s);
+    s.cards[jace].counters['loyauté'] = 3; // loyalty imprimée (le banc ne passe pas par onEnter)
+    const acts = MT.Rules.info(db, s.cards[jace]).acts;
+    const idxPlus = acts.findIndex((a) => a.loyalty === 2);
+    if (idxPlus < 0) return 'capacité +2 introuvable : ' + JSON.stringify(acts.map((a) => a.loyalty));
+    MT.Rules.action(s, 'A', { type: 'activate', id: jace, idx: idxPlus });
+    H.resolve(s);
+    const apres = s.cards[jace].counters['loyauté'];
+    // −10 avec 9 marqueurs : refusée sans la taxe (−10), acceptée avec (−10 + 1 = −9)
+    const s2 = H.game(db);
+    if (avecCarth) H.add(s2, 'A', k('Carth the Lion'), 'battlefield');
+    const j2 = H.add(s2, 'A', k('Jace Beleren'), 'battlefield');
+    MT.Rules.sba(s2); s2.cards[j2].counters['loyauté'] = 9;
+    const i10 = MT.Rules.info(db, s2.cards[j2]).acts.findIndex((a) => a.loyalty === -10);
+    const chk = i10 < 0 ? null : MT.Rules.activateCheck(s2, 'A', j2, i10, {});
+    return { apres, ok10: !!(chk && chk.ok), why10: chk && chk.why };
+  };
+  const sans = essai(false), avec = essai(true);
+  if (typeof sans === 'string') return sans;
+  if (typeof avec === 'string') return avec;
+  if (sans.apres !== 5) return 'sans Carth, +2 doit laisser 5 marqueurs (3 + 2), vu ' + sans.apres;
+  if (avec.apres !== 6) return 'avec Carth, +2 doit laisser 6 marqueurs (3 + 2 + 1), vu ' + avec.apres;
+  if (sans.ok10) return 'sans Carth, −10 avec 9 marqueurs doit être refusée';
+  if (!avec.ok10) return 'avec Carth, −10 avec 9 marqueurs doit être acceptée (' + avec.why10 + ')';
+  const cov = MT.Rules.coverage(db, k('Carth the Lion'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
