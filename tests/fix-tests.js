@@ -29689,5 +29689,55 @@ t("Esix, Fractal Bloom : jetons remplacés par une copie d'une autre créature, 
   } finally { H.pickValue = old; }
 });
 
+// Flash Photography : flash seulement si le sort cible un permanent qu'on contrôle ; le ciblage se limite alors à eux.
+const FLASH_FORGE = "Name:Flash Photography\nK:Flashback:4 U U\nS:Mode$ CastWithFlash | ValidCard$ Card.Self | ValidSA$ Spell.IsTargeting Valid Permanent.YouCtrl | EffectZone$ All | Caster$ You | Description$ You may cast this spell as though it had flash if it targets a permanent you control.\nA:SP$ CopyPermanent | ValidTgts$ Permanent | StackDescription$ SpellDescription | SpellDescription$ Create a token that's a copy of target permanent.";
+const FLASH_DB = { key: 'test:flashphoto', name: 'Flash Photography', type: 'Sorcery', cost: '{2}{U}{U}', cmc: 4, colors: 'U',
+  text: "You may cast this spell as though it had flash if it targets a permanent you control.\nCreate a token that's a copy of target permanent.\nFlashback {4}{U}{U}", forge: FLASH_FORGE };
+t('Flash Photography : flash si le sort cible un permanent que tu contrôles (et ciblage limité)', () => {
+  const db2 = Object.assign({}, db, { 'test:flashphoto': FLASH_DB });
+  const cov = MT.Rules.coverage(db2, 'test:flashphoto');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const mk = (o) => {
+    const s = H.game(db2);
+    s.players.A.pool = { W: 0, U: 4, B: 0, R: 0, G: 0, C: 0 };
+    s.turn = { pid: o.myTurn ? 'A' : 'B', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const fp = H.add(s, 'A', 'test:flashphoto', 'hand');
+    let bear = null, giant = null;
+    if (o.own) bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    if (o.opp) giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    return { s, fp, bear, giant };
+  };
+  // 1) tour adverse sans aucun permanent qu'on contrôle : pas de flash
+  { const { s, fp } = mk({}); if (MT.Rules.castCheck(s, 'A', fp).ok) return 'témoin : lançable au tour adverse sans permanent contrôlé'; }
+  // 2) tour adverse, seul un permanent adverse : pas de flash non plus
+  { const { s, fp } = mk({ opp: true }); if (MT.Rules.castCheck(s, 'A', fp).ok) return 'le permanent adverse donne le flash'; }
+  // 3) tour adverse avec un permanent qu'on contrôle : flash accordé
+  { const { s, fp } = mk({ own: true }); const c = MT.Rules.castCheck(s, 'A', fp); if (!c.ok) return 'flash absent avec un permanent contrôlé : ' + c.why; }
+  // 4) à son propre tour, phase principale, sans aucun permanent : toujours lançable
+  { const { s, fp } = mk({ myTurn: true }); if (!MT.Rules.castCheck(s, 'A', fp).ok) return 'refusé à son tour en phase principale'; }
+  // 5) lancement réel au tour adverse : seuls les permanents contrôlés sont proposés, la copie arrive
+  { const { s, fp, bear, giant } = mk({ own: true, opp: true });
+    H.act(s, 'A', { type: 'cast', id: fp });
+    const top = (s.stack || []).find((x) => x.key === 'test:flashphoto');
+    if (!top) return 'le sort n’est pas allé sur la pile : ' + JSON.stringify(H.log(s, 3));
+    const cands = MT.Rules.tgtCands(s, 'A', top.sid, []) || [];
+    const ids = cands.filter((x) => x.id).map((x) => x.id);
+    if (ids.includes(giant)) return 'la créature adverse est proposée comme cible (flash conditionnel)';
+    if (!ids.includes(bear)) return 'la créature contrôlée n’est pas proposée : ' + JSON.stringify(ids);
+    H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: giant }] });
+    const top2 = (s.stack || []).find((x) => x.sid === top.sid);
+    if (top2 && (top2.targets || []).length) return 'un permanent adverse a été accepté comme cible';
+    H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    const tok = Object.keys(s.cards).filter((id) => s.cards[id].token && s.cards[id].key === 'tok:copy:' + k('Grizzly Bears'));
+    if (!tok.length) return 'aucun jeton copie de Grizzly Bears créé : ' + JSON.stringify(H.log(s, 4));
+    const pt2 = MT.Rules.pt(s, s.cards[tok[0]]);
+    if (pt2.p !== 2 || pt2.t !== 2) return 'jeton copie ' + pt2.p + '/' + pt2.t + ' (2/2 attendu)';
+    if (s.cards[tok[0]].ctrl !== 'A') return 'jeton copié sous le contrôle de ' + s.cards[tok[0]].ctrl;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

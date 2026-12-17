@@ -1518,10 +1518,15 @@
         if (modes.includes('ManaConvert') && p.ManaConversion === 'AnyType->AnyType' && p.ValidSA !== 'Spell') return false;
         const cles = [...new Set([].concat(...modes.map((m) => SIMPLE[m].split('|'))))];
         const xs = Object.assign({}, ...modes.map((m) => SIMPLE_X[m] || {}));
+        // « You may cast this spell as though it had flash if it targets a permanent you control » (Flash Photography) :
+        // CastWithFlash porté par le sort lui-même (Card.Self, EffectZone$ All) dont le ValidSA
+        // « Spell.IsTargeting Valid <filtre> » conditionne le flash (lu par fgSelfFlash).
+        const cfTgt = modes.includes('CastWithFlash') && /^Spell\.IsTargeting Valid [A-Za-z][A-Za-z0-9.!+]*$/.test(p.ValidSA || '')
+          && fgKnown(String(p.ValidSA).replace(/^Spell\.IsTargeting Valid /, ''));
         return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare'])
           && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
-          && cles.every((k) => p[k] == null || fgKnown(p[k])) && safe(p.IsPresent) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-          && /^(You|Player)?$/.test(p.Caster || '') && /^(Spell|Activated|Activated\.!ManaAbility|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+          && cles.every((k) => p[k] == null || fgKnown(p[k])) && safe(p.IsPresent) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
+          && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
           && /^(Player|Opponent|You)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
       };
       // « Creatures entering the battlefield or dying don't cause abilities to trigger » (Hushbringer, Elesh Norn) : lu par fire
@@ -3155,11 +3160,35 @@
       if (p.ValidSA === 'Activated.!ManaAbility' && o2.manaAct) continue; // Pithing Needle : les capacités de mana restent activables
       if (p.ValidSA === 'Activated.Loyalty' && !o2.loyalty) continue; // Teferi, Master of Time : n'autorise que les capacités de loyauté
       if (p.CounterType && p.CounterType !== o2.ctr) continue; // « can't have -1/-1 counters / can't get poison counters »
+      if (mode === 'CastWithFlash' && /IsTargeting/.test(String(p.ValidSA || ''))) continue; // flash conditionnel : lu par fgSelfFlash
       if (p.DrawLimit != null && (o2.drawn || 0) < +p.DrawLimit) continue; // « can't draw more than one card each turn »
       if (o2.card && !p.ValidCard && !p.ValidCreature && (p.ValidPlayer || p.Player || p.ValidTarget)) continue; // statique de joueur : pas pour une carte
       if (!fgValid(s, o, p.ValidCard || p.ValidCreature || p.ValidPlayer || p.Player || p.ValidTarget || p.ValidEntity || (o2.card ? 'Card' : 'Player'), o2.card ? { card: o2.card } : { pid: o2.pid })) continue;
       if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       return o;
+    }
+    return null;
+  }
+  // « You may cast this spell as though it had flash if it targets a permanent you control » (Flash Photography) :
+  // statique Forge CastWithFlash portée par le sort lui-même (ValidCard$ Card.Self, EffectZone$ All) dont le
+  // ValidSA$ « Spell.IsTargeting Valid <filtre> » conditionne le flash. Les cibles se choisissent AU lancement
+  // (601.2c) : le sort est lançable au moment d'un éphémère si sa condition de cible peut être remplie par un
+  // permanent que le lanceur contrôle ; le ciblage est alors restreint à ces permanents (it.flashTgt).
+  function fgSelfFlash(s, c, pid) {
+    if (!c || !c.key) return null;
+    const i = info(s.db, c);
+    for (const st of (i.statics || [])) {
+      if (st.scope !== 'fg:CastWithFlash') continue;
+      const p = st.fg || {};
+      if (p.EffectZone !== 'All' || !/^Card\.Self$/i.test(String(p.ValidCard || ''))) continue;
+      const vs = String(p.ValidSA || '');
+      if (!vs || vs === 'Spell') return { spec: '' };
+      const m = /^Spell\.IsTargeting Valid (.+)$/.exec(vs); if (!m) continue;
+      let vtg = ''; try { const scF = fgScript(txtDb(s.db, c), i.name); const sp = scF && scF.abil.filter((x) => x.SP);
+        if (sp && sp.length === 1) vtg = String(sp[0].ValidTgts || ''); } catch (e) { /* pas de script */ }
+      if (!vtg && countTargets(i.text) < 1) continue; // le sort ne cible rien : la permission ne s'applique pas
+      if (bfCards(s).some((x) => x.ctrl === pid && fgValid(s, { id: c.id, ctrl: pid }, m[1], { card: x, spellCtrl: pid })
+        && (!vtg || fgValid(s, { id: c.id, ctrl: pid }, vtg, { card: x, spellCtrl: pid })))) return { spec: m[1] };
     }
     return null;
   }
@@ -4804,6 +4833,9 @@
     const ok = (x) => {
       // Joueur ayant la protection contre ses adversaires (Absolute Virtue) : pas une cible d'un sort/ capacité adverse
       if (x.pid && playerProtected(s, x.pid, it.ctrl)) return false;
+      // Flash conditionnel (Flash Photography) : le sort n'a été lançable hors de la phase principale que
+      // s'il cible un permanent que le lanceur contrôle — le ciblage se limite à ceux-ci.
+      if (it.flashTgt && x.id) { const cxF = s.cards[x.id]; if (!cxF || cxF.ctrl !== it.ctrl || !fgValid(s, { ctrl: it.ctrl }, it.flashTgt, { card: cxF, spellCtrl: it.ctrl })) return false; }
       // « …that player controls » (TargetsWithDefinedController du script) : seules les cartes du joueur visé
       if (twp) { if (x.pid) return false; const tc0 = x.id && s.cards[x.id]; if (tc0 && tc0.ctrl !== twp) return false; }
       // TargetMax$ OneEach + TargetsForEachPlayer$ True : une cible par joueur (Kitesail Larcenist) — on retire les permanents des joueurs déjà servis
@@ -5382,6 +5414,7 @@
       return { ok: false, why: 'Ce n’est pas ta carte.' };
     }
     if (way) { via = way.via; flashback = !!way.exileAfter; }
+    let sfFlash = null; // flash conditionnel porté par le sort (fgSelfFlash) : spec de ciblage à imposer
     if (!opts.force) {
       if (loc.zone === 'graveyard' && opts.aftermath && !land) { via = 'depuis son cimetière (aftermath)'; flashback = true; }
       else if (loc.zone === 'library' && !way) return { ok: false, why: 'Depuis la bibliothèque, il faut un effet de carte.' };
@@ -5392,8 +5425,10 @@
       if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
       if (!land && splitSec(s)) return { ok: false, why: 'Un sort à « split second » est sur la pile : aucun sort ne peut être lancé.' };
       if (!land && s.turn.pid !== pid && bfCards(s).some((o) => o.ctrl === s.turn.pid && !o.faceDown && info(s.db, o).rmods.some((m) => m.k === 'noOppCast'))) return { ok: false, why: 'Un permanent adverse t’interdit de lancer des sorts pendant son tour.' };
+      sfFlash = !land ? fgSelfFlash(s, c, pid) : null;
       const flash = (/\bInstant\b/.test(i.type) && !(way && way.sorcery)) || kwOf(s, c).flash || rm.flash.some((f) => matchF(s, c, f)) || (way && way.anyTime)
       || (s.fgEff || []).some((e) => e.k === 'flash' && e.pid === pid && fgValid(s, s.cards[e.srcId] || { id: null, ctrl: pid }, e.fg, { card: c }))
+      || !!sfFlash
       || !!fgStat(s, 'CastWithFlash', { card: c, pid });
       const sorc = land || !flash;
       if (sorc && !sorceryTime(s, pid) && !(way && way.hAlt && way.hAlt.sneak)) return { ok: false, why: land ? 'Un terrain se joue pendant ta phase principale, pile vide.' : 'Ce sort se lance seulement pendant ta phase principale, pile vide (ce n’est pas un éphémère).' };
@@ -5406,6 +5441,7 @@
         opts.replicate.some((n) => !Number.isInteger(n) || n < 0 || n > 1000))) return { ok: false, why: 'Coût de duplication invalide.' };
     const replExtra = (opts.replicate || []).map((n, j) => replCosts[j].repeat(n)).join('');
     const freeCast = (r) => {
+      if (sfFlash && sfFlash.spec) r.flashTgt = sfFlash.spec;
       if (!replExtra) return Object.assign(r, { replCosts });
       const only = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
       const plan = planPay(s, pid, replExtra, opts.x || 0, 0, only && ((id) => only.has(id)), { spellCard: c, restrictedOk: c.owner !== pid });
@@ -5580,7 +5616,7 @@
       for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j), { spendAnyType }); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
     }
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.`, cost, adj, tax };
-    return { ok: true, plan, tax, via, flashback, adj, way, convoke, delve, replCosts };
+    return { ok: true, plan, tax, via, flashback, adj, way, convoke, delve, replCosts, flashTgt: sfFlash && sfFlash.spec ? sfFlash.spec : undefined };
   }
 
   // Cascade / découverte : exiler du dessus jusqu'à une carte non-terrain de valeur ≤ max, la lancer gratuitement (sinon en main pour découverte),
@@ -5742,7 +5778,7 @@
         if (vT > 0) nT = vT;
       } } catch (e) {} }
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
-    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, kickN: c.kickN, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined });
+    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, kickN: c.kickN, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined, flashTgt: (chk.flashTgt && !sorceryTime(s, pid)) ? chk.flashTgt : undefined });
     if (item && opts.copy) item.fgCopy = true; // copie lancée par un effet (Arcane Bombardment) : pas un sort LANCÉ (707.10)
     if (item && opts.targets && opts.targets.length) item.taxTgtPaid = true; // taxe ciblée déjà comptée par castCheck (cibles fournies)
     if (item && treSpent) item.treSpent = true;
@@ -21989,6 +22025,7 @@
           if (!a.manual && !ownerTOk(s, it, x)) { warn(s, pid, `Il faut cibler un permanent de ${pn(s, it.tOwner)} pour §0.`, [it.key]); return false; }
           if (!x.id) return true;
           const c = s.cards[x.id]; if (!c) return false;
+          if (it.flashTgt && (c.ctrl !== it.ctrl || !fgValid(s, { ctrl: it.ctrl }, it.flashTgt, { card: c, spellCtrl: it.ctrl }))) { warn(s, pid, `§0 ne cible qu'un permanent que tu contrôles (flash conditionnel).`, [c.key]); return false; }
           const k = kwOf(s, c);
           if (pid && cantTargetStatic(s, c, pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) par un adversaire.`, [c.key]); return false; }
           if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== pid && !fgIgnoreHex(s, c))) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
