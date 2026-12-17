@@ -29361,6 +29361,35 @@ t('Spectra Ward : +2/+2 et protection contre chaque couleur (blessures prévenue
   return true;
 });
 
+const RAL_DB = { key: 'ralX', name: 'Ral Zarek', type: 'Legendary Planeswalker — Ral', cost: '{2}{U}{R}', cmc: 4, loyalty: 4,
+  text: '+1: Tap target permanent, then untap another target permanent.\n−2: Ral Zarek deals 3 damage to any target.\n−7: Flip five coins. Take an extra turn after this one for each coin that comes up heads.',
+  forge: "Name:Ral Zarek\nManaCost:2 U R\nTypes:Legendary Planeswalker Ral\nLoyalty:4\nA:AB$ FlipCoin | Cost$ SubCounter<7/LOYALTY> | Amount$ 5 | NoCall$ True | HeadsSubAbility$ DBAddTurn | Planeswalker$ True | Ultimate$ True | SpellDescription$ Flip 5 coins. Take an extra turn after this one for each coin that comes up heads.\nSVar:DBAddTurn:DB$ AddTurn | Defined$ You | NumTurns$ X" };
+
+t('Ral Zarek : 5 pièces lancées, un tour supplémentaire par face (FlipCoin Amount / HeadsSubAbility / NumTurns$ X)', () => {
+  const kk = k('Ral Zarek');
+  const cov = MT.Rules.coverage(db, kk);
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'couverture incomplète : ' + JSON.stringify(cov);
+  const run = (seq) => {
+    const s = H.game(db);
+    const id = H.add(s, 'A', kk, 'battlefield');
+    MT.Rules.sba(s); s.cards[id].counters['loyauté'] = 7;
+    const idx = MT.Rules.info(db, s.cards[id]).acts.findIndex((a) => a.loyalty === -7);
+    if (idx < 0) return 'capacité −7 introuvable';
+    const rnd = Math.random; let i = 0;
+    Math.random = () => seq[i++ % seq.length];
+    try { MT.Rules.action(s, 'A', { type: 'activate', id, idx }); H.resolve(s); } finally { Math.random = rnd; }
+    return { turns: (s.extraTurns || []).filter((q) => q === 'A').length, manual: s.log.filter((l) => l.kind === 'manual').length };
+  };
+  const trois = run([0.1, 0.1, 0.1, 0.9, 0.9]);
+  if (typeof trois === 'string') return trois;
+  if (trois.turns !== 3) return '3 faces doivent donner 3 tours supplémentaires, vu ' + trois.turns;
+  if (trois.manual) return '✋ dans le journal';
+  const aucun = run([0.9, 0.9, 0.9, 0.9, 0.9]);
+  if (typeof aucun === 'string') return aucun;
+  if (aucun.turns !== 0) return 'aucune face ne doit donner aucun tour, vu ' + aucun.turns;
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 

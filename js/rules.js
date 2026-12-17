@@ -6856,7 +6856,7 @@
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
@@ -7961,7 +7961,7 @@
         if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
-      for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
+      for (const k of ['WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
         if (!sc.svar[p[k]]) return 'r4'; if (FG_EFF_D > 3) return 'récursion';
         FG_EFF_D++; let w; try { w = fgWhy(sc, p[k]); } finally { FG_EFF_D--; } if (w) return k + ': ' + w;
       }
@@ -10916,6 +10916,26 @@
           break;
         }
         case 'FlipCoin': {
+          // « Flip N coins » (Ral Zarek : Amount$ 5, NoCall$ True) : N pièces lancées, le nombre de faces part
+          // dans le SVar « X » des sous-effets HeadsSubAbility / TailsSubAbility (Forge FlipCoinEffect).
+          if (p.Amount != null) {
+            const n = Math.max(0, amt('Amount')); let heads = 0; const noCall = p.NoCall === 'True' || !!p.HeadsSubAbility || !!p.TailsSubAbility;
+            for (let k = 0; k < n; k++) { const w = coinWin(s, ctrl); if (w) heads++; if (!noCall) fire(s, 'F:FlippedCoin', { pid: ctrl, win: w }); }
+            const tails = n - heads;
+            const c0 = cardOf(me.id) || me;
+            if (noCall) {
+              if (n > 0) L(s, ctrl, `🪙 ${pn(s, ctrl)} lance ${n} pièce(s) : ${heads} face(s), ${tails} pile(s) (§0).`, [me.key], 'roll');
+              it.x = heads; if (c0) c0.fgSv = Object.assign({}, c0.fgSv, { X: heads });
+              if (heads > 0 && p.HeadsSubAbility) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.HeadsSubAbility, cx); ctx.ti = cx.ti; }
+              if (tails > 0 && p.TailsSubAbility) { it.x = tails; if (c0) c0.fgSv = Object.assign({}, c0.fgSv, { X: tails }); const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.TailsSubAbility, cx); ctx.ti = cx.ti; }
+            } else {
+              if (n > 0) L(s, ctrl, `🪙 ${pn(s, ctrl)} lance ${n} pièce(s) : ${heads} gagnée(s), ${tails} perdue(s) (§0).`, [me.key], 'roll');
+              if (c0) c0.fgSv = Object.assign({}, c0.fgSv, { Wins: heads, Losses: tails });
+              if (heads > 0 && p.WinSubAbility) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.WinSubAbility, cx); ctx.ti = cx.ti; }
+              if (tails > 0 && p.LoseSubAbility) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.LoseSubAbility, cx); ctx.ti = cx.ti; }
+            }
+            break;
+          }
           // « flip a coin until you lose a flip » (Mirror March, Okaun, Zndrsplt) : on relance tant que la pièce
           // est gagnante ; le nombre de gains part dans l'SVar « Wins » (Forge), lu par « NumCopies$ Wins ».
           if (p.FlipUntilYouLose === 'True') {
