@@ -13,6 +13,7 @@ const MAX_SAVE = 8 * 1024 * 1024; // un etat de partie complet (plateau, cimetie
 const MAX_DECK = 900 * 1024;      // un deck = liste + fiches de cartes
 const MAX_DECKS = 8 * 1024 * 1024;
 const MAX_PAR_MINUTE = Math.max(10, Number(process.env.MTG_QUOTA) || 60); // par IP (MTG_QUOTA pour les tests)
+const MAX_FORGE_PAR_MINUTE = Math.max(60, Number(process.env.MTG_FORGE_QUOTA) || 1200); // scripts Forge : un import en demande ~100 d'un coup
 const NTFY_SALLES = process.env.MTG_NTFY || 'https://ntfy.sh/mtgtable-fr-v1-salles-k7q2'; // topic public des salles ouvertes
 
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
@@ -275,14 +276,17 @@ function agreger(lignes) {
 }
 
 const appels = new Map(); // ip -> { n, debut }
-function trop(res, ip) {
+const forgeAppels = new Map(); // meme quota, mais separe : une rafale d'import ne bloque plus les autres API
+function trop(res, ip, table, max) {
   const now = Date.now();
+  const tab = table || appels;
+  const limite = max || MAX_PAR_MINUTE;
   // La table ne doit pas grossir indefiniment : purge des fenetres terminees
-  if (appels.size > 2000) { for (const [k, v] of appels) { if (now - v.debut > 60000) appels.delete(k); } }
-  const e = appels.get(ip) || { n: 0, debut: now };
+  if (tab.size > 2000) { for (const [k, v] of tab) { if (now - v.debut > 60000) tab.delete(k); } }
+  const e = tab.get(ip) || { n: 0, debut: now };
   if (now - e.debut > 60000) { e.n = 0; e.debut = now; }
-  e.n++; appels.set(ip, e);
-  if (e.n > MAX_PAR_MINUTE) { envoyer(res, 429, { ok: false, err: 'trop de requêtes, réessaie dans une minute' }); return true; }
+  e.n++; tab.set(ip, e);
+  if (e.n > limite) { envoyer(res, 429, { ok: false, err: 'trop de requêtes, réessaie dans une minute' }); return true; }
   return false;
 }
 
@@ -388,7 +392,8 @@ const traiter = async (req, res) => {
   // le meme quota. CF-Connecting-IP donne le vrai joueur (Caddy le transmet tel quel).
   const ip = String(req.headers['cf-connecting-ip'] || '').trim()
     || (req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress);
-  if (trop(res, ip)) return;
+  const forgeSeul = req.method === 'GET' && url.pathname === '/api/forge';
+  if (trop(res, ip, forgeSeul ? forgeAppels : appels, forgeSeul ? MAX_FORGE_PAR_MINUTE : MAX_PAR_MINUTE)) return;
 
   // ---- Flux en direct : les pages ouvertes sont prévenues dès qu'une sauvegarde change.
   // Remplace l'attente du minuteur (30 s) : la liste des salles se met à jour à l'instant.
