@@ -30134,5 +30134,39 @@ t('Past in Flames : les éphémères et rituels du cimetière gagnent réellemen
   return true;
 });
 
+// Guild Artisan : statique Forge « Commander creatures you own have "Whenever this creature attacks a player,
+// if no opponent has more life than that player, create two Treasure tokens" » — le déclencheur accordé
+// était refusé (SVarCompare GECount$OppGreatestLifeTotal et CheckSVar TriggeredDefendingPlayer$LifeTotal
+// inconnus de fgTOk/fgAmountOk). Même correctif pour les 4 autres Backgrounds de la famille.
+const GUILD_ARTISAN_FORGE = "Name:Guild Artisan\nS:Mode$ Continuous | Affected$ Creature.IsCommander+YouOwn | AddTrigger$ AttacksPlayer | Description$ Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, create two Treasure tokens.\" (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")\nSVar:AttacksPlayer:Mode$ Attacks | ValidCard$ Card.Self | Attacked$ Player | CheckSVar$ TriggeredDefendingPlayer$LifeTotal | SVarCompare$ GECount$OppGreatestLifeTotal | Execute$ TrigTreasure | TriggerDescription$ Whenever this creature attacks a player, if no opponent has more life than that player, create two Treasure tokens.\nSVar:TrigTreasure:DB$ Token | TokenAmount$ 2 | TokenScript$ c_a_treasure_sac";
+const GUILD_ARTISAN_DB = { key: 'test:guildartisan', name: 'Guild Artisan', type: 'Legendary Enchantment — Background', cost: '{1}{G}', cmc: 2,
+  text: "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, you create two Treasure tokens.\" (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")", forge: GUILD_ARTISAN_FORGE };
+t('Guild Artisan : commandant attaque → 2 Trésors si aucun adversaire n’a plus de PV que le défenseur, sinon rien', () => {
+  const db2 = Object.assign({}, db, { 'test:guildartisan': GUILD_ARTISAN_DB });
+  const cov = MT.Rules.coverage(db2, 'test:guildartisan');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const mk = (lifeB, lifeC, cmd) => {
+    const s = H.game3(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.players.A.life = 40; s.players.B.life = lifeB; s.players.C.life = lifeC;
+    H.add(s, 'A', 'test:guildartisan', 'battlefield');
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); if (cmd) s.cards[atk].isCmd = true;
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s);
+    const t0 = (s.players.A.zones.battlefield || []).filter((id) => s.cards[id] && /treasure/i.test(String(s.cards[id].tkey || (s.db[s.cards[id].key] || {}).name || ''))).length;
+    return { s, t0 };
+  };
+  const a = mk(30, 20, true);
+  if (a.t0 !== 2) return 'condition vraie : ' + a.t0 + ' Trésor(s) au lieu de 2';
+  const b = mk(30, 50, true);
+  if (b.t0 !== 0) return 'condition fausse (C a 50 PV) : ' + b.t0 + ' Trésor(s) au lieu de 0';
+  const c = mk(30, 20, false);
+  if (c.t0 !== 0) return 'un non-commandant ne doit pas déclencher : ' + c.t0 + ' Trésor(s)';
+  if ((a.s.choices || []).length) return 'question laissée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

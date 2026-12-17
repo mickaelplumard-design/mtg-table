@@ -816,7 +816,7 @@
   // Déclencheurs d'une carte : ceux de parseTriggers (trig), sauf pour les lignes que le script Forge décrit entièrement (Forge l'emporte).
   // Déclencheur Forge entièrement compris (modes / paramètres / filtres connus)
   function fgTOk(sc, p) {
-    const cmpOk = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(v) && (/\d$/.test(v) || fgAmountOk(sc, v.slice(2)));
+    const cmpOk = (v) => { if (v == null) return true; const m = String(v).match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/); return !!m && (/^\d+$/.test(m[2]) || fgAmountOk(sc, m[2])); }; // GECount$OppGreatestLifeTotal (Guild Artisan)
     // « if the amount of mana spent to cast that spell is greater than CARDNAME's power » (Liberator) :
     // Spell.ManaSpent GTX, X désignant un SVar de la carte source (Count$CardPower).
     const msOk = (x) => { const ms = /^Spell\.ManaSpent\s*(GE|LE|EQ|GT|LT|NE)?(\d+|[A-Za-z]\w*)$/.exec(String(x).trim()); return !!ms && (/^\d+$/.test(ms[2]) || fgAmountOk(sc, ms[2])); };
@@ -7237,6 +7237,7 @@
     if (/^(?:Spawner>)?TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
     if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Cait Sith : valeur de mana de la carte retenue par le déclencheur immédiat
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
+    if (base === 'TriggeredDefendingPlayer$LifeTotal' || base === 'Count$OppGreatestLifeTotal') return true; // « aucun adversaire n'a plus de PV que ce joueur » (Guild Artisan et Backgrounds)
     if (base === 'TriggerObjectsAttackers$Amount') return true; // Rabble Rousing : « create that many » (attaquantes du lot de déclenchement)
     if (base === 'Count$TimesKicked') return true; // nombre de kicks (Comet Storm, Marshal's Anthem)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
@@ -7391,6 +7392,10 @@
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
     else if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') n = pst(s, you).lost || 0; // Essence Channeler
     else if (base === 'Count$LifeOppsLostThisTurn') n = living(s).reduce((a, q) => a + (q === you ? 0 : (pst(s, q).lost || 0)), 0); // Rakdos, Lord of Riots
+    else if (base === 'TriggeredDefendingPlayer$LifeTotal') { // PV du joueur défendu par l'attaquant déclencheur (Guild Artisan, Backgrounds)
+      const dp = (it && it.ctxTgt != null && s.players[it.ctxTgt]) ? it.ctxTgt : (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null);
+      n = dp != null && s.players[dp] ? (s.players[dp].life || 0) : 0; }
+    else if (base === 'Count$OppGreatestLifeTotal') { const ls = living(s).filter((q) => q !== you).map((q) => (s.players[q] && s.players[q].life) || 0); n = ls.length ? Math.max(...ls) : 0; }
     else if (base === 'Count$AttackersDeclared') n = atkDeclared(s, you); // Minas Tirith : nombre de créatures avec lesquelles tu as attaqué ce tour-ci
     // « copy it for each time you've cast your commander from the command zone this game » (Thunderclap Drake, Fury Storm) :
     // c.casts est posé à chaque lancement depuis la zone de commandement (castCheck/cast) et reste sur l'instance de carte.
