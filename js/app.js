@@ -2279,13 +2279,17 @@
       const la = a.nf || a.n, lb = b.nf || b.n;
       return sortKey(la).localeCompare(sortKey(lb), 'fr', { sensitivity: 'base' }) || String(la).localeCompare(String(lb), 'fr', { sensitivity: 'base' });
     });
-    ul.innerHTML = list.length ? list.map((c) => {
+    ul.innerHTML = list.length ? list.map((c, i) => {
       const saved = (artCloud(c.key) || LS.get('mt.arts', {})[c.key] || {}).img;
       const img = saved || c.img;
+      // Vignette : version « small » de Scryfall (même image, beaucoup plus légère) ; l'aperçu garde
+      // l'image complète via data-zimg. Les 16 premières sont chargées d'emblée : dans un onglet
+      // affiché après coup, les images lazy d'iOS Safari restaient bloquées en « ? ».
+      const th = String(img || '').startsWith('https://cards.scryfall.io/normal/') ? String(img).replace('/normal/', '/small/') : img;
       const lab = c.nf || c.n;
       const tip = c.n && c.n !== lab ? `${lab} — ${c.n}` : lab;
       return `<li class="gc-r">
-        <span class="gc-art" data-zimg="${esc(img)}" data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>
+        <span class="gc-art" data-zimg="${esc(img)}" data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="Survoler la miniature pour voir l’illustration"><img src="${esc(th)}" alt="" loading="${i < 16 ? 'eager' : 'lazy'}" draggable="false"></span>
         <span class="gc-info"><b class="gc-name" title="${esc(tip)}">${esc(lab)}</b></span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte.</li>';
   }
@@ -2345,6 +2349,14 @@
         } })));
         return;
       }
+      // Au doigt (iPhone), toucher la miniature ouvre l'aperçu comme le survol sur ordinateur
+      // (l'appui long reste disponible aussi).
+      const art = e.target.closest('#gcBanList .gc-art, #gcList .gc-art');
+      if (art && document.documentElement.classList.contains('touch')) {
+        const r = art.getBoundingClientRect();
+        openTouchZoom(art, r.left + r.width / 2, r.top + r.height / 2, false);
+        return;
+      }
       const bf = e.target.closest('[data-banfmt]');
       if (bf) {
         gcState.banFmt = bf.dataset.banfmt;
@@ -2364,6 +2376,9 @@
       if (bn) bn.hidden = gcState.tab !== 'bans';
       if (fc) fc.hidden = gcState.tab !== 'cards';
       if (fb) fb.hidden = gcState.tab !== 'bans';
+      // Reconstruire la liste Bans quand elle devient visible : iOS Safari ne chargeait pas
+      // toujours les images créées pendant que l'onglet était masqué.
+      if (gcState.tab === 'bans') renderBanList_();
     };
     box.onchange = (e) => {
       const t = e.target;

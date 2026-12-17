@@ -3070,12 +3070,11 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
 }
 
 
-/* iPhone (portrait, paysage et grands modèles en paysage > 800 px) : le bloc « Jouer » prend
-   exactement la hauteur de ce qui est affiché dedans. La règle desktop `min-height: 194px`
-   s'appliquait encore en paysage sur les iPhone larges et laissait un vide sous le contenu
-   (surtout quand les réglages de l'hôte sont masqués) ; les enfants vides ou masqués ne
-   doivent plus ajouter de marge en bas. */
-@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+/* iPhone portrait : le bloc « Jouer » prend exactement la hauteur de ce qui est affiché dedans.
+   (Le paysage garde son affichage « comme sur un petit ordinateur », avec le min-height 194 px
+   de la règle desktop : ne pas l'inclure ici.) Les enfants vides ou masqués n'ajoutent plus
+   de marge en bas. */
+@media (max-width: 800px) and (orientation: portrait) {
   #room .room-col:first-child > .panel:first-child {
     min-height: 0 !important; height: auto !important; max-height: none !important;
     flex: 0 0 auto !important;
@@ -3084,3 +3083,15 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
   #room .room-col:first-child > .panel:first-child > #playerList:empty,
   #room .room-col:first-child > .panel:first-child > #hostControls:empty { display: none !important; }
 }
+
+
+/* Onglet Bans sur iPhone portrait : recherche pleine largeur, puis Duel / Multi alignés à droite. */
+@media (max-width: 800px) and (orientation: portrait) {
+  #gcBox .gc-filters-bans { flex: 0 0 100%; width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+  #gcBox .gc-filters-bans #gcBanSearch { flex: 1 1 100%; width: 100%; }
+}
+
+/* Règles des Brackets : chaque bracket dans sa propre bulle au lieu d'un simple trait. */
+#gcRules { display: flex; flex-direction: column; gap: 6px; }
+.gc-rule { padding: 7px 8px; border: 1px solid #3a434f; border-radius: 6px; background: rgba(255, 255, 255, 0.025); }
+.gc-rule:last-of-type { border-bottom: 1px solid #3a434f; }
