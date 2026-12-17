@@ -12839,13 +12839,14 @@
       [/^if there are no ([a-z]+) counters on (?:it|CARDNAME), sacrifice (?:it|CARDNAME)$/, (m) => { const c = self(); if (!c || zoneOf(s, c.id) !== 'battlefield' || (c.counters[m[1]] || 0) > 0) return; St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); L(s, ctrl, `§0 n'a plus de marqueur ${m[1]} : il est sacrifié.`, [c.key]); }],
       [/^do this only once each turn$/, () => {}], // compté quand c'est fait (onceDone)
       // Animate Dead / Necromancy : « if it's on the battlefield, it loses "enchant creature card in a graveyard" … Return enchanted creature card to the battlefield under your control and attach CARDNAME to it »
-      [/^if it's on the battlefield, it loses "enchant creature card in a graveyard".*return enchanted creature card to the battlefield under your control and attach CARDNAME to it$/, () => {
+      [/^if it's on the battlefield, it loses "enchant creature card in a graveyard".*(?:return|put) enchanted creature card (?:to|onto) the battlefield( tapped)? under your control and attach CARDNAME to it$/, (m) => {
         const a = self(); if (!a) { L(s, ctrl, `§0 n'est plus sur le champ de bataille : rien ne revient.`, [it.key]); return; }
         const t = a.attachedTo && s.cards[a.attachedTo];
         if (!t || zoneOf(s, t.id) !== 'graveyard') { L(s, ctrl, `La carte enchantée n'est plus dans un cimetière.`, [it.key]); return; }
-        St().moveCard(s, ctrl, t.id, { zone: 'battlefield', pid: ctrl }, true);
+        const tapped = !!(m && m[1]);
+        St().moveCard(s, ctrl, t.id, { zone: 'battlefield', pid: ctrl, tapped }, true);
         a.attachedTo = t.id; a.reanim = t.id; a.x = Math.min(0.94, t.x + 0.015); a.y = Math.max(0, t.y - 0.06);
-        L(s, ctrl, `§1 revient sur le champ de bataille sous le contrôle de ${pn(s, ctrl)}, enchanté(e) par §0.`, [a.key, t.key]);
+        L(s, ctrl, `§1 revient sur le champ de bataille${tapped ? ' engagé(e)' : ''} sous le contrôle de ${pn(s, ctrl)}, enchanté(e) par §0.`, [a.key, t.key]);
       }],
       [/^when CARDNAME leaves the battlefield, that creature's controller sacrifices it$/, () => {}], // voir onMove (a.reanim)
       // « … , you may put that card from a graveyard onto the battlefield under your control » (Tergrid)
@@ -16091,7 +16092,7 @@
       [/^return all non-([a-z]+) creatures to their owners' hands$/i, (m) => { for (const c of bfCards(s).slice()) if (isCreature(s.db, c) && pt(s, c).t >= 0 && !new RegExp('\\b' + m[1] + '\\b', 'i').test(String(info(s.db, c).type || ''))) St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); }],
       [/^(?:up to one|up to two|up to three|any number of|other) target creatures? phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c && zoneOf(s, c.id) === 'battlefield') { c.phased = true; if (c.attachedTo && s.cards[c.attachedTo]) s.cards[c.attachedTo].phased = true; } } }],
       [/^target creature phases out$/i, () => { const c = tCard() || itCard(); if (c) { c.phased = true; if (c.attachedTo && s.cards[c.attachedTo]) s.cards[c.attachedTo].phased = true; } }],
-      [/^untap (?:that permanent|that creature)$/i, () => { const c = refCard() || itCard() || tCard(); if (c) tapSet(s, c, false); }],
+      [/^untap (?:that permanent|that creature)$/i, () => { const c = refCard() || itCard() || tCard() || (src && src.attachedTo && s.cards[src.attachedTo]); if (c) tapSet(s, c, false); }],
       [/^put NW ([+-]\d+\/[+-]\d+) counters? on a creature$/i, (m) => { const c = bfCards(s).find((x) => isCreature(s.db, x)); if (c) addCtr(s, c, m[2], N(m[1], it)); }],
       [/^target creature becomes the color or colors of your choice until end of turn$/i, () => { const c = tCard(); if (c) c.ctrlColorsT = c.ctrlColorsT || true; }],
       [/^(?:you may )?(?:have )?target opponent draw a card$/i, () => { const q = anyPid(); if (q) St().draw(s, q, 1); }],
@@ -16862,6 +16863,29 @@
             .replace(/^Si (?:vous|tu) faites ainsi,\s*/i, '').replace(/^./, (x) => x.toUpperCase());
           if (can) addAsk(s, ctrl, `Payer ${life ? life + ' PV' : cost} pour : « ${frDo} » (${nmPay}) ?`, { op: 'mayPay', it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), srcId: src ? src.id : null, life, cost, yes: ido[1] + (rest ? '. ' + rest : ''), no: rest }, it.key);
           else { L(s, ctrl, `${pn(s, ctrl)} ne peut pas payer ${life ? life + ' PV' : cost}.`, [], 'sys'); if (rest) applyEffects(s, Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), rest, src); }
+          stop = true; continue;
+        }
+      }
+      // « That player may pay {1}{B}. If the player does, … » (Dance of the Dead) : paiement facultatif par le joueur désigné
+      { const k0 = sentences.indexOf(sent0); const mp = sent.match(/^(that player|its controller) may pay ((?:\{[^}]+\})+|\d+ life)\.?$/i); const nx2 = sentences[k0 + 1]; const ido = nx2 && nx2.match(/^if (?:that player|the player|they) (?:does|do),?\s*(.+?)\.?$/i);
+        if (mp && ido) {
+          if (it.dry) { sentences[k0 + 1] = ido[1]; continue; }
+          // « that player » : le joueur désigné par le déclencheur (contrôleur de la créature enchantée, sinon joueur actif)
+          let payer = null;
+          if (/its controller/i.test(mp[1])) { const c0 = refCard(); payer = c0 ? c0.ctrl : null; }
+          else if (src && src.attachedTo && s.cards[src.attachedTo] && /enchanted creature['’]s controller/i.test(String(it.cond || ''))) payer = s.cards[src.attachedTo].ctrl;
+          else payer = it.ctxPid || (s.turn && s.turn.pid) || null;
+          const rest = sentences.slice(k0 + 2).join('. ');
+          const life = /life/i.test(mp[2]) ? parseInt(mp[2], 10) : 0; const cost = life ? null : mp[2];
+          const nmPay = St().cardName(s, src || { key: it.key });
+          let frDo = frSentence(s, (src && src.key) || it.key, ido[1]) || '';
+          // un paragraphe français qui ne correspond pas à la phrase (ancienne impression) est écarté
+          if (!frDo || frDo.length > Math.max(80, ido[1].length * 3)) frDo = /^untap (?:that creature|it|that permanent)$/i.test(ido[1]) ? 'dégager cette créature' : ido[1].replace(/CARDNAME/g, nmPay).replace(/\bthis card\b/gi, nmPay);
+          frDo = frDo.replace(/^Si (?:vous|tu) faites ainsi,\s*/i, '').replace(/^./, (x) => x.toUpperCase());
+          if (!payer || !s.players[payer]) { if (rest) applyEffects(s, Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), rest, src); stop = true; continue; }
+          const can = life ? s.players[payer].life >= life : planPay(s, payer, cost, 0, 0).ok;
+          if (can) addAsk(s, payer, `Payer ${life ? life + ' PV' : cost} pour : « ${frDo} » (${nmPay}) ?`, { op: 'mayPay', it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), srcId: src ? src.id : null, life, cost, yes: ido[1] + (rest ? '. ' + rest : ''), no: rest }, it.key);
+          else { L(s, payer, `${pn(s, payer)} ne peut pas payer ${life ? life + ' PV' : cost}.`, [], 'sys'); if (rest) applyEffects(s, Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), rest, src); }
           stop = true; continue;
         }
       }

@@ -30168,5 +30168,47 @@ t('Guild Artisan : commandant attaque → 2 Trésors si aucun adversaire n’a p
   return true;
 });
 
+// Dance of the Dead : l'aura du cimetière réanime la carte ENGAGÉE sous contrôle, l'attache, +1/+1 ;
+// à l'entretien du contrôleur de la créature, ce joueur peut payer {1}{B} pour la dégager.
+t('Dance of the Dead : réanimation engagée, +1/+1 et paiement {1}{B} à l’entretien', () => {
+  const cov = MT.Rules.coverage(db, k('Dance of the Dead'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const dd = H.add(s, 'A', k('Dance of the Dead'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: dd, free: true });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature ne revient pas sous ton contrôle';
+  if (!s.cards[bear].tapped) return 'la créature revient dégagée (elle doit arriver engagée)';
+  if (!(s.cards[dd] && s.cards[dd].attachedTo === bear)) return 'l’aura n’est pas attachée à la créature';
+  const p1 = MT.Rules.pt(s, s.cards[bear]);
+  if (p1.p !== 3 || p1.t !== 3) return 'la créature devrait être 3/3 (+1/+1) : ' + p1.p + '/' + p1.t;
+  // Entretien : le contrôleur de la créature (Micka) peut payer {1}{B} pour la dégager.
+  H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield');
+  s.turn = { pid: 'B', n: 4, step: 'upkeep' }; s.prio = null;
+  MT.Rules._fg.fire(s, 'upkeep', {});
+  s.prio = { pid: 'B', passed: [] };
+  H.yes = true; H.resolve(s);
+  if (s.cards[bear].tapped) { H.yes = true; return 'la créature n’est pas dégagée après paiement de {1}{B}'; }
+  if (s.players.A.zones.battlefield.filter((id) => s.cards[id].key === k('Swamp') && s.cards[id].tapped).length !== 2) { H.yes = true; return 'le coût {1}{B} n’a pas été payé (terrains engagés)'; }
+  // Refus : elle reste engagée.
+  s.cards[bear].tapped = true;
+  s.turn = { pid: 'B', n: 6, step: 'upkeep' };
+  MT.Rules._fg.fire(s, 'upkeep', {});
+  s.prio = { pid: 'B', passed: [] };
+  H.yes = false; H.resolve(s);
+  H.yes = true;
+  if (!s.cards[bear].tapped) return 'refus du paiement : la créature ne doit pas être dégagée';
+  if ((s.choices || []).length) return 'question laissée en attente';
+  // Départ de l'aura : le contrôleur de la créature la sacrifie.
+  s.prio = { pid: 'A', passed: [] };
+  MT.State._.moveCard(s, 'A', dd, { zone: 'graveyard' }, true);
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'graveyard') return 'la créature n’est pas sacrifiée au départ de l’aura (zone ' + H.zone(s, bear) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
