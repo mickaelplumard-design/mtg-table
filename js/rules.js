@@ -6991,6 +6991,7 @@
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
     { const m = base.match(/^RememberedLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Deadly Tempest
     if (/^RememberedLKI\$GreatestCard(Power|Toughness)$/.test(base)) return true; // Shadowgrange Archfiend : la plus forte des créatures sacrifiées
+    if (/^ReplacedCardLKI\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Ravenous Slime : force de la créature remplacée (exilée au lieu de mourir)
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/); if (m) return true; } // X: Count$Blessing.3.2
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
@@ -7271,6 +7272,9 @@
     }
     else if ((mm = base.match(/^RememberedLKI\$GreatestCard(Power|Toughness)$/))) { // Shadowgrange Archfiend : la plus forte force/endurance parmi les créatures sacrifiées
       for (const id of (me && me.fgMem) || []) { const c = s.cards[id]; if (c && isCreature(s.db, c)) { const lc = (zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || {}; const q = pt(s, c); n = Math.max(n, (mm[1] === 'Power' ? q.p : q.t) + (lc['+1/+1'] || 0) - (lc['-1/-1'] || 0)); } }
+    }
+    else if (/^ReplacedCardLKI\$Card(Power|Toughness|ManaCost)$/.test(base)) { // Ravenous Slime : force de la carte remplacée, figée avant son départ du champ
+      n = /Power$/.test(base) ? (it.repPow || 0) : /Toughness$/.test(base) ? (it.repTough || 0) : (it.repMV || 0);
     }
     else if ((mm = base.match(/^RememberedLKI\$Valid (.+)$/))) { const who = ctx.remP || it.ctxPid || null; n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id], remP: who })).length; }
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
@@ -22549,7 +22553,7 @@
 
   // Remplacement « exilez-la au lieu de la mettre au cimetière » : { pid, ctr } du permanent qui le crée, ou null
   // Effet en plus du remplacement (Kalitas : « … and create a 2/2 black Zombie token »)
-  function gyReplSub(s, r) { if (r.sub && r.sc) forgeRun(s, { ctrl: r.src.ctrl, key: r.src.key, srcId: r.src.id, targets: [] }, r.sc, r.sub, { me: r.src, src: r.src, lki: [], ti: 0 }); }
+  function gyReplSub(s, r) { if (r.sub && r.sc) forgeRun(s, { ctrl: r.src.ctrl, key: r.src.key, srcId: r.src.id, targets: [], repId: r.repId, repPow: r.repPow, repTough: r.repTough, repMV: r.repMV }, r.sc, r.sub, { me: r.src, src: r.src, lki: [], ti: 0 }); }
   const dieWord = (s, c) => (!c.token && gyRepl(s, c, 'battlefield') ? 'est détruite' : 'meurt'); // exilée à la place : elle ne meurt pas
   function gyRepl(s, c, fromZone) {
     // Texte Oracle seul (sans ligne R: Forge) : « If CARDNAME would be put into a graveyard from anywhere,
@@ -22561,7 +22565,7 @@
       if (p.Origin === 'Battlefield' && fromZone !== 'battlefield') continue;
       if (o !== c && /\bSelf\b/.test(p.ValidCard || '')) continue;
       if ((p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c })) || (p.ValidLKI && !fgValid(s, o, p.ValidLKI, { card: c }))) continue;
-      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null };
+      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
     }
     return null;
   }

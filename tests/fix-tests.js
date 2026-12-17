@@ -28955,6 +28955,38 @@ t('The Cyber-Controller : à l’arrivée avec X=2, l’adversaire meule 2 carte
   return true;
 });
 
+const ravForge = `Name:Ravenous Slime
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerLE2 | Description$ CARDNAME can't be blocked by creatures with power 2 or less.
+R:Event$ Moved | ActiveZones$ Battlefield | Origin$ Battlefield | Destination$ Graveyard | ValidLKI$ Creature.OppCtrl | ReplaceWith$ Exile | Description$ If a creature an opponent controls would die, instead exile it and put a number of +1/+1 counters equal to that creature's power on CARDNAME.
+SVar:Exile:DB$ ChangeZone | Defined$ ReplacedCard | Origin$ Battlefield | Destination$ Exile | SubAbility$ DBPutCounter
+SVar:DBPutCounter:DB$ PutCounter | CounterType$ P1P1 | CounterNum$ X | Defined$ Self
+SVar:X:ReplacedCardLKI$CardPower`;
+const ravText = `This creature can't be blocked by creatures with power 2 or less.
+If a creature an opponent controls would die, instead exile it and put a number of +1/+1 counters equal to that creature's power on this creature.`;
+const dbRav = Object.assign({}, db, {
+  ravSlime: { key: 'ravSlime', name: 'Ravenous Slime', type: 'Creature — Ooze', cost: '{2}{G}', cmc: 3, power: '1', toughness: '1', text: ravText, forge: ravForge },
+});
+
+t('Ravenous Slime : reconnue par la couverture (remplacement : exil et marqueurs +1/+1 = force)', () => {
+  const cov = MT.Rules.coverage(dbRav, 'ravSlime');
+  return cov.manual.length || cov.trigUnknown.length || cov.other.length ? 'lignes non couvertes : ' + JSON.stringify(cov) : true;
+});
+
+t('Ravenous Slime : une créature adverse 2/2 qui meurt est exilée et donne deux marqueurs +1/+1 à la Limace', () => {
+  const s = H.game(dbRav); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const slime = H.add(s, 'A', 'ravSlime', 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[slime], 'A', s.cards[bear], 5, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, bear) !== 'exile') return 'la créature morte n’est pas exilée : ' + H.zone(s, bear);
+  if (H.zone(s, slime) !== 'battlefield') return 'la Limace a quitté le champ de bataille : ' + H.zone(s, slime);
+  const ctr = (s.cards[slime].counters || {})['+1/+1'] || 0;
+  if (ctr !== 2) return 'marqueurs +1/+1 sur la Limace = ' + ctr + ' (2 attendu, force de la créature exilée)';
+  const p = MT.Rules.pt(s, s.cards[slime]);
+  if (p.p !== 3 || p.t !== 3) return 'force/endurance = ' + p.p + '/' + p.t + ' (3/3 attendu)';
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
