@@ -1904,6 +1904,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 }
 #room .seatpick .swatch, #room .seatpick .seatx { min-height: 0; }
 #room .seatpick .seatx { height: 22px; font-size: 12px; }
+/* Le sélecteur de couleur (qui remplace « + 2ᵉ joueur ») a la même hauteur que ses voisines
+   (bulle « Jouer », « Annuler »…) dans tous les formats : 34 px, 38 px en texte agrandi. */
+#room .seatpick { height: var(--bh); min-height: var(--bh); max-height: var(--bh); }
 
 /* une ligne de liste a la même hauteur partout */
 #room #roomsList li, #room #statsList li, #room #playerList li { min-height: 40px; }
@@ -3102,7 +3105,11 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
    deux colonnes — Jouer / Salles / Statistiques / Règles à gauche, Bibliothèque / Importer à droite. */
 @media (min-width: 801px) and (max-height: 500px) and (orientation: landscape) {
   #room .room-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 16px; padding-top: 16px; align-items: start; }
-  #room .room-col, #room #deckSide { display: grid; gap: 16px; align-content: start; align-items: start; height: auto; }
+  #room .room-col, #room #deckSide { display: grid; gap: 16px; align-content: start; align-items: start; justify-items: stretch; height: auto; }
+  /* La colonne de gauche gardait le display:flex de la règle 801–1759 px (plus spécifique) : ses blocs
+     se réduisaient à la largeur de leur contenu (Salles ouvertes plus étroit quand la liste est vide). */
+  #room .room-col:first-child { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; justify-items: stretch; height: auto; }
+  #room .room-col:first-child > .panel { width: auto; min-width: 0; }
   #room .room-col > .panel { margin-bottom: 0; }
   #room .room-col:first-child > .panel:first-child { order: 0; min-height: 194px; }
   #room #roomsBox, #room #deckPanel, #room #importPanel, #room #statsBox, #room #gcBox { order: 0; }
