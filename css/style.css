@@ -1333,7 +1333,6 @@ html.touch .room-acts #roomSettingsBtn { padding: 0 8px; font-size: 15px; }
 
 /* Deck sélectionné : bordure orange dans la bibliothèque */
 #deckPanel .deck-list li.sel { box-shadow: inset 0 0 0 2px var(--accent); }
-#deckPanel .deck-list li.sel .dname { color: color-mix(in srgb, var(--accent) 55%, #fff); }
 #deckPanel .deck-list li { cursor: pointer; }
 
 /* Le menu créer/rejoindre ne s'étire pas sur les très grands écrans : il reste centré dans la bulle « Joueurs » */
@@ -1376,14 +1375,18 @@ html.touch .room-acts #roomSettingsBtn { padding: 0 8px; font-size: 15px; }
 /* Même habillage que la bulle « Semaine » : fond teinté, bordure et texte accentués */
 #importPanel #importBtn,
 #room #leaveBtn,
-#room #startBtn,
-#deckPanel .deck-list li.sel {
+#room #startBtn {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--accent);
   box-shadow: none;
 }
-#deckPanel .deck-list li.sel .dname { color: var(--accent); }
+/* Deck sélectionné : on garde le fond et la bordure, mais les textes gardent leurs couleurs normales */
+#deckPanel .deck-list li.sel {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: none;
+}
 #importPanel #importBtn:hover,
 #room #leaveBtn:hover,
 #room #startBtn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 26%, transparent); }
@@ -2321,10 +2324,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room #deckList > li.sel:hover {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  color: var(--accent);
 }
-#room #deckList > li.sel .dname,
-#room #deckList > li.sel .by { color: var(--accent); }
 /* Ligne à la fois PRISE par un joueur et sélectionnée : c'est la couleur du joueur qui gagne.
    Sans ça la sélection peignait la ligne avec la couleur d'accent (rouge) au lieu de celle du joueur. */
 #room #deckList > li.inuse.sel,
@@ -2782,7 +2782,7 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
 
 /* Le bouton « Commencer la partie » vit sous les paramètres du bloc Jouer, sur toute la largeur utile. */
 #room #startBtn { display: flex; width: 100%; height: 38px; min-height: 38px; max-height: 38px;
-  margin: 12px 0 0; padding: 0 14px; font-size: 13.5px; font-weight: 700; box-sizing: border-box; }
+  margin: 6px 0 0; padding: 0 14px; font-size: 13.5px; font-weight: 700; box-sizing: border-box; }
 #room #startBtn[hidden] { display: none !important; }
 
 /* Avec la barre de recherche, filtres + onglets ne tiennent plus sur une même ligne que le titre :
@@ -3176,3 +3176,16 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
 .ctx.opts .it.chk.radio .cbx::after,
 .ctx.opts .it.chk.radio.on .cbx::after { content: none; }
 .ctx.opts .it.chk small { order: 2; flex-basis: 100%; padding-left: 0; margin-top: 0; }
+
+/* Toutes les bulles d'une même ligne ont la même hauteur que le titre du bloc (--bh : 34 px, 38 px en grand texte). */
+#room .room-head #roomVer.ver-chip { height: var(--bh); min-height: var(--bh); }
+#room #homeTabs #tabCreate, #room #homeTabs #tabJoin, #room #homeTabs button {
+  height: var(--bh) !important; min-height: var(--bh) !important; max-height: var(--bh) !important; }
+#room #soloBox .small, #room #soloBox button { height: var(--bh); min-height: var(--bh); }
+html.txt-grand #room #deckPanel .deck-filter input,
+html.txt-grand #room #deckPanel .deck-filter select,
+html.txt-grand #room #deckPanel .deck-filter button,
+html.txt-grand #room #deckPanel #deckRand { height: var(--bh); min-height: var(--bh); max-height: var(--bh); }
+html.txt-grand #room #importPanel .import-head textarea,
+html.txt-grand #room #importPanel .import-head input { height: var(--bh); min-height: var(--bh); padding-top: 8px; padding-bottom: 8px; }
+html.txt-grand #room #importPanel .import-head .primary { height: var(--bh); min-height: var(--bh); line-height: calc(var(--bh) - 2px); }
