@@ -3107,3 +3107,14 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
   #room .room-col:first-child > .panel:first-child { order: 0; min-height: 194px; }
   #room #roomsBox, #room #deckPanel, #room #importPanel, #room #statsBox, #room #gcBox { order: 0; }
 }
+
+
+/* iPhone portrait : les billes de couleur du sélecteur de siège centrées dans leur barre ;
+   si elles ne tiennent pas toutes, la rangée défile horizontalement au doigt (le ✕ reste visible).
+   Le bouton « Annuler » du bloc Jouer garde sa position. */
+@media (max-width: 800px) and (orientation: portrait) {
+  #room .seatpick { justify-content: center; }
+  #room .seatpick .swrow { flex: 0 1 auto; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
+  #room .seatpick .swatch:first-child { margin-left: auto; }
+  #room .seatpick .swatch:last-child { margin-right: auto; }
+}
