@@ -4843,6 +4843,10 @@
     // filtrer la 2ᵉ cible sur le type de la 1ʳᵉ (« deux créatures qui partagent un type de créature »).
     const chosen = Array.isArray(picked) ? picked : [];
     const nPicked = Array.isArray(picked) ? chosen.length : (picked || 0);
+    // « Nouvelles cibles » choisies par un autre joueur (retarget, ou cible « d'un adversaire » — Karplusan
+    // Minotaur) : la légalité (défense talismanique, protection, « que tu contrôles ») reste celle du
+    // contrôleur du sort/de la capacité, jamais celle du joueur qui choisit.
+    const legPid = (it.retarget && it.ctrl) ? it.ctrl : pid;
     // Garder les joueurs déjà sélectionnés visibles pour permettre de les désélectionner.
     if (it.distinctModes) return uniqueModeOpps(s, it).map((q) => ({ pid:q }));
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
@@ -4896,7 +4900,7 @@
           if (!s.cards[x.id] && !x.pid) return false;
           if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo, it)) return false;
         }
-      } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
+      } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, legPid)) return false;
       // Fighter Class niveau 3 : « up to one target creature blocks it this combat if able » — seules les
       // créatures du joueur ATTAQUÉ qui peuvent réellement bloquer (ni celles d'un autre joueur, ni une
       // créature qui ne peut pas bloquer).
@@ -4928,8 +4932,8 @@
       }
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
-      if (pid && cantTargetStatic(s, c, pid)) return false;
-      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== pid && !fgIgnoreHex(s, c))) && !protects(s, c, src);
+      if (legPid && cantTargetStatic(s, c, legPid)) return false;
+      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== legPid && !fgIgnoreHex(s, c))) && !protects(s, c, src);
     };
     // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
     // « ou un permanent / ou un joueur » rouvre les deux autres familles (Return target spell or permanent…).
@@ -4983,7 +4987,7 @@
         // « Copy target … ability you control from an enchantment source » (Weaver of Harmony) : le
         // ValidTgts du script porte sur la CARTE SOURCE de la capacité, et « .YouCtrl » sur son contrôleur.
         if (!isSpell && api0 === 'CopySpellAbility') {
-          if (/\.YouCtrl\b/.test(ttype) && o.ctrl !== pid) continue;
+          if (/\.YouCtrl\b/.test(ttype) && o.ctrl !== legPid) continue;
           if (vtg && !/^(Card|SpellOrAbility)$/.test(vtg)) { const sc0 = s.cards[o.srcId || o.cardId]; if (!sc0 || !fgValid(s, src || null, vtg, { card: sc0 })) continue; }
         }
         // « Counter target activated or triggered ability from an artifact or enchantment source » (Green Slime),
@@ -6989,7 +6993,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'TriggeredCounterMap'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -8056,6 +8060,9 @@
         && p.Destination !== p.DestinationAlternative;
       if (api === 'ChangeZone' && p.DestinationAlternative && !/^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)\$Valid\s+.+$/.test(String(p.DestAltSVar || '').trim()) && !(p.DestinationAlternative === 'Library' && p.LibraryPositionAlternative === '-1' && /^TargetedOwner$/.test(String(p.AlternativeDecider || ''))) && !altFree) return 'param ChangeZone.DestinationAlternative';
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
+      // TargetingPlayer : seule la cible choisie par l'adversaire (Karplusan Minotaur) est exécutée ; les
+      // autres formes (TriggeredPlayer…) restent bloquées plutôt que comptées à moitié.
+      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent)$/.test(String(p.TargetingPlayer)))) return 'param ' + api + '.TargetingPlayer';
       if (api === 'PumpAll' && (p.SharedKeywordsZone != null || p.SharedRestrictions != null)
         && (p.SharedKeywordsZone !== 'Graveyard' || p.SharedRestrictions !== 'Creature.YouCtrl'
           || !p.KW || !p.KW.split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) return 'param PumpAll.SharedKeywordsZone';
@@ -17659,10 +17666,11 @@
       // « draw a card, then discard a card. Then … target opponent loses the game », Mirrodin Besieged) —
       // en règle 603.3d les cibles se choisissent quand la capacité est mise sur la pile, donc on suit
       // SubAbility jusqu'au premier nœud qui en décrit.
-      let nT = countTargets(t.eff); let tgtDefer = false;
+      let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false;
       if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false;
         while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') imm = true; // capacité réflexive : sa cible se choisit au déclenchement immédiat, pas ici
+          if (/^(Opponent|Player\.Opponent)$/.test(String(nd.TargetingPlayer || '').trim())) tgtOpp = true;
           // « flip a coin. When you win/lose the flip, … » : les branches Win/Lose sont des déclencheurs immédiats (ImmediateTrigger) — leurs cibles se choisissent à leur mise sur la pile, pas au déclenchement du FlipCoin.
           if (fgApi(nd) === 'FlipCoin' && ['WinSubAbility', 'LoseSubAbility'].some((sx) => { const nb = nd[sx] && fgNode(sc2, nd[sx]); return nb && fgApi(nb) === 'ImmediateTrigger'; })) imm = true;
           // « put a +1/+1 counter on each of any number of target creatures and … any number of target
@@ -17709,6 +17717,10 @@
         // Permanents attachés à la carte déclencheuse au moment du déclenchement (auras, équipements)
         ctxAttached: ctx.card ? [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id]))).filter((a) => a && a.attachedTo === ctx.card.id).map((a) => a.id) : undefined });
       if (!item) continue;
+      // « this creature deals 1 damage to any target of an opponent's choice » (Karplusan Minotaur) :
+      // la cible se choisit côté adversaire — on réutilise le mécanisme de « nouvelles cibles » (retarget)
+      // pour que la fenêtre s'ouvre chez lui et que l'action setTargets vienne de son pid.
+      if (item && tgtOpp) { const chooser = living(s).find((q) => q !== c.ctrl); if (chooser) item.retarget = chooser; }
       if (tgtDefer) item.fgDeferTgt = true;
       // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
       // sinon la fenêtre de ciblage s'ouvre vide (Kamiz sur une créature protégée).
@@ -21458,7 +21470,7 @@
   function shouldAutoPass(s, pid) {
     const p = s.players[pid];
     if (!p || p.lost || !p.deck) return true;
-    if (s.stack.some((x) => x.ctrl === pid && x.needT)) return false;
+    if (s.stack.some((x) => (x.ctrl === pid || x.retarget === pid) && x.needT)) return false;
     const mode = p.pmode || 'auto';
     // « Ne pas m'arrêter quand un adversaire joue » : ce que jouent les adversaires se résout sans rien me demander
     // « Partout » : on s'arrête à chaque changement de priorité
@@ -22223,7 +22235,7 @@
           if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
           const vk = ki > 0 && fvt[ki] && fvt[ki] !== fvt[0] ? fvt[ki] : null;
           const legalFg = vk && s.cards[x.id] && fgValid(s, s.cards[it.srcId] || s.cards[it.cardId] || null, vk, { card: s.cards[x.id], tp: it.ctxPid });
-          if (!a.manual && !it.distinctModes && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, pid)) {
+          if (!a.manual && !it.distinctModes && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, it.ctrl)) {
             if (x.pid) warn(s, pid, `${pn(s, x.pid)} n'est pas une cible légale pour §0.`, [it.key]);
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
             return false;
@@ -22235,8 +22247,8 @@
           const c = s.cards[x.id]; if (!c) return false;
           if (it.flashTgt && (c.ctrl !== it.ctrl || !fgValid(s, { ctrl: it.ctrl }, it.flashTgt, { card: c, spellCtrl: it.ctrl }))) { warn(s, pid, `§0 ne cible qu'un permanent que tu contrôles (flash conditionnel).`, [c.key]); return false; }
           const k = kwOf(s, c);
-          if (pid && cantTargetStatic(s, c, pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) par un adversaire.`, [c.key]); return false; }
-          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== pid && !fgIgnoreHex(s, c))) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
+          if (it.ctrl && cantTargetStatic(s, c, it.ctrl)) { warn(s, pid, `§0 ne peut pas être ciblé(e) par un adversaire.`, [c.key]); return false; }
+          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== it.ctrl && !fgIgnoreHex(s, c))) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
           if (protects(s, c, s.cards[it.cardId || it.srcId])) { warn(s, pid, `§0 a la protection contre §1 : pas une cible légale.`, [c.key, it.key]); return false; }
           return true;
         });
@@ -22304,8 +22316,8 @@
           const tt0 = card0 && info(s.db, card0).rmods.find((m) => m.k === 'tgtTax'); // « coûte {W}{U} de plus par cible au-delà de la première » (Forge RaiseCost Relative)
           const sc0 = !tt0 && card0 && info(s.db, card0).text.match(/^(?:Strive — )?(?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im);
           const perT = tt0 ? tt0.cost : sc0 && sc0[1];
-          if (perT && list.length > 1) { const cost = perT.repeat(list.length - 1); const plan = planPay(s, pid, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
-          if (plan.ok) { const paid = execPay(s, pid, plan); L(s, pid, `${pn(s, pid)} paie ${cost} (effort, ${list.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${list.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
+          if (perT && list.length > 1) { const cost = perT.repeat(list.length - 1); const plan = planPay(s, it.ctrl, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
+          if (plan.ok) { const paid = execPay(s, it.ctrl, plan); L(s, it.ctrl, `${pn(s, it.ctrl)} paie ${cost} (effort, ${list.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${list.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
         for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = list;
         const refs = []; const names = it.targets.map((x) => { if (x.pid) return pn(s, x.pid); if (x.id && s.cards[x.id]) { refs.push(s.cards[x.id].key); return '§' + (refs.length - 1); } if (x.sid) { const o = s.stack.find((y) => y.sid === x.sid); if (o) { refs.push(o.key); return '§' + (refs.length - 1) + ' (pile)'; } } return '?'; });
         refs.push(it.key);

@@ -30696,5 +30696,31 @@ t('Illithid Harvester : créatures engagées retournées face cachée en 2/2 Hor
   return true;
 });
 
+// Karplusan Minotaur : « this creature deals 1 damage to any target of an opponent's choice » — le script
+// Forge (DealDamage | ValidTgts$ Any | TargetingPlayer$ Opponent) était refusé (« param DealDamage.TargetingPlayer »).
+t('Karplusan Minotaur : la cible du déclencheur de perte est choisie par l’adversaire', () => {
+  const key = k('Karplusan Minotaur');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const elf = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.fire(s, 'F:FlippedCoin', { pid: 'A', win: false });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'ability') return 'le déclencheur de perte ne s’est pas levé';
+  if (it.retarget !== 'B') return 'la cible doit être choisie par l’adversaire (retarget=' + it.retarget + ')';
+  H.act(s, 'B', { type: 'setTargets', sid: it.sid, targets: [{ id: elf }] });
+  H.resolve(s);
+  if ((s.cards[elf].damage || 0) !== 1) return 'blessures sur la cible choisie par B : ' + (s.cards[elf].damage || 0) + ' (1 attendu)';
+  if ((s.cards[bear].damage || 0) !== 0) return 'une autre créature ne doit pas être blessée';
+  // Sur un gain de pièce, le contrôleur choisit lui-même : aucun adversaire n’est désigné.
+  MT.Rules.fire(s, 'F:FlippedCoin', { pid: 'A', win: true });
+  const it2 = s.stack[s.stack.length - 1];
+  if (!it2 || it2.retarget) return 'sur un gain, aucun adversaire ne choisit la cible';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
