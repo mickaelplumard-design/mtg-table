@@ -27957,5 +27957,56 @@ t('Lot 592 : Bleeding Effect — capacités des créatures de son cimetière à 
   return kw() === '' || 'les capacités accordées doivent expirer';
 });
 
+t('Lot 593 : Boltbender — redirige un sort et une capacité sans prendre leur contrôle', () => {
+  const key = 'lot593:bolt';
+  const text = 'Disguise {1}{R}\nWhen Boltbender is turned face up, you may choose new targets for any number of other spells and/or abilities.';
+  const forge = [
+    'Name:Boltbender', 'K:Disguise:1 R',
+    'T:Mode$ TurnFaceUp | ValidCard$ Card.Self | Execute$ TrigChangeTgts | TriggerZones$ Battlefield | OptionalDecider$ You | TriggerDescription$ When CARDNAME is turned face up, you may choose new targets for any number of other spells and/or abilities.',
+    'SVar:TrigChangeTgts:DB$ ChangeTargets | Defined$ ValidStack SpellAbility | Optional$ True',
+  ].join('\n');
+  for (const [script, keepAbility] of [[null,false], [forge,false], [forge,true]]) {
+    const s = H.game({ ...db,
+      [key]: { name:'Boltbender', type:'Creature — Goblin Wizard', cost:'{3}{R}', power:'4', toughness:'2', text, forge:script },
+      '593:spell': { name:'Trait', type:'Instant', cost:'{R}', text:'This spell deals 3 damage to any target.' },
+      '593:source': { name:'Tourelle', type:'Artifact', text:'{1}: This artifact deals 2 damage to any target.' },
+      '593:bear': { name:'Témoin', type:'Creature — Bear', power:'2', toughness:'2', text:'Hexproof' },
+      '593:plain': { name:'Réserve', type:'Instant', cost:'{R}', text:'You gain 1 life.' },
+    });
+    const b = H.add(s, 'A', key, 'battlefield'); s.cards[b].faceDown = true;
+    const ab = H.add(s, 'B', '593:source', 'battlefield');
+    const sp = H.add(s, 'B', '593:spell', 'hand');
+    const plain = H.add(s, 'B', '593:plain', 'hand');
+    const hex = H.add(s, 'A', '593:bear', 'battlefield');
+    s.players.B.pool = { R:2, C:1 }; s.players.A.pool = { R:1, C:1 };
+    for (const [type,id] of [['cast',plain],['cast',sp],['activate',ab]]) {
+      s.prio = { pid:'B', passed:[] };
+      H.act(s, 'B', { type, id, idx:0 });
+      const it = s.stack.at(-1);
+      if (!it || it.key !== s.cards[id].key) return 'sort ou capacité témoin absent de la pile';
+      if (id !== plain) H.act(s, 'B', { type:'setTargets', sid:it.sid, targets:[{pid:'A'}] });
+    }
+    const [untargeted, spell, ability] = s.stack;
+    s.prio = { pid:'A', passed:[] };
+    H.act(s, 'A', { type:'special', id:b, kind:'unmorph' });
+    if (s.cards[b].faceDown || s.stack.at(-1)?.key !== key || s.stack.filter((o) => o.key === key).length !== 1) return 'attendu un déclencheur après retournement (' + (script ? 'Forge' : 'Oracle') + ') : ' + s.log.slice(-5).map((l) => l.msg).join(' / ');
+    for (let i=0; i<10 && !s.choices?.length && s.stack.at(-1)?.key === key; i++) H.act(s, s.prio.pid, { type:'pass' });
+    const redirected = new Set();
+    while (s.choices?.length) {
+      const ch = s.choices[0];
+      if (ch.kind !== 'pick' || ch.options.includes(hex) || ch.options.includes(untargeted.sid) || redirected.size >= 2) return 'options de redirection incorrectes';
+      const next = keepAbility && redirected.size === 1 ? 'keep' : ch.options.find((v) => v === 'B');
+      if (!next) return 'adversaire absent des nouvelles cibles';
+      H.act(s, 'A', { type:'choose', cid:ch.cid, value:next }); redirected.add(ch.cid);
+    }
+    if (redirected.size !== 2 || spell.targets[0]?.pid !== 'B' || ability.targets[0]?.pid !== (keepAbility ? 'A' : 'B')) return 'la redirection doit respecter chaque choix (' + (script ? 'Forge' : 'Oracle') + ')';
+    if (spell.ctrl !== 'B' || ability.ctrl !== 'B' || untargeted.targets?.length) return 'contrôle ou nombre de cibles modifié';
+    const lifeA = s.players.A.life, lifeB = s.players.B.life;
+    H.resolve(s);
+    if (s.players.A.life !== lifeA - (keepAbility ? 2 : 0) || s.players.B.life !== lifeB - (keepAbility ? 2 : 4) || s.log.some((x) => x.kind === 'manual')) return 'les blessures doivent atteindre les joueurs selon les cibles finales';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

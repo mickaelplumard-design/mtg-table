@@ -275,6 +275,7 @@
       if (/^whenever (equipped|enchanted) creature dies/.test(cond)) { evs.push('creatureDies'); f.equipped = true; }
       if (/^whenever you play a card from exile|^whenever you cast a spell from exile/.test(cond)) evs.push('playExile');
       if (/^whenever (?:a|one or more) permanents? you control (?:is|are) turned face up/i.test(cond)) evs.push('permFaceUp'); // Plans secrets
+      if (/^when (?:CARDNAME|this (?:permanent|creature)) is turned face up$/i.test(cond)) evs.push('selfFaceUp');
       // « Whenever you activate a loyalty ability » (Ajani) / « Whenever you sacrifice a land » (Cœur-de-terre)
       if (/^whenever you activate a loyalty ability/.test(cond)) evs.push('loyaltyAct');
       if ((w = cond.match(/^whenever you sacrifice (a|an|another|one or more) ([a-z]+)s?$/))) { evs.push('selfSac'); f.filter = w[2]; }
@@ -5918,7 +5919,6 @@
         L(s, pid, `${pn(s, pid)} ${paidTxt || 'paie ' + chk.cost} et retourne §0 face visible (${chk.mk}).`, [c.key]);
         if (chk.mk === 'megamorph') addCtr(s, c, '+1/+1', 1);
         const nStack0 = s.stack.length;
-        fire(s, 'permFaceUp', { card: c, pid }); fire(s, 'F:TurnFaceUp', { card: c, pid });
         // « As this Aura is turned face up, you may attach it to a creature » (Gift of Doom)
         const ia = info(s.db, c);
         if (!c.attachedTo && /\bAura\b/.test(ia.type || '') && ia.statics.some((st) => st.scope === 'flipAttach'))
@@ -7717,7 +7717,7 @@
       if (api === 'Animate' && p.LeaveBattlefield != null && p.LeaveBattlefield !== 'Exile') return 'mode Animate.LeaveBattlefield';
       if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || '')))) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
-      if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
+      if (p.Defined && !fgRetargetStack(p) && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ValidCards2', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') { // cible « sur la pile » : Spell / Activated / Triggered (Spellskite) ;
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
@@ -8065,6 +8065,7 @@
       // Les motifs Oracle génériques ne décrivent pas ces contraintes de la chaîne validée.
       const spec = fgNode(fe.sc, fe.ref) || {};
       const precise = spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
+        || fgRetargetStack(spec)
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
         || /^Count\$TimesKicked/.test(fe.sc.svar[spec.TargetMax] || '')
@@ -8132,6 +8133,10 @@
 
   // « une créature s'est battue ce tour-ci » (Boxing Ring, FoughtThisTurn) : marqueur posé par tout combat (texte ou Forge)
   function markFought(s, ...cs) { if (!s.turn) return; for (const c of cs) if (c) c.foughtTurn = s.turn.n; }
+  function fgRetargetStack(p) {
+    return p.DB === 'ChangeTargets' && p.Defined === 'ValidStack SpellAbility' && p.Optional === 'True' &&
+      Object.keys(p).every((k) => ['DB', 'Defined', 'Optional', 'SpellDescription', 'StackDescription'].includes(k));
+  }
   function forgeRun(s, it, sc, ref, ctx) {
     const ctrl = it.ctrl; const me = ctx.me;
     if (!ctx.resK && me && s.cards[me.id]) { const cc = s.cards[me.id];
@@ -8144,6 +8149,7 @@
     const onBf = (c) => c && zoneOf(s, c.id) === 'battlefield';
     for (let p = fgNode(sc, ref), name = ref; p; name = p.SubAbility, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (ctx.stopSub && name === ctx.stopSub) return; // « si vous payez, faites ceci » : la suite ne s'applique qu'au refus
+      if (fgRetargetStack(p)) { startStackRetarget(s, it); return; }
       const subCtr = it.trig && name === ref && fgSubCounterCost(p.Cost);
       const payFrom = subCtr && cardOf(me.id);
       if (subCtr && (!onBf(payFrom) || payFrom.phased || ((payFrom.counters || {})[subCtr.k] || 0) < subCtr.n || ctrLocked(s, payFrom, subCtr.k))) return;
@@ -11448,6 +11454,10 @@
     return true;
   }
   function applyEffects(s, it, text, src) {
+    if (/^(?:you may )?choose new targets for any number of other spells and\/or abilities\.?$/i.test(String(text || '').trim())) {
+      if (!it.dry) startStackRetarget(s, it);
+      return;
+    }
     const exileAndCast = String(text || '').trim().match(EXILE_BOTTOM_FD);
     if (exileAndCast && CAST_FD_PERMANENTS.test(String(text).trim().slice(exileAndCast[0].length).trim())) {
       if (it.dry) return;
@@ -16954,7 +16964,7 @@
     if (ev === 'youAttack' && s.combat) { const by = {}; for (const id of ctx.ids || []) { const tg = (s.combat.pw && s.combat.pw[id]) || s.combat.attackers[id]; (by[tg] = by[tg] || []).push(id); }
       for (const tg in by) fire(s, 'F:AttackersDeclaredOneTarget', { pid: ctx.pid, ids: by[tg], tgt: tg }); }
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
-    const SELF = { etb: 1, dies: 1, selfLeaves: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
+    const SELF = { etb: 1, dies: 1, selfLeaves: 1, selfFaceUp: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
     if (ev === 'cdmg' && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o) || o.attachedTo !== ctx.card.id) continue;
@@ -17174,6 +17184,8 @@
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
       case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
       case 'selfLeaves': return !!(ctx.card && ctx.card.id === c.id);
+      case 'selfFaceUp': return ctx.card?.id === c.id;
+      case 'permFaceUp': return ctx.card?.ctrl === c.ctrl;
       case 'leavesBf': {
         const o = ctx.card; if (!o || o.id === c.id || o.ctrl !== c.ctrl) return false;
         return !!(o.lkiCounters && Object.keys(o.lkiCounters).length);
@@ -18098,8 +18110,67 @@
     if (sub) forgeRun(s, it, fe.sc, sub, ctx);
     if (p.SubAbility) forgeRun(s, it, fe.sc, p.SubAbility, ctx);
   }
+  const sameTarget = (a, b) => !!a && !!b && a.id === b.id && a.sid === b.sid && a.pid === b.pid;
+  function startStackRetarget(s, it) {
+    const jobs = s.stack.filter((o) => o.sid !== it.sid && !o.needT && (o.kind === 'spell' || o.kind === 'ability') && o.targets?.length)
+      .map((o) => ({ sid:o.sid, original:o.targets.slice(), chosen:[] }));
+    nextStackRetarget(s, it.ctrl, it.key, jobs, 0);
+  }
+  function stackRetargetOptions(s, it, job) {
+    const i = job.chosen.length, old = job.original[i];
+    const other = job.chosen.concat(job.original.slice(i + 1));
+    return tgtCands(s, it.ctrl, it.sid, job.chosen).filter((t) => ownerTOk(s, it, t) && !sameTarget(t, old) &&
+      (!it.distinctModes || !other.some((x) => sameTarget(x, t))) &&
+      (!other.some((x) => sameTarget(x, t)) || job.original.some((x, n) => n !== i && sameTarget(x, old))));
+  }
+  function nextStackRetarget(s, pid, key, jobs, j) {
+    for (; j < jobs.length; j++) {
+      const job = jobs[j], it = s.stack.find((x) => x.sid === job.sid);
+      if (!it) continue;
+      while (job.chosen.length < job.original.length) {
+        const cands = stackRetargetOptions(s, it, job);
+        const i = job.chosen.length, old = job.original[i];
+        if (!cands.length) { job.chosen.push(old); continue; }
+        const label = (t) => t.pid ? pn(s, t.pid) : t.sid ? stackCardName(s, s.stack.find((x) => x.sid === t.sid)) : s.cards[t.id] ? St().cardName(s, s.cards[t.id]) : 'cible initiale';
+        addPick(s, pid, `${stackCardName(s, it)} — cible ${i + 1}/${job.original.length} :`,
+          ['keep', ...cands.map((t) => t.id || t.pid || t.sid)], { op:'stackRetarget', jobs, j }, key, 0,
+          ['Garder : ' + label(old), ...cands.map(label)]);
+        return;
+      }
+    }
+    // Appliquer les changements ensemble, sans repayer le sort ni rejouer son lancement.
+    const changed = [];
+    for (const job of jobs) {
+      const it = s.stack.find((x) => x.sid === job.sid);
+      if (!it || !job.chosen.some((t, i) => !sameTarget(t, job.original[i]))) continue;
+      it.targets = job.chosen;
+      if (it.targetBfVisits) for (const t of it.targets) if (t.id && !job.original.some((x) => sameTarget(x, t)) && zoneOf(s, t.id) === 'battlefield') it.targetBfVisits[t.id] = s.cards[t.id].bfVisit || 0;
+      for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = it.targets;
+      changed.push({ it, previous:job.original });
+    }
+    for (const { it, previous } of changed) {
+      L(s, pid, `🎯 ${pn(s, pid)} change les cibles de §0.`, [it.key]);
+      it.firedT = previous.map((t) => t.id).filter(Boolean);
+      fireNewTargets(s, it, false);
+    }
+  }
+  function stackCardName(s, it) {
+    const d = it && s.db[it.key];
+    return d ? (d.nameFr || d.name) : 'Objet sur la pile';
+  }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'stackRetarget') {
+      if (!ch.options.includes(value)) return false;
+      const job = o.jobs[o.j], it = s.stack.find((x) => x.sid === job.sid);
+      if (it) {
+        const picked = value === 'keep' ? job.original[job.chosen.length] : stackRetargetOptions(s, it, job).find((t) => (t.id || t.pid || t.sid) === value);
+        if (!picked) return false;
+        job.chosen.push(picked);
+      }
+      nextStackRetarget(s, ch.pid, ch.key, o.jobs, o.j);
+      return true;
+    }
     if (o.op === 'cascadeLand') {
       if (!ch.options.includes(value)) return false;
       if (value !== 'none' && o.ex.includes(value) && zoneOf(s, value) === 'exile' && isType(s.db, s.cards[value], 'Land')) {
@@ -19354,7 +19425,8 @@
       if (P) { loseLife(s, o.pid, o.n); L(s, o.pid, `${pn(s, o.pid)} perd ${o.n} PV.`, [], 'life'); }
       return;
     }
-    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; fire(s, 'permFaceUp', { card, pid: ch.pid }); fire(s, 'F:TurnFaceUp', { card, pid: ch.pid }); card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
+
+    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
     if (o.op === 'ward') {
       const k = s.stack.findIndex((x) => x.sid === o.sid); if (k < 0) return;
       const x = s.stack[k];
@@ -21212,6 +21284,19 @@
   const CORR_KW = ['flying', 'reach', 'trample', 'haste', 'vigilance', 'indestructible', 'hexproof', 'deathtouch',
     'lifelink', 'first strike', 'double strike', 'menace', 'ward', 'shroud', 'flash', 'defender', 'protection', 'unblockable'];
 
+  function fireNewTargets(s, it, onCast) {
+    // « Chaque fois que ~ devient la cible d'un sort / d'une capacité » (Dragon d'Orpont…)
+    it.firedT = it.firedT || [];
+    for (const x of it.targets) {
+      if (!x.id || it.firedT.includes(x.id) || !s.cards[x.id] || zoneOf(s, x.id) !== 'battlefield') continue;
+      it.firedT.push(x.id);
+      fire(s, 'targeted', { card: s.cards[x.id], spell: it.kind === 'spell', pid: it.ctrl, other: s.cards[it.cardId] || (it.srcId && s.cards[it.srcId]) || null, item: it });
+      if (onCast && it.kind === 'spell' && !it.firedHero) { it.firedHero = true; fire(s, 'F:SpellCastT', { pid: it.ctrl, item: it, card: s.cards[it.cardId], tids: it.targets.map((y) => y.id).filter(Boolean) }); }
+      // Protection (ward) : payer, sinon le sort / la capacité est contrecarré(e)
+      const tc = s.cards[x.id];          const wd = tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
+      if (wd) { const wl = wd.life ? wd.life + ' PV' : wd.disc ? 'défausser ' + wd.disc + ' carte(s)' : wd.sac ? ((wd.sacN || 1) > 1 ? 'sacrifier ' + wd.sacN + ' ' + wd.sac.toLowerCase().replace(/s?$/, 's') : 'sacrifier un ' + wd.sac) : wd.blight ? 'blight ' + wd.blight : wd.cost; addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wl}) : accepter de ${wl} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, disc: wd.disc, sac: wd.sac, sacN: wd.sacN, blight: wd.blight, id: tc.id }, tc.key); }
+    }
+  }
   function action(s, pid, a, hostPid) {
     s.fgEvt = (s.fgEvt || 0) + 1;
     for (const q in s.players) if (s.players[q].lifeSeen == null) s.players[q].lifeSeen = s.players[q].life;
@@ -21478,17 +21563,7 @@
         const foe = (x) => { if (x.pid) return x.pid !== it.ctrl; if (x.sid) { const o2 = s.stack.find((y) => y.sid === x.sid); return !!o2 && o2.ctrl !== it.ctrl; }
           const tc = x.id && s.cards[x.id]; const z = tc && zoneOf(s, x.id); return z === 'battlefield' ? tc.ctrl !== it.ctrl : z === 'graveyard' ? tc.owner !== it.ctrl : false; };
         if (!it.crime && it.targets.some(foe)) { it.crime = true; fire(s, 'F:CommitCrime', { pid: it.ctrl }); }
-        // « Chaque fois que ~ devient la cible d'un sort / d'une capacité » (Dragon d'Orpont…)
-        it.firedT = it.firedT || [];
-        for (const x of it.targets) {
-          if (!x.id || it.firedT.includes(x.id) || !s.cards[x.id] || zoneOf(s, x.id) !== 'battlefield') continue;
-          it.firedT.push(x.id);
-          fire(s, 'targeted', { card: s.cards[x.id], spell: it.kind === 'spell', pid: it.ctrl, other: s.cards[it.cardId] || (it.srcId && s.cards[it.srcId]) || null, item: it });
-          if (it.kind === 'spell' && !it.firedHero) { it.firedHero = true; fire(s, 'F:SpellCastT', { pid: it.ctrl, item: it, card: s.cards[it.cardId], tids: it.targets.map((y) => y.id).filter(Boolean) }); }
-          // Protection (ward) : payer, sinon le sort / la capacité est contrecarré(e)
-          const tc = s.cards[x.id];          const wd = tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
-          if (wd) { const wl = wd.life ? wd.life + ' PV' : wd.disc ? 'défausser ' + wd.disc + ' carte(s)' : wd.sac ? ((wd.sacN || 1) > 1 ? 'sacrifier ' + wd.sacN + ' ' + wd.sac.toLowerCase().replace(/s?$/, 's') : 'sacrifier un ' + wd.sac) : wd.blight ? 'blight ' + wd.blight : wd.cost; addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wl}) : accepter de ${wl} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, disc: wd.disc, sac: wd.sac, sacN: wd.sacN, blight: wd.blight, id: tc.id }, tc.key); }
-        }
+        fireNewTargets(s, it, true);
         return true;
       }
       case 'unstack': {
@@ -22389,7 +22464,9 @@
       runDrawRep(s, o, rp.ref, pid); return true; },
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
-    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${CTRL(rp.ctr)}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
+    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${CTRL(rp.ctr)}.`, [c.key]); }
+      for (const ev of ['permFaceUp', 'selfFaceUp', 'F:TurnFaceUp']) fire(s, ev, { card: c, pid }); },
+    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
     // « … cards in graveyards (and libraries) can't enter the battlefield » (Soulless Jailer, Grafdigger's Cage, Weathered Runestone)
     cantGyEnter: (s, c, fromZone) => { if (!c || !c.key) return false; const ty = info(s.db, c).type || '';
       for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
