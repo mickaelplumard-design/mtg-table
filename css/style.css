@@ -2783,6 +2783,8 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
 /* Le bouton « Commencer la partie » vit sous les paramètres du bloc Jouer, sur toute la largeur utile. */
 #room #startBtn { display: flex; width: 100%; height: 38px; min-height: 38px; max-height: 38px;
   margin: 6px 0 0; padding: 0 14px; font-size: 13.5px; font-weight: 700; box-sizing: border-box; }
+/* Commencer la partie : même skin que les bulles actives (fin liseré bas accent) */
+#room #startBtn:not(:disabled):not(.disabled):not(.soon) { box-shadow: inset 0 -2px 0 var(--accent); }
 #room #startBtn[hidden] { display: none !important; }
 
 /* Avec la barre de recherche, filtres + onglets ne tiennent plus sur une même ligne que le titre :
