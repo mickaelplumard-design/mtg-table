@@ -7557,8 +7557,9 @@
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.nonLand' && dur === 'UntilEndOfCombat' && !p.RememberObjects
         && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'landsOnlyCombat', st });
       else if (st.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(st.Affected || '') && st.SetMaxHandSize === 'Unlimited' && FG_EDUR[dur] === null && only(st, ['Mode', 'Affected', 'SetMaxHandSize', 'Description'])) out.push({ k: 'nomax', st });
-      // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis)
-      else if (st.Mode === 'CantGainLife' && /^Player\.IsRemembered$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
+      // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis) ;
+      // Stigma Lasher retient le joueur blessé par RememberObjects$ TriggeredTarget (déclencheur « deals damage to a player »).
+      else if (st.Mode === 'CantGainLife' && /^(?:Player\.IsRemembered|TriggeredTarget)$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
         && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'noGain', st });
       // « Your opponents can't gain life this turn » (Roiling Vortex) : statique CantGainLife des adversaires,
       // sans carte mémorisée — le joueur concerné vient du filtre (Player.Opponent).

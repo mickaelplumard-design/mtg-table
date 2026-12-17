@@ -28008,5 +28008,29 @@ t('Lot 593 : Boltbender — redirige un sort et une capacité sans prendre leur 
   return true;
 });
 
+t('Lot 594 : Stigma Lasher — le joueur blessé ne peut plus gagner de PV (script Forge)', () => {
+  const s = H.game(db); H.yes = true;
+  const key = k('Stigma Lasher');
+  const id = H.add(s, 'A', key, 'battlefield');
+  s.players.A.life = 20; s.players.B.life = 20;
+  MT.Rules.dealDamage(s, s.cards[id], 'A', { pid: 'B' }, 2, false);
+  if (!(s.stack || []).some((x) => x.srcId === id && /can't gain life/i.test(String(x.text)))) return 'déclencheur absent de la pile';
+  H.resolve(s);
+  if (!s.players.B.noGain) return 'Bob peut encore gagner des points de vie';
+  if (s.players.A.noGain) return 'Micka ne doit pas être bloqué';
+  const b0 = s.players.B.life, a0 = s.players.A.life;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: k('Forest'), targets: [] }, 'You gain 3 life.', null);
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Forest'), targets: [] }, 'You gain 3 life.', null);
+  if (s.players.B.life !== b0) return 'Bob a gagné des points de vie malgré l’interdiction';
+  if (s.players.A.life !== a0 + 3) return 'Micka doit pouvoir gagner des points de vie';
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const before = (s.stack || []).length;
+  MT.Rules.dealDamage(s, s.cards[id], 'A', { id: bear }, 1, false);
+  if ((s.stack || []).length !== before) return 'des dégâts à une créature ne déclenchent pas la capacité';
+  if (MT.Rules.coverage(db, key).manual.length) return 'la ligne reste comptée bloquée : ' + MT.Rules.coverage(db, key).manual.join(' · ');
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
