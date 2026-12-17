@@ -3080,6 +3080,7 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
     flex: 0 0 auto !important;
   }
   #room .room-col:first-child > .panel:first-child > #noRoom:not([hidden]) { margin-bottom: 0; }
+  #room .room-col:first-child > .panel:first-child > #noRoom #homeStatus2:empty { display: none !important; }
   #room .room-col:first-child > .panel:first-child > #playerList:empty,
   #room .room-col:first-child > .panel:first-child > #hostControls:empty { display: none !important; }
 }
@@ -3087,11 +3088,22 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
 
 /* Onglet Bans sur iPhone portrait : recherche pleine largeur, puis Duel / Multi alignés à droite. */
 @media (max-width: 800px) and (orientation: portrait) {
-  #gcBox .gc-filters-bans { flex: 0 0 100%; width: 100%; flex-wrap: wrap; justify-content: flex-end; }
-  #gcBox .gc-filters-bans #gcBanSearch { flex: 1 1 100%; width: 100%; }
+  #gcBox .gc-filters-bans { flex: 0 0 100%; width: 100%; flex-wrap: nowrap; justify-content: flex-end; }
+  #gcBox .gc-filters-bans #gcBanSearch { flex: 1 1 auto; width: auto; min-width: 0; }
 }
 
 /* Règles des Brackets : chaque bracket dans sa propre bulle au lieu d'un simple trait. */
 #gcRules { display: flex; flex-direction: column; gap: 6px; }
 .gc-rule { padding: 7px 8px; border: 1px solid #3a434f; border-radius: 6px; background: rgba(255, 255, 255, 0.025); }
 .gc-rule:last-of-type { border-bottom: 1px solid #3a434f; }
+
+
+/* iPhone paysage (large écran ≥ 801 px) : même présentation « petit ordinateur » qu'en desktop,
+   deux colonnes — Jouer / Salles / Statistiques / Règles à gauche, Bibliothèque / Importer à droite. */
+@media (min-width: 801px) and (max-height: 500px) and (orientation: landscape) {
+  #room .room-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 16px; padding-top: 16px; align-items: start; }
+  #room .room-col, #room #deckSide { display: grid; gap: 16px; align-content: start; align-items: start; height: auto; }
+  #room .room-col > .panel { margin-bottom: 0; }
+  #room .room-col:first-child > .panel:first-child { order: 0; min-height: 194px; }
+  #room #roomsBox, #room #deckPanel, #room #importPanel, #room #statsBox, #room #gcBox { order: 0; }
+}
