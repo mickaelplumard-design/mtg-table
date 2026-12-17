@@ -29297,6 +29297,40 @@ t('Cramped Vents : déverrouiller la porte inflige 6 blessures et fait gagner le
   return true;
 });
 
+t("Descendants' Fury : sacrificer un attaquant (coût) puis révéler jusqu'à une créature partageant un type, le reste au-dessous", () => {
+  const kf = k("Descendants' Fury");
+  const cov = MT.Rules.coverage(db, kf);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const run = (yes) => {
+    const s = H.game(db);
+    s.phase = 'game'; s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', kf, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const isl = H.add(s, 'A', k('Island'), 'library');
+    const libBear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    MT.Rules._combatDamage(s, false);
+    H.yes = yes;
+    try { H.resolve(s); } finally { H.yes = true; }
+    return { s, bear, isl, libBear, lifeB: s.players.B.life, manual: s.log.filter((l) => l.kind === 'manual').length };
+  };
+  const oui = run(true);
+  if (oui.lifeB !== 18) return 'Bob doit subir 2 blessures (vie ' + oui.lifeB + ')';
+  if (H.zone(oui.s, oui.bear) !== 'graveyard') return 'la créature sacrifiée doit aller au cimetière (zone ' + H.zone(oui.s, oui.bear) + ')';
+  if (H.zone(oui.s, oui.libBear) !== 'battlefield') return 'la créature Bear révélée doit arriver sur le champ (zone ' + H.zone(oui.s, oui.libBear) + ')';
+  if (H.zone(oui.s, oui.isl) !== 'library') return 'le reste de la révélation doit rester dans la bibliothèque (zone ' + H.zone(oui.s, oui.isl) + ')';
+  if (oui.s.choices.length || oui.s.stack.length) return 'choix ou pile encore en attente (pile ' + oui.s.stack.length + ', choix ' + oui.s.choices.length + ')';
+  if (oui.manual) return '✋ dans le journal';
+  const non = run(false);
+  if (H.zone(non.s, non.bear) !== 'battlefield') return 'un refus ne doit rien sacrifier (zone ' + H.zone(non.s, non.bear) + ')';
+  if (H.zone(non.s, non.libBear) !== 'library') return 'un refus ne doit rien révéler (zone ' + H.zone(non.s, non.libBear) + ')';
+  if (non.manual) return '✋ dans le journal (refus)';
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 
