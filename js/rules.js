@@ -1066,10 +1066,10 @@
     // Origin$ Stack : le sort lancé depuis l'exil (Dire Fleet Daredevil, Halo Forager) — « if that spell would
     // be put into a graveyard, exile it instead » ; le sort n'est dans aucune zone lors de sa résolution,
     // placeCard passe donc fromZone = 'stack' à gyRepl.
-    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones']) && /^(Battlefield|Stack)?$/.test(p.Origin || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
-      && body && body.DB === 'ChangeZone' && /^(Exile|Library)$/.test(body.Destination) && body.Defined === 'ReplacedCard' && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'WithCountersType', 'Reveal', 'Shuffle', 'SubAbility'].includes(k))
+    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones', 'Fizzle']) && /^(Battlefield|Stack)?$/.test(p.Origin || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
+      && body && body.DB === 'ChangeZone' && /^(Exile|Library)$/.test(body.Destination) && body.Defined === 'ReplacedCard' && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'WithCountersType', 'Reveal', 'Shuffle', 'SubAbility', 'RememberChanged'].includes(k))
       && /^[A-Z0-9]*$/.test(body.WithCountersType || '') && (!body.SubAbility || fgChainOk(sc, body.SubAbility)))
-      return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null };
+      return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null, rem: body.RememberChanged === 'True' || undefined };
     // « If you would create a Clue, Food, or Treasure token, instead create one of each » (Academy Manufactor)
     if (p.Event === 'CreateToken' && only(['ValidToken', 'ValidPlayer']) && /^(You)?$/.test(p.ValidPlayer || '') && okSpec(p.ValidToken) && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceToken' && body.TokenScript
       && Object.keys(body).every((k) => ['DB', 'Type', 'TokenScript', 'SpellDescription'].includes(k))) {
@@ -10582,7 +10582,7 @@
               // « for as long as you control CARDNAME » : l'emblème reste tant que la source est sur le champ et contrôlée par le même joueur
               // « until host leaves play » (en-Kor) : la source doit rester sur le champ de bataille.
               const ctlSrc = p.Duration === 'AsLongAsControl' || (/^UntilHostLeavesPlay/.test(p.Duration || '') && zoneOf(s, me.id) === 'battlefield') ? me.id : null;
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined }, fgRepl: rrs, fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: (tmpTurn || p.ExileOnMoved === 'Stack') ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined, exileStack: p.ExileOnMoved === 'Stack' || undefined }, fgRepl: rrs, fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id); embId = id;
             }
           }
@@ -22602,7 +22602,10 @@
 
   // Remplacement « exilez-la au lieu de la mettre au cimetière » : { pid, ctr } du permanent qui le crée, ou null
   // Effet en plus du remplacement (Kalitas : « … and create a 2/2 black Zombie token »)
-  function gyReplSub(s, r) { if (r.sub && r.sc) forgeRun(s, { ctrl: r.src.ctrl, key: r.src.key, srcId: r.src.id, targets: [], repId: r.repId, repPow: r.repPow, repTough: r.repTough, repMV: r.repMV }, r.sc, r.sub, { me: r.src, src: r.src, lki: [], ti: 0 }); }
+  function gyReplSub(s, r) {
+    if (r.rem && r.src && r.repId) { const cur = r.src.fgMem || []; if (!cur.includes(r.repId)) r.src.fgMem = cur.concat(r.repId); } // RememberChanged$ True : la carte remplacée reste « retenue » pour la suite
+    if (r.sub && r.sc) forgeRun(s, { ctrl: r.src.ctrl, key: r.src.key, srcId: r.src.id, targets: [], repId: r.repId, repPow: r.repPow, repTough: r.repTough, repMV: r.repMV }, r.sc, r.sub, { me: r.src, src: r.src, lki: [], ti: 0 });
+  }
   const dieWord = (s, c) => (!c.token && gyRepl(s, c, 'battlefield') ? 'est détruite' : 'meurt'); // exilée à la place : elle ne meurt pas
   function gyRepl(s, c, fromZone) {
     // Texte Oracle seul (sans ligne R: Forge) : « If CARDNAME would be put into a graveyard from anywhere,
@@ -22612,9 +22615,10 @@
     const own = info(s.db, c).statics.filter((st) => st.scope === 'fgrep' && st.rp.k === 'gy' && /\bSelf\b/.test(st.fg.ValidCard || '')).map((st) => [c, st.fg, st.rp]);
     for (const [o, p, r] of own.concat(fgRepls(s, 'gy'))) {
       if (p.Origin === 'Battlefield' && fromZone !== 'battlefield') continue;
+      if (p.Origin === 'Stack' && fromZone !== 'stack') continue; // ExileOnMoved$ Stack (Feather) : seulement le sort qui quitte la pile
       if (o !== c && /\bSelf\b/.test(p.ValidCard || '')) continue;
       if ((p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c })) || (p.ValidLKI && !fgValid(s, o, p.ValidLKI, { card: c }))) continue;
-      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
+      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, rem: r.rem, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
     }
     return null;
   }

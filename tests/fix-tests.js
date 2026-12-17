@@ -29107,6 +29107,36 @@ t('Captain Marvel, Apex Avenger : les mêmes marqueurs (sorte et nombre) qu’un
   return true;
 });
 
+t('Feather, the Redeemed : un sort ciblant une créature qu’on contrôle est exilé à la résolution puis revient en main au début de l’étape de fin', () => {
+  const featherKey = k('Feather, the Redeemed'), shockKey = k('Shock');
+  const run = (withFeather, targetOwn) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const fev = withFeather ? H.add(s, 'A', featherKey, 'battlefield') : null;
+    const bear = H.add(s, targetOwn ? 'A' : 'B', k('Grizzly Bears'), 'battlefield');
+    const sh = H.add(s, 'A', shockKey, 'hand');
+    H.act(s, 'A', { type: 'cast', id: sh, free: true });
+    const it = s.stack.find((x) => x.cardId === sh);
+    if (!it) return { err: 'Shock non lancé' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: targetOwn && fev ? fev : bear }] });
+    H.resolve(s);
+    const z1 = H.zone(s, sh);
+    MT.Rules._forceStep(s, 'end'); H.resolve(s);
+    return { z1, z2: H.zone(s, sh) };
+  };
+  const own = run(true, true);
+  if (own.err) return own.err;
+  if (own.z1 !== 'exile') return 'avec Feather, le sort devrait être exilé à la résolution (zone ' + own.z1 + ')';
+  if (own.z2 !== 'hand') return 'avec Feather, le sort devrait revenir en main au début de l’étape de fin (zone ' + own.z2 + ')';
+  const noF = run(false, true);
+  if (noF.z1 !== 'graveyard') return 'sans Feather, le sort doit aller au cimetière (zone ' + noF.z1 + ')';
+  const opp = run(true, false);
+  if (opp.z1 !== 'graveyard') return 'avec Feather, un sort ciblant une créature adverse ne doit pas être exilé (zone ' + opp.z1 + ')';
+  const cov = MT.Rules.coverage(db, featherKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

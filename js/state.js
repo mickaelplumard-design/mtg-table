@@ -319,10 +319,10 @@
   // Place une carte qui n'est dans aucune zone (ex. : sur la pile).
   function placeCard(s, id, pid, zone, pos) {
     const c = s.cards[id]; if (!c) return;
-    const l = locate(s, id); let vmp = null; // vmp : Valgavoth, la carte exilée reste jouable
+    const l = locate(s, id); let vmp = null, gyr = null; // vmp : Valgavoth, la carte exilée reste jouable
     if (zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // sort résolu : « exilez-la à la place » (Rest in Peace)
       const r = MT.Rules.gyRepl(s, c, l ? l.zone : 'stack');
-      if (r) { log(s, c.owner, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); zone = r.zone; if (r.shuffle) pos = null; if (r.playMV && zone === 'exile') vmp = { pid: r.src.ctrl, until: null, n: 0, land: true, lifeMV: true, myTurn: true, srcId: r.src.id }; }
+      if (r) { log(s, c.owner, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); zone = r.zone; if (r.shuffle) pos = null; if (r.playMV && zone === 'exile') vmp = { pid: r.src.ctrl, until: null, n: 0, land: true, lifeMV: true, myTurn: true, srcId: r.src.id }; gyr = r; }
     }
     if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
     c.mayPlay = vmp; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0;
@@ -334,6 +334,7 @@
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
     }
     s.players[pid].zones[zone].push(id);
+    if (gyr) MT.Rules.gyReplSub(s, gyr); // suite du remplacement (Feather : déclencheur différé de retour en main)
   }
 
   // Cartes à remettre sous la bibliothèque après n mulligans (option de l'hôte : 1er gratuit / tous / aucun).
