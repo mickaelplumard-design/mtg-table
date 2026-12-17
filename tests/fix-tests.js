@@ -28750,5 +28750,55 @@ t('Turncoat Kunoichi : infiltration → exile définitive ; lancement normal →
   return true;
 });
 
+// 603. Wildfire Devils : « When CARDNAME enters and at the beginning of your upkeep, choose a player at random.
+// That player exiles an instant or sorcery card from their graveyard. Copy that card. You may cast the copy
+// without paying its mana cost. » — ChangeZone (DefinedPlayer$ ChosenPlayer, Origin$ Graveyard, Hidden$ True)
+// était refusé (« r13 ») : le déclencheur entier tombait (aucune carte exilée, aucune copie lancée).
+const wdForge = `Name:Wildfire Devils
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChoosePlayer | TriggerDescription$ When CARDNAME enters and at the beginning of your upkeep, choose a player at random. That player exiles an instant or sorcery card from their graveyard. Copy that card. You may cast the copy without paying its mana cost.
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | Execute$ TrigChoosePlayer | TriggerZones$ Battlefield | Secondary$ True | TriggerDescription$ When CARDNAME enters and at the beginning of your upkeep, choose a player at random. That player exiles an instant or sorcery card from their graveyard. Copy that card. You may cast the copy without paying its mana cost.
+SVar:TrigChoosePlayer:DB$ ChoosePlayer | Defined$ You | Choices$ Player | Random$ True | SubAbility$ DBExile
+SVar:DBExile:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | DefinedPlayer$ ChosenPlayer | Mandatory$ True | ChangeType$ Instant,Sorcery | ChangeNum$ 1 | Hidden$ True | IsCurse$ True | Chooser$ ChosenPlayer | RememberChanged$ True | SubAbility$ DBPlay
+SVar:DBPlay:DB$ Play | Valid$ Card.IsRemembered+ExiledWithSource | ValidSA$ Spell | ValidZone$ Exile | Amount$ All | WithoutManaCost$ True | Optional$ True | CopyCard$ True | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearChosenPlayer$ True`;
+const wdText = `When Wildfire Devils enters and at the beginning of your upkeep, choose a player at random. That player exiles an instant or sorcery card from their graveyard. Copy that card. You may cast the copy without paying its mana cost.`;
+const dbWd = Object.assign({}, db, { wdDevils1: { key: 'wdDevils1', name: 'Wildfire Devils', type: 'Creature — Devil', cost: '{2}{R}{R}', cmc: 4, power: '4', toughness: '3', text: wdText, forge: wdForge } });
+
+t('Wildfire Devils : reconnue par la couverture (joueur au hasard, exil du cimetière, copie lancée)', () => {
+  const cov = MT.Rules.coverage(dbWd, 'wdDevils1');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  return true;
+});
+
+t('Wildfire Devils : le joueur choisi exile un éphémère/rituel de son cimetière, la copie est lancée gratuitement', () => {
+  H.yes = true;
+  const s = H.game(dbWd); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const wd = H.add(s, 'A', 'wdDevils1', 'hand');
+  const tuneA = H.add(s, 'A', k('Tune the Narrative'), 'graveyard');
+  const tuneB = H.add(s, 'B', k('Tune the Narrative'), 'graveyard');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  for (const id of H.lands(s, 'A', k('Mountain'), 4)) H.act(s, 'A', { type: 'tapMana', id });
+  H.act(s, 'A', { type: 'cast', id: wd });
+  H.resolve(s);
+  if (H.zone(s, wd) !== 'battlefield') return 'Wildfire Devils n’arrive pas : ' + H.zone(s, wd);
+  const chosen = s.cards[wd].chosenPlayer;
+  if (chosen !== 'A' && chosen !== 'B') return 'aucun joueur choisi : ' + chosen;
+  // le joueur choisi choisit la carte de son cimetière
+  const pCh = s.players[chosen];
+  if (!pCh.searching || !pCh.search) return 'aucune fenêtre de cimetière pour le joueur choisi (' + chosen + ')';
+  const pick = chosen === 'A' ? tuneA : tuneB;
+  const other = chosen === 'A' ? tuneB : tuneA;
+  MT.Rules.action(s, chosen, { type: 'searchPick', id: pick });
+  H.resolve(s);
+  if (H.zone(s, pick) !== 'exile') return 'la carte du joueur choisi n’est pas exilée : ' + H.zone(s, pick);
+  if (H.zone(s, other) !== 'graveyard') return 'la carte de l’autre cimetière a été déplacée : ' + H.zone(s, other);
+  if (!(s.cards[pick].exBy === wd)) return 'la carte exilée n’est pas rattachée à Wildfire Devils (exBy)';
+  if (!s.players.A.zones.graveyard.includes(pick) && H.zone(s, pick) !== 'exile') return 'la copie a déplacé la carte : ' + H.zone(s, pick);
+  if (H.zone(s, pick) !== 'exile') return 'la carte physique ne reste pas en exil après la copie : ' + H.zone(s, pick);
+  if (!s.players.A.zones.hand.length) return 'la copie de Tune the Narrative ne s’est pas résolue (A n’a pas pioché)';
+  if (((s.players.A.pc || {}).energy || 0) < 2) return 'la copie ne s’est pas résolue (pas d’énergie gagnée)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
