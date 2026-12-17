@@ -3059,3 +3059,12 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
 @media (max-width: 519px) {
   html.txt-grand #room #gcBox .gc-tabs { flex-wrap: nowrap; justify-content: flex-end; max-width: 100%; gap: 4px; }
 }
+
+/* Grand texte sur iPhone : « Game Changers » revient en entier, on resserre un peu les bulles
+   pour que les 4 (🃏 Règles / Game Changers / Brackets / Bans) tiennent toujours sur une ligne,
+   alignées sur le bord droit du bloc. */
+@media (max-width: 519px) {
+  html.txt-grand #room #gcBox .gc-head h3 { font-size: 14px; }
+  html.txt-grand #room #gcBox .gc-tabs button { height: 36px; min-height: 36px; font-size: 14px; padding: 0 5px; }
+  html.txt-grand #room #gcBox .gc-head .blk-title { padding: 0 5px; }
+}

@@ -2308,7 +2308,7 @@
           <button type="button" class="gc-fmt${gcState.banFmt === 'multi' ? ' on' : ''}" data-banfmt="multi" aria-pressed="${gcState.banFmt === 'multi'}">Multi</button>
         </div>
         <span class="gc-tabs" role="tablist">
-          <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}"><span class="gc-lbl-lg">Game Changers</span><span class="gc-lbl-sm">GC</span></button>
+          <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}">Game Changers</button>
           <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}"><span class="gc-lbl-lg">Règles des Brackets</span><span class="gc-lbl-sm">Brackets</span></button>
           <button type="button" data-gctab="bans" class="${gcState.tab === 'bans' ? 'on' : ''}">Bans</button>
         </span>
