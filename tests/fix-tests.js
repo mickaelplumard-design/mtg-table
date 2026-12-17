@@ -28354,5 +28354,51 @@ t('Green Goblin, Revenant : attaque → défausse 1, puis pioche 1 par carte dé
   return true;
 });
 
+// Lot 596 : Shaile, Dean of Radiance — filtre Forge « EnteredUnder You » (ThisTurnEntered+EnteredUnder)
+// Shaile : « {T} : Put a +1/+1 counter on each creature that entered the battlefield under your control this turn. »
+t('Shaile, Dean of Radiance : {T} → marqueur +1/+1 sur les seules créatures arrivées chez toi ce tour', () => {
+  const sk = k('Shaile, Dean of Radiance // Embrose, Dean of Shadow');
+  const cov = MT.Rules.coverage(db, sk);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  const shaile = H.add(s, 'A', sk, 'battlefield');
+  const ownNew = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ownOld = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const oppNew = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[ownNew].zT = s.turn.n; s.cards[ownOld].zT = s.turn.n - 1; s.cards[oppNew].zT = s.turn.n;
+  const acts = MT.Rules.info(db, { key: sk, level: 99, counters: {} }).acts; // avant activation
+  const idx = acts.findIndex((a) => /entered the battlefield/.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité PutCounterAll introuvable dans info().acts';
+  if (H.act(s, 'A', { type: 'activate', id: shaile, idx }) === false) return 'activation refusée';
+  H.resolve(s);
+  if (!(s.cards[ownNew].counters || {})['+1/+1']) return 'la créature arrivée ce tour chez toi n’a pas reçu de marqueur';
+  if ((s.cards[ownOld].counters || {})['+1/+1']) return 'une créature arrivée plus tôt a reçu un marqueur';
+  if ((s.cards[oppNew].counters || {})['+1/+1']) return 'une créature adverse a reçu un marqueur';
+  if ((s.cards[shaile].counters || {})['+1/+1']) return 'Shaile elle-même a reçu un marqueur';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  return true;
+});
+
+// Swordsworn Cavalier : « CARDNAME has first strike as long as another Knight entered the battlefield under your control this turn. »
+t('Swordsworn Cavalier : initiative tant qu’un autre Chevalier est arrivé chez toi ce tour', () => {
+  const ck = k('Swordsworn Cavalier');
+  const cov = MT.Rules.coverage(db, ck);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  const cav = H.add(s, 'A', ck, 'battlefield');
+  const knight = H.add(s, 'A', k('Knight of the White Orchid'), 'battlefield');
+  s.cards[knight].zT = s.turn.n;
+  MT.Rules.sba(s);
+  if (!MT.Rules.kwOf(s, s.cards[cav])['first strike']) return 'pas d’initiative avec un Chevalier allié arrivé ce tour';
+  s.turn = { pid: 'A', n: s.turn.n + 1, step: 'main1' };
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[cav])['first strike']) return 'initiative conservée au tour suivant';
+  const oppK = H.add(s, 'B', k('Knight of the White Orchid'), 'battlefield');
+  s.cards[oppK].zT = s.turn.n;
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[cav])['first strike']) return 'un Chevalier adverse a donné l’initiative';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
