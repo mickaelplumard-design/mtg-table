@@ -7063,6 +7063,7 @@
     if (/^PlayerCountDefinedTriggeredPlayer\$HasPropertyattackedYouTheirCurrentTurn$/.test(base)) return true; // Faramir : le joueur du déclencheur différé t'a-t-il attaqué ce tour ?
     if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertyLostLifeThisTurn$/.test(base)) return true; // Teysa, Opulent Oligarch : « investigate for each opponent who lost life this turn »
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
+    { const m = base.match(/^Count\$LeftBattlefieldThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Kutzil's Flanker : créatures parties du champ de bataille ce tour-ci
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
     if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
     if (base === 'Count$TotalCommanderCastFromCommandZone') return true; // Thunderclap Drake, Fury Storm : « for each time you've cast your commander »
@@ -7280,6 +7281,10 @@
     }
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.battlefield)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.zT === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
+    // « for each creature that left the battlefield under your control this turn » (Kutzil's Flanker) :
+    // cartes et jetons partis du champ vers n'importe quelle zone, contrôleur figé au départ (owner neutre
+    // pour que « YouCtrl » ne se rabatte pas sur le propriétaire hors du champ).
+    else if ((mm = base.match(/^Count\$LeftBattlefieldThisTurn (.+)$/))) n = (s.leftBfT && s.turn && s.leftBfT.n === s.turn.n ? s.leftBfT.list : []).filter((e) => fgValid(s, me, mm[1], { card: { id: 'lbfT' + e.ctrl, key: e.key, ctrl: e.ctrl, owner: null, token: e.token } })).length;
     else if ((mm = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/))) n = (me && s.players[me.ctrl] && s.players[me.ctrl].blessing) ? +mm[1] : +mm[2];
     else if ((mm = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/))) n = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= +mm[1]).length;
     else if (base === 'PlayerCountDefinedTriggeredPlayer$HasPropertyattackedYouTheirCurrentTurn') { // Faramir : le joueur du déclencheur différé (ctxPid) t'a-t-il attaqué ce tour ?

@@ -29390,8 +29390,39 @@ t('Ral Zarek : 5 pièces lancées, un tour supplémentaire par face (FlipCoin Am
   return true;
 });
 
-console.log(`
-${ok} OK, ${ko} échec(s)`);
+t("Kutzil's Flanker : +1/+1 par créature partie du champ de bataille sous ton contrôle ce tour (Count$LeftBattlefieldThisTurn)", () => {
+  const forge = [
+    'Name:Kutzil\'s Flanker', 'K:Flash',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigCharm | TriggerDescription$ When CARDNAME enters, ABILITY',
+    'SVar:TrigCharm:DB$ Charm | Choices$ DBPutCounter,DBGainLife,DBExile',
+    'SVar:DBPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ X | SpellDescription$ Put a +1/+1 counter on CARDNAME for each creature that left the battlefield under your control this turn.',
+    'SVar:X:Count$LeftBattlefieldThisTurn Creature.YouCtrl',
+    'SVar:DBGainLife:DB$ GainLife | LifeAmount$ 2 | SubAbility$ DBScry | SpellDescription$ You gain 2 life and scry 2.',
+    'SVar:DBScry:DB$ Scry | ScryNum$ 2',
+    'SVar:DBExile:DB$ ChangeZoneAll | ValidTgts$ Player | Origin$ Graveyard | Destination$ Exile | ChangeType$ Card | IsCurse$ True | SpellDescription$ Exile target player\'s graveyard.',
+  ].join('\n');
+  const kk = 'test:kutzil-flanker';
+  const db2 = Object.assign({}, db, { [kk]: { key: kk, name: "Kutzil's Flanker", type: 'Creature — Cat Warrior', cost: '{2}{W}', cmc: 3, power: '3', toughness: '1',
+    text: "Flash\nWhen this creature enters, choose one —\n• Put a +1/+1 counter on this creature for each creature that left the battlefield under your control this turn.\n• You gain 2 life and scry 2.\n• Exile target player's graveyard.", forge } });
+  const cov = MT.Rules.coverage(db2, kk);
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'couverture incomplète : ' + JSON.stringify(cov);
+  const s = H.game(db2);
+  const ours1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ours2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  // deux créatures à nous quittent le champ (cimetière ET main), une adversaire aussi : seules les deux nôtres comptent
+  MT.State._.moveCard(s, 'A', ours1, { zone: 'graveyard' }, true);
+  MT.State._.moveCard(s, 'A', ours2, { zone: 'hand' }, true);
+  MT.State._.moveCard(s, 'B', foe, { zone: 'graveyard' }, true);
+  const id = H.add(s, 'A', kk, 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.pickValue = '0'; // mode « Put a +1/+1 counter on CARDNAME for each creature that left … »
+  try { H.resolve(s); } finally { H.pickValue = null; }
+  const n = (s.cards[id].counters || {})['+1/+1'] || 0;
+  if (n !== 2) return 'deux créatures à moi sont parties : attendu 2 marqueurs +1/+1, vu ' + n;
+  if (s.choices && s.choices.length) return 'question restée en attente';
+  return true;
+});
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
