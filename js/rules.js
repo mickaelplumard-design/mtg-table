@@ -7019,7 +7019,7 @@
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
-    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
+    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
@@ -11466,9 +11466,9 @@
           if (cc) { cc.back = !cc.back; L(s, ctrl, `§0 se transforme (${cc.back ? 'face verso' : 'face recto'}).`, [cc.key]); }
           break;
         }
-        case 'SetState': if (p.Mode === 'TurnFaceDown') { // « turn all other nontoken creatures face down » (Ixidron)
-          const tds = defd(p.Defined || 'Self').map((o) => o.card).filter((c) => c && onBf(c) && !c.token && !c.faceDown);
-          for (const c of tds) { fgFaceDownClear(c); c.faceDown = true; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face cachée (§0).`, [me.key, c.key]); }
+        case 'SetState': if (p.Mode === 'TurnFaceDown') { // « turn all other nontoken creatures face down » (Ixidron) / « turn any number of target tapped nontoken creatures face down. They're 2/2 Horror creatures. » (Illithid Harvester)
+          const tds = (p.ValidTgts ? tg.map((t) => t && t.id && s.cards[t.id]).filter(Boolean) : defd(p.Defined || 'Self').map((o) => o.card).filter(Boolean)).filter((c) => onBf(c) && !c.token && !c.faceDown);
+          for (const c of tds) { fgFaceDownClear(c); if (p.FaceDownPower != null || p.FaceDownToughness != null || p.FaceDownSetType != null) fgFaceDownSet(c, p); else c.faceDown = true; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face cachée (§0).`, [me.key, c.key]); }
           break;
         }
         case 'SetState': if (p.Mode === 'TurnFaceUp') { // « turn a face-down permanent you control face up » (Zimone, Ugin's Mastery)

@@ -30661,5 +30661,40 @@ t('The Deck of Many Things : d20 moins les cartes en main, table 1—9 / 10—19
   return true;
 });
 
+// Illithid Harvester : « Ceremorphosis — When this creature enters, turn any number of target tapped nontoken
+// creatures face down. They're 2/2 Horror creatures. » — le script Forge (SetState | Mode$ TurnFaceDown |
+// FaceDownPower$ 2 | FaceDownToughness$ 2 | FaceDownSetType$ Horror & Creature) était refusé
+// (« param SetState.FaceDownPower »), donc la ceremorphose ne retournait rien.
+t('Illithid Harvester : créatures engagées retournées face cachée en 2/2 Horreur', () => {
+  const key = k('Illithid Harvester // Plant Tadpoles');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[ours].tapped = true;
+  const theirs = H.add(s, 'B', k('Llanowar Elves'), 'battlefield'); s.cards[theirs].tapped = true;
+  const free = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const id = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  let guard = 0;
+  while (s.stack.length && s.stack[s.stack.length - 1].kind === 'spell' && guard++ < 20) { const p = (s.prio && s.prio.pid) || 'A'; H.act(s, p, { type: 'pass' }); }
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'ability') return 'le déclencheur de Ceremorphosis ne s’est pas levé';
+  if (it.nT !== 2) return '2 cibles engagées attendues (la non-engagée exclue), nT=' + it.nT;
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ours }, { id: theirs }] });
+  H.resolve(s);
+  for (const x of [ours, theirs]) {
+    const c = s.cards[x];
+    if (!c.faceDown) return 'la créature doit être face cachée';
+    if (!/Horror/.test(c.fdType || '')) return 'type face cachée = ' + c.fdType + ' (Horreur attendue)';
+    const v = MT.Rules.pt(s, c);
+    if (v.p !== 2 || v.t !== 2) return 'face cachée attendue 2/2, ' + v.p + '/' + v.t;
+    if (!c.tapped) return 'la créature reste engagée en se retournant';
+  }
+  if (s.cards[free].faceDown) return 'une créature non engagée n’était pas une cible légale';
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
