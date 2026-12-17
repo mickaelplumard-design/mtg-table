@@ -514,6 +514,12 @@
     const nm = majPseudo((LS.get('mt.name', '') || '').trim());
     if (nm.length < 2) { pendingColor = c; LS.set('mt.accent', c); return; }
     rememberColor(nm, c); LS.set('mt.accent', c);
+    // Toute l'interface (pas seulement les pseudos) : racine, salon et accueil partagent la couleur.
+    try {
+      applyAccentTo(document.documentElement, c);
+      const roomEl = $('#room'); if (roomEl) { applyAccentTo(roomEl, c); roomEl.classList.add('own-color'); }
+      applyAccentTo($('#home'), c);
+    } catch (e) { /* ignore */ }
     try { refreshHomeColors(); } catch (e) { /* accueil déjà refermé */ }
     if (MT.Srv) { try { MT.Srv.garderProfil(nm, c); } catch (e) { /* hors ligne */ } }
     try {
@@ -629,6 +635,13 @@
     const cd = (lum + 0.05) / (0.2126 * lin(27 / 255) + 0.7152 * lin(20 / 255) + 0.0722 * lin(7 / 255) + 0.05);
     return cw > cd ? '#fff' : '#1b1407';
   };
+  // Applique la couleur d'accent à une portée donnée (racine, #room, #home…). #room porte sa propre
+  // variable inline : sans mise à jour ici, changer sa couleur dans ⚙ ne repeignait que les pseudos.
+  function applyAccentTo(el, col) {
+    if (!el) return;
+    if (col) { el.style.setProperty('--accent', col); el.style.setProperty('--accent-ink', accentInk(col)); }
+    else { el.style.removeProperty('--accent'); el.style.removeProperty('--accent-ink'); }
+  }
   let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
@@ -1995,7 +2008,7 @@
         // La couleur retenue pour ce pseudo passe avant celle de l'état (et s'applique dès l'écran créer/rejoindre)
         const myName = (meP && meP.name) || LS.get('mt.name', '') || '';
         const memoCol = colorMemo(myName);
-        const col = (ownPid ? pcol(ownPid) : '') || memoCol || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
+        const col = memoCol || (ownPid ? pcol(ownPid) : '') || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
         // Nouvelle salle : on rafraîchit tout de suite « Parties en cours » (sinon il faut attendre 20 s)
         const rcNow = ((document.querySelector('#roomCode') || {}).textContent || '').trim();
         if (rcNow && rcNow !== lastRoomCode) { lastRoomCode = rcNow; setTimeout(() => { try { refreshRooms(); } catch (e) { /* pas prêt */ } }, 300); }
@@ -2405,7 +2418,6 @@
   function renderDeckList_() {
     rebuildXDB(); preEnrichCmds();
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
-    try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${all.length})`; } catch (e) { /* ignore */ }
     const sel = LS.get('mt.selDeck', null);
     const q = norm($('#deckSearch').value.trim());
     const favs = favSet();
@@ -2419,11 +2431,12 @@
     for (const d of all) if (d.author) authorMap.set(norm(pubN(d.author)), pubN(d.author));
     if (myName) authorMap.set(norm(myName), myName);
     const authors = [...authorMap.values()].sort((a, b) => norm(a).localeCompare(norm(b)));
-    const mineLabel = `Decks de ${myName || 'Moi'}`;
+    // Filtre par joueur : on n'affiche que le pseudo (« Micka », « Ali »…), pas « Decks de … »
+    const mineLabel = myName || 'Moi';
     const selEl = $('#deckWhoSel'); const prevWho = selEl.value || LS.get('mt.deckWho', 'all');
     let opts = '<option value="all">Tous les decks</option><option disabled>────────────</option>' + authors.map((a) => {
       if (myName && norm(a) === norm(myName)) return `<option value="mine">${esc(mineLabel)}</option>`;
-      return `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`;
+      return `<option value="a:${esc(norm(a))}">${esc(a)}</option>`;
     }).join('');
     if (!myName) opts += `<option value="mine">${esc(mineLabel)}</option>`;
     if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'all'; }
@@ -2446,6 +2459,8 @@
       return norm(d.name).includes(q) || norm(d.author).includes(q);
     })
       .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
+    // Le compteur suit ce qui est réellement affiché : filtre (Tous / mes decks / un joueur) puis recherche.
+    try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${list.length})`; } catch (e) { /* ignore */ }
     const triListe = (a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name));
     const listNormale = list.slice().sort(triListe);
     const listEpinglee = list.filter((d) => favs.has(d.id)).sort(triListe);

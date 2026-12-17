@@ -3117,4 +3117,26 @@ html.touch #room #roomsList li:has(.cmdart) > .grow.scrolled { text-overflow: cl
   #room .seatpick .swrow { flex: 0 1 auto; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
   #room .seatpick .swatch:first-child { margin-left: auto; }
   #room .seatpick .swatch:last-child { margin-right: auto; }
+  /* Le sélecteur de couleur reste sur la ligne du titre « Jouer » (et non en dessous) :
+     titre à gauche, billes centrées dans l'espace restant, défilement au doigt si besoin.
+     « Annuler » garde sa propre ligne en dessous. */
+  #room .play-head:has(.seatpick) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px; row-gap: 6px;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  #room .play-head:has(.seatpick) > .blk-title { grid-column: 1; grid-row: 1; margin-right: 0; }
+  #room .play-head:has(.seatpick) > #homeTabs { grid-column: 1 / -1; }
+  #room .play-head:has(.seatpick) > #soloBox {
+    grid-column: 2; grid-row: 1; justify-self: stretch;
+    width: 100%; min-width: 0; margin-left: 0; flex: 0 1 auto;
+  }
+  #room .play-head:has(.seatpick) > #soloBox .seatpick { flex: 1 1 auto; width: 100%; max-width: 100%; }
+  #room .play-head:has(.seatpick) > #cancelBtn { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-left: 6px; }
 }
+
+/* Le nombre de decks dans le titre « Bibliothèque » a la même couleur que le mot, donc il suit
+   la couleur du joueur (comme toute la bulle de titre). */
+#deckPanel .blk-title #deckCount { color: inherit; }
