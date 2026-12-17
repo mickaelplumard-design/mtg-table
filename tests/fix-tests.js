@@ -29057,6 +29057,56 @@ t('Nowhere to Run : les créatures adverses ciblables malgré hexproof et sans d
   return true;
 });
 
+const cmForge = `Name:Captain Marvel, Apex Avenger
+K:Flying
+K:Double Strike
+K:Indestructible
+T:Mode$ CounterPlayerAddedAll | ValidObject$ Creature.inRealZoneBattlefield+Other+nonKree | TriggerZones$ Battlefield | ValidSource$ You | Execute$ TrigPutCounter | TriggerDescription$ Whenever you put one or more counters on another creature, if it's not a Kree, you may put the same number and kind of counters on NICKNAME.
+SVar:TrigPutCounter:DB$ PutCounter | Placer$ TriggeredSource | TriggeredCounterMap$ True | Defined$ Self | Optional$ True | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ0
+SVar:X:TriggeredObject$Valid Kree`;
+const cmText = `Flying, double strike, indestructible
+Whenever you put one or more counters on another creature, if it's not a Kree, you may put the same number and kind of counters on Captain Marvel.`;
+const dbCM = Object.assign({}, db, {
+  cmApex: { key: 'cmApex', name: 'Captain Marvel, Apex Avenger', type: 'Legendary Creature — Human Kree Hero', cost: '{5}{R}{W}', cmc: 7, power: '4', toughness: '4', text: cmText, forge: cmForge },
+  cmKree: { key: 'cmKree', name: 'Kree Trooper', type: 'Creature — Kree Soldier', cost: '{1}{R}', cmc: 2, power: '2', toughness: '2', text: 'Flying', forge: 'Name:Kree Trooper\nK:Flying' },
+});
+
+t('Captain Marvel, Apex Avenger : reconnue par la couverture (CounterPlayerAddedAll + TriggeredCounterMap)', () => {
+  const cov = MT.Rules.coverage(dbCM, 'cmApex');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const inf = MT.Rules.info(dbCM, dbCM.cmApex);
+  if (!inf.trig.some((x) => x.fg && x.fg.Mode === 'CounterPlayerAddedAll' && x.fgx === 'TrigPutCounter')) return 'déclencheur Forge absent de info().trig : ' + JSON.stringify(inf.trig.map((x) => x.ev));
+  return true;
+});
+
+t('Captain Marvel, Apex Avenger : les mêmes marqueurs (sorte et nombre) qu’un autre non-Kree, jamais sur un Kree ni si on refuse', () => {
+  const run = (otherKey, yes) => {
+    const s = H.game(dbCM); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const cm = H.add(s, 'A', 'cmApex', 'battlefield');
+    const other = H.add(s, 'A', otherKey, 'battlefield');
+    H.yes = yes;
+    try {
+      MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: otherKey, targets: [{ id: other }] }, 'Put two +1/+1 counters on target creature.', s.cards[other]);
+      MT.Rules.sba(s);
+      const declenche = s.stack.length;
+      for (let i = 0; i < 20 && (s.stack.length || (s.choices || []).length); i++) {
+        if ((s.choices || []).length) { H.answer(s); continue; }
+        const p = s.prio ? s.prio.pid : 'A'; MT.Rules.action(s, p, { type: 'pass' });
+      }
+      return { declenche, autre: ((s.cards[other].counters || {})['+1/+1'] || 0), marvel: ((s.cards[cm].counters || {})['+1/+1'] || 0) };
+    } finally { H.yes = true; }
+  };
+  const oui = run(k('Grizzly Bears'), true);
+  if (!oui.declenche) return 'aucun déclencheur quand un autre non-Kree reçoit des marqueurs';
+  if (oui.autre !== 2 || oui.marvel !== 2) return 'marqueurs : autre=' + oui.autre + ', Captain Marvel=' + oui.marvel + ' (2 et 2 attendus)';
+  const non = run(k('Grizzly Bears'), false);
+  if (non.marvel !== 0) return 'refuser le « you may » donne quand même ' + non.marvel + ' marqueur(s) à Captain Marvel';
+  const kree = run('cmKree', true);
+  if (kree.declenche || kree.marvel !== 0) return 'un Kree ne doit pas déclencher la capacité (déclencheur=' + kree.declenche + ', marvel=' + kree.marvel + ')';
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -392,6 +392,11 @@
   // Dans un filtre Forge, « ; » sépare deux alternatives (« A;B » = A ou B) SAUF dans un nom de carte :
   // « namedStaff of Eden; Vault's Key » = nom contenant une virgule (Forge échappe la virgule par « ; »).
   const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '').replace(/\bnamed[^,|+]*/g, (m) => m.replace(/;/g, '\u0001')).replace(/;/g, ',').replace(/\u0001/g, ';');
+  // Forme « Type.inRealZoneBattlefield+Autre » (Captain Marvel, Apex Avenger) : le prop collé en tête casse le
+  // découpage Type.Props dès qu'un autre prop suit — on le retire en gardant le point séparateur. La forme seule
+  // (« Creature.inRealZoneBattlefield ») reste inconnue, comme voulu : la reconnaître basculerait des dizaines
+  // de cartes sur leur déclencheur Forge (All Will Be One, Auntie Ool…).
+  const fgRealHead = (x) => String(x).replace(/\.inRealZoneBattlefield(?=\+)/g, '.');
   function fgKnown(spec) {
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
@@ -785,7 +790,7 @@
       && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmpOk(p.SVarCompare) && cmpOk(p.PresentCompare)
       && (p.PresentZone == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.PresentZone))
       && (p.CounterType == null || /^[A-Z0-9]+$/.test(p.CounterType)) && (p.Number == null || /^\d+$/.test(p.Number))
-      && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(x.trim().replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
+      && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
       && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
@@ -1945,7 +1950,7 @@
       case 'TapAll': r = (ctx.ids || []).some((id) => s.cards[id] && fgValid(s, c, p.ValidCards || 'Card', { card: s.cards[id] })); break;
       case 'ManifestDread': r = vc('ValidPlayer', { pid: ctx.pid }); break;
       case 'ManaExpend': r = vc('Player', { pid: ctx.pid }) && (ctx.from || 0) < +p.Amount && ctx.dmg >= +p.Amount; break;
-      case 'CounterPlayerAddedAll': { const vo = String(p.ValidObject || 'Card,Player').split(',').map((x) => x.trim().replace(/\+inRealZoneBattlefield/g, ''));
+      case 'CounterPlayerAddedAll': { const vo = String(p.ValidObject || 'Card,Player').split(',').map((x) => fgRealHead(x.trim()));
         const cs = vo.filter((x) => x !== 'Player').join(',');
         r = vc('ValidSource', { pid: ctx.pid }) && ((cs && (ctx.ids || []).some((id) => s.cards[id] && fgValid(s, c, cs, { card: s.cards[id] }))) || (vo.includes('Player') && (ctx.pids || []).length > 0)); break; }
       case 'AbilityTriggered': r = vc('ValidSource', { card: o }) && (!p.ValidMode || String(p.ValidMode).split(',').map((x) => x.trim()).includes(ctx.mode)) && (!p.ValidDestination || zoneIn(p.ValidDestination, ctx.to)); break;
@@ -6556,7 +6561,7 @@
     }
     c.counters = c.counters || {}; c.counters[k] = (c.counters[k] || 0) + n;
     if (k === 'lore' && n > 0 && s.players && s.cards && s.cards[c.id] && zoneOf(s, c.id) === 'battlefield') chapterTrig(s, c, c.counters[k] - n, c.counters[k]);
-    if (n > 0 && s.players && s.cards && s.cards[c.id]) { const who = s.resCtrl != null ? s.resCtrl : c.ctrl; const b = (s.ctrBatch = s.ctrBatch || {}); (b[who] = b[who] || []).push(c.id); } // qui met le marqueur : contrôleur de ce qui se résout, sinon celui qui paie le coût (contrôleur du permanent)
+    if (n > 0 && s.players && s.cards && s.cards[c.id]) { const who = s.resCtrl != null ? s.resCtrl : c.ctrl; const b = (s.ctrBatch = s.ctrBatch || {}); (b[who] = b[who] || []).push({ id: c.id, ctr: k, n }); } // qui met le marqueur : contrôleur de ce qui se résout, sinon celui qui paie le coût (contrôleur du permanent)
     if (k === '+1/+1' || k === '-1/-1') annihilateCtr(s, c); // 122.3
     // « When the twelfth hour counter is put on CARDNAME, … » (Midnight Clock) : déclencheur sur un nombre précis de marqueurs
     if (n > 0 && s.players && zoneOf(s, c.id) === 'battlefield') {
@@ -6793,7 +6798,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'TriggeredCounterMap'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -7036,6 +7041,7 @@
     if (base === 'PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount') return true; // Oreskos Explorer
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
+    { const m = base.match(/^TriggeredObject\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Captain Marvel, Apex Avenger
     if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
@@ -7225,6 +7231,7 @@
       for (const id of (me && me.fgMem) || []) { const c = s.cards[id]; if (c && fgValid(s, Object.assign({}, me, { ctrl: you }), mm[1], { card: c })) n += mm[2] === 'Power' ? pt(s, c).p : pt(s, c).t; }
     }
     else if ((mm = base.match(/^TriggeredCard\$Valid (.+)$/))) { const id0 = it && (it.ctxId || it.cardId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0 })) ? 1 : 0; }
+    else if ((mm = base.match(/^TriggeredObject\$Valid (.+)$/))) { const id0 = it && (it.ctxOtherId || it.ctxId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0 })) ? 1 : 0; } // Captain Marvel : « if it's not a Kree »
     else if ((mm = base.match(/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/))) {
       // lot « un ou plusieurs … » (s.czAll, gardé par it.czGen) : force totale des créatures mortes (The Skullspore
       // Nexus), plus grande valeur de mana (Amzu, Diabolic Formula) ou nombre de types de carte (Polluted Cistern)
@@ -9064,6 +9071,14 @@
               return !kw.shroud && (c.ctrl === ctrl || fgIgnoreHex(s, c) || (!kw.hexproof && !hexFromBlocks(s, kw, me, c)));
             });
           } else if (perDefined && p.Defined !== 'Remembered') list = cards('Self').filter(onBf);
+          // « TriggeredCounterMap$ True » (Captain Marvel, Apex Avenger) : poser sur Defined$ les mêmes marqueurs
+          // (nombre et sorte) que ceux qui viennent d'être posés sur l'objet du déclencheur.
+          if (p.TriggeredCounterMap === 'True') {
+            const cm = (it.ctxCtrs || []).filter((x) => x && x.ctr && x.n > 0);
+            if (!cm.length) break;
+            for (const c of list) for (const x of cm) { const got = addCtr(s, c, x.ctr, x.n); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(x.ctr)} sur §1 (mêmes marqueurs que la créature qui a déclenché).`, [me.key, c.key]); }
+            break;
+          }
           if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
           // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
           // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
@@ -17257,13 +17272,22 @@
         runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, ctxCastSpent, produced: ctx.produced, fgForce: true }, t.eff, c);
         continue;
       }
+      // « Whenever you put one or more counters on another creature … » (CounterPlayerAddedAll) : l'objet du
+      // déclencheur est la carte qui a reçu les marqueurs (Forge TriggeredObject), et on garde le détail des
+      // marqueurs posés pour TriggeredCounterMap (Captain Marvel, Apex Avenger).
+      let ctrHit = null;
+      if (!ctx.other && t.fg && t.fg.Mode === 'CounterPlayerAddedAll' && (ctx.ctrs || []).length) {
+        const cs = String(t.fg.ValidObject || 'Card').split(',').map((x) => fgRealHead(x.trim())).filter((x) => x && x !== 'Player').join(',');
+        const hit = cs ? (ctx.ctrs.find((x) => s.cards[x.id] && fgValid(s, c, cs, { card: s.cards[x.id] })) || null) : null;
+        if (hit) ctrHit = { id: hit.id, list: ctx.ctrs.filter((x) => x.id === hit.id).map((x) => ({ ctr: x.ctr, n: x.n })) };
+      }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
         ctxAttach: ev === 'F:Attached' && ctx.card && ctx.other ? { rev: ctx.card.attachRev, entry: ctx.card.bfEntry, hostEntry: ctx.other.bfEntry || 0 } : undefined,
         gyVisit: fgGySelfPresent(t.fg) ? (c.gyVisit || 0) : undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
-        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : (ctrHit ? ctrHit.id : null), ctxCtrs: ctrHit ? ctrHit.list : undefined, dmg: ctx.dmg != null ? ctx.dmg : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
@@ -20416,7 +20440,7 @@
       L(s, c.ctrl, `§0 revient en phase${c.tapped ? ', engagée' : ''}.`, [c.key], 'sys');
     }
     if (s.pendAR && s.pendAR.length) { const keep = []; for (const x of s.pendAR) { if ((s.choices || []).length > x.n0) keep.push(x); else if (s.cards[x.id]) fire(s, 'F:AbilityResolves', { card: s.cards[x.id], pid: x.pid, last: x.last }); } s.pendAR = keep; }
-    if (s.ctrBatch || s.ctrBatchP) { const b = s.ctrBatch || {}, bp = s.ctrBatchP || {}; s.ctrBatch = null; s.ctrBatchP = null; for (const q of new Set(Object.keys(b).concat(Object.keys(bp)))) fire(s, 'F:CounterPlayerAddedAll', { pid: q, ids: b[q] || [], pids: bp[q] || [] }); }
+    if (s.ctrBatch || s.ctrBatchP) { const b = s.ctrBatch || {}, bp = s.ctrBatchP || {}; s.ctrBatch = null; s.ctrBatchP = null; for (const q of new Set(Object.keys(b).concat(Object.keys(bp)))) { const arr = b[q] || []; fire(s, 'F:CounterPlayerAddedAll', { pid: q, ids: arr.map((x) => x.id), ctrs: arr, pids: bp[q] || [] }); } }
     s.resCtrl = null; s.resTrig = null; s.resSrc = null;
     if (!s.dayTime && s.phase === 'game' && bfCards(s).some((c) => isDaybound(s, c))) setDay(s, 'Day'); // un permanent jour-lié arrive : il fait jour
     fgGrant(s);
