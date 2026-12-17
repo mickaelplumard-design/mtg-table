@@ -7910,7 +7910,11 @@
         // non géré, on le laisse bloqué.
         const ucDmg = /^DamageYou<([^>]+)>$/.exec(uc);
         const ucDmgOk = !!ucDmg && fgAmountOk(sc, ucDmg[1]) && !/^(Player|Opponent|Player\.Opponent|Player\.Other|Any|All)$/.test(String(p.UnlessPayer || ''));
-        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || (!!ucM && fgAmountOk(sc, ucM[1])) || ucDmgOk || (!!tapU && fgKnown(tapU[1]));
+        // « … unless you return a creature you control to its owner's hand » (Quickling, Faerie Impostor, Karoo) :
+        // le coût est de RENVOYER N permanents du filtre en main de leur propriétaire.
+        const ucRet = /^Return<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc);
+        const ucRetOk = !!ucRet && fgKnown(ucRet[2]);
+        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || (!!ucM && fgAmountOk(sc, ucM[1])) || ucDmgOk || ucRetOk || (!!tapU && fgKnown(tapU[1]));
         const unlOk = ucM
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
@@ -8842,15 +8846,17 @@
         const mandU = /^Mandatory\s+/.test(ucRaw); const uc0 = ucRaw.replace(/^Mandatory\s+/, '');
         const lc = /^PayLife<(\d+)>$/.exec(uc0); const dc = /^Discard<(\d+)\/Card>$/.exec(uc0); const pe = /^PayEnergy<([^>]+)>$/.exec(uc0);
         const dy = /^DamageYou<([^>]+)>$/.exec(uc0); // « … unless target opponent has CARDNAME deal N damage to them »
+        const rt = /^Return<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0); // « … unless you return a creature to its owner's hand » (Quickling)
         const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
         const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const payersAll = (defd(p.UnlessPayer || 'TargetedController') || []).map((o) => o && o.pid).filter((q, i2, arr) => q && s.players[q] && arr.indexOf(q) === i2);
-        const cost = lc || dc || dy ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
+        const cost = lc || dc || dy || rt ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
         const scx = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0);
         const sacCand = (!lc && !dc && !pe && !dy && scx && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, scx[2], { card: cc })) : [];
-        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= +scx[1] : dy ? true : planPay(s, payer, cost, 0, 0).ok));
+        const retCand = (!lc && !dc && !pe && !dy && rt && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, rt[2], { card: cc, trigId: it.ctxId })) : [];
+        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= +scx[1] : rt ? retCand.length >= +rt[1] : dy ? true : planPay(s, payer, cost, 0, 0).ok));
         if (mandU) { // paiement forcé (déjà choisi, ex. ChooseNumber d'énergie) : pas de question
           if (canPay) {
             if (pe) { const pl = s.players[payer]; pl.pc.energy -= n; energySpent(s, payer, n); L(s, payer, `${pn(s, payer)} paie ${n} énergie (§0).`, [me.key], 'sys'); }
@@ -8877,6 +8883,21 @@
           }
           if (payer) L(s, payer, `${pn(s, payer)} ne peut pas sacrifier ${lbl} : l’effet s’applique.`, [me.key], 'sys');
         }
+        if (rt && !lc && !dc && !pe && !dy) { // « … unless you return a creature you control to its owner's hand » (Quickling, Faerie Impostor, Karoo)
+          const need = +rt[1], spec = rt[2];
+          const lbl = /^Creature/i.test(spec) ? 'une créature' : /^Artifact/i.test(spec) ? 'un artefact' : /^Permanent/i.test(spec) ? 'un permanent'
+            : /^Land/i.test(spec) ? 'un terrain' : spec.replace(/\./g, ' ').toLowerCase();
+          if (retCand.length >= need) {
+            const oRet = { op: 'fgUnlessRet', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, need, spec, payers: payersAll.filter((q) => q !== payer) };
+            if (need === 1) addPick(s, payer, `Renvoyer ${lbl} en main pour empêcher l’effet de ${St().cardName(s, me)} ?`,
+              retCand.map((cc) => cc.id).concat(['__none']), oRet, it.key, 0,
+              retCand.map((cc) => St().cardName(s, cc)).concat(['Ne rien renvoyer']));
+            else addMulti(s, payer, `${St().cardName(s, me)} : renvoyer ${need} (${lbl}) en main pour empêcher l’effet ? (sinon l’effet s’applique)`,
+              retCand.map((cc) => ({ v: cc.id, key: cc.key, label: St().cardName(s, cc), sel: false })), oRet, it.key);
+            return;
+          }
+          if (payer) L(s, payer, `${pn(s, payer)} ne peut pas renvoyer ${lbl} : l’effet s’applique.`, [me.key], 'sys');
+        }
         if (canPay) {
           const desc = String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
           const swTxt = { CopyPermanent: 'créer un jeton copie', Token: 'créer un jeton', Draw: 'piocher une carte', PutCounter: 'poser un marqueur' }[api] || '';
@@ -8893,7 +8914,7 @@
           if (p.SubAbility && !/^WhenPaid$/.test(p.UnlessResolveSubs || '')) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
           return;
         }
-        if (payer && !tapU0 && !scx) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
+        if (payer && !tapU0 && !scx && !rt) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
       }
       const objs = (dflt) => (p.ValidTgts && !p.Defined ? defd('Targeted') : defd(p.Defined, dflt));
       const players = (dflt) => objs(dflt).map((o) => o.pid || (o.card && o.card.ctrl)).filter(Boolean);
@@ -17958,6 +17979,20 @@
       return;
     }
     const o = ch.op || {};
+    if (o.op === 'fgUnlessRet') { // coût « Return<N/…> » : renvoyer N permanents en main pour empêcher l'effet
+      const me0 = s.cards[o.srcId];
+      const allowed = new Set((ch.items || []).map((x) => x.v));
+      const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id) && s.cards[id] && zoneOf(s, id) === 'battlefield' && s.cards[id].ctrl === ch.pid))].slice(0, o.need || 1);
+      if (ids.length < (o.need || 1)) {
+        const feN = me0 && fgEntry(s, o.it);
+        if (feN) forgeRun(s, o.it, feN.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
+        L(s, ch.pid, `${pn(s, ch.pid)} ne renvoie pas assez de permanents : l'effet s'applique.`);
+        return;
+      }
+      for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner, cc.id, { zone: 'hand' }, true); }
+      L(s, ch.pid, `${pn(s, ch.pid)} renvoie ${ids.map((_, j) => '§' + j).join(', ')} en main : l'effet est empêché.`, ids.map((id) => s.cards[id].key));
+      return;
+    }
     if (o.op === 'removeCounterEach') {
       const pid = ch.pid, { ctr, forge } = o;
       const allowed = new Set(ch.items.map((x) => x.v));
@@ -19146,6 +19181,19 @@
       const fe2 = me0 && fgEntry(s, o.it);
       if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
       L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien : l'effet s'applique.`);
+      return true;
+    }
+    if (o.op === 'fgUnlessRet') { // Quickling, Faerie Impostor, Karoo : renvoyer un permanent en main pour empêcher l'effet
+      const me0 = s.cards[o.srcId];
+      const cc = value && value !== '__none' ? s.cards[value] : null;
+      if (cc && zoneOf(s, cc.id) === 'battlefield' && cc.ctrl === ch.pid) {
+        St().moveCard(s, cc.owner, cc.id, { zone: 'hand' }, true);
+        L(s, ch.pid, `${pn(s, ch.pid)} renvoie §0 en main : l'effet est empêché.`, [cc.key]);
+        return true;
+      }
+      const fe2 = me0 && fgEntry(s, o.it);
+      if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
+      L(s, ch.pid, `${pn(s, ch.pid)} ne renvoie rien : l'effet s'applique.`);
       return true;
     }
     if (o.op === 'tokOpt') { // Jinnie Fay : jetons remplacés (ou non) par le choix du joueur

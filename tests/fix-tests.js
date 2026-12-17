@@ -29137,6 +29137,29 @@ t('Feather, the Redeemed : un sort ciblant une créature qu’on contrôle est e
   return true;
 });
 
+t('Quickling : renvoyer une autre créature qu’on contrôle en main empêche le sacrifice ; sans renvoi, Quickling est sacrifié', () => {
+  const run = (choice) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const qk = H.add(s, 'A', k('Quickling'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.pickValue = choice === 'bear' ? bear : choice;
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[qk], pid: 'A', from: 'hand', to: 'battlefield' });
+    H.resolve(s, 12);
+    H.pickValue = null;
+    return { qk: H.zone(s, qk), bear: H.zone(s, bear) };
+  };
+  const ret = run('bear');
+  if (ret.bear !== 'hand') return 'la créature renvoyée devrait être en main (zone ' + ret.bear + ')';
+  if (ret.qk !== 'battlefield') return 'Quickling ne devrait pas être sacrifié quand on renvoie une créature (zone ' + ret.qk + ')';
+  const no = run('__none');
+  if (no.qk !== 'graveyard') return 'sans renvoi, Quickling doit être sacrifié (zone ' + no.qk + ')';
+  if (no.bear !== 'battlefield') return 'sans renvoi, l’autre créature reste sur le champ (zone ' + no.bear + ')';
+  const cov = MT.Rules.coverage(db, k('Quickling'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
