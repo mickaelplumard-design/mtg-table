@@ -396,7 +396,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -468,6 +468,14 @@
         if (props.includes('wasDealtCombatDamageThisTurnBySource')) { const P = s.players[o.pid]; return !!(src && src.id && P && s.turn && P.cmbT && P.cmbT.n === s.turn.n && P.cmbT.by && P.cmbT.by[src.id]); }
         // « Player.withMostLife » (The Black Gate) : le joueur au plus haut total de vie (à égalité compris)
         if (props.includes('withMostLife')) { const ls = living(s).map((q) => (s.players[q] ? s.players[q].life : -Infinity)); return !!s.players[o.pid] && s.players[o.pid].life >= Math.max(...ls); }
+        // « Player.Condition Counters.RAD » (Nightkin Ambusher) : le joueur a au moins un marqueur du type nommé
+        const cndC = props.find((x) => /^Condition Counters\./.test(x));
+        if (cndC) {
+          const P = s.players[o.pid]; if (!P) return false;
+          const cn = cndC.slice('Condition Counters.'.length).toUpperCase(), pc = P.pc || {};
+          const cnt = cn === 'RAD' ? (+P.rad || 0) + (+pc.rad || 0) : cn === 'POISON' ? (+P.poison || 0) : cn === 'ENERGY' ? (+pc.energy || 0) : cn === 'EXPERIENCE' ? (+pc.xp || 0) : 0;
+          if (!(cnt > 0)) return false;
+        }
         if (props.includes('NonActive')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; return !!(s.turn && o.pid !== s.turn.pid); }
         // « Player.Opponent+!Active » (Zurzoth : « if it's not their turn ») : tour du joueur concerné ou non
         if (props.some((x) => /^!?Active$/.test(x))) {
@@ -489,7 +497,7 @@
           if (props.includes('EnchantedBy') && !isEnch) return false;
           if (props.includes('!EnchantedBy') && isEnch) return false;
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn)$/.test(x)).every((x) => (x === 'You' ? you : !you));
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -1373,8 +1381,8 @@
       mine = mine.map((p) => refPump(p) || p);
       const kwOk = (v) => v == null || String(v).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Ward:\d+$/.test(k.trim()));
       // « Creatures with power 2 or less can't be blocked by … » (CantBlockBy) : pas dans fx, les filtres de force sont permis
-      const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
-        && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'ValidDefender', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
+        && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.ValidDefender || fgKnown(p.ValidDefender)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « Creatures you control have "{T}: Add one mana of any color." » (AddAbility de mana)
       const prodCols = (pr) => (pr === 'Any' ? ['W', 'U', 'B', 'R', 'G']
         : /^Combo/.test(pr) ? String(pr).replace(/^Combo\s*/, '').split(/[\s,]+/).filter((x) => /^[WUBRGC]$/.test(x))
@@ -21056,7 +21064,8 @@
         if (fgValid(s, srcE, e.fg.ValidAttacker, { card: at }) && (!e.fg.ValidBlocker || fgValid(s, srcE, e.fg.ValidBlocker, { card: b }))) return true; } }
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgcb') continue; const p = st.fg;
-      if (fgValid(s, o, p.ValidAttacker, { card: at }) && (!p.ValidBlocker || fgValid(s, o, p.ValidBlocker, { card: b })) && fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) return true;
+      const dfn = (s.combat && s.combat.attackers && s.combat.attackers[at.id]) || b.ctrl; // défenseur de CETTE attaquante (Nightkin Ambusher)
+      if (fgValid(s, o, p.ValidAttacker, { card: at }) && (!p.ValidBlocker || fgValid(s, o, p.ValidBlocker, { card: b })) && (!p.ValidDefender || fgValid(s, o, p.ValidDefender, { pid: dfn })) && fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) return true;
     }
     return false;
   }

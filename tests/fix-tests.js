@@ -28987,6 +28987,29 @@ t('Ravenous Slime : une créature adverse 2/2 qui meurt est exilée et donne deu
   return true;
 });
 
+t('Nightkin Ambusher : imblocable seulement quand le joueur défenseur a un marqueur rad (Player.Condition Counters.RAD)', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nk = H.add(s, 'A', k('Nightkin Ambusher'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  if (!MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[nk])) return 'sans marqueur rad, le bloqueur est refusé à tort';
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Nightkin Ambusher'), targets: [{ pid: 'B' }] }, 'target player gets four rad counters', s.cards[nk]);
+  if (!((s.players.B.pc || {}).rad > 0)) return 'l’effet n’a pas donné de marqueur rad à B : ' + JSON.stringify(s.players.B.pc);
+  if (MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[nk])) return 'avec un marqueur rad, le bloqueur est encore accepté';
+  const s2 = H.game(db); s2.turn = { pid: 'A', n: 50, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const nk2 = H.add(s2, 'A', k('Nightkin Ambusher'), 'battlefield');
+  const bear2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  s2.players.B.rad = 1;
+  if (MT.Rules.canBlockAtt(s2, s2.cards[bear2], s2.cards[nk2])) return 'un marqueur rad (champ rad) n’est pas pris en compte';
+  const s3 = H.game(db); s3.turn = { pid: 'A', n: 50, step: 'main1' }; s3.prio = { pid: 'A', passed: [] };
+  const nk3 = H.add(s3, 'A', k('Nightkin Ambusher'), 'battlefield');
+  const bear3 = H.add(s3, 'B', k('Grizzly Bears'), 'battlefield');
+  s3.players.A.rad = 1;
+  if (!MT.Rules.canBlockAtt(s3, s3.cards[bear3], s3.cards[nk3])) return 'un rad sur l’attaquant ne doit pas rendre la créature imblocable';
+  const cov = MT.Rules.coverage(db, k('Nightkin Ambusher'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'lignes non couvertes : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
