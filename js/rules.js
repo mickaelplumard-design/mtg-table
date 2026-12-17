@@ -522,7 +522,19 @@
         if (x === 'Other' || x === 'StrictlyOther') return c.id !== src.id;
         if (/^cmc(LE|GE|LT|GT|EQ)/i.test(x)) { // « cmcLEX » : valeur de mana comparée à X (ou à un nombre)
           const m = x.match(/^cmc(LE|GE|LT|GT|EQ)(.+)$/i); const v = (s.db[c.key] || {}).cmc || 0;
-          const num = /^X$/i.test(m[2]) ? ((o && o.x != null) ? o.x : ((src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0))) : (parseInt(m[2], 10) || 0);
+          let num;
+          if (/^X$/i.test(m[2])) {
+            if (o && o.x != null) num = +o.x;
+            else {
+              num = null;
+              // Même résolution que « powerLEX » : X = SVar:X du script de la source (Halo Forager : Count$xPaid,
+              // il0 porte le X payé par la capacité réflexive ; Grishnákh : TriggerRemembered$CardPower).
+              const d0 = src && s.db[src.key] ? s.db[src.key] : null;
+              const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
+              if (sc0 && sc0.svar && sc0.svar.X != null) { try { num = fgAmount(s, Object.assign({ ctrl: src.ctrl, src }, it0 ? { fgMemTrig: it0.fgMemTrig, x: it0.x } : {}), sc0, 'X', { me: src, src, lki: [] }); } catch (e) { num = null; } }
+              if (num == null) num = (src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0);
+            }
+          } else num = parseInt(m[2], 10) || 0;
           const op = m[1].toUpperCase();
           return op === 'LE' ? v <= num : op === 'LT' ? v < num : op === 'GE' ? v >= num : op === 'GT' ? v > num : v === num;
         }
@@ -7803,7 +7815,7 @@
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
       const subCtrCost = seen.size === 1 && fgSubCounterCost(p.Cost) && sc.trig.some((t) => t.Execute === ref && t.OptionalDecider === 'You');
-      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && (/^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || '')) || (api0(p) === 'ImmediateTrigger.X' && String(sc.svar.X || '') === 'Count$xPaid'))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -8207,7 +8219,11 @@
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
         || /^Count\$TimesKicked/.test(fe.sc.svar[spec.TargetMax] || '')
-        || /^PlayerCountPropertywithAtLeast1MoreLandsThanYou/.test(fe.sc.svar[spec.ChangeNum] || '');
+        || /^PlayerCountPropertywithAtLeast1MoreLandsThanYou/.test(fe.sc.svar[spec.ChangeNum] || '')
+        // « you may pay {X}. When you do, you may cast … » (Halo Forager) : le texte générique paie {X} puis jette
+        // la phrase de lancement ; seul le script Forge porte la contrainte de valeur de mana X et l'exil.
+        || (fgApi(spec) === 'ImmediateTrigger' && /^X$/.test(String(spec.Cost || '')) && !spec.XColor
+          && (() => { let nd2 = spec.Execute && fgNode(fe.sc, spec.Execute), gg = 0; while (nd2 && gg++ < 8) { if (fgApi(nd2) === 'Play') return true; nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; })());
       if (dry.dryOut.length || fe.mem || precise) {
         const lki = (it.targets || []).map((x) => { const c = x.id && s.cards[x.id]; return c ? { id: c.id, ctrl: c.ctrl, owner: c.owner, pow: pt(s, c).p, tou: pt(s, c).t, mv: (s.db[c.key] || {}).cmc || 0 } : x; });
         // Le texte Oracle n'est pas utilisé pour cette carte : pas de note ✋ sur ses clauses non modélisées.
@@ -8321,7 +8337,10 @@
       // ChooseCard par joueur « each player may choose … » (Druid of Purification) : chaque joueur a son propre
       // choix avec « Non », pas une question oui/non posée au contrôleur avant.
       const fgChOpt = p.DB === 'ChooseCard' && p.Defined === 'Player' && p.Optional === 'True';
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt) {
+      // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver) : le montant X se choisit dans la
+      // question de coût (0 = ne rien payer), pas par une question oui/non générique en plus.
+      const fgXOpt = fgApi(p) === 'ImmediateTrigger' && /^X$/.test(String(p.Cost || '')) && !p.XColor;
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgXOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -8525,6 +8544,18 @@
           const dscN = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
           addAsk(s, ctrl, `${St().cardName(s, me)} : engager ${nTap} permanent(s) (${fltN}) ? (« ${dscN} »)`,
             { op: 'fgTapN', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, flt: fltN, nTap }, it.key);
+          return;
+        }
+        // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver) : X générique choisi par le joueur,
+        // payé à la résolution par le plan de mana habituel. Le montant retenu part dans it.x (Count$xPaid).
+        if (/^X$/.test(p.Cost) && !p.XColor && fgApi(p) === 'ImmediateTrigger') {
+          let maxX = 0;
+          for (let z = 1; z <= 20; z++) { if (!planPay(s, ctrl, '{' + z + '}', 0, 0).ok) break; maxX = z; }
+          const dscG = String(p.SpellDescription || p.TriggerDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addPick(s, ctrl, `${St().cardName(s, me)} : payer combien de mana ({X}) ? (« ${dscG} »)`,
+            Array.from({ length: maxX + 1 }, (_, z) => String(z)),
+            { op: 'fgXGen', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key,
+            maxX + 1, Array.from({ length: maxX + 1 }, (_, z) => (z ? `payer {${z}}` : 'ne rien payer')));
           return;
         }
         // « you may pay any amount of {R}. When you do, … » (Leyline Tyrant) : X manas colorés choisis par le
@@ -10911,8 +10942,14 @@
           const tx = String(p.TriggerDescription || p.SpellDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
           const memT = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean).map((c) => c.id) : [];
           const trigAmt = p.RememberSVarAmount ? fgAmount(s, it, sc, p.RememberSVarAmount, ctx) : null; // Count$TriggerRememberAmount sur la capacité réflexive
-          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids });
+          const itR = pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids });
           L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
+          // 603.3b : une capacité réflexive à cible sans cible légale (Halo Forager payé pour un X sans carte de cette
+          // valeur au cimetière) ne va pas sur la pile — sinon la fenêtre de ciblage reste vide et la partie fige.
+          if (itR && nT > 0 && !p.RememberObjects && !p.ConditionDefined && !p.RememberSVarAmount && !(itR.targets || []).length) {
+            let nC = 1; try { nC = tgtCands(s, ctrl, itR.sid, 0).length; } catch (e) { nC = 1; }
+            if (!nC) { s.stack = s.stack.filter((x) => x !== itR); L(s, ctrl, `Capacité de §0 ignorée : aucune cible légale.`, [me.key], 'sys'); }
+          }
           break;
         }
         case 'Play': { // lancer / jouer une carte depuis une zone (gratuitement si WithoutManaCost)
@@ -19026,6 +19063,17 @@
       if (k) L(s, ch.pid, `${pn(s, ch.pid)} engage ${k} ${o.flt} (coût) pour §0.`, tapped.map((x) => x.key));
       else L(s, ch.pid, `${pn(s, ch.pid)} n'engage aucun ${o.flt} (§0).`, [ch.key], 'sys');
       forgeRun(s, Object.assign({}, o.it, { x: k }), fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return true;
+    }
+    if (o.op === 'fgXGen') { // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver) : X générique choisi, payé, puis « When you do »
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
+      const n = Math.max(0, parseInt(value, 10) || 0);
+      if (n > 0) {
+        const plan = planPay(s, ch.pid, '{' + n + '}', 0, 0);
+        if (!plan || !plan.ok) { L(s, ch.pid, `${pn(s, ch.pid)} ne peut pas payer {${n}} pour §0.`, [ch.key], 'sys'); return true; }
+        execPay(s, ch.pid, plan);
+        L(s, ch.pid, `${pn(s, ch.pid)} paie {${n}} pour §0.`, [ch.key]);
+      } else L(s, ch.pid, `${pn(s, ch.pid)} ne paie rien pour §0.`, [ch.key], 'sys');
+      forgeRun(s, Object.assign({}, o.it, { x: n, xPaid: n }), fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return true;
     }
     if (o.op === 'fgXMana') { // « pay any amount of {R} » (Leyline Tyrant) : montant choisi, payé, puis « When you do »
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;

@@ -29160,6 +29160,46 @@ t('Quickling : renvoyer une autre créature qu’on contrôle en main empêche l
   return true;
 });
 
+t('Halo Forager : payer {X}, lancer gratuitement un éphémère de valeur X du cimetière puis l’exiler ; un X sans cible ne pose rien', () => {
+  const run = (x) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const hf = H.add(s, 'A', k('Halo Forager'), 'hand');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+    for (let i = 0; i < 5; i++) { H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield'); }
+    H.act(s, 'A', { type: 'cast', id: hf, free: true });
+    for (let i = 0; i < 22; i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.op && ch.op.op === 'fgXGen') { H.act(s, ch.pid, { type: 'choose', cid: ch.cid, value: String(x) }); continue; }
+        H.answer(s); continue;
+      }
+      const top = s.stack[s.stack.length - 1];
+      if (top && top.needT && !(top.targets || []).length) {
+        const cands = MT.Rules.tgtCands(s, 'A', top.sid, 0);
+        if (cands.length) {
+          if (cands.some((t) => t.id === bolt)) H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: bolt }] });
+          else H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ pid: 'B' }] });
+        }
+        continue;
+      }
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    return { boltZone: H.zone(s, bolt), lifeB: s.players.B.life, hfZone: H.zone(s, hf), stack: s.stack.length, choices: (s.choices || []).length };
+  };
+  const un = run(1);
+  if (un.boltZone !== 'exile') return 'avec X=1, Lightning Bolt (valeur 1) doit être lancé sans payer puis exilé (zone ' + un.boltZone + ')';
+  if (un.lifeB !== 17) return 'avec X=1, Lightning Bolt doit infliger 3 blessures (vie B = ' + un.lifeB + ')';
+  if (un.hfZone !== 'battlefield') return 'Halo Forager doit rester sur le champ (zone ' + un.hfZone + ')';
+  const deux = run(2);
+  if (deux.boltZone !== 'graveyard') return 'avec X=2, Lightning Bolt (valeur 1) ne doit pas être lancé (zone ' + deux.boltZone + ')';
+  if (deux.lifeB !== 20) return 'avec X=2, aucune blessure attendue (vie B = ' + deux.lifeB + ')';
+  if (deux.stack || deux.choices) return 'avec X=2 et aucune carte de valeur 2, la capacité ne doit pas rester en attente (pile ' + deux.stack + ', choix ' + deux.choices + ')';
+  const cov = MT.Rules.coverage(db, k('Halo Forager'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
