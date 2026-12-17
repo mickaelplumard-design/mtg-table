@@ -29010,6 +29010,53 @@ t('Nightkin Ambusher : imblocable seulement quand le joueur défenseur a un marq
   return gaps.length ? 'lignes non couvertes : ' + JSON.stringify(gaps) : true;
 });
 
+const nwForge = `Name:Nowhere to Run
+K:Flash
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPump | TriggerDescription$ When CARDNAME enters, target creature an opponent controls gets -3/-3 until end of turn.
+SVar:TrigPump:DB$ Pump | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | NumAtt$ -3 | NumDef$ -3 | IsCurse$ True
+S:Mode$ IgnoreHexproof | ValidEntity$ Creature.OppCtrl | Description$ Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.
+S:Mode$ DisableTriggers | Secondary$ True | ValidTrigger$ Triggered.Ward | ValidCard$ Creature.OppCtrl+inZoneBattlefield | Description$ Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.`;
+const nwText = `Flash
+When this enchantment enters, target creature an opponent controls gets -3/-3 until end of turn.
+Creatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger.`;
+const dbNW = Object.assign({}, db, {
+  nwRun: { key: 'nwRun', name: 'Nowhere to Run', type: 'Enchantment', cost: '{1}{B}', cmc: 2, text: nwText, forge: nwForge },
+});
+
+t('Nowhere to Run : reconnue par la couverture (IgnoreHexproof + DisableTriggers Ward)', () => {
+  const cov = MT.Rules.coverage(dbNW, 'nwRun');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'lignes non couvertes : ' + JSON.stringify(gaps) : true;
+});
+
+t('Nowhere to Run : les créatures adverses ciblables malgré hexproof et sans déclencher ward', () => {
+  const castAndTargetIds = (withNW, targetName) => {
+    const s = H.game(dbNW); s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (withNW) H.add(s, 'A', 'nwRun', 'battlefield');
+    const foe = H.add(s, 'B', k(targetName), 'battlefield');
+    const mur = H.add(s, 'A', k('Murder'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: mur, free: true });
+    const it = s.stack.find((x) => x.cardId === mur);
+    if (!it) return { err: 'le sort n’a pas été lancé' };
+    const ids = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((t) => t.id).filter(Boolean);
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: foe }] });
+    const ward = (s.choices || []).some((c) => c.op && c.op.op === 'ward');
+    return { ids, hasFoe: ids.includes(foe), ward };
+  };
+  const sans = castAndTargetIds(false, 'Geist of Saint Traft');
+  if (sans.hasFoe) return 'sans Nowhere to Run, Geist (hexproof) est proposé à tort';
+  const avec = castAndTargetIds(true, 'Geist of Saint Traft');
+  if (avec.err) return avec.err;
+  if (!avec.hasFoe) return 'avec Nowhere to Run, Geist (hexproof) n’est pas proposé';
+  const mahaSans = castAndTargetIds(false, 'Maha, Its Feathers Night');
+  if (!mahaSans.ward) return 'sans Nowhere to Run, la protection (ward) de Maha ne se déclenche pas';
+  const mahaAvec = castAndTargetIds(true, 'Maha, Its Feathers Night');
+  if (mahaAvec.err) return mahaAvec.err;
+  if (!mahaAvec.hasFoe) return 'avec Nowhere to Run, Maha n’est pas proposé comme cible';
+  if (mahaAvec.ward) return 'avec Nowhere to Run, la protection (ward) de Maha se déclenche encore';
+  return true;
+});
+
 console.log(`
 ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

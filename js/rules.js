@@ -1444,7 +1444,7 @@
         WitherDamage: 'ValidCard', InfectDamage: 'ValidTarget', ManaBurn: 'ValidPlayer',
         CantPreventDamage: 'ValidSource', CanAttackDefender: 'ValidCard', MinMaxBlocker: 'ValidCard', AttackRestrict: 'ValidDefender', BlockRestrict: 'ValidCard', UnspentMana: 'ValidPlayer',
         SurveilNum: 'ValidPlayer', GainLifeRadiation: 'ValidPlayer', Devotion: 'ValidPlayer', AttackRequirement: 'ValidCard|ValidAttacker',
-        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget', FlipCoinDoubler: 'ValidPlayer' };
+        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget', FlipCoinDoubler: 'ValidPlayer', IgnoreHexproof: 'ValidEntity' };
       // paramètres propres à certains modes (et leur forme acceptée)
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^(\d+|All)$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
@@ -1468,8 +1468,10 @@
           && /^(Player|Opponent|You)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
       };
       // « Creatures entering the battlefield or dying don't cause abilities to trigger » (Hushbringer, Elesh Norn) : lu par fire
-      const disT = (p) => p.Mode === 'DisableTriggers' && only(p, ['Mode', 'ValidCause', 'ValidMode', 'Origin', 'Destination', 'ValidCard', 'Description', 'Secondary', 'EffectZone'])
-        && p.ValidMode === 'ChangesZone,ChangesZoneAll' && fgKnown(p.ValidCause || 'Card') && (!p.ValidCard || fgKnown(p.ValidCard)) && /^(Battlefield|Graveyard)$/.test(p.Destination || '') && /^(Battlefield)?$/.test(p.Origin || '');
+      const disT = (p) => p.Mode === 'DisableTriggers' && (
+        (p.ValidTrigger === 'Triggered.Ward' && !!p.ValidCard && only(p, ['Mode', 'ValidTrigger', 'ValidCard', 'Description', 'Secondary', 'EffectZone']) && fgKnown(p.ValidCard))
+        || (only(p, ['Mode', 'ValidCause', 'ValidMode', 'Origin', 'Destination', 'ValidCard', 'Description', 'Secondary', 'EffectZone'])
+          && p.ValidMode === 'ChangesZone,ChangesZoneAll' && fgKnown(p.ValidCause || 'Card') && (!p.ValidCard || fgKnown(p.ValidCard)) && /^(Battlefield|Graveyard)$/.test(p.Destination || '') && /^(Battlefield)?$/.test(p.Origin || '')));
       // « can block an additional seven creatures » / « can block any number of creatures » (lu par blockCap)
       const blk = (p) => p.Mode === 'Continuous' && (p.CanBlockAny === 'True' || /^\d+$/.test(p.CanBlockAmount || '')) && only(p, ['Mode', 'Affected', 'CanBlockAny', 'CanBlockAmount', 'Description', 'EffectZone'])
         && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
@@ -3090,11 +3092,25 @@
       if (p.CounterType && p.CounterType !== o2.ctr) continue; // « can't have -1/-1 counters / can't get poison counters »
       if (p.DrawLimit != null && (o2.drawn || 0) < +p.DrawLimit) continue; // « can't draw more than one card each turn »
       if (o2.card && !p.ValidCard && !p.ValidCreature && (p.ValidPlayer || p.Player || p.ValidTarget)) continue; // statique de joueur : pas pour une carte
-      if (!fgValid(s, o, p.ValidCard || p.ValidCreature || p.ValidPlayer || p.Player || p.ValidTarget || (o2.card ? 'Card' : 'Player'), o2.card ? { card: o2.card } : { pid: o2.pid })) continue;
+      if (!fgValid(s, o, p.ValidCard || p.ValidCreature || p.ValidPlayer || p.Player || p.ValidTarget || p.ValidEntity || (o2.card ? 'Card' : 'Player'), o2.card ? { card: o2.card } : { pid: o2.pid })) continue;
       if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       return o;
     }
     return null;
+  }
+  // « Creatures your opponents control can be the targets of spells and abilities as though they didn't
+  // have hexproof » (Nowhere to Run) : le mot-clé hexproof ne bloque plus le ciblage de cette créature.
+  function fgIgnoreHex(s, c) { return !!(c && fgStat(s, 'IgnoreHexproof', { card: c })); }
+  // « Ward abilities of those creatures don't trigger » (Nowhere to Run) : DisableTriggers Triggered.Ward
+  function fgWardOff(s, c) {
+    if (!c || !c.id || !s.players || !s.order) return false;
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+      if (st.scope !== 'fg:DisableTriggers' || st.fg.ValidTrigger !== 'Triggered.Ward') continue;
+      if (!fgValid(s, o, st.fg.ValidCard || 'Card', { card: c })) continue;
+      if (!fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+      return true;
+    }
+    return false;
   }
   // « If you would flip a coin, instead flip two coins and ignore one. » (Krark's Thumb, statique Forge FlipCoinDoubler) :
   // deux pièces sont lancées et le joueur garde le meilleur résultat (gagnant dès qu'au moins une pièce gagne).
@@ -4765,7 +4781,7 @@
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
       if (pid && cantTargetStatic(s, c, pid)) return false;
-      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== pid)) && !protects(s, c, src);
+      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== pid && !fgIgnoreHex(s, c))) && !protects(s, c, src);
     };
     // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
     // « ou un permanent / ou un joueur » rouvre les deux autres familles (Return target spell or permanent…).
@@ -9045,7 +9061,7 @@
             list = tg.filter((target) => target.id && targetOk(s, target, it)).map((target) => cardOf(target.id)).filter((c) => {
               if (!c || !onBf(c) || cantTargetStatic(s, c, ctrl) || protects(s, c, me)) return false;
               const kw = kwOf(s, c);
-              return !kw.shroud && (c.ctrl === ctrl || (!kw.hexproof && !hexFromBlocks(s, kw, me, c)));
+              return !kw.shroud && (c.ctrl === ctrl || fgIgnoreHex(s, c) || (!kw.hexproof && !hexFromBlocks(s, kw, me, c)));
             });
           } else if (perDefined && p.Defined !== 'Remembered') list = cards('Self').filter(onBf);
           if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
@@ -21503,7 +21519,7 @@
       fire(s, 'targeted', { card: s.cards[x.id], spell: it.kind === 'spell', pid: it.ctrl, other: s.cards[it.cardId] || (it.srcId && s.cards[it.srcId]) || null, item: it });
       if (onCast && it.kind === 'spell' && !it.firedHero) { it.firedHero = true; fire(s, 'F:SpellCastT', { pid: it.ctrl, item: it, card: s.cards[it.cardId], tids: it.targets.map((y) => y.id).filter(Boolean) }); }
       // Protection (ward) : payer, sinon le sort / la capacité est contrecarré(e)
-      const tc = s.cards[x.id];          const wd = tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
+      const tc = s.cards[x.id];          const wd = !fgWardOff(s, tc) && tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
       if (wd) { const wl = wd.life ? wd.life + ' PV' : wd.disc ? 'défausser ' + wd.disc + ' carte(s)' : wd.sac ? ((wd.sacN || 1) > 1 ? 'sacrifier ' + wd.sacN + ' ' + wd.sac.toLowerCase().replace(/s?$/, 's') : 'sacrifier un ' + wd.sac) : wd.blight ? 'blight ' + wd.blight : wd.cost; addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wl}) : accepter de ${wl} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, disc: wd.disc, sac: wd.sac, sacN: wd.sacN, blight: wd.blight, id: tc.id }, tc.key); }
     }
   }
@@ -21695,7 +21711,7 @@
           const c = s.cards[x.id]; if (!c) return false;
           const k = kwOf(s, c);
           if (pid && cantTargetStatic(s, c, pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) par un adversaire.`, [c.key]); return false; }
-          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
+          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== pid && !fgIgnoreHex(s, c))) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
           if (protects(s, c, s.cards[it.cardId || it.srcId])) { warn(s, pid, `§0 a la protection contre §1 : pas une cible légale.`, [c.key, it.key]); return false; }
           return true;
         });
