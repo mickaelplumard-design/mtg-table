@@ -401,7 +401,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -502,7 +502,14 @@
           if (props.includes('EnchantedBy') && !isEnch) return false;
           if (props.includes('!EnchantedBy') && isEnch) return false;
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
+        // « Player.!TriggeredActivator » (The Lord of Pain : « choose another target player ») : le joueur qui a
+        // déclenché la capacité (lanceur du sort / activateur) est `it.ctxPid` (ou `o.tp` quand le contexte est porté).
+        if (props.some((x) => /^!?Triggered(?:Activator|Player)$/.test(x))) {
+          const actP = (it0 && it0.ctxPid != null) ? it0.ctxPid : (o.tp != null ? o.tp : null);
+          if (props.includes('TriggeredActivator') || props.includes('TriggeredPlayer')) { if (actP == null || o.pid !== actP) return false; }
+          if (props.includes('!TriggeredActivator') || props.includes('!TriggeredPlayer')) { if (actP != null && o.pid === actP) return false; }
+        }
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);

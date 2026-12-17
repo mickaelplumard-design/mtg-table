@@ -29464,5 +29464,26 @@ t('Toralf, God of Fury : les blessures en excès déclenchent le contrecoup (Tri
   return true;
 });
 
+t('The Lord of Pain : premier sort de chaque tour → 1re cible joueur SAUF le lanceur, dégâts = valeur de mana', () => {
+  const s = H.game(db);
+  const lord = H.add(s, 'A', k('The Lord of Pain'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand'); // valeur de mana 2
+  H.act(s, 'A', { type: 'cast', id: bear, free: true });
+  const it = (s.stack || []).find((x) => x.trig && /chosen player|another target player/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur SpellCast (premier sort du tour) ne se déclenche pas';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (cands.some((c) => c.pid === 'A')) return 'le lanceur (TriggeredActivator) ne doit pas être proposé comme cible';
+  if (!cands.some((c) => c.pid === 'B')) return 'l\'adversaire doit être une cible valide';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'vie B = ' + s.players.B.life + ' (18 attendu : 2 dégâts = valeur de mana)';
+  if (s.players.A.life !== 20) return 'A ne doit pas subir les dégâts (vie A = ' + s.players.A.life + ')';
+  // deuxième sort du même joueur dans le tour : pas de nouveau déclencheur
+  const giant = H.add(s, 'A', k('Hill Giant'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: giant, free: true });
+  if ((s.stack || []).some((x) => x.trig && /chosen player/i.test(String(x.text || '')))) return 'le 2e sort du tour ne doit pas déclencher (ActivatorThisTurnCast$ EQ1)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
