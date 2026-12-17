@@ -15422,7 +15422,7 @@
         const n = /two/.test(m[1]) ? 2 : /three/.test(m[1]) ? 3 : 1;
         startZonePick(s, ctrl, { what: m[2] + ' card', n, dest: m[3] ? 'bft' : 'bf', zone: 'hand', optional: true }, it);
       }],
-      [/^the flashback cost is equal to its mana cost$/, () => {}],
+      [/^the flashback cost is equal to (?:its|that card['’]s|the card['’]s) mana cost$/, () => {}],
       // ----- Formulations fréquentes dans les decks EDHREC -----
       // Chemin vers l'exil, Trophée de l'assassin : « Its controller may search their library for a basic land card… »
       [/^(?:its controller|that player|they) may search (?:their|his or her) library for (.+)$/, (m) => {
@@ -16487,7 +16487,16 @@
       [/^each Horror you control gains all activated abilities of target artifact an opponent controls until end of turn$/i, () => {}],
       [/^each creature that player or that planeswalker's controller controls$/i, () => {}],
       [/^each creature you control gets \+X\/\+0 and gains trample until end of turn, where X is the amount of excess damage dealt this way$/i, () => { const n = it.excess || it.x || 0; for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) { c.mods = (c.mods || []).concat({ p: n, t: 0 }); grantKw(c, 'trample'); } }],
-      [/^each instant and sorcery card in your graveyard gains flashback until end of turn$/i, () => {}],
+      [/^each instant and sorcery card in your graveyard gains flashback until end of turn$/i, () => {
+        let n = 0;
+        for (const id of ((s.players[ctrl] || { zones: {} }).zones.graveyard || [])) {
+          const c = s.cards[id]; if (!c || !c.key) continue;
+          if (!isType(s.db, c, 'Instant') && !isType(s.db, c, 'Sorcery')) continue;
+          c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' });
+          n++;
+        }
+        if (n) L(s, ctrl, `${n} carte(s) d'éphémère ou de rituel du cimetière de ${pn(s, ctrl)} gagnent flashback jusqu'à la fin du tour.`, [], 'sys');
+      }],
       [/^each land you control of that type becomes a copy of target creature you control until end of turn and gains haste until end of turn$/i, () => {}],
       [/^exile cards from the top of your library until you exile two nonland cards with mana value 4 or less$/i, () => { const p = s.players[ctrl]; const ex = []; let n = 0, guard = 0; while (p.zones.library.length && n < 2 && guard++ < 40) { const id = p.zones.library.shift(); St().moveCard(s, ctrl, id, { zone: 'exile' }, true); ex.push(id); if (s.cards[id] && !isType(s.db, s.cards[id], 'Land') && mvOf(s, s.cards[id]) <= 4) n++; } it.lastMoved = ex; }],
       [/^exile each permanent unless it's colorless or it's only the color its controller chose$/i, () => { for (const c of bfCards(s).slice()) if (!(it.chosenColors && it.chosenColors[c.ctrl])) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); }],

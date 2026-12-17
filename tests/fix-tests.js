@@ -30082,5 +30082,57 @@ t('Synth Eradicator : {E}{E} accepté → 2 énergie et la carte exilée n’est
   return true;
 });
 
+// Sphinx of Forgotten Lore : à l'attaque, une carte d'éphémère ou de rituel du cimetière gagne le flashback
+// jusqu'à la fin du tour, « The flashback cost is equal to that card's mana cost » (même règle que « its mana
+// cost ») : la clause était en ✋ alors que le coût posé par la destination fb est bien le coût de mana.
+const SPHINX_FL_FORGE = "Name:Sphinx of Forgotten Lore\nK:Flash\nK:Flying\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigFlashback | TriggerZones$ Battlefield | TriggerDescription$ Whenever this creature attacks, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to that card's mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)\nSVar:TrigFlashback:DB$ Pump | ValidTgts$ Instant.YouOwn,Sorcery.YouOwn | TgtZone$ Graveyard | TgtPrompt$ Select target instant or sorcery card in your graveyard | KW$ Flashback | PumpZone$ Graveyard | AILogic$ ReplaySpell";
+const SPHINX_FL_DB = { key: 'test:sphinxfl', name: 'Sphinx of Forgotten Lore', type: 'Creature — Sphinx', cost: '{2}{U}{U}', cmc: 4, power: '3', toughness: '3',
+  text: "Flash (You may cast this spell any time you could cast an instant.)\nFlying\nWhenever this creature attacks, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to that card's mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)", forge: SPHINX_FL_FORGE };
+t('Sphinx of Forgotten Lore : attaque → flashback au cimetière, coût = coût de mana, lancé puis exilé, aucune clause ✋', () => {
+  const db2 = Object.assign({}, db, { 'test:sphinxfl': SPHINX_FL_DB });
+  const cov = MT.Rules.coverage(db2, 'test:sphinxfl');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const sp = H.add(s, 'A', 'test:sphinxfl', 'battlefield');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  attackWith(s, sp);
+  H.resolve(s);
+  if (!s.players.A.searching) return 'aucun choix de carte au cimetière';
+  H.act(s, 'A', { type: 'searchPick', id: bolt });
+  const log = H.log(s, 80).join('\n');
+  if (/À faire à la main/.test(log)) return 'clause encore manuelle : ' + log.split('\n').filter((l) => /À faire à la main/.test(l))[0];
+  const mp = s.cards[bolt].mayPlay;
+  if (!mp || !mp.flashback) return 'flashback non accordé : ' + JSON.stringify(mp);
+  if (mp.cost !== '{R}') return 'coût de flashback = ' + mp.cost + ' ({R} attendu)';
+  s.turn.step = 'main1'; s.turn.phase = 'main'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'tapMana', id: mtn });
+  const chk = MT.Rules.castCheck(s, 'A', bolt);
+  if (!chk.ok) return 'pas lançable depuis le cimetière : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: bolt });
+  H.resolve(s);
+  if (H.zone(s, bolt) !== 'exile') return 'après flashback, la carte devrait être exilée : ' + H.zone(s, bolt);
+  if ((s.choices || []).length) return 'question laissée en attente';
+  return true;
+});
+
+// Past in Flames : « each instant and sorcery card in your graveyard gains flashback until end of turn » —
+// le motif était un no-op (couverture verte, effet absent) : les éphémères et rituels du cimetière reçoivent
+// réellement le flashback (coût = coût de mana), les créatures non.
+t('Past in Flames : les éphémères et rituels du cimetière gagnent réellement le flashback', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const pif = H.add(s, 'A', k('Past in Flames'), 'hand');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  H.act(s, 'A', { type: 'cast', id: pif, free: true });
+  H.resolve(s);
+  const mp = s.cards[bolt].mayPlay;
+  if (!mp || !mp.flashback || mp.cost !== '{R}') return 'Lightning Bolt sans flashback : ' + JSON.stringify(mp);
+  if (s.cards[bear].mayPlay) return 'une créature ne doit pas gagner flashback';
+  if ((s.choices || []).length) return 'question laissée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
