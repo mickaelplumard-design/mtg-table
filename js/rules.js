@@ -1905,7 +1905,10 @@
           && vc('ValidPlayer', { pid: ctx.pid });
         break; }
       case 'Taps': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: o && o.ctrl }) && (p.Attacker !== 'True' || !!ctx.attacker); break;
-      case 'Untaps': case 'Transformed': case 'Mutates': case 'BecomesCrewed': case 'BecomeMonstrous': r = vc('ValidCard', { card: o }); break;
+      case 'Untaps': // « becomes untapped during your untap step » (The Ninth Doctor) : Phase$ Untap filtre l'étape
+        r = vc('ValidCard', { card: o }) && (p.Phase == null || String(p.Phase).split(',').map((x) => x.trim()).some((x) => x === 'Untap' ? !!(s.turn && s.turn.step === 'untap') : fgStepList({ Phase: x }).includes(s.turn && s.turn.step)));
+        break;
+      case 'Transformed': case 'Mutates': case 'BecomesCrewed': case 'BecomeMonstrous': r = vc('ValidCard', { card: o }); break;
       case 'SpellCastOrCopy': case 'SpellCopy': case 'AbilityCast': r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid })
         && (p.ValidSA == null || String(p.ValidSA).split(',').every((x) => { const m = x.trim().match(/^(?:SpellAbility|Activated|Spell)(?:\.(!)?(ManaAbility|Ninjutsu|Loyalty))?$/); if (!m) return false;
           if (m[2] === 'Ninjutsu') return m[1] ? !ctx.ninjutsu : !!ctx.ninjutsu;
@@ -7857,7 +7860,7 @@
       // Coût alternatif de jeu : seule la forme PayEnergy<X> est appliquée (Amped Raptor : énergie = valeur de mana)
       if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); if (!pc || !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
-      if (api === 'AddPhase' && !((p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
+      if (api === 'AddPhase' && !((p.ExtraPhase === 'Upkeep' && !p.FollowedBy && !p.AfterPhase && !p.ConditionPhases && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases)) || (p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
         : p.Gains === 'TargetedCardColor' || String(p.Gains || '').split(',').every((w) => PRO_W[w.trim().toLowerCase()])))) return 'protection ' + p.Gains;
@@ -11085,6 +11088,13 @@
             if (!want.some((x) => (x === 'main1' && cur === 'main1') || (x === 'main2' && cur === 'main2'))) break;
           }
           const n = p.NumPhases ? amt('NumPhases') : 1; const t = s.turn;
+          // « you get an additional upkeep step after this step » (The Ninth Doctor) : l'entretien en plus
+          // est consommé à l'étape de pioche (comme Paradox Haze) pendant que le compteur du tour est encore là.
+          if (p.ExtraPhase === 'Upkeep') {
+            t.extraUpkeep = (t.extraUpkeep || 0) + n;
+            L(s, ctrl, `⟳ ${n > 1 ? n + ' entretiens supplémentaires' : 'Un entretien supplémentaire'} après cette étape (§0).`, [me.key], 'sys');
+            break;
+          }
           // « there is an additional beginning phase after this phase » (Sphinx of the Second Sun) :
           // dégagement, entretien puis pioche, et l'on repart directement à l'étape de fin.
           if (p.ExtraPhase === 'Beginning') {

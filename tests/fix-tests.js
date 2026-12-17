@@ -28469,5 +28469,37 @@ t('Raggadragga, Goreguts Boss : créatures à capacité de mana +2/+2 et dégag�
   return true;
 });
 
+// 599. The Ninth Doctor : entretien supplémentaire après l’étape de dégagement
+t('The Ninth Doctor : se dégager à l’étape de dégagement donne un entretien supplémentaire', () => {
+  const kn = 'c99f59c0-5cce-41a4-908f-d34e2c697419';
+  const db2 = Object.assign({}, db, {
+    [kn]: { key: kn, name: 'The Ninth Doctor', type: 'Legendary Creature — Time Lord Doctor', cost: '{1}{U}{R}', cmc: 3, power: '2', toughness: '2',
+      text: 'Haste\nInto the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step.',
+      forge: 'Name:The Ninth Doctor\nK:Haste\nT:Mode$ Untaps | Phase$ Untap | ValidCard$ Card.Self+ActivePlayerCtrl | TriggerZones$ Battlefield | Execute$ TrigAddPhase | TriggerDescription$ Into the TARDIS — Whenever CARDNAME becomes untapped during your untap step, you get an additional upkeep step after this step.\nSVar:TrigAddPhase:DB$ AddPhase | ExtraPhase$ Upkeep' },
+  });
+  const mk = (pid, step) => { const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 7, step }; s.prio = { pid: 'A', passed: [] };
+    const id = H.add(s, pid, kn, 'battlefield'); s.cards[id].tapped = true; return { s, id }; };
+  // 1) Il se dégage pendant l'étape de dégagement de A : déclencheur, +1 entretien
+  const { s } = mk('A', 'untap');
+  MT.Rules.enter(s, 'untap');
+  H.resolve(s);
+  if (s.turn.extraUpkeep !== 1) return 'The Ninth Doctor : extraUpkeep=' + s.turn.extraUpkeep;
+  // 2) L'étape de pioche est bien remplacée par l'entretien supplémentaire (consommé)
+  MT.Rules.enter(s, 'draw');
+  if (s.turn.step !== 'upkeep' || s.turn.extraUpkeep !== 0) return 'entretien supplémentaire non joué (step=' + s.turn.step + ', extra=' + s.turn.extraUpkeep + ')';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  // 3) Dégager hors de l'étape de dégagement ne déclenche rien
+  const { s: s2, id: id2 } = mk('A', 'main1');
+  MT.Rules._apply(s2, { kind: 'spell', ctrl: 'A', key: kn, targets: [{ id: id2 }] }, 'Untap target creature.', s2.cards[id2]);
+  if (s2.cards[id2].tapped) return 'la créature n’a pas été dégagée par l’effet';
+  if (s2.stack.length || s2.turn.extraUpkeep != null) return 'déclenchement hors étape de dégagement (stack=' + s2.stack.length + ')';
+  // 4) La créature d'un autre joueur ne se dégage pas pendant l'étape de dégagement de A
+  const { s: s3, id: id3 } = mk('B', 'untap');
+  MT.Rules.enter(s3, 'untap');
+  if (!s3.cards[id3].tapped) return 'la créature de B s’est dégagée pendant le tour de A';
+  if (s3.stack.length || s3.turn.extraUpkeep != null) return 'déclenchement pour la créature de B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
