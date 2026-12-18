@@ -31254,5 +31254,53 @@ t('Rex, Cyber-Hound : marqueur cerveau à l’exil et capacités activées recop
   return true;
 });
 
+// 656. Sphinx Ambassador : recherche dans la bibliothèque du joueur blessé, ce joueur nomme une carte,
+// puis la carte trouvée arrive sur le champ de bataille sous contrôle si le nom choisi est différent.
+t('Sphinx Ambassador : recherche chez le joueur blessé, nom choisi par lui, arrivée conditionnelle', () => {
+  const run = (name, searched, expectAsk) => {
+    const s = H.game(db);
+    const sa = H.add(s, 'A', k('Sphinx Ambassador'), 'battlefield');
+    const card = H.add(s, 'B', k(searched), 'library');
+    H.add(s, 'B', k('Forest'), 'library');
+    MT.Rules.dealDamage(s, s.cards[sa], 'A', { pid: 'B' }, 2, true);
+    H.resolve(s);
+    const sp = s.players.A.search;
+    if (!sp) return { err: name + '/' + searched + ' : aucune fenêtre de recherche pour A' };
+    if (sp.libPid !== 'B') return { err: name + '/' + searched + ' : bibliothèque fouillée = ' + sp.libPid };
+    H.act(s, 'A', { type: 'searchPick', id: card });
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'pick') return { err: name + '/' + searched + ' : le joueur blessé ne nomme pas de carte (' + JSON.stringify(s.choices) + ')' };
+    if (ch.pid !== 'B') return { err: 'choix du nom posé à ' + ch.pid + ' (B attendu)' };
+    if (!(ch.options || []).includes(name)) return { err: 'nom « ' + name + ' » absent des options : ' + JSON.stringify(ch.options) };
+    H.act(s, 'B', { type: 'choose', cid: ch.cid, value: name });
+    const ask = (s.choices || [])[0];
+    if (expectAsk) {
+      if (!ask || ask.kind !== 'ask') return { err: name + '/' + searched + ' : aucune question optionnelle' };
+      if (ask.pid !== 'A') return { err: 'question posée à ' + ask.pid };
+      H.act(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+    } else if (ask) return { err: name + '/' + searched + ' : question posée alors que la condition est fausse' };
+    H.resolve(s);
+    if (expectAsk) {
+      if (H.zone(s, card) !== 'battlefield') return { err: name + '/' + searched + ' : carte en ' + H.zone(s, card) };
+      if (s.cards[card].ctrl !== 'A') return { err: 'contrôle = ' + s.cards[card].ctrl };
+      if (s.players.B.zones.library.length !== 1) return { err: 'bibliothèque B = ' + s.players.B.zones.library.length };
+    } else {
+      if (s.players.B.zones.library.length !== 2) return { err: name + '/' + searched + ' : bibliothèque B = ' + s.players.B.zones.library.length };
+      if (!s.players.B.zones.library.some((id) => s.cards[id] && s.cards[id].key === k(searched))) return { err: name + '/' + searched + ' : carte disparue de la bibliothèque de B' };
+    }
+    if (s.cards[sa].fgMem && s.cards[sa].fgMem.length) return { err: 'fgMem non vidé : ' + JSON.stringify(s.cards[sa].fgMem) };
+    if (s.cards[sa].namedCard) return { err: 'nom non nettoyé : ' + s.cards[sa].namedCard };
+    return {};
+  };
+  for (const [nm, card, ask] of [['Forest', 'Grizzly Bears', true], ['Grizzly Bears', 'Grizzly Bears', false], ['Sphinx Ambassador', 'Forest', false]]) {
+    const r = run(nm, card, ask);
+    if (r.err) return r.err;
+  }
+  const cov = MT.Rules.coverage(db, k('Sphinx Ambassador'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'couverture encore signalée : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
