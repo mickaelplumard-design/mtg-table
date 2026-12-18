@@ -1279,7 +1279,7 @@
         for (let i = 0; i < candL.length && !mine.length; i++) for (let j = 0; j < candL.length && !mine.length; j++) {
           if (i === j) continue;
           const a1 = strip(candL[i].Description), b1 = strip(candL[j].Description);
-          for (const sep of [' and ', ', ']) for (const bx of [b1, noSub(b1)]) for (const ax of [a1, noSub(a1)])
+          for (const sep of [' and ', ', ', ' ']) for (const bx of [b1, noSub(b1)]) for (const ax of [a1, noSub(a1)])
             if (ax + sep + bx === strip(l)) { mine = [candL[i], candL[j]]; break; }
         }
       }
@@ -1472,8 +1472,8 @@
       mine = mine.map((p) => refPump(p) || p);
       const kwOk = (v) => v == null || String(v).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Ward:\d+$/.test(k.trim()));
       // « Creatures with power 2 or less can't be blocked by … » (CantBlockBy) : pas dans fx, les filtres de force sont permis
-      const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'ValidDefender', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
-        && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.ValidDefender || fgKnown(p.ValidDefender)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'ValidDefender', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Condition']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
+        && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.ValidDefender || fgKnown(p.ValidDefender)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « Creatures you control have "{T}: Add one mana of any color." » (AddAbility de mana)
       const prodCols = (pr) => (pr === 'Any' ? ['W', 'U', 'B', 'R', 'G']
         : /^Combo/.test(pr) ? String(pr).replace(/^Combo\s*/, '').split(/[\s,]+/).filter((x) => /^[WUBRGC]$/.test(x))

@@ -31419,5 +31419,48 @@ const C659ANI = {"key": "991fd651-0cba-41ee-855a-d01a1a7c8f60", "name": "Anikthe
   });
 }
 
+// Lot 660 : statiques Forge CantBlockBy avec Condition$ Blessing (Detective of the Month) et ligne Oracle
+// qui réunit deux statiques en deux phrases (« … get +1/+1. As long as you have the city's blessing … »,
+// Radiant Destiny) — la statique conditionnée n'était pas enregistrée, donc rien ne s'appliquait en jeu.
+{
+const C660DET = {"key": "10d1d6ca-95f8-48da-8798-37c8aadb1f1f", "name": "Detective of the Month", "nameFr": "Meilleure détective du mois", "type": "Creature — Human Detective", "typeFr": "Créature — humain et détective", "cost": "{2}{U}", "cmc": 3, "power": "2", "toughness": "3", "loyalty": null, "layout": "normal", "text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAs long as you have the city's blessing, Detectives you control can't be blocked.\nWhenever you draw your second card each turn, create a 2/2 white and blue Detective creature token.", "textFr": "ascension\nTant que vous avez l'agrément de la cité, les détectives que vous contrôlez ne peuvent pas être bloqués.\nÀ chaque fois que vous piochez votre deuxième carte à chaque tour, créez un jeton de créature 2/2 blanche et bleue Détective.", "forge": "Name:Detective of the Month\nK:Ascend\nS:Mode$ CantBlockBy | ValidAttacker$ Detective.YouCtrl | Condition$ Blessing | Description$ As long as you have the city's blessing, Detectives you control can't be blocked.\nT:Mode$ Drawn | ValidCard$ Card.YouCtrl | Number$ 2 | TriggerZones$ Battlefield | Execute$ TrigToken | TriggerDescription$ Whenever you draw your second card each turn, create a 2/2 white and blue Detective creature token.\nSVar:TrigToken:DB$ Token | TokenScript$ wu_2_2_detective"};
+const C660RD = {"key": "068cbbe3-43c3-425e-80ec-d1ce5c02ea9b", "name": "Radiant Destiny", "nameFr": "Destinée radieuse", "type": "Enchantment", "typeFr": "Enchantement", "cost": "{2}{W}", "cmc": 3, "power": null, "toughness": null, "loyalty": null, "layout": "normal", "text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAs this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1. As long as you have the city's blessing, they also have vigilance.", "textFr": "Ascension (Si vous contrôlez au moins dix permanents, vous gagnez l'agrément de la cité pour le reste de la partie.)\nAu moment où la Destinée radieuse arrive sur le champ de bataille, choisissez un type de créature.\nLes créatures du type choisi que vous contrôlez gagnent +1/+1. Tant que vous avez l'agrément de la cité, elles ont aussi la vigilance.", "forge": "Name:Radiant Destiny\nK:Ascend\nK:ETBReplacement:Other:ChooseCT\nSVar:ChooseCT:DB$ ChooseType | Defined$ You | Type$ Creature | SpellDescription$ As CARDNAME enters, choose a creature type. | AILogic$ MostProminentInComputerDeck\nS:Mode$ Continuous | Affected$ Creature.ChosenType+YouCtrl | AddPower$ 1 | AddToughness$ 1 | Description$ Creatures you control of the chosen type get +1/+1.\nS:Mode$ Continuous | Affected$ Creature.ChosenType+YouCtrl | AddKeyword$ Vigilance | Condition$ Blessing | Description$ As long as you have the city's blessing, they also have vigilance."};
+  const covGaps = (db2, key) => { const cov = MT.Rules.coverage(db2, key); return [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []); };
+
+  t('Detective of the Month : les détectives ne peuvent plus être bloqués avec la bénédiction de la cité', () => {
+    const db2 = Object.assign({}, db, { c660det: C660DET });
+    const s = H.game(db2);
+    const det = H.add(s, 'A', 'c660det', 'battlefield');
+    const blocker = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    if (!MT.Rules.canBlockAtt(s, s.cards[blocker], s.cards[det])) return 'sans bénédiction, Grizzly Bears devrait pouvoir bloquer';
+    s.players.A.blessing = true;
+    if (MT.Rules.canBlockAtt(s, s.cards[blocker], s.cards[det])) return 'avec la bénédiction, le bloqueur est encore accepté';
+    const gaps = covGaps(db2, 'c660det');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+
+  t('Radiant Destiny : +1/+1 au type choisi, vigilance seulement avec la bénédiction de la cité', () => {
+    const db2 = Object.assign({}, db, { c660rd: C660RD });
+    const s = H.game(db2);
+    const rd = H.add(s, 'A', 'c660rd', 'battlefield');
+    s.cards[rd].chosenType = 'Elf';
+    const elf = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const p0 = MT.Rules.pt(s, s.cards[elf]);
+    if (p0.p !== 2 || p0.t !== 2) return 'Elf sans bénédiction : ' + p0.p + '/' + p0.t + ' (2/2 attendu)';
+    if (MT.Rules.kwOf(s, s.cards[elf]).vigilance) return 'vigilance accordée sans la bénédiction';
+    const pb = MT.Rules.pt(s, s.cards[bear]);
+    if (pb.p !== 2 || pb.t !== 2) return 'l’ours a reçu le bonus : ' + pb.p + '/' + pb.t;
+    if (MT.Rules.kwOf(s, s.cards[bear]).vigilance) return 'l’ours a reçu la vigilance';
+    s.players.A.blessing = true;
+    if (!MT.Rules.kwOf(s, s.cards[elf]).vigilance) return 'pas de vigilance avec la bénédiction';
+    if (MT.Rules.kwOf(s, s.cards[bear]).vigilance) return 'l’ours a reçu la vigilance';
+    const gaps = covGaps(db2, 'c660rd');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
