@@ -1093,8 +1093,9 @@
       && /^(LifeReachedZero)?$/.test(p.ValidLoseReason || '')
       && (!p.IsPresent || p.IsPresent === 'Card.Self+AttachedTo Creature'))
       return Object.assign({ k: p.Event === 'GameLoss' ? 'loss' : 'win', life: p.ValidLoseReason === 'LifeReachedZero' }, p.IsPresent ? { attachedToCreature: true } : {});
-    // « Your opponents can't take extra turns » (Trouble in Pairs : BeginTurn ExtraTurn Skip)
-    if (p.Event === 'BeginTurn' && p.Skip === 'True' && p.ExtraTurn === 'True' && only(['ValidPlayer', 'ExtraTurn', 'Skip']) && /^(You|Opponent|Player)$/.test(p.ValidPlayer || '')) return { k: 'xturn' };
+    // « If a player would begin an extra turn, that player skips that turn instead » (Ugin's Nexus,
+    // Gerrard's Hourglass Pendant : sans ValidPlayer = tous les joueurs) ; « Your opponents can't take extra turns » (Trouble in Pairs)
+    if (p.Event === 'BeginTurn' && p.Skip === 'True' && p.ExtraTurn === 'True' && only(['ValidPlayer', 'ExtraTurn', 'Skip']) && /^(You|Opponent|Player)?$/.test(p.ValidPlayer || '')) return { k: 'xturn', ValidPlayer: p.ValidPlayer || 'Player' };
     // Kruphix / Horizon Stone : le mana non dépensé devient incolore (ou d'une couleur) au lieu de disparaître
     if (p.Event === 'LoseMana' && only(['ValidPlayer']) && /^(You|Player)$/.test(p.ValidPlayer || '') && body && body.DB === 'ReplaceMana' && /^(C|White|Blue|Black|Red|Green)$/.test(body.ReplaceType || '') && Object.keys(body).every((k) => ['DB', 'ReplaceType'].includes(k)))
       return { k: 'losemana', to: { C: 'C', White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' }[body.ReplaceType] };
@@ -7321,7 +7322,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -9458,6 +9459,8 @@
             case 'TriggeredCardLKIController': add(tc ? { pid: tc.ctrl } : null); break; // Charismatic Conqueror : le contrôleur de la carte arrivée paie
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
+            case 'ReplacedCard': add(it.repId && s.cards[it.repId] ? { card: s.cards[it.repId] } : null); break;
+            case 'ReplacedCardLKIController': add(it.repCtrl && s.players[it.repCtrl] ? { pid: it.repCtrl } : null); break; // Ugin's Nexus : le contrôleur de la carte remplacée (dernière info connue)
             case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer': case 'ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget': case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget': { const q2 = it.ctxPid; add(q2 && s.players[q2] ? { pid: q2 } : null); break; }
             case 'ExiledWith': case 'ExiledWithSource': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
             // « RememberObjects$ ExiledCards » (Conspiracy Theorist) : les cartes exilées par le coût ExileFromGrave
@@ -22376,7 +22379,7 @@
   function newTurn(s) {
     const L2 = living(s); if (!L2.length) { s.prio = null; return; }
     // Tours supplémentaires : le dernier ajouté est joué en premier
-    const noXT = (q) => fgRepls(s, 'xturn').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid: q }));
+    const noXT = (q) => fgRepls(s, 'xturn').some(([o, fg, rp]) => fgValid(s, o, rp.ValidPlayer || fg.ValidPlayer || 'Player', { pid: q })); // fgRepls rend [carte, params, rp]
     while ((s.extraTurns || []).length && (!L2.includes(s.extraTurns[s.extraTurns.length - 1]) || noXT(s.extraTurns[s.extraTurns.length - 1]))) { const q = s.extraTurns.pop(); if (L2.includes(q)) L(s, q, `${pn(s, q)} ne peut pas jouer de tour supplémentaire.`, [], 'sys'); }
     if (s.dayTime && s.turn) { const P0 = s.players[s.turn.pid]; const k0 = P0 && P0.castT && P0.castT.n === s.turn.n ? P0.castT.k : 0; if (s.dayTime === 'Day' && !k0) setDay(s, 'Night'); else if (s.dayTime === 'Night' && k0 >= 2) setDay(s, 'Day'); }
     const xtraTurn = (s.extraTurns || []).length > 0; // tour supplémentaire (Medomai, Condition$ ExtraTurn)
@@ -24167,7 +24170,7 @@
   // Effet en plus du remplacement (Kalitas : « … and create a 2/2 black Zombie token »)
   function gyReplSub(s, r) {
     if (r.rem && r.src && r.repId) { const cur = r.src.fgMem || []; if (!cur.includes(r.repId)) r.src.fgMem = cur.concat(r.repId); } // RememberChanged$ True : la carte remplacée reste « retenue » pour la suite
-    if (r.sub && r.sc) forgeRun(s, { ctrl: r.src.ctrl, key: r.src.key, srcId: r.src.id, targets: [], repId: r.repId, repPow: r.repPow, repTough: r.repTough, repMV: r.repMV }, r.sc, r.sub, { me: r.src, src: r.src, lki: [], ti: 0 });
+    if (r.sub && r.sc) forgeRun(s, { ctrl: r.src.ctrl, key: r.src.key, srcId: r.src.id, targets: [], repId: r.repId, repCtrl: r.repCtrl, repPow: r.repPow, repTough: r.repTough, repMV: r.repMV }, r.sc, r.sub, { me: r.src, src: r.src, lki: [], ti: 0 });
   }
   const dieWord = (s, c) => (!c.token && gyRepl(s, c, 'battlefield') ? 'est détruite' : 'meurt'); // exilée à la place : elle ne meurt pas
   function gyRepl(s, c, fromZone) {
@@ -24182,7 +24185,7 @@
       for (const p of (sc0 && sc0.repl) || []) { if (p.Origin !== 'Stack' || p.Destination !== 'Graveyard' || !p.ValidLKI || p.ValidCard) continue;
         const r0 = fgRepl(sc0, p, true); if (!r0 || r0.k !== 'gy') continue;
         if (!fgValid(s, c, p.ValidLKI, { card: c })) continue;
-        return { src: c, ctr: r0.ctr, zone: r0.zone || 'exile', shuffle: r0.shuffle, sub: r0.sub, rem: r0.rem, sc: r0.sub ? sc0 : null, repId: c.id, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 }; } }
+        return { src: c, ctr: r0.ctr, zone: r0.zone || 'exile', shuffle: r0.shuffle, sub: r0.sub, rem: r0.rem, sc: r0.sub ? sc0 : null, repId: c.id, repCtrl: c.ctrl, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 }; } }
     const own = info(s.db, c).statics.filter((st) => st.scope === 'fgrep' && st.rp.k === 'gy' && /\bSelf\b/.test(st.fg.ValidCard || '')).map((st) => [c, st.fg, st.rp]);
     for (const [o, p, r] of own.concat(fgRepls(s, 'gy'))) {
       if (p.Origin === 'Battlefield' && fromZone !== 'battlefield') continue;
@@ -24190,7 +24193,7 @@
       if (o !== c && /\bSelf\b/.test(p.ValidCard || '')) continue;
       if ((p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c })) || (p.ValidLKI && !fgValid(s, o, p.ValidLKI, { card: c }))) continue;
       if (r.cyc != null && !!c.cycled !== r.cyc) continue; // « Cycling$ False » : la carte n'a pas été recyclée (Abandoned Sarcophagus)
-      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, rem: r.rem, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
+      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, rem: r.rem, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repCtrl: c.ctrl, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
     }
     // Texte Oracle seul (script Forge absent ou incomplet) : « If a card that has a cycling ability would be put
     // into your graveyard from anywhere and it wasn't cycled, exile it instead » (Abandoned Sarcophagus)

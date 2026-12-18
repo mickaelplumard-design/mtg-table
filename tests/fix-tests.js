@@ -34077,5 +34077,46 @@ t('Lot 694 : Myr Superion — mana de créatures seulement (S:Mode$ ManaRestrict
   return true;
 });
 
+const UGIN_NEXUS = { key: 'uginnx', name: "Ugin's Nexus", nameFr: "Nexus d'Ugin", type: 'Legendary Artifact', typeFr: null, cost: '{5}', cmc: 5, power: null, toughness: null, loyalty: null, layout: 'normal',
+  text: "If a player would begin an extra turn, that player skips that turn instead.\nIf Ugin's Nexus would be put into a graveyard from the battlefield, instead exile it and take an extra turn after this one.",
+  textFr: null,
+  forge: ["Name:Ugin's Nexus",
+    'R:Event$ BeginTurn | ActiveZones$ Battlefield | ExtraTurn$ True | Skip$ True | Description$ If a player would begin an extra turn, that player skips that turn instead.',
+    "R:Event$ Moved | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | ReplaceWith$ DBExile | Description$ If CARDNAME would be put into a graveyard from the battlefield, instead exile it and take an extra turn after this one.",
+    'SVar:DBExile:DB$ ChangeZone | Defined$ ReplacedCard | Origin$ Battlefield | Destination$ Exile | SubAbility$ DBAddTurn',
+    'SVar:DBAddTurn:DB$ AddTurn | Defined$ ReplacedCardLKIController | NumTurns$ 1'].join('\n') };
+t("Lot 695 : Ugin's Nexus — tour supplémentaire sauté et exil avec tour supplémentaire à la mort", () => {
+  const db2 = Object.assign({}, db, { uginnx: UGIN_NEXUS });
+  const cov = MT.Rules.coverage(db2, 'uginnx');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  // a) sans Nexus, A prend son tour supplémentaire
+  const s0 = H.game(db2); s0.extraTurns = ['A'];
+  H.nextTurn(s0);
+  if (s0.turn.pid !== 'A') return 'sans Nexus : A devrait jouer son tour supplémentaire (tour de ' + s0.turn.pid + ')';
+  // b) avec Nexus en jeu, le tour supplémentaire est sauté → tour normal de B
+  const s = H.game(db2); H.add(s, 'A', 'uginnx', 'battlefield'); s.extraTurns = ['A'];
+  H.nextTurn(s);
+  if (s.turn.pid !== 'B') return "avec Ugin's Nexus : le tour supplémentaire devait être sauté (tour de " + s.turn.pid + ')';
+  if (!(s.log || []).some((x) => /ne peut pas jouer de tour supplémentaire/.test(x.msg || ''))) return 'journal du saut absent';
+  // c) à la mort : la carte part en exil et son contrôleur gagne un tour supplémentaire
+  const s2 = H.game(db2);
+  const nx = H.add(s2, 'A', 'uginnx', 'battlefield');
+  const bd = H.add(s2, 'B', k('Break Down'), 'hand');
+  MT.Rules._apply(s2, { kind: 'spell', ctrl: 'B', key: s2.cards[bd].key, targets: [{ id: nx }] }, 'Destroy target artifact or enchantment.', s2.cards[bd]);
+  if (H.zone(s2, nx) !== 'exile') return 'la carte détruite devrait être exilée au lieu du cimetière : ' + H.zone(s2, nx);
+  if (!(s2.extraTurns || []).includes('A')) return "son contrôleur devrait gagner un tour supplémentaire : " + JSON.stringify(s2.extraTurns || []);
+  // d) sans script, la même destruction envoie la carte au cimetière sans tour supplémentaire
+  const noForge = Object.assign({}, UGIN_NEXUS, { key: 'uginnx2' }); delete noForge.forge;
+  const db4 = Object.assign({}, db, { uginnx2: noForge });
+  const s3 = H.game(db4);
+  const nx3 = H.add(s3, 'A', 'uginnx2', 'battlefield');
+  const bd3 = H.add(s3, 'B', k('Break Down'), 'hand');
+  MT.Rules._apply(s3, { kind: 'spell', ctrl: 'B', key: s3.cards[bd3].key, targets: [{ id: nx3 }] }, 'Destroy target artifact or enchantment.', s3.cards[bd3]);
+  if (H.zone(s3, nx3) !== 'graveyard') return 'sans script, la carte détruite devrait aller au cimetière : ' + H.zone(s3, nx3);
+  if ((s3.extraTurns || []).includes('A')) return 'sans script, aucun tour supplémentaire attendu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
