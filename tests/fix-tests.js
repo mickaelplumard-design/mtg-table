@@ -31137,5 +31137,50 @@ t('Osseous Sticktwister : chaque adversaire sacrifie un non-terrain ou défausse
   return true;
 });
 
+t('Mog, Moogle Warrior : chaque joueur peut défausser ; pioche, jeton Moogle si créature, +1/+1 sur les Moogles si non-créature', () => {
+  const K2 = k('Mog, Moogle Warrior');
+  const setup = () => {
+    const s = H.game(db);
+    const mog = H.add(s, 'A', K2, 'battlefield');
+    const aCard = H.add(s, 'A', k('Sol Ring'), 'hand');
+    const bCard = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library');
+    const tr = MT.Rules.info(s.db, s.cards[mog]).trig[0];
+    return { s, mog, aCard, bCard, eff: tr && tr.eff };
+  };
+  const fireEff = (X) => MT.Rules._apply(X.s, { kind: 'trigger', trig: true, ctrl: 'A', key: K2, srcId: X.mog, targets: [] }, X.eff, X.s.cards[X.mog]);
+  // 1) personne ne défausse : aucune pioche, aucun jeton, aucune carte au cimetière
+  let X = setup();
+  if (!X.eff) return 'déclencheur non analysé';
+  fireEff(X);
+  if (!(X.s.choices || []).length) return 'aucune question posée à A';
+  H.pickValue = 'pass'; H.answer(X.s);
+  if (!(X.s.choices || []).length) return 'aucune question posée à B';
+  H.answer(X.s); H.pickValue = null;
+  if (H.zone(X.s, X.aCard) !== 'hand' || H.zone(X.s, X.bCard) !== 'hand') return 'carte défaussée alors que refus';
+  if (X.s.players.A.zones.hand.length !== 1 || X.s.players.B.zones.hand.length !== 1) return 'pioche inattendue (A=' + X.s.players.A.zones.hand.length + ', B=' + X.s.players.B.zones.hand.length + ')';
+  if (bfCardsOf(X.s, 'A').some((c) => c.token)) return 'jeton créé sans défausse';
+  // 2) A défausse un artefact (non-créature), B défausse une créature : chacun pioche, jeton Moogle, +1/+1 sur le Moogle
+  X = setup();
+  fireEff(X);
+  if (!(X.s.choices || []).length) return 'aucune question posée à A (cas défausse)';
+  H.answer(X.s);
+  if (!(X.s.choices || []).length) return 'aucune question posée à B (cas défausse)';
+  H.answer(X.s);
+  if (H.zone(X.s, X.aCard) !== 'graveyard') return 'Sol Ring non défaussé (zone=' + H.zone(X.s, X.aCard) + ')';
+  if (H.zone(X.s, X.bCard) !== 'graveyard') return 'Grizzly Bears non défaussé (zone=' + H.zone(X.s, X.bCard) + ')';
+  if (X.s.players.A.zones.hand.length !== 1 || X.s.players.B.zones.hand.length !== 1) return 'pioche manquante (A=' + X.s.players.A.zones.hand.length + ', B=' + X.s.players.B.zones.hand.length + ')';
+  const tok = bfCardsOf(X.s, 'A').find((c) => c.token && /Moogle/i.test(String((X.s.db[c.key] || {}).type || '')));
+  if (!tok) return 'jeton Moogle absent';
+  if (!MT.Rules.kwOf(X.s, tok).lifelink) return 'le jeton Moogle n’a pas le lien de vie';
+  const v = MT.Rules.pt(X.s, tok);
+  if (v.p !== 2 || v.t !== 3) return 'Moogle attendu 2/3 (1/1 avec un marqueur +1/+1) : ' + v.p + '/' + v.t;
+  if (!(tok.counters && tok.counters['+1/+1'] === 1)) return 'marqueur +1/+1 absent du Moogle';
+  const cov = MT.Rules.coverage(db, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

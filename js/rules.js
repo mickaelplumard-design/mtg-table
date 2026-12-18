@@ -16606,6 +16606,15 @@
       [/^discard a card or sacrifice a land$/i, () => { const h = s.players[ctrl].zones.hand; if (h.length) St().moveCard(s, ctrl, h[h.length - 1], { zone: 'graveyard' }, true); else { const l = bfCards(s).find((c) => c.ctrl === ctrl && isType(s.db, c, 'Land')); if (l) St().moveCard(s, ctrl, l.id, { zone: 'graveyard' }, true); } }],
       [/^discard a card unless that land had a nonbasic land type$/i, () => { const h = s.players[ctrl].zones.hand; if (h.length) St().moveCard(s, ctrl, h[h.length - 1], { zone: 'graveyard' }, true); }],
       [/^discard a card unless you waterbend \{(\d+)\}$/i, () => { const h = s.players[ctrl].zones.hand; if (h.length) St().moveCard(s, ctrl, h[h.length - 1], { zone: 'graveyard' }, true); }],
+      // Mog, Moogle Warrior : la chaîne mogNext/mogFinish couvre les quatre phrases du déclencheur
+      [/^each player may discard a card$/, () => {
+        if (it.dry) return;
+        it.mog = { qs: living(s).slice(), i: 0, disc: [], srcKey: it.key, srcId: (src && src.id) || it.srcId || null };
+        mogNext(s, it);
+      }],
+      [/^each player who discarded a card this way draws a card$/, () => {}],
+      [/^if a creature card was discarded this way, you create a 1\/2 white Moogle creature token with lifelink$/, () => {}],
+      [/^(?:then )?if a noncreature card was discarded this way, put a \+1\/\+1 counter on each Moogle you control$/, () => {}],
       [/^each player may discard their hand$/i, () => { for (const q of living(s)) for (const id of s.players[q].zones.hand.slice()) St().moveCard(s, q, id, { zone: 'graveyard' }, true); }],
       [/^each player sacrifices all other nonland permanents they control$/i, () => { for (const q of living(s)) for (const c of bfCards(s).filter((x) => x.ctrl === q && !isType(s.db, x, 'Land')).slice()) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); }],
       [/^each player sacrifices the rest$/i, () => {}],
@@ -18963,6 +18972,43 @@
     const d = it && s.db[it.key];
     return d ? (d.nameFr || d.name) : 'Objet sur la pile';
   }
+  // Mog, Moogle Warrior : « each player may discard a card. Each player who discarded a card this way draws a
+  // card. If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink.
+  // Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control. »
+  // Une question par joueur (en chaîne) ; les effets d'aval sont appliqués en bloc sur le récapitulatif `st.disc`.
+  function mogNext(s, it) {
+    const st = it.mog; if (!st || st.done) return;
+    while (st.i < st.qs.length) {
+      const q = st.qs[st.i];
+      if (!s.players[q] || s.players[q].lost) { st.i++; continue; }
+      const hand = ((s.players[q].zones || {}).hand || []).filter((id) => s.cards[id]);
+      if (!hand.length) { L(s, q, `${pn(s, q)} n’a aucune carte à défausser.`, [st.srcKey], 'sys'); st.i++; continue; }
+      const nm = St().cardName(s, (st.srcId && s.cards[st.srcId]) || { key: st.srcKey });
+      addPick(s, q, `${nm} : défausser une carte ?`, ['disc', 'pass'], { op: 'mogPick', it }, st.srcKey, 0,
+        ['Oui, défausser une carte', 'Non, ne rien défausser']);
+      return;
+    }
+    mogFinish(s, it);
+  }
+  function mogFinish(s, it) {
+    const st = it.mog; if (!st || st.done) return; st.done = true;
+    const ctrl = it.ctrl;
+    const nm = St().cardName(s, (st.srcId && s.cards[st.srcId]) || { key: st.srcKey });
+    for (const d of st.disc) if (s.players[d.pid] && !s.players[d.pid].lost) St().draw(s, d.pid, 1);
+    if (st.disc.length) L(s, ctrl, `${nm} : ${st.disc.map((d) => pn(s, d.pid)).join(', ')} pioche(nt) une carte.`, [st.srcKey]);
+    const cre = st.disc.some((d) => s.cards[d.id] && isCreature(s.db, s.cards[d.id]));
+    const non = st.disc.some((d) => s.cards[d.id] && !isCreature(s.db, s.cards[d.id]));
+    if (cre) {
+      const td = fgToken('w_1_2_moogle_lifelink');
+      if (td) { makeTokens(s, ctrl, td, 1, false); L(s, ctrl, `${nm} : un jeton Moogle 1/2 blanc avec lien de vie est créé.`, [st.srcKey]); }
+    }
+    if (non) {
+      const ms = bfCards(s).filter((o) => o && o.ctrl === ctrl && isCreature(s.db, o) && matchF(s, o, 'Moogle'));
+      for (const o of ms) addCtr(s, o, '+1/+1', 1);
+      if (ms.length) L(s, ctrl, `${nm} : +1/+1 sur ${ms.length} Moogle(s) sous ton contrôle.`, [st.srcKey]);
+    }
+    it.mog = null;
+  }
   // Osseous Sticktwister : « each opponent may sacrifice a nonland permanent of their choice or discard a card.
   // Then this creature deals damage equal to its power to each opponent who didn't … this way. »
   // Une question par adversaire, en chaîne : celui qui paie (sacrifice ou défausse) sort de la dette ; les autres prennent les blessures.
@@ -19022,6 +19068,32 @@
       L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (Osseous Sticktwister).`, [c.key]);
       st.debt = (st.debt || []).filter((x) => x !== ch.pid);
       osPayNext(s, o.it, st);
+      return true;
+    }
+    if (o.op === 'mogPick') { // Mog, Moogle Warrior : chaque joueur décide s'il défausse une carte
+      const it0 = o.it; const st = it0 && it0.mog;
+      if (!st || !ch.options.includes(value)) return false;
+      delete ch.restText; // la chaîne applique elle-même les phrases suivantes (mogFinish)
+      const q = ch.pid; st.i++;
+      if (value === 'disc') {
+        const hand = ((s.players[q].zones || {}).hand || []).filter((id) => s.cards[id]);
+        const nm = St().cardName(s, (st.srcId && s.cards[st.srcId]) || { key: st.srcKey });
+        if (hand.length === 1) {
+          const c = s.cards[hand[0]];
+          St().moveCard(s, q, c.id, { zone: 'graveyard' }, true);
+          L(s, q, `${pn(s, q)} défausse §0.`, [c.key]);
+          fire(s, 'oppdiscard', { pid: q, card: c });
+          st.disc.push({ pid: q, id: c.id });
+          mogNext(s, it0);
+          return true;
+        }
+        if (hand.length > 1) {
+          addChoice(s, q, 'discard', 1, null, `effet de ${nm}`, { op: 'cb', fn: (got) => { if ((got || []).length) st.disc.push({ pid: q, id: got[0] }); mogNext(s, it0); } });
+          return true;
+        }
+      }
+      L(s, q, `${pn(s, q)} ne défausse pas.`, [st.srcKey], 'sys');
+      mogNext(s, it0);
       return true;
     }
     if (o.op === 'stackRetarget') {
