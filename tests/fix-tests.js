@@ -34118,5 +34118,77 @@ t("Lot 695 : Ugin's Nexus — tour supplémentaire sauté et exil avec tour supp
   return true;
 });
 
+const AZRA_ODDSMAKER = { key: 'azra696', name: 'Azra Oddsmaker', nameFr: null, type: 'Creature — Azra Advisor', typeFr: null, cost: '{1}{B}{R}', cmc: 3, power: 3, toughness: 3, layout: 'normal',
+  text: "Whenever Azra Oddsmaker deals combat damage to a player, you may discard a card. If you do, draw two cards.\nAt the beginning of combat on your turn, you may discard a card. If you do, choose a creature. Whenever that creature deals combat damage to a player this turn, you draw two cards.",
+  textFr: null,
+  forge: ['Name:Azra Oddsmaker',
+    'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ ChooseCreature | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of combat on your turn, you may discard a card. If you do, choose a creature. Whenever that creature deals combat damage to a player this turn, you draw two cards.',
+    'SVar:ChooseCreature:AB$ ChooseCard | Cost$ Discard<1/Card> | Mandatory$ True | Choices$ Creature | ChoiceTitle$ Choose a creature | SubAbility$ DBEffect',
+    'SVar:DBEffect:DB$ Effect | Triggers$ TrigDamage | SubAbility$ DBCleanup',
+    'SVar:TrigDamage:Mode$ DamageDone | ValidSource$ Card.ChosenCardStrict | ValidTarget$ Player | Execute$ TrigDraw | CombatDamage$ True | TriggerDescription$ Whenever that creature deals combat damage to a player this turn, you draw two cards.',
+    'SVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ 2',
+    'SVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True'].join('\n') };
+t('Lot 696 : Azra Oddsmaker — défausse facultative, créature choisie, pioche au combat', () => {
+  const db2 = Object.assign({}, db, { azra696: AZRA_ODDSMAKER });
+  const cov = MT.Rules.coverage(db2, 'azra696');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] }; s.stack = [];
+    H.add(s, 'A', 'azra696', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'hand');
+    H.add(s, 'A', k('Forest'), 'hand');
+    s.players.A.library = [H.add(s, 'A', k('Plains'), 'library'), H.add(s, 'A', k('Island'), 'library'), H.add(s, 'A', k('Swamp'), 'library'), H.add(s, 'A', k('Mountain'), 'library')];
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    return { s, bear, giant };
+  };
+  const run = (s, answers) => {
+    let a = 0;
+    for (let g = 0; g < 60 && ((s.choices || []).length || (s.stack || []).length); g++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.kind === 'ask') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: answers.ask });
+        else if (ch.kind === 'pick') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: answers.pick });
+        else if (ch.kind === 'multi') { const it0 = (ch.items || []).find((x) => x.key === answers.multiKey) || (ch.items || [])[0]; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [it0.v] }); }
+        else return 'question inattendue: ' + ch.kind;
+        a++;
+        continue;
+      }
+      for (const q of ['A', 'B']) MT.Rules.action(s, q, { type: 'pass' });
+    }
+    return a;
+  };
+  // 1) accepte : défausse Hill Giant, choisit Grizzly Bears ; ce dernier frappe → 2 cartes
+  const o = setup();
+  run(o.s, { ask: true, pick: o.giant, multiKey: k('Grizzly Bears') });
+  if (H.zone(o.s, o.giant) !== 'graveyard') return 'Hill Giant devait être défaussé : ' + H.zone(o.s, o.giant);
+  if ((o.s.players.A.zones.hand || []).length !== 1) return 'main attendue à 1 carte (Forest) : ' + o.s.players.A.zones.hand.length;
+  const emb = Object.values(o.s.cards).filter((cc) => cc.emblem);
+  if (emb.length !== 1 || !(emb[0].chosenCards || []).includes(o.bear)) return 'effet différé sans créature choisie : ' + JSON.stringify(emb.map((x) => x.chosenCards));
+  const lib0 = o.s.players.A.zones.library.length;
+  o.s.combat = { attackers: { [o.bear]: 'B' }, pw: {}, blockers: {}, blockOf: {} }; o.s.turn.step = 'damage';
+  MT.Rules._combatDamage(o.s, false);
+  run(o.s, { ask: true, pick: o.giant, multiKey: k('Grizzly Bears') });
+  if (o.s.players.B.life !== 18) return 'Bob devait prendre 2 blessures : ' + o.s.players.B.life;
+  if (lib0 - o.s.players.A.zones.library.length !== 2) return 'Micka devait piocher 2 cartes : ' + (lib0 - o.s.players.A.zones.library.length);
+  // 2) la créature choisie (Azra) ne frappe pas : Grizzly Bears frappe → aucune pioche
+  const o2 = setup();
+  run(o2.s, { ask: true, pick: o2.giant, multiKey: 'Azra Oddsmaker' });
+  const lib2 = o2.s.players.A.zones.library.length;
+  o2.s.combat = { attackers: { [o2.bear]: 'B' }, pw: {}, blockers: {}, blockOf: {} }; o2.s.turn.step = 'damage';
+  MT.Rules._combatDamage(o2.s, false);
+  run(o2.s, { ask: true, pick: o2.giant, multiKey: 'Azra Oddsmaker' });
+  if (lib2 - o2.s.players.A.zones.library.length !== 0) return 'une autre créature que celle choisie ne devait pas déclencher la pioche';
+  if (o2.s.players.B.life !== 18) return 'blessures de combat attendues (18) : ' + o2.s.players.B.life;
+  // 3) refuse la défausse : rien de défaussé, aucun effet
+  const o3 = setup();
+  run(o3.s, { ask: false, pick: o3.giant, multiKey: k('Grizzly Bears') });
+  if (H.zone(o3.s, o3.giant) !== 'hand') return 'refus : Hill Giant devait rester en main';
+  if ((o3.s.players.A.zones.graveyard || []).length !== 0) return 'refus : rien au cimetière attendu';
+  if (Object.values(o3.s.cards).some((cc) => cc.emblem)) return 'refus : aucun effet différé attendu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
