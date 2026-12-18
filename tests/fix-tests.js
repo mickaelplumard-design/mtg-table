@@ -34319,5 +34319,28 @@ t('Lot 699 : Wild Pair — recherche d’une créature de même force+endurance 
   } finally { H.yes = y0; }
 });
 
+// Lot 700 : Triton Wavebreaker — statique Forge « AffectedDefined$ Self | Affected$ Creature » (prouesse tant que c'est une créature)
+t('Lot 700 : Triton Wavebreaker — prowess tant qu’il est une créature (AffectedDefined Self + Affected Creature)', () => {
+  const cle = k('Triton Wavebreaker');
+  const cov = MT.Rules.coverage(db, cle);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const id = H.add(s, 'A', cle, 'battlefield');
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.after(s);
+  if (!MT.Rules.kwOf(s, s.cards[id]).prowess) return 'créature : Triton Wavebreaker doit avoir la prouesse';
+  // bestow : attaché à une créature, ce n'est plus une créature → la statique conditionnelle ne s'applique plus
+  s.cards[id].bestow = true; s.cards[id].attachedTo = host;
+  MT.Rules.after(s);
+  if (MT.Rules.kwOf(s, s.cards[id]).prowess) return 'aura (non-créature) : la prouesse de la statique ne doit plus s’appliquer';
+  if (!MT.Rules.kwOf(s, s.cards[host]).prowess) return 'la créature enchantée doit recevoir la prouesse';
+  // détaché, il redevient une créature et retrouve la prouesse
+  s.cards[id].attachedTo = null;
+  MT.Rules.after(s);
+  if (!MT.Rules.kwOf(s, s.cards[id]).prowess) return 'détaché : Triton Wavebreaker doit retrouver la prouesse';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
