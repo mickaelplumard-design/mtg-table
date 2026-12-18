@@ -31817,5 +31817,65 @@ t('Intégration Friday : Celebr-8000 — sonde doubles [3,3] et [2,4]', () => {
   return true;
 });
 
+
+// Communal Brewing : « any number of target opponents each draw a card » (Forge Draw RememberDrawn$ AllReplaced)
+// → un marqueur ingrédient par adversaire ciblé, plus un par carte piochée ainsi ; puis
+// « Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it »
+// (Forge Effect SetChosenNumber + ReplacementEffects ETBCreat, PutCounter ETB$ True).
+t('Communal Brewing : pioche des adversaires ciblés → marqueurs ingrédient, puis +1/+1 à l\'arrivée de la créature', () => {
+  const s = H.game(db);
+  const cb = H.add(s, 'A', k('Communal Brewing'), 'hand');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'library');
+  s.players.B.zones.library = [b1, b2];
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: cb, free: true });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' }); // résout le sort : le déclencheur d'arrivée arrive sur la pile
+  // Le déclencheur d'arrivée demande « any number of target opponents » : on cible B.
+  const trg = s.stack.find((x) => x.kind === 'trigger' || x.kind === 'ability');
+  if (!trg) return 'déclencheur d\'arrivée absent de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: trg.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  const warned = s.log.filter((l) => /✋/.test(l.msg)).map((l) => l.msg);
+  if (warned.length) return '✋ signalé : ' + warned[0];
+  if (s.players.B.zones.hand.indexOf(b1) < 0) return 'B devrait avoir pioché la carte du dessus';
+  if (s.players.B.zones.library.length !== 1) return 'bibliothèque de B : ' + s.players.B.zones.library.length + ' (1 attendue)';
+  const ct1 = (s.cards[cb].counters || {}).ingredient || 0;
+  if (ct1 !== 2) return 'marqueurs ingrédient sur Communal Brewing : ' + ct1 + ' (2 attendus : 1 + 1 carte piochée)';
+  if ((s.cards[cb].fgMem || []).length) return 'cartes piochées encore retenues après Cleanup';
+  // Créature lancée : l'effet (SetChosenNumber Y = 2 marqueurs ingrédient) la fait entrer avec deux +1/+1.
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bear, free: true });
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature n\'est pas arrivée : ' + H.zone(s, bear);
+  const pt = MT.Rules.pt(s, s.cards[bear]);
+  const ct2 = (s.cards[bear].counters || {})['+1/+1'] || 0;
+  if (ct2 !== 2 || pt.p !== 4 || pt.t !== 4) return 'Grizzly Bears : ' + pt.p + '/' + pt.t + ' avec ' + ct2 + ' +1/+1 (4/4 et 2 attendus)';
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Communal Brewing, X relu au lancement (0 puis 1 marqueur ingrédient).
+t('Intégration Friday : Communal Brewing — sonde X dynamique (0 puis 1 marqueur ingrédient)', () => {
+  const s = H.game(db);
+  const cb = H.add(s, 'A', k('Communal Brewing'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  const b0 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: b0, free: true }); H.resolve(s);
+  let pt = MT.Rules.pt(s, s.cards[b0]);
+  if (pt.p !== 2 || pt.t !== 2 || ((s.cards[b0].counters || {})['+1/+1'] || 0) !== 0) {
+    return 'sans marqueur ingrédient : ' + pt.p + '/' + pt.t + ' avec ' + ((s.cards[b0].counters || {})['+1/+1'] || 0) + ' +1/+1';
+  }
+  MT.Rules.addCtr(s, s.cards[cb], 'ingredient', 1);
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: b1, free: true }); H.resolve(s);
+  pt = MT.Rules.pt(s, s.cards[b1]);
+  const c1 = (s.cards[b1].counters || {})['+1/+1'] || 0;
+  if (c1 !== 1 || pt.p !== 3 || pt.t !== 3) {
+    return 'un marqueur ingrédient : ' + pt.p + '/' + pt.t + ' avec ' + c1 + ' +1/+1 (3/3 et 1 attendu)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

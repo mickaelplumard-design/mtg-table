@@ -1035,6 +1035,17 @@
     }
     const val = (v) => { const x = String(sc.svar[v] || v || ''); let m; if ((m = x.match(/^ReplaceCount\$\w+\/(Twice|Thrice|HalfDown|HalfUp|Plus\.(\d+)|Times\.(\d+))$/))) return /^Half/.test(m[1]) ? { keep: m[1] === 'HalfDown' ? 'down' : 'up' } : m[1] === 'Twice' ? { mult: 2 } : m[1] === 'Thrice' ? { mult: 3 } : m[3] ? { mult: +m[3] } : { plus: +m[2] }; return null; };
     const okSpec = (v) => v == null || fgKnown(String(v).split(',').filter((a) => !/^(Emblem|Player)\b/.test(a.trim())).join(',') || 'Card');
+    // « that creature enters with X additional +1/+1 counters on it » (Communal Brewing, Torgal, Jade Orb…) :
+    // remplacement d'arrivée porté par un effet ; le nombre vient du chosenNumber posé par SetChosenNumber (Count$ChosenNumber)
+    // ou d'une constante. `body` est le PutCounter ETB$ True qui définit ReplacedCard.
+    if (p.Event === 'Moved' && p.Destination === 'Battlefield' && only(['ValidCard', 'Destination', 'Origin']) && p.ValidCard && okSpec(p.ValidCard)
+      && body && body.DB === 'PutCounter' && body.Defined === 'ReplacedCard' && body.ETB === 'True' && body.CounterType && fgCtrNames(body.CounterType).length
+      && Object.keys(body).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum', 'ETB'].includes(k))) {
+      const cnv = String(body.CounterNum || '1');
+      if (/^\d+$/.test(cnv)) return { k: 'etbCtr', ctr: fgCtrNames(body.CounterType)[0], num: +cnv };
+      if (cnv === 'Count$ChosenNumber') return { k: 'etbCtr', ctr: fgCtrNames(body.CounterType)[0], chosen: true };
+      return null;
+    }
     let r = null;
     // « Prevent all damage that would be dealt to … » / « that player gains no life instead » (Prevent$ True, sans ReplaceWith)
     if (p.Prevent === 'True' && !p.ReplaceWith) {
@@ -7080,7 +7091,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -7105,7 +7116,7 @@
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'SubsForEach', 'NoteDoubles'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility'], ChooseColor: ['TwoColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -8157,8 +8168,8 @@
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
       const extra = FG_API[api]; if (!extra) return 'api ' + api;
-      // RememberDrawn : seul « True » (retenir les cartes réellement piochées) est exécuté ; « AllReplaced » reste bloqué.
-      if (api === 'Draw' && p.RememberDrawn && p.RememberDrawn !== 'True') return 'param Draw.RememberDrawn';
+      // RememberDrawn : « True » et « AllReplaced » retiennent les cartes réellement piochées (Communal Brewing, Cut a Deal).
+      if (api === 'Draw' && p.RememberDrawn && !/^(True|AllReplaced)$/.test(p.RememberDrawn)) return 'param Draw.RememberDrawn';
       // Dig.SkipReorder : n'a de sens que quand le reste part au cimetière ou en exil (pas de réordonnancement
       // possible). Pour une bibliothèque, l'ordre compte : Expressive Iteration garde donc la lecture du texte.
       if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '')) return 'param Dig.SkipReorder';
@@ -8222,7 +8233,7 @@
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
-      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
+      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
       if (p.CounterNumPerDefined != null && (!fgAmountOk(sc, p.CounterNumPerDefined) || p.CounterTypes || !p.CounterType || !/^[A-Za-z0-9 ]+$/.test(p.CounterType) || /^(EachFromSource|Experience|Energy)$/i.test(p.CounterType))) return 'qte CounterNumPerDefined';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
@@ -9342,13 +9353,13 @@
           if (!who.length && /^Remembered$/.test(String(p.Defined || '')) && (it.fgMemP || []).length) who = [...new Set(it.fgMemP)].filter((q) => q && s.players[q]);
           if (p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') { // « chacun de ses adversaires peut piocher une carte » : chacun répond pour lui-même (Heartwood Storyteller) ; « cible un adversaire qui peut piocher » (Tataru Taru)
             const qs = (who.length ? who : players('You')).filter((q) => s.players[q] && !s.players[q].lost);
-            it.fgODr = { qs, i: 0, srcId: me.id, sc, sub: p.SubAbility || null, num: amt('NumCards'), mem: p.RememberDrawn === 'True', lki: ctx.lki, ti: ctx.ti, last: ctx.last };
+            it.fgODr = { qs, i: 0, srcId: me.id, sc, sub: p.SubAbility || null, num: amt('NumCards'), mem: p.RememberDrawn === 'True' || p.RememberDrawn === 'AllReplaced', lki: ctx.lki, ti: ctx.ti, last: ctx.last };
             fgOptDrawNext(s, it);
             return;
           }
           for (const q of (who.length ? who : players('You'))) {
             const libQ = ((s.players[q].zones || {}).library || []);
-            const topQ = p.RememberDrawn === 'True' ? libQ.slice(0, Math.max(0, amt('NumCards') || 0)) : null;
+            const topQ = (p.RememberDrawn === 'True' || p.RememberDrawn === 'AllReplaced') ? libQ.slice(0, Math.max(0, amt('NumCards') || 0)) : null;
             const n = St().draw(s, q, amt('NumCards'), !!it.repChain);
             if (n && topQ) me.fgMem = (me.fgMem || []).concat(topQ.slice(0, n));
             if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]);
@@ -11154,6 +11165,8 @@
               // « until host leaves play » (en-Kor) : la source doit rester sur le champ de bataille.
               const ctlSrc = p.Duration === 'AsLongAsControl' || (/^UntilHostLeavesPlay/.test(p.Duration || '') && zoneOf(s, me.id) === 'battlefield') ? me.id : null;
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: (tmpTurn || p.ExileOnMoved === 'Stack') ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined, exileStack: p.ExileOnMoved === 'Stack' || undefined }, fgRepl: rrs, fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
+              // « SetChosenNumber$ Y » (Communal Brewing, Torgal) : nombre figé à la création de l'effet, relu par Count$ChosenNumber
+              if (p.SetChosenNumber != null) s.cards[id].chosenNumber = amt('SetChosenNumber') || 0;
               s.fgEmb = (s.fgEmb || []).concat(id); embId = id;
             }
           }
@@ -18236,6 +18249,12 @@
     }
     const i = info(s.db, c);
     if (extraP1P1) addCtr(s, c, '+1/+1', extraP1P1);
+    // « that creature enters with X additional counters » (Communal Brewing, Torgal) : remplacement porté par un effet
+    if (s.phase === 'game' && c.ctrl && fgRepls(s, 'etbCtr').length) for (const [o, p, r] of fgRepls(s, 'etbCtr')) {
+      if (o.id === c.id || !fgValid(s, o, p.ValidCard, { card: c })) continue;
+      const nr = r.num != null ? r.num : (r.chosen ? (o.chosenNumber || 0) : 0);
+      if (nr > 0) { const got = addCtr(s, c, r.ctr, nr); L(s, o.ctrl, `§0 arrive avec ${got} marqueur(s) ${CTRL(r.ctr)} supplémentaire(s) (§1).`, [c.key, o.key]); }
+    }
     // Vesuvan Shapeshifter : choix de la créature copiée à l'arrivée
     if (s.phase === 'game' && c.ctrl && i.statics.some((st) => st.vesuvan)) vesuvanPick(s, c);
     { // « You may have CARDNAME enter as a copy of … » par le script Forge (K:ETBReplacement:Copy:<SVar>:Optional)
