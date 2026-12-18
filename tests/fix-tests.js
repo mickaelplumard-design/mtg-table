@@ -9778,6 +9778,38 @@ t('Wulfgar of Icewind Dale : double le déclencheur d’attaque d’une créatur
   return theirs.n === 1 ? true : 'créature adverse : ' + theirs.n + ' marqueur(s) (1 attendu, non doublé)';
 });
 
+// Bifur, Melodic Rider : « As long as you have an enduring story, if a triggered ability of a Dwarf
+// you control triggers, that ability triggers an additional time. » — la statique Forge Panharmonicon
+// porte maintenant une Condition (EnduringStory), refusée jusqu'ici par le validateur des paramètres.
+t('Bifur, Melodic Rider : histoire durable → le déclencheur d’attaque d’un Nain est doublé, pas celui d’un autre type', () => {
+  const bk = k('Bifur, Melodic Rider');
+  const db2 = Object.assign({}, db, {
+    'test:dwarf': { key: 'test:dwarf', name: 'Test Nain', type: 'Creature — Dwarf Warrior', cost: '{1}', cmc: 1, power: 1, toughness: 1, text: 'Whenever this creature attacks, put a +1/+1 counter on it.' },
+    'test:elf': { key: 'test:elf', name: 'Test Elfe', type: 'Creature — Elf Warrior', cost: '{1}', cmc: 1, power: 1, toughness: 1, text: 'Whenever this creature attacks, put a +1/+1 counter on it.' },
+    'test:art': { key: 'test:art', name: 'Test Artefact', type: 'Artifact', cost: '{1}', cmc: 1, text: '' },
+  });
+  db2[bk] = Object.assign({}, db[bk], { forge: 'Name:Bifur, Melodic Rider\nK:Storied\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounter | TriggerDescription$ Whenever NICKNAME enters or attacks, put a +1/+1 counter on target creature.\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigPutCounter | Secondary$ True | TriggerZones$ Battlefield | TriggerDescription$ Whenever NICKNAME enters or attacks, put a +1/+1 counter on target creature.\nSVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature | TgtPrompt$ Select target creature | CounterType$ P1P1 | CounterNum$ 1\nS:Mode$ Panharmonicon | ValidCard$ Dwarf.YouCtrl | Condition$ EnduringStory | Description$ As long as you have an enduring story, if an ability of a Dwarf you control triggers, that ability triggers an additional time.' });
+  const mk = (turn, story, key) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: turn, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', bk, 'battlefield');
+    if (story) { H.add(s, 'A', 'test:art', 'battlefield'); H.add(s, 'A', 'test:art', 'battlefield'); }
+    MT.Rules.sba(s);
+    const atk = H.add(s, 'A', key, 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 6 && ((s.stack || []).length || (s.choices || []).length); i++) { if ((s.choices || []).length) break; H.resolve(s); }
+    return { n: (s.cards[atk].counters || {})['+1/+1'] || 0, story: !!(s.players.A.story) };
+  };
+  const mine = mk(45, true, 'test:dwarf');
+  if (!mine.story) return 'l’histoire durable n’a pas été acquise avec 3 artefacts/légendaires';
+  if (mine.n !== 2) return 'Nain avec histoire : ' + mine.n + ' marqueur(s) (2 attendus : doublé)';
+  const noStory = mk(46, false, 'test:dwarf');
+  if (noStory.n !== 1) return 'Nain sans histoire : ' + noStory.n + ' marqueur(s) (1 attendu, non doublé)';
+  const elf = mk(47, true, 'test:elf');
+  return elf.n === 1 ? true : 'non-Nain avec histoire : ' + elf.n + ' marqueur(s) (1 attendu)';
+});
+
 // Leyline of the Guildpact : « Each nonland permanent you control is all colors. » — la statique Forge
 // (SetColor$ All) n'était pas acceptée (seules les couleurs nommées l'étaient), donc aucun effet en jeu.
 // Preuve observable par la protection (702.16) : une créature avec « protection from white » /

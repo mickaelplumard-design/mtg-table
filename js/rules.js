@@ -1531,7 +1531,8 @@
         && /^(PayLife<ConvertedManaCost>)?$/.test(p.MayPlayAltManaCost || '') // Bolas's Citadel : payer des PV égaux à la valeur de mana
         && String(p.Affected).split(',').every((a) => /TopLibrary/.test(a)) && fgKnown(topF(p.Affected));
       // « If a triggered ability of a permanent you control triggers, it triggers an additional time » (Panharmonicon)
-      const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'ValidSource', 'ValidTarget', 'CombatDamage', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone', 'Secondary', 'ValidZone']) && fgKnown(p.ValidCard || 'X')
+      const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'ValidSource', 'ValidTarget', 'CombatDamage', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone', 'Secondary', 'ValidZone', 'Condition']) && fgKnown(p.ValidCard || 'X')
+        && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') // « As long as you have an enduring story, … » (Bifur, Melodic Rider)
         && (!p.ValidZone || String(p.ValidZone).split(',').every((x) => /^(Battlefield|Stack|Command|Graveyard)$/.test(x.trim()))) // Echoes of Eternity : « colorless spell … or another colorless permanent »
         && (!p.ValidCause || fgKnown(p.ValidCause)) && (!p.ValidSource || fgKnown(p.ValidSource)) && (!p.ValidTarget || fgKnown(p.ValidTarget)) && /^(True|False)?$/.test(p.CombatDamage || '')
         && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
