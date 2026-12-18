@@ -33055,5 +33055,45 @@ t('Dark Matter Manipulator : +2/+0 par groupe de sept cartes dans le cimetière 
   return true;
 });
 
+// Lot 677. Caustic Bronco — « You lose life … if this creature isn't saddled. Otherwise, each opponent
+// loses that much life. » : le filtre Forge Card.IsSaddled / Creature.IsSaddled (ConditionPresent$ et
+// ValidCard$) n'était pas reconnu, donc le déclencheur restait bloqué en « ✋ à faire à la main ».
+const CAUSTIC_BRONCO = {
+  key: 'causticBroncoX', name: 'Caustic Bronco', nameFr: null, type: 'Creature — Snake Horse Mount',
+  cost: '{1}{B}', cmc: 2, power: '2', toughness: '2',
+  text: "Whenever this creature attacks, reveal the top card of your library and put it into your hand. You lose life equal to that card's mana value if this creature isn't saddled. Otherwise, each opponent loses that much life.\nSaddle 3 (Tap any number of other creatures you control with total power 3 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)",
+  forge: "Name:Caustic Bronco\nT:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigDig | TriggerDescription$ Whenever CARDNAME attacks, reveal the top card of your library and put it into your hand. You lose life equal to that card's mana value if CARDNAME isn't saddled. Otherwise, each opponent loses that much life.\nSVar:TrigDig:DB$ Dig | DigNum$ 1 | Reveal$ True | ChangeNum$ All | ChangeValid$ Card | DestinationZone$ Hand | RememberChanged$ True | SubAbility$ DBLose\nSVar:DBLose:DB$ LoseLife | LifeAmount$ X | ConditionDefined$ Self | ConditionPresent$ Card.IsSaddled | ConditionCompare$ EQ0 | SubAbility$ DBLoseLifeOpponents\nSVar:DBLoseLifeOpponents:DB$ LoseLife | Defined$ Opponent | ConditionDefined$ Self | ConditionPresent$ Card.IsSaddled | LifeAmount$ X | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:X:Remembered$CardManaCost\nK:Saddle:3",
+};
+
+t('Caustic Bronco : IsSaddled reconnu — non sellé on perd la valeur de mana, sellé les adversaires la perdent', () => {
+  const db2 = Object.assign({}, db, { causticBroncoX: CAUSTIC_BRONCO });
+  const cov = MT.Rules.coverage(db2, 'causticBroncoX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const libKey = k('Hill Giant'), mv = db[libKey].cmc;
+  // 1) Non sellé : on pioche la carte et on perd ses PV égaux à sa valeur de mana.
+  const s = H.game(db2); s.turn = { pid: 'A', n: 10, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const b = H.add(s, 'A', 'causticBroncoX', 'battlefield');
+  const lib = H.add(s, 'A', libKey, 'library');
+  s.players.A.life = 20; s.players.B.life = 20;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: b, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' }); H.resolve(s);
+  if (H.zone(s, lib) !== 'hand') return 'carte du dessus non piochée : ' + H.zone(s, lib);
+  if (s.players.A.life !== 20 - mv) return 'A devrait perdre ' + mv + ' PV (vie ' + s.players.A.life + ')';
+  if (s.players.B.life !== 20) return 'B ne devrait rien perdre (vie ' + s.players.B.life + ')';
+  // 2) Sellé : l'adversaire perd la valeur de mana, on ne perd rien.
+  const s2 = H.game(db2); s2.turn = { pid: 'A', n: 11, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const b2 = H.add(s2, 'A', 'causticBroncoX', 'battlefield');
+  s2.cards[b2].saddled = true;
+  const lib2 = H.add(s2, 'A', libKey, 'library');
+  s2.players.A.life = 20; s2.players.B.life = 20;
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: b2, def: 'B' }); H.act(s2, 'A', { type: 'confirmAttack' }); H.resolve(s2);
+  if (H.zone(s2, lib2) !== 'hand') return 'carte du dessus non piochée (sellé) : ' + H.zone(s2, lib2);
+  if (s2.players.A.life !== 20) return 'A ne devrait rien perdre une fois sellé (vie ' + s2.players.A.life + ')';
+  if (s2.players.B.life !== 20 - mv) return 'B devrait perdre ' + mv + ' PV (vie ' + s2.players.B.life + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
