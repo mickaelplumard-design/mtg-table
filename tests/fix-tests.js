@@ -32813,5 +32813,41 @@ t('Boldwyr Heavyweights : chaque adversaire peut chercher une créature (Defined
 });
 }
 
+const SCOURGE_DB = { key: 'scourgeX', name: 'Scourge of the Skyclaves', nameFr: 'Fléau des Cieux-claves', type: 'Creature — Vampire Cleric', typeFr: 'Créature : vampire et clerc',
+  cost: '{1}{B}', cmc: 2, power: '*', toughness: '*', loyalty: null, layout: 'normal',
+  text: "Kicker {4}{B}\nWhen you cast this spell, if it was kicked, each player loses half their life, rounded up.\nScourge of the Skyclaves's power and toughness are each equal to 20 minus the highest life total among players.",
+  textFr: null,
+  forge: "Name:Scourge of the Skyclaves\nK:Kicker:4 B\nT:Mode$ SpellCast | ValidCard$ Card.Self+kicked | Execute$ TrigLoseLife | TriggerDescription$ When you cast CARDNAME, if it was kicked, each player loses half their life, rounded up.\nSVar:TrigLoseLife:DB$ RepeatEach | RepeatPlayers$ Player | RepeatSubAbility$ DBLoseLife | AILifeThreshold$ 1\nSVar:DBLoseLife:DB$ LoseLife | Defined$ Player.IsRemembered | LifeAmount$ HalfUp\nSVar:HalfUp:PlayerCountRemembered$LifeTotal/HalfUp\nS:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ CARDNAME's power and toughness are each equal to 20 minus the highest life total among players.\nSVar:Y:PlayerCountPlayers$HighestLifeTotal\nSVar:X:SVar$Y/NMinus.20" };
+
+t('Scourge of the Skyclaves : force et endurance = 20 moins le plus haut total de PV parmi les joueurs', () => {
+  const db2 = Object.assign({}, db, { scourgeX: SCOURGE_DB });
+  const cov = MT.Rules.coverage(db2, 'scourgeX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 1, step: 'main1' };
+  s.players.A.life = 14; s.players.B.life = 15;
+  const id = H.add(s, 'A', 'scourgeX', 'battlefield');
+  const c = s.cards[id];
+  let q = MT.Rules.pt(s, c);
+  if (q.p !== 5 || q.t !== 5) return 'à 14/15 il devrait être 5/5, lu ' + q.p + '/' + q.t;
+  // le plus haut total de PV est celui des joueurs (pas seulement des adversaires) et le résultat est borné à 0
+  s.players.A.life = 20; s.players.B.life = 18;
+  q = MT.Rules.pt(s, c);
+  if (q.p !== 0 || q.t !== 0) return 'à 20/18 (le joueur lui-même est le plus haut) il devrait être 0/0, lu ' + q.p + '/' + q.t;
+  s.players.A.life = 14; s.players.B.life = 18;
+  q = MT.Rules.pt(s, c);
+  if (q.p !== 2 || q.t !== 2) return 'à 14/18 il devrait être 2/2, lu ' + q.p + '/' + q.t;
+  s.players.A.life = 10; s.players.B.life = 25;
+  q = MT.Rules.pt(s, c);
+  if (q.p !== 0 || q.t !== 0) return 'à 10/25 (20 − 25 négatif) il devrait être 0/0, lu ' + q.p + '/' + q.t;
+  // trois joueurs : le maximum porte sur tous
+  const s3 = H.game3(db2); s3.phase = 'game'; s3.turn = { pid: 'A', n: 1, step: 'main1' };
+  s3.players.A.life = 14; s3.players.B.life = 18; s3.players.C.life = 11;
+  const id3 = H.add(s3, 'A', 'scourgeX', 'battlefield');
+  const q3 = MT.Rules.pt(s3, s3.cards[id3]);
+  if (q3.p !== 2 || q3.t !== 2) return 'trois joueurs à 14/18/11 : 2/2 attendu, lu ' + q3.p + '/' + q3.t;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

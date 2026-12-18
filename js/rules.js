@@ -7289,7 +7289,7 @@
     return p;
   }
   // Quantité : nombre, X payé, puissance de la cible, compte de permanents… (null si non compris)
-  const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|Twice|HalfUp|HalfDown|Negative|Abs|LimitMax\.\d+|LimitMin\.\d+)$/;
+  const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|NMinus\.\d+|Twice|HalfUp|HalfDown|Negative|Abs|LimitMax\.\d+|LimitMin\.\d+)$/;
   // Statistiques du tour par joueur (PV perdus / gagnés, cartes défaussées…)
   const pst = (s, q) => { const P = s.players[q]; if (!P || !s.turn) return {}; if (!P.tst || P.tst.n !== s.turn.n) P.tst = { n: s.turn.n }; return P.tst; };
   function pstAdd(s, q, k, v) { const T = pst(s, q); if (T.n != null) T[k] = (T[k] || 0) + (v == null ? 1 : v); }
@@ -7446,7 +7446,7 @@
     if (base === 'Count$YourTurns') return true; // Serra Avenger : tours du joueur déjà commencés
     if (base === 'Count$TimesMutated') return true; // Auspicious Starrix : nombre de mutations de la créature
     { const m2 = base.match(/^Count\$MostCardName (.+)$/); if (m2) return fgKnown(m2[1]); } // Endless Atlas : terrains du même nom
-    if (/^(Count\$YourCounters(Experience|Poison|Energy)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCountOpponents\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
+    if (/^(Count\$YourCounters(Experience|Poison|Energy)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCount(Players|Opponents)\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
     if (/^Count\$CountersRemovedThisTurn [A-Z0-9]+ (?:You|Player)$/.test(base)) return true; // « payé ou perdu au moins 4 {E} ce tour-ci » (Izzet Generatorium)
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
@@ -7831,8 +7831,8 @@
       const cval = (x) => (/^\d+$/.test(x) ? +x : fgAmount(s, it, sc, x, ctx));
       n = fgCmp(fgAmount(s, it, sc, mm[1], ctx), mm[2], cval(mm[3])) ? cval(mm[4]) : cval(mm[5]);
     }
-    else if (fgxOk(base) && !/^PlayerCountOpponents\$(Lowest|Highest)LifeTotal$/.test(base)) n = fgxVal(s, it, base, me, you, ctx) || 0;
-    else if ((mm = base.match(/^PlayerCountOpponents\$(Lowest|Highest)LifeTotal$/))) { const ls = living(s).filter((q) => q !== you).map((q) => s.players[q].life); n = ls.length ? (mm[1] === 'Lowest' ? Math.min(...ls) : Math.max(...ls)) : 0; }
+    else if (fgxOk(base) && !/^PlayerCount(Players|Opponents)\$(Lowest|Highest)LifeTotal$/.test(base)) n = fgxVal(s, it, base, me, you, ctx) || 0;
+    else if ((mm = base.match(/^PlayerCount(Players|Opponents)\$(Lowest|Highest)LifeTotal$/))) { const ls = living(s).filter((q) => mm[1] === 'Players' || q !== you).map((q) => s.players[q].life); n = ls.length ? (mm[2] === 'Lowest' ? Math.min(...ls) : Math.max(...ls)) : 0; }
     else {
       const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(?:\$(Greatest)?Card(Power|Toughness|ManaCost)|\$(Colors)|\$(CardTypes)|\$CardCounters\.([A-Z0-9]+)|\$(DifferentCardNames))?$/);
       const ZN = { Hand: 'hand', Graveyard: 'graveyard', Exile: 'exile', Library: 'library', Battlefield: 'battlefield', Stack: 'stack' }; const zs = !cv[1] ? ['battlefield'] : cv[1] === 'All' ? ['battlefield', 'graveyard', 'hand', 'exile', 'library'] : cv[1].split(',').map((z) => ZN[z]);
@@ -7852,7 +7852,7 @@
     }
     for (const o of ops) {
       const k = /^[A-Za-z]/.test(o.split('.')[1] || '') ? fgAmount(s, it, sc, o.split('.')[1], ctx) : +(o.split('.')[1] || 0);
-      if (/^Times/.test(o)) n *= k; else if (/^Plus/.test(o)) n += k; else if (/^Minus/.test(o)) n -= k; else if (o === 'Twice') n *= 2;
+      if (/^Times/.test(o)) n *= k; else if (/^Plus/.test(o)) n += k; else if (/^Minus/.test(o)) n -= k; else if (/^NMinus/.test(o)) n = Math.max(0, k - n); else if (o === 'Twice') n *= 2;
       else if (o === 'HalfUp') n = Math.ceil(n / 2); else if (o === 'HalfDown') n = Math.floor(n / 2); else if (o === 'Negative') n = -n;
       else if (o === 'Abs') n = Math.abs(n);
       else if (/^LimitMax/.test(o)) n = Math.min(n, k); else if (/^LimitMin/.test(o)) n = Math.max(n, k);
