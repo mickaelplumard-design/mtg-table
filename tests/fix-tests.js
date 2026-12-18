@@ -34255,5 +34255,40 @@ t('Lot 697 : Dark Apostle — cascade au prochain sort non-créature, consommé'
   return true;
 });
 
+t('Lot 698 : Storm Cauldron — terrain supplémentaire pour chaque joueur et retour du terrain engagé pour du mana', () => {
+  const kk = '5a51b168-02d1-4eb4-8ccc-614ab6f6cffa';
+  const cov = MT.Rules.coverage(db, kk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  H.add(s, 'A', kk, 'battlefield');
+  const a1 = H.add(s, 'A', k('Forest'), 'hand');
+  const a2 = H.add(s, 'A', k('Forest'), 'hand');
+  const a3 = H.add(s, 'A', k('Forest'), 'hand');
+  MT.Rules.sba(s);
+  H.act(s, 'A', { type: 'cast', id: a1 }); H.resolve(s);
+  if (H.zone(s, a1) !== 'battlefield') return 'premier terrain attendu au champ de bataille';
+  const c2 = MT.Rules.castCheck(s, 'A', a2);
+  if (!c2.ok) return 'avec Storm Cauldron, le deuxième terrain doit être jouable : ' + c2.why;
+  H.act(s, 'A', { type: 'cast', id: a2 }); H.resolve(s);
+  if (H.zone(s, a2) !== 'battlefield') return 'deuxième terrain attendu au champ de bataille';
+  if (MT.Rules.castCheck(s, 'A', a3).ok) return 'un troisième terrain ne doit pas être jouable';
+  // chaque joueur : B joue lui aussi deux terrains pendant son tour
+  H.nextTurn(s);
+  for (let i = 0; i < 30 && !(s.turn.pid === 'B' && s.turn.step === 'main1' && s.prio && s.prio.pid === 'B'); i++) {
+    if ((s.choices || []).length) H.answer(s); else H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+  }
+  const b1 = H.add(s, 'B', k('Forest'), 'hand');
+  const b2 = H.add(s, 'B', k('Forest'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: b1 }); H.resolve(s);
+  if (H.zone(s, b1) !== 'battlefield') return 'B devait jouer son premier terrain';
+  if (!MT.Rules.castCheck(s, 'B', b2).ok) return 'B doit aussi disposer du terrain supplémentaire';
+  // déclencheur : un terrain engagé pour du mana revient en main
+  H.act(s, 'B', { type: 'tapMana', id: b1 });
+  H.resolve(s);
+  if (H.zone(s, b1) !== 'hand') return 'le terrain engagé pour du mana devait revenir en main : ' + H.zone(s, b1);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

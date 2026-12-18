@@ -1742,6 +1742,12 @@
       // « Players have no maximum hand size » (Anvil of Bogardan) / « You have no maximum hand size » (Reliquary Tower)
       const noMax = (p) => p.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(p.Affected || '') && p.SetMaxHandSize === 'Unlimited' && only(p, ['Mode', 'Affected', 'SetMaxHandSize', 'Description', 'EffectZone']) && (p.EffectZone || 'Battlefield') === 'Battlefield';
       if (mine.length && mine.every(noMax)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'nomax', who: p.Affected }); continue; }
+      // « Each player may play an additional land during each of their turns. » (Storm Cauldron) :
+      // S:Mode$ Continuous | Affected$ Player | AdjustLandPlays$ 1 (ou 2, ou Unlimited).
+      const landPlays = (p) => p.Mode === 'Continuous' && /^(You|Player)$/.test(String(p.Affected || ''))
+        && /^(?:[0-9]+|Unlimited)$/.test(String(p.AdjustLandPlays || '')) && only(p, ['Mode', 'Affected', 'AdjustLandPlays', 'Description', 'EffectZone'])
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      if (mine.length && mine.every(landPlays)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'land', n: p.AdjustLandPlays === 'Unlimited' ? 99 : +p.AdjustLandPlays, all: p.Affected === 'Player' }); continue; }
       // « Spend only mana produced by creatures to cast this spell. » (Myr Superion) :
       // S:Mode$ ManaRestriction | ValidSource$ Creature.inZoneBattlefield | EffectZone$ All — restriction de
       // paiement du sort lui-même (pas de ValidCard) ; les sources autorisées sont filtrées au lancement (castCheck).
