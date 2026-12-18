@@ -1430,7 +1430,8 @@
       // recopiées par fgGainActs.
       const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfDefined', 'GainsAbilitiesOfZones', 'GainsAbilitiesLimitPerTurn', 'GainsValidAbilities', 'TopCardOfLibraryIs', 'ManaConversion', 'Description', 'EffectZone'])
         && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-        && ((p.GainsAbilitiesOfDefined === 'ExiledWith' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
+        && ((p.GainsAbilitiesOf === 'Card.counters_GE1_BRAIN' && p.GainsAbilitiesOfZones === 'Exile' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
+          || (p.GainsAbilitiesOfDefined === 'ExiledWith' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature.OppCtrl' && p.GainsValidAbilities === 'Activated' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim())
             && (p.ManaConversion == null || /^AnyType->AnyColor$/.test(String(p.ManaConversion))))
           || (p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
@@ -1440,7 +1441,7 @@
           || (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : (p.GainsAbilitiesOf === 'Card.counters_GE1_BRAIN' && p.GainsAbilitiesOfZones === 'Exile') ? 'exileCtr' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -2330,6 +2331,15 @@
           for (const h of bfCards(s)) {
             if (h.ctrl !== c.ctrl || !fgValid(s, c, st.gainAffected || 'Card.YouCtrl', { card: h })) continue;
             for (const o of ex) (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(h, o, j, x); });
+          }
+          continue;
+        }
+        if (st.gainFrom === 'exileCtr') {
+          // « CARDNAME has all activated abilities of all cards in exile with brain counters on them » (Rex, Cyber-Hound) :
+          // chaque carte en exil portant au moins un marqueur cerveau prête ses capacités activées.
+          for (const q of s.order) for (const id of (s.players[q].zones.exile || [])) {
+            const o = s.cards[id]; if (!o || o.token || !(o.counters && (o.counters.brain || 0) >= 1)) continue;
+            (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
           }
           continue;
         }
@@ -9799,8 +9809,8 @@
               if (p.RememberLKI === 'True') { c.lkiCtrl = c.ctrl; me.fgMem = (me.fgMem || []).concat(c.id); }
               St().moveCard(s, ctrl, c.id, to === 'battlefield' ? { zone: 'battlefield', pid: pid2 } : to === 'library' ? { zone: to, pos: p.LibraryPosition === '-1' ? 'bottom' : null } : { zone: to }, true);
               if (p.Tapped === 'True') c.tapped = true;
-              // « … with two additional +1/+1 counters on it » (The Darkness Crystal)
-              if (to === 'battlefield' && p.WithCountersType) for (const ck of fgCtrNames(p.WithCountersType)) addCtr(s, c, ck, p.WithCountersAmount ? amt('WithCountersAmount') : 1);
+              // « … with two additional +1/+1 counters on it » (The Darkness Crystal) ; « Exile it with a brain counter on it » (Rex, Cyber-Hound)
+              if ((to === 'battlefield' || to === 'exile') && p.WithCountersType) for (const ck of fgCtrNames(p.WithCountersType)) addCtr(s, c, ck, p.WithCountersAmount ? amt('WithCountersAmount') : 1);
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
               if (p.ForgetChanged === 'True') me.fgMem = (me.fgMem || []).filter((x) => x !== c.id);
               // « StaticEffect$ Animate » (Portal to Phyrexia, Liliana −3) : la carte revient avec un type et/ou

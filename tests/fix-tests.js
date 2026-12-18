@@ -31213,5 +31213,46 @@ t('Teferi, Who Slows the Sunset : l’emblème (dégager les permanents et pioch
   return true;
 });
 
+t('Rex, Cyber-Hound : marqueur cerveau à l’exil et capacités activées recopiées (GainsAbilitiesOf Card.counters_GE1_BRAIN)', () => {
+  const KR = k('Rex, Cyber-Hound');
+  const cov = MT.Rules.coverage(db, KR);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const rex = H.add(s, 'A', KR, 'battlefield');
+  const cav = H.add(s, 'B', k('Axgard Cavalry'), 'graveyard');
+  const other = H.add(s, 'B', k('Goblin Sharpshooter'), 'exile'); // en exil SANS marqueur cerveau
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pc = { energy: 2 };
+  let acts = MT.Rules.info(db, s.cards[rex]).acts || [];
+  const idx = acts.findIndex((a) => /brain counter/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité cerveau introuvable : ' + JSON.stringify(acts.map((a) => a.effect));
+  if (!H.act(s, 'A', { type: 'activate', id: rex, idx })) return 'activation refusée';
+  const it = (s.stack || []).find((x) => x.srcId === rex);
+  if (!it) return 'la capacité n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: cav }] });
+  H.resolve(s);
+  if (!s.players.B.zones.exile.includes(cav)) return 'la carte n’a pas été exilée';
+  if (((s.cards[cav].counters || {}).brain || 0) !== 1) return 'marqueur cerveau = ' + JSON.stringify(s.cards[cav].counters);
+  if (((s.players.A.pc || {}).energy || 0) !== 0) return 'énergie non payée : ' + JSON.stringify(s.players.A.pc);
+  MT.Rules.sba(s);
+  acts = MT.Rules.info(db, s.cards[rex]).acts || [];
+  const gi = acts.findIndex((a) => a.gainKey === k('Axgard Cavalry'));
+  if (gi < 0) return 'Rex ne recopie pas la capacité de la carte exilée avec un marqueur cerveau (' + acts.length + ' capacités)';
+  if (acts.some((a) => a.gainKey === k('Goblin Sharpshooter'))) return 'une carte en exil sans marqueur cerveau prête sa capacité';
+  if (!H.act(s, 'A', { type: 'activate', id: rex, idx: gi })) return 'activation de la capacité recopiée refusée';
+  const it2 = (s.stack || []).find((x) => x.srcId === rex);
+  if (!it2) return 'la capacité recopiée n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  if (!MT.Rules.kwOf(s, s.cards[bears]).haste) return 'la cible n’a pas gagné la célérité';
+  if (!s.cards[rex].tapped) return 'Rex n’a pas payé le coût {T}';
+  // le marqueur cerveau retiré : la capacité disparaît
+  s.cards[cav].counters.brain = 0; MT.Rules.sba(s);
+  acts = MT.Rules.info(db, s.cards[rex]).acts || [];
+  if (acts.some((a) => a.gainKey === k('Axgard Cavalry'))) return 'la capacité reste alors que le marqueur cerveau a disparu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
