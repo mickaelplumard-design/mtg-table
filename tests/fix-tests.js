@@ -33531,5 +33531,40 @@ t('Crabomination : emerge — sacrifie un artefact, paie le coût réduit, puis 
   return true;
 });
 
+// Ferocious Tigorilla : « This creature enters with your choice of a trample counter or a menace counter on it. »
+// Script Forge : K:ETBReplacement:Other:CounterChoice → PutCounter | ETB$ True | CounterType$ Trample,Menace.
+// La SpellDescription du script porte le rappel entre parenthèses (« (A creature with menace can't be blocked …) »)
+// que info().text ne garde pas : la carte jouait déjà (choix posé à l'arrivée, marqueur mot-clé effectif) mais
+// coverage() la comptait encore comme un manque.
+t('Ferocious Tigorilla : choix à l’arrivée entre marqueur trample et marqueur menace', () => {
+  const key = k('Ferocious Tigorilla');
+  const cov = MT.Rules.coverage(db, key);
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  const enter = (pick) => {
+    const s = H.game(db); s.phase = 'game';
+    const id = H.add(s, 'A', key, 'hand');
+    MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' });
+    const ch = (s.choices || [])[0];
+    if (ch) MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: pick });
+    return { s, id, ch };
+  };
+  const a = enter('Trample');
+  if (!a.ch || a.ch.kind !== 'pick') return 'aucune question de choix de marqueur : ' + JSON.stringify(a.ch && a.ch.kind);
+  if ((a.ch.options || []).join(',') !== 'Trample,Menace') return 'options = ' + JSON.stringify(a.ch.options);
+  if (!/trample/i.test(String((a.ch.labels || [])[0] || ''))) return 'libellé français absent : ' + JSON.stringify(a.ch.labels);
+  const ca = a.s.cards[a.id];
+  if ((ca.counters || {}).trample !== 1) return 'marqueur trample absent : ' + JSON.stringify(ca.counters);
+  if ((ca.counters || {}).menace) return 'les deux marqueurs ont été posés : ' + JSON.stringify(ca.counters);
+  if (!MT.Rules.kwOf(a.s, ca).trample) return 'la créature n’a pas le piétinement';
+  if ((a.s.choices || []).length) return 'question laissée ouverte après le choix';
+  const b = enter('Menace');
+  if (!b.ch) return 'aucune question au second essai';
+  const cb = b.s.cards[b.id];
+  if ((cb.counters || {}).menace !== 1) return 'marqueur menace absent : ' + JSON.stringify(cb.counters);
+  if ((cb.counters || {}).trample) return 'marqueur trample posé en choisissant menace';
+  if (!MT.Rules.kwOf(b.s, cb).menace) return 'la créature n’a pas la menace';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

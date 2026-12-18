@@ -23945,7 +23945,10 @@
       // Remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>) : sa SpellDescription EST la ligne du script
       // (Neverwinter Hydra : « As CARDNAME enters, roll X d6… »), exécutée par onEnter quand la chaîne est comprise.
       if (sc) { const em = /^K:ETBReplacement:Other:(\w+)$/m.exec(String((db[key] || {}).forge || ''));
-        if (em) { const a = fgParams(sc.svar[em[1]] || ''); if (a.SpellDescription && nrmT(a.SpellDescription) === nrmT(l) && !fgWhy(sc, em[1])) continue; } }
+        // Le rappel entre parenthèses du script n'est pas dans info().text (Ferocious Tigorilla :
+        // « (A creature with menace can't be blocked except by two or more creatures.) ») : le retirer
+        // avant la comparaison, sinon une carte qui joue déjà reste comptée comme un manque.
+        if (em) { const a = fgParams(sc.svar[em[1]] || ''); if (a.SpellDescription && nrmT(String(a.SpellDescription).replace(/\s*\([^)]*\)/g, '')) === nrmT(l) && !fgWhy(sc, em[1])) continue; } }
       out.other.push(l);
     }
     if (fgScripted) { out.manual.length = 0; out.trigUnknown.length = 0; out.other.length = 0; } // script complet : rien à signaler
