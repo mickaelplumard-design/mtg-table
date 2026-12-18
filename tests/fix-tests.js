@@ -33566,5 +33566,158 @@ t('Ferocious Tigorilla : choix à l’arrivée entre marqueur trample et marqueu
   return true;
 });
 
+// Lot 686 : « choose an opponent at random » — Raving Dead, Ursine Monstrosity, Knight Rampager, Indoraptor.
+// ChoosePlayer | Random$ True écrivait bien me.chosenPlayer, mais la statique MustAttack de l'effet
+// (« EFFECTSOURCE attacks that player this combat if able ») était refusée par fgEff et la direction
+// n'était pas imposée au combat ; « target opponent chosen at random » (TargetsAtRandom$ True) et
+// « unless they sacrifice a nontoken creature » (UnlessPayer$ ChosenPlayer) étaient refusés aussi.
+const URSINE_686 = { key: 'ursine686', name: 'Ursine Monstrosity', nameFr: 'Monstruosité ursidée',
+  type: 'Creature — Bear Mutant', typeFr: null, cost: '{2}{G}', cmc: 3, power: '3', toughness: '3', loyalty: null, layout: 'normal',
+  text: 'Trample\nAt the beginning of combat on your turn, mill a card and choose an opponent at random. This creature attacks that player this combat if able. Until end of turn, this creature gains indestructible and gets +1/+1 for each card type among cards in your graveyard.',
+  textFr: null,
+  forge: ["Name:Ursine Monstrosity", 'K:Trample',
+    'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ TrigMill | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of combat on your turn, mill a card and choose an opponent at random. CARDNAME attacks that player this combat if able. Until end of turn, CARDNAME gains indestructible and gets +1/+1 for each card type among cards in your graveyard.',
+    'SVar:TrigMill:DB$ Mill | Defined$ You | NumCards$ 1 | SubAbility$ DBChoose',
+    'SVar:DBChoose:DB$ ChoosePlayer | Defined$ You | Choices$ Player.Opponent | Random$ True | SubAbility$ DBEffect',
+    'SVar:DBEffect:DB$ Effect | RememberObjects$ Self | ExileOnMoved$ Battlefield | StaticAbilities$ AttackChosen | Duration$ UntilEndOfCombat | SubAbility$ DBPump',
+    'SVar:AttackChosen:Mode$ MustAttack | ValidCreature$ Card.IsRemembered | MustAttack$ ChosenPlayer | Description$ EFFECTSOURCE attacks that player this combat if able.',
+    'SVar:DBPump:DB$ Pump | Defined$ Self | NumAtt$ +X | NumDef$ +X | KW$ Indestructible',
+    'SVar:X:Count$ValidGraveyard Card.YouOwn$CardTypes'].join('\n') };
+const RAVING_686 = { key: 'raving686', name: 'Raving Dead', nameFr: 'Mort délirant',
+  type: 'Creature — Zombie', typeFr: null, cost: '{4}{B}', cmc: 5, power: '2', toughness: '6', loyalty: null, layout: 'normal',
+  text: 'Deathtouch\nAt the beginning of combat on your turn, choose an opponent at random. This creature attacks that player this combat if able.\nWhenever this creature deals combat damage to a player, that player loses half their life, rounded down.',
+  textFr: null,
+  forge: ["Name:Raving Dead", 'K:Deathtouch',
+    'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ TrigChoose | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of combat on your turn, choose an opponent at random. CARDNAME attacks that player this combat if able.',
+    'SVar:TrigChoose:DB$ ChoosePlayer | Defined$ You | Choices$ Player.Opponent | Random$ True | SubAbility$ DBPump',
+    'SVar:DBPump:DB$ Effect | StaticAbilities$ AttackChosen | Duration$ UntilEndOfCombat',
+    'SVar:AttackChosen:Mode$ MustAttack | ValidCreature$ Card.EffectSource | MustAttack$ ChosenPlayer | Description$ EFFECTSOURCE attacks that player this combat if able.',
+    'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigLoseLifeOpp | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, that player loses half their life, rounded down.',
+    'SVar:TrigLoseLifeOpp:DB$ LoseLife | Defined$ TriggeredTarget | LifeAmount$ RavingXOpp',
+    'SVar:RavingXOpp:TriggeredTarget$LifeTotal/HalfDown'].join('\n') };
+const RAMPAGE_686 = { key: 'rampage686', name: 'Knight Rampager', nameFr: 'Chevalier Saccageur',
+  type: 'Artifact Creature — Knight', typeFr: null, cost: '{4}{R}', cmc: 5, power: '6', toughness: '5', loyalty: null, layout: 'normal',
+  text: 'Trample\nFrenzied Rampage — At the beginning of combat on your turn, choose an opponent at random. This creature attacks that player this combat if able.\nWhen this creature dies, it deals 4 damage to target opponent chosen at random.',
+  textFr: null,
+  forge: ["Name:Knight Rampager", 'K:Trample',
+    'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ TrigChoose | TriggerZones$ Battlefield | TriggerDescription$ Frenzied Rampage — At the beginning of combat on your turn, choose an opponent at random. CARDNAME attacks that player this combat if able.',
+    'SVar:TrigChoose:DB$ ChoosePlayer | Defined$ You | Choices$ Opponent | Random$ True | SubAbility$ DBPump',
+    'SVar:DBPump:DB$ Effect | RememberObjects$ Self | ExileOnMoved$ Battlefield | StaticAbilities$ AttackChosen | Duration$ UntilEndOfCombat',
+    'SVar:AttackChosen:Mode$ MustAttack | ValidCreature$ Card.IsRemembered | MustAttack$ ChosenPlayer | Description$ EFFECTSOURCE attacks that player this combat if able.',
+    'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigDealDamage | TriggerDescription$ When CARDNAME dies, it deals 4 damage to target opponent chosen at random.',
+    'SVar:TrigDealDamage:DB$ DealDamage | ValidTgts$ Opponent | TargetsAtRandom$ True | NumDmg$ 4'].join('\n') };
+
+t('Lot 686 : Ursine Monstrosity — meule, tire un adversaire au hasard, l’attaque et grandit', () => {
+  const db2 = Object.assign({}, db, { ursine686: URSINE_686 });
+  const cov = MT.Rules.coverage(db2, 'ursine686');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game3(db2); s.turn = { pid: 'A', n: 7, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  const u = H.add(s, 'A', 'ursine686', 'battlefield');
+  H.add(s, 'A', k('Hill Giant'), 'library');
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard'); H.add(s, 'A', k('Sol Ring'), 'graveyard'); H.add(s, 'A', k('Swamp'), 'graveyard');
+  const lib0 = s.players.A.zones.library.length;
+  const rnd0 = Math.random; Math.random = () => 0.99;
+  try { MT.Rules._fg.enter(s, 'bcombat'); } finally { Math.random = rnd0; }
+  H.resolve(s);
+  const c = s.cards[u];
+  if (s.players.A.zones.library.length !== lib0 - 1) return 'la carte du dessus n’a pas été meulée';
+  if (!['B', 'C'].includes(c.forceAtkPid)) return 'adversaire tiré au hasard : ' + c.forceAtkPid;
+  const other = c.forceAtkPid === 'B' ? 'C' : 'B';
+  const q = MT.Rules.pt(s, c);
+  if (q.p !== 6 || q.t !== 6) return '3/3 + 3 types de cartes au cimetière = 6/6 attendu, lu ' + q.p + '/' + q.t;
+  if (!MT.Rules.kwOf(s, c).indestructible) return 'indestructible absent';
+  s.turn = { pid: 'A', n: 7, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: u, def: other });
+  if (s.combat.attackers[u] !== other) return 'l’attaque déclarée sur ' + other + ' n’a pas été enregistrée : ' + JSON.stringify(H.log(s, 2));
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.combat.declared) return 'attaque acceptée sur ' + other + ' alors que l’adversaire tiré est ' + c.forceAtkPid;
+  H.act(s, 'A', { type: 'attack', id: u, def: c.forceAtkPid });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!s.combat.declared) return 'attaque sur ' + c.forceAtkPid + ' refusée : ' + JSON.stringify(H.log(s, 2));
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
+t('Lot 686 : Raving Dead — la direction de l’attaque est le joueur tiré au hasard', () => {
+  const db2 = Object.assign({}, db, { raving686: RAVING_686 });
+  const cov = MT.Rules.coverage(db2, 'raving686');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game3(db2); s.turn = { pid: 'A', n: 8, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  const rd = H.add(s, 'A', 'raving686', 'battlefield');
+  const rnd0 = Math.random; Math.random = () => 0;
+  try { MT.Rules._fg.enter(s, 'bcombat'); } finally { Math.random = rnd0; }
+  H.resolve(s);
+  const chosen = s.cards[rd].forceAtkPid;
+  if (!['B', 'C'].includes(chosen)) return 'adversaire tiré au hasard : ' + chosen;
+  const other = chosen === 'B' ? 'C' : 'B';
+  s.turn = { pid: 'A', n: 8, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: rd, def: other });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.combat.declared) return 'attaque acceptée sur ' + other + ' alors que l’adversaire tiré est ' + chosen;
+  H.act(s, 'A', { type: 'attack', id: rd, def: chosen });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!s.combat.declared) return 'attaque sur ' + chosen + ' refusée : ' + JSON.stringify(H.log(s, 2));
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
+t('Lot 686 : Knight Rampager — attaque le joueur tiré puis 4 blessures à un adversaire tiré au hasard à sa mort', () => {
+  const db2 = Object.assign({}, db, { rampage686: RAMPAGE_686 });
+  const cov = MT.Rules.coverage(db2, 'rampage686');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game3(db2); s.turn = { pid: 'A', n: 9, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  const kr = H.add(s, 'A', 'rampage686', 'battlefield');
+  const rnd0 = Math.random; Math.random = () => 0.99;
+  try { MT.Rules._fg.enter(s, 'bcombat'); } finally { Math.random = rnd0; }
+  H.resolve(s);
+  if (!['B', 'C'].includes(s.cards[kr].forceAtkPid)) return 'adversaire tiré au hasard : ' + s.cards[kr].forceAtkPid;
+  Math.random = () => 0;
+  try { MT.Rules.dealDamage(s, s.cards[kr], 'A', s.cards[kr], 10, false); MT.Rules.sba(s); } finally { Math.random = rnd0; }
+  const it = (s.stack || []).find((x) => x.key === 'rampage686');
+  if (!it) return 'le déclencheur de mort n’est pas sur la pile : ' + JSON.stringify((s.stack || []).map((x) => x.text));
+  if (it.needT) return 'la cible du déclencheur de mort est demandée au joueur (TargetsAtRandom)';
+  if (!it.targets || !it.targets.length) return 'aucune cible tirée au hasard';
+  H.resolve(s);
+  const lost = ['B', 'C'].filter((q) => s.players[q].life === 16);
+  if (lost.length !== 1) return 'un seul adversaire doit perdre 4 PV : B=' + s.players.B.life + ', C=' + s.players.C.life;
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
+t('Lot 686 : Indoraptor — rage : adversaire au hasard, sacrifie une créature non-jeton ou subit les blessures', () => {
+  const indKey = k('Indoraptor, the Perfect Hybrid');
+  const prep = () => {
+    const s = H.game3(db); s.turn = { pid: 'A', n: 10, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const ind = H.add(s, 'A', indKey, 'battlefield');
+    const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const bearC = H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+    const rnd0 = Math.random; Math.random = () => 0;
+    try { MT.Rules._fg.fire(s, 'F:DamageDoneOnce', { card: s.cards[bearC], other: s.cards[ind], pid: 'C', dmg: 1 }); } finally { Math.random = rnd0; }
+    if (!(s.stack || []).some((x) => x.key === indKey)) return null;
+    return { s, ind, bearB, bearC };
+  };
+  const a = prep();
+  if (!a) return 'déclencheur de rage absent';
+  const pv = H.pickValue; H.pickValue = '__none';
+  try { H.resolve(a.s); } finally { H.pickValue = pv; }
+  const hit = ['B', 'C'].filter((q) => a.s.players[q].life === 17);
+  if (hit.length !== 1) return 'un seul adversaire doit subir 3 blessures : B=' + a.s.players.B.life + ', C=' + a.s.players.C.life;
+  if (H.zone(a.s, a.bearB) !== 'battlefield' || H.zone(a.s, a.bearC) !== 'battlefield') return 'aucune créature ne devait être sacrifiée';
+  if ((a.s.choices || []).length) return 'question laissée ouverte';
+  const b = prep();
+  if (!b) return 'second déclencheur de rage absent';
+  H.resolve(b.s);
+  const sac = [b.bearB, b.bearC].filter((id) => H.zone(b.s, id) === 'graveyard');
+  if (sac.length !== 1) return 'une seule créature non-jeton devait être sacrifiée (sacrifiées = ' + sac.length + ')';
+  if (b.s.players.B.life !== 20 || b.s.players.C.life !== 20) return 'personne ne doit perdre de PV après le sacrifice : B=' + b.s.players.B.life + ', C=' + b.s.players.C.life;
+  if (b.s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

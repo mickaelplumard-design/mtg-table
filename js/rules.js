@@ -7214,7 +7214,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -8228,6 +8228,11 @@
       // mémorisée ; le drapeau vit dans fgEff jusqu'à la fin du tour (lu par fgStat CantSacrifice).
       else if (st.Mode === 'CantSacrifice' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(String(st.ValidCard || ''))
         && only(st, ['Mode', 'ValidCard', 'Description', 'Secondary']) && p.RememberObjects) out.push({ k: 'cantSac', st });
+      // « EFFECTSOURCE attacks that player this combat if able. » (Raving Dead, Ursine Monstrosity, Knight Rampager) :
+      // statique MustAttack portée par l'effet, direction limitée au joueur choisi (ChoosePlayer ChosenPlayer).
+      else if (st.Mode === 'MustAttack' && /^(?:(?:Card|Creature|Permanent)\.(?:IsRemembered|EffectSource))$/.test(String(st.ValidCreature || ''))
+        && /^(?:ChosenPlayer|Player\.Chosen)$/.test(String(st.MustAttack || '')) && eot
+        && only(st, ['Mode', 'ValidCreature', 'MustAttack', 'Description'])) out.push({ k: 'mustAttackP', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -8449,7 +8454,7 @@
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc) && /^You$/.test(String(p.UnlessPayer || '')))) // « you may pay {X}. When you do, … » (Rose Room Treasurer)
             : (!p.UnlessResolveSubs && unlPayOk);
-        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
+        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -9438,8 +9443,8 @@
         }
         if (scx && !lc && !dc && !pe) { // « … unless that player sacrifices a creature » (Torment of Hailfire, Indulgent Tormentor), « any opponent may sacrifice » (Clackbridge Troll)
           const need = +scx[1], spec = scx[2];
-          const lbl = /^Creature$/i.test(spec) ? 'une créature' : /^Artifact$/i.test(spec) ? 'un artefact' : /^Enchantment$/i.test(spec) ? 'un enchantement'
-            : /^Land$/i.test(spec) ? 'un terrain' : /^Permanent\.nonLand$/i.test(spec) ? 'un permanent non-terrain' : spec.replace(/\./g, ' ').toLowerCase();
+          const lbl = /^Creature\.!token$/i.test(spec) ? 'une créature non-jeton' : (scx[3] && /^[a-zàâäéèêëîïôöùûüç]/i.test(scx[3]) ? scx[3] : /^Creature$/i.test(spec) ? 'une créature' : /^Artifact$/i.test(spec) ? 'un artefact' : /^Enchantment$/i.test(spec) ? 'un enchantement'
+            : /^Land$/i.test(spec) ? 'un terrain' : /^Permanent\.nonLand$/i.test(spec) ? 'un permanent non-terrain' : spec.replace(/\./g, ' ').toLowerCase());
           const qs = payersAll.length ? payersAll : (payer ? [payer] : []);
           const sacOf = (q) => bfCards(s).filter((cc) => cc && cc.ctrl === q && fgValid(s, me, spec, { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc }));
           const qOk = qs.find((q) => sacOf(q).length >= need);
@@ -11458,6 +11463,17 @@
             // « That token attacks this combat if able » (Howlsquad Heavy) : la statique MustAttack de l'effet ne
             // se contente pas de rester dans fgEff — elle pose le drapeau lu par confirmAttack (c.forceAtk).
             if (k === 'mustAttack') for (const c of rem.filter(onBf)) { c.forceAtk = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 attaque ce combat si possible (§0).`, [me.key, c.key]); }
+            // « CARDNAME attacks that player this combat if able » (Raving Dead, Ursine Monstrosity, Knight Rampager) :
+            // la cible est la carte mémorisée (ou la source pour Card.EffectSource), la direction le joueur choisi.
+            if (k === 'mustAttackP') {
+              const cp0 = (cardOf(me.id) || me).chosenPlayer || me.chosenPlayer || null;
+              const tgtC = /EffectSource/.test(String(st.ValidCreature || '')) ? [cardOf(me.id) || me] : rem;
+              for (const c of tgtC.filter(onBf)) {
+                c.forceAtk = s.turn ? s.turn.n : 0;
+                if (cp0 && s.players[cp0]) c.forceAtkPid = cp0;
+                L(s, ctrl, `§1 attaque ${cp0 && s.players[cp0] ? pn(s, cp0) : 'le joueur choisi'} ce combat si possible (§0).`, [me.key, c.key], 'sys');
+              }
+            }
             if (k === 'goadHost') for (const c of rem.filter(onBf)) { c.goads = (c.goads || []).concat({ by: ctrl, perm: true, host: me.id }); L(s, ctrl, `§1 est provoqué(e) tant que §0 reste sur le champ de bataille.`, [me.key, c.key]); }
             if (k === 'cantSac') for (const c of rem.filter(onBf)) { // Slicer : « it can't be sacrificed this turn »
               s.fgEff = (s.fgEff || []).concat({ k: 'cantSac', ids: [c.id], ctrl, srcId: me.id, until, n: n0 });
@@ -11702,7 +11718,7 @@
           if (p.Random === 'True') {
             const q = cands[Math.floor(Math.random() * cands.length)];
             me.chosenPlayer = q; L(s, ctrl, `${pn(s, chooser)} choisit au hasard ${pn(s, q)} (§0).`, [me.key], 'roll');
-            if (p.SubAbility) { const cx = Object.assign({}, ctx, { ok: false }); forgeRun(s, it, sc, p.SubAbility, cx); ctx.ti = cx.ti; }
+            // la suite (SubAbility) est enchaînée par la boucle de forgeRun : ne pas l'appeler deux fois
             break;
           }
           addPick(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un joueur'}`, cands, { op: 'fgPick', what: 'player', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, cands.map((q) => pn(s, q)));
@@ -18258,6 +18274,15 @@
       // la cible se choisit côté adversaire — on réutilise le mécanisme de « nouvelles cibles » (retarget)
       // pour que la fenêtre s'ouvre chez lui et que l'action setTargets vienne de son pid.
       if (item && tgtOpp) { const chooser = living(s).find((q) => q !== c.ctrl); if (chooser) item.retarget = chooser; }
+      // « it deals 4 damage to target opponent chosen at random » (Knight Rampager) : la cible se tire au hasard
+      // à la mise sur la pile (TargetsAtRandom$ True) — aucune question au joueur.
+      if (item && item.needT && t.fg && t.fg.Execute) { try {
+        const feR = fgEntry(s, item); const ndR = feR && fgNode(feR.sc, feR.ref);
+        if (ndR && ndR.TargetsAtRandom === 'True') {
+          const csR = tgtCands(s, c.ctrl, item.sid);
+          if (csR.length) { item.targets = [csR[Math.floor(Math.random() * csR.length)]]; item.needT = false; L(s, c.ctrl, `${pn(s, c.ctrl)} choisit au hasard la cible de §0.`, [c.key], 'roll'); }
+        }
+      } catch (e) { /* ciblage aléatoire : on laisse la question si le tirage échoue */ } }
       if (tgtDefer) item.fgDeferTgt = true;
       // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
       // sinon la fenêtre de ciblage s'ouvre vide (Kamiz sur une créature protégée).
@@ -23473,6 +23498,9 @@
           const must = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c) && !c.tapped && canAttack(s, c) && (info(s.db, c).rmods.some((m) => m.k === 'mustAttack') || goadsOf(s, c).length || fgStat(s, 'MustAttack', { card: c }) || c.forceAtk === s.turn.n));
           const miss = must.find((c) => !cb.attackers[c.id]);
           if (miss) { warn(s, pid, '§0 doit attaquer ce combat (s’il le peut).', [miss.key]); return true; }
+          // « CARDNAME attacks that player this combat if able » (Raving Dead, Ursine Monstrosity, Knight Rampager)
+          const badDir = ids.map((x) => s.cards[x]).find((c) => c && c.forceAtk === s.turn.n && c.forceAtkPid && s.players[c.forceAtkPid] && cb.attackers[c.id] !== c.forceAtkPid);
+          if (badDir) { warn(s, pid, `§0 doit attaquer ${pn(s, badDir.forceAtkPid)} ce combat (s’il le peut).`, [badDir.key]); return true; }
           const others = (c) => living(s).filter((q) => q !== pid && !goadsOf(s, c).some((g) => g.by === q));
           const bad = ids.map((x) => s.cards[x]).find((c) => c && goadsOf(s, c).some((g) => g.by === cb.attackers[c.id]) && others(c).length);
           // AttackRestrict (Silent Arbiter, Crawlspace…) / AttackRequirement (War's Toll)
