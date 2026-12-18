@@ -303,7 +303,7 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders', 'ValidDefender',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
@@ -827,7 +827,7 @@
       && !FG_VPARAMS.some((k) => p[k] != null && !fgKnown(p[k]))
       && !(p.Mode === 'Phase' && fgStepList(p).some((x) => x == null))
       && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmpOk(p.SVarCompare) && cmpOk(p.PresentCompare)
-      && (p.PresentZone == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.PresentZone))
+      && (p.PresentZone == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.PresentZone)) && (p.PresentDefined == null || p.PresentDefined === 'Self')
       && (p.CounterType == null || /^[A-Z0-9]+$/.test(p.CounterType)) && (p.Number == null || /^\d+$/.test(p.Number)) && (p.OneOff == null || p.OneOff === 'True')
       && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
@@ -1893,6 +1893,11 @@
     if (pres != null) {
       const zone = String((pre ? k('Zone') : p.PresentZone) || 'Battlefield').toLowerCase();
       const tgid = it && (it.ctxId || it.srcId); // carte du déclencheur, pour « !TriggeredCard »
+      // « PresentDefined$ Self | IsPresent$ Card.tapped » (Survival : « if CARDNAME is tapped ») :
+      // la condition porte sur la carte source elle-même, pas sur le champ de bataille entier.
+      if (!pre && p.PresentDefined === 'Self') {
+        if (!cmp(fgValid(s, c, pres, { card: c, trigId: tgid }) ? 1 : 0, p.PresentCompare)) return false;
+      } else {
       // Le jeu défini par ConditionDefined$ peut contenir des JOUEURS (RememberPut sur un marqueur de
       // joueur : « ConditionDefined$ Remembered | ConditionPresent$ Player », Synth Eradicator, Play with
       // Fire) — les anciens filtres ne gardaient que les cartes et « Player » comptait donc toujours 0.
@@ -1902,6 +1907,7 @@
       } else {
         const pool = zone === 'battlefield' ? bfCards(s) : [].concat(...s.order.map((q) => (s.players[q].zones[zone] || []).map((id) => s.cards[id]))).filter(Boolean);
         if (!cmp(pool.filter((x) => fgValid(s, c, pres, { card: x, trigId: tgid })).length, pre ? k('Compare') : p.PresentCompare)) return false;
+      }
       }
     }
     const sv = pre ? k('CheckSVar') : p.CheckSVar;
@@ -7039,7 +7045,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
@@ -10939,7 +10945,11 @@
                 if (p.SubAbility) { const fe0 = fgEntry(s, it); if (fe0) forgeRun(s, it, fe0.sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti }); }
                 break;
               }
-              startDig(s, ctrl, top, { what: 'card', n: valid.length, dest: p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : p.DestinationZone === 'Library' ? 'top' : 'hand', rest: restR, reveal: p.Reveal === 'True', fg: p.ChangeValid || null, libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: me.id, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
+              // « creature and/or Vehicle cards with different powers » (Rip, Spawn Hunter) : les cartes choisies
+              // doivent avoir des forces toutes différentes → plafond = nombre de forces distinctes parmi les valides.
+              const dp = p.WithDifferentPowers === 'True';
+              const dpN = dp ? new Set(valid.map((id) => pt(s, s.cards[id]).p)).size : valid.length;
+              startDig(s, ctrl, top, { what: 'card', n: dpN, dest: p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : p.DestinationZone === 'Library' ? 'top' : 'hand', rest: restR, reveal: p.Reveal === 'True', fg: p.ChangeValid || null, libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: me.id, dp, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
               return;
             }
             if (p.ChangeNum === 'All') {
@@ -17373,6 +17383,7 @@
   }
   function matchSearch(s, c, spec) {
     if (!spec || !c || !c.key) return !!(c && c.key);
+    if (spec.dp && (spec.powP || []).length && (spec.powP || []).includes(pt(s, c).p)) return false; // forces différentes : force déjà prise
     if (spec.fg) return fgValid(s, spec.fgSrc, spec.fg, { card: c }); // recherche d'un script Forge (« Land.Basic »)
     const d = s.db[c.key] || {};
     if (spec.name && !new RegExp('^' + spec.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(d.name || '')) return false;
@@ -17417,11 +17428,12 @@
     const spec = cardSpec(o.what);
     p.searching = true; p.peek = top.slice();
     p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null, atkPid: o.atkPid || null, libPid: o.libPid || null, fd: !!o.fd, withCtr: o.withCtr || null }, spec);
+    if (o.dp) Object.assign(p.search, { dp: true, powP: [] }); // forces différentes : forces déjà choisies
     if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     const DFR = { ex: 'en exil', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', hide: 'exilée face cachée (Dissimulation)', top: 'sur le dessus, dans l’ordre (la 1re choisie au-dessus)', bottom: 'au-dessous de la bibliothèque' };
     if (o.dest === 'top' && !o.reveal) p.search.reveal = false;
-    p.search.label = `${p.search.n > 1 ? 'jusqu’à ' + p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''} parmi les ${top.length} du dessus → ${DFR[o.dest]}`;
+    p.search.label = `${p.search.n > 1 ? 'jusqu’à ' + p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${o.dp ? ' de forces différentes' : ''} parmi les ${top.length} du dessus → ${DFR[o.dest]}`;
     const any = top.some((id) => matchSearch(s, s.cards[id], p.search));
     L(s, pid, `🔎 ${pn(s, pid)} regarde les ${top.length} cartes du dessus ${o.libPid && o.libPid !== pid ? 'de la bibliothèque de ' + pn(s, o.libPid) : 'de sa bibliothèque'} : ${p.search.label}${any ? '' : ' (aucune carte valide)'}.`, [], 'sys');
   }
@@ -17496,6 +17508,7 @@
     const loc = St().locate(s, id);
     const LQ = sp.libPid && s.players[sp.libPid] ? sp.libPid : pid; // bibliothèque d'un autre joueur (Gonti)
     if (!loc || loc.pid !== LQ || loc.zone !== (sp.zone || 'library')) return;
+    if (sp.dp && (sp.powP || []).includes(pt(s, c).p)) { warn(s, pid, `Les cartes choisies doivent avoir des forces différentes (force ${pt(s, c).p} déjà choisie).`); return; }
     if (sp.top && !sp.top.includes(id)) { if (sp.limit) warn(s, pid, `Recherche limitée aux ${sp.limit} premières cartes : ${St().cardName(s, c)} n'est pas accessible.`); return; }
     if (!matchSearch(s, c, sp)) { warn(s, pid, `Cette carte ne correspond pas à la recherche (${sp.label}).`); return; }
     { // Opposition Agent : la carte trouvée est exilée, et son contrôleur peut la jouer
@@ -17513,7 +17526,7 @@
     }
     let dest = sp.dests[Math.min(sp.picked, sp.dests.length - 1)];
     if (sp.putPickedTo && dest === 'hand') dest = 'bf';
-    sp.picked++; if (!s.lastSearch || s.lastSearch.key !== sp.key) s.lastSearch = { key: sp.key, pid, ids: [] }; s.lastSearch.ids.push(id);
+    sp.picked++; if (sp.dp) sp.powP = (sp.powP || []).concat(pt(s, c).p); if (!s.lastSearch || s.lastSearch.key !== sp.key) s.lastSearch = { key: sp.key, pid, ids: [] }; s.lastSearch.ids.push(id);
     if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key], 'reveal');
     if (sp.loseMV && dest !== 'fb') { const mv = (s.db[c.key] || {}).cmc || 0; loseLife(s, pid, mv); L(s, pid, pn(s, pid) + ' perd ' + mv + ' PV (valeur de mana de §0).', [c.key], 'life'); }
     if (dest === 'fb') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne flashback jusqu'à la fin du tour (affichée à côté de la main).`, [c.key]); }

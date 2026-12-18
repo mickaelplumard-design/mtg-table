@@ -30951,5 +30951,53 @@ t('Breath of Fury : sacrifie la créature enchantée, s’attache à la créatur
   return true;
 });
 
+t('Rip, Spawn Hunter : 2e phase principale, engagée → révèle X = force, créatures/véhicules de forces différentes en main, force en double refusée', () => {
+  const K2 = 'rip:test';
+  const FG = [
+    'Name:Rip, Spawn Hunter',
+    'T:Mode$ Phase | Phase$ Main | PhaseCount$ 2 | ValidPlayer$ You | PresentDefined$ Self | IsPresent$ Card.tapped | TriggerZones$ Battlefield | Execute$ TrigDig | TriggerDescription$ Survival — At the beginning of your second main phase, if CARDNAME is tapped, reveal the top X cards of your library, where X is its power. Put any number of creature and/or Vehicle cards with different powers from among them into your hand. Put the rest on the bottom of your library in a random order.',
+    'SVar:TrigDig:DB$ Dig | DigNum$ X | ChangeNum$ Any | WithDifferentPowers$ True | ChangeValid$ Creature,Vehicle | RestRandomOrder$ True | ForceRevealToController$ True',
+    'SVar:X:Count$CardPower',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    [K2]: { key: K2, name: 'Rip, Spawn Hunter', nameFr: "Rip, chasseuse d'engeances", type: 'Legendary Creature — Human Survivor', cost: '{2}{G}{W}', cmc: 4, power: '4', toughness: '4',
+      text: "Survival — At the beginning of your second main phase, if Rip is tapped, reveal the top X cards of your library, where X is its power. Put any number of creature and/or Vehicle cards with different powers from among them into your hand. Put the rest on the bottom of your library in a random order.",
+      forge: FG },
+    togre: { key: 'togre', name: 'Ogre de test', type: 'Creature — Ogre', power: '2', toughness: '2', cmc: 3, text: '' },
+    tcab: { key: 'tcab', name: 'Véhicule de test', type: 'Artifact — Vehicle', power: '3', toughness: '3', cmc: 2, text: '' },
+  });
+  const s = H.game(db2);
+  const rip = H.add(s, 'A', K2, 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library'); // 2/2
+  const ogre = H.add(s, 'A', 'togre', 'library');             // 2/2 (même force)
+  const cab = H.add(s, 'A', 'tcab', 'library');               // véhicule 3/3
+  const forest = H.add(s, 'A', k('Forest'), 'library');
+  s.players.A.zones.library = [bears, ogre, cab, forest];
+  // contre-épreuve : Rip non engagée → aucun déclencheur
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  if (s.players.A.search || (s.stack || []).length) return 'déclenché alors que Rip n’est pas engagée';
+  s.cards[rip].tapped = true;
+  // contre-épreuve : première phase principale → rien
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main1', pid: 'A' }); H.resolve(s);
+  if (s.players.A.search || (s.stack || []).length) return 'déclenché à la première phase principale';
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp || !s.players.A.searching) return 'la fenêtre de fouille ne s’est pas ouverte (pile=' + (s.stack || []).length + ', choix=' + (s.choices || []).length + ')';
+  if ((sp.top || []).length !== 4) return 'cartes regardées = ' + (sp.top || []).length + ' (4 = force de Rip attendues)';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: bears });
+  if (H.zone(s, bears) !== 'hand') return 'Grizzly Bears n’est pas allée en main (' + H.zone(s, bears) + ')';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: ogre }); // force 2 déjà prise : refus
+  if (H.zone(s, ogre) !== 'library') return 'une seconde carte de force 2 a été prise (forces différentes ignorées)';
+  if (!s.players.A.search) return 'la fenêtre s’est fermée après le refus';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: cab });
+  if (H.zone(s, cab) !== 'hand') return 'le véhicule de force 3 n’est pas allé en main (' + H.zone(s, cab) + ')';
+  if (s.players.A.search) return 'la fenêtre est restée ouverte après les deux cartes';
+  if (H.zone(s, ogre) !== 'library' || H.zone(s, forest) !== 'library' || s.players.A.zones.library.length !== 2) return 'le reste n’est pas au-dessous : biblio = ' + s.players.A.zones.library.length;
+  const cov = MT.Rules.coverage(db2, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
