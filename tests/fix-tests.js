@@ -34290,5 +34290,34 @@ t('Lot 698 : Storm Cauldron — terrain supplémentaire pour chaque joueur et re
   return true;
 });
 
+t('Lot 699 : Wild Pair — recherche d’une créature de même force+endurance totale (filtre Forge totalPT_EQX)', () => {
+  const y0 = H.yes; H.yes = true;
+  try {
+    const kk = '4fdde84f-4103-4209-a296-60d1bf94af65';
+    const cov = MT.Rules.coverage(db, kk);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+    const s = H.game(db);
+    H.add(s, 'A', kk, 'battlefield');
+    // une 2/2 (total 4) dans la bibliothèque, une 3/3 (total 6) qui ne doit pas être prise
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'library');
+    // créature 2/2 (total 4) lancée depuis la main : déclenche Wild Pair
+    const cast2 = H.add(s, 'A', k('Axgard Cavalry'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: cast2, free: true });
+    H.resolve(s);
+    if (H.zone(s, cast2) !== 'battlefield') return 'la créature lancée devait arriver au champ de bataille : ' + H.zone(s, cast2);
+    if (!s.players.A.search) return 'Wild Pair devait ouvrir une recherche dans la bibliothèque';
+    // la 3/3 (total 6) ne doit pas correspondre au total 4 : elle reste en bibliothèque
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: giant });
+    if (H.zone(s, giant) !== 'library') return 'la 3/3 ne correspond pas au total demandé et ne devait pas être choisie';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: bear });
+    H.resolve(s);
+    if (H.zone(s, bear) !== 'battlefield') return 'Wild Pair devait mettre la 2/2 de la bibliothèque au champ de bataille : ' + H.zone(s, bear);
+    if (s.players.A.zones.library.length !== 1 || s.cards[s.players.A.zones.library[0]].key !== k('Hill Giant')) return 'seule la 3/3 devait rester en bibliothèque : ' + JSON.stringify(s.players.A.zones.library.map((id) => s.cards[id] && s.cards[id].key));
+    return true;
+  } finally { H.yes = y0; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
