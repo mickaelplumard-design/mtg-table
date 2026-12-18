@@ -1741,6 +1741,14 @@
       // « Players have no maximum hand size » (Anvil of Bogardan) / « You have no maximum hand size » (Reliquary Tower)
       const noMax = (p) => p.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(p.Affected || '') && p.SetMaxHandSize === 'Unlimited' && only(p, ['Mode', 'Affected', 'SetMaxHandSize', 'Description', 'EffectZone']) && (p.EffectZone || 'Battlefield') === 'Battlefield';
       if (mine.length && mine.every(noMax)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'nomax', who: p.Affected }); continue; }
+      // « Spend only mana produced by creatures to cast this spell. » (Myr Superion) :
+      // S:Mode$ ManaRestriction | ValidSource$ Creature.inZoneBattlefield | EffectZone$ All — restriction de
+      // paiement du sort lui-même (pas de ValidCard) ; les sources autorisées sont filtrées au lancement (castCheck).
+      const mresF = (p) => p.Mode === 'ManaRestriction' && !!p.ValidSource && !p.InvertValidSource && !p.ValidCard
+        && only(p, ['Mode', 'ValidSource', 'EffectZone', 'Description', 'Secondary'])
+        && /^(All|Battlefield|Stack)?$/.test(String(p.EffectZone || ''))
+        && String(p.ValidSource).split(',').every((x) => fgKnown(x.trim().replace(/\+?inZoneBattlefield\b/g, '')));
+      if (mine.length && mine.every(mresF)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgmres', fg: p, sc, mres: String(p.ValidSource).trim(), p: 0, t: 0, kw: [] }); continue; }
       // « While voting, you may vote an additional time. » (Ballot Broker, Tivit, The Valeyard) /
       // « While voting, you get an additional vote. » (Brago's Representative) : statiques Forge lues par voteNext.
       const voteAdd = (p) => p.Mode === 'Continuous' && /^(You|Player)$/.test(String(p.Affected || ''))
@@ -5848,7 +5856,19 @@
     // « mana of any type can be spent » : les symboles de couleur se paient avec n'importe quel mana.
     const spendAnyType = !land && spellManaAnyType(s, pid, c);
     if (!spendAnyType && ((way && way.anyMana) || fgConv(s, pid, c, 'Spell'))) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
-    const mRes = (/\bManaRestriction\$\s*(\w+)/.exec(((s.db[c.key] || {}).forge) || '') || [])[1];
+    // « Spend only mana produced by creatures to cast this spell. » (Myr Superion) : restriction portée par la
+    // fiche elle-même — statique Forge fgmres (S:Mode$ ManaRestriction) ou ancienne forme du nœud de sort
+    // (A:SP$ … | ManaRestriction$ …). Un ManaRestriction d'une capacité ACTIVÉE (« … to activate this ability »,
+    // Throne of Eldraine) ne concerne pas le lancement du sort : lu par la regex large précédente, il refusait
+    // la carte avec n'importe quel mana (« Pas assez de mana : coût {5} »).
+    const mResSrc = (() => {
+      const st0 = (i.statics || []).find((x) => x.scope === 'fgmres' && x.mres);
+      if (st0) return st0.mres;
+      const l0 = String((s.db[c.key] || {}).forge || '').split('\n').find((x) => /^\s*A:SP\$/.test(x) && /\bManaRestriction\$/.test(x));
+      const m0 = l0 && /\bManaRestriction\$\s*([A-Za-z][\w.]*)/.exec(l0);
+      return m0 ? m0[1] : null;
+    })();
+    const mResOk = mResSrc ? (id) => { const sc1 = s.cards[id]; return !!sc1 && zoneOf(s, sc1.id) === 'battlefield' && fgValid(s, c, mResSrc, { card: sc1 }); } : null;
     // Réduction « Spells you cast that target a creature cost {N} less » (Killian, Ink Duelist)
     let red = 0;
     { const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
@@ -5878,7 +5898,7 @@
     const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid), spellCard: c, spendAnyType };
     // Paiement manuel : le joueur a choisi les sources à engager (les autres ne servent pas à ce sort)
     const payOnly = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
-    const payEx = payOnly ? ((id) => payOnly.has(id) && (!mRes || isType(s.db, s.cards[id], mRes))) : (mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
+    const payEx = payOnly ? ((id) => payOnly.has(id) && (!mResOk || mResOk(id))) : (mResOk || undefined);
     let plan = planPay(s, pid, cost, opts.x || 0, tax + adj + red, payEx, castOpt);
     // « You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast »
     // (Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation) : coût alternatif employé

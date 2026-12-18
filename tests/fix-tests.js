@@ -34043,5 +34043,39 @@ t('Lot 693 : Depala, Pilot Exemplar — engager → payer {X} (Cost$ X sur Dig),
   return true;
 });
 
+const MYR_694 = { key: 'myr694', name: 'Myr Superion', nameFr: 'Superion de myr', type: 'Artifact Creature — Myr', typeFr: null, cost: '{2}', cmc: 2, power: '2', toughness: '3', loyalty: null, layout: 'normal',
+  text: 'Spend only mana produced by creatures to cast this spell.',
+  textFr: 'Ne dépensez que du mana produit par des créatures pour lancer ce sort.',
+  forge: ['Name:Myr Superion', 'S:Mode$ ManaRestriction | ValidSource$ Creature.inZoneBattlefield | EffectZone$ All | Description$ Spend only mana produced by creatures to cast this spell.'].join('\n') };
+t('Lot 694 : Myr Superion — mana de créatures seulement (S:Mode$ ManaRestriction) ; Throne of Eldraine lançable', () => {
+  const db2 = Object.assign({}, db, { myr694: MYR_694 });
+  const cov = MT.Rules.coverage(db2, 'myr694');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  // a) deux forêts, aucun mana de créature : refusé
+  const s = H.game(db2); s.phase = 'game'; s.stack = [];
+  H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield');
+  const myr = H.add(s, 'A', 'myr694', 'hand');
+  if (MT.Rules.castCheck(s, 'A', myr).ok) return 'des forêts ne doivent pas payer Myr Superion';
+  // b) deux créatures à mana : lançable, elles s’engagent pour le payer
+  const s2 = H.game(db2); s2.phase = 'game'; s2.stack = [];
+  const e1 = H.add(s2, 'A', k('Llanowar Elves'), 'battlefield');
+  const e2 = H.add(s2, 'A', k('Llanowar Elves'), 'battlefield');
+  const myr2 = H.add(s2, 'A', 'myr694', 'hand');
+  const ck = MT.Rules.castCheck(s2, 'A', myr2);
+  if (!ck.ok) return 'deux créatures à mana doivent payer : ' + ck.why;
+  if ((ck.plan.taps || []).length !== 2) return 'le plan doit engager les deux créatures : ' + JSON.stringify(ck.plan.taps);
+  H.act(s2, 'A', { type: 'cast', id: myr2 });
+  if (!s2.stack.some((x) => x.cardId === myr2)) return 'le sort doit partir sur la pile';
+  if (!s2.cards[e1].tapped || !s2.cards[e2].tapped) return 'les créatures devraient être engagées';
+  // c) une capacité activée avec ManaRestriction (« … to activate this ability », Throne of Eldraine) ne bloque pas le sort
+  const s3 = H.game(db2); s3.phase = 'game'; s3.stack = [];
+  for (let i = 0; i < 5; i++) H.add(s3, 'A', k('Forest'), 'battlefield');
+  const th = H.add(s3, 'A', k('Throne of Eldraine'), 'hand');
+  const ck3 = MT.Rules.castCheck(s3, 'A', th);
+  if (!ck3.ok) return 'Throne of Eldraine doit rester lançable : ' + ck3.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
