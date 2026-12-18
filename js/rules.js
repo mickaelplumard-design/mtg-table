@@ -5813,6 +5813,9 @@
           if (st.raiseTax && st.raiseAff && st.fg && st.fg.ValidTarget && tgs.some((t) => fgValid(s, o, st.raiseAff, { card: t }) && fgValid(s, t, st.fg.ValidTarget, { card: t }))) { const n0 = +(st.fg.Amount || 1); adj += n0; adjTxt.push('+' + n0); }
         } } }
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
+    // Affinité accordée par un effet (« The next spell you cast this turn has affinity for artifacts », Saheeli, the Gifted) :
+    // le mot-clé Forge « Affinity:X » de l'effet en attente (stkKw) se comporte comme celui imprimé sur la carte.
+    for (const t of stkKwOf(s, pid, c)) { const af = /^Affinity for ([A-Za-z ]+?)(?: \(|$)/i.exec(t); if (!af) continue; const kk = countEach(s, pid, af[1].trim().replace(/s$/i, '') + ' you control', c); if (kk) { adj -= kk; adjTxt.push('−' + kk); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     // Réduction colorée sur soi-même (Discontinuity : Color$ 2 U U | Condition$ PlayerTurn) : le générique
     // passe dans adj, les symboles colorés sont retirés du coût par colorCut (plus bas).
@@ -5925,7 +5928,7 @@
       for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, payEx, castOpt); if (p2.ok) { plan = p2; min = j; } }
       if (max > 0 && min >= 0) delve = { ids: gy, min, max, cost, x: opts.x || 0, extra: tax + adj, spendAnyType };
     }
-    const cvk = i.rmods.some((m) => m.k === 'convoke'), imp = i.rmods.some((m) => m.k === 'improvise')
+    const cvk = i.rmods.some((m) => m.k === 'convoke') || stkKwOf(s, pid, c).some((t) => /^Convoke\b/i.test(t)), imp = i.rmods.some((m) => m.k === 'improvise')
       || !!(s.players[pid] && s.turn && s.players[pid].improviseT === s.turn.n); // « the next spell you cast this turn has improvise » (Archway of Innovation)
     const wbd = !!(oc && oc.k === 'waterbend');
     if (!plan.ok && (cvk || imp || wbd)) {
@@ -6057,7 +6060,7 @@
     c.sunN = chk.plan && chk.plan.cols ? chk.plan.cols.filter((x) => x !== 'C').length : 0; // Sunburst
     // Mana effectivement dépensé (Ravenous : « X marqueurs, X = mana dépensé »)
     if (chk.plan && chk.plan.spent) { const tot = Object.values(chk.plan.spent).reduce((a2, b2) => a2 + (+b2 || 0), 0); if (tot > 0) c.spentMana = tot; }
-    if (chk.convoke) for (const x of chk.convoke) { tapSet(s, s.cards[x], true); if (paid) paid.push(St().cardName(s, s.cards[x]) + (isCreature(s.db, s.cards[x]) && info(s.db, c).rmods.some((m) => m.k === 'convoke') ? ' (convocation)' : ' (improvisation)')); }
+    if (chk.convoke) for (const x of chk.convoke) { tapSet(s, s.cards[x], true); if (paid) paid.push(St().cardName(s, s.cards[x]) + (isCreature(s.db, s.cards[x]) && (info(s.db, c).rmods.some((m) => m.k === 'convoke') || stkKwOf(s, pid, c).some((t) => /^Convoke\b/i.test(t))) ? ' (convocation)' : ' (improvisation)')); }
     const p = s.players[pid];
     s.players[loc.pid].zones[loc.zone].splice(loc.i, 1);
     if (loc.zone === 'exile' && c.gyExileLink) delete c.gyExileLink;
@@ -6226,7 +6229,8 @@
         const before = P2.fgCostR.length;
         P2.fgCostR = P2.fgCostR.filter((m) => !(m.forget && fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid, key: m.srcKey }, m.forget, { card: c })));
         if (P2.fgCostR.length < before) L(s, pid, `Réduction de coût consommée par §0.`, [c.key], 'sys');
-      } }
+      }
+    }
     fire(s, 'F:SpellCast', { pid, item, card: c, nthCast: PC.castT.k });
     if (c) delete c.fgMaySrc;
     // 702.56 : autant de déclencheurs que d'occurrences payées, pas un déclencheur par paiement.
@@ -6298,6 +6302,8 @@
     }
     // Cascade : capacité déclenchée au lancement, mise sur la pile au-dessus du sort (702.85a)
     for (const m of i.rmods) if (m.k === 'cascade') { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 }); L(s, pid, `⚡ Cascade de §0 sur la pile.`, [c.key], 'trigger'); }
+    // Cascade accordée par un effet (« The next spell you cast this turn has cascade », TARDIS) : instance propre (702.85)
+    for (const t of stkKwOf(s, pid, c)) if (/^Cascade\b/i.test(t)) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 }); L(s, pid, `⚡ Cascade de §0 sur la pile (§1).`, [c.key, item.key], 'trigger'); }
     // Rain of Riches : « The first spell you cast each turn that mana from a Treasure was spent to cast has cascade »
     // (S:Mode$ Continuous | Affected$ Card.YouCtrl+CastSa Spell.ManaFromTreasure | AddKeyword$ Cascade). Un seul sort
     // par tour (compteur p.castTre) ; chaque permanent qui porte la statique accorde sa propre instance (702.85).
@@ -6317,6 +6323,13 @@
       for (let q = 0; q < nRor; q++) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 });
       if (nRor) L(s, pid, `⚡ Cascade de §0 (mana de Trésor dépensé, premier sort du tour).`, [c.key], 'trigger');
     }
+    // Mots-clés accordés au prochain sort (Wand of the Worldsoul, Dark Apostle, Flockchaser Phantom) : consommés
+    // APRÈS la lecture pour la cascade (ForgetOnCast, Forêt des sorts au lancement) ; le prochain sort ne l'a plus.
+    { const P2 = s.players[pid];
+      if (P2 && P2.stkKw && P2.stkKw.length) {
+        const tn2 = s.turn ? s.turn.n : 0;
+        P2.stkKw = P2.stkKw.filter((m) => !(m.forget && fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid, key: m.srcKey }, m.forget, { card: c })) && (m.tn == null || m.tn === tn2));
+      } }
     if (fromEx) fire(s, 'playExile', { pid });
     if (s.prio) startPrio(s, pid);
     return item;
@@ -8305,6 +8318,14 @@
         && (/^\d+$/.test(String(st.Amount || '1')) || st.Amount === 'Count$ChosenNumber' || fgAmountOk(sc, st.Amount || '1'))
         && only(st, ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'Description', 'EffectZone']))
         out.push({ k: 'fgReduce', st, forget: p.ForgetOnCast || null });
+      // « The next spell you cast this turn has convoke / cascade / affinity … » (Wand of the Worldsoul,
+      // Flockchaser Phantom, TARDIS, Saheeli, the Gifted) : statique Continuous portée par l'effet sur les
+      // sorts de la pile (AffectedZone$ Stack, AddKeyword$ X), consommée au prochain sort lancé
+      // (ForgetOnCast). L'entrée en attente vit sur le joueur (stkKw), lue par stkKwOf au lancement.
+      else if (st.Mode === 'Continuous' && st.AffectedZone === 'Stack' && st.AddKeyword && (!st.EffectZone || st.EffectZone === 'Battlefield')
+        && fgKnown(st.Affected || 'Card.YouCtrl') && String(st.AddKeyword).split(' & ').every((k) => zkwTxt(k.trim()))
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone']))
+        out.push({ k: 'stkKw', st, forget: p.ForgetOnCast || null });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -11701,6 +11722,16 @@
                 nRed = Math.max(0, nRed);
                 (P2.fgCostR = P2.fgCostR || []).push({ n: nRed, f: st.ValidCard || 'Card', forget: forget0 || null, tn: du === 'turn' ? n0 : null, srcId: me.id, srcKey: me.key, pid: ctrl });
                 if (nRed > 0) L(s, ctrl, `Le prochain sort correspondant que ${pn(s, ctrl)} lance coûte {${nRed}} de moins à lancer${du === null ? '' : ' ' + (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys');
+              }
+              continue;
+            }
+            if (k === 'stkKw') { // « The next spell you cast this turn has convoke / cascade … » (Wand of the Worldsoul, Flockchaser Phantom)
+              const P2 = s.players[ctrl];
+              if (P2) {
+                const kws = String(st.AddKeyword).split(' &').map((x) => x.trim()).filter(Boolean);
+                (P2.stkKw = P2.stkKw || []).push({ kws, f: st.Affected || 'Card.YouCtrl', forget: forget0 || null, tn: du === 'turn' ? n0 : null, srcId: me.id, srcKey: me.key });
+                const noms = kws.map((x) => (zkwTxt(x) || x).toLowerCase()).join(', ');
+                L(s, ctrl, `Le prochain sort correspondant que ${pn(s, ctrl)} lance a ${noms}${du === null ? '' : ' ' + (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys');
               }
               continue;
             }
@@ -21788,6 +21819,21 @@
       if (/CardManaCost/.test(dyn) || a === 'CardManaCost') return 'Encore %C';
       if (a && /^[0-9WUBRGC ]+$/.test(a) && b == null) return 'Encore ' + fgMc(a); }
     return null; }
+  // Mots-clés « sur le prochain sort » accordés par un effet Forge (Wand of the Worldsoul : « the next spell you
+  // cast this turn has convoke ») : entrées en attente sur le joueur (stkKw), consommées au lancement
+  // (ForgetOnCast) et consultées ici par castCheck / cascade. Le filtre est évalué sur la carte en cours de lancement.
+  function stkKwOf(s, pid, c) {
+    const P = s.players[pid]; const out = [];
+    if (!P || !P.stkKw || !P.stkKw.length || !c) return out;
+    const tn = s.turn ? s.turn.n : 0;
+    for (const m of P.stkKw) {
+      if (m.tn != null && m.tn !== tn) continue;
+      const srcO = s.cards[m.srcId] || { id: null, ctrl: pid, key: m.srcKey };
+      if (!fgValid(s, srcO, m.f || 'Card.YouCtrl', { card: c })) continue;
+      for (const k of m.kws || []) { const t = zkwTxt(k); if (t) out.push(t); }
+    }
+    return out;
+  }
   const ZKW_Z = { hand: 'Hand', graveyard: 'Graveyard', exile: 'Exile', stack: 'Stack' };
   // « wasCast… » : pour une carte pas encore lancée (main, cimetière, exil), on vérifie comme si elle l'était
   const zkwSpec = (a, zone) => String(a).split(',').filter((x) => { const m = x.match(/\+wasCastFrom(Hand|Exile|Graveyard)/); return !m || zone === 'stack' || m[1].toLowerCase() === zone; }).map((x) => x.replace(/\+wasCastFrom(Hand|Exile|Graveyard)/g, '').replace(/\+wasCast(ByYou)?/g, zone === 'stack' ? '+wasCast$1' : '')).join(',');

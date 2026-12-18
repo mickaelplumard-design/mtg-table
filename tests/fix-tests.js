@@ -34190,5 +34190,70 @@ t('Lot 696 : Azra Oddsmaker — défausse facultative, créature choisie, pioche
   return true;
 });
 
+t('Lot 697 : Wand of the Worldsoul — le prochain sort a la convocation, consommé au lancement', () => {
+  const kk = '3d175a59-c1b4-43b8-8a1f-f7cbcefe130e';
+  const cov = MT.Rules.coverage(db, kk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const db2 = Object.assign({}, db, { 'test:w2u': { key: 'test:w2u', name: 'Test Sort 2U', type: 'Instant', typeFr: null, cost: '{2}{U}', cmc: 3, colors: 'U', text: 'Draw a card.', textFr: null } });
+  const s = H.game(db2);
+  const wand = H.add(s, 'A', kk, 'battlefield');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const isl = H.add(s, 'A', k('Island'), 'battlefield');
+  const sp = H.add(s, 'A', 'test:w2u', 'hand');
+  MT.Rules.sba(s);
+  // sans activation : pas de convocation ; l'île + la baguette ne font que 2 manas pour {2}{U}
+  const c0 = MT.Rules.castCheck(s, 'A', sp);
+  if (c0.ok) return 'sans activation, le sort ne doit pas être lançable';
+  H.act(s, 'A', { type: 'activate', id: wand, idx: 1 });
+  H.resolve(s);
+  const c1 = MT.Rules.castCheck(s, 'A', sp);
+  if (!c1.ok) return 'avec la convocation accordée, le sort doit être lançable : ' + c1.why;
+  if ((c1.convoke || []).length !== 2) return 'deux créatures devraient payer par convocation : ' + JSON.stringify(c1.convoke);
+  H.act(s, 'A', { type: 'cast', id: sp });
+  if (!(s.cards[b1].tapped && s.cards[b2].tapped) || !s.cards[isl].tapped) return 'les deux créatures et l\'île devaient être engagées';
+  if (!(s.stack || []).some((x) => x.key === 'test:w2u')) return 'le sort doit être sur la pile';
+  // ForgetOnCast : le lancement consomme l'octroi, le sort suivant ne l'a plus
+  if ((s.players.A.stkKw || []).length) return 'l\'octroi devait être consommé par le lancement';
+  [b1, b2, isl].forEach((id) => { s.cards[id].tapped = false; });
+  const sp2 = H.add(s, 'A', 'test:w2u', 'hand');
+  if (MT.Rules.castCheck(s, 'A', sp2).ok) return 'le sort suivant ne devait pas hériter de la convocation';
+  return true;
+});
+
+t('Lot 697 : Dark Apostle — cascade au prochain sort non-créature, consommé', () => {
+  const dk = '8a446307-d9ff-4854-90e6-9cdff5b77aa6';
+  const cov = MT.Rules.coverage(db, dk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const db2 = Object.assign({}, db, {
+    'test:free': { key: 'test:free', name: 'Test Sort Gratuit', type: 'Instant', typeFr: null, cost: '{0}', cmc: 0, colors: 'R', text: 'Draw a card.', textFr: null },
+    'test:crea': { key: 'test:crea', name: 'Test Crea', type: 'Creature — Human', typeFr: null, cost: '{0}', cmc: 0, power: 1, toughness: 1, text: '', textFr: null },
+  });
+  const setup = (spKey) => {
+    const s = H.game(db2);
+    const da = H.add(s, 'A', dk, 'battlefield');
+    H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Island'), 'battlefield');
+    const sp = H.add(s, 'A', spKey, 'hand');
+    MT.Rules.sba(s);
+    H.act(s, 'A', { type: 'activate', id: da, idx: 0 });
+    H.resolve(s);
+    return { s, sp };
+  };
+  // 1) sort non-créature : cascade posée sur la pile, puis l'octroi est consommé
+  const o = setup('test:free');
+  if ((o.s.players.A.stkKw || []).length !== 1) return 'effet en attente attendu après Dark Apostle';
+  H.act(o.s, 'A', { type: 'cast', id: o.sp });
+  if (!(o.s.stack || []).some((x) => x.op === 'cascade')) return 'cascade attendue sur la pile';
+  if ((o.s.players.A.stkKw || []).length) return 'l\'octroi devait être consommé par le lancement';
+  // 2) sort de créature : pas concerné par « next noncreature spell »
+  const o2 = setup('test:crea');
+  H.act(o2.s, 'A', { type: 'cast', id: o2.sp });
+  if ((o2.s.stack || []).some((x) => x.op === 'cascade')) return 'un sort de créature ne devait pas recevoir cascade';
+  if ((o2.s.players.A.stkKw || []).length !== 1) return 'l\'octroi ne devait pas être consommé par un sort de créature';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
