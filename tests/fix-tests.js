@@ -32735,5 +32735,83 @@ t('Phytohydra : les blessures reçues deviennent autant de marqueurs +1/+1 (aucu
 });
 }
 
+// Boldwyr Heavyweights / Hired Giant : ChangeZone | Origin$ Library | Destination$ Battlefield avec
+// DefinedPlayer$ Player.Opponent (Boldwyr) / Player.Other (Hired Giant), Optional$ True — chaque adversaire
+// peut chercher dans SA bibliothèque la carte indiquée, qui arrive sur le champ de bataille sous son contrôle.
+{
+const BOLD_DB = { key: 'boldX', name: 'Boldwyr Heavyweights', nameFr: 'Poids lourds de Boldwyr', type: 'Creature — Giant Warrior', typeFr: 'Créature : géant et guerrier',
+  cost: '{6}{G}{G}', cmc: 8, power: '8', toughness: '8', loyalty: null, layout: 'normal',
+  text: 'Trample\nWhen this creature enters, each opponent may search their library for a creature card and put it onto the battlefield. Then each player who searched their library this way shuffles.',
+  textFr: null,
+  forge: "Name:Boldwyr Heavyweights\nK:Trample\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, each opponent may search their library for a creature card and put it onto the battlefield. Then each player who searched their library this way shuffles.\nSVar:TrigChange:DB$ ChangeZone | Optional$ True | Origin$ Library | Destination$ Battlefield | ChangeType$ Creature | DefinedPlayer$ Player.Opponent | ChangeNum$ 1 | ShuffleNonMandatory$ True" };
+const HIRED_DB = { key: 'hiredX', name: 'Hired Giant', nameFr: 'Géant à gages', type: 'Creature — Giant', typeFr: 'Créature : géant',
+  cost: '{3}{R}', cmc: 4, power: '4', toughness: '4', loyalty: null, layout: 'normal',
+  text: 'When this creature enters, each other player may search their library for a land card and put that card onto the battlefield. Then each player who searched their library this way shuffles.',
+  textFr: null,
+  forge: "Name:Hired Giant\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, each other player may search their library for a land card and put that card onto the battlefield. Then each player who searched their library this way shuffles.\nSVar:TrigChange:DB$ ChangeZone | Optional$ True | Origin$ Library | Destination$ Battlefield | ChangeType$ Land | DefinedPlayer$ Player.Other | ChangeNum$ 1 | ShuffleNonMandatory$ True" };
+const OLD_DB = { key: 'oldX', name: 'Old-Growth Dryads', nameFr: 'Dryades de la vieille forêt', type: 'Creature — Dryad', typeFr: 'Créature : dryade',
+  cost: '{G}', cmc: 1, power: '3', toughness: '3', loyalty: null, layout: 'normal',
+  text: 'When this creature enters, each opponent may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.',
+  textFr: null,
+  forge: "Name:Old-Growth Dryads\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, each opponent may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.\nSVar:TrigChange:DB$ ChangeZone | Optional$ True | Origin$ Library | Destination$ Battlefield | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land | Tapped$ True | DefinedPlayer$ Player.Opponent | ChangeNum$ 1 | ShuffleNonMandatory$ True" };
+
+t('Boldwyr Heavyweights : chaque adversaire peut chercher une créature (DefinedPlayer$ Player.Opponent)', () => {
+  const db2 = Object.assign({}, db, { boldX: BOLD_DB, hiredX: HIRED_DB, oldX: OLD_DB });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 1, step: 'main1' };
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const landB = H.add(s, 'B', k('Forest'), 'library');
+  const bold = H.add(s, 'A', 'boldX', 'hand');
+  MT.State._.moveCard(s, 'A', bold, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s);
+  if (!s.players.B.searching || !s.players.B.search) return 'la recherche de l’adversaire ne s’ouvre pas';
+  // un terrain n’est pas une créature : refusé par le filtre
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: landB });
+  if (H.zone(s, landB) !== 'library') return 'la recherche a accepté un terrain (filtre Creature ignoré)';
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: bearB });
+  if (H.zone(s, bearB) !== 'battlefield' || s.cards[bearB].ctrl !== 'B') return 'l’ours n’arrive pas sur le champ de bataille de B (zone ' + H.zone(s, bearB) + ', ctrl ' + s.cards[bearB].ctrl + ')';
+  if (s.players.B.searching) return 'la fenêtre de recherche de B reste ouverte';
+  if (!s.players.B.zones.library.some((id) => s.cards[id] && s.cards[id].key === k('Forest'))) return 'le terrain a quitté la bibliothèque de B';
+  // refus : B peut ne rien chercher (Optional$ True)
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 1, step: 'main1' };
+  const bear2 = H.add(s2, 'B', k('Grizzly Bears'), 'library');
+  const bold2 = H.add(s2, 'A', 'boldX', 'hand');
+  MT.State._.moveCard(s2, 'A', bold2, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s2);
+  if (!s2.players.B.searching) return 'refus : aucune fenêtre de recherche pour B';
+  MT.Rules.action(s2, 'B', { type: 'searchDone' });
+  if (!s2.players.B.zones.library.some((id) => s2.cards[id] && s2.cards[id].key === k('Grizzly Bears'))) return 'refus : l’ours a quitté la bibliothèque';
+  if (s2.players.B.searching) return 'refus : la fenêtre de recherche reste ouverte';
+  // Hired Giant : DefinedPlayer$ Player.Other, un terrain
+  const s3 = H.game(db2); s3.phase = 'game'; s3.turn = { pid: 'A', n: 1, step: 'main1' };
+  const bear3 = H.add(s3, 'B', k('Grizzly Bears'), 'library');
+  const forest3 = H.add(s3, 'B', k('Forest'), 'library');
+  const hired = H.add(s3, 'A', 'hiredX', 'hand');
+  MT.State._.moveCard(s3, 'A', hired, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s3);
+  if (!s3.players.B.searching || !s3.players.B.search) return 'Hired Giant : la recherche de l’adversaire ne s’ouvre pas';
+  MT.Rules.action(s3, 'B', { type: 'searchPick', id: bear3 });
+  if (H.zone(s3, bear3) !== 'library') return 'Hired Giant : la recherche a accepté une créature (filtre Land ignoré)';
+  MT.Rules.action(s3, 'B', { type: 'searchPick', id: forest3 });
+  if (H.zone(s3, forest3) !== 'battlefield' || s3.cards[forest3].ctrl !== 'B') return 'Hired Giant : le terrain n’arrive pas sur le champ de bataille de B (zone ' + H.zone(s3, forest3) + ')';
+  if (s3.players.B.searching) return 'Hired Giant : la fenêtre de recherche reste ouverte';
+  // Old-Growth Dryads : terrain de base, arrivée engagée
+  const s4 = H.game(db2); s4.phase = 'game'; s4.turn = { pid: 'A', n: 1, step: 'main1' };
+  const island4 = H.add(s4, 'B', k('Island'), 'library');
+  const old = H.add(s4, 'A', 'oldX', 'hand');
+  MT.State._.moveCard(s4, 'A', old, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s4);
+  if (!s4.players.B.searching || !s4.players.B.search) return 'Old-Growth Dryads : la recherche de l’adversaire ne s’ouvre pas';
+  MT.Rules.action(s4, 'B', { type: 'searchPick', id: island4 });
+  if (H.zone(s4, island4) !== 'battlefield' || s4.cards[island4].ctrl !== 'B') return 'Old-Growth Dryads : le terrain n’arrive pas sur le champ de bataille de B';
+  if (!s4.cards[island4].tapped) return 'Old-Growth Dryads : le terrain arrive dégagé (Tapped$ True non appliqué)';
+  for (const key of ['boldX', 'hiredX', 'oldX']) {
+    const cov = MT.Rules.coverage(db2, key);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return key + ' : lignes non couvertes ' + JSON.stringify(gaps);
+  }
+  return true;
+});
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
