@@ -32626,5 +32626,51 @@ t("Hazel of the Rootbloom : fin d'étape — copie un jeton Écureuil en deux ex
 });
 }
 
+// Andúril, Flame of the West — « Whenever equipped creature attacks, create two tapped 1/1 white Spirit creature
+// tokens with flying. If that creature is legendary, instead create two of those tokens that are tapped and attacking. »
+// (SVar X: TriggeredAttacker$Valid Card.Legendary)
+{
+const AND_DB = { key: 'andX', name: 'Andúril, Flame of the West', nameFr: 'Andúril, Flamme de l’Ouest', type: 'Legendary Artifact — Equipment', typeFr: 'Artefact légendaire : équipement',
+  cost: '{3}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal',
+  text: 'Equipped creature gets +3/+1.\nWhenever equipped creature attacks, create two tapped 1/1 white Spirit creature tokens with flying. If that creature is legendary, instead create two of those tokens that are tapped and attacking.\nEquip {2}',
+  textFr: null,
+  forge: "Name:Andúril, Flame of the West\nManaCost:3\nTypes:Legendary Artifact Equipment\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 3 | AddToughness$ 1 | AddSVar$ AE | Description$ Equipped creature gets +3/+1.\nT:Mode$ Attacks | ValidCard$ Card.AttachedBy | Execute$ TrigBranch | TriggerDescription$ Whenever equipped creature attacks, create two tapped 1/1 white Spirit creature tokens with flying. If that creature is legendary, instead create two of those tokens that are tapped and attacking.\nSVar:TrigBranch:DB$ Branch | BranchConditionSVar$ X | BranchConditionSVarCompare$ EQ1 | TrueSubAbility$ Legendary | FalseSubAbility$ NonLegendary\nSVar:Legendary:DB$ Token | TokenAmount$ 2 | TokenScript$ w_1_1_spirit_flying | TokenOwner$ You | TokenTapped$ True | TokenAttacking$ True\nSVar:NonLegendary:DB$ Token | TokenAmount$ 2 | TokenScript$ w_1_1_spirit_flying | TokenOwner$ You | TokenTapped$ True\nSVar:X:TriggeredAttacker$Valid Card.Legendary\nSVar:AE:SVar:HasAttackEffect:TRUE\nK:Equip:2" };
+const AND_LEG = { key: 'legX', name: 'Chef légendaire', nameFr: null, type: 'Legendary Creature — Human', typeFr: null,
+  cost: '{1}', cmc: 1, power: '2', toughness: '2', loyalty: null, layout: 'normal', text: '', textFr: null };
+const AND_NON = { key: 'nonlegX', name: 'Chef ordinaire', nameFr: null, type: 'Creature — Human', typeFr: null,
+  cost: '{1}', cmc: 1, power: '2', toughness: '2', loyalty: null, layout: 'normal', text: '', textFr: null };
+
+t("Andúril, Flame of the West : créature légendaire équipée qui attaque — deux jétons Esprit engagés et attaquants, sinon engagés seulement", () => {
+  const db2 = Object.assign({}, db, { andX: AND_DB, legX: AND_LEG, nonlegX: AND_NON });
+  const cov = MT.Rules.coverage(db2, 'andX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const run = (creatureKey) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    const wep = H.add(s, 'A', 'andX', 'battlefield');
+    const atk = H.add(s, 'A', creatureKey, 'battlefield'); s.cards[atk].sick = false;
+    s.cards[wep].attachedTo = atk;
+    MT.Rules.sba(s);
+    const n0 = Object.keys(s.cards).filter((id) => s.cards[id].token).length;
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s); MT.Rules.sba(s);
+    const toks = Object.keys(s.cards).filter((id) => s.cards[id].token).map((id) => s.cards[id]);
+    return { n: toks.length - n0, tapped: toks.length > 0 && toks.every((x) => x.tapped),
+      attacking: toks.filter((x) => s.combat.attackers[x.id] === 'B').length };
+  };
+  const leg = run('legX');
+  if (leg.n !== 2) return 'légendaire : ' + leg.n + ' jeton(s) créé(s) (2 attendus)';
+  if (!leg.tapped) return 'légendaire : jetons non engagés';
+  if (leg.attacking !== 2) return 'légendaire : ' + leg.attacking + ' jeton(s) attaquant(s) (2 attendus)';
+  const non = run('nonlegX');
+  if (non.n !== 2) return 'non légendaire : ' + non.n + ' jeton(s) créé(s) (2 attendus)';
+  if (!non.tapped) return 'non légendaire : jetons non engagés';
+  if (non.attacking !== 0) return 'non légendaire : ' + non.attacking + ' jeton(s) attaquant(s) (0 attendu)';
+  return true;
+});
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

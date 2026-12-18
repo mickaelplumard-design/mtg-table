@@ -7417,6 +7417,7 @@
     if (base === 'PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount') return true; // Oreskos Explorer
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
+    { const m = base.match(/^TriggeredAttacker\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Andúril, Flame of the West : « if that creature is legendary » (SVar:X:TriggeredAttacker$Valid Card.Legendary)
     { const m = base.match(/^TriggeredObject\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Captain Marvel, Apex Avenger
     if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
@@ -7777,6 +7778,11 @@
       // Nombre de permanents attachés à la carte déclencheuse, sur l'état figé au déclenchement
       const list = ((it && it.ctxAttached) || []).map((id) => s.cards[id]).filter(Boolean);
       n = list.filter((a) => fgValid(s, Object.assign({}, me || {}, { ctrl: you }), mm[1].trim(), { card: a })).length;
+    }
+    else if ((mm = base.match(/^TriggeredAttacker\$Valid (.+)$/))) {
+      // Andúril : nombre d'attaquantes déclencheuses correspondant au filtre (0 ou 1)
+      const c0 = it && it.ctxId && s.cards[it.ctxId];
+      n = (c0 && fgValid(s, me || { ctrl: you }, mm[1].trim(), { card: c0 })) ? 1 : 0;
     }
     else if (/^(TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness)$/.test(base)) {
       // Force/endurance de la créature qui a déclenché (attaquante ou bloqueuse) : « it deals damage equal to its power »
@@ -9765,7 +9771,12 @@
             if (hid) for (const id of made) s.cards[id].attachedTo = hid;
           }
           if (p.TokenAttacking === 'True' && s.combat) { // « tapped and attacking » (Gut) : il attaque le même défenseur
-            const def = it.ctxPid || Object.values(s.combat.attackers || {})[0] || null;
+            // Le défenseur du déclencheur attaquant passe avant ctxPid : pour un déclencheur d'attaque (Andúril),
+            // ctxPid est le joueur ATTAQUANT, et le jeton attaquait donc son propre contrôleur.
+            const def = (s.combat.attackers && it.ctxId && s.combat.attackers[it.ctxId])
+              || it.ctxTgt
+              || Object.keys(s.combat.attackers || {}).map((x) => s.combat.attackers[x]).find((q) => s.players[q] && q !== ctrl)
+              || (it.ctxPid && it.ctxPid !== ctrl ? it.ctxPid : null) || null;
             for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; }
           }
           if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
@@ -10823,7 +10834,7 @@
             for (const q of (/^Opponent$/i.test(String(p.Controller || '')) ? living(s).filter((x) => x !== ctrl) : [ctrl])) makeTokens(s, q, data, n, p.TokenTapped === 'True');
             const made = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
-            if (p.TokenAttacking === 'True' && s.combat) { const def = it.ctxPid || Object.values(s.combat.attackers || {})[0] || null; for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; } }
+            if (p.TokenAttacking === 'True' && s.combat) { const def = (s.combat.attackers && it.ctxId && s.combat.attackers[it.ctxId]) || it.ctxTgt || Object.keys(s.combat.attackers || {}).map((x) => s.combat.attackers[x]).find((q) => s.players[q] && q !== ctrl) || (it.ctxPid && it.ctxPid !== ctrl ? it.ctxPid : null) || null; for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; } }
             break;
           }
           // Populate (701.36) : copier un jeton de créature que tu contrôles — le joueur choisit lequel
