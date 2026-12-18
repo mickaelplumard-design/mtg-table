@@ -1055,7 +1055,8 @@
       && Object.keys(body).every((k) => ['DB', 'Defined', 'CloneTarget', 'SetPower', 'SetToughness', 'AddTypes', 'StackDescription'].includes(k)))
       return { k: 'etbBecome', p: +body.SetPower, t: +body.SetToughness, types: String(body.AddTypes).split(' & ').map((x) => x.trim()).filter(Boolean).join(',') };
     // « If damage would be dealt to that creature, prevent that damage and put that many +1/+1 counters on it » (Gatta and Luzzu)
-    if (p.Event === 'DamageDone' && p.Prevent === 'True' && only(['Event', 'Prevent', 'ActiveZones', 'ValidTarget', 'ReplaceWith', 'Description']) && p.ValidTarget && fgKnown(String(p.ValidTarget).split(',').filter((a) => !/^(Emblem|Player)\b/.test(a.trim())).join(',') || 'Card') && body && body.DB === 'PutCounter' && /^(ReplacedTarget|Self|Enchanted|Equipped)$/.test(body.Defined || '') && FG_CTR[body.CounterType] && Object.keys(body).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum'].includes(k))) {
+    // ou « put that many +1/+1 counters on it instead » sans Prevent$ True (Phytohydra : ReplaceWith$ Counters).
+    if (p.Event === 'DamageDone' && (p.Prevent === 'True' || p.ReplaceWith) && only(['Event', 'Prevent', 'ActiveZones', 'ValidTarget', 'ReplaceWith', 'Description']) && p.ValidTarget && fgKnown(String(p.ValidTarget).split(',').filter((a) => !/^(Emblem|Player)\b/.test(a.trim())).join(',') || 'Card') && body && body.DB === 'PutCounter' && /^(ReplacedTarget|Self|Enchanted|Equipped)$/.test(body.Defined || '') && FG_CTR[body.CounterType] && Object.keys(body).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum'].includes(k))) {
       const cn = String(sc.svar[body.CounterNum] || body.CounterNum || '');
       if (cn === 'ReplaceCount$DamageAmount' || /^\d+$/.test(cn)) return { k: 'dmg', prevent: true, ctr: FG_CTR[body.CounterType], num: /^\d+$/.test(cn) ? +cn : null };
     }

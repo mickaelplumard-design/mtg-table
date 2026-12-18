@@ -32704,5 +32704,36 @@ t("Andúril, Flame of the West : créature légendaire équipée qui attaque —
 });
 }
 
+// Phytohydra : « If damage would be dealt to CARDNAME, put that many +1/+1 counters on it instead. »
+// (remplacement Forge DamageDone + PutCounter sans Prevent$ True : ReplaceWith$ Counters).
+{
+const PHY_DB = { key: 'phyX', name: 'Phytohydra', nameFr: 'Phytohydre', type: 'Creature — Plant Hydra', typeFr: 'Créature : plante et hydre',
+  cost: '{1}{G}{W}', cmc: 3, power: '1', toughness: '1', loyalty: null, layout: 'normal',
+  text: 'If damage would be dealt to this creature, put that many +1/+1 counters on it instead.',
+  textFr: null,
+  forge: "Name:Phytohydra\nManaCost:1 G W\nTypes:Creature Plant Hydra\nPT:1/1\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ Card.Self | ReplaceWith$ Counters | Description$ If damage would be dealt to CARDNAME, put that many +1/+1 counters on it instead.\nSVar:Counters:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ X\nSVar:X:ReplaceCount$DamageAmount" };
+
+t('Phytohydra : les blessures reçues deviennent autant de marqueurs +1/+1 (aucune blessure)', () => {
+  const db2 = Object.assign({}, db, { phyX: PHY_DB });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'B', n: 5, step: 'main1' };
+  const phy = H.add(s, 'A', 'phyX', 'battlefield');
+  const giant = H.add(s, 'B', 'Hill Giant', 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[giant], 'B', { id: phy }, 3, false);
+  MT.Rules.sba(s);
+  if ((s.cards[phy].damage || 0) !== 0) return 'blessures non remplacées : ' + s.cards[phy].damage;
+  if (H.zone(s, phy) !== 'battlefield') return 'la créature 1/1 est morte au lieu de gagner des marqueurs';
+  const c1 = (s.cards[phy].counters || {})['+1/+1'] || 0;
+  if (c1 !== 3) return 'premier remplacement : ' + c1 + ' marqueur(s) (3 attendus)';
+  MT.Rules.dealDamage(s, s.cards[giant], 'B', { id: phy }, 2, false);
+  MT.Rules.sba(s);
+  const c2 = (s.cards[phy].counters || {})['+1/+1'] || 0;
+  if (c2 !== 5) return 'second remplacement : ' + c2 + ' marqueur(s) (5 attendus)';
+  const cov = MT.Rules.coverage(db2, 'phyX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  return true;
+});
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
