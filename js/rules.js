@@ -7093,7 +7093,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -9607,6 +9607,33 @@
           }
           const rawKs = String(p.CounterType || '').split(',').map((x) => x.trim()).filter(Boolean);
           const n = p.CounterNum ? amt('CounterNum') : 1;
+          // « RandomType$ True » (Crystalline Giant) : un type au hasard parmi la liste, « UniqueType$ True »
+          // excluant ceux que la carte porte déjà (1 seul type restant = pas de tirage à faire).
+          if (rawKs.length > 1 && (p.RandomType === 'True' || p.UniqueType === 'True')) {
+            if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
+            let waiting = false;
+            for (const c of list) {
+              let opts = rawKs;
+              if (p.UniqueType === 'True') opts = opts.filter((x) => { const kk = FG_CTR[x] || x.toLowerCase(); return !(((c.counters || {})[kk]) > 0); });
+              if (!opts.length) continue;
+              const kkOf = (x) => FG_CTR[x] || x.toLowerCase();
+              if (p.RandomType === 'True') {
+                const pick = opts[Math.floor(Math.random() * opts.length)];
+                const kk = kkOf(pick);
+                const got = addCtr(s, c, kk, n);
+                L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [me.key, c.key]);
+                continue;
+              }
+              if (opts.length === 1) { const kk = kkOf(opts[0]); const got = addCtr(s, c, kk, n); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [me.key, c.key]); continue; }
+              addPick(s, ctrl, `${St().cardName(s, me)} : choisis un marqueur pour ${St().cardName(s, c)}`, opts,
+                { op: 'fgPick', what: 'ctrlist', id: c.id, n, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, opts.map((x) => CTRL(kkOf(x))));
+              waiting = true;
+            }
+            if (waiting) return;
+            break;
+          }
+          // « CounterType$ P1P1,First Strike,Trample » = CHOIX parmi les types (« your choice of … ») : une
+          // question par carte ciblée ; le type choisi pose son marqueur (mot-clé ou nommé).
           if (rawKs.length > 1) {
             if (p.RememberPut === 'True' || p.RememberCards === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
             for (const c of list) addPick(s, ctrl, `${St().cardName(s, me)} : choisis un marqueur pour ${St().cardName(s, c)}`, rawKs,

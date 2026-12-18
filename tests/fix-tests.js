@@ -31877,5 +31877,87 @@ t('Intégration Friday : Communal Brewing — sonde X dynamique (0 puis 1 marque
   return true;
 });
 
+
+// Crystalline Giant : « choose a kind of counter at random that CARDNAME doesn't have on it … »
+// (Forge PutCounter UniqueType$ True | RandomType$ True | CounterType$ <liste>) : un type au hasard
+// parmi ceux que la carte ne porte pas encore, sans question du joueur.
+t('Crystalline Giant : marqueur au hasard parmi les types absents (UniqueType + RandomType)', () => {
+  const FA = 'Name:Crystalline Giant\nManaCost:3\nTypes:Artifact Creature — Giant\nPT:3/3\n'
+    + 'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ TrigPutCounter | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of combat on your turn, choose a kind of counter at random that CARDNAME doesn\'t have on it from among flying, first strike, deathtouch, hexproof, lifelink, menace, reach, trample, vigilance, and +1/+1. Put a counter of that kind on CARDNAME.\n'
+    + 'SVar:TrigPutCounter:DB$ PutCounter | UniqueType$ True | RandomType$ True | CounterType$ Flying,First Strike,Deathtouch,Hexproof,Lifelink,Menace,Reach,Trample,Vigilance,P1P1';
+  const db2 = Object.assign({}, db, {
+    cg: { key: 'cg', name: 'Crystalline Giant', type: 'Artifact Creature — Giant', cost: '{3}', cmc: 3, power: '3', toughness: '3',
+      text: "At the beginning of combat on your turn, choose a kind of counter at random that this creature doesn't have on it from among flying, first strike, deathtouch, hexproof, lifelink, menace, reach, trample, vigilance, and +1/+1. Put a counter of that kind on this creature.",
+      forge: FA },
+  });
+  const cov = MT.Rules.coverage(db2, 'cg');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const allowed = ['flying', 'first strike', 'deathtouch', 'hexproof', 'lifelink', 'menace', 'reach', 'trample', 'vigilance', '+1/+1'];
+  // (1) carte vierge : un seul type posé, pris dans la liste, sans question posée.
+  {
+    const s = H.game(db2);
+    const cg = H.add(s, 'A', 'cg', 'battlefield');
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    if ((s.choices || []).length) return 'une question a été posée alors que le tirage est aléatoire';
+    H.resolve(s);
+    if ((s.log || []).some((l) => /✋/.test(l.msg))) return 'trace ✋ inattendue : ' + JSON.stringify(H.log(s, 6));
+    const ct = s.cards[cg].counters || {};
+    const keys = Object.keys(ct).filter((x) => ct[x] > 0);
+    if (keys.length !== 1 || !allowed.includes(keys[0])) return 'marqueurs inattendus : ' + JSON.stringify(ct);
+    if (ct[keys[0]] !== 1) return 'nombre de marqueurs : ' + ct[keys[0]];
+  }
+  // (2) la carte porte déjà neuf types : seul « reach » reste possible, il est posé à coup sûr.
+  {
+    const s = H.game(db2);
+    const cg = H.add(s, 'A', 'cg', 'battlefield');
+    s.cards[cg].counters = { flying: 1, 'first strike': 1, deathtouch: 1, hexproof: 1, lifelink: 1, menace: 1, trample: 1, vigilance: 1, '+1/+1': 1 };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    if ((s.choices || []).length) return 'une question a été posée avec un seul type restant';
+    H.resolve(s);
+    const ct = s.cards[cg].counters || {};
+    if (ct.reach !== 1) return 'reach attendu (seul type absent) : ' + JSON.stringify(ct);
+    for (const x of allowed.filter((y) => y !== 'reach')) if (ct[x] !== 1 && x !== '+1/+1') return 'type déjà présent modifié : ' + x + '=' + ct[x];
+  }
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Crystalline Giant — exclusion des types déjà portés, tirage déterministe.
+t('Intégration Friday : Crystalline Giant — sonde UniqueType (exclusion et dernier type restant)', () => {
+  const FA = 'Name:Sonde Crystalline Giant\nManaCost:3\nTypes:Artifact Creature — Giant\nPT:3/3\n'
+    + 'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ TrigPutCounter | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of combat on your turn, choose a kind of counter at random that CARDNAME doesn\'t have on it.\n'
+    + 'SVar:TrigPutCounter:DB$ PutCounter | UniqueType$ True | RandomType$ True | CounterType$ Flying,First Strike,Deathtouch';
+  const db2 = Object.assign({}, db, {
+    cgS: { key: 'cgS', name: 'Sonde Crystalline Giant', type: 'Artifact Creature — Giant', cost: '{3}', cmc: 3, power: '3', toughness: '3',
+      text: "At the beginning of combat on your turn, choose a kind of counter at random that this creature doesn't have on it from among flying, first strike, deathtouch.", forge: FA },
+  });
+  const roll = (seed, counters) => {
+    const s = H.game(db2);
+    const cg = H.add(s, 'A', 'cgS', 'battlefield');
+    if (counters) s.cards[cg].counters = counters;
+    const rnd = Math.random; Math.random = () => seed;
+    try { MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' }); } finally { Math.random = rnd; }
+    if ((s.choices || []).length) return { err: 'question inattendue' };
+    H.resolve(s);
+    if ((s.log || []).some((l) => /✋/.test(l.msg))) return { err: 'trace ✋ inattendue' };
+    return { ct: s.cards[cg].counters || {} };
+  };
+  // deux types déjà portés : le dernier restant (deathtouch) est posé à coup sûr
+  const a = roll(0.0, { flying: 1, 'first strike': 1 });
+  if (a.err) return a.err;
+  if (a.ct.deathtouch !== 1 || a.ct.flying !== 1 || a.ct['first strike'] !== 1) return 'dernier restant : ' + JSON.stringify(a.ct);
+  // un seul type déjà porté : un seul des deux restants est ajouté, jamais flying
+  const b = roll(0.0, { flying: 1 });
+  if (b.err) return b.err;
+  const added = ['first strike', 'deathtouch'].filter((x) => (b.ct[x] || 0) > 0);
+  if (added.length !== 1 || b.ct.flying !== 1) return 'exclusion : ' + JSON.stringify(b.ct);
+  const c = roll(0.9, null); // vierge : exactement un type ajouté
+  if (c.err) return c.err;
+  const keys = Object.keys(c.ct).filter((x) => c.ct[x] > 0);
+  if (keys.length !== 1 || !['flying', 'first strike', 'deathtouch'].includes(keys[0])) return 'vierge : ' + JSON.stringify(c.ct);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
