@@ -31090,5 +31090,52 @@ t('Silverquill Lecturer : les sorts de créature que vous lancez ont la démonst
   return true;
 });
 
+t('Osseous Sticktwister : chaque adversaire sacrifie un non-terrain ou défausse, sinon la créature inflige sa force (Délire)', () => {
+  const K2 = k('Osseous Sticktwister');
+  const setup = (delirium) => {
+    const s = H.game(db);
+    const os = H.add(s, 'A', K2, 'battlefield');
+    if (delirium) {
+      H.add(s, 'A', k('Grizzly Bears'), 'graveyard'); H.add(s, 'A', k('Sol Ring'), 'graveyard');
+      H.add(s, 'A', k('Lightning Bolt'), 'graveyard'); H.add(s, 'A', k('Island'), 'graveyard');
+    }
+    const bBear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const bCard = H.add(s, 'B', k('Hill Giant'), 'hand');
+    s.players.B.life = 20;
+    const tr = MT.Rules.info(s.db, s.cards[os]).trig[0];
+    return { s, os, bBear, bCard, eff: tr && tr.eff };
+  };
+  const fireEff = (X) => MT.Rules._apply(X.s, { kind: 'trigger', trig: true, ctrl: 'A', key: K2, srcId: X.os, targets: [] }, X.eff, X.s.cards[X.os]);
+  // 1) moins de quatre types au cimetière : aucune question, aucune blessure
+  let X = setup(false);
+  if (!X.eff) return 'déclencheur non analysé';
+  fireEff(X);
+  if ((X.s.choices || []).length) return 'délire faux : question posée';
+  if (X.s.players.B.life !== 20) return 'délire faux : B blessé (' + X.s.players.B.life + ')';
+  // 2) délire atteint, B ne fait rien : 2 blessures (force d’un 2/2)
+  X = setup(true); fireEff(X);
+  if (!(X.s.choices || []).length) return 'aucune question posée à B';
+  H.pickValue = 'none'; H.answer(X.s); H.pickValue = null;
+  if (X.s.players.B.life !== 18) return 'B devrait perdre 2 PV (life=' + X.s.players.B.life + ')';
+  // 3) B sacrifie sa créature : elle part au cimetière et B ne perd rien
+  X = setup(true); fireEff(X);
+  H.pickValue = 'sac'; H.answer(X.s); H.pickValue = null;
+  if (!(X.s.choices || []).length) return 'question du permanent à sacrifier absente';
+  H.answer(X.s);
+  if (H.zone(X.s, X.bBear) !== 'graveyard') return 'permanent non sacrifié (zone=' + H.zone(X.s, X.bBear) + ')';
+  if (X.s.players.B.life !== 20) return 'B ne devrait pas perdre de vie après sacrifice (life=' + X.s.players.B.life + ')';
+  // 4) B défausse une carte : main -1 et aucune blessure
+  X = setup(true); fireEff(X);
+  H.pickValue = 'disc'; H.answer(X.s); H.pickValue = null;
+  if (!(X.s.choices || []).length) return 'panneau de défausse absent';
+  H.answer(X.s);
+  if (H.zone(X.s, X.bCard) !== 'graveyard') return 'carte non défaussée (zone=' + H.zone(X.s, X.bCard) + ')';
+  if (X.s.players.B.life !== 20) return 'B ne devrait pas perdre de vie après défausse (life=' + X.s.players.B.life + ')';
+  const cov = MT.Rules.coverage(db, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

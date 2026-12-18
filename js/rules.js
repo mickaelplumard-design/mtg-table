@@ -4382,6 +4382,10 @@
         const it0 = ch.then.it;
         if (it0 && (ch.got || []).length) { if (ch.then.mem) it0.fgMemP = (it0.fgMemP || []).concat(ch.then.q); fgOptDiscNext(s, it0); }
       }
+      if (ch.then && ch.then.op === 'osDisc') { // Osseous Sticktwister : la défausse paye le coût, adversaire suivant
+        const st = ch.then.st;
+        if (st) { if ((ch.got || []).length) st.debt = (st.debt || []).filter((x) => x !== ch.then.q); osPayNext(s, ch.then.it, st); }
+      }
       if (ch.then && ch.then.op === 'braids') braidsNext(s, ch.then.b, ch.got || []);
       if (ch.then && ch.then.op === 'connive') conniveEnd(s, ch.then, ch.got || []);
       if (ch.then && ch.then.op === 'cb' && ch.then.fn) ch.then.fn(ch.got || []);
@@ -16267,6 +16271,16 @@
       [/^it deals NW damage to each creature and each player$/i, (m) => { const n = N(m[1], it); const a = itCard() || srcCard(); for (const c of bfCards(s)) if (isCreature(s.db, c)) dealDamage(s, a, ctrl, { id: c.id }, n); for (const q of living(s)) dealDamage(s, a, ctrl, { pid: q }, n); }],
       [/^it deals NW damage to each of up to one target creature, up to one target player, and\/or up to one target planeswalker$/i, (m) => { const n = N(m[1], it); const a = itCard() || srcCard(); for (const t of (it.targets || [])) { const tg = tgtOrPid(t); if (tg) dealDamage(s, a, ctrl, tg, n); } }],
       [/^CARDNAME deals NW damage to each opponent,?$/i, (m) => { const n = N(m[1], it); for (const q of opps) dealDamage(s, srcCard(), ctrl, { pid: q }, n); }],
+      // Osseous Sticktwister (Délire) : chaque adversaire sacrifie un permanent non-terrain ou défausse une carte,
+      // puis la créature inflige ses blessures à ceux qui n'ont rien fait (chaîne de questions dans osPayNext).
+      [/^if there are four or more card types among cards in your graveyard, each opponent may sacrifice a nonland permanent(?: of their choice)? or discard a card\.?$/i, () => {
+        if (it.dry) return;
+        const st = it.osSt = { qs: [], debt: [], ctrl, key: it.key, srcId: src ? src.id : (it.srcId || null), done: false };
+        if (fgCondKw(s, ctrl, 'Delirium')) { st.qs = opps.slice(); st.debt = opps.slice(); }
+        osPayNext(s, it, st);
+      }],
+      // Blessures appliquées par osPayFinish (la phrase précédente a déjà enchaîné les questions) : no-op de couverture
+      [/^CARDNAME deals NW damage to each opponent who didn't sacrifice a permanent or discard a card this way\.?$/i, () => { return; }],
       [/^CARDNAME deals damage to each player equal to twice the number of nonbasic lands that player controls$/i, () => { for (const q of living(s)) { const k = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land') && !/\bBasic\b/i.test(String(info(s.db, c).type || ''))).length; if (k) dealDamage(s, srcCard(), ctrl, { pid: q }, 2 * k); } }],
       [/^CARDNAME deals damage to each player equal to twice the number of creatures that player controls with flying$/i, () => { for (const q of living(s)) { const k = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c) && kwOf(s, c).flying).length; if (k) dealDamage(s, srcCard(), ctrl, { pid: q }, 2 * k); } }],
       [/^target opponent loses life equal to the number of creatures they control$/i, () => { const q = anyPid(); const n = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c)).length; if (q && n > 0) { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} point(s) de vie.`, [], 'life'); } }],
@@ -18949,8 +18963,67 @@
     const d = it && s.db[it.key];
     return d ? (d.nameFr || d.name) : 'Objet sur la pile';
   }
+  // Osseous Sticktwister : « each opponent may sacrifice a nonland permanent of their choice or discard a card.
+  // Then this creature deals damage equal to its power to each opponent who didn't … this way. »
+  // Une question par adversaire, en chaîne : celui qui paie (sacrifice ou défausse) sort de la dette ; les autres prennent les blessures.
+  function osPayNext(s, it, st) {
+    while (st.qs && st.qs.length) {
+      const q = st.qs.shift();
+      if (!s.players[q] || s.players[q].lost) continue;
+      const sacs = bfCards(s).filter((c) => c && c.ctrl === q && !isType(s.db, c, 'Land'));
+      const hand = (s.players[q].zones.hand || []).length;
+      if (!sacs.length && !hand) continue; // ne peut rien payer : reste débiteur
+      const nm = St().cardName(s, (st.srcId && s.cards[st.srcId]) || { key: st.key });
+      const opts = [], labs = [];
+      if (sacs.length) { opts.push('sac'); labs.push('Sacrifier un permanent non-terrain'); }
+      if (hand) { opts.push('disc'); labs.push('Défausser une carte'); }
+      opts.push('none'); labs.push('Ne rien faire (subir les blessures)');
+      addPick(s, q, `${nm} : sacrifier un permanent non-terrain, défausser une carte, ou ne rien faire ?`, opts,
+        { op: 'osPay', it, st, q }, st.key, 0, labs);
+      return;
+    }
+    osPayFinish(s, it, st);
+  }
+  function osPayFinish(s, it, st) {
+    if (st.done) return; st.done = true;
+    const src = (st.srcId && s.cards[st.srcId]) || null;
+    const n = src ? Math.max(0, pt(s, src).p) : 0;
+    for (const q of (st.debt || [])) {
+      if (!s.players[q] || s.players[q].lost) continue;
+      if (n > 0) dealDamage(s, src || { key: st.key }, st.ctrl, { pid: q }, n);
+    }
+  }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'osPay') {
+      if (!o.st || !ch.options.includes(value)) return false;
+      const st = o.st;
+      if (value === 'sac') {
+        const sacs = bfCards(s).filter((c) => c && c.ctrl === ch.pid && !isType(s.db, c, 'Land'));
+        if (!sacs.length) { osPayNext(s, o.it, st); return true; }
+        const nm = St().cardName(s, (st.srcId && s.cards[st.srcId]) || { key: st.key });
+        addPick(s, ch.pid, `${nm} : quel permanent non-terrain sacrifier ?`, sacs.map((c) => c.id),
+          { op: 'osSac', it: o.it, st }, st.key, 0, sacs.map((c) => St().cardName(s, c)));
+        return true;
+      }
+      if (value === 'disc') {
+        const nm = St().cardName(s, (st.srcId && s.cards[st.srcId]) || { key: st.key });
+        addChoice(s, ch.pid, 'discard', 1, null, `effet de ${nm}`, { op: 'osDisc', it: o.it, st, q: ch.pid });
+        return true;
+      }
+      osPayNext(s, o.it, st); // « none » : l'adversaire reste débiteur, on passe au suivant
+      return true;
+    }
+    if (o.op === 'osSac') {
+      const st = o.st; const c = s.cards[value];
+      if (!st || !c || zoneOf(s, c.id) !== 'battlefield' || c.ctrl !== ch.pid) return false;
+      St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true);
+      fire(s, 'F:Sacrificed', { pid: ch.pid, card: c });
+      L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (Osseous Sticktwister).`, [c.key]);
+      st.debt = (st.debt || []).filter((x) => x !== ch.pid);
+      osPayNext(s, o.it, st);
+      return true;
+    }
     if (o.op === 'stackRetarget') {
       if (!ch.options.includes(value)) return false;
       const job = o.jobs[o.j], it = s.stack.find((x) => x.sid === job.sid);
