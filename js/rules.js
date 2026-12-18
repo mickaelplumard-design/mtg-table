@@ -1732,8 +1732,14 @@
       const cbc = (p) => p.Mode === 'CantBeCopied' && only(p, ['Mode', 'ValidCard', 'EffectZone', 'Description', 'Condition']) && /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '').trim()) && /^(?:Stack|Battlefield)?$/.test(String(p.EffectZone || '')) && (!p.Condition || p.Condition === 'PlayerTurn');
       // « S:Mode$ Continuous | Affected$ Player | AddKeyword$ UntapAdjust:Creature:1 » (Stoic Angel) :
       // une seule créature se dégage par étape de dégagement (lu dans l'étape 'untap').
-      const untAdj = (p) => p.Mode === 'Continuous' && p.Affected === 'Player' && /^UntapAdjust:Creature:\d+$/.test(String(p.AddKeyword || '')) && only(p, ['Mode', 'Affected', 'AddKeyword', 'Description', 'EffectZone']) ? +String(p.AddKeyword).split(':')[2] : 0;
-      if (mine.length && mine.every(untAdj)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, untapOneCreature: untAdj(p), p: 0, t: 0, kw: [] }); continue; }
+      // « … UntapAdjust:Permanent:2 | IsPresent$ Card.Self+untapped » (Static Orb) : deux permanents au plus
+      // par étape, tant que la source est dégagée.
+      const untAdj = (p) => { if (!(p.Mode === 'Continuous' && p.Affected === 'Player' && only(p, ['Mode', 'Affected', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent'])) || !(p.EffectZone == null || p.EffectZone === 'Battlefield')) return null;
+        const m = String(p.AddKeyword || '').match(/^UntapAdjust:(Creature|Permanent):(\d+)$/); if (!m) return null;
+        if (m[1] === 'Permanent' && !(p.IsPresent == null || /^(?:Card\.)?Self(?:\+untapped)?$/.test(String(p.IsPresent).trim()))) return null;
+        if (m[1] === 'Creature' && p.IsPresent != null) return null;
+        return { kind: m[1], n: +m[2], needUntapped: /\+untapped$/.test(String(p.IsPresent || '')) }; };
+      if (mine.length && mine.every(untAdj)) { out.lines.push(l); for (const p of mine) { const u = untAdj(p); out.statics.push(u.kind === 'Creature' ? { scope: 'player', fg: p, sc, untapOneCreature: u.n, p: 0, t: 0, kw: [] } : { scope: 'player', fg: p, sc, untapMaxPerm: u.n, needsUntapped: u.needUntapped, p: 0, t: 0, kw: [] }); } continue; }
       const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
@@ -22144,6 +22150,9 @@
           const orbOne = bfCards(s).find((o) => !o.tapped && info(s.db, o).statics.some((st) => st.untapOneLand)); let landDone = 0;
           // « Players can't untap more than one creature during their untap steps » (Stoic Angel)
           const oneCreSrc = bfCards(s).find((o) => info(s.db, o).statics.some((st) => st.untapOneCreature)); let creDone = 0;
+          // « As long as CARDNAME is untapped, players can't untap more than two permanents during their untap steps » (Static Orb)
+          const orbMaxes = bfCards(s).map((o) => ({ o, n: Math.max(0, ...info(s.db, o).statics.filter((st) => st.untapMaxPerm && (!st.needsUntapped || !o.tapped)).map((st) => st.untapMaxPerm)) })).filter((x) => x.n > 0);
+          const orbMaxSrc = orbMaxes.length ? orbMaxes[0].o : null, orbMax = orbMaxes.length ? Math.min(...orbMaxes.map((x) => x.n)) : 0; let permDone = 0;
           for (const id of p.zones.battlefield) {
             const c = s.cards[id]; c.sick = false;
             if (skipU) continue;
@@ -22171,6 +22180,10 @@
             if (c.tapped && oneCreSrc && isCreature(s.db, c)) {
               if (creDone >= 1) { L(s, act, `§0 reste engagé : une seule créature se dégage par étape (${St().cardName(s, oneCreSrc)}).`, [c.key], 'sys'); continue; }
               creDone++;
+            }
+            if (c.tapped && orbMaxSrc) {
+              if (permDone >= orbMax) { L(s, act, `§0 reste engagé : ${orbMax} permanents au plus se dégagent par étape (${St().cardName(s, orbMaxSrc)}).`, [c.key], 'sys'); continue; }
+              permDone++;
             }
             tapSet(s, c, false);
           }

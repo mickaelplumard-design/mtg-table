@@ -33270,6 +33270,54 @@ t('Stoic Angel : une seule créature se dégage par étape de dégagement', () =
   return true;
 });
 
+// Statique Forge UntapAdjust:Permanent:N (Static Orb) : deux permanents au plus se dégagent par étape,
+// tant que l'orbe est dégagé (IsPresent$ Card.Self+untapped).
+const STATIC_ORB = {
+  key: 'staticOrbX', name: 'Static Orb', nameFr: null, img: '', type: 'Artifact',
+  text: "As long as CARDNAME is untapped, players can't untap more than two permanents during their untap steps.",
+  cost: '{3}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Static Orb', 'ManaCost:3', 'Types:Artifact',
+    "S:Mode$ Continuous | Affected$ Player | AddKeyword$ UntapAdjust:Permanent:2 | IsPresent$ Card.Self+untapped | Description$ As long as CARDNAME is untapped, players can't untap more than two permanents during their untap steps.",
+    'SVar:NonStackingEffect:True'
+  ].join('\n')
+};
+
+t('Static Orb : deux permanents au plus se dégagent par étape, tous si l’orbe est engagé', () => {
+  const db2 = Object.assign({}, db, { staticOrbX: STATIC_ORB });
+  const g = MT.Rules.coverage(db2, 'staticOrbX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const s = H.game(db2);
+  H.add(s, 'A', 'staticOrbX', 'battlefield');
+  const f = H.add(s, 'A', k('Forest'), 'battlefield');
+  const m = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const b = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (const id of [f, m, b]) s.cards[id].tapped = true;
+  H.nextTurn(s); H.nextTurn(s);
+  if (s.turn.pid !== 'A') return 'ce n’est pas le tour de A';
+  const rest = [f, m, b].filter((id) => s.cards[id].tapped).length;
+  if (rest !== 1) return 'permanents restés engagés : ' + rest + ' (1 attendu sur 3)';
+  // Orbe engagé (il ne se dégage pas ce tour) : les trois permanents se dégagent
+  const s2 = H.game(db2);
+  const orb = H.add(s2, 'A', 'staticOrbX', 'battlefield');
+  s2.cards[orb].tapped = true; s2.cards[orb].skipUntap = 1;
+  const f2 = H.add(s2, 'A', k('Forest'), 'battlefield');
+  const m2 = H.add(s2, 'A', k('Mountain'), 'battlefield');
+  const b2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  for (const id of [f2, m2, b2]) s2.cards[id].tapped = true;
+  H.nextTurn(s2); H.nextTurn(s2);
+  if (s2.cards[f2].tapped || s2.cards[m2].tapped || s2.cards[b2].tapped) return 'l’orbe étant engagé, les trois permanents doivent se dégager';
+  // Deux permanents engagés seulement : les deux se dégagent
+  const s3 = H.game(db2);
+  H.add(s3, 'A', 'staticOrbX', 'battlefield');
+  const f3 = H.add(s3, 'A', k('Forest'), 'battlefield');
+  const m3 = H.add(s3, 'A', k('Mountain'), 'battlefield');
+  for (const id of [f3, m3]) s3.cards[id].tapped = true;
+  H.nextTurn(s3); H.nextTurn(s3);
+  if (s3.cards[f3].tapped || s3.cards[m3].tapped) return 'deux permanents engagés doivent se dégager tous les deux';
+  return true;
+});
+
 // Statique Forge AddKeyword$ Evolve (Tyranid Prime, Propagator Drone) : « Other creatures you control have evolve »
 const TYRANID_PRIME = {
   key: 'tyranidPrimeX', name: 'Tyranid Prime', nameFr: null, img: '', type: 'Creature — Tyranid',
