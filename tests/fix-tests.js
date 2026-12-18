@@ -31625,5 +31625,70 @@ const C663SEAL = {"key": "9a2d60bc-3024-4a1b-ad74-81645fd227c4", "name": "Seal o
   });
 }
 
+
+// Lot 664 : statiques Forge CantBlockBy — Secondary$ True (Cryptic Coat : +1/+0 ET imblocable
+// sur la même ligne Oracle), CheckSVar de tour (Sword Coast Serpent : sort non-créature lancé ce
+// tour) et crime du tour (Nimble Brigand : Count$CommittedCrimeThisTurn.1.0, compteur pst 'crime'
+// posé quand un sort ou une capacité cible un adversaire ou l'un de ses permanents). Les trois
+// cartes étaient bloquées : cb() refusait Secondary$ et ne lisait ni CheckSVar ni SVarCompare.
+{
+const C664COAT = {"key":"73b8adea-1786-44fc-b190-bf240b07f5b6","name":"Cryptic Coat","nameFr":"Manteau cryptique","type":"Artifact — Equipment","typeFr":"Artefact — équipement","text":"When this Equipment enters, cloak the top card of your library, then attach this Equipment to it. (To cloak a card, put it onto the battlefield face down as a 2/2 creature with ward {2}. Turn it face up any time for its mana cost if it's a creature card.)\nEquipped creature gets +1/+0 and can't be blocked.\n{1}{U}: Return this Equipment to its owner's hand.","textFr":"Quand le Manteau cryptique arrive sur le champ de bataille, voilez la carte du dessus de votre bibliothèque, puis attachez-lui le Manteau cryptique.\nLa créature équipée gagne +1/+0 et ne peut pas être bloquée.\n{1}{U} : Renvoyez le Manteau cryptique dans la main de son propriétaire.","cost":"{2}{U}","cmc":3,"power":null,"toughness":null,"loyalty":null,"layout":"normal","forge":"Name:Cryptic Coat\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigCloak | TriggerDescription$ When CARDNAME enters, cloak the top card of your library, then attach CARDNAME to it. (To cloak a card, put it onto the battlefield face down as a 2/2 creature with ward {2}. Turn it face up any time for its mana cost if it's a creature card.)\nSVar:TrigCloak:DB$ Cloak | Defined$ TopOfLibrary | RememberCloaked$ True | SubAbility$ DBAttach\nSVar:DBAttach:DB$ Attach | Defined$ Remembered | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 1 | Description$ Equipped creature gets +1/+0 and can't be blocked.\nS:Mode$ CantBlockBy | ValidAttacker$ Creature.EquippedBy | Secondary$ True | Description$ Equipped creature gets +1/+0 and can't be blocked.\nA:AB$ ChangeZone | Cost$ 1 U | Origin$ Battlefield | Destination$ Hand | Defined$ Self | SpellDescription$ Return CARDNAME to its owner's hand."};
+const C664SERP = {"key":"d60e14b4-f750-40cc-85b5-17c87ae8a584","name":"Sword Coast Serpent // Capsizing Wave","nameFr":null,"type":"Creature — Serpent Dragon // Instant — Adventure","typeFr":null,"text":"This creature can't be blocked as long as you've cast a noncreature spell this turn.\n//\nReturn target creature to its owner's hand. (Then exile this card. You may cast the creature later from exile.)","textFr":null,"cost":"{5}{U}{U} // {1}{U}","cmc":7,"power":"6","toughness":"6","loyalty":null,"layout":"adventure","faces":[{"name":"Sword Coast Serpent","nameFr":null,"type":"Creature — Serpent Dragon","cost":"{5}{U}{U}","text":"This creature can't be blocked as long as you've cast a noncreature spell this turn.","power":"6","toughness":"6"},{"name":"Capsizing Wave","nameFr":null,"type":"Instant — Adventure","cost":"{1}{U}","text":"Return target creature to its owner's hand. (Then exile this card. You may cast the creature later from exile.)"}],"forge":"Name:Sword Coast Serpent\nS:Mode$ CantBlockBy | ValidAttacker$ Card.Self | CheckSVar$ X | Description$ CARDNAME can't be blocked as long as you've cast a noncreature spell this turn.\nSVar:X:Count$ThisTurnCast_Card.nonCreature+YouCtrl\nAlternateMode:Adventure\nALTERNATE\nName:Capsizing Wave\nA:SP$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Hand | SpellDescription$ Return target creature to its owner's hand."};
+const C664BRIG = {"key":"8b153452-b4f2-4310-99e2-c729f28be6b9","name":"Nimble Brigand","nameFr":"Brigand agile","type":"Creature — Human Rogue","typeFr":"Créature — humain et gredin","text":"This creature can't be blocked if you've committed a crime this turn. (Targeting opponents, anything they control, and/or cards in their graveyards is a crime.)\nWhenever this creature deals combat damage to a player, draw a card.","textFr":"Le Brigand agile ne peut pas être bloqué si vous avez commis un crime ce tour-ci. (Cibler des adversaires, tout ce qu'ils contrôlent et/ou des cartes de leur cimetière est un crime.)\nÀ chaque fois que le Brigand agile inflige des blessures de combat à un joueur, piochez une carte.","cost":"{2}{U}","cmc":3,"power":"1","toughness":"3","loyalty":null,"layout":"normal","forge":"Name:Nimble Brigand\nS:Mode$ CantBlockBy | ValidAttacker$ Card.Self | CheckSVar$ Count$CommittedCrimeThisTurn.1.0 | Description$ CARDNAME can't be blocked if you've committed a crime this turn. (Targeting opponents, anything they control, and/or cards in their graveyards is a crime.)\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, draw a card.\nSVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ 1"};
+  const covGaps = (db2, key) => { const cov = MT.Rules.coverage(db2, key); return [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []); };
+
+  t('Cryptic Coat : équipé +1/+0 et imblocable (CantBlockBy Secondary$ True)', () => {
+    const db2 = Object.assign({}, db, { c664coat: C664COAT });
+    const s = H.game(db2);
+    const coat = H.add(s, 'A', 'c664coat', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[coat].attachedTo = bear;
+    const p = MT.Rules.pt(s, s.cards[bear]);
+    if (p.p !== 3 || p.t !== 2) return 'équipé ' + p.p + '/' + p.t + ' (3/2 attendu)';
+    const blk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    if (MT.Rules.canBlockAtt(s, s.cards[blk], s.cards[bear])) return 'un bloqueur peut encore bloquer la créature équipée';
+    const autre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    if (!MT.Rules.canBlockAtt(s, s.cards[blk], s.cards[autre])) return 'une créature NON équipée est jugée imblocable';
+    const gaps = covGaps(db2, 'c664coat');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+
+  t('Sword Coast Serpent : imblocable seulement après un sort non-créature du tour', () => {
+    const db2 = Object.assign({}, db, { c664serp: C664SERP });
+    const s = H.game(db2);
+    const ser = H.add(s, 'A', 'c664serp', 'battlefield');
+    const blk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    if (!MT.Rules.canBlockAtt(s, s.cards[blk], s.cards[ser])) return 'imblocable avant tout sort';
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: bear, free: true }); H.resolve(s);
+    if (!MT.Rules.canBlockAtt(s, s.cards[blk], s.cards[ser])) return 'imblocable après un sort de créature seulement';
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+    H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ pid: 'B' }] }); H.resolve(s);
+    if (MT.Rules.canBlockAtt(s, s.cards[blk], s.cards[ser])) return 'bloquable malgré un sort non-créature lancé ce tour';
+    const gaps = covGaps(db2, 'c664serp');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+
+  t('Nimble Brigand : imblocable après un crime du tour, oublié au tour suivant', () => {
+    const db2 = Object.assign({}, db, { c664brig: C664BRIG });
+    const s = H.game(db2);
+    const nb = H.add(s, 'A', 'c664brig', 'battlefield');
+    const blk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    if (!MT.Rules.canBlockAtt(s, s.cards[blk], s.cards[nb])) return 'imblocable sans crime commis';
+    const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+    H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: foe }] }); H.resolve(s);
+    if (MT.Rules.canBlockAtt(s, s.cards[blk], s.cards[nb])) return 'toujours bloquable après un crime (sort ciblant une créature adverse)';
+    H.nextTurn(s);
+    if (!MT.Rules.canBlockAtt(s, s.cards[blk], s.cards[nb])) return 'imblocable au tour suivant : le crime du tour précédent est encore compté';
+    const gaps = covGaps(db2, 'c664brig');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+}
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

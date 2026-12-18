@@ -1474,8 +1474,11 @@
       mine = mine.map((p) => refPump(p) || p);
       const kwOk = (v) => v == null || String(v).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Ward:\d+$/.test(k.trim()));
       // « Creatures with power 2 or less can't be blocked by … » (CantBlockBy) : pas dans fx, les filtres de force sont permis
-      const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'ValidDefender', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Condition']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
-        && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.ValidDefender || fgKnown(p.ValidDefender)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      // Secondary$ True : statique jumelée à une autre sur la même ligne (Cryptic Coat : +1/+0 et imblocable) ;
+      // CheckSVar : condition de tour (Sword Coast Serpent : noncreature lancé ce tour, Nimble Brigand : crime commis).
+      const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'ValidDefender', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Condition', 'CheckSVar', 'SVarCompare', 'Secondary']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
+        && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.ValidDefender || fgKnown(p.ValidDefender)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && (!p.CheckSVar || amtOk(p.CheckSVar)) && (p.SVarCompare == null || /^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare)) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « Creatures you control have "{T}: Add one mana of any color." » (AddAbility de mana)
       const prodCols = (pr) => (pr === 'Any' ? ['W', 'U', 'B', 'R', 'G']
         : /^Combo/.test(pr) ? String(pr).replace(/^Combo\s*/, '').split(/[\s,]+/).filter((x) => /^[WUBRGC]$/.test(x))
@@ -1845,10 +1848,12 @@
       // Une ligne Oracle peut réunir une statique de type « bonus » (ok) et une statique simple
       // (CantBlock / CantAttack…) portant la même condition — Putrid Imp : « Threshold — … gets +1/+1
       // and can't block. » (deux S:Mode$ Forge, l'un Continuous, l'autre CantBlock avec Condition$ Threshold).
-      if (!mine.length || !mine.every((p) => ok(p) || simple(p))) continue;
+      // … ou une CantBlockBy (Cryptic Coat : +1/+0 ET imblocable sur la même ligne Oracle).
+      if (!mine.length || !mine.every((p) => ok(p) || simple(p) || cb(p))) continue;
       out.lines.push(l);
       for (const p of mine) {
         if (simple(p)) { for (const m0 of fgModes(p)) out.statics.push({ scope: 'fg:' + m0, fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+        if (cb(p)) { out.statics.push({ scope: 'fgcb', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
         const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
         const wdx = ks.some((k) => /^Ward:X$/i.test(k)); // « Ward:X », X = marqueurs d'expérience (Minthara)
         const proCh = ks.some((k) => /^Protection:ChosenType$/i.test(k)); // protection contre le type choisi (Serra's Emissary)
@@ -7276,6 +7281,7 @@
     // « Count$Compare Y GE20.20.Z » (Twenty-Toed Toad) : la branche vraie ET la branche fausse peuvent être un SVar
     { const m = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+|\w+)\.(\d+|\w+)$/); if (m) return [m[1], m[3], m[4], m[5]].every((x) => /^\d+$/.test(x) || ((d || 0) < 5 && fgAmountOk(sc, x, (d || 0) + 1))); }
     if (/^Count\$HasNumChosenColors\.(TriggeredCard|OriginalHost)$/.test(base)) return true; // Tablet of the Guilds, Seal of the Guildpact
+    if (/^Count\$CommittedCrimeThisTurn\.\d+\.\d+$/.test(base)) return true; // Nimble Brigand (1 si crime ce tour, sinon 0), Oko (1 sinon 2)
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || base === 'Count$TriggerRememberAmount' || base === 'Count$YourSpeed' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
@@ -7699,6 +7705,7 @@
       n += fgForPid(s, 'Devotion', you).length;
     }
     else if ((mm = base.match(/^Count\$ThisTurnCast_(.+)$/))) n = ((s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) || []).map((x) => s.cards[x]).filter((c) => c && fgValid(s, me, mm[1], { card: c })).length;
+    else if ((mm = base.match(/^Count\$CommittedCrimeThisTurn\.(\d+)\.(\d+)$/))) n = (pst(s, you).crime || 0) > 0 ? +mm[1] : +mm[2]; // Nimble Brigand, Oko the Ringleader
     else if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') { const P0 = s.players[you] || {}; n = (P0.loyActT && s.turn && P0.loyActT.n === s.turn.n) ? P0.loyActT.k : 0; } // The Chain Veil
     else if (base === 'Count$Domain') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Land')).map((c) => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter((b) => isType(s.db, c, b))))).size;
     else if (base === 'Count$Party') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Creature')).map((c) => ['Cleric', 'Rogue', 'Warrior', 'Wizard'].filter((t0) => isType(s.db, c, t0))))).size; // groupe complet = 4 rôles distincts
@@ -22726,7 +22733,7 @@
         // Crime : cibler un adversaire, un de ses permanents / sorts, ou une carte de son cimetière (Forge CommitCrime)
         const foe = (x) => { if (x.pid) return x.pid !== it.ctrl; if (x.sid) { const o2 = s.stack.find((y) => y.sid === x.sid); return !!o2 && o2.ctrl !== it.ctrl; }
           const tc = x.id && s.cards[x.id]; const z = tc && zoneOf(s, x.id); return z === 'battlefield' ? tc.ctrl !== it.ctrl : z === 'graveyard' ? tc.owner !== it.ctrl : false; };
-        if (!it.crime && it.targets.some(foe)) { it.crime = true; fire(s, 'F:CommitCrime', { pid: it.ctrl }); }
+        if (!it.crime && it.targets.some(foe)) { it.crime = true; pstAdd(s, it.ctrl, 'crime', 1); fire(s, 'F:CommitCrime', { pid: it.ctrl }); }
         fireNewTargets(s, it, true);
         return true;
       }
