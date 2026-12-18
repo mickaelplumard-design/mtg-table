@@ -4885,7 +4885,7 @@
       // target artifact or creature you control » (Saheeli) — la 2ᵉ passe filtrée sur le ValidTgts du 1ᵉʳ nœud
       // excluait les créatures qui ne sont pas des artefacts. On suit les SubAbility pour trouver le nœud de la cible n° nPicked.
       if (nPicked > 0) { let nd = nd0, seen = 0, guard = 0;
-        while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1; if (nPicked < seen + mx) break; seen += mx; }
+        while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? 1 : fgTmax(s, it, fe0.sc, nd); if (nPicked < seen + mx) break; seen += mx; }
           nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; }
         if (nd && nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; } }
       // Le nœud exécuté peut ne décrire aucune cible alors qu'une SOUS-capacité en décrit (« draw a card, then
@@ -7034,7 +7034,7 @@
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'Attacking', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound', 'GainControl',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound', 'ForgetOtherRemembered', 'NoMoveRevealed'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
-    Attach: ['Object', 'Choices', 'ChoiceTitle'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled'],
+    Attach: ['Object', 'Choices', 'ChoiceTitle', 'RememberAttached'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
@@ -7340,6 +7340,18 @@
       const q = s.combat.attackers[id]; if (q && q !== pid) defs.add(q);
     }
     return defs.size;
+  }
+  // Nombre de cibles d'un nœud Forge (TargetMax$) : entier, ou SVar résolue par fgAmount (« any number of target
+  // Equipment you control » — Thorin, Super-Soldier Serum). 0 = aucune cible possible (le joueur n'en a pas).
+  function fgTmax(s, it, sc, nd) {
+    const raw = nd && nd.TargetMax; if (!raw) return 1;
+    if (/^\d+$/.test(String(raw))) return Math.max(1, +raw);
+    if (String(nd.TargetMin || '') === '0' && sc && fgAmountOk(sc, raw)) { try {
+      const me0 = (it && (s.cards[it.srcId] || s.cards[it.cardId])) || null;
+      const dm = fgAmount(s, it, sc, raw, { me: me0, src: me0, lki: [] });
+      if (dm >= 0) return dm;
+    } catch (e) {} }
+    return 1;
   }
   function fgAmount(s, it, sc, v, ctx) {
     if (v == null) return 1;
@@ -9261,7 +9273,9 @@
           break; }
         case 'DealDamage': {
           const n = amt('NumDmg'); if (!(n > 0)) break; // un montant nul ou négatif (Black Vise : cartes en main - 4) ne fait rien
-          const from = p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
+          const from = p.DamageSource && p.DamageSource === 'DelayTriggerRemembered' && it && (it.fgMemTrig || []).length
+            ? (cardOf(it.fgMemTrig[it.fgMemTrig.length - 1]) || (defd(p.DamageSource)[0] || {}).card)
+            : p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
           // « deals N damage divided as you choose among one, two, or three targets » (Inferno Titan)
           if (p.DividedAsYouChoose) {
             const list = objs('Self');
@@ -9282,7 +9296,7 @@
               if (o.pid) it.fgMemP = (it.fgMemP || []).concat(o.pid);
               else if (o.card && s.cards[o.card.id]) it.fgMemP = (it.fgMemP || []).concat(s.cards[o.card.id].ctrl);
             }
-            L(s, ctrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [me.key] : [me.key, o.card.key]); }
+            L(s, ctrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [(from && from.key) || me.key] : [(from && from.key) || me.key, o.card.key]); }
           if (p.RememberAmount === 'True') me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: dealt });
           if (p.ExcessSVar) me.fgSv = Object.assign({}, me.fgSv, { [p.ExcessSVar]: excessD });
           break;
@@ -10266,6 +10280,7 @@
             const pool = bfCards(s).filter((o) => o && o.id !== host.id && o.id !== me.id && fgValid(s, me, spec, { card: o }));
             if (!pool.length) break;
             for (const o of pool) o.attachedTo = host.id;
+            if (p.RememberAttached === 'True') me.fgMem = (me.fgMem || []).concat(pool.map((o) => o.id));
             if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
             L(s, ctrl, `${pool.length} objet(s) attaché(s) à §0.`, [host.key]);
             break;
@@ -10276,6 +10291,25 @@
           // (2) Defined$ = l'HÔTE (ChosenCard, Remembered, Imprinted…) et Choices$ = filtre des objets candidats
           //     sur le champ de bataille (« you may attach an Equipment you control to that creature » — Gilgamesh).
           if (p.Choices) {
+            // Object$ Self (ou autre) + Choices$ <filtre> SANS Defined$ : Choices$ désigne l'HÔTE à choisir et l'objet
+            // attaché vient de Object$ (« you may attach CARDNAME to a creature you control » — Breath of Fury).
+            if (p.Object && !p.Defined) {
+              const objs = (p.Object === 'Self' ? [cardOf(me.id)] : defd(p.Object).map((o) => o.card)).filter((x) => x && onBf(x));
+              const spec0 = String(fgReal(p.Choices)).split(',')[0].trim();
+              const pool = bfCards(s).filter((o) => o && o.id !== me.id && !objs.some((x) => x.id === o.id) && fgValid(s, me, spec0, { card: o }));
+              if (!objs.length || !pool.length) { L(s, ctrl, `Aucune cible pour attacher §0.`, [me.key], 'warn'); break; }
+              const doHost = (host) => { if (!host || zoneOf(s, host.id) !== 'battlefield') return;
+                for (const o of objs) { reAttach(s, o, host); L(s, ctrl, `§0 est attaché(e) à §1.`, [o.key, host.key]); }
+                if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
+                if (p.RememberAttached === 'True') me.fgMem = (me.fgMem || []).concat(objs.map((o) => o.id));
+                if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, Object.assign({}, ctx, { last: [{ id: host.id }] })); };
+              if (pool.length === 1 && p.Optional !== 'True') { doHost(pool[0]); break; }
+              const opts0 = pool.map((o) => o.id), labs0 = pool.map((o) => St().cardName(s, o));
+              if (p.Optional === 'True') { opts0.push('none'); labs0.push('Ne rien attacher'); }
+              addPick(s, ctrl, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'Choisis une créature'}`,
+                opts0, { op: 'fgAttachHost', it, srcId: me.id, objIds: objs.map((o) => o.id), rest: p.SubAbility || null, rem: p.RememberAttached === 'True', lki: ctx.lki, ti: ctx.ti, org: ctrl }, me.key, null, labs0);
+              break;
+            }
             const zackLike = p.Defined === 'Targeted' || !p.Defined;
             let host;
             if (p.Defined === 'Targeted') host = (it.targets || []).map((t) => (t && t.id ? s.cards[t.id] : null)).filter((x) => x && zoneOf(s, x.id) === 'battlefield')[0];
@@ -10308,7 +10342,22 @@
             const selfA = me && (s.cards[me.id] || cardOf(me.id) || me);
             if (pl && selfA && onBf(selfA) && !p.Choices) { if (selfA.enchPlayer !== pl.pid) { selfA.enchPlayer = pl.pid; L(s, ctrl, `§0 est attaché(e) au joueur ${pn(s, pl.pid)}.`, [selfA.key]); } break; }
           }
-          const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { reAttach(s, e, c); if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
+          // Reste : l'hôte vient du ciblage du nœud (ValidTgts → cards('Self') = Targeted) ou de Defined$ ; les objets
+          // de Object$ (ParentTarget = cibles du nœud parent, Thorin/Barret ; Targeted = cibles de ce nœud,
+          // Super-Soldier Serum) sont TOUS attachés au même hôte. RememberAttached$ True retient leurs ids dans
+          // me.fgMem (ConditionDefined$ Remembered / TriggerRemembered — Thorin, Breath of Fury).
+          const objs = p.Object === 'ParentTarget' ? (ctx.prevLast || []).map((t) => (t && t.id ? cardOf(t.id) : null))
+            : p.Object && p.Object !== 'Self' && p.Object !== 'Targeted' ? defd(p.Object).map((o) => o.card)
+            : p.Object === 'Targeted' ? defd('Targeted').map((o) => o.card)
+            : [cardOf(me.id)];
+          const host = cards('Self').filter(onBf).find((x) => !objs.some((o) => o && o.id === x.id));
+          const lst = objs.filter((o) => o && onBf(o) && host && o.id !== host.id);
+          if (host && lst.length) {
+            for (const e of lst) { reAttach(s, e, host); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, host.key]); }
+            if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
+            if (p.RememberAttached === 'True') me.fgMem = (me.fgMem || []).concat(lst.map((e) => e.id));
+          }
+          break; }
         case 'Branch': {
           const m = String(p.BranchConditionSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/);
           const rhs = /^\d+$/.test(m[2]) ? +m[2] : fgAmount(s, it, sc, m[2], ctx); // « GTY » : compare à un SVar (Cosmos Elixir)
@@ -11155,7 +11204,7 @@
           break;
         }
         case 'DamageAll': {
-          const n = amt('NumDmg'); const from = p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
+          const n = amt('NumDmg'); const from = p.DamageSource && p.DamageSource === 'DelayTriggerRemembered' && it && (it.fgMemTrig || []).length ? (cardOf(it.fgMemTrig[it.fgMemTrig.length - 1]) || (defd(p.DamageSource)[0] || {}).card) : p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
           const cs = p.ValidCards ? all(p.ValidCards) : []; const ps = p.ValidPlayers ? living(s).filter((q) => fgValid(s, me, p.ValidPlayers, { pid: q, tp: it.ctxPid })) : [];
           for (const c of cs) dealDamage(s, from, ctrl, { id: c.id }, n);
           for (const q of ps) dealDamage(s, from, ctrl, { pid: q }, n);
@@ -17706,21 +17755,32 @@
       // SubAbility jusqu'au premier nœud qui en décrit.
       let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false;
       if (t.fg && t.fg.Execute) { try {
-        const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false;
-        while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') imm = true; // capacité réflexive : sa cible se choisit au déclenchement immédiat, pas ici
+        const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false, anyAll = true, anyN = 0, sumT = 0, firstV = true, firstAnyTO = false;
+        while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') { imm = true; if (!nd.ValidTgts) break; } // capacité réflexive : sa cible (celle du nœud Execute) se choisit au déclenchement immédiat, pas ici — sauf si le nœud porte lui-même ValidTgts (Behemoth of Vault 0)
           if (/^(Opponent|Player\.Opponent)$/.test(String(nd.TargetingPlayer || '').trim())) tgtOpp = true;
           // « flip a coin. When you win/lose the flip, … » : les branches Win/Lose sont des déclencheurs immédiats (ImmediateTrigger) — leurs cibles se choisissent à leur mise sur la pile, pas au déclenchement du FlipCoin.
           if (fgApi(nd) === 'FlipCoin' && ['WinSubAbility', 'LoseSubAbility'].some((sx) => { const nb = nd[sx] && fgNode(sc2, nd[sx]); return nb && fgApi(nb) === 'ImmediateTrigger'; })) imm = true;
-          // « put a +1/+1 counter on each of any number of target creatures and … any number of target
-          // artifacts » (Filigree Vector) : le nombre n'est pas fixe — la sélection se fait à la résolution
-          // par liste à cocher (TargetOnly différé), pas dans la fenêtre de ciblage à compte fixe.
-          if (nd.ValidTgts && nd.DB === 'TargetOnly' && String(nd.TargetMin || '') === '0' && nd.TargetMax && !/^\d+$/.test(String(nd.TargetMax))) { deferT = true; break; }
-          if (nd.ValidTgts) { let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
-          // « up to X target … » (Elvish Mariner, Elrond) : X se calcule au déclenchement avec le contexte (TriggerCount$ScryNum)
-          if (nd.TargetMin === '0' && nd.TargetMax && fgAmountOk(sc2, nd.TargetMax)) { try { const dm = fgAmount(s, { ctrl: c.ctrl, scryN: ctx.scryN != null ? ctx.scryN : undefined }, sc2, nd.TargetMax, { me: c, src: c, lki: [] }); if (dm > 0) sn = dm; } catch (e) {} }
-          if (sn > sT) sT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
+          if (nd.ValidTgts) {
+            // « n'importe quel nombre de cibles » (TargetMin$ 0 + TargetMax$ SVar : Thorin, Filigree Vector) : le compte
+            // vient de fgAmount, et la cible fixe d'une sous-capacité de la même chaîne s'y ajoute (603.3d — Thorin :
+            // « attach any number of target Equipment you control to target creature you control »).
+            const any = String(nd.TargetMin || '') === '0' && nd.TargetMax && !/^\d+$/.test(String(nd.TargetMax));
+            if (firstV) { firstAnyTO = any && nd.DB === 'TargetOnly'; firstV = false; }
+            if (!any && !anyN) { // premier nœud à cibles fixes : comportement d'origine (on s'arrête là)
+              let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
+              // « up to X target … » (Elvish Mariner, Elrond) : X se calcule au déclenchement avec le contexte (TriggerCount$ScryNum)
+              if (nd.TargetMin === '0' && nd.TargetMax && fgAmountOk(sc2, nd.TargetMax)) { try { const dm = fgAmount(s, { ctrl: c.ctrl, scryN: ctx.scryN != null ? ctx.scryN : undefined }, sc2, nd.TargetMax, { me: c, src: c, lki: [] }); if (dm > 0) sn = dm; } catch (e) {} }
+              if (sn > sT) sT = sn; break;
+            }
+            if (!any || nd.DB !== 'TargetOnly') anyAll = false;
+            let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
+            if (nd.TargetMax && fgAmountOk(sc2, nd.TargetMax)) { try { const dm = fgAmount(s, { ctrl: c.ctrl, scryN: ctx.scryN != null ? ctx.scryN : undefined }, sc2, nd.TargetMax, { me: c, src: c, lki: [] }); if (dm >= 0 && (any || dm > 0)) sn = dm; } catch (e) {} }
+            if (any) anyN++; if (sn > sT) sT = sn; sumT += sn;
+          }
+          nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
+        deferT = firstAnyTO && anyAll; // liste à cocher à la résolution (TargetOnly) : seulement si TOUTES les cibles de la chaîne sont « n'importe quel nombre »
         tgtDefer = deferT;
-        if (deferT) nT = 0; else if (sT > nT) nT = sT; else if (imm && !sT) nT = 0;
+        if (deferT) nT = 0; else if (anyN > 0) { if (sumT > 0) nT = sumT; } else if (sT > nT) nT = sT; else if (imm && !sT) nT = 0;
       } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
@@ -19577,6 +19637,18 @@
       const fe = me && fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
+    if (o.op === 'fgAttachHost') { // « attache CARDNAME à une créature que tu contrôles » (Breath of Fury) : choix de l'hôte
+      const me2 = s.cards[o.srcId]; const host = s.cards[value];
+      if (value !== 'none') {
+        if (!me2 || !host || zoneOf(s, host.id) !== 'battlefield') return false;
+        const objs2 = (o.objIds || []).map((k) => s.cards[k]).filter((x) => x && zoneOf(s, x.id) === 'battlefield');
+        for (const ob of objs2) { reAttach(s, ob, host); L(s, ch.pid, `§0 est attaché(e) à §1.`, [ob.key, host.key]); }
+        if (objs2.length) { if (MT.State._.fanAttached) MT.State._.fanAttached(s, host); if (o.rem) me2.fgMem = (me2.fgMem || []).concat(objs2.map((x) => x.id)); }
+      } else L(s, ch.pid, `${pn(s, ch.pid)} n’attache rien.`, [], 'sys');
+      const fe2 = me2 && fgEntry(s, o.it);
+      if (o.rest && fe2) forgeRun(s, o.it, fe2.sc, o.rest, { me: me2, src: me2, lki: o.lki || [], ti: o.ti || 0, last: (value !== 'none' && host) ? [{ id: host.id }] : undefined });
+      return true;
+    }
     if (o.op === 'fgAttachPick') { // « tu peux attacher un équipement à <hôte> » (Gilgamesh) : choix de l'objet, ou « Ne rien attacher »
       const me2 = s.cards[o.srcId]; const host = s.cards[o.hostId];
       if (value !== 'none') {
@@ -21028,7 +21100,8 @@
           const tg = s.cards[c.attachedTo];
           if (!tg || zoneOf(s, tg.id) !== 'battlefield') {
             if (tg && zoneOf(s, tg.id) === 'graveyard' && GY_AURA.test(info(s.db, c).text) && isCreature(s.db, tg)) { /* Animate Dead : enchante une carte du cimetière */ }
-            else if (isType(s.db, c, 'Aura')) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `§0 n'enchante plus rien et va au cimetière.`, [c.key]); changed = true; }
+            // Une aura dont l'hôte vient de partir attend la fin de la résolution en cours (et de ses questions) avant les SBAs : « sacrifie-la et attache CARDNAME à une créature » (Breath of Fury) n'est pas interrompu.
+            else if (isType(s.db, c, 'Aura') && !pending(s)) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `§0 n'enchante plus rien et va au cimetière.`, [c.key]); changed = true; }
             else { noAttach(s, c); }
           }
         }
@@ -22272,7 +22345,7 @@
         // targetLegal quand le filtre du 2ᵉ nœud diffère de celui du 1ᵉʳ — jamais à sa place.
         let fvt = [], ftw = [], sameT = false, perP = false;
         try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0;
-          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : (nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
+          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : fgTmax(s, it, fe0.sc, nd); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
         const list = (a.targets || []).slice(0, Math.max(10, it.nT || 0)).filter((x, ki) => {
           if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }

@@ -30838,5 +30838,118 @@ t('The Valeyard : un adversaire qui affronte un choix crapuleux le fait une fois
   return true;
 });
 
+// Lot 648. Nœud Forge Attach (plusieurs objets, hôte Defined$ / Choices$ / ValidTgts, RememberAttached$ True),
+// ciblage « any number of target … » suivi des cibles fixes de la chaîne (603.3d) et source DelayTriggerRemembered.
+
+t('Thorin, Mountain-king : attache tous les équipements ciblés à la créature ciblée, qui inflige sa force (Attach Object$ ParentTarget + RememberAttached, ImmediateTrigger réflexif, DamageSource$ DelayTriggerRemembered)', () => {
+  const FG = [
+    'Name:Thorin, Mountain-king', 'K:Trample',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTarget | TriggerDescription$ When NICKNAME enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.',
+    'SVar:TrigTarget:DB$ TargetOnly | ValidTgts$ Equipment.YouCtrl | TargetMin$ 0 | TargetMax$ MaxTargets | ValidTgtsDesc$ Equipment you control | SubAbility$ DBAttach',
+    'SVar:DBAttach:DB$ Attach | Object$ ParentTarget | ValidTgts$ Creature.YouCtrl | ValidTgtsDesc$ creature you control | RememberAttached$ True | SubAbility$ DBImmediateTrig',
+    'SVar:DBImmediateTrig:DB$ ImmediateTrigger | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ GE1 | Execute$ TrigDamage | RememberObjects$ ParentTarget | SubAbility$ DBCleanup | TriggerDescription$ When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.',
+    'SVar:TrigDamage:DB$ DealDamage | ValidTgts$ Creature | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Select up to one target creature | DamageSource$ DelayTriggerRemembered | NumDmg$ X',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+    'SVar:MaxTargets:Count$Valid Equipment.YouCtrl', 'SVar:X:TriggerRemembered$CardPower',
+  ].join('\n');
+  const kt = k('Thorin, Mountain-king');
+  const db2 = Object.assign({}, db, { [kt]: Object.assign({}, db[kt], { forge: FG }) });
+  const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'main1' };
+  const th = H.add(s, 'A', kt, 'battlefield');
+  const eq1 = H.add(s, 'A', k('Lightning Greaves'), 'battlefield');
+  const eq2 = H.add(s, 'A', k('Darksteel Plate'), 'battlefield');
+  const eqB = H.add(s, 'B', k('Power Fist'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const prey = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[th], pid: 'A', from: 'hand', to: 'battlefield' });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.nT !== 3) return 'nombre de cibles : ' + (it && it.nT) + ' (3 attendus : les deux équipements puis la créature)';
+  const ids = (l) => l.map((x) => x.id).sort().join();
+  const c0 = MT.Rules.tgtCands(s, 'A', it.sid, 0), c1 = MT.Rules.tgtCands(s, 'A', it.sid, 1), c2 = MT.Rules.tgtCands(s, 'A', it.sid, 2);
+  if (ids(c0) !== ids([{ id: eq1 }, { id: eq2 }])) return '1re cible = Equipment.YouCtrl (les tiens seulement) : ' + ids(c0);
+  if (ids(c1) !== ids([{ id: eq1 }, { id: eq2 }])) return '2e cible = Equipment.YouCtrl : ' + ids(c1);
+  if (!c2.some((x) => x.id === cre) || c2.some((x) => x.id === prey || x.id === eqB)) return '3e cible = Creature.YouCtrl : ' + ids(c2);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: eq1 }, { id: eq2 }, { id: cre }] });
+  for (let i = 0; i < 8 && !s.stack.some((x) => x.needT); i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  if (s.cards[eq1].attachedTo !== cre || s.cards[eq2].attachedTo !== cre) return 'les deux équipements doivent être attachés à la créature ciblée (' + s.cards[eq1].attachedTo + ', ' + s.cards[eq2].attachedTo + ')';
+  const it2 = s.stack.find((x) => x.needT);
+  if (!it2) return 'le déclencheur réflexif doit demander jusqu’à une créature cible';
+  const cc = MT.Rules.tgtCands(s, 'A', it2.sid, 0);
+  if (!cc.some((x) => x.id === prey) || cc.some((x) => x.id === eq1)) return 'cibles du déclencheur réflexif : ' + ids(cc);
+  H.act(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: prey }] });
+  H.resolve(s);
+  if (s.cards[prey].damage !== 2) return 'la créature doit infliger sa force (2) à la créature ciblée, reçu ' + s.cards[prey].damage;
+  const logs = H.log(s, 12).join(' / ');
+  if (!/Grizzly Bears inflige 2 blessure/.test(logs)) return 'source des blessures = la créature (pas l’équipement) : ' + logs;
+  if (/✋|À faire à la main/.test(logs)) return 'ligne manuelle : ' + logs;
+  return true;
+});
+
+t('Super-Soldier Serum : attache tous les équipements ciblés à la créature enchantée (Attach Object$ Targeted, Defined$ TriggeredAttackerLKICopy, TargetMax$ Count$Valid Equipment)', () => {
+  const FG = [
+    'Name:Super-Soldier Serum', 'K:Enchant:Creature', 'SVar:AttachAILogic:Pump',
+    'S:Mode$ Continuous | AffectedDefined$ Enchanted | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ First Strike & Vigilance | AddType$ Legendary & Soldier | Description$ Enchanted creature gets +2/+2, has first strike and vigilance, and is a legendary Soldier in addition to its other types.',
+    'T:Mode$ Attacks | ValidCard$ Card.AttachedBy | TriggerZones$ Battlefield | Execute$ TrigAttachAttack | TriggerDescription$ Whenever enchanted creature attacks or blocks, attach any number of target Equipment you control to it.',
+    'T:Mode$ Blocks | ValidCard$ Card.AttachedBy | TriggerZones$ Battlefield | Execute$ TrigAttachBlock | Secondary$ True | TriggerDescription$ Whenever enchanted creature attacks or blocks, attach any number of target Equipment you control to it.',
+    'SVar:TrigAttachAttack:DB$ Attach | ValidTgts$ Equipment.YouCtrl | ValidTgtsDesc$ Equipment you control | TargetMin$ 0 | TargetMax$ MaxTargets | Object$ Targeted | Defined$ TriggeredAttackerLKICopy',
+    'SVar:TrigAttachBlock:DB$ Attach | ValidTgts$ Equipment.YouCtrl | ValidTgtsDesc$ Equipment you control | TargetMin$ 0 | TargetMax$ MaxTargets | Object$ Targeted | Defined$ TriggeredBlockerLKICopy',
+    'SVar:MaxTargets:Count$Valid Equipment',
+  ].join('\n');
+  const ks = k('Super-Soldier Serum');
+  const db2 = Object.assign({}, db, { [ks]: Object.assign({}, db[ks], { forge: FG }) });
+  const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'main1' };
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', ks, 'battlefield'); s.cards[aura].attachedTo = cre;
+  const eq1 = H.add(s, 'A', k('Lightning Greaves'), 'battlefield');
+  const eq2 = H.add(s, 'A', k('Darksteel Plate'), 'battlefield');
+  s.combat = { attackers: { [cre]: 'B' }, pw: {}, blockers: {}, declared: true };
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[cre], pid: 'A', attacker: s.cards[cre] });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.nT !== 2) return 'nombre de cibles : ' + (it && it.nT) + ' (2 attendus)';
+  const ids = (l) => l.map((x) => x.id).sort().join();
+  if (ids(MT.Rules.tgtCands(s, 'A', it.sid, 0)) !== ids([{ id: eq1 }, { id: eq2 }]) || ids(MT.Rules.tgtCands(s, 'A', it.sid, 1)) !== ids([{ id: eq1 }, { id: eq2 }])) return 'cibles = les deux équipements';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: eq1 }, { id: eq2 }] });
+  H.resolve(s);
+  if (s.cards[eq1].attachedTo !== cre || s.cards[eq2].attachedTo !== cre) return 'les deux équipements doivent être attachés à la créature enchantée (' + s.cards[eq1].attachedTo + ', ' + s.cards[eq2].attachedTo + ')';
+  const logs = H.log(s, 10).join(' / ');
+  if (/✋|À faire à la main/.test(logs)) return 'ligne manuelle : ' + logs;
+  return true;
+});
+
+t('Breath of Fury : sacrifie la créature enchantée, s’attache à la créature choisie (Attach Object$ Self + Choices$ = l’hôte), détappe et rouvre une phase de combat', () => {
+  const FG = [
+    'Name:Breath of Fury', 'K:Enchant:Creature.YouCtrl:creature you control', 'SVar:AttachAILogic:Pump',
+    'T:Mode$ DamageDone | ValidSource$ Card.AttachedBy | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigSacrifice | TriggerZones$ Battlefield | TriggerDescription$ When enchanted creature deals combat damage to a player, sacrifice it and attach CARDNAME to a creature you control. If you do, untap all creatures you control and after this phase, there is an additional combat phase.',
+    'SVar:TrigSacrifice:DB$ SacrificeAll | ValidCards$ Card.EnchantedBy | SubAbility$ StillFurious',
+    'SVar:StillFurious:DB$ Attach | Object$ Self | Choices$ Creature.YouCtrl | ChoiceTitle$ Choose a creature you control to attach Breath of Fury to | RememberAttached$ True | SubAbility$ CatchBreath',
+    'SVar:CatchBreath:DB$ UntapAll | ValidCards$ Creature.YouCtrl | SubAbility$ TheFuryContinues | ConditionDefined$ Remembered | ConditionPresent$ Card',
+    'SVar:TheFuryContinues:DB$ AddPhase | ExtraPhase$ Combat | AfterPhase$ EndCombat | ConditionDefined$ Remembered | ConditionPresent$ Card | SubAbility$ DBCleanup',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+  ].join('\n');
+  const kb = k('Breath of Fury');
+  const db2 = Object.assign({}, db, { [kb]: Object.assign({}, db[kb], { forge: FG }) });
+  const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'combat' };
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const cre2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const cre3 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bf = H.add(s, 'A', kb, 'battlefield'); s.cards[bf].attachedTo = cre;
+  for (const x of [cre, cre2, cre3]) s.cards[x].tapped = true;
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[cre], pid: 'B', dmg: 2, combat: true });
+  for (let i = 0; i < 10 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'le choix de l’hôte doit être demandé (choix=' + JSON.stringify(s.choices) + ')';
+  if (H.zone(s, cre) !== 'graveyard') return 'la créature enchantée doit être sacrifiée d’abord (zone ' + H.zone(s, cre) + ')';
+  const opts = ch.options || []; const ids = opts.map((o) => (o && o.id) || o);
+  if (!ids.includes(cre2) || !ids.includes(cre3)) return 'hôtes proposés : ' + JSON.stringify(opts);
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: cre3 });
+  for (let i = 0; i < 12 && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  if (s.cards[bf].attachedTo !== cre3) return 'l’aura doit être attachée à l’hôte choisi (attachedTo=' + s.cards[bf].attachedTo + ')';
+  if (s.cards[cre2].tapped || s.cards[cre3].tapped) return 'les créatures doivent être détappées';
+  if (!s.turn.extraCombat) return 'phase de combat supplémentaire non programmée (extraCombat=' + s.turn.extraCombat + ')';
+  const logs = H.log(s, 12).join(' / ');
+  if (/✋|À faire à la main/.test(logs)) return 'ligne manuelle : ' + logs;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
