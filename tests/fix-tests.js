@@ -33331,5 +33331,43 @@ t('Propagator Drone : les jetons de créature que tu contrôles ont l’évoluti
 });
 
 
+// Fblthp, the Lost : « If it entered from your library or was cast from your library, draw two cards instead. »
+const FBLTHP_THE_LOST = {
+  key: 'fblthpTheLostX', name: 'Fblthp, the Lost', nameFr: null, img: '', type: 'Legendary Creature — Homunculus',
+  text: "When Fblthp enters, draw a card. If it entered from your library or was cast from your library, draw two cards instead.\nWhen Fblthp becomes the target of a spell, shuffle Fblthp into its owner's library.",
+  cost: '{1}{U}', cmc: 2, power: '1', toughness: '1', loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Fblthp, the Lost',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ DBDraw | TriggerDescription$ When CARDNAME enters, draw a card. If it enters from your library or was cast from your library, draw two cards instead.',
+    'SVar:DBDraw:DB$ Draw | NumCards$ DrawNum',
+    'SVar:DrawNum:SVar$LibNum1/LimitMax.2',
+    'SVar:LibNum1:Count$wasCastFromYourLibrary.2.1/Plus.LibNum2',
+    'SVar:LibNum2:TriggeredCardLKI$Valid Card.inZoneLibrary',
+    "T:Mode$ BecomesTarget | ValidTarget$ Card.Self | ValidSource$ Spell | TriggerZones$ Battlefield | Execute$ TrigShuffle | TriggerDescription$ When NICKNAME becomes the target of a spell, shuffle NICKNAME into its owner's library.",
+    'SVar:TrigShuffle:DB$ ChangeZone | Origin$ Battlefield | Destination$ Library | Shuffle$ True | Defined$ Self'
+  ].join('\n')
+};
+
+t('Fblthp, the Lost : pioche 2 depuis la bibliothèque (LKI), 1 depuis la main, 2 s’il est lancé depuis la bibliothèque', () => {
+  const db2 = Object.assign({}, db, { fblthpTheLostX: FBLTHP_THE_LOST });
+  const g = MT.Rules.coverage(db2, 'fblthpTheLostX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const drawFrom = (fromZone, setup) => {
+    const s = H.game(db2);
+    for (let i = 0; i < 6; i++) H.add(s, 'A', K['Grizzly Bears'], 'library');
+    const id = H.add(s, 'A', 'fblthpTheLostX', fromZone);
+    if (setup) setup(s, s.cards[id]);
+    const before = s.players.A.zones.library.length - (fromZone === 'library' ? 1 : 0);
+    MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' });
+    H.resolve(s);
+    return before - s.players.A.zones.library.length;
+  };
+  if (drawFrom('library') !== 2) return 'entrée depuis la bibliothèque : ' + drawFrom('library') + ' (2 attendu)';
+  if (drawFrom('hand') !== 1) return 'entrée depuis la main : ' + drawFrom('hand') + ' (1 attendu)';
+  if (drawFrom('hand', (s, c) => { c.castFrom = 'library'; }) !== 2) return 'lancé depuis la bibliothèque : ' + drawFrom('hand', (s, c) => { c.castFrom = 'library'; }) + ' (2 attendu)';
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
