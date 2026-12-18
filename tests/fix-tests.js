@@ -33020,5 +33020,40 @@ t("Cuombajj Witches : 1 blessure à la cible du contrôleur, 1 blessure à la ci
   return true;
 });
 
+// Dark Matter Manipulator : « This creature gets +2/+0 for every seven cards in your graveyard. »
+// Le script Forge empile deux SVar (X = Y/Times.2, Y = Count$ValidGraveyard Card.YouOwn/DivideEvenlyDown.7) :
+// l'opérateur DivideEvenlyDown (division arrondie vers le bas) était refusé, donc la statique aussi.
+const DARK_MATTER_DB = { key: 'darkMatterX', name: 'Dark Matter Manipulator', nameFr: 'Manipulateur de matière noire',
+  type: 'Creature — Human Warlock', typeFr: null, cost: '{B}', cmc: 1, power: '1', toughness: '2', loyalty: null, layout: 'normal',
+  text: 'When this creature enters, mill three cards.\nThis creature gets +2/+0 for every seven cards in your graveyard.',
+  textFr: null,
+  forge: "Name:Dark Matter Manipulator\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When this creature enters, mill three cards.\nSVar:TrigMill:DB$ Mill | Defined$ You | NumCards$ 3\nS:Mode$ Continuous | AffectedDefined$ Self | AddPower$ X | Description$ This creature gets +2/+0 for every seven cards in your graveyard.\nSVar:X:SVar$Y/Times.2\nSVar:Y:Count$ValidGraveyard Card.YouOwn/DivideEvenlyDown.7" };
+
+t('Dark Matter Manipulator : +2/+0 par groupe de sept cartes dans le cimetière (DivideEvenlyDown puis Times)', () => {
+  const db2 = Object.assign({}, db, { darkMatterX: DARK_MATTER_DB });
+  const cov = MT.Rules.coverage(db2, 'darkMatterX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 1, step: 'main1' };
+  const id = H.add(s, 'A', 'darkMatterX', 'battlefield');
+  const c = s.cards[id];
+  let q = MT.Rules.pt(s, c);
+  if (q.p !== 1 || q.t !== 2) return 'base 1/2 attendue, lu ' + q.p + '/' + q.t;
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  q = MT.Rules.pt(s, c);
+  if (q.p !== 1) return 'à 6 cartes, +0 attendu (lu ' + q.p + ')';
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  q = MT.Rules.pt(s, c);
+  if (q.p !== 3) return 'à 7 cartes, 3/2 attendu, lu ' + q.p + '/' + q.t;
+  for (let i = 0; i < 13; i++) H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  q = MT.Rules.pt(s, c);
+  if (q.p !== 5) return 'à 20 cartes, +4 attendu (2 groupes), lu ' + q.p;
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  q = MT.Rules.pt(s, c);
+  if (q.p !== 7) return 'à 21 cartes, 7/2 attendu (3 groupes), lu ' + q.p + '/' + q.t;
+  if (q.t !== 2) return 'endurance modifiée : ' + q.t;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
