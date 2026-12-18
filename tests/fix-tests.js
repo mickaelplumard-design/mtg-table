@@ -31501,5 +31501,47 @@ const C661AK = {"key": "0679dcef-e1c3-4739-a769-18a4ffdcfde7", "name": "Akawalli
   });
 }
 
+// Lot 662 : Aven Mimeomancer — PutCounter RememberCards (la carte retenue porte la statique d'effet) et statique
+// permanente d'effet SetPower/SetToughness + AddKeyword sur la carte mémorisée, lue seulement tant qu'elle porte
+// le marqueur nommé (ForgetCounter) : le déclencheur était refusé (« param PutCounter.RememberCards ») et la
+// phrase « 3/1 et vol tant qu'elle a un marqueur plume » restait à faire à la main.
+{
+const C662AVM = {"key": "176c0ca2-0ca1-45e2-8412-86de5dbead48", "name": "Aven Mimeomancer", "nameFr": "Ronéomancien avemain", "type": "Creature — Bird Wizard", "typeFr": "Créature : oiseau et sorcier", "cost": "{1}{W}{U}", "cmc": 3, "power": "3", "toughness": "1", "loyalty": null, "layout": "normal", "text": "Flying\nAt the beginning of your upkeep, you may put a feather counter on target creature. If you do, that creature has base power and toughness 3/1 and has flying for as long as it has a feather counter on it.", "textFr": "Vol\nAu début de votre entretien, vous pouvez mettre un marqueur « plume » sur la créature ciblée. Si vous faites ainsi, cette créature est 3/1 et elle a le vol tant qu'elle a un marqueur « plume » sur elle.", "forge": "Name:Aven Mimeomancer\nK:Flying\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | Execute$ TrigPutCounter | TriggerZones$ Battlefield | OptionalDecider$ You | TriggerDescription$ At the beginning of your upkeep, you may put a feather counter on target creature. If you do, that creature has base power and toughness 3/1 and has flying for as long as it has a feather counter on it.\nSVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature | CounterType$ FEATHER | CounterNum$ 1 | RememberCards$ True | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | RememberObjects$ Remembered | StaticAbilities$ MimeomancerStatic | ForgetOnMoved$ Battlefield | ForgetCounter$ FEATHER | Duration$ Permanent | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:MimeomancerStatic:Mode$ Continuous | Affected$ Card.IsRemembered | SetPower$ 3 | SetToughness$ 1 | AddKeyword$ Flying | Description$ CARDNAME is 3/1 and has flying for as long as it has a feather counter on it."};
+  const covGaps = (db2, key) => { const cov = MT.Rules.coverage(db2, key); return [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []); };
+
+  t('Aven Mimeomancer : marqueur plume → 3/1 et vol, retour à 2/2 sans le marqueur', () => {
+    const db2 = Object.assign({}, db, { c662avm: C662AVM });
+    const s = H.game(db2);
+    H.add(s, 'A', 'c662avm', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    let p = MT.Rules.pt(s, s.cards[bear]);
+    if (p.p !== 2 || p.t !== 2) return 'avant : ' + p.p + '/' + p.t + ' (2/2 attendu)';
+    if (MT.Rules.kwOf(s, s.cards[bear]).flying) return 'vol accordé avant le marqueur';
+    MT.Rules.enter(s, 'upkeep');
+    const it = s.stack[s.stack.length - 1];
+    if (!it) return 'le déclencheur ne s’est pas levé : ' + H.log(s, 5).join(' / ');
+    if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    if (((s.cards[bear].counters || {}).feather || 0) !== 1) return 'marqueur plume = ' + JSON.stringify(s.cards[bear].counters);
+    p = MT.Rules.pt(s, s.cards[bear]);
+    if (p.p !== 3 || p.t !== 1) return 'avec plume : ' + p.p + '/' + p.t + ' (3/1 attendu)';
+    if (!MT.Rules.kwOf(s, s.cards[bear]).flying) return 'pas de vol avec le marqueur plume';
+    const logs = H.log(s, 20).join(' / ');
+    if (/✋|À faire à la main/.test(logs)) return 'ligne manuelle : ' + logs;
+    // Le marqueur retiré : la créature retrouve ses caractéristiques imprimées.
+    s.cards[bear].counters.feather = 0; MT.Rules.sba(s);
+    p = MT.Rules.pt(s, s.cards[bear]);
+    if (p.p !== 2 || p.t !== 2) return 'sans plume : ' + p.p + '/' + p.t + ' (2/2 attendu)';
+    if (MT.Rules.kwOf(s, s.cards[bear]).flying) return 'le vol reste sans le marqueur plume';
+    // Le marqueur remis : l'effet revient.
+    s.cards[bear].counters.feather = 1; MT.Rules.sba(s);
+    p = MT.Rules.pt(s, s.cards[bear]);
+    if (p.p !== 3 || p.t !== 1 || !MT.Rules.kwOf(s, s.cards[bear]).flying) return 'avec plume remise : ' + p.p + '/' + p.t;
+    const gaps = covGaps(db2, 'c662avm');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

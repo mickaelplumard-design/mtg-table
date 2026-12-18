@@ -3174,8 +3174,9 @@
         }
       }
       for (const st of (e && e.fgCont) || []) {
+      if (e.fgCtrC && !(((c.counters || {})[e.fgCtrC] || 0) > 0)) continue; // ForgetCounter : le marqueur a été retiré (Aven Mimeomancer)
       FX_IN++; let ok; try { ok = fgValid(s, e, st.Affected, { card: c }); } finally { FX_IN--; } if (!ok) continue;
-      if (cre) { r.p += +(st.AddPower || 0); r.t += +(st.AddToughness || 0); } if (st.AddKeyword) for (const k of String(st.AddKeyword).split(' & ')) r.kw[k.trim().toLowerCase()] = true;
+      if (cre) { if (st.SetPower != null) { r.setP = +st.SetPower; r.setT = +st.SetToughness; } r.p += +(st.AddPower || 0); r.t += +(st.AddToughness || 0); } if (st.AddKeyword) for (const k of String(st.AddKeyword).split(' & ')) r.kw[k.trim().toLowerCase()] = true;
     } }
     return r;
   }
@@ -7074,7 +7075,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'TriggeredCounterMap'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -7970,6 +7971,13 @@
       else if (st.Mode === 'Continuous' && /^(Card|Permanent|Land|Creature)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && FG_EDUR[dur] === null
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddType', 'Description'])
         && st.AddType && String(st.AddType).split(' & ').every((x) => /^[A-Z][a-z]+$/.test(x.trim()))) out.push({ k: 'tyAdd', st });
+      // « that creature has base power and toughness 3/1 and has flying for as long as it has a feather counter on it »
+      // (Aven Mimeomancer) : statique permanente sur la carte mémorisée, force/endurance de base fixées par fx
+      // (setP/setT) et lue tant que le marqueur nommé est présent (fgCtrC, posé par ForgetCounter).
+      else if (st.Mode === 'Continuous' && /^(Card|Permanent|Land|Creature)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && FG_EDUR[dur] === null
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'SetPower', 'SetToughness', 'AddKeyword', 'Description'])
+        && /^\d+$/.test(st.SetPower || '') && /^\d+$/.test(st.SetToughness || '')
+        && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'setPT', st });
       // Emblème « Creatures you control get +2/+2 and have flying » (Elspeth, Sun's Champion) : statique continue de l'emblème (lue par fx)
       else if (st.Mode === 'Continuous' && st.Affected && !/IsRemembered/.test(st.Affected) && fgKnown(st.Affected) && (st.AffectedZone || 'Battlefield') === 'Battlefield'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
@@ -9487,7 +9495,7 @@
             for (const c of list) for (const x of cm) { const got = addCtr(s, c, x.ctr, x.n); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(x.ctr)} sur §1 (mêmes marqueurs que la créature qui a déclenché).`, [me.key, c.key]); }
             break;
           }
-          if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
+          if ((p.RememberPut === 'True' || p.RememberCards === 'True') && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
           // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
           // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
           if (p.CounterType === 'EachFromSource') {
@@ -9523,7 +9531,7 @@
             const chosen = rawCts.some((x) => /^ChosenFromList$/i.test(x));
             const cts = rawCts.filter((x) => !/^ChosenFromList$/i.test(x)).map((x) => FG_CTR[x] || x.toLowerCase()).filter(Boolean);
             const nn = p.CounterNum ? amt('CounterNum') : 1;
-            if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
+            if (p.RememberPut === 'True' || p.RememberCards === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
             for (const c of list) for (const kk of cts) { const got = addCtr(s, c, kk, nn); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [me.key, c.key]); }
             if (chosen) {
               const opts = String(p.TypeList || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -9564,14 +9572,14 @@
           const rawKs = String(p.CounterType || '').split(',').map((x) => x.trim()).filter(Boolean);
           const n = p.CounterNum ? amt('CounterNum') : 1;
           if (rawKs.length > 1) {
-            if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
+            if (p.RememberPut === 'True' || p.RememberCards === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
             for (const c of list) addPick(s, ctrl, `${St().cardName(s, me)} : choisis un marqueur pour ${St().cardName(s, c)}`, rawKs,
               { op: 'fgPick', what: 'ctrlist', id: c.id, n, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, rawKs.map((x) => CTRL(FG_CTR[x] || x.toLowerCase())));
             if (list.length) return;
             break;
           }
           const ks = rawKs.map((x) => FG_CTR[x] || x.toLowerCase());
-          if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id)); // Spectacular Showdown : goad des créatures marquées
+          if (p.RememberPut === 'True' || p.RememberCards === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id)); // Spectacular Showdown : goad des créatures marquées ; Aven Mimeomancer : RememberCards
           // La quantité est évaluée pour chaque destinataire avant la pose des marqueurs.
           const amounts = perDefined ? list.map((c) => fgAmount(s, it, sc, p.CounterNumPerDefined, Object.assign({}, ctx, { me: c, src: c }))) : null;
           for (const [i, c] of list.entries()) { const nn = amounts ? amounts[i] : n; if (amounts && nn <= 0) continue; const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, nn); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(k)} sur §1.`, [me.key, c.key]); }
@@ -11286,6 +11294,14 @@
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], fgMem: rem.map((c) => c.id), fgCtrC: ck, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
               for (const c of rem.filter(onBf)) L(s, ctrl, `§1 est aussi ${String(st.AddType).split(' & ').join(' et ')} en plus de ses autres types${ck ? ` tant qu'il a un marqueur ${CTRL(ck)}` : ''} (§0).`, [me.key, c.key]);
+            }
+            if (k === 'setPT') { // « that creature has base power and toughness 3/1 and has flying for as long as it has a feather counter on it » (Aven Mimeomancer)
+              const id = 'c' + s.nextId++;
+              const ck = p.ForgetCounter ? (FG_CTR[String(p.ForgetCounter).toUpperCase()] || String(p.ForgetCounter).toLowerCase()) : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, forget: p.ForgetOnMoved || undefined }, fgTrig: [], fgCont: [st], fgMem: rem.map((c) => c.id), fgCtrC: ck, counters: {}, mods: [], kwTemp: {} };
+              s.fgEmb = (s.fgEmb || []).concat(id);
+              const kws = st.AddKeyword ? ' et a ' + String(st.AddKeyword).split(' & ').join(' et ').toLowerCase() : '';
+              for (const c of rem.filter(onBf)) L(s, ctrl, `§1 a une force et une endurance de base de ${st.SetPower}/${st.SetToughness}${kws}${ck ? ` tant qu'il a un marqueur ${CTRL(ck)}` : ''} (§0).`, [me.key, c.key]);
             }
           }
           break;
