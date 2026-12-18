@@ -7127,7 +7127,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -7231,7 +7231,7 @@
       return /ManaCost/.test(k) ? (s.db[c.key] || {}).cmc || 0 : zoneOf(s, c.id) === 'battlefield' ? (/Power/.test(k) ? pt(s, c).p : pt(s, c).t) : num(/Power/.test(k) ? info(s.db, c).power : info(s.db, c).toughness) || 0; };
     const objs = (d) => { const tg = (it.targets || []).filter((x) => x); const C = (id) => s.cards[id];
       switch (d) {
-        case 'TriggeredTarget': return it.ctxOtherId && C(it.ctxOtherId) ? [{ card: C(it.ctxOtherId) }] : it.ctxPid ? [{ pid: it.ctxPid }] : [];
+        case 'TriggeredTarget': case 'Spawner>TriggeredTarget': return it.ctxOtherId && C(it.ctxOtherId) ? [{ card: C(it.ctxOtherId) }] : it.ctxPid ? [{ pid: it.ctxPid }] : [];
         case 'TriggeredPlayer': case 'TriggeredActivator': return it.ctxPid ? [{ pid: it.ctxPid }] : [];
         case 'TriggeredCard': case 'TriggeredCardLKICopy': return it.ctxId && C(it.ctxId) ? [{ card: C(it.ctxId) }] : [];
         case 'TriggeredSpellAbility': { const y = it.ctxSid && s.stack.find((z) => z.sid === it.ctxSid); return y && y.cardId && C(y.cardId) ? [{ card: C(y.cardId) }] : y ? [{ card: { key: y.key, id: null } }] : []; }
@@ -8126,7 +8126,8 @@
   // Coût simple payé à la résolution d'un déclencheur : retirer N marqueurs de la source.
   // Les variantes X et celles qui désignent un autre permanent ne passent pas ce parseur.
   function fgSubCounterCost(cost) {
-    const m = /^SubCounter<([1-9]\d*)\/([A-Z][A-Z0-9_]*)>$/.exec(cost || '');
+    // Le nom du marqueur peut être en CasGénéral (Menace, Shield…) : fgCtrNames cherche la clé en majuscules.
+    const m = /^SubCounter<([1-9]\d*)\/([A-Za-z][A-Za-z0-9_]*)>$/.exec(cost || '');
     return m && { n: +m[1], k: fgCtrNames(m[2])[0] };
   }
   function fgWhy(sc, ref) {
@@ -8146,7 +8147,9 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      const subCtrCost = seen.size === 1 && fgSubCounterCost(p.Cost) && sc.trig.some((t) => t.Execute === ref && t.OptionalDecider === 'You');
+      // « you may remove a … counter from it » : la description du déclencheur porte le « may » même sans
+      // OptionalDecider$ You (Biting-Palm Ninja, Purestrain Genestealer).
+      const subCtrCost = seen.size === 1 && fgSubCounterCost(p.Cost) && (sc.trig.some((t) => t.Execute === ref && t.OptionalDecider === 'You') || fgMayCostDesc(sc, ref));
       if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && (/^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || '')) || (api0(p) === 'ImmediateTrigger.X' && String(sc.svar.X || '') === 'Count$xPaid'))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
@@ -8209,7 +8212,7 @@
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
       // Animate.LeaveBattlefield : seul « Exile » est exécuté (« if it would leave the battlefield, exile it instead »)
       if (api === 'Animate' && p.LeaveBattlefield != null && p.LeaveBattlefield !== 'Exile') return 'mode Animate.LeaveBattlefield';
-      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredTarget' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts && /^(?:You)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || '')))) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent|(?:Spawner>)?TriggeredTarget)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredTarget' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts && /^(?:You)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || '')))) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !fgRetargetStack(p) && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ValidCards2', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -8694,7 +8697,7 @@
       // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver) : le montant X se choisit dans la
       // question de coût (0 = ne rien payer), pas par une question oui/non générique en plus.
       const fgXOpt = fgApi(p) === 'ImmediateTrigger' && /^X$/.test(String(p.Cost || '')) && !p.XColor;
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgXOpt) {
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgXOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -10079,6 +10082,27 @@
             for (const id of ids) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true);
             L(s, ctrl, `${ids.length > 1 ? ids.length + ' terrains arrivent' : 'Un terrain arrive'} sur le champ de bataille sous le contrôle de ${pn(s, ctrl)} (§0).`, [me.key]);
             break;
+          }
+          // « that player reveals their hand and you choose a nonland card from it. Exile that card » (Biting-Palm Ninja) :
+          // DefinedPlayer$ Spawner>TriggeredTarget = le joueur visé par le déclencheur, Chooser$ You (c'est le contrôleur qui choisit).
+          if (api === 'ChangeZone' && /^(?:Spawner>)?TriggeredTarget$/.test(String(p.DefinedPlayer || '')) && from === 'hand' && to === 'exile' && p.ChangeType && !p.Defined && !p.ValidTgts && /^You$/.test(String(p.Chooser || ''))) {
+            const q = it.ctxPid;
+            if (!q || !s.players[q]) break;
+            const n = Math.max(1, p.ChangeNum ? amt('ChangeNum') : 1);
+            const whole = (s.players[q].zones.hand || []).slice();
+            s.players[ctrl].peek = whole; // la main n'est révélée qu'au contrôleur
+            const hand = whole.filter((id) => s.cards[id] && fgValid(s, me, p.ChangeType, { card: s.cards[id] }));
+            if (!hand.length) { L(s, q, `👁 ${pn(s, q)} révèle sa main : aucune carte éligible (§0).`, [me.key], 'sys'); break; }
+            L(s, q, `👁 ${pn(s, q)} révèle sa main (§0).`, [me.key].concat(whole.map((id) => s.cards[id].key)), 'sys');
+            if (hand.length <= n) {
+              for (const id of hand) St().moveCard(s, s.cards[id].owner || q, id, { zone: 'exile' }, true);
+              L(s, ctrl, `${pn(s, ctrl)} exile ${hand.length} carte(s) de la main de ${pn(s, q)} (§0).`, [me.key]);
+              break;
+            }
+            addPick(s, ctrl, `${pn(s, q)} : choisis ${n > 1 ? n + ' cartes' : 'une carte'} à exiler (§0).`, hand,
+              { op: 'fgHandExilePick', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, q, key: me.key }, me.key, 0,
+              hand.map((id) => St().cardName(s, s.cards[id])));
+            return;
           }
           // « Each opponent exiles two cards from their hand. » (Nicol Bolas, God-Pharaoh, +1)
           if (api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer || '')) && from === 'hand' && to === 'exile' && !p.Defined && !p.ValidTgts) {
@@ -11468,7 +11492,7 @@
           const tx = String(p.TriggerDescription || p.SpellDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
           const memT = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean).map((c) => c.id) : [];
           const trigAmt = p.RememberSVarAmount ? fgAmount(s, it, sc, p.RememberSVarAmount, ctx) : null; // Count$TriggerRememberAmount sur la capacité réflexive
-          const itR = pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids });
+          const itR = pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids, ctxPid: it.ctxPid });
           L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
           // 603.3b : une capacité réflexive à cible sans cible légale (Halo Forager payé pour un X sans carte de cette
           // valeur au cimetière) ne va pas sur la pile — sinon la fenêtre de ciblage reste vide et la partie fige.
@@ -19285,6 +19309,14 @@
       if (o.imprint && me) me.fgImp = o.impLast ? [value] : ((me.fgImp || []).filter((x) => x !== value)).concat(value);
       L(s, ch.pid, `§0 est mise au cimetière${me ? ' (§1)' : ''}.`, me ? [cc.key, me.key] : [cc.key]);
       if (o.sub && me) { const fe = fgEntry(s, o.it); if (fe) forgeRun(s, o.it, fe.sc, o.sub, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
+      return true;
+    }
+    if (o.op === 'fgHandExilePick') { // Biting-Palm Ninja : carte choisie dans la main révélée → exil
+      const cc = s.cards[value];
+      if (cc && zoneOf(s, value) === 'hand') {
+        St().moveCard(s, cc.owner || o.q, value, { zone: 'exile' }, true);
+        L(s, ch.pid, `${pn(s, ch.pid)} exile §0 de la main de ${pn(s, o.q)} (§1).`, [cc.key, o.key || ch.key], 'sys');
+      }
       return true;
     }
     if (o.op === 'fgOppExile') { // Nicol Bolas, Dragon-God : un adversaire exile une carte de sa main ou un permanent qu'il contrôle

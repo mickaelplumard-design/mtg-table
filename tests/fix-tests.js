@@ -31690,5 +31690,82 @@ const C664BRIG = {"key":"8b153452-b4f2-4310-99e2-c729f28be6b9","name":"Nimble Br
     return true;
   });
 }
+// Lot 665 — Purestrain Genestealer et Biting-Palm Ninja : coût « retirer un marqueur » (SubCounter<N/Type>)
+// sur un déclencheur dont c'est la description qui dit « you may » (sans OptionalDecider$ You), nom de
+// marqueur en CasGénéral (Menace), et DefinedPlayer$ Spawner>TriggeredTarget (le joueur blessé par le
+// déclencheur) pour révéler sa main et en exiler une carte non-terrain choisie par le contrôleur.
+{
+const C665PG = {"key":"3d4c7f1a-deca-4bae-90c7-68d623da400e","name":"Purestrain Genestealer","nameFr":"Genestealer pure-souche","type":"Creature — Tyranid","typeFr":"Créature : tyranide","text":"This creature enters with two +1/+1 counters on it.\nVanguard Species — Whenever this creature attacks, you may remove a +1/+1 counter from it. If you do, search your library for a basic land card, put it onto the battlefield tapped, then shuffle.","textFr":"Le Genestealer pure-souche arrive sur le champ de bataille avec deux marqueurs +1/+1 sur lui.\nEspèce avant-garde — À chaque fois que le Genestealer pure-souche attaque, vous pouvez lui retirer un marqueur +1/+1. Si vous faites ainsi, cherchez dans votre bibliothèque une carte de terrain de base, mettez-la sur le champ de bataille engagée, puis mélangez.","cost":"{2}{G}","cmc":3,"power":"1","toughness":"1","loyalty":null,"layout":"normal","faces":null,"forge":"Name:Purestrain Genestealer\nK:etbCounter:P1P1:2\nT:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigRamp | TriggerDescription$ Vanguard Species — Whenever CARDNAME attacks, you may remove a +1/+1 counter from it. If you do, search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\nSVar:TrigRamp:AB$ ChangeZone | Cost$ SubCounter<1/P1P1> | Origin$ Library | Destination$ Battlefield | Tapped$ True | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land"};
+const C665BPN = {"key":"5c22447b-7a7f-4a27-8d3b-1bb664ea94c3","name":"Biting-Palm Ninja","nameFr":"Ninja à la paume mordante","type":"Creature — Human Ninja","typeFr":"Créature — humain et ninja","text":"Ninjutsu {2}{B}\nThis creature enters with a menace counter on it.\nWhenever this creature deals combat damage to a player, you may remove a menace counter from it. When you do, that player reveals their hand and you choose a nonland card from it. Exile that card.","textFr":"Ninjutsu {2}{B}\nLe Ninja à la paume mordante arrive sur le champ de bataille avec un marqueur « menace » sur lui.\nÀ chaque fois que le Ninja à la paume mordante inflige des blessures de combat à un joueur, vous pouvez lui retirer un marqueur « menace ». Quand vous faites ainsi, ce joueur révèle sa main et vous y choisissez une carte non-terrain. Exilez cette carte.","cost":"{2}{B}","cmc":3,"power":"3","toughness":"3","loyalty":null,"layout":"normal","faces":null,"forge":"Name:Biting-Palm Ninja\nK:Ninjutsu:2 B\nK:etbCounter:Menace:1\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | Execute$ TrigImmediateTrig | CombatDamage$ True | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, you may remove a menace counter from it. When you do, that player reveals their hand and you choose a nonland card from it. Exile that card.\nSVar:TrigImmediateTrig:AB$ ImmediateTrigger | Cost$ SubCounter<1/Menace> | Execute$ TrigReveal | TriggerDescription$ When you do, that player reveals their hand and you choose a nonland card from it. Exile that card.\nSVar:TrigReveal:DB$ RevealHand | Defined$ Spawner>TriggeredTarget | SubAbility$ DBExile\nSVar:DBExile:DB$ ChangeZone | Origin$ Hand | Destination$ Exile | DefinedPlayer$ Spawner>TriggeredTarget | Chooser$ You | ChangeType$ Card.nonLand | ChangeNum$ 1 | IsCurse$ True"};
+  const covGaps = (db2, key) => { const cov = MT.Rules.coverage(db2, key); return [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []); };
+
+  t('Purestrain Genestealer : « you may remove a +1/+1 counter » au déclencheur d’attaque', () => {
+    const db2 = Object.assign({}, db, { c665pg: C665PG });
+    const gaps = covGaps(db2, 'c665pg');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'combat' };
+    const pg = H.add(s, 'A', 'c665pg', 'battlefield');
+    s.cards[pg].counters = { '+1/+1': 2 };
+    const land = H.add(s, 'A', k('Forest'), 'library');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[pg], pid: 'A' });
+    for (let i = 0; i < 10 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch) return 'la question du coût optionnel doit être posée';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+    for (let i = 0; i < 10 && !s.players.A.searching && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    if ((s.cards[pg].counters || {})['+1/+1'] !== 1) return 'marqueur +1/+1 non retiré : ' + JSON.stringify(s.cards[pg].counters);
+    if (!s.players.A.searching) return 'la recherche d’un terrain de base doit s’ouvrir';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: bear });
+    if (H.zone(s, bear) !== 'library') return 'la recherche a accepté une créature (filtre Land.Basic ignoré)';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: land });
+    if (H.zone(s, land) !== 'battlefield' || !s.cards[land].tapped) return 'terrain de base attendu sur le champ de bataille engagé';
+    const s2 = H.game(db2); s2.turn = { pid: 'A', n: 5, step: 'combat' };
+    const pg2 = H.add(s2, 'A', 'c665pg', 'battlefield'); s2.cards[pg2].counters = { '+1/+1': 2 };
+    const land2 = H.add(s2, 'A', k('Forest'), 'library');
+    MT.Rules._fg.fire(s2, 'F:Attacks', { card: s2.cards[pg2], pid: 'A' });
+    H.yes = false; H.resolve(s2); H.yes = true;
+    if ((s2.cards[pg2].counters || {})['+1/+1'] !== 2) return 'refuser le coût doit garder le marqueur';
+    if (s2.players.A.searching) return 'refuser le coût ne doit pas ouvrir de recherche';
+    if (H.zone(s2, land2) !== 'library') return 'le terrain ne doit pas bouger quand on refuse';
+    return true;
+  });
+
+  t('Biting-Palm Ninja : retirer un marqueur menace puis exiler un non-terrain de la main blessée', () => {
+    const db2 = Object.assign({}, db, { c665bpn: C665BPN });
+    const gaps = covGaps(db2, 'c665bpn');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'combat' };
+    const ninja = H.add(s, 'A', 'c665bpn', 'battlefield');
+    s.cards[ninja].counters = { menace: 1 };
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    const forest = H.add(s, 'B', k('Forest'), 'hand');
+    const giant = H.add(s, 'B', k('Hill Giant'), 'hand');
+    MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[ninja], pid: 'B', dmg: 3, combat: true });
+    const untilChoice = () => { for (let i = 0; i < 20 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); return (s.choices || [])[0]; };
+    let ch = untilChoice();
+    if (!ch) return 'la question « retirer un marqueur menace ? » doit être posée';
+    if (!/menace/i.test(String(ch.q || ch.text || ''))) return 'question inattendue : ' + String(ch.q || ch.text || ch.kind);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+    ch = untilChoice();
+    if (!ch || ch.kind !== 'pick') return 'le choix d’une carte dans la main révélée doit être demandé (reçu ' + JSON.stringify(ch && (ch.q || ch.kind)) + ')';
+    const opts = (ch.options || []).map((o) => (o && o.id) || o);
+    if (opts.includes(forest)) return 'un terrain ne doit pas être proposé (ChangeType Card.nonLand) : ' + JSON.stringify(opts);
+    if (!opts.includes(bear) || !opts.includes(giant)) return 'les non-terrains de la main de Bob doivent être proposés : ' + JSON.stringify(opts);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: bear });
+    for (let i = 0; i < 20 && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    if ((s.cards[ninja].counters || {}).menace) return 'le marqueur menace doit avoir été retiré';
+    if (H.zone(s, bear) !== 'exile') return 'la carte choisie doit partir en exil (zone ' + H.zone(s, bear) + ')';
+    if (H.zone(s, forest) !== 'hand' || H.zone(s, giant) !== 'hand') return 'les autres cartes de la main doivent rester en main';
+    const s2 = H.game(db2); s2.turn = { pid: 'A', n: 5, step: 'combat' };
+    const ninja2 = H.add(s2, 'A', 'c665bpn', 'battlefield'); s2.cards[ninja2].counters = { menace: 1 };
+    const bear2 = H.add(s2, 'B', k('Grizzly Bears'), 'hand');
+    MT.Rules._fg.fire(s2, 'F:DamageDone', { card: s2.cards[ninja2], pid: 'B', dmg: 3, combat: true });
+    H.yes = false; H.resolve(s2); H.yes = true;
+    if (!(s2.cards[ninja2].counters || {}).menace) return 'refuser doit garder le marqueur menace';
+    if (H.zone(s2, bear2) !== 'hand') return 'refuser ne doit rien exiler';
+    return true;
+  });
+}
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
