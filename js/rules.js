@@ -1381,6 +1381,18 @@
       const selfX = (p) => p.Mode === 'ReduceCost' && p.ValidCard === 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(All|Hand|Stack)?$/.test(p.EffectZone || '')
         && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Amount', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k)) && costC(p) && fgAmountOk(sc, p.Amount || '1');
       if (mine.length && mine.every(selfX)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgSelfReduce', amt: p.Amount || '1', sc, fp: p }); continue; }
+      // « During your turn, this spell costs {2}{U}{U} less to cast. » (Discontinuity) :
+      // S:Mode$ ReduceCost | ValidCard$ Card.Self | Amount$ 1 | Color$ 2 U U | Condition$ PlayerTurn
+      // Color$ porte la remise entière : un nombre = générique retiré, une lettre = un symbole coloré retiré.
+      const selfColor = (p) => p.Mode === 'ReduceCost' && p.ValidCard === 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(All|Hand|Stack)?$/.test(p.EffectZone || '')
+        && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Amount', 'Color', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k))
+        && costC(p) && /^\d+$/.test(p.Amount || '1') && /^(?:\d+|[WUBRG])(?:\s+(?:\d+|[WUBRG]))*$/.test(String(p.Color || '').trim());
+      if (mine.length && mine.every(selfColor)) { out.lines.push(l);
+        for (const p of mine) { const toks = String(p.Color).trim().split(/\s+/);
+          const gen = toks.filter((t) => /^\d+$/.test(t)).reduce((a, t) => a + +t, 0);
+          const cols = []; for (const t of toks) if (!/^\d+$/.test(t)) for (const ch of t) cols.push(ch);
+          out.rmods.push({ k: 'fgSelfColor', n: gen, cols, sc, fp: p }); }
+        continue; }
       // « This spell costs {W}{U} more to cast for each target beyond the first » (Officious Interrogation, Fireball) :
       // S:Mode$ RaiseCost | ValidCard$ Card.Self | Amount$ IncreaseCost | Relative$ True [| Cost$ W U]
       // Le supplément est payé à la sélection des cibles (setTargets), comme l'effort.
@@ -5793,6 +5805,12 @@
         } } }
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
+    // Réduction colorée sur soi-même (Discontinuity : Color$ 2 U U | Condition$ PlayerTurn) : le générique
+    // passe dans adj, les symboles colorés sont retirés du coût par colorCut (plus bas).
+    for (const m of i.rmods) if (m.k === 'fgSelfColor' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) {
+      if (m.n) { adj -= m.n; adjTxt.push('−' + m.n); }
+      if (m.cols && m.cols.length) (colorCut = colorCut || []).push(...m.cols);
+    }
     let cost = way && way.cost && !opts.aftermath ? way.cost : (opts.force && flashback && fb ? fb.cost : spellCost(s, c));
     // Emerge (702.146) : coût réduit de la valeur de mana du permanent sacrifié (le paiement se fait en générique)
     if (way && way.hAlt && way.hAlt.emerge && way.pick) { const pk = s.cards[way.pick]; const mv = pk ? ((s.db[pk.key] || {}).cmc || 0) : 0;

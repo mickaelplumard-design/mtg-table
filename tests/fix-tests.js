@@ -33954,5 +33954,42 @@ t('Lot 691 : Emeritus of Ideation — coût ExileFromGrave<8/Card> : 8 cartes ex
   return true;
 });
 
+const DISCONTINUITY_692 = { key: 'discont692', name: 'Discontinuity', nameFr: null,
+  type: 'Instant', typeFr: null, cost: '{3}{U}{U}{U}', cmc: 6, power: null, toughness: null, loyalty: null, layout: 'normal',
+  text: "During your turn, this spell costs {2}{U}{U} less to cast.\nEnd the turn.",
+  textFr: "Tant que c'est votre tour, ce sort coûte {2}{U}{U} de moins à lancer.\nTerminez le tour.",
+  forge: ['Name:Discontinuity',
+    'S:Mode$ ReduceCost | Condition$ PlayerTurn | ValidCard$ Card.Self | Amount$ 1 | Color$ 2 U U | Type$ Spell | EffectZone$ All | Description$ During your turn, CARDNAME costs {2}{U}{U} less to cast.',
+    'A:SP$ EndTurn | SpellDescription$ End the turn.'].join('\n') };
+
+t('Lot 692 : Discontinuity — pendant son tour, coût −{2}{U}{U} (ReduceCost Color$ 2 U U | Condition$ PlayerTurn)', () => {
+  const db2 = Object.assign({}, db, { discont692: DISCONTINUITY_692 });
+  const cov = MT.Rules.coverage(db2, 'discont692');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.turn = { pid: 'A', n: 72, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', 'discont692', 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  if (MT.Rules.castCheck(s, 'A', id, { force: true }).ok) return 'sans mana, le sort ne doit pas être lançable';
+  s.players.A.pool.U = 1; s.players.A.pool.C = 1;
+  const c1 = MT.Rules.castCheck(s, 'A', id);
+  if (!c1.ok) return 'pendant son tour, {1}{U} doit suffire : ' + c1.why;
+  if (c1.adj !== -2) return 'réduction générique attendue de 2 : ' + JSON.stringify({ adj: c1.adj });
+  H.act(s, 'A', { type: 'cast', id });
+  if (!s.stack.some((x) => x.cardId === id)) return 'sort non lancé : ' + JSON.stringify(H.log(s, 3));
+  const left = Object.values(s.players.A.pool || {}).reduce((a, b) => a + (+b || 0), 0);
+  if (left !== 0) return 'coût réduit {1}{U} attendu, reste ' + JSON.stringify(s.players.A.pool);
+  // hors de son tour : la réduction ne s'applique pas — {1}{U} ne suffit plus
+  const s2 = H.game(db2); s2.turn = { pid: 'B', n: 72, step: 'main1' }; s2.prio = { pid: 'B', passed: [] };
+  const id2 = H.add(s2, 'A', 'discont692', 'hand');
+  s2.players.A.pool = { W: 0, U: 1, B: 0, R: 0, G: 0, C: 1 };
+  const c2 = MT.Rules.castCheck(s2, 'A', id2, { force: true });
+  if (c2.ok) return 'hors de son tour, {1}{U} ne doit pas suffire (coût plein {3}{U}{U}{U})';
+  if (c2.adj) return 'hors de son tour, aucune réduction attendue : ' + JSON.stringify({ adj: c2.adj });
+  s2.players.A.pool = { W: 0, U: 3, B: 0, R: 0, G: 0, C: 3 };
+  if (!MT.Rules.castCheck(s2, 'A', id2, { force: true }).ok) return 'au coût plein {3}{U}{U}{U}, le sort doit être lançable';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
