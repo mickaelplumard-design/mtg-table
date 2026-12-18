@@ -32445,5 +32445,42 @@ t('Intégration Friday : Shriekwood Devourer — sonde X = plus grande force par
   return true;
 });
 
+const EC_DB = { key: 'ecX', name: 'Etched Champion', type: 'Artifact Creature — Soldier', cost: '{3}', cmc: 3, power: '2', toughness: '2',
+  text: 'Metalcraft — This creature has protection from each color as long as you control three or more artifacts.',
+  layout: 'normal', faces: null,
+  forge: 'Name:Etched Champion\nManaCost:3\nTypes:Artifact Creature Soldier\nPT:2/2\nS:Mode$ Continuous | AffectedDefined$ Self | AddKeyword$ Protection from each color | Condition$ Metalcraft | Description$ Metalcraft — CARDNAME has protection from each color as long as you control three or more artifacts.' };
+
+t("Etched Champion : Metalcraft — protection contre chaque couleur (3 artefacts ou plus, source colorée seulement)", () => {
+  const db2 = Object.assign({}, db, { ecX: EC_DB });
+  const cov = MT.Rules.coverage(db2, 'ecX');
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov);
+  const run = (mine, opp) => {
+    const s = H.game(db2);
+    const id = H.add(s, 'A', 'ecX', 'battlefield');
+    for (let i = 0; i < mine; i++) H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    for (let i = 0; i < opp; i++) H.add(s, 'B', k('Sol Ring'), 'battlefield');
+    return { s, id };
+  };
+  // Le champion est lui-même un artefact : 2 autres artefacts (3 au total) activent Metalcraft.
+  const moins = run(1, 0);
+  if (MT.Rules.kwOf(moins.s, moins.s.cards[moins.id])['pro:colors']) return 'protection accordée avec seulement 2 artefacts contrôlés';
+  const autre = run(0, 2);
+  if (MT.Rules.kwOf(autre.s, autre.s.cards[autre.id])['pro:colors']) return 'les artefacts de l’adversaire ne doivent pas compter pour Metalcraft';
+  const { s, id } = run(2, 0);
+  if (!MT.Rules.kwOf(s, s.cards[id])['pro:colors']) return 'protection absente avec 3 artefacts contrôlés';
+  const red = H.add(s, 'B', k('Skirk Prospector'), 'battlefield');
+  const col = H.add(s, 'B', k('Wall of Junk'), 'battlefield');
+  if (!MT.Rules.protects(s, s.cards[id], s.cards[red])) return 'pas de protection contre une source rouge';
+  if (MT.Rules.protects(s, s.cards[id], s.cards[col])) return 'protection contre une source incolore à tort';
+  MT.Rules.dealDamage(s, s.cards[red], 'B', s.cards[id], 3, false);
+  if ((s.cards[id].damage || 0) !== 0) return 'blessures rouges non prévenues (marqueurs ' + s.cards[id].damage + ')';
+  MT.Rules.dealDamage(s, s.cards[col], 'B', s.cards[id], 1, false);
+  if ((s.cards[id].damage || 0) !== 1) return 'blessures incolores prévenues à tort (marqueurs ' + s.cards[id].damage + ')';
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.stack = [{ sid: 'ec1', kind: 'spell', cardId: bolt, key: s.cards[bolt].key, ctrl: 'B', text: 'Lightning Bolt deals 3 damage to any target.', tText: 'Lightning Bolt deals 3 damage to any target.', targets: [] }];
+  if (MT.Rules.tgtCands(s, 'B', 'ec1').some((x) => x.id === id)) return 'la créature protégée reste proposée comme cible';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
