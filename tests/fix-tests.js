@@ -33369,5 +33369,49 @@ t('Fblthp, the Lost : pioche 2 depuis la bibliothèque (LKI), 1 depuis la main, 
 });
 
 
+// Fallaji Archaeologist : meule 3, tu peux mettre une carte non-créature non-terrain meulée en main,
+// sinon un marqueur +1/+1 (Mill.Imprint, ConditionNotPresent$ Card).
+const FALLAJI_ARCHAEOLOGIST = {
+  key: 'fallajiArchaeologistX', name: 'Fallaji Archaeologist', nameFr: null, img: '',
+  type: 'Creature — Human Wizard',
+  text: "When this creature enters, mill three cards. You may put a noncreature, nonland card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature.",
+  cost: '{1}{U}', cmc: 2, power: '0', toughness: '3', loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Fallaji Archaeologist',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When CARDNAME enters, mill three cards. You may put a noncreature, nonland card from among the cards milled this way into your hand. If you don\'t, put a +1/+1 counter on CARDNAME.',
+    'SVar:TrigMill:DB$ Mill | NumCards$ 3 | Defined$ You | Imprint$ True | SubAbility$ DBChangeZone',
+    'SVar:DBChangeZone:DB$ ChangeZone | Origin$ Graveyard,Exile | Destination$ Hand | ChangeType$ Card.nonCreature+nonLand+YouOwn+IsImprinted | RememberChanged$ True | Hidden$ True | Optional$ True | SubAbility$ DBCounter',
+    'SVar:DBCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | ConditionDefined$ Remembered | ConditionNotPresent$ Card | SubAbility$ DBCleanup',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True'
+  ].join('\n')
+};
+
+t('Fallaji Archaeologist : carte meulée mise en main, +1/+1 si on ne la prend pas', () => {
+  const db2 = Object.assign({}, db, { fallajiArchaeologistX: FALLAJI_ARCHAEOLOGIST });
+  const g = MT.Rules.coverage(db2, 'fallajiArchaeologistX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const run = (pick) => {
+    const s = H.game(db2);
+    s.players.A.zones.library.length = 0;
+    const ids = ['Forest', 'Sol Ring', 'Grizzly Bears'].map((n) => H.add(s, 'A', K[n], 'library'));
+    const fa = H.add(s, 'A', 'fallajiArchaeologistX', 'hand');
+    MT.State._.moveCard(s, 'A', fa, { zone: 'battlefield', pid: 'A' });
+    H.multiValues = pick ? [ids[1]] : [];
+    H.resolve(s);
+    H.multiValues = null;
+    return { s, ids, fa };
+  };
+  const a = run(true);
+  if (!a.s.players.A.zones.hand.includes(a.ids[1])) return 'Sol Ring non prise en main';
+  if (a.s.players.A.zones.graveyard.length !== 2) return 'cimetière = ' + a.s.players.A.zones.graveyard.length + ' (2 attendu)';
+  if (((a.s.cards[a.fa].counters || {})['+1/+1'] || 0) !== 0) return 'marqueur +1/+1 posé alors que la carte a été prise';
+  const b = run(false);
+  if (b.s.players.A.zones.hand.some((id) => b.ids.includes(id))) return 'une carte meulée est remontée en main malgré le refus';
+  if (b.s.players.A.zones.graveyard.length !== 3) return 'cimetière (refus) = ' + b.s.players.A.zones.graveyard.length + ' (3 attendu)';
+  if (((b.s.cards[b.fa].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur +1/+1 absent après refus (' + ((b.s.cards[b.fa].counters || {})['+1/+1'] || 0) + ')';
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1981,6 +1981,20 @@
       }
       }
     }
+    // « ConditionDefined$ Remembered | ConditionNotPresent$ Card » (Fallaji Archaeologist : « if you don't, put a
+    // +1/+1 counter ») : la condition est vraie quand AUCUN objet du jeu défini ne correspond au filtre.
+    const npres = pre ? k('NotPresent') : null;
+    if (npres != null) {
+      const tgid = it && (it.ctxId || it.srcId);
+      if (pre && k('Defined') && defs) {
+        const items = defs(k('Defined')).map((o) => (o.card ? { card: o.card, trigId: tgid } : (o.pid ? { pid: o.pid } : null))).filter(Boolean);
+        if (items.filter((x) => fgValid(s, c, npres, x)).length !== 0) return false;
+      } else {
+        const zone = String((pre ? k('Zone') : p.PresentZone) || 'Battlefield').toLowerCase();
+        const pool = zone === 'battlefield' ? bfCards(s) : [].concat(...s.order.map((q) => (s.players[q].zones[zone] || []).map((id) => s.cards[id]))).filter(Boolean);
+        if (pool.filter((x) => fgValid(s, c, npres, { card: x, trigId: tgid })).length !== 0) return false;
+      }
+    }
     const sv = pre ? k('CheckSVar') : p.CheckSVar;
     if (sv != null && !cmp(amount(sv), pre ? k('SVarCompare') : p.SVarCompare)) return false;
     // « ConditionOpponentTurn$ True » (Fevered Visions) : la condition n'est vraie que hors du tour du contrôleur
@@ -7160,7 +7174,7 @@
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
   const FG_BASE = ['ModeCost', 'ActivationZone', 'ThisDefinedAndTgts', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'UnlessAI', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
-    'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerTurn', 'CheckSVar', 'SVarCompare', 'IsPresent',
+    'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionNotPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerTurn', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'PlayerTurn', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation', 'ReduceCost', 'Boast'];
   // >>> ATTRACTIONS-DEBUT (généré par tools/forge-attractions.js depuis Forge, GPLv3 — ne pas éditer à la main)
   const FG_ATTRACTIONS = {
@@ -7191,7 +7205,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -8391,7 +8405,7 @@
       for (const k of ['CheckSVar', 'ConditionCheckSVar']) if (p[k] != null && !fgAmountOk(sc, p[k])) return 'condition ' + p[k];
       for (const k of ['SVarCompare', 'ConditionSVarCompare', 'PresentCompare', 'ConditionCompare', 'RepeatSVarCompare']) if (p[k] != null && !(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p[k]) && (/\d$/.test(p[k]) || fgAmountOk(sc, p[k].slice(2))))) return 'comparaison ' + p[k];
       if (p.RepeatCheckSVar != null && !fgAmountOk(sc, p.RepeatCheckSVar)) return 'condition ' + p.RepeatCheckSVar;
-      for (const k of ['IsPresent', 'ConditionPresent', 'ValidPlayers']) if (p[k] != null && !fgKnown(p[k])) return 'filtre ' + p[k];
+      for (const k of ['IsPresent', 'ConditionPresent', 'ConditionNotPresent', 'ValidPlayers']) if (p[k] != null && !fgKnown(p[k])) return 'filtre ' + p[k];
       for (const k of ['PresentZone', 'ConditionZone']) if (p[k] != null && !/^(Battlefield|Graveyard|Hand|Exile)$/.test(p[k])) return 'zone ' + p[k];
       if (p.ChangeValid != null && !fgKnown(p.ChangeValid)) return 'filtre ' + p.ChangeValid;
       for (const k of ['DigNum', 'Num', 'ScryNum', 'Multiplier', 'WithCountersAmount']) if (!fgAmountOk(sc, p[k])) return 'qte ' + p[k];
@@ -9104,7 +9118,7 @@
       // Condition portée par le nœud lui-même (« Draw | ConditionCheckSVar$ X | ConditionSVarCompare$ GE1 »,
       // Sandstone Oracle) : fausse, l'effet n'a pas lieu et la chaîne continue (sémantique Forge). Sans cette
       // garde, un NumCards négatif ferait piocher « tout sauf la dernière ».
-      if (p.Condition || p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare || p.ConditionOpponentTurn || p.ConditionPlayerTurn) {
+      if (p.Condition || p.ConditionPresent || p.ConditionNotPresent || p.ConditionCheckSVar || p.ConditionCompare || p.ConditionOpponentTurn || p.ConditionPlayerTurn) {
         let cOk = true;
         try {
           // « ConditionDefined$ Remembered | ConditionPresent$ Land » (Bonehoard Dracosaur) : la condition porte
@@ -9543,6 +9557,9 @@
           const milled = mill(s, q, amt('NumCards'));
           // Un remplacement peut envoyer une carte meulée en exil ; la suite vérifie ses propres zones d’origine.
           if (p.RememberMilled === 'True') me.fgMem = (me.fgMem || []).concat(milled.filter((id) => ['graveyard', 'exile'].includes(zoneOf(s, id))));
+          // « Imprint$ True » (Fallaji Archaeologist, Blanchwood Prowler) : les cartes meulées sont empreintes
+          // sur la source pour la suite de la chaîne (« … from among the cards milled this way »).
+          if (p.Imprint === 'True') me.fgImp = (me.fgImp || []).concat(milled.filter((id) => ['graveyard', 'exile'].includes(zoneOf(s, id))));
         } break;
         case 'Pump': case 'PumpAll': {
           // « KWChoice$ First Strike,Vigilance,Lifelink » (Angelic Skirmisher) : le contrôleur choisit la capacité
