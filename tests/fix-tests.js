@@ -34342,5 +34342,50 @@ t('Lot 700 : Triton Wavebreaker — prowess tant qu’il est une créature (Affe
   return true;
 });
 
+// Lot 701 : Overwhelming Splendor — statique Forge « CantBeActivated | Activator$ Player.EnchantedBy | ValidSA$ Activated.!ManaAbility+!Loyalty »
+t('Lot 701 : Overwhelming Splendor — le joueur enchanté ne peut activer que mana et loyauté', () => {
+  const OVS = "Name:Overwhelming Splendor\nK:Enchant:Player\nS:Mode$ Continuous | Affected$ Creature.EnchantedPlayerCtrl | SetPower$ 1 | SetToughness$ 1 | RemoveAllAbilities$ True | Description$ Creatures enchanted player controls lose all abilities and have base power and toughness 1/1.\nS:Mode$ CantBeActivated | Activator$ Player.EnchantedBy | ValidSA$ Activated.!ManaAbility+!Loyalty | Description$ Enchanted player can't activate abilities that aren't mana abilities or loyalty abilities.";
+  const db2 = Object.assign({}, db, {
+    ovspl: { key: 'ovspl', name: 'Overwhelming Splendor', type: 'Enchantment — Aura Curse', cost: '{6}{W}{W}', cmc: 8,
+      text: "Enchant player\nCreatures enchanted player controls lose all abilities and have base power and toughness 1/1.\nEnchanted player can't activate abilities that aren't mana abilities or loyalty abilities.", forge: OVS },
+  });
+  const cov = MT.Rules.coverage(db2, 'ovspl');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const aura = H.add(s, 'A', 'ovspl', 'battlefield');
+  s.cards[aura].enchPlayer = 'B';
+  const liquiB = H.add(s, 'B', k('Liquimetal Coating'), 'battlefield');
+  const solB = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const chandraB = H.add(s, 'B', k('Chandra, Torch of Defiance'), 'battlefield');
+  const liquiA = H.add(s, 'A', k('Liquimetal Coating'), 'battlefield');
+  MT.Rules.sba(s);
+  const iB = MT.Rules.info(s.db, s.cards[liquiB]).acts || [];
+  const idxL = iB.findIndex((a) => !a.mana && !a.loyalty && !a.loyX);
+  if (idxL < 0) return 'aucune capacité activée non-mana trouvée sur Liquimetal Coating';
+  const idxM = (MT.Rules.info(s.db, s.cards[solB]).acts || []).findIndex((a) => a.mana);
+  if (idxM < 0) return 'aucune capacité de mana trouvée sur Sol Ring';
+  // On passe le tour à B, en phase principale, pile vide
+  s.turn.pid = 'B'; s.turn.step = 'main1'; s.turn.phase = 'precombat'; s.prio = { pid: 'B' };
+  const rL = MT.Rules.activateCheck(s, 'B', liquiB, idxL, {});
+  if (rL.ok) return 'B (enchanté) ne doit pas pouvoir activer Liquimetal Coating';
+  if (!/ne peuvent pas être activées/i.test(rL.why || '')) return 'refus inattendu : ' + rL.why;
+  const rM = MT.Rules.activateCheck(s, 'B', solB, idxM, {});
+  if (!rM.ok) return 'B doit pouvoir activer une capacité de mana (Sol Ring) : ' + rM.why;
+  const iC = MT.Rules.info(s.db, s.cards[chandraB]).acts || [];
+  const idxC = iC.findIndex((a) => a.loyalty !== undefined || a.loyX === true);
+  if (idxC < 0) return 'aucune capacité de loyauté trouvée sur Chandra';
+  const rC = MT.Rules.activateCheck(s, 'B', chandraB, idxC, {});
+  if (!rC.ok) return 'B doit pouvoir activer une capacité de loyauté (Chandra) : ' + rC.why;
+  // A, qui n'est pas le joueur enchanté, active normalement
+  const iA = MT.Rules.info(s.db, s.cards[liquiA]).acts || [];
+  const idxLA = iA.findIndex((a) => !a.mana && !a.loyalty);
+  s.turn.pid = 'A'; s.prio = { pid: 'A' };
+  const rA = MT.Rules.activateCheck(s, 'A', liquiA, idxLA, {});
+  if (!rA.ok) return 'A (non enchanté) doit pouvoir activer Liquimetal Coating : ' + rA.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

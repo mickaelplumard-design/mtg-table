@@ -1631,8 +1631,8 @@
           && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
           && cles.every((k) => p[k] == null || fgKnown(p[k])) && (p.IsPresent == null || fgKnown(String(p.IsPresent).replace(/^Card\.Self$/, 'Card'))) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
           && (p.UnlessDefender == null || (modes.includes('CantAttack') && /^HasCardsInGraveyard_[A-Za-z.]+_GE\d+$/.test(p.UnlessDefender))) // Vantress Gargoyle : lu au moment d'attaquer
-          && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|ExtraTurn)?$/.test(p.Condition || '')
-          && /^(Player|Opponent|You)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
+          && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.!ManaAbility\+!Loyalty|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|ExtraTurn)?$/.test(p.Condition || '')
+          && /^(Player|Opponent|You|Player\.EnchantedBy)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
       };
       // « Creatures entering the battlefield or dying don't cause abilities to trigger » (Hushbringer, Elesh Norn) : lu par fire
       const disT = (p) => p.Mode === 'DisableTriggers' && (
@@ -3360,6 +3360,7 @@
         if (p.ValidCause === 'Triggered.YouCtrl' && tc !== o.ctrl) continue; if (p.ValidCause === 'Spell,Activated' && tc != null) continue;
         if (p.ValidCause === 'SpellAbility.OppCtrl') { const cc = o2.srcCtrl != null ? o2.srcCtrl : (tc != null ? tc : s.resCtrl); if (cc == null || cc === o.ctrl) continue; } } // « vos adversaires ne peuvent pas vous faire sacrifier » (Sigarda, Tajuru Preserver)
       if (p.ValidSA === 'Activated.!ManaAbility' && o2.manaAct) continue; // Pithing Needle : les capacités de mana restent activables
+      if (p.ValidSA === 'Activated.!ManaAbility+!Loyalty' && (o2.manaAct || o2.loyalty)) continue; // Overwhelming Splendor : ni mana ni loyauté
       if (p.ValidSA === 'Activated.Loyalty' && !o2.loyalty) continue; // Teferi, Master of Time : n'autorise que les capacités de loyauté
       if (p.CounterType && p.CounterType !== o2.ctr) continue; // « can't have -1/-1 counters / can't get poison counters »
       if (mode === 'CastWithFlash' && /IsTargeting/.test(String(p.ValidSA || ''))) continue; // flash conditionnel : lu par fgSelfFlash
