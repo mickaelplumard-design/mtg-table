@@ -33719,5 +33719,42 @@ t('Lot 686 : Indoraptor — rage : adversaire au hasard, sacrifie une créature 
   return true;
 });
 
+const SAGE_OH = { key: 'sageoh', name: 'Sage of Hours', nameFr: 'Sage des heures',
+  type: 'Creature — Human Wizard', typeFr: null, cost: '{1}{U}', cmc: 2, power: '1', toughness: '1', loyalty: null, layout: 'normal',
+  text: 'Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on it.\nRemove all +1/+1 counters from this creature: For each five counters removed this way, take an extra turn after this one.',
+  textFr: null,
+  forge: ['Name:Sage of Hours',
+    'T:Mode$ SpellCast | ValidActivatingPlayer$ You | TargetsValid$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Heroic — Whenever you cast a spell that targets CARDNAME, put a +1/+1 counter on it.',
+    'SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1',
+    'A:AB$ AddTurn | Cost$ SubCounter<All/P1P1> | Defined$ You | NumTurns$ X | SpellDescription$ For each five counters removed this way, take an extra turn after this one.',
+    'SVar:X:SVar$CostCountersRemoved/DivideEvenlyDown.5'].join('\n') };
+
+t('Lot 687 : Sage of Hours — retire tous les +1/+1 et gagne un tour par cinq marqueurs retirés', () => {
+  const db2 = Object.assign({}, db, { sageoh: SAGE_OH });
+  const cov = MT.Rules.coverage(db2, 'sageoh');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.turn = { pid: 'A', n: 11, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const so = H.add(s, 'A', 'sageoh', 'battlefield');
+  s.cards[so].counters = { '+1/+1': 10 };
+  H.act(s, 'A', { type: 'activate', id: so, idx: 0 });
+  if (!(s.stack || []).length) return 'la capacité n’est pas allée sur la pile : ' + JSON.stringify(H.log(s, 2));
+  if (((s.cards[so].counters || {})['+1/+1'] || 0) !== 0) return 'les marqueurs +1/+1 ne sont pas retirés (coût) : ' + JSON.stringify(s.cards[so].counters);
+  H.resolve(s);
+  const xt = (s.extraTurns || []).filter((q) => q === 'A').length;
+  if (xt !== 2) return 'tours supplémentaires : ' + xt + ' (2 attendus pour 10 marqueurs retirés)';
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  // moins de cinq marqueurs : aucun tour supplémentaire, marqueurs tout de même retirés
+  const s2 = H.game(db2); s2.turn = { pid: 'A', n: 12, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const so2 = H.add(s2, 'A', 'sageoh', 'battlefield');
+  s2.cards[so2].counters = { '+1/+1': 4 };
+  H.act(s2, 'A', { type: 'activate', id: so2, idx: 0 });
+  if (!(s2.stack || []).length) return 'seconde activation refusée';
+  H.resolve(s2);
+  if ((s2.extraTurns || []).length) return 'aucun tour supplémentaire attendu pour 4 marqueurs : ' + JSON.stringify(s2.extraTurns);
+  if (((s2.cards[so2].counters || {})['+1/+1'] || 0) !== 0) return 'les 4 marqueurs ne sont pas retirés';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

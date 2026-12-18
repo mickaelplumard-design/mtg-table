@@ -7486,6 +7486,7 @@
     if (base === 'Count$TimesKicked') return true; // nombre de kicks (Comet Storm, Marshal's Anthem)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
+    if (base === 'SVar$CostCountersRemoved') return true; // marqueurs retirés pour payer le coût (Sage of Hours)
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
     if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') return true; // The Chain Veil : capacités de loyauté activées ce tour
@@ -7594,6 +7595,7 @@
       n = tc && cols.length ? cols.filter((q) => permColors(s, tc).includes(q)).length : 0;
     }
     else if (base === 'Count$xPaid') n = it.x || 0;
+    else if (base === 'SVar$CostCountersRemoved') n = (it && it.costCtrRemoved) || 0; // Coût « SubCounter<All/…> »
     else if (base === 'Count$TimesKicked') { // nombre de fois où le sort a été kické (« +1 cible par kick », Comet Storm)
       const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null);
       n = (it && it.kickN) || (cc && cc.kickN) || (it && it.kicked ? 1 : 0); }
@@ -22543,6 +22545,9 @@
   // Vérifie qu'une capacité activée peut être activée maintenant. opts: {x, force, free}
   // Coût « Remove a -1/-1 counter from CARDNAME » (Doyen aux rameaux d'osier) : lu sur le texte du coût
   function ctrCostOf(cost) {
+    // « Remove all +1/+1 counters from CARDNAME: … » (Sage of Hours) : tout retirer, nombre lu à l'activation
+    const all = /remove all ([a-z0-9]+(?:\/[a-z0-9]+)?|[+-]\d+\/[+-]\d+) counters? from (?:CARDNAME|this (?:creature|permanent|artifact|enchantment|land))\b/i.exec(String(cost || ''));
+    if (all) return { k: all[1].includes('/') ? all[1] : all[1].toLowerCase(), n: Infinity, all: true };
     const m = /remove (a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|\d+) ([a-z0-9]+(?:\/[a-z0-9]+)?|[+-]\d+\/[+-]\d+) counters? from (?:CARDNAME|this (?:creature|permanent|artifact|enchantment|land))\b/i.exec(String(cost || ''));
     if (!m) return null;
     const n = /^\d+$/.test(m[1]) ? +m[1] : ENERGY_NUM[m[1].toLowerCase()] || 0;
@@ -22660,7 +22665,7 @@
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
     if (zn === 'battlefield' && (c.detained || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana, loyalty: ab.loyalty !== undefined || !!ab.loyX }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
     { const cc0 = ctrCostOf(ab.cost); // « retirez un marqueur -1/-1 de CARDNAME » (coût)
-      if (cc0 && !opts.force && ((c.counters || {})[cc0.k] || 0) < cc0.n)
+      if (cc0 && !cc0.all && !opts.force && ((c.counters || {})[cc0.k] || 0) < cc0.n)
         return { ok: false, why: `Il faut ${cc0.n} marqueur(s) ${CTRL(cc0.k)} sur §0 pour cette capacité.` }; }
     if (ab.sacSelf && fgStat(s, 'CantSacrifice', { card: c, cost: true })) return { ok: false, why: '§0 ne peut pas être sacrifié(e).' };
     // « Unattach an Equipment from CARDNAME » : il faut un équipement attaché
@@ -23238,7 +23243,7 @@
           return true;
         }
         const loyD = chk.loyD;
-        let paid = [];
+        let paid = []; let costCtrRemoved = 0;
         // instantané : si le joueur annule au choix des cibles (« Sans cible »), on rend mana et permanents
         const paySnap = { ...enSnap, pool: Object.assign({}, (s.players[pid] || {}).pool || {}), poolSnow: { ...s.players[pid].poolSnow }, life: (s.players[pid] || {}).life,
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
@@ -23274,8 +23279,8 @@
           return true;
         }
         { const cc1 = ctrCostOf(ab.cost); // coût en marqueurs : on les retire vraiment
-          if (cc1) { const cur1 = (c.counters || {})[cc1.k] || 0; const rm1 = Math.min(cur1, cc1.n);
-            if (rm1) { c.counters[cc1.k] = cur1 - rm1; if (!c.counters[cc1.k]) delete c.counters[cc1.k];
+          if (cc1) { const cur1 = (c.counters || {})[cc1.k] || 0; const rm1 = cc1.all ? cur1 : Math.min(cur1, cc1.n);
+            if (rm1) { c.counters[cc1.k] = cur1 - rm1; if (!c.counters[cc1.k]) delete c.counters[cc1.k]; costCtrRemoved = rm1;
               fire(s, 'F:CounterRemoved', { card: c, ctr: cc1.k, dmg: rm1 });
               L(s, pid, `§0 : ${rm1} marqueur(s) ${CTRL(cc1.k)} retiré(s) (coût).`, [c.key], 'sys'); } } }
         if (ab.payLife) { loseLife(s, pid, ab.payLife); paidLife(s, pid, ab.payLife); paid.push(ab.payLife + ' PV payés'); }
@@ -23401,6 +23406,7 @@
         const optionalTargets = nT > 0 && /^[^.]*\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) target\b/i.test(ab.effect) && (ab.effect.match(/\btarget\b/gi) || []).length === 1;
         const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, tgtOpp: tgtOppN || undefined, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX });
         if (abItem) abItem.paySnap = paySnap;
+        if (abItem && costCtrRemoved) abItem.costCtrRemoved = costCtrRemoved; // SVar$CostCountersRemoved (Sage of Hours)
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
         if (ab.exileSelf) { St().moveCard(s, pid, c.id, { zone: 'exile' }, true); }
