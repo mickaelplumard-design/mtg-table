@@ -31543,5 +31543,87 @@ const C662AVM = {"key": "176c0ca2-0ca1-45e2-8412-86de5dbead48", "name": "Aven Mi
   });
 }
 
+// Lot 663 : Tablet of the Guilds + Seal of the Guildpact — « As this artifact enters, choose two colors. »
+// (Forge : K:ETBReplacement -> ChooseColor | TwoColors$ True) : le moteur ne demandait qu'une seule couleur,
+// n'acceptait ni TwoColors ni Card.AnyChosenColor (déclencheur de la Tablette), ni Count$HasNumChosenColors
+// (.TriggeredCard : 1 point de vie par couleur choisie du sort ; .OriginalHost : réduction de {1} par couleur
+// choisie du sort pour le Sceau). Cette ligne « if it's at least one of the chosen colors » du repli texte
+// donnait toujours 1 PV. Les deux cartes étaient bloquées.
+{
+const C663TAB = {"key": "71ce7034-1400-4e7c-9ef3-37baed669faf", "name": "Tablet of the Guilds", "nameFr": "Tablette des Guildes", "type": "Artifact", "typeFr": "Artefact", "cost": "{2}", "cmc": 2, "power": null, "toughness": null, "loyalty": null, "layout": "normal", "text": "As this artifact enters, choose two colors.\nWhenever you cast a spell, if it's at least one of the chosen colors, you gain 1 life for each of the chosen colors it is.", "textFr": "Au moment où la Tablette des Guildes arrive sur le champ de bataille, choisissez deux couleurs.\nÀ chaque fois que vous lancez un sort, s'il a au moins une des couleurs choisies, vous gagnez 1 point de vie pour chacune des couleurs choisies qu'il a.", "forge": "Name:Tablet of the Guilds\nK:ETBReplacement:Other:ChooseColors\nSVar:ChooseColors:DB$ ChooseColor | Defined$ You | TwoColors$ True | AILogic$ MostProminentDualInComputerDeck | SpellDescription$ As CARDNAME enters, choose two colors.\nT:Mode$ SpellCast | ValidCard$ Card.AnyChosenColor | ValidActivatingPlayer$ You | Execute$ TrigGainLife | TriggerDescription$ Whenever you cast a spell, if it's at least one of the chosen colors, you gain 1 life for each of the chosen colors it is.\nSVar:TrigGainLife:DB$ GainLife | LifeAmount$ X\nSVar:X:Count$HasNumChosenColors.TriggeredCard"};
+const C663SEAL = {"key": "9a2d60bc-3024-4a1b-ad74-81645fd227c4", "name": "Seal of the Guildpact", "nameFr": "Sceau du Pacte des Guildes", "type": "Artifact", "typeFr": "Artefact", "cost": "{5}", "cmc": 5, "power": null, "toughness": null, "loyalty": null, "layout": "normal", "text": "As this artifact enters, choose two colors.\nEach spell you cast costs {1} less to cast for each of the chosen colors it is.", "textFr": "Au moment où le Sceau du Pacte des Guildes arrive sur le champ de bataille, choisissez deux couleurs.\nChaque sort que vous lancez coûte {1} de moins à lancer pour chacune des couleurs choisies qu'il a.", "forge": "Name:Seal of the Guildpact\nK:ETBReplacement:Other:ChooseColors\nSVar:ChooseColors:DB$ ChooseColor | Defined$ You | TwoColors$ True | AILogic$ MostProminentDualInComputerDeck | SpellDescription$ As CARDNAME enters, choose two colors.\nS:Mode$ ReduceCost | ValidCard$ Card | Type$ Spell | Activator$ You | Amount$ Col | Relative$ True | Description$ Each spell you cast costs {1} less to cast for each of the chosen colors it is.\nSVar:Col:Count$HasNumChosenColors.OriginalHost"};
+  const covGaps = (db2, key) => { const cov = MT.Rules.coverage(db2, key); return [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []); };
+  const pickTwo = (s, id, c1, c2) => {
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    for (let i = 0; i < 30 && !(s.choices || []).length; i++) { const p = (s.prio && s.prio.pid) || 'A'; H.act(s, p, { type: 'pass' }); }
+    const ch1 = (s.choices || [])[0]; if (!ch1) return 'premier choix de couleur absent';
+    if (!ch1.options.includes(c1)) return 'couleur ' + c1 + ' absente : ' + JSON.stringify(ch1.options);
+    H.act(s, 'A', { type: 'choose', cid: ch1.cid, value: c1 });
+    const ch2 = (s.choices || [])[0]; if (!ch2 || ch2 === ch1) return 'second choix de couleur absent';
+    if (ch2.options.includes(c1)) return 'la première couleur est encore proposée au second choix';
+    if (!ch2.options.includes(c2)) return 'couleur ' + c2 + ' absente au second choix';
+    H.act(s, 'A', { type: 'choose', cid: ch2.cid, value: c2 });
+    if ((s.choices || []).length) return 'choix restant après les deux couleurs : ' + s.choices.length;
+    H.resolve(s);
+    return true;
+  };
+
+  t('Tablet of the Guilds : deux couleurs choisies, 1 PV par couleur choisie du sort (0 si aucune)', () => {
+    const db2 = Object.assign({}, db, { c663tab: C663TAB, c663seal: C663SEAL });
+    const s = H.game(db2); s.players.A.life = 20;
+    const tab = H.add(s, 'A', 'c663tab', 'hand');
+    const r = pickTwo(s, tab, 'Green', 'Blue'); if (r !== true) return r;
+    if (MT.State._.locate(s, tab).zone !== 'battlefield') return 'la Tablette n’est pas en jeu';
+    const cc = s.cards[tab].chosenColors || [];
+    if (cc.length !== 2 || cc[0] !== 'Green' || cc[1] !== 'Blue') return 'couleurs choisies = ' + JSON.stringify(cc);
+    // Grizzly Bears (vert seul) : une seule couleur choisie → +1 PV.
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: bear, free: true }); H.resolve(s);
+    if (s.players.A.life !== 21) return 'après Grizzly Bears : ' + s.players.A.life + ' PV (21 attendu)';
+    // Growth Spiral (vert ET bleu) : les deux couleurs choisies → +2 PV.
+    const gs = H.add(s, 'A', k('Growth Spiral'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: gs, free: true }); H.resolve(s);
+    if (s.players.A.life !== 23) return 'après Growth Spiral : ' + s.players.A.life + ' PV (23 attendu)';
+    // Wrath of God (blanc) : aucune des deux couleurs choisies → aucun gain.
+    const wr = H.add(s, 'A', k('Wrath of God'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: wr, free: true }); H.resolve(s);
+    if (s.players.A.life !== 23) return 'après Wrath of God (hors couleurs) : ' + s.players.A.life + ' PV (23 attendu)';
+    if (/✋|À faire à la main/.test(H.log(s, 30).join(' / '))) return 'ligne manuelle : ' + H.log(s, 20).join(' / ');
+    const gaps = covGaps(db2, 'c663tab');
+    if (gaps.length) return 'lignes non couvertes (Tablette) : ' + JSON.stringify(gaps);
+    return true;
+  });
+
+  t('Seal of the Guildpact : coût réduit de {1} par couleur choisie du sort', () => {
+    const db2 = Object.assign({}, db, { c663tab: C663TAB, c663seal: C663SEAL });
+    const s = H.game(db2);
+    const seal = H.add(s, 'A', 'c663seal', 'hand');
+    const r = pickTwo(s, seal, 'White', 'Blue'); if (r !== true) return r;
+    if (MT.State._.locate(s, seal).zone !== 'battlefield') return 'le Sceau n’est pas en jeu';
+    // Wrath of God ({2}{W}{W}) : blanc = une couleur choisie → coût réduit de {1} ({W}{W}{1}).
+    const wr = H.add(s, 'A', k('Wrath of God'), 'hand');
+    s.players.A.pool = { W: 2, C: 1 };
+    const ck1 = MT.Rules.castCheck(s, 'A', wr, { force: true });
+    if (!ck1.ok || ck1.adj !== -1) return 'Wrath of God : ok=' + ck1.ok + ' adj=' + ck1.adj + ' (ok, -1 attendu)';
+    H.act(s, 'A', { type: 'cast', id: wr }); H.resolve(s);
+    if (MT.State._.locate(s, wr).zone !== 'graveyard') return 'Wrath of God non lancé avec {W}{W}{1} : ' + MT.State._.locate(s, wr).zone;
+    // Supreme Verdict ({1}{W}{W}{U}) : blanc ET bleu → coût réduit de {2} ({W}{W}{U}).
+    const sv = H.add(s, 'A', k('Supreme Verdict'), 'hand');
+    s.players.A.pool = { W: 2, U: 1 };
+    const ck2 = MT.Rules.castCheck(s, 'A', sv, { force: true });
+    if (!ck2.ok || ck2.adj !== -2) return 'Supreme Verdict : ok=' + ck2.ok + ' adj=' + ck2.adj + ' (ok, -2 attendu)';
+    H.act(s, 'A', { type: 'cast', id: sv }); H.resolve(s);
+    if (MT.State._.locate(s, sv).zone !== 'graveyard') return 'Supreme Verdict non lancé avec {W}{W}{U} : ' + MT.State._.locate(s, sv).zone;
+    // Duress ({B}) : aucune couleur choisie → aucune réduction.
+    const du = H.add(s, 'A', k('Duress'), 'hand');
+    s.players.A.pool = { B: 1 };
+    const ck3 = MT.Rules.castCheck(s, 'A', du, { force: true });
+    if (!ck3.ok || (ck3.adj || 0) !== 0) return 'Duress : ok=' + ck3.ok + ' adj=' + ck3.adj + ' (ok, 0 attendu)';
+    const gaps = covGaps(db2, 'c663seal');
+    if (gaps.length) return 'lignes non couvertes (Sceau) : ' + JSON.stringify(gaps);
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -329,7 +329,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?)$/; // « Time Lord » : sous-type en deux mots (cartes Doctor Who)
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|SaddledThisTurn|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|SaddledThisTurn|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const FG_LTYPES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'lair', 'locus', 'cave', 'sphere', 'town', 'tower', 'mine', 'power-plant']); // sous-types de terrain (« Card.Gate », Nine-Fingers Keene)
@@ -636,6 +636,8 @@
         if (x === 'ChosenType' || x === 'IsNotChosenType') { const T = src && s.cards[src.id] && s.cards[src.id].chosenType; const has = !!T && (new RegExp('\\b' + T + '\\b', 'i').test(i.type) || !!kwOf(s, c).changeling); return x === 'ChosenType' ? has : !has; }
         // « of the chosen color » (Heraldic Banner) : couleur choisie par la source de la statique
         if (x === 'ChosenColor') { const cc = src && (src.chosenColor || (s.cards[src.id] || {}).chosenColor); const col = cc && (FG_COLOR[cc] || cc); return !!col && permColors(s, c).includes(col); }
+        // « Card.AnyChosenColor » (Tablet of the Guilds) : la carte est d'au moins une des deux couleurs choisies
+        if (x === 'AnyChosenColor') { const s0 = src && (s.cards[src.id] || src); const cols = ((s0 && (s0.chosenColors || (s0.chosenColor ? [s0.chosenColor] : []))) || []).map((q) => FG_COLOR[q] || q); return cols.some((q) => permColors(s, c).includes(q)); }
         // « Card.ChosenCtrl » (Sandstone Oracle : « minus the number of cards in YOUR hand ») : carte du joueur choisi
         if (x === 'ChosenCtrl') { const cp2 = src && ((s.cards[src.id] || {}).chosenPlayer || src.chosenPlayer); return !!cp2 && (c.ctrl === cp2 || (zoneOf(s, c.id) !== 'battlefield' && c.owner === cp2)); }
         if (x === 'NamedCard') { const nm = src && s.cards[src.id] && s.cards[src.id].namedCard; return !!nm && info(s.db, c).name === nm; }
@@ -5594,7 +5596,7 @@
         if (T) { const flt = m.fp.ValidCard || 'Card'; if ((T.ids || []).some((x, j) => (T.by || [])[j] === pid && s.cards[x] && fgValid(s, o, flt, { card: s.cards[x] }))) return false; }
         else if (!firstSp) return false;
       }
-      const ok = fgCond(s, o, m.sc, m.fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); if (ok && m.amt) m.n = Math.max(0, fgAmount(s, { ctrl: o.ctrl }, m.sc, m.amt, { me: o, src: o, lki: [] })); return ok; }
+      const ok = fgCond(s, o, m.sc, m.fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); if (ok && m.amt) m.n = Math.max(0, fgAmount(s, { ctrl: o.ctrl }, m.sc, m.amt, { me: o, src: o, lki: [], castCard: c })); return ok; }
     // « Aura spells you cast that target enchanted creature cost {3} less » (Strong Back, vt) : la réduction
     // ne vaut que si la cible est la créature enchantée par la source. Le paiement précède le choix des
     // cibles : quand la cible n'est pas encore connue (opts.targets absent), la réduction est accordée —
@@ -7100,7 +7102,7 @@
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility'], ChooseColor: ['TwoColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
@@ -7273,6 +7275,7 @@
     if (fgxOk(base)) return true;
     // « Count$Compare Y GE20.20.Z » (Twenty-Toed Toad) : la branche vraie ET la branche fausse peuvent être un SVar
     { const m = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+|\w+)\.(\d+|\w+)$/); if (m) return [m[1], m[3], m[4], m[5]].every((x) => /^\d+$/.test(x) || ((d || 0) < 5 && fgAmountOk(sc, x, (d || 0) + 1))); }
+    if (/^Count\$HasNumChosenColors\.(TriggeredCard|OriginalHost)$/.test(base)) return true; // Tablet of the Guilds, Seal of the Guildpact
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || base === 'Count$TriggerRememberAmount' || base === 'Count$YourSpeed' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
@@ -7432,7 +7435,17 @@
     const [base, ...ops] = String(sc.svar[m[2]]).split('/'); let n = 0;
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
-    if (base === 'Count$xPaid') n = it.x || 0;
+    // « Count$HasNumChosenColors.TriggeredCard|OriginalHost » : nombre des couleurs choisies (portées par la source)
+    // que la carte déclencheuse (Tablet) ou le sort en cours de réduction (Seal) est effectivement.
+    if ((mm = base.match(/^Count\$HasNumChosenColors\.(TriggeredCard|OriginalHost)$/))) {
+      const host = card(me) || me || {};
+      const cols = (host.chosenColors || (host.chosenColor ? [host.chosenColor] : [])).map((q) => FG_COLOR[q] || q);
+      let tc = null;
+      if (mm[1] === 'TriggeredCard') { const id0 = it && (it.ctxId || it.cardId); tc = id0 && s.cards[id0]; }
+      else tc = ctx && ctx.castCard ? (s.cards[ctx.castCard.id] || ctx.castCard) : null;
+      n = tc && cols.length ? cols.filter((q) => permColors(s, tc).includes(q)).length : 0;
+    }
+    else if (base === 'Count$xPaid') n = it.x || 0;
     else if (base === 'Count$TimesKicked') { // nombre de fois où le sort a été kické (« +1 cible par kick », Comet Storm)
       const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null);
       n = (it && it.kickN) || (cc && cc.kickN) || (it && it.kicked ? 1 : 0); }
@@ -9719,7 +9732,7 @@
           if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; me.fgMemP = []; }
           if (p.ClearImprinted) { const hsC = cardOf(me.id) || me; for (const oid of (hsC.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id) oc.mayPlay = null; } hsC.fgImp = []; } // Mimic Vat : les anciennes empreintes retournent au cimetière
           if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
-          if (p.ClearChosenColor === 'True') { (cardOf(me.id) || me).chosenColor = null; } // Skrelv : la couleur choisie ne sert plus
+          if (p.ClearChosenColor === 'True') { const cc0 = cardOf(me.id) || me; cc0.chosenColor = null; cc0.chosenColors = null; } // Skrelv : la couleur choisie ne sert plus
           if (p.ClearNamedCard === 'True') { (cardOf(me.id) || me).namedCard = null; } // Sphinx Ambassador : le nom choisi ne sert plus
           break;
         case 'Bookkeeping': // « ForgetImprinted$ TriggeredCard » : la carte empreinte a quitté l'exil
@@ -11421,7 +11434,8 @@
 
         case 'ChooseColor': {
           const q = players('You')[0] || ctrl;
-          addPick(s, q, `${St().cardName(s, me)} : choisis une couleur`, ['White', 'Blue', 'Black', 'Red', 'Green'], { op: 'fgPick', what: 'color', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+          const two = p.TwoColors === 'True';
+          addPick(s, q, `${St().cardName(s, me)} : choisis ${two ? 'une première couleur' : 'une couleur'}`, ['White', 'Blue', 'Black', 'Red', 'Green'], { op: 'fgPick', what: 'color', two, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
           return;
         }
         case 'ChoosePlayer': {
@@ -16598,7 +16612,10 @@
       [/^if CARDNAME was foretold, return all creature cards of that type from your graveyard to the battlefield instead$/i, () => { const ty = it.chosenType || 'Creature'; for (const id of s.players[ctrl].zones.graveyard.slice()) { const c = s.cards[id]; if (c && isCreature(s.db, c) && new RegExp('\\b' + ty + '\\b', 'i').test(String(info(s.db, c).type || ''))) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); } }],
       [/^if you cast CARDNAME during your main phase, the creature you control gets \+1\/\+1 until end of turn$/i, () => { const c = creaturesOf(ctrl)[0]; if (c) c.mods = (c.mods || []).concat({ p: 1, t: 1 }); }],
       [/^if it enters as a creature, it enters with an additional \+1\/\+1 counter on it$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c && isCreature(s.db, c)) addCtr(s, c, '+1/+1', 1); }],
-      [/^if it's at least one of the chosen colors, you gain 1 life for each of the chosen colors it is$/i, () => { gainLife(s, ctrl, 1); }],
+      [/^if it's at least one of the chosen colors, you gain 1 life for each of the chosen colors it is$/i, () => {
+        const s0 = src && (s.cards[src.id] || src); const cols = ((s0 && (s0.chosenColors || (s0.chosenColor ? [s0.chosenColor] : []))) || []).map((q) => FG_COLOR[q] || q);
+        const tc = (it.ctxId && s.cards[it.ctxId]) || null; const n = tc ? cols.filter((q) => permColors(s, tc).includes(q)).length : 0; if (n > 0) gainLife(s, ctrl, n);
+      }],
       [/^if it's a Saga, put up to three lore counters on it$/i, () => { const c = itCard() || (it.ctxId && s.cards[it.ctxId]); if (c && /\bSaga\b/i.test(String(info(s.db, c).type || ''))) addCtr(s, c, 'lore', 3); }],
       [/^if you discarded a card this turn, you choose one instead$/i, () => {}],
       [/^if \{([WUBRG])\}\{([WUBRG])\} was spent to cast it, exile target artifact or enchantment an opponent controls$/i, () => { const c = tCard(); if (c) St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); }],
@@ -20093,7 +20110,18 @@
     }
     if (o.op === 'fgPick') { // ChooseColor / ChoosePlayer / ChooseNumber, puis suite de la chaîne Forge
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (value == null || value === '' || !me) return false;
-      if (o.what === 'color') { me.chosenColor = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » (§0).`, [ch.key]); }
+      if (o.what === 'color') {
+        if (o.two) { // « choose two colors » (Tablet of the Guilds, Seal of the Guildpact) : deux questions successives
+          if (!o.second) {
+            me.chosenColors = [value];
+            L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » (§0).`, [ch.key]);
+            addPick(s, ch.pid, `${St().cardName(s, me)} : choisis une seconde couleur`, ['White', 'Blue', 'Black', 'Red', 'Green'].filter((q) => q !== value), { op: 'fgPick', what: 'color', two: true, second: true, it: o.it, srcId: o.srcId, lki: o.lki || [], ti: o.ti || 0, rest: o.rest || null }, ch.key);
+            return true;
+          }
+          me.chosenColors = [me.chosenColors[0], value];
+          L(s, ch.pid, `${pn(s, ch.pid)} choisit la seconde couleur « ${value} » (§0).`, [ch.key]);
+        } else { me.chosenColor = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » (§0).`, [ch.key]); }
+      }
       if (o.what === 'player') { if (!s.players[value]) return false; me.chosenPlayer = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit ${pn(s, value)} (§0).`, [ch.key]); }
       if (o.what === 'prot') { const col = PRO_W[String(value).toLowerCase()]; for (const id of o.ids || []) if (s.cards[id] && zoneOf(s, id) === 'battlefield') giveProt(s.cards[id], [col], o.perm);
         L(s, ch.pid, `Protection contre « ${value} » (§0).`, [ch.key]); }
