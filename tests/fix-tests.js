@@ -33854,5 +33854,54 @@ t('Lot 689 : Peerless Samurai — attaque seul : le prochain sort coûte {1} de 
   return true;
 });
 
+const BALA_690 = { key: 'balaged690', name: 'Bala Ged Thief', nameFr: null,
+  type: 'Creature — Kor Rogue Ally', typeFr: null, cost: '{3}{B}', cmc: 4, power: '2', toughness: '2', loyalty: null, layout: 'normal',
+  text: 'Whenever Bala Ged Thief or another Ally you control enters, target player reveals a number of cards from their hand equal to the number of Allies you control. You choose one of them. That player discards that card.',
+  textFr: null,
+  forge: ['Name:Bala Ged Thief', 'ManaCost:3 B', 'Types:Creature Kor Rogue Ally', 'PT:2/2',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self,Ally.Other+YouCtrl | Execute$ DBDiscard | TriggerDescription$ Whenever CARDNAME or another Ally you control enters, target player reveals a number of cards from their hand equal to the number of Allies you control. You choose one of them. That player discards that card.',
+    'SVar:DBDiscard:DB$ Discard | ValidTgts$ Player | NumCards$ 1 | RevealNumber$ X | Mode$ RevealYouChoose | DiscardValid$ Card',
+    'SVar:X:Count$Valid Ally.YouCtrl'].join('\n') };
+const ALLY_690 = { key: 'ally690', name: 'Test Allié', nameFr: null, type: 'Creature — Human Ally', typeFr: null,
+  cost: '{1}{W}', cmc: 2, power: '2', toughness: '2', loyalty: null, layout: 'normal', text: '', textFr: null, forge: null };
+
+t('Lot 690 : Bala Ged Thief — la cible révèle autant de cartes que d’Alliés, le contrôleur en choisit une, elle est défaussée', () => {
+  const db2 = Object.assign({}, db, { balaged690: BALA_690, ally690: ALLY_690 });
+  const cov = MT.Rules.coverage(db2, 'balaged690');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 20, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  H.add(s, 'A', 'ally690', 'battlefield'); H.add(s, 'A', 'ally690', 'battlefield');
+  const c1 = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  const c2 = H.add(s, 'B', k('Hill Giant'), 'hand');
+  const c3 = H.add(s, 'B', k('Llanowar Elves'), 'hand');
+  const c4 = H.add(s, 'B', k('Island'), 'hand');
+  const bala = H.add(s, 'A', 'balaged690', 'hand');
+  s.players.A.pool = { C: 3, B: 1 };
+  H.act(s, 'A', { type: 'cast', id: bala });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  const trg = s.stack.find((x) => x.kind === 'trigger' || x.kind === 'ability');
+  if (!trg) return 'déclencheur d’arrivée absent de la pile : ' + JSON.stringify(H.log(s, 3));
+  H.act(s, 'A', { type: 'setTargets', sid: trg.sid, targets: [{ pid: 'B' }] });
+  for (let i = 0; i < 30 && !(s.choices || []).length; i++) { const p = s.prio ? s.prio.pid : 'A'; H.act(s, p, { type: 'pass' }); }
+  const chM = s.choices && s.choices[0];
+  if (!chM || chM.kind !== 'multi' || chM.pid !== 'B') return 'B doit choisir les cartes à révéler, question reçue : ' + JSON.stringify(chM && { kind: chM.kind, pid: chM.pid }) + ' | ' + JSON.stringify(H.log(s, 3));
+  if ((chM.items || []).length !== 4) return 'B a 4 cartes en main : ' + (chM.items || []).length;
+  H.act(s, 'B', { type: 'choose', cid: chM.cid, values: [c1, c2, c3] });
+  const chP = s.choices && s.choices[0];
+  if (!chP || chP.kind !== 'pick' || chP.pid !== 'A') return 'A doit choisir parmi les cartes révélées : ' + JSON.stringify(chP && { kind: chP.kind, pid: chP.pid }) + ' | ' + JSON.stringify(H.log(s, 3));
+  const opts = chP.options || [];
+  if (opts.length !== 3) return 'trois cartes révélées attendues (pas 4) : ' + opts.length;
+  if (opts.includes(c4)) return 'la carte non révélée (Island) est proposée au choix';
+  if (!opts.includes(c1) || !opts.includes(c2) || !opts.includes(c3)) return 'les trois cartes révélées doivent être proposées : ' + JSON.stringify(opts);
+  H.act(s, 'A', { type: 'choose', cid: chP.cid, value: c2 });
+  if (H.zone(s, c2) !== 'graveyard') return 'la carte choisie n’est pas au cimetière : ' + H.zone(s, c2);
+  if (!s.players.B.zones.hand.includes(c1) || !s.players.B.zones.hand.includes(c3) || !s.players.B.zones.hand.includes(c4)) return 'les autres cartes doivent rester en main';
+  if ((s.choices || []).length) return 'question laissée ouverte après le choix';
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle : ' + JSON.stringify(H.log(s, 4));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

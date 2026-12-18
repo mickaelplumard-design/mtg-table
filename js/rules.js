@@ -7244,7 +7244,7 @@
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
-    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers'],
+    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted', 'ClearNamedCard'],
     Bookkeeping: ['ForgetImprinted', 'NoteCards'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
@@ -8420,7 +8420,7 @@
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
-      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
+      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber', 'RevealNumber']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
       if (p.CounterNumPerDefined != null && (!fgAmountOk(sc, p.CounterNumPerDefined) || p.CounterTypes || !p.CounterType || !/^[A-Za-z0-9 ]+$/.test(p.CounterType) || /^(EachFromSource|Experience|Energy)$/i.test(p.CounterType))) return 'qte CounterNumPerDefined';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
@@ -8808,6 +8808,27 @@
     // fgEntry renvoie null pour un remplacement (pas de kind/trigger) : on prend le script de la carte source
     const fe = me && (fgEntry(s, g.it) || { sc: fgScript(txtDb(s.db, me), info(s.db, me).name) });
     if (fe && fe.sc && g.ref) forgeRun(s, g.it, fe.sc, g.ref, { me, src: me, lki: g.lki || [], ti: g.ti || 0, last: g.last });
+  }
+  // « Target player reveals N cards from their hand. You choose one of them. That player discards that card. »
+  // (Bala Ged Thief). Le joueur ciblé a déjà choisi ses N cartes (ou toute sa main si elle est plus petite) :
+  // le contrôleur en choisit une, qui est défaussée. La suite de la chaîne (SubAbility) reprend après le choix.
+  function fgRevealDiscard(s, opt, q, revealed) {
+    const me = s.cards[opt.srcId] || { key: opt.key };
+    const ctrl = opt.ctrl;
+    const cands = (revealed || []).filter((id) => s.cards[id] && s.players[q].zones.hand.includes(id) && (!opt.dv || fgValid(s, me, opt.dv, { card: s.cards[id] })));
+    const resume = () => {
+      const me2 = s.cards[opt.srcId];
+      if (me2 && opt.ref) { const fe2 = fgEntry(s, opt.it) || { sc: fgScript(txtDb(s.db, me2), info(s.db, me2).name) };
+        forgeRun(s, opt.it, fe2.sc, opt.ref, { me: me2, src: me2, lki: opt.lki || [], ti: opt.ti || 0, last: opt.last }); }
+    };
+    if (!cands.length) {
+      if ((revealed || []).length) L(s, ctrl, `${pn(s, q)} ne révèle aucune carte éligible (§0).`, [me.key], 'sys');
+      resume(); return;
+    }
+    fgWait(s, [ctrl], (q2, then) => addPick(s, q2, `${St().cardName(s, me)} : choisis la carte que ${pn(s, q)} défausse`, cands,
+      { op: 'fgDisc', q, g: then && then.op === 'fgRest' ? then.g : null }, me.key, null,
+      cands.map((id) => St().cardName(s, s.cards[id])), cands.map((id) => ((s.db[s.cards[id].key] || {}).img || ''))),
+    { it: opt.it, ref: opt.ref || null, srcId: opt.srcId, lki: opt.lki, ti: opt.ti, last: opt.last, mem: !!opt.mem });
   }
   // « Imprinted » (Mimic Vat, Soul Foundry, Semblance Anvil, Fishing Gear) : les cartes empreintes sur le
   // permanent source par « ChangeZone | Imprint$ True », plus celles qu'il a exilées sans le chemin générique
@@ -9932,6 +9953,22 @@
           }
           for (const q of players('You')) {
             const before = s.players[q].zones.graveyard.slice();
+            if (p.Mode === 'RevealYouChoose' && p.RevealNumber) {
+              // « target player reveals a number of cards from their hand equal to … » : le joueur ciblé choisit
+              // lesquelles lorsque sa main dépasse le nombre demandé, puis le contrôleur en choisit une.
+              const q0 = players('You')[0]; if (!q0) break;
+              const need = Math.max(0, amt('RevealNumber') || 0);
+              const hand = s.players[q0].zones.hand.slice().filter((id) => s.cards[id]);
+              const opt = { it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberDiscarded, ctrl, key: me.key, dv: p.DiscardValid || null };
+              if (!hand.length || need <= 0) { if (hand.length && need <= 0) L(s, q0, `${pn(s, q0)} ne révèle aucune carte (§0).`, [me.key], 'sys'); fgRevealDiscard(s, opt, q0, []); break; }
+              if (hand.length <= need) {
+                L(s, q0, `👁 ${pn(s, q0)} révèle sa main (${hand.length} carte${hand.length > 1 ? 's' : ''}) : ${hand.map((_, k) => '§' + k).join(', ')}.`, [me.key].concat(hand.map((id) => s.cards[id].key)));
+                fgRevealDiscard(s, opt, q0, hand); break;
+              }
+              const items = hand.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false }));
+              addMulti(s, q0, `${St().cardName(s, me)} : révèle ${need} carte${need > 1 ? 's' : ''} de ta main (${hand.length} en main)`, items, { op: 'fgRevN', opt: Object.assign({ need }, opt) }, me.key);
+              break;
+            }
             if (p.Mode === 'RevealYouChoose') { const hand = s.players[q].zones.hand.slice(); const cands = hand.filter((id) => s.cards[id] && (!p.DiscardValid || fgValid(s, me, p.DiscardValid, { card: s.cards[id] })));
               L(s, q, `${pn(s, q)} révèle sa main${hand.length ? ' : ' + hand.map((_, k) => '§' + k).join(', ') : ' (vide)'}.`, hand.map((id) => s.cards[id].key));
               if (cands.length) addPick(s, ctrl, `${St().cardName(s, me)} : choisis la carte que ${pn(s, q)} défausse`, cands, { op: 'fgDisc', q }, me.key, null, cands.map((id) => St().cardName(s, s.cards[id])), cands.map((id) => ((s.db[s.cards[id].key] || {}).img || '')));
@@ -19094,6 +19131,20 @@
       if (o.then && o.then.op === 'fgRest') fgDone(s, o.then.g, ids);
       return;
     }
+    if (o.op === 'fgRevN') { // « révèle N cartes de sa main » (Bala Ged Thief) : le joueur ciblé choisit lesquelles
+      const opt = o.opt; const need = opt && opt.need != null ? opt.need : 0;
+      const hand0 = s.players[ch.pid] ? s.players[ch.pid].zones.hand : [];
+      const ids = [...new Set((Array.isArray(values) ? values : []).filter((v) => hand0.includes(v)))];
+      if (ids.length !== need) {
+        warn(s, ch.pid, `Choisis exactement ${need} carte${need > 1 ? 's' : ''} à révéler.`);
+        addMulti(s, ch.pid, ch.q, ch.items.map((x) => Object.assign({}, x)), ch.op, ch.key);
+        return;
+      }
+      const hand = hand0.filter((id) => ids.includes(id));
+      L(s, ch.pid, `👁 ${pn(s, ch.pid)} révèle ${hand.length} carte${hand.length > 1 ? 's' : ''} : ${hand.map((_, k) => '§' + k).join(', ')}.`, hand.map((id) => s.cards[id].key));
+      fgRevealDiscard(s, opt, ch.pid, hand);
+      return;
+    }
     if (o.op === 'giveMulti') { // les permanents choisis passent sous le contrôle de l'adversaire
       const ids = (Array.isArray(values) ? values : [values]).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield' && s.cards[id].ctrl === ch.pid);
       if (o.it) o.it.gaveN = ids.length;
@@ -20625,7 +20676,7 @@
     if (o.op === 'retHand') { const c2 = s.cards[value]; if (!c2) return false; St().moveCard(s, c2.owner, c2.id, { zone: 'hand' }, true); L(s, ch.pid, `§0 revient dans la main de ${pn(s, c2.owner)}.`, [c2.key]); return true; }
     if (o.op === 'cmodetype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
-    if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); } }
+    if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); if (o.g) fgDone(s, o.g, [value]); } }
     if (o.op === 'fgRecruit') { // « recrute » : la carte défaussée décide du jeton (non-terrain → 1/1 blanc Humain Soldat)
       const dc = s.cards[value];
       if (dc && zoneOf(s, value) === 'hand') {
