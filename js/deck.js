@@ -636,6 +636,13 @@
     return fixed;
   }
 
+  // Illustrations ajoutées à la main (hors Scryfall), proposées avec les impressions de la carte.
+  const PRINTS_PERSO = {
+    '9b21e056-57e7-4e39-b2b4-2fdf8719d0d2': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-jin-woo.webp?v=1', imgBack: '', set: 'Illustration perso', lang: 'fr', artist: '', year: '' },
+    ],
+  };
+
   // Autres impressions (illustrations) d'une carte, en français en priorité.
   async function prints(key) {
     const j = await sf(`${API}/cards/search?q=${encodeURIComponent(`oracleid:${key} (lang:fr or lang:en)`)}&unique=prints&include_multilingual=true&include_extras=true&order=released`);
@@ -649,7 +656,8 @@
     // Les illustrations françaises d'abord (l'utilisateur tourne avec ← → : la 1re doit être la version FR)
     return [...byArt.values()]
       .sort((a, b) => (b.lang === 'fr') - (a.lang === 'fr') || String(b.released_at || '').localeCompare(String(a.released_at || '')))
-      .map((c) => { const [img, imgBack] = faceImgs(c); return { img, imgBack, set: c.set_name, lang: c.lang, artist: c.artist, year: (c.released_at || '').slice(0, 4) }; });
+      .map((c) => { const [img, imgBack] = faceImgs(c); return { img, imgBack, set: c.set_name, lang: c.lang, artist: c.artist, year: (c.released_at || '').slice(0, 4) }; })
+      .concat(PRINTS_PERSO[key] || []);
   }
 
   // Noms français des jetons courants (Scryfall n'a presque pas de jetons en français)
