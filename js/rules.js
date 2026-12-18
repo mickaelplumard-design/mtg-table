@@ -610,6 +610,9 @@
         if (x === 'nonLand') return !isType(s.db, c, 'Land');                                  // « Card.nonLand+Permanent »
         if (x === 'nonCreature') return !hasTy('Creature');                                  // « Card.nonCreature » (Ranger-Captain of Eos)
         if (x === 'nonAura') return !hasTy('Aura');                                          // « Enchantment.nonAura+YouOwn » (Anikthea)
+        // « withCycling » / « withTypeCycling » (Abandoned Sarcophagus) : capacité de recyclage (de base ou de type)
+        if (x === 'withCycling') return i.rmods.some((m) => m.k === 'cycling' && !m.find);
+        if (x === 'withTypeCycling') return i.rmods.some((m) => m.k === 'cycling' && !!m.find);
         if (x === 'Permanent') return ['Artifact', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Battle'].some((ty2) => hasTy(ty2) || isType(s.db, c, ty2));
         if (x === 'OppOwn') return c.owner !== src.ctrl;
         if (x === 'BottomLibrary') { const lib = s.players[c.owner] && s.players[c.owner].zones && s.players[c.owner].zones.library; return !!lib && lib.length > 0 && lib[lib.length - 1] === c.id; }
@@ -1146,10 +1149,10 @@
     // Origin$ Stack : le sort lancé depuis l'exil (Dire Fleet Daredevil, Halo Forager) — « if that spell would
     // be put into a graveyard, exile it instead » ; le sort n'est dans aucune zone lors de sa résolution,
     // placeCard passe donc fromZone = 'stack' à gyRepl.
-    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones', 'Fizzle']) && /^(Battlefield|Stack)?$/.test(p.Origin || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
+    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones', 'Fizzle', 'Cycling']) && /^(Battlefield|Stack)?$/.test(p.Origin || '') && /^(True|False)?$/.test(p.Cycling || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
       && body && body.DB === 'ChangeZone' && /^(Exile|Library)$/.test(body.Destination) && body.Defined === 'ReplacedCard' && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'WithCountersType', 'Reveal', 'Shuffle', 'SubAbility', 'RememberChanged'].includes(k))
       && /^[A-Z0-9]*$/.test(body.WithCountersType || '') && (!body.SubAbility || fgChainOk(sc, body.SubAbility)))
-      return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null, rem: body.RememberChanged === 'True' || undefined };
+      return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null, rem: body.RememberChanged === 'True' || undefined, cyc: p.Cycling === 'False' ? false : p.Cycling === 'True' ? true : null };
     // « If you would create a Clue, Food, or Treasure token, instead create one of each » (Academy Manufactor)
     if (p.Event === 'CreateToken' && only(['ValidToken', 'ValidPlayer']) && /^(You)?$/.test(p.ValidPlayer || '') && okSpec(p.ValidToken) && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceToken' && body.TokenScript
       && Object.keys(body).every((k) => ['DB', 'Type', 'TokenScript', 'SpellDescription'].includes(k))) {
@@ -2759,6 +2762,9 @@
       // « If CARDNAME would be put into a graveyard from anywhere, reveal … and shuffle it into its owner's library instead »
       // (Blightsteel Colossus, Progenitus) : remplacement appliqué au déplacement (gyRepl), ici on le reconnaît
       if (/^if .{0,60}?would be put into a graveyard from anywhere,? reveal\b.{0,60}?\band shuffle it into its owner['’]s library instead/i.test(l)) out.push({ k: 'gyShuffle' });
+      // « If a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't
+      // cycled, exile it instead » (Abandoned Sarcophagus) : remplacement appliqué par gyRepl
+      if (/^if a card that has a cycling ability would be put into your graveyard from anywhere and it wasn['’]t cycled,? exile it instead/i.test(l)) out.push({ k: 'gyCycling' });
       // « As CARDNAME enters, choose artifact, creature, enchantment, instant, or sorcery » (Cloud Key) : choix posé à l'arrivée
       if (/^as CARDNAME enters(?: the battlefield)?, choose (?:[A-Z][a-z]+,\s*)+[A-Z][a-z]+(?:,? or [A-Z][a-z]+)?\.?$/i.test(l)) out.push({ k: 'noop' });
       if (/^Start your engines!?/i.test(l)) out.push({ k: 'noop' }); // vitesse gérée par la statique (ligne 7853)
@@ -6404,7 +6410,9 @@
       pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: `Chercher une carte de valeur de mana ${mv}`, cond: 'transmutation', op: 'cycle', mv, needT: false, nT: 0 }); fire(s, 'oppdiscard', { pid, card: c }); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'cycling') {
       const m = info(s.db, c).rmods.find((x) => x.k === 'cycling');
+      c.cycled = true; // « it wasn't cycled » (Abandoned Sarcophagus) : la carte est recyclée par cette activation
       St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
+      c.cycled = false;
       L(s, pid, `${pn(s, pid)} recycle §0${m && m.life ? ` en payant ${m.life} PV` : ''}${eng}.`, [c.key]);
       pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: m && m.find ? `Chercher une carte « ${m.find} »` : 'Piocher une carte', cond: 'cyclage', op: 'cycle', find: m && m.find, needT: false, nT: 0 });
       fire(s, 'oppdiscard', { pid, card: c }); fire(s, 'F:Cycled', { pid, card: c });
@@ -23781,7 +23789,14 @@
       if (p.Origin === 'Stack' && fromZone !== 'stack') continue; // ExileOnMoved$ Stack (Feather) : seulement le sort qui quitte la pile
       if (o !== c && /\bSelf\b/.test(p.ValidCard || '')) continue;
       if ((p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c })) || (p.ValidLKI && !fgValid(s, o, p.ValidLKI, { card: c }))) continue;
+      if (r.cyc != null && !!c.cycled !== r.cyc) continue; // « Cycling$ False » : la carte n'a pas été recyclée (Abandoned Sarcophagus)
       return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, rem: r.rem, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
+    }
+    // Texte Oracle seul (script Forge absent ou incomplet) : « If a card that has a cycling ability would be put
+    // into your graveyard from anywhere and it wasn't cycled, exile it instead » (Abandoned Sarcophagus)
+    if (!c.cycled && info(s.db, c).rmods.some((m) => m.k === 'cycling')) {
+      const o = bfCards(s).find((x) => x.ctrl === c.owner && !x.faceDown && info(s.db, x).rmods.some((m) => m.k === 'gyCycling'));
+      if (o) return { src: o, zone: 'exile' };
     }
     return null;
   }

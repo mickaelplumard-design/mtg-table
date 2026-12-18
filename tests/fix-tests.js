@@ -32482,5 +32482,54 @@ t("Etched Champion : Metalcraft — protection contre chaque couleur (3 artefact
   return true;
 });
 
+// 667. Abandoned Sarcophagus — « If a card that has a cycling ability would be put into your graveyard from
+// anywhere and it wasn't cycled, exile it instead. » (texte Oracle seul, sans script Forge)
+{
+const AS_DB = { key: 'asX', name: 'Abandoned Sarcophagus', nameFr: 'Sarcophage abandonné', type: 'Artifact', typeFr: 'Artefact',
+  cost: '{3}', cmc: 3, power: '', toughness: '', loyalty: null, layout: 'normal',
+  text: "You may cast spells that have a cycling ability from your graveyard.\nIf a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't cycled, exile it instead.",
+  textFr: null,
+  forge: "Name:Abandoned Sarcophagus\nS:Mode$ Continuous | Affected$ Card.nonLand+YouOwn+withCycling,Card.nonLand+YouOwn+withTypeCycling | MayPlay$ True | AffectedZone$ Graveyard | Description$ You may cast spells that have a cycling ability from your graveyard.\nR:Event$ Moved | ValidCard$ Card.YouOwn+withCycling,Card.YouOwn+withTypeCycling | Destination$ Graveyard | Cycling$ False | ReplaceWith$ Exile | ActiveZones$ Battlefield | Description$ If a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't cycled, exile it instead.\nSVar:Exile:DB$ ChangeZone | Hidden$ True | Origin$ All | Destination$ Exile | Defined$ ReplacedCard" };
+
+t("Abandoned Sarcophagus : carte à recyclage non recyclée exilée au lieu du cimetière (recyclée : cimetière)", () => {
+  const db2 = Object.assign({}, db, { asX: AS_DB });
+  const cov = MT.Rules.coverage(db2, 'asX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) Une créature à recyclage quitte le champ de bataille : exilée, pas au cimetière.
+  const s = H.game(db2);
+  H.add(s, 'A', 'asX', 'battlefield');
+  const faeries = H.add(s, 'A', k('Cloud of Faeries'), 'battlefield');
+  MT.State._.moveCard(s, 'A', faeries, { zone: 'graveyard' }, true);
+  if (H.zone(s, faeries) !== 'exile') return 'carte non recyclée : zone = ' + H.zone(s, faeries) + ' (exil attendu)';
+  if (!s.log.some((l) => /exilée au lieu d'aller au cimetière/.test(String(l.msg || l)))) return 'journal sans mention de l’exil';
+  // 2) Une carte sans recyclage va au cimetière normalement.
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.State._.moveCard(s, 'A', bear, { zone: 'graveyard' }, true);
+  if (H.zone(s, bear) !== 'graveyard') return 'créature sans recyclage : zone = ' + H.zone(s, bear) + ' (cimetière attendu)';
+  // 3) « d'où qu'elle vienne » : une carte à recyclage venue de la bibliothèque est aussi exilée.
+  const cave = H.add(s, 'A', k('Forgotten Cave'), 'library');
+  MT.State._.moveCard(s, 'A', cave, { zone: 'graveyard' }, true);
+  if (H.zone(s, cave) !== 'exile') return 'carte de bibliothèque : zone = ' + H.zone(s, cave) + ' (exil attendu)';
+  // 4) « your graveyard » : le cimetière d'un autre joueur n'est pas remplacé.
+  const s2 = H.game(db2);
+  H.add(s2, 'A', 'asX', 'battlefield');
+  const faeriesB = H.add(s2, 'B', k('Cloud of Faeries'), 'battlefield');
+  MT.State._.moveCard(s2, 'B', faeriesB, { zone: 'graveyard' }, true);
+  if (H.zone(s2, faeriesB) !== 'graveyard') return 'carte adverse : zone = ' + H.zone(s2, faeriesB) + ' (cimetière B attendu)';
+  // 5) Le cyclage lui-même n'est pas exilé : la carte a été recyclée.
+  const s3 = H.game(db2);
+  H.add(s3, 'A', 'asX', 'battlefield');
+  const hand = H.add(s3, 'A', k('Cloud of Faeries'), 'hand');
+  H.add(s3, 'A', k('Grizzly Bears'), 'library');
+  for (const id of H.lands(s3, 'A', k('Island'), 3)) H.act(s3, 'A', { type: 'tapMana', id });
+  if (!MT.Rules.specialCheck(s3, 'A', hand, 'cycling').ok) return 'cyclage refusé';
+  H.act(s3, 'A', { type: 'special', id: hand, kind: 'cycling' });
+  if (H.zone(s3, hand) !== 'graveyard') return 'carte recyclée : zone = ' + H.zone(s3, hand) + ' (cimetière attendu)';
+  H.resolve(s3);
+  return true;
+});
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
