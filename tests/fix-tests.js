@@ -32139,5 +32139,92 @@ t('Intégration Friday : Edgar, King of Figaro — sonde ValidPlayer$ You et con
   } finally { Math.random = old; }
 });
 
+
+t('Fealty to the Realm : le monarque contrôle la créature enchantée, et le départ de l’aura la rend à sa propriétaire', () => {
+  const db2 = Object.assign({}, db, {
+    fealty: { key: 'fealty', name: 'Fealty to the Realm', type: 'Enchantment — Aura', cost: '{4}{U}', cmc: 5,
+      text: 'Enchant creature\nWhen this Aura enters, you become the monarch.\nThe monarch controls enchanted creature.\nEnchanted creature attacks each combat if able and can\'t attack you.',
+      forge: 'Name:Fealty to the Realm\nK:Enchant:Creature\nS:Mode$ Continuous | AffectedDefined$ Enchanted | GainControl$ Player.isMonarch | Description$ The monarch controls enchanted creature.\nS:Mode$ CantAttack | ValidCard$ Creature.EnchantedBy | Target$ You | Description$ Enchanted creature attacks each combat if able and can\'t attack you.\nS:Mode$ MustAttack | ValidCreature$ Creature.EnchantedBy' },
+  });
+  const cov = MT.Rules.coverage(db2, 'fealty');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const cre = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', 'fealty', 'battlefield');
+  s.cards[aura].attachedTo = cre;
+  s.monarch = 'A';
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'A') return 'monarque A : contrôle = ' + s.cards[cre].ctrl;
+  s.monarch = 'B';
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'B') return 'monarque B : contrôle = ' + s.cards[cre].ctrl;
+  s.monarch = 'A';
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'A') return 'retour au monarque A : contrôle = ' + s.cards[cre].ctrl;
+  s.players.A.zones.battlefield = s.players.A.zones.battlefield.filter((i) => i !== aura);
+  s.players.A.zones.graveyard.push(aura);
+  MT.Rules.sba(s);
+  return s.cards[cre].ctrl === 'B' ? true : 'après le départ de l’aura : contrôle = ' + s.cards[cre].ctrl;
+});
+
+
+// Horodatage des effets de contrôle (613.7d) : une aura de contrôle plus récente l'emporte sur Fealty to the Realm
+// et un changement de monarque ne la renverse pas — seul le dernier effet de contrôle appliqué décide.
+t('Fealty to the Realm : une aura de contrôle plus récente l’emporte sur le changement de monarque', () => {
+  const db2 = Object.assign({}, db, {
+    fealty: { key: 'fealty', name: 'Fealty to the Realm', type: 'Enchantment — Aura', cost: '{4}{U}', cmc: 5,
+      text: 'Enchant creature\nThe monarch controls enchanted creature.',
+      forge: 'Name:Fealty to the Realm\nK:Enchant:Creature\nS:Mode$ Continuous | AffectedDefined$ Enchanted | GainControl$ Player.isMonarch | Description$ The monarch controls enchanted creature.' },
+    cmagic: { key: 'cmagic', name: 'Control Magic', type: 'Enchantment — Aura', cost: '{2}{U}{U}', cmc: 4,
+      text: 'Enchant creature\nYou control enchanted creature.',
+      forge: 'Name:Control Magic\nK:Enchant:Creature\nS:Mode$ Continuous | AffectedDefined$ Enchanted | GainControl$ You | Description$ You control enchanted creature.' },
+  });
+  const s = H.game3(db2);
+  const cre = H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  const fealty = H.add(s, 'A', 'fealty', 'battlefield');
+  s.cards[fealty].attachedTo = cre;
+  s.monarch = 'A';
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'A') return 'témoin Fealty : contrôle = ' + s.cards[cre].ctrl;
+  const cm = H.add(s, 'C', 'cmagic', 'battlefield');
+  s.cards[cm].attachedTo = cre;
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'C') return 'témoin Control Magic : contrôle = ' + s.cards[cre].ctrl;
+  s.monarch = 'B';
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'C') return 'changement de monarque : contrôle = ' + s.cards[cre].ctrl;
+  // l'aura la plus récente partie, Fealty reprend avec le monarque courant
+  s.players.C.zones.battlefield = s.players.C.zones.battlefield.filter((i) => i !== cm);
+  s.players.C.zones.graveyard.push(cm);
+  MT.Rules.sba(s);
+  return s.cards[cre].ctrl === 'B' ? true : 'départ de Control Magic : contrôle = ' + s.cards[cre].ctrl;
+});
+
+
+// Sonde indépendante d'intégration : Fealty to the Realm — jeu à trois, le monarque change et le contrôle suit, puis l'aura partie rend la créature.
+t('Intégration Friday : Fealty to the Realm — sonde trois joueurs (monarque A puis B)', () => {
+  const db2 = Object.assign({}, db, {
+    fealty: { key: 'fealty', name: 'Fealty to the Realm', type: 'Enchantment — Aura', cost: '{4}{U}', cmc: 5,
+      text: 'Enchant creature\nThe monarch controls enchanted creature.',
+      forge: 'Name:Fealty to the Realm\nK:Enchant:Creature\nS:Mode$ Continuous | AffectedDefined$ Enchanted | GainControl$ Player.isMonarch | Description$ The monarch controls enchanted creature.' },
+  });
+  const s = H.game3(db2);
+  const cre = H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', 'fealty', 'battlefield');
+  s.cards[aura].attachedTo = cre;
+  s.monarch = 'A';
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'A') return 'monarque A : contrôle = ' + s.cards[cre].ctrl;
+  s.monarch = 'B';
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'B') return 'monarque B : contrôle = ' + s.cards[cre].ctrl;
+  s.players.A.zones.battlefield = s.players.A.zones.battlefield.filter((i) => i !== aura);
+  s.players.A.zones.graveyard.push(aura);
+  MT.Rules.sba(s);
+  if (s.cards[cre].ctrl !== 'C') return 'après le départ de l’aura : contrôle = ' + s.cards[cre].ctrl;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

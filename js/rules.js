@@ -1711,7 +1711,7 @@
       // « You control enchanted creature » (Control Magic, Confiscate, Binding Grasp, Treachery) :
       // contrôle continu tant que l'aura est attachée — rendu au détachement par ctrlTmp (sba).
       // (la normalisation ligne 691 a déjà transformé AffectedDefined$ Enchanted en Affected$ Creature.EnchantedBy)
-      const ctlAura = (p) => p.Mode === 'Continuous' && p.GainControl === 'You'
+      const ctlAura = (p) => p.Mode === 'Continuous' && /^(You|Player\.isMonarch)$/.test(String(p.GainControl || ''))
         && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainControl', 'Description', 'EffectZone', 'Condition', 'IsPresent'])
         && /^(Creature\.EnchantedBy|Land\.EnchantedBy|Permanent\.EnchantedBy|Permanent|Creature)$/.test(String(p.Affected || '').trim())
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '');
@@ -21921,17 +21921,33 @@
   // Fin d'un contrôle temporaire : le dernier effet encore actif décide, sinon le propriétaire (613.1b, ordre chronologique)
   function ctrlBack(s, c, keep) { c.ctrlTmp = keep; const last = keep[keep.length - 1]; const q = last ? last.by : c.owner; if (c.ctrl !== q && s.players[q]) { giveControl(s, c, q); L(s, q, `${pn(s, q)} reprend le contrôle de §0.`, [c.key]); } }
   // « You control enchanted creature » : contrôle continu de l'aura (Control Magic, Confiscate, Binding Grasp).
+  // « The monarch controls enchanted creature » (Fealty to the Realm) : le contrôleur est le monarque
+  // courant, il suit donc les changements de monarque.
   // Passe par ctrlTmp pour que le permanent retourne à son contrôleur précédent au détachement.
   function fgCtl(s) {
     if (!s.players || s._fgCtl) return; s._fgCtl = 1;
     try {
       for (const a of bfCards(s)) {
-        if (!a.attachedTo || !info(s.db, a).statics.some((st) => st.scope === 'fgctl')) continue;
+        if (!a.attachedTo) continue;
+        const st = info(s.db, a).statics.find((x) => x.scope === 'fgctl');
+        if (!st) continue;
+        const mon = st.fg && st.fg.GainControl === 'Player.isMonarch';
+        const who = mon ? s.monarch : a.ctrl;
         const t = s.cards[a.attachedTo];
-        if (!t || !t.key || zoneOf(s, t.id) !== 'battlefield' || !s.players[a.ctrl] || t.ctrl === a.ctrl) continue;
-        t.ctrlTmp = (t.ctrlTmp || []).concat({ by: a.ctrl, prev: t.ctrl, src: a.id, leaves: true, aura: true });
-        giveControl(s, t, a.ctrl);
-        L(s, a.ctrl, `§0 passe sous ton contrôle.`, [t.key], 'sys');
+        if (!t || !t.key || zoneOf(s, t.id) !== 'battlefield' || !who || !s.players[who]) continue;
+        let ent = (t.ctrlTmp || []).find((x) => x.aura && x.src === a.id);
+        if (!ent) {
+          // L'effet de contrôle entre dans l'ordre chronologique (613.7d) même s'il donne le contrôle à celui qui l'a déjà :
+          // sans entrée, son horodatage serait perdu pour un départ ultérieur d'une aura plus récente.
+          ent = { by: who, prev: t.ctrl, src: a.id, leaves: true, aura: true };
+          t.ctrlTmp = (t.ctrlTmp || []).concat(ent);
+        } else if (ent.by === who) continue;
+        else ent.by = who;
+        // Seul le dernier effet de contrôle appliqué décide (613.7d) : changer de monarque ne passe pas devant une
+        // aura de contrôle plus récente (Control Magic) — on recalcule depuis le dernier ctrlTmp, pas vers `who`.
+        const last = t.ctrlTmp[t.ctrlTmp.length - 1];
+        const want = last ? last.by : who;
+        if (t.ctrl !== want && s.players[want]) { giveControl(s, t, want); L(s, want, mon ? `§0 passe sous le contrôle de ${pn(s, want)}.` : `§0 passe sous ton contrôle.`, [t.key], 'sys'); }
       }
     } finally { s._fgCtl = 0; }
   }
