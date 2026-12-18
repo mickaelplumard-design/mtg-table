@@ -33991,5 +33991,57 @@ t('Lot 692 : Discontinuity — pendant son tour, coût −{2}{U}{U} (ReduceCost 
   return true;
 });
 
+const DEPALA_693 = { key: 'depala693', name: 'Depala, Pilot Exemplar', nameFr: 'Dépala, archétype de pilote',
+  type: 'Legendary Creature — Dwarf Pilot', typeFr: null, cost: '{1}{R}{W}', cmc: 3, power: '3', toughness: '3', loyalty: null, layout: 'normal',
+  text: "Other Dwarves you control get +1/+1.\nEach Vehicle you control gets +1/+1 as long as it's a creature.\nWhenever Depala becomes tapped, you may pay {X}. If you do, reveal the top X cards of your library, put all Dwarf and Vehicle cards from among them into your hand, then put the rest on the bottom of your library in a random order.",
+  textFr: "Les autres nains que vous contrôlez gagnent +1/+1.\nChaque véhicule que vous contrôlez gagne +1/+1 tant qu'il est une créature.\nÀ chaque fois que Dépala, archétype de pilote devient engagée, vous pouvez payer {X}. Si vous faites ainsi, révélez les X cartes du dessus de votre bibliothèque, mettez toutes les cartes de nain et de véhicule parmi elles dans votre main, puis mettez le reste au-dessous de votre bibliothèque dans un ordre aléatoire.",
+  forge: ['Name:Depala, Pilot Exemplar',
+    'S:Mode$ Continuous | Affected$ Permanent.Dwarf+Other+YouCtrl | AddPower$ 1 | AddToughness$ 1 | Description$ Other Dwarves you control get +1/+1.',
+    'S:Mode$ Continuous | Affected$ Creature.Vehicle+YouCtrl | AddPower$ 1 | AddToughness$ 1 | Description$ Each Vehicle you control gets +1/+1 as long as it\'s a creature.',
+    'T:Mode$ Taps | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigDig | TriggerDescription$ Whenever CARDNAME becomes tapped, you may pay {X}. If you do, reveal the top X cards of your library, put all Dwarf and Vehicle cards from among them into your hand, then put the rest on the bottom of your library in a random order.',
+    'SVar:TrigDig:AB$ Dig | Cost$ X | DigNum$ X | Reveal$ True | ChangeNum$ All | DestinationZone$ Hand | DestinationZone2$ Library | LibraryPosition$ -1 | RestRandomOrder$ True | ChangeValid$ Dwarf,Vehicle | AILogic$ PayXButSaveMana.3',
+    'SVar:X:Count$xPaid'].join('\n') };
+t('Lot 693 : Depala, Pilot Exemplar — engager → payer {X} (Cost$ X sur Dig), révéler X et prendre nains/véhicules', () => {
+  const db2 = Object.assign({}, db, { depala693: DEPALA_693,
+    dwf693: { key: 'dwf693', name: 'Test Dwarf', type: 'Creature — Dwarf', cost: '{1}{R}', cmc: 2, power: '2', toughness: '2', text: '' },
+    veh693: { key: 'veh693', name: 'Test Vehicle', type: 'Artifact — Vehicle', cost: '{3}', cmc: 3, power: '3', toughness: '3', text: '' },
+    lnd693: { key: 'lnd693', name: 'Test Land', type: 'Basic Land — Mountain', text: '' } });
+  const cov = MT.Rules.coverage(db2, 'depala693');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.stack = [];
+  const dep = H.add(s, 'A', 'depala693', 'battlefield');
+  const dw = H.add(s, 'A', 'dwf693', 'library'), vh = H.add(s, 'A', 'veh693', 'library'), ld = H.add(s, 'A', 'lnd693', 'library');
+  // bibliothèque (dessus → dessous) : nain, terrain, véhicule
+  s.players.A.zones.library = [dw, ld, vh];
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 3 };
+  const oldPV = H.pickValue; H.pickValue = '3';
+  try {
+    MT.Rules.fire(s, 'F:Taps', { card: s.cards[dep], pid: 'A' });
+    if (!s.stack.length) return 'le déclencheur « devient engagée » ne s’est pas levé';
+    H.resolve(s);
+  } finally { H.pickValue = oldPV; }
+  if (!s.players.A.zones.hand.includes(dw)) return 'le nain devrait être en main';
+  if (!s.players.A.zones.hand.includes(vh)) return 'le véhicule devrait être en main';
+  if (s.players.A.zones.hand.includes(ld)) return 'le terrain ne doit pas aller en main';
+  if (s.players.A.zones.library.join() !== ld) return 'le terrain devrait rester seul, au-dessous de la bibliothèque : ' + JSON.stringify(s.players.A.zones.library);
+  if ((s.players.A.pool.C || 0) !== 0) return 'les 3 manas génériques devraient être payés : ' + JSON.stringify(s.players.A.pool);
+  // refus (X = 0) : rien ne bouge
+  const s2 = H.game(db2); s2.phase = 'game'; s2.stack = [];
+  const dep2 = H.add(s2, 'A', 'depala693', 'battlefield');
+  const dw2 = H.add(s2, 'A', 'dwf693', 'library'), vh2 = H.add(s2, 'A', 'veh693', 'library'), ld2 = H.add(s2, 'A', 'lnd693', 'library');
+  s2.players.A.zones.library = [dw2, ld2, vh2];
+  s2.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 3 };
+  H.pickValue = '0';
+  try {
+    MT.Rules.fire(s2, 'F:Taps', { card: s2.cards[dep2], pid: 'A' });
+    H.resolve(s2);
+  } finally { H.pickValue = oldPV; }
+  if (s2.players.A.zones.hand.length) return 'avec X = 0, aucune carte ne doit quitter la bibliothèque';
+  if (s2.players.A.zones.library.length !== 3) return 'avec X = 0, la bibliothèque doit rester intacte';
+  if ((s2.players.A.pool.C || 0) !== 3) return 'avec X = 0, aucun mana ne doit être payé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

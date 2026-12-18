@@ -8368,7 +8368,7 @@
       // « you may remove a … counter from it » : la description du déclencheur porte le « may » même sans
       // OptionalDecider$ You (Biting-Palm Ninja, Purestrain Genestealer).
       const subCtrCost = seen.size === 1 && fgSubCounterCost(p.Cost) && (sc.trig.some((t) => t.Execute === ref && t.OptionalDecider === 'You') || fgMayCostDesc(sc, ref));
-      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && (/^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || '')) || (api0(p) === 'ImmediateTrigger.X' && String(sc.svar.X || '') === 'Count$xPaid'))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME|Card)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && (/^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || '')) || (String(sc.svar.X || '') === 'Count$xPaid' && (api0(p) === 'ImmediateTrigger.X' || fgMayCostDesc(sc, ref))))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME|Card)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -9161,9 +9161,9 @@
             { op: 'fgTapN', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, flt: fltN, nTap }, it.key);
           return;
         }
-        // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver) : X générique choisi par le joueur,
+        // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver, Depala) : X générique choisi par le joueur,
         // payé à la résolution par le plan de mana habituel. Le montant retenu part dans it.x (Count$xPaid).
-        if (/^X$/.test(p.Cost) && !p.XColor && fgApi(p) === 'ImmediateTrigger') {
+        if (/^X$/.test(p.Cost) && !p.XColor && (fgApi(p) === 'ImmediateTrigger' || fgMayCostDesc(sc, ref))) {
           let maxX = 0;
           for (let z = 1; z <= 20; z++) { if (!planPay(s, ctrl, '{' + z + '}', 0, 0).ok) break; maxX = z; }
           const dscG = String(p.SpellDescription || p.TriggerDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
