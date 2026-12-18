@@ -1627,8 +1627,9 @@
         // « Spell.IsTargeting Valid <filtre> » conditionne le flash (lu par fgSelfFlash).
         const cfTgt = modes.includes('CastWithFlash') && /^Spell\.IsTargeting Valid [A-Za-z][A-Za-z0-9.!+]*$/.test(p.ValidSA || '')
           && fgKnown(String(p.ValidSA).replace(/^Spell\.IsTargeting Valid /, ''));
-        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'PresentZone', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare', 'CheckSVar', 'UnlessDefender'])
+        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'PresentZone', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare', 'CheckSVar', 'UnlessDefender', 'Phases'])
           && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
+          && (p.Phases == null || fgPhasesOk(p.Phases)) // « During combat, players can't … » (Yuriko, Hand to Hand) : fenêtre de phases d'une statique simple
           && cles.every((k) => p[k] == null || fgKnown(p[k])) && (p.IsPresent == null || fgKnown(String(p.IsPresent).replace(/^Card\.Self$/, 'Card'))) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
           && (p.UnlessDefender == null || (modes.includes('CantAttack') && /^HasCardsInGraveyard_[A-Za-z.]+_GE\d+$/.test(p.UnlessDefender))) // Vantress Gargoyle : lu au moment d'attaquer
           && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.!ManaAbility\+!Loyalty|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|ExtraTurn)?$/.test(p.Condition || '')
@@ -3359,6 +3360,7 @@
       { const tc = o2.trig != null ? (o2.trig ? o2.trigCtrl : null) : (s.resTrig != null ? s.resTrig : null); // cause : capacité déclenchée (contrôleur) ou non
         if (p.ValidCause === 'Triggered.YouCtrl' && tc !== o.ctrl) continue; if (p.ValidCause === 'Spell,Activated' && tc != null) continue;
         if (p.ValidCause === 'SpellAbility.OppCtrl') { const cc = o2.srcCtrl != null ? o2.srcCtrl : (tc != null ? tc : s.resCtrl); if (cc == null || cc === o.ctrl) continue; } } // « vos adversaires ne peuvent pas vous faire sacrifier » (Sigarda, Tajuru Preserver)
+      if (p.Phases && !fgPhaseActive(s, p.Phases)) continue; // « During combat, … » (Yuriko, Hand to Hand) : la restriction ne vit que dans sa fenêtre de phases
       if (p.ValidSA === 'Activated.!ManaAbility' && o2.manaAct) continue; // Pithing Needle : les capacités de mana restent activables
       if (p.ValidSA === 'Activated.!ManaAbility+!Loyalty' && (o2.manaAct || o2.loyalty)) continue; // Overwhelming Splendor : ni mana ni loyauté
       if (p.ValidSA === 'Activated.Loyalty' && !o2.loyalty) continue; // Teferi, Master of Time : n'autorise que les capacités de loyauté

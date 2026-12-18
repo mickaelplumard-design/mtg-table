@@ -34387,5 +34387,60 @@ t('Lot 701 : Overwhelming Splendor — le joueur enchanté ne peut activer que m
   return true;
 });
 
+// Yuriko, Blade of the Mighty : « During combat, players can't cast spells or activate abilities that
+// aren't mana abilities. » (statiques Forge CantBeCast + CantBeActivated | ValidSA$ Activated.!ManaAbility
+// | Phases$ BeginCombat->EndCombat). Le paramètre Phases$ est désormais lu par les statiques simples
+// (simple()) et évalué par fgStat : la restriction ne vit que dans sa fenêtre de phases.
+t("Yuriko, Blade of the Mighty : combat muet (sorts et capacités non-mana), mana et hors combat libres", () => {
+  const key = k('Yuriko, Blade of the Mighty');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  const bOpt = H.add(s, 'B', k('Opt'), 'hand'); s.players.B.pool = { U: 3 };
+  const aOpt = H.add(s, 'A', k('Opt'), 'hand'); s.players.A.pool = { U: 3 };
+  const bSol = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const bLiqui = H.add(s, 'B', k('Liquimetal Coating'), 'battlefield');
+  MT.Rules.sba(s);
+  const acts = (id) => MT.Rules.info(s.db, s.cards[id]).acts || [];
+  const idxMana = acts(bSol).findIndex((a) => a.mana);
+  const idxLiqui = acts(bLiqui).findIndex((a) => !a.mana && !a.loyalty && !a.loyX);
+  if (idxMana < 0) return 'aucune capacité de mana trouvée sur Sol Ring';
+  if (idxLiqui < 0) return 'aucune capacité activée non-mana trouvée sur Liquimetal Coating';
+  // Hors combat (main1) : les deux joueurs lancent, les capacités s'activent.
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A' };
+  for (const [pid, id] of [['A', aOpt], ['B', bOpt]]) {
+    const r0 = MT.Rules.castCheck(s, pid, id, { force: true });
+    if (!r0.ok) return 'hors combat, ' + pid + ' devrait pouvoir lancer : ' + r0.why;
+  }
+  s.turn.pid = 'B'; s.prio = { pid: 'B' };
+  const rL0 = MT.Rules.activateCheck(s, 'B', bLiqui, idxLiqui, {});
+  if (!rL0.ok) return 'hors combat, B devrait pouvoir activer Liquimetal Coating : ' + rL0.why;
+  // Pendant le combat : aucun sort (ni A ni B), aucune capacité non-mana ; la capacité de mana reste ouverte.
+  for (const st of ['bcombat', 'attackers', 'blockers', 'ecombat']) {
+    s.turn.step = st;
+    for (const [pid, id] of [['A', aOpt], ['B', bOpt]]) {
+      const rc = MT.Rules.castCheck(s, pid, id, { force: true });
+      if (rc.ok) return pid + ' lance un sort pendant le combat (' + st + ')';
+      if (!/Yuriko/.test(String(rc.why || ''))) return 'refus sans nommer Yuriko à ' + st + ' : ' + rc.why;
+    }
+    s.turn.pid = 'B'; s.prio = { pid: 'B' };
+    const rL = MT.Rules.activateCheck(s, 'B', bLiqui, idxLiqui, {});
+    if (rL.ok) return 'B active une capacité non-mana pendant le combat (' + st + ')';
+    if (!/ne peuvent pas être activées/i.test(String(rL.why || ''))) return 'refus inattendu à ' + st + ' : ' + rL.why;
+    const rM = MT.Rules.activateCheck(s, 'B', bSol, idxMana, {});
+    if (!rM.ok) return 'la capacité de mana de Sol Ring est bloquée pendant le combat (' + st + ') : ' + rM.why;
+  }
+  // Retour hors combat : tout rouvre.
+  s.turn.pid = 'A'; s.turn.step = 'main2'; s.prio = { pid: 'A' };
+  const rA2 = MT.Rules.castCheck(s, 'A', aOpt, { force: true });
+  if (!rA2.ok) return 'après le combat, A devrait pouvoir lancer : ' + rA2.why;
+  s.turn.pid = 'B'; s.prio = { pid: 'B' };
+  const rL2 = MT.Rules.activateCheck(s, 'B', bLiqui, idxLiqui, {});
+  if (!rL2.ok) return 'après le combat, B devrait pouvoir activer Liquimetal Coating : ' + rL2.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
