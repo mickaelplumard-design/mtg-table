@@ -33318,6 +33318,46 @@ t('Static Orb : deux permanents au plus se dégagent par étape, tous si l’orb
   return true;
 });
 
+// Domain (Magnigoth Treefolk) : « For each basic land type among lands you control, CARDNAME has
+// landwalk of that type. » — statique Forge Landwalk:YourBasic, à traduire en une traversée par type
+// de terrain de base présent parmi les terrains contrôlés (jamais une traversée fixe).
+const MAGNIGOTH = {
+  key: 'magnigothX', name: 'Magnigoth Treefolk', nameFr: null, img: '', type: 'Creature — Treefolk',
+  text: 'Domain — For each basic land type among lands you control, CARDNAME has landwalk of that type.',
+  cost: '{4}{G}', cmc: 5, power: 2, toughness: 6, loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Magnigoth Treefolk', 'ManaCost:4 G', 'Types:Creature Treefolk', 'PT:2/6',
+    'S:Mode$ Continuous | AffectedDefined$ Self | AddKeyword$ Landwalk:YourBasic | Description$ Domain — For each basic land type among lands you control, CARDNAME has landwalk of that type.'
+  ].join('\n')
+};
+
+t('Magnigoth Treefolk : traversée d’un type par terrain de base contrôlé (Domain), blocage refusé', () => {
+  const db2 = Object.assign({}, db, { magnigothX: MAGNIGOTH });
+  const g = MT.Rules.coverage(db2, 'magnigothX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const s = H.game(db2);
+  const tr = H.add(s, 'A', 'magnigothX', 'battlefield');
+  const kw0 = MT.Rules.kwOf(s, s.cards[tr]);
+  if (kw0['walk:forest'] || kw0['walk:island'] || kw0['walk:plains'] || kw0['walk:mountain'] || kw0['walk:swamp']) return 'sans terrain, aucune traversée attendue : ' + JSON.stringify(Object.keys(kw0).filter((x) => x.startsWith('walk:')));
+  if (kw0['walk:yourbasic']) return 'la clé dynamique walk:yourbasic ne doit pas sortir de kwOf';
+  const f = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'battlefield');
+  const kw1 = MT.Rules.kwOf(s, s.cards[tr]);
+  if (!kw1['walk:forest'] || !kw1['walk:island']) return 'avec Forêt et Île : traversée des forêts et des îles attendue : ' + JSON.stringify(Object.keys(kw1).filter((x) => x.startsWith('walk:')));
+  if (kw1['walk:mountain'] || kw1['walk:plains'] || kw1['walk:swamp']) return 'traversée d’un type absent : ' + JSON.stringify(Object.keys(kw1).filter((x) => x.startsWith('walk:')));
+  // Le bloqueur adverse qui contrôle une Forêt ne peut plus bloquer ; sans Forêt, il bloque.
+  const bf = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Forest'), 'battlefield');
+  if (MT.Rules.canBlockAtt(s, s.cards[bf], s.cards[tr])) return 'le bloqueur contrôlant une Forêt aurait dû être refusé';
+  const s2 = H.game(db2);
+  const tr2 = H.add(s2, 'A', 'magnigothX', 'battlefield');
+  H.add(s2, 'A', k('Forest'), 'battlefield');
+  const bf2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s2, 'B', k('Mountain'), 'battlefield');
+  if (!MT.Rules.canBlockAtt(s2, s2.cards[bf2], s2.cards[tr2])) return 'le bloqueur sans Forêt aurait dû pouvoir bloquer';
+  return true;
+});
+
 // Statique Forge AddKeyword$ Evolve (Tyranid Prime, Propagator Drone) : « Other creatures you control have evolve »
 const TYRANID_PRIME = {
   key: 'tyranidPrimeX', name: 'Tyranid Prime', nameFr: null, img: '', type: 'Creature — Tyranid',

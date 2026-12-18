@@ -1261,6 +1261,7 @@
     if (/^Protection from each color(?::.*)?$/i.test(k)) return 'pro:colors'; // forme Forge sans préfixe (Etched Champion, Akroma's Will, Favor of the Mighty…)
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
+    if (/^Landwalk:YourBasic$/i.test(k)) return 'walk:yourbasic'; // Domain — traversée pour chaque type de terrain de base que tu contrôles (Magnigoth Treefolk)
     if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver
     if ((m = k.match(/^Fabricate:(\d+)$/i))) return 'fabricate:' + m[1]; // Cayth : « Other nontoken creatures you control have fabricate 1 »
     if (/^Evolve$/i.test(k)) return 'evolve'; // Tyranid Prime, Propagator Drone : « Other creatures you control have evolve »
@@ -3659,6 +3660,15 @@
     { const sts = info(s.db, c).statics || [];
       if (outK.defender && sts.some((st) => st.scope === 'fg:CantAttack' && /^(?:Card\.)?Self$/i.test(String((st.fg || {}).ValidCard || '')))) delete outK.defender;
       if (outK.cantBlock && sts.some((st) => st.scope === 'fg:CantBlock' && /^(?:Card\.)?Self$/i.test(String((st.fg || {}).ValidCard || '')))) delete outK.cantBlock; }
+    // Domain (Magnigoth Treefolk) : une traversée par type de terrain de base présent parmi les terrains contrôlés
+    if (outK['walk:yourbasic']) {
+      delete outK['walk:yourbasic'];
+      try {
+        const lands = bfCards(s).filter((o) => o && o.ctrl === c.ctrl && isType(s.db, o, 'Land'));
+        for (const [tb, ty] of [['plains', 'Plains'], ['island', 'Island'], ['swamp', 'Swamp'], ['mountain', 'Mountain'], ['forest', 'Forest']])
+          if (lands.some((o) => isType(s.db, o, ty))) outK['walk:' + tb] = true;
+      } catch (e) {}
+    }
     return outK; }
   // Équipage / selle : force utilisée par une créature pour engager — endurance à la place de la force
   // (Interface Ace, Giant Ox) ou force augmentée de N (Cloudspire Captain, Dynamite Diver).
