@@ -30999,5 +30999,62 @@ t('Rip, Spawn Hunter : 2e phase principale, engagée → révèle X = force, cr�
   return true;
 });
 
+t('The Gitrog, Ravenous Ride : sacrifie une créature qui l’a sellé, pioche sa force, pose autant de terrains de la main', () => {
+  const K2 = 'gitrog:test';
+  const FG = [
+    'Name:The Gitrog, Ravenous Ride',
+    'K:Trample',
+    'K:Haste',
+    'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigDraw | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, you may sacrifice a creature that saddled it this turn. If you do, draw X cards, then put up to X land cards from your hand onto the battlefield tapped, where X is the sacrificed creature\'s power.',
+    'SVar:TrigDraw:AB$ Draw | Cost$ Sac<1/Creature.SaddledThisTurn/creature that saddled it this turn> | NumCards$ Sacrificed$CardPower | SubAbility$ DBChangeZone',
+    'SVar:DBChangeZone:DB$ ChangeZone | ConditionDefined$ Sacrificed | ConditionPresent$ Card | Origin$ Hand | Destination$ Battlefield | ChangeType$ Land | ChangeNum$ Sacrificed$CardPower | Tapped$ True',
+    'K:Saddle:1',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    [K2]: { key: K2, name: 'The Gitrog, Ravenous Ride', type: 'Legendary Creature — Frog Horror Mount', cost: '{3}{B}{G}', cmc: 5, power: '6', toughness: '5',
+      text: "Trample, haste\nWhenever The Gitrog deals combat damage to a player, you may sacrifice a creature that saddled it this turn. If you do, draw X cards, then put up to X land cards from your hand onto the battlefield tapped, where X is the sacrificed creature's power.\nSaddle 1", forge: FG },
+    tsa: { key: 'tsa', name: 'Selleur 3/3', type: 'Creature — Beast', power: '3', toughness: '3', cmc: 3, text: '' },
+    tsm: { key: 'tsm', name: 'Passager 1/1', type: 'Creature — Bird', power: '1', toughness: '1', cmc: 1, text: '' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const git = H.add(s, 'A', K2, 'battlefield'); MT.Rules.onMove(s, s.cards[git], 'hand', 'battlefield');
+  const sa = H.add(s, 'A', 'tsa', 'battlefield'); MT.Rules.onMove(s, s.cards[sa], 'hand', 'battlefield');
+  MT.Rules.sba(s);
+  // contre-épreuve : tant que rien n'a sellé Gitrog, le déclencheur ne propose rien
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[git], pid: 'B', dmg: 6, combat: true }); H.resolve(s);
+  if ((s.choices || []).length || H.zone(s, sa) !== 'battlefield') return 'effet appliqué sans selle (choix=' + (s.choices || []).length + ', selleur=' + H.zone(s, sa) + ')';
+  // selle : le 3/3 engage pour seller
+  MT.Rules.action(s, 'A', { type: 'special', id: git, kind: 'saddle', x: 0 });
+  if (!s.cards[git].saddled) return 'la monture n’est pas sellée';
+  const sm2 = H.add(s, 'A', 'tsm', 'battlefield'); MT.Rules.onMove(s, s.cards[sm2], 'hand', 'battlefield'); // arrive APRÈS la selle
+  const f1 = H.add(s, 'A', k('Forest'), 'hand'); H.add(s, 'A', k('Swamp'), 'hand');
+  for (const n of ['Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt']) H.add(s, 'A', n, 'library');
+  for (let i = 0; i < 5; i++) H.add(s, 'B', k('Island'), 'library');
+  const lib0 = s.players.A.zones.library.length;
+  H.yes = true; H.pickValue = sa;
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[git], pid: 'B', dmg: 6, combat: true }); H.resolve(s);
+  H.pickValue = null; H.yes = true;
+  if (H.zone(s, sa) !== 'graveyard') return 'la créature qui a sellé n’est pas sacrifiée (' + H.zone(s, sa) + ')';
+  if (H.zone(s, sm2) !== 'battlefield') return 'une créature qui n’a pas sellé a été sacrifiée';
+  if (s.players.A.zones.library.length !== lib0 - 3) return 'pioche = ' + (lib0 - s.players.A.zones.library.length) + ' (3 attendus = force du 3/3)';
+  // ChangeZone : la fenêtre demande de choisir jusqu'à X terrains dans la main (on prend les deux seuls)
+  if (!s.players.A.searching) return 'la fenêtre de choix dans la main ne s’est pas ouverte';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: f1 });
+  const handL = s.players.A.zones.hand.filter((id) => /Land/.test((s.db[s.cards[id].key] || {}).type || ''));
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: handL[0] });
+  MT.Rules.action(s, 'A', { type: 'endLook' });
+  const landsBf = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => /Land/.test((s.db[c.key] || {}).type || ''));
+  if (landsBf.length !== 2 || !landsBf.every((c) => c.tapped)) return 'terrains posés = ' + landsBf.length + ' / engagés = ' + landsBf.map((c) => c.tapped).join(',');
+  if (s.players.A.zones.hand.length !== 3) return 'main = ' + s.players.A.zones.hand.length + ' (3 Lightning Bolt tirés, 2 terrains posés)';
+  if ((s.log || []).some((l) => l.kind === 'manual')) return 'ligne manuelle : ' + H.log(s, 14).join(' / ');
+  // la qualité de « a sellé » ne dure que le tour : nettoyée à la fin du tour
+  s.turn.step = 'end'; H.nextTurn(s);
+  if ((s.cards[git].saddlers || []).length) return 'les selleurs survivent à la fin du tour';
+  const cov = MT.Rules.coverage(db2, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
