@@ -1689,6 +1689,10 @@
         && String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k));
       // « This spell can't be copied » (CantBeCopied, EffectZone$ Stack) : lu par copySpell
       const cbc = (p) => p.Mode === 'CantBeCopied' && only(p, ['Mode', 'ValidCard', 'EffectZone', 'Description', 'Condition']) && /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '').trim()) && /^(?:Stack|Battlefield)?$/.test(String(p.EffectZone || '')) && (!p.Condition || p.Condition === 'PlayerTurn');
+      // « S:Mode$ Continuous | Affected$ Player | AddKeyword$ UntapAdjust:Creature:1 » (Stoic Angel) :
+      // une seule créature se dégage par étape de dégagement (lu dans l'étape 'untap').
+      const untAdj = (p) => p.Mode === 'Continuous' && p.Affected === 'Player' && /^UntapAdjust:Creature:\d+$/.test(String(p.AddKeyword || '')) && only(p, ['Mode', 'Affected', 'AddKeyword', 'Description', 'EffectZone']) ? +String(p.AddKeyword).split(':')[2] : 0;
+      if (mine.length && mine.every(untAdj)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, untapOneCreature: untAdj(p), p: 0, t: 0, kw: [] }); continue; }
       const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
@@ -2574,6 +2578,8 @@
         out.push({ scope: 'player', noGyLibCast: true }); // Grafdigger's Cage, Weathered Runestone
       } else if (/^Players can['’]t untap more than one nonbasic land during their untap steps\.?$/i.test(l)) {
         out.push({ scope: 'player', untapOneNonbasic: true }); // Winter Moon
+      } else if (/^Players can['’]t untap more than one creature during their untap steps\.?$/i.test(l)) {
+        out.push({ scope: 'player', untapOneCreature: true }); // Stoic Angel
       } else if (/^As long as CARDNAME is untapped, players can['’]t untap more than one land during their untap steps\.?$/i.test(l)) {
         out.push({ scope: 'player', untapOneLand: true, needsUntapped: true }); // Winter Orb
       } else if ((m = l.match(/^Face-down creature spells you cast cost \{(\d+)\} less to cast\.?$/i))) {
@@ -21799,6 +21805,8 @@
           const oneNb = bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.untapOneNonbasic)); let nbDone = 0;
           // « As long as CARDNAME is untapped, players can't untap more than one land during their untap steps » (Winter Orb)
           const orbOne = bfCards(s).find((o) => !o.tapped && info(s.db, o).statics.some((st) => st.untapOneLand)); let landDone = 0;
+          // « Players can't untap more than one creature during their untap steps » (Stoic Angel)
+          const oneCreSrc = bfCards(s).find((o) => info(s.db, o).statics.some((st) => st.untapOneCreature)); let creDone = 0;
           for (const id of p.zones.battlefield) {
             const c = s.cards[id]; c.sick = false;
             if (skipU) continue;
@@ -21822,6 +21830,10 @@
             if (c.tapped && info(s.db, c).rmods.some((m) => m.k === 'optUntap')) {
               addAsk(s, act, `Dégager ${St().cardName(s, c)} ? (tu peux choisir de le laisser engagé)`, { op: 'optUntap', id: c.id }, c.key);
               continue;
+            }
+            if (c.tapped && oneCreSrc && isCreature(s.db, c)) {
+              if (creDone >= 1) { L(s, act, `§0 reste engagé : une seule créature se dégage par étape (${St().cardName(s, oneCreSrc)}).`, [c.key], 'sys'); continue; }
+              creDone++;
             }
             tapSet(s, c, false);
           }

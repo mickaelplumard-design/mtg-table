@@ -33233,6 +33233,42 @@ t('champ AdventureCard : Sentinel of Lost Lore — modes ciblés choisis à la r
   if (H.zone(s2, own2) !== 'exile') return 'carte possédée déplacée hors de l\'exil';
   return true;
 });
+// Statique Forge UntapAdjust (Stoic Angel) : une seule créature se dégage par étape de dégagement
+const STOIC_ANGEL = {
+  key: 'stoicAngelX', name: 'Stoic Angel', nameFr: null, img: '', type: 'Creature — Angel',
+  text: "Flying, vigilance\nPlayers can't untap more than one creature during their untap steps.",
+  cost: '{1}{G}{W}{U}', cmc: 4, power: '3', toughness: '4', loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Stoic Angel', 'ManaCost:1 G W U', 'Types:Creature Angel', 'PT:3/4',
+    'K:Flying', 'K:Vigilance',
+    "S:Mode$ Continuous | Affected$ Player | AddKeyword$ UntapAdjust:Creature:1 | Description$ Players can't untap more than one creature during their untap steps."
+  ].join('\n')
+};
+
+t('Stoic Angel : une seule créature se dégage par étape de dégagement', () => {
+  const db2 = Object.assign({}, db, { stoicAngelX: STOIC_ANGEL });
+  const g = MT.Rules.coverage(db2, 'stoicAngelX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const s = H.game(db2);
+  H.add(s, 'A', 'stoicAngelX', 'battlefield');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const f = H.add(s, 'A', k('Forest'), 'battlefield');
+  for (const id of [b1, b2, f]) s.cards[id].tapped = true;
+  H.nextTurn(s); H.nextTurn(s);
+  if (s.turn.pid !== 'A') return 'ce n’est pas le tour de A';
+  if (s.cards[f].tapped) return 'le terrain ne s’est pas dégagé';
+  if (!s.cards[b1].tapped && !s.cards[b2].tapped) return 'les deux créatures se sont dégagées';
+  if (s.cards[b1].tapped && s.cards[b2].tapped) return 'aucune créature ne s’est dégagée';
+  // Sans Stoic Angel, les deux créatures se dégagent
+  const s2 = H.game(db2);
+  const c1 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  for (const id of [c1, c2]) s2.cards[id].tapped = true;
+  H.nextTurn(s2); H.nextTurn(s2);
+  if (s2.cards[c1].tapped || s2.cards[c2].tapped) return 'sans Stoic Angel, une créature reste engagée';
+  return true;
+});
 
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
