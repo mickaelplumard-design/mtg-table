@@ -2780,6 +2780,7 @@
       if (/^As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped(?:\.|$)/i.test(l)) out.push({ k: 'cascadeLand' });
       if ((m = l.match(/^Replicate ((?:\{[^}]+\})+)\s*(?:\(|$)/i))) out.push({ k: 'replicate', cost: m[1] });
       if ((m = l.match(/^Each (.+?) spell you cast has replicate\. The replicate cost is equal to its mana cost\.?\s*(?:\(|$)/i))) out.push({ k: 'replicateGrant', f: m[1] });
+      if ((m = l.match(/^([A-Z][A-Za-z]+) spells you cast have replicate ((?:\{[^}]+\})+)\s*(?:\(|$)/i))) out.push({ k: 'replicateGrant', f: m[1], cost: m[2] }); // Hugh, First of Many
       if (/^Cascade(?: \(|\b)/i.test(l)) { const n0 = ((l.split('(')[0].match(/\bcascade\b/gi)) || []).length; for (let i = 0; i < Math.max(1, n0); i++) out.push({ k: 'cascade' }); } // « Cascade, cascade, cascade, cascade » (Apex Devastator) = 4 instances
       if (/^Extort(?: \(|$)/.test(l)) out.push({ k: 'extort' });
       { const af = l.match(/^Affinity for ([A-Za-z ]+?)(?: \(|$)/i); if (af) out.push({ k: 'selfReduce', n: 1, what: af[1].trim().replace(/s$/i, '') + ' you control' }); }
@@ -5212,7 +5213,7 @@
     const cost = spellCost(s, c);
     if (cost) for (const o of bfCards(s)) {
       if (o.ctrl !== pid || o.faceDown) continue;
-      for (const m of info(s.db, o).rmods) if (m.k === 'replicateGrant' && matchF(s, c, m.f)) out.push(cost);
+      for (const m of info(s.db, o).rmods) if (m.k === 'replicateGrant' && matchF(s, c, m.f)) out.push(m.cost || cost);
     }
     return out;
   }

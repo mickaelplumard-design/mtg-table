@@ -33756,5 +33756,26 @@ t('Lot 687 : Sage of Hours — retire tous les +1/+1 et gagne un tour par cinq m
   return true;
 });
 
+t('Lot 688 : Hugh, First of Many — sorts d’artefact avec duplication {2}{U}, la copie devient un jeton', () => {
+  const s = H.game(db), hugh = k('Hugh, First of Many'), sol = k('Sol Ring');
+  H.add(s, 'A', hugh, 'battlefield');
+  const id = H.add(s, 'A', sol, 'hand');
+  s.players.A.pool = { C: 3, U: 1 };
+  H.act(s, 'A', { type: 'cast', id });
+  const ch = (s.choices || []).find((q) => q.op && q.op.op === 'replicateCast');
+  if (!ch) return 'la duplication {2}{U} accordée n’est pas proposée';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'pay' });
+  const left = Object.values(s.players.A.pool || {}).reduce((a, b) => a + b, 0);
+  if (left) return 'le coût {2}{U} n’a pas été prélevé : ' + JSON.stringify(s.players.A.pool);
+  H.resolve(s);
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token && s.db[c.key].name === db[sol].name);
+  if (toks.length !== 1 || H.zone(s, id) !== 'battlefield') return `jetons ${toks.length}, original ${H.zone(s, id)}`;
+  // sans Hugh, le même sort n'offre pas de duplication
+  const s2 = H.game(db), id2 = H.add(s2, 'A', sol, 'hand');
+  s2.players.A.pool = { C: 3, U: 1 };
+  H.act(s2, 'A', { type: 'cast', id: id2 });
+  return (s2.choices || []).some((q) => q.op && q.op.op === 'replicateCast') ? 'duplication proposée sans Hugh' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
