@@ -32531,5 +32531,100 @@ t("Abandoned Sarcophagus : carte à recyclage non recyclée exilée au lieu du c
 });
 }
 
+// 668. Agrus Kos, Spirit of Justice — « Whenever CARDNAME enters or attacks, choose up to one target creature.
+// If it's suspected, exile it. Otherwise, suspect it. » (Branch + SVar Targeted$Valid Card.IsSuspected)
+{
+const AK_DB = { key: 'akX', name: 'Agrus Kos, Spirit of Justice', nameFr: 'Agrus Kos, esprit de la justice', type: 'Legendary Creature — Human Soldier', typeFr: 'Créature légendaire : humain et soldat',
+  cost: '{1}{R}{W}', cmc: 3, power: '2', toughness: '2', loyalty: null, layout: 'normal',
+  text: "Double strike\nVigilance\nWhenever Agrus Kos enters or attacks, choose up to one target creature. If it's suspected, exile it. Otherwise, suspect it.",
+  textFr: null,
+  forge: "Name:Agrus Kos, Spirit of Justice\nManaCost:1 R W\nTypes:Legendary Creature Human Soldier\nPT:2/2\nK:Double Strike\nK:Vigilance\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigBranch | TriggerDescription$ Whenever CARDNAME enters or attacks, choose up to one target creature. If it's suspected, exile it. Otherwise, suspect it.\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigBranch | TriggerZones$ Battlefield | Secondary$ True | TriggerDescription$ Whenever CARDNAME enters or attacks, choose up to one target creature. If it's suspected, exile it. Otherwise, suspect it.\nSVar:TrigBranch:DB$ Branch | ValidTgts$ Creature | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Select up to one target creature | BranchConditionSVar$ X | BranchConditionSVarCompare$ EQ1 | TrueSubAbility$ ExileIt | FalseSubAbility$ SuspectIt\nSVar:ExileIt:DB$ ChangeZone | Defined$ Targeted | Origin$ Battlefield | Destination$ Exile\nSVar:SuspectIt:DB$ AlterAttribute | Defined$ Targeted | Attributes$ Suspected\nSVar:X:Targeted$Valid Card.IsSuspected" };
+
+t("Agrus Kos, Spirit of Justice : à l'arrivée ou à l'attaque, suspecte la cible — ou l'exile si elle est déjà suspecte", () => {
+  const db2 = Object.assign({}, db, { akX: AK_DB });
+  const cov = MT.Rules.coverage(db2, 'akX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) Arrivée sur le champ de bataille : la cible NON suspecte devient suspecte (menace, ne peut pas bloquer).
+  const s = H.game(db2);
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const kos = H.add(s, 'A', 'akX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: kos, free: true });
+  for (const q of ['A', 'B']) MT.Rules.action(s, q, { type: 'pass' });
+  const tr = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === kos && x.needT);
+  if (!tr) return 'aucun déclencheur en attente de cible à l’arrivée (pile : ' + JSON.stringify((s.stack || []).map((x) => ({ k: x.kind, nT: x.nT, needT: x.needT }))) + ')';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ id: bear }] });
+  H.resolve(s); MT.Rules.sba(s);
+  if (!s.cards[bear].suspected) return 'la créature ciblée n’est pas suspecte';
+  if (!MT.Rules.kwOf(s, s.cards[bear]).menace) return 'la créature suspecte n’a pas la menace';
+  // 2) Attaque : une créature DÉJÀ suspecte est exilée au lieu d'être re-suspectée.
+  const bear2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  s.cards[kos].sick = false;
+  MT.Rules.sba(s);
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: kos, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const tr2 = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === kos && x.needT);
+  if (!tr2) return 'aucun déclencheur en attente de cible à l’attaque';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: tr2.sid, targets: [{ id: bear }] });
+  H.resolve(s); MT.Rules.sba(s);
+  if (H.zone(s, bear) !== 'exile') return 'créature déjà suspecte : zone = ' + H.zone(s, bear) + ' (exil attendu)';
+  // 3) Une autre attaque sur une créature NON suspecte la suspecte (l'exil n'est pas systématique).
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn.step = 'attackers'; s2.prio = { pid: 'A', passed: [] };
+  const k2 = H.add(s2, 'A', 'akX', 'battlefield'); s2.cards[k2].sick = false;
+  const g2 = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.sba(s2);
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: k2, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  const tr3 = (s2.stack || []).find((x) => x.kind === 'ability' && x.srcId === k2 && x.needT);
+  if (!tr3) return 'aucun déclencheur en attente de cible à l’attaque (2e jeu)';
+  MT.Rules.action(s2, 'A', { type: 'setTargets', sid: tr3.sid, targets: [{ id: g2 }] });
+  H.resolve(s2); MT.Rules.sba(s2);
+  if (H.zone(s2, g2) !== 'battlefield') return 'créature non suspecte : zone = ' + H.zone(s2, g2) + ' (champ de bataille attendu)';
+  if (!s2.cards[g2].suspected) return 'la cible non suspecte n’est pas devenue suspecte';
+  return true;
+});
+}
+
+// Hazel of the Rootbloom — « At the beginning of your end step, create a token that's a copy of target token you
+// control. If that token is a Squirrel, instead create two tokens that are copies of it. » (SVar Y: Targeted$Valid Squirrel/Plus.1)
+{
+const HZ_DB = { key: 'hzX', name: 'Hazel of the Rootbloom', nameFr: 'Hazel de la Floraison-racine', type: 'Legendary Creature — Squirrel Warlock', typeFr: 'Créature légendaire : écureuil et sorcier',
+  cost: '{2}{B}{G}', cmc: 4, power: '4', toughness: '4', loyalty: null, layout: 'normal',
+  text: "At the beginning of your end step, create a token that's a copy of target token you control. If that token is a Squirrel, instead create two tokens that are copies of it.\n{T}, Pay 2 life, Tap X untapped tokens you control: Add X mana in any combination of colors.",
+  textFr: null,
+  forge: "Name:Hazel of the Rootbloom\nManaCost:2 B G\nTypes:Legendary Creature Squirrel Warlock\nPT:4/4\nA:AB$ Mana | Cost$ T PayLife<2> tapXType<X/Card.token/token> | Produced$ Combo Any | Amount$ X | SpellDescription$ Add X mana in any combination of colors.\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ DBCopyPermanent | TriggerDescription$ At the beginning of your end step, create a token that's a copy of target token you control. If that token is a Squirrel, instead create two tokens that are copies of it.\nSVar:DBCopyPermanent:DB$ CopyPermanent | ValidTgts$ Permanent.token+YouCtrl | NumCopies$ Y | TgtPrompt$ Select target token you control to copy\nSVar:X:Count$xPaid\nSVar:Y:Targeted$Valid Squirrel/Plus.1" };
+const SQ_TOK = { key: 'tkSqX', name: 'Squirrel', nameFr: 'Écureuil', type: 'Creature — Squirrel', typeFr: 'Créature : écureuil', cost: '', cmc: 0, power: '1', toughness: '1', text: '', layout: 'token', faces: null };
+
+t("Hazel of the Rootbloom : fin d'étape — copie un jeton Écureuil en deux exemplaires, un autre jeton en un seul", () => {
+  const db2 = Object.assign({}, db, { hzX: HZ_DB, tkSqX: SQ_TOK });
+  const cov = MT.Rules.coverage(db2, 'hzX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const mkTok = (s, key) => { const id = 'tk' + Math.random().toString(36).slice(2, 7); s.cards[id] = { id, key, ctrl: 'A', owner: 'A', token: true, tapped: false, counters: {} }; s.players.A.zones.battlefield.push(id); return { id, key }; };
+  const run = (tokKey) => {
+    const s = H.game(db2);
+    const hz = H.add(s, 'A', 'hzX', 'battlefield');
+    const tok = mkTok(s, tokKey);
+    const n0 = Object.keys(s.cards).filter((id) => s.cards[id].token).length;
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+    const tr = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === hz && x.needT);
+    if (!tr) return { err: 'déclencheur de fin d’étape absent ou sans cible (pile : ' + JSON.stringify((s.stack || []).map((x) => ({ k: x.kind, nT: x.nT, needT: x.needT }))) + ')' };
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ id: tok.id }] });
+    H.resolve(s); MT.Rules.sba(s);
+    return { n: Object.keys(s.cards).filter((id) => s.cards[id].token).length - n0 };
+  };
+  const r1 = run('tkSqX');
+  if (r1.err) return r1.err;
+  if (r1.n !== 2) return 'jeton Écureuil : ' + r1.n + ' copie(s) créée(s) (2 attendues)';
+  const r2 = run(k('Grizzly Bears'));
+  if (r2.err) return r2.err;
+  if (r2.n !== 1) return 'jeton non-Écureuil : ' + r2.n + ' copie(s) créée(s) (1 attendue)';
+  return true;
+});
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

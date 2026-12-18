@@ -7392,6 +7392,7 @@
     if (base === 'Remembered$CardManaCost') return true;
     { const m = base.match(/^Count\$MostProminentCreatureType (.+)$/); if (m) return fgKnown(m[1]); } // Skemfar Shadowsage
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
+    { const m = base.match(/^Targeted\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Agrus Kos, Spirit of Justice : cible « suspect(e) » (SVar:X:Targeted$Valid Card.IsSuspected)
     { const m = base.match(/^RememberedLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Deadly Tempest
     if (/^RememberedLKI\$GreatestCard(Power|Toughness)$/.test(base)) return true; // Shadowgrange Archfiend : la plus forte des créatures sacrifiées
     if (/^ReplacedCardLKI\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Ravenous Slime : force de la créature remplacée (exilée au lieu de mourir)
@@ -7766,6 +7767,11 @@
     else if ((mm = base.match(/^Count\$CardCounters\.([A-Z0-9]+)$/))) n = me ? ((card(me).counters || {})[FG_CTR[mm[1]] || mm[1].toLowerCase()] || 0) : 0;
     else if ((mm = base.match(/^SVar\$(\w+)$/))) n = fgAmount(s, it, sc, mm[1], ctx);
     else if (/^ParentTargeted\$/.test(base)) { const t = ((ctx.prevLast && ctx.prevLast.length ? ctx.prevLast : ctx.last) || []).find((x) => x.id); const lc = t && s.cards[t.id] && zoneOf(s, t.id) === 'battlefield' ? pt(s, s.cards[t.id]) : null; n = !t ? 0 : /Power$/.test(base) ? (lc ? lc.p : t.pow) : /Toughness$/.test(base) ? (lc ? lc.t : t.tou) : t.mv; } // Master's Rebuke : cible de l'effet précédent
+    else if ((mm = base.match(/^Targeted\$Valid (.+)$/))) {
+      // « SVar:X:Targeted$Valid Card.IsSuspected » : nombre de cibles du nœud qui correspondent au filtre (Agrus Kos)
+      const tl = (it && it.targets && it.targets.length ? it.targets : (ctx.last || []));
+      n = tl.filter((t) => t && t.id).filter((t) => { const c0 = s.cards[t.id] || (t.card && s.cards[t.card.id]) || t.card; return c0 && fgValid(s, me || { ctrl: you }, mm[1].trim(), { card: c0 }); }).length;
+    }
     else if (/^Targeted\$/.test(base)) { const t = (ctx.lki || []).find((x) => x.id); n = !t ? 0 : /Power$/.test(base) ? t.pow : /Toughness$/.test(base) ? t.tou : t.mv; }
     else if ((mm = base.match(/^TriggeredCard\$AttachedTo (.+)$/))) {
       // Nombre de permanents attachés à la carte déclencheuse, sur l'état figé au déclenchement
