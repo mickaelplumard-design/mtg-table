@@ -32372,5 +32372,78 @@ t('Intégration Friday : Scuttlemutt — sonde trois couleurs R,G,B', () => {
   return true;
 });
 
+
+// 1189. Shriekwood Devourer : « Whenever you attack with one or more creatures, untap up to X lands,
+// where X is the greatest power among those creatures. » — Forge : Untap | UntapUpTo$ True | UntapType$ Land
+// | Amount$ X ; SVar:X:TriggerObjectsAttackers$GreatestCardPower. X = plus grande force parmi les attaquantes
+// (la somme compterait trop de terrains), et le joueur ne peut en dégager que X au plus.
+t("Shriekwood Devourer : dégage jusqu'à X terrains, X = plus grande force parmi les attaquantes", () => {
+  const setup = (atkNames) => {
+    const s = H.game(db); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    const ids = {};
+    const dev = H.add(s, 'A', k('Shriekwood Devourer'), 'battlefield'); s.cards[dev].sick = false; ids.dev = dev;
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false; ids.bear = bear;
+    const lands = []; for (let i = 0; i < 9; i++) { const l = H.add(s, 'A', k('Forest'), 'battlefield'); s.cards[l].tapped = true; lands.push(l); }
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+    MT.Rules.sba(s);
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    for (const nm of atkNames) H.act(s, 'A', { type: 'attack', id: ids[nm], def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    return { s, ids, lands };
+  };
+  // 1) Devourer (7/5) + Ours (2/2) attaquent : X = 7 (plus grande force), pas 9 (somme) ni 2 (nombre).
+  //    On propose les 9 terrains engagés : le choix est plafonné à 7.
+  {
+    const { s, lands } = setup(['dev', 'bear']);
+    const tr = (s.stack || []).find((x) => x.trig && /untap up to X lands/i.test(String(x.text || '')));
+    if (!tr) return 'le déclencheur « untap up to X lands » n’est pas sur la pile';
+    H.multiValues = lands.slice(); H.resolve(s); H.multiValues = null;
+    const untapped = lands.filter((id) => !s.cards[id].tapped).length;
+    if (untapped !== 7) return 'terrains dégagés : ' + untapped + ' (7 attendus = plus grande force, ni 9 somme ni 2 nombre)';
+    if (!s.cards[lands[7]].tapped && !s.cards[lands[8]].tapped) return 'plus de 7 terrains ont été dégagés';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 2) L'Ours (2/2) attaque seul, le Devourer reste au champ : X = 2 (les seules attaquantes).
+  {
+    const { s, lands } = setup(['bear']);
+    const tr = (s.stack || []).find((x) => x.trig && /untap up to X lands/i.test(String(x.text || '')));
+    if (!tr) return 'déclencheur absent quand un seul ours attaque';
+    H.multiValues = lands.slice(); H.resolve(s); H.multiValues = null;
+    const untapped = lands.filter((id) => !s.cards[id].tapped).length;
+    if (untapped !== 2) return 'ours seul : terrains dégagés = ' + untapped + ' (2 attendus = force de l’ours)';
+  }
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Shriekwood Devourer — une 9/9 non attaquante ne compte pas dans X (7 attendus).
+t('Intégration Friday : Shriekwood Devourer — sonde X = plus grande force parmi les seules attaquantes', () => {
+  const db2 = Object.assign({}, db, {
+    bigIdle: { key: 'bigIdle', name: 'Géant inactif sonde', type: 'Creature — Giant', cost: '{6}', cmc: 7, power: '9', toughness: '9',
+      text: 'Vanilla.', layout: 'normal', faces: null },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  const dev = H.add(s, 'A', k('Shriekwood Devourer'), 'battlefield'); s.cards[dev].sick = false;
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+  H.add(s, 'A', 'bigIdle', 'battlefield');
+  const lands = []; for (let i = 0; i < 9; i++) { const l = H.add(s, 'A', k('Forest'), 'battlefield'); s.cards[l].tapped = true; lands.push(l); }
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+  MT.Rules.sba(s);
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: dev, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const tr = (s.stack || []).find((x) => x.trig && /untap up to X lands/i.test(String(x.text || '')));
+  if (!tr) return 'déclencheur absent de la pile';
+  H.multiValues = lands.slice();
+  H.resolve(s, 60);
+  H.multiValues = null;
+  const untapped = lands.filter((id) => !s.cards[id].tapped).length;
+  if (untapped !== 7) return 'terrains dégagés : ' + untapped + ' (7 attendus, ni 9 somme ni 9 du géant inactif)';
+  if (!s.cards[lands[7]].tapped || !s.cards[lands[8]].tapped) return 'le plafond de 7 terrains n’est pas respecté';
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'ligne ✋ dans le journal';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

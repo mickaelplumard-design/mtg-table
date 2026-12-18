@@ -7420,6 +7420,7 @@
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
     if (base === 'TriggeredDefendingPlayer$LifeTotal' || base === 'Count$OppGreatestLifeTotal') return true; // « aucun adversaire n'a plus de PV que ce joueur » (Guild Artisan et Backgrounds)
     if (base === 'TriggerObjectsAttackers$Amount') return true; // Rabble Rousing : « create that many » (attaquantes du lot de déclenchement)
+    if (/^TriggerObjectsAttackers\$(Greatest)?Card(Power|Toughness)$/.test(base)) return true; // Shriekwood Devourer : plus grande force (ou endurance) parmi les attaquantes du lot
     if (base === 'Count$TimesKicked') return true; // nombre de kicks (Comet Storm, Marshal's Anthem)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
@@ -7687,6 +7688,13 @@
     }
     else if (base === 'TriggerObjectsAttackers$Amount') // Rabble Rousing : nombre d'attaquantes du lot de déclenchement
       n = (it && it.ctxN != null) ? it.ctxN : (((it && it.ctxIds) || []).length);
+    else if ((mm = base.match(/^TriggerObjectsAttackers\$(Greatest)?Card(Power|Toughness)$/))) {
+      // Shriekwood Devourer : « la plus grande force parmi ces créatures » — créatures attaquantes du lot de déclenchement
+      // (filtrées par le ValidAttackers$ du déclencheur), plus grande valeur si « Greatest », somme sinon.
+      const ids = ((it && it.ctxIds) || []).filter((id) => s.cards[id] && (!it.ctxValidAtk || fgValid(s, me, it.ctxValidAtk, { card: s.cards[id] })));
+      const vals = ids.map((id) => { const q = pt(s, s.cards[id]); return mm[2] === 'Power' ? q.p : q.t; });
+      n = mm[1] ? Math.max(0, ...vals) : vals.reduce((a, x) => a + x, 0);
+    }
     else if (/^(?:Spawner>)?TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) { // valeur de mana du sort qui a déclenché (it.ctxSid -> pile)
       const sp = it && it.ctxSid && (s.stack || []).find((z) => z.sid === it.ctxSid);
       const c0 = sp && sp.cardId && s.cards[sp.cardId];
@@ -8651,7 +8659,7 @@
       try { applyEffects(s, dry, text, src); } catch (e) { dry.dryOut.push('?'); }
       // Les motifs Oracle génériques ne décrivent pas ces contraintes de la chaîne validée.
       const spec = fgNode(fe.sc, fe.ref) || {};
-      const precise = (fgApi(spec) === 'ChooseColor' && spec.OrColors === 'True') || spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
+      const precise = (fgApi(spec) === 'ChooseColor' && spec.OrColors === 'True') || (fgApi(spec) === 'Untap' && spec.UntapUpTo === 'True') || spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
         || fgRetargetStack(spec)
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
