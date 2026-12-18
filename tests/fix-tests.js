@@ -33777,5 +33777,82 @@ t('Lot 688 : Hugh, First of Many — sorts d’artefact avec duplication {2}{U},
   return (s2.choices || []).some((q) => q.op && q.op.op === 'replicateCast') ? 'duplication proposée sans Hugh' : true;
 });
 
+const KAZA_689 = { key: 'kaza689', name: 'Kaza, Roil Chaser', nameFr: null,
+  type: 'Legendary Creature — Human Wizard', typeFr: null, cost: '{U}{R}', cmc: 2, power: '1', toughness: '1', loyalty: null, layout: 'normal',
+  text: 'Flying, haste\n{T}: The next instant or sorcery spell you cast this turn costs {X} less to cast, where X is the number of Wizards you control as this ability resolves.\n',
+  textFr: null,
+  forge: ['Name:Kaza, Roil Chaser', 'K:Flying', 'K:Haste',
+    'A:AB$ Effect | Cost$ T | StaticAbilities$ ReduceCost | ForgetOnCast$ Instant.YouCtrl,Sorcery.YouCtrl | SetChosenNumber$ X | SpellDescription$ The next instant or sorcery spell you cast this turn costs {X} less to cast, where X is the number of Wizards you control as this ability resolves.',
+    "SVar:ReduceCost:Mode$ ReduceCost | Type$ Spell | ValidCard$ Instant,Sorcery | Activator$ You | Amount$ Count$ChosenNumber | Description$ The next instant or sorcery spell you cast this turn costs {X} less to cast, where X is the number of Wizards you controlled at the time EFFECTSOURCE's ability resolved.",
+    'SVar:X:Count$Valid Wizard.YouCtrl'].join('\n') };
+const KAZA_WIZ_689 = { key: 'kazawiz689', name: 'Kaza Wizard', nameFr: null, type: 'Creature — Human Wizard', typeFr: null,
+  cost: '{1}{U}', cmc: 2, power: '1', toughness: '1', loyalty: null, layout: 'normal', text: '', textFr: null, forge: null };
+const KAZA_SPELL_689 = { key: 'kazaspell689', name: 'Kaza Probe', nameFr: null, type: 'Sorcery', typeFr: null,
+  cost: '{2}{U}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal', text: 'Draw a card.', textFr: null, forge: null };
+const PEERLESS_689 = { key: 'peerless689', name: 'Peerless Samurai', nameFr: null,
+  type: 'Creature — Human Samurai', typeFr: null, cost: '{2}{R}', cmc: 3, power: '3', toughness: '2', loyalty: null, layout: 'normal',
+  text: 'Menace (This creature can\'t be blocked except by two or more creatures.)\nWhenever a Samurai or Warrior you control attacks alone, the next spell you cast this turn costs {1} less to cast.\n',
+  textFr: null,
+  forge: ['Name:Peerless Samurai', 'K:Menace',
+    'T:Mode$ Attacks | ValidCard$ Samurai.YouCtrl,Warrior.YouCtrl | Alone$ True | TriggerZones$ Battlefield | Execute$ TrigEffect | TriggerDescription$ Whenever a Samurai or Warrior you control attacks alone, the next spell you cast this turn costs {1} less to cast.',
+    'SVar:TrigEffect:DB$ Effect | StaticAbilities$ ReduceCost | ForgetOnCast$ Card.YouCtrl',
+    'SVar:ReduceCost:Mode$ ReduceCost | Type$ Spell | Activator$ You | Amount$ 1 | Description$ The next spell you cast this turn costs {1} less to cast.'].join('\n') };
+
+t('Lot 689 : Kaza, Roil Chaser — le prochain éphémère/rituel coûte X de moins (X = sorciers), puis la réduction est consommée', () => {
+  const db2 = Object.assign({}, db, { kaza689: KAZA_689, kazawiz689: KAZA_WIZ_689, kazaspell689: KAZA_SPELL_689 });
+  const cov = MT.Rules.coverage(db2, 'kaza689');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.turn = { pid: 'A', n: 13, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const kaza = H.add(s, 'A', 'kaza689', 'battlefield');
+  H.add(s, 'A', 'kazawiz689', 'battlefield'); H.add(s, 'A', 'kazawiz689', 'battlefield');
+  const sp = H.add(s, 'A', 'kazaspell689', 'hand');
+  const sp2 = H.add(s, 'A', 'kazaspell689', 'hand');
+  const c0 = MT.Rules.castCheck(s, 'A', sp);
+  if (c0.adj) return 'sans capacité, aucune réduction attendue : ' + JSON.stringify({ adj: c0.adj });
+  H.act(s, 'A', { type: 'activate', id: kaza, idx: 0 });
+  if (!(s.stack || []).length) return 'capacité non mise en pile : ' + JSON.stringify(H.log(s, 2));
+  H.resolve(s);
+  const c1 = MT.Rules.castCheck(s, 'A', sp);
+  if (c1.adj !== -3) return 'réduction attendue de 3 (3 sorciers) : ' + JSON.stringify({ adj: c1.adj, why: c1.why });
+  s.players.A.pool = { C: 3, U: 1 };
+  if (!MT.Rules.castCheck(s, 'A', sp).ok) return 'le sort réduit doit être lançable avec {2}{U} : ' + JSON.stringify(MT.Rules.castCheck(s, 'A', sp).why);
+  H.act(s, 'A', { type: 'cast', id: sp });
+  const left = Object.values(s.players.A.pool || {}).reduce((a, b) => a + b, 0);
+  if (left !== 3) return 'seul {U} devait être payé (2 génériques − 3) : reste ' + JSON.stringify(s.players.A.pool);
+  if ((s.players.A.fgCostR || []).length) return 'la réduction n’est pas consommée par le sort : ' + JSON.stringify(s.players.A.fgCostR);
+  const c2 = MT.Rules.castCheck(s, 'A', sp2, { force: true });
+  if (c2.adj) return 'la réduction ne vaut que pour le prochain sort : ' + JSON.stringify({ adj: c2.adj });
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
+t('Lot 689 : Peerless Samurai — attaque seul : le prochain sort coûte {1} de moins (Alone$ True lu par Forge)', () => {
+  const db2 = Object.assign({}, db, { peerless689: PEERLESS_689, kazaspell689: KAZA_SPELL_689, kazawiz689: KAZA_WIZ_689 });
+  const cov = MT.Rules.coverage(db2, 'peerless689');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const s = H.game3(db2); s.turn = { pid: 'A', n: 14, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const p1 = H.add(s, 'A', 'peerless689', 'battlefield');
+  const sp = H.add(s, 'A', 'kazaspell689', 'hand');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: p1, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!s.combat.declared) return 'attaque refusée : ' + JSON.stringify(H.log(s, 2));
+  H.resolve(s);
+  if ((s.players.A.fgCostR || []).length !== 1) return 'réduction non posée (attaque seule) : ' + JSON.stringify(s.players.A.fgCostR || []);
+  const c1 = MT.Rules.castCheck(s, 'A', sp, { force: true });
+  if (c1.adj !== -1) return 'réduction attendue de 1 : ' + JSON.stringify({ adj: c1.adj, why: c1.why });
+  const s2 = H.game3(db2); s2.turn = { pid: 'A', n: 14, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const q1 = H.add(s2, 'A', 'peerless689', 'battlefield'); H.add(s2, 'A', 'kazawiz689', 'battlefield');
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: q1, def: 'B' }); H.act(s2, 'A', { type: 'attack', id: s2.players.A.zones.battlefield[s2.players.A.zones.battlefield.length - 1], def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  H.resolve(s2);
+  if ((s2.players.A.fgCostR || []).length) return 'deux attaquantes : aucune réduction attendue (Alone$ True)';
+  if (s2.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

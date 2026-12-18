@@ -313,7 +313,7 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders', 'ValidDefender',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment', 'Alone']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
@@ -875,7 +875,7 @@
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
       && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
-      && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
+      && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'Alone'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
       && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
     // Adopter uniquement la famille dont la durée et les modèles sont implémentés.
     return ok(p) && (p.Mode !== 'Attached' || fgExiledAttachClone(fgNode(sc, p.Execute)));
@@ -2037,7 +2037,7 @@
     let r;
     switch (p.Mode) {
       case 'ChangesZone': case 'ChangesZoneAll': r = zoneIn(p.Origin, ctx.from) && zoneIn(p.Destination, ctx.to) && (!p.ExcludedDestinations || !zoneIn(p.ExcludedDestinations, ctx.to)) && vc('ValidCard', { card: o }) && vc('ValidCards', { card: o }); break;
-      case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': case 'AttackerUnblockedOnce': r = vc('ValidCard', { card: o }) && (p.ValidAttackingPlayer == null || vc('ValidAttackingPlayer', { pid: o.ctrl })) && ((p.ValidDefenders == null && p.ValidDefender == null) || (() => {
+      case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': case 'AttackerUnblockedOnce': r = vc('ValidCard', { card: o }) && (p.Alone !== 'True' || Object.keys((s.combat && s.combat.attackers) || {}).length === 1) && (p.ValidAttackingPlayer == null || vc('ValidAttackingPlayer', { pid: o.ctrl })) && ((p.ValidDefenders == null && p.ValidDefender == null) || (() => {
         // « ValidDefenders$ You » (Coveted Jewel) : le défenseur de CETTE attaquante est bien le contrôleur de la source
         // « ValidDefender$ Player » (Master of Cruelties) : le défenseur est un joueur (pas un planeswalker), singulier Forge
         const cb2 = s.combat || {}; const dd = (cb2.attackers || {})[o.id];
@@ -5747,6 +5747,19 @@
       const nn = m.sharedExileTypes ? sharedExileTypeCount(s, s.cards[m.srcId], i.type) : m.n * kk;
       if (nn) { adj -= nn; adjTxt.push('−' + nn); }
     }
+    // Réductions « ce tour-ci » portées par un effet Forge (Kaza, Roil Chaser ; Peerless Samurai : « the next
+    // instant or sorcery spell you cast this turn costs {X} less ») : montant et filtre figés à la résolution,
+    // consommées au lancement du sort correspondant (ForgetOnCast, plus bas dans cast).
+    { const P2 = s.players[pid];
+      if (P2 && P2.fgCostR && P2.fgCostR.length) {
+        const tn = s.turn ? s.turn.n : 0;
+        P2.fgCostR = P2.fgCostR.filter((m) => m.tn == null || m.tn === tn);
+        for (const m of P2.fgCostR) {
+          if (!(m.n > 0)) continue;
+          if (!fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid, key: m.srcKey }, m.f, { card: c })) continue;
+          adj -= m.n; adjTxt.push('−' + m.n);
+        }
+      } }
     const taxTgtOk = (m) => { if (!m.vt) return true; // taxe ciblée (« … that target a Merfolk you control », Kopala) : seulement si une cible correspond
       const srcC = s.cards[m.srcId];
       const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
@@ -6167,6 +6180,14 @@
     if (!PC.castIS || PC.castIS.n !== s.turn.n) PC.castIS = { n: s.turn.n, k: 0 };
     if (/\b(Instant|Sorcery)\b/.test(String(i.type || ''))) PC.castIS.k++;
     if (!s.castsT || s.castsT.n !== s.turn.n) s.castsT = { n: s.turn.n, ids: [] }; s.castsT.ids.push(c.id); (s.castsT.by = s.castsT.by || []).push(pid);
+    // Effets Forge « the next … spell you cast this turn costs {X} less » (Kaza, Peerless Samurai) :
+    // le sort lancé qui correspond au filtre consomme la réduction (ForgetOnCast).
+    { const P2 = s.players[pid];
+      if (P2 && P2.fgCostR && P2.fgCostR.length) {
+        const before = P2.fgCostR.length;
+        P2.fgCostR = P2.fgCostR.filter((m) => !(m.forget && fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid, key: m.srcKey }, m.forget, { card: c })));
+        if (P2.fgCostR.length < before) L(s, pid, `Réduction de coût consommée par §0.`, [c.key], 'sys');
+      } }
     fire(s, 'F:SpellCast', { pid, item, card: c, nthCast: PC.castT.k });
     if (c) delete c.fgMaySrc;
     // 702.56 : autant de déclencheurs que d'occurrences payées, pas un déclencheur par paiement.
@@ -7240,7 +7261,7 @@
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'SubsForEach', 'NoteDoubles'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -8236,6 +8257,15 @@
       else if (st.Mode === 'MustAttack' && /^(?:(?:Card|Creature|Permanent)\.(?:IsRemembered|EffectSource))$/.test(String(st.ValidCreature || ''))
         && /^(?:ChosenPlayer|Player\.Chosen)$/.test(String(st.MustAttack || '')) && eot
         && only(st, ['Mode', 'ValidCreature', 'MustAttack', 'Description'])) out.push({ k: 'mustAttackP', st });
+      // « The next instant or sorcery spell you cast this turn costs {X} less to cast » (Kaza, Roil
+      // Chaser ; Peerless Samurai) : statique ReduceCost portée par l'effet, Amount figé à la résolution
+      // (Count$ChosenNumber lu sur SetChosenNumber$ X) et consommée au prochain sort correspondant
+      // (ForgetOnCast). Duration$ Permanent = reste jusqu'à ce qu'un sort correspondant soit lancé.
+      else if (st.Mode === 'ReduceCost' && (!st.Type || st.Type === 'Spell') && (!st.Activator || st.Activator === 'You')
+        && (!st.EffectZone || st.EffectZone === 'Battlefield') && fgKnown(st.ValidCard || 'Card')
+        && (/^\d+$/.test(String(st.Amount || '1')) || st.Amount === 'Count$ChosenNumber' || fgAmountOk(sc, st.Amount || '1'))
+        && only(st, ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'Description', 'EffectZone']))
+        out.push({ k: 'fgReduce', st, forget: p.ForgetOnCast || null });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -11571,6 +11601,18 @@
               s.fgEmb = (s.fgEmb || []).concat(id);
               const kws = st.AddKeyword ? ' et a ' + String(st.AddKeyword).split(' & ').join(' et ').toLowerCase() : '';
               for (const c of rem.filter(onBf)) L(s, ctrl, `§1 a une force et une endurance de base de ${st.SetPower}/${st.SetToughness}${kws}${ck ? ` tant qu'il a un marqueur ${CTRL(ck)}` : ''} (§0).`, [me.key, c.key]);
+            }
+            if (k === 'fgReduce') { // « The next instant or sorcery spell you cast this turn costs {X} less » (Kaza, Roil Chaser ; Peerless Samurai)
+              const P2 = s.players[ctrl];
+              if (P2) {
+                let nRed = 0;
+                if (st.Amount === 'Count$ChosenNumber') nRed = p.SetChosenNumber != null ? (amt('SetChosenNumber') || 0) : (((s.cards[me.id] || me).chosenNumber) || 0);
+                else nRed = amt('Amount') || 0;
+                nRed = Math.max(0, nRed);
+                (P2.fgCostR = P2.fgCostR || []).push({ n: nRed, f: st.ValidCard || 'Card', forget: forget0 || null, tn: du === 'turn' ? n0 : null, srcId: me.id, srcKey: me.key, pid: ctrl });
+                if (nRed > 0) L(s, ctrl, `Le prochain sort correspondant que ${pn(s, ctrl)} lance coûte {${nRed}} de moins à lancer${du === null ? '' : ' ' + (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys');
+              }
+              continue;
             }
           }
           break;
