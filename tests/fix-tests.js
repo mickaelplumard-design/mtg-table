@@ -34663,5 +34663,52 @@ t('Public Enemy : à trois joueurs, toutes les créatures attaquent le contrôle
   return true;
 });
 
+// Araumi of the Dead Tide : « target creature card in your graveyard gains encore until end of turn.
+// The encore cost is equal to its mana cost » — coût « exilez autant de cartes que d'adversaires » payé,
+// octroi temporaire (texte « Encore {coût} ») lu par altPlays, puis encore activable depuis le cimetière.
+t('Araumi of the Dead Tide : la carte du cimetière gagne « Encore {coût de mana} » jusqu’à la fin du tour', () => {
+  const cleAr = k('Araumi of the Dead Tide');
+  // refus si le cimetière n'a pas assez de cartes pour le coût (2 adversaires ici)
+  const s2 = H.game3(db);
+  const ar2 = H.add(s2, 'A', cleAr, 'battlefield');
+  H.add(s2, 'A', k('Grizzly Bears'), 'graveyard');
+  const refus = MT.Rules.activateCheck(s2, 'A', ar2, 0);
+  if (refus.ok) return 'activation acceptée sans assez de cartes à exiler (coût)';
+  const s = H.game3(db);
+  const araumi = H.add(s, 'A', cleAr, 'battlefield');
+  const cible = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const fodder1 = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  const fodder2 = H.add(s, 'A', k('Baleful Strix'), 'graveyard');
+  H.act(s, 'A', { type: 'activate', id: araumi, idx: 0 });
+  const ch = (s.choices || [])[0];
+  if (!ch || !ch.op || ch.op.op !== 'abExileGyCost') return 'pas de choix des cartes à exiler (coût)';
+  if (ch.op.n !== 2) return 'cartes à exiler : ' + ch.op.n + ' (2 attendues, 2 adversaires)';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [fodder1, fodder2] });
+  if (MT.State._.locate(s, fodder1).zone !== 'exile' || MT.State._.locate(s, fodder2).zone !== 'exile') return 'les cartes du coût ne sont pas exilées';
+  if (MT.State._.locate(s, cible).zone !== 'graveyard') return 'la cible a bougé (elle ne devait pas être exilée)';
+  if (s.cards[araumi].tapped !== true) return 'Araumi n’a pas été engagée (coût {T})';
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'la capacité n’est pas sur la pile avec sa cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: cible }] });
+  H.resolve(s);
+  const rm = MT.Rules.info(db, s.cards[cible]).rmods.find((x) => x.k === 'encore');
+  if (!rm) return 'la carte du cimetière n’a pas gagné l’encore';
+  if (rm.cost !== '{1}{G}') return 'coût d’encore lu : ' + rm.cost + ' (attendu {1}{G})';
+  // l'encore s'active depuis le cimetière (coût {1}{G} payé) : un jeton copie par adversaire
+  for (let i = 0; i < 2; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  const sc = MT.Rules.specialCheck(s, 'A', cible, 'encore');
+  if (!sc.ok) return 'encore non activable depuis le cimetière : ' + (sc.why || '');
+  const bf0 = s.players.A.zones.battlefield.length;
+  H.act(s, 'A', { type: 'special', id: cible, kind: 'encore' });
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.slice(bf0).map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 2) return 'jetons créés : ' + toks.length + ' (2 attendus)';
+  if (MT.State._.locate(s, cible).zone !== 'exile') return 'la carte n’est pas exilée par l’encore';
+  // fin de tour : l'octroi temporaire disparaît
+  H.nextTurn(s);
+  if (MT.Rules.info(db, s.cards[cible]).rmods.some((x) => x.k === 'encore')) return 'l’encore temporaire est resté après la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

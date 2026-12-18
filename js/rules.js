@@ -8552,7 +8552,7 @@
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber', 'RevealNumber']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
-      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
+      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())) || (api === 'Pump' && /Graveyard/i.test(String(p.PumpZone || '')) && /^Encore:/i.test(k.trim()) && !!zkwTxt(k.trim())))) return 'r9';
       if (p.CounterNumPerDefined != null && (!fgAmountOk(sc, p.CounterNumPerDefined) || p.CounterTypes || !p.CounterType || !/^[A-Za-z0-9 ]+$/.test(p.CounterType) || /^(EachFromSource|Experience|Energy)$/i.test(p.CounterType))) return 'qte CounterNumPerDefined';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (['CounterType', 'CounterType2', 'CounterType3', 'CounterTypes'].some((k) => p[k] && !String(p[k]).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase())))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
@@ -9805,6 +9805,21 @@
             const gone = rem.filter((c) => !(/withoutSuspend/i.test(String(p.Defined)) && c.suspended));
             for (const c of gone) if (/suspend/i.test(String(p.KW || ''))) c.suspended = true;
             if (gone.length) L(s, ctrl, `§1 gagne la suspension (${gone[0].counters && gone[0].counters.time || 0} marqueur(s) temps) (§0).`, [me.key, gone[0].key]);
+            break;
+          }
+          // « Target creature card in your graveyard gains encore until end of turn » (Araumi of the Dead Tide) :
+          // PumpZone$ Graveyard — le mot-clé accordé est écrit dans le TEXTE de la carte (« Encore {2}{B} », grantTmp,
+          // effacé au nettoyage), d'où sort la rmods « encore » relue par altPlays / specialCheck. Le coût
+          // « CardManaCost » est celui de la carte (« ${'%C'} », comme zkwTxt) ; « ConvertedManaCost » = valeur de mana.
+          if (api === 'Pump' && /Graveyard/i.test(String(p.PumpZone || '')) && /Encore:/i.test(String(p.KW || '').trim())) {
+            const gz = cards('Self').filter((c) => c && zoneOf(s, c.id) === 'graveyard');
+            for (const c of gz) {
+              const dG = s.db[c.key] || {}; const line = zkwTxt(String(p.KW).trim());
+              if (!line) continue;
+              const txt = line.replace('%C', String(dG.cost || '').split('//')[0].trim() || '{0}').replace('%MV', String(dG.cmc == null ? 0 : dG.cmc));
+              c.grantTmp = (c.grantTmp || []).concat([txt]);
+              L(s, ctrl, `§1 gagne « ${txt} » jusqu'à la fin du tour (§0).`, [me.key, c.key]);
+            }
             break;
           }
           // « you gain protection from that player until your next turn » (Noble Heritage) : le mot-clé
@@ -19187,6 +19202,16 @@
       if (src0 && ids.length) { src0.linkedExile = (src0.linkedExile || []).concat(ids); L(s, ch.pid, `${n} permanent(s) exilé(s) jusqu'au départ de §0.`, [src0.key]); }
       return;
     }
+    if (ch.op && ch.op.op === 'abExileGyCost') { // coût Forge « ExileFromGrave<X/…> » d'une capacité activée (Araumi of the Dead Tide)
+      const oE = ch.op; const allowed = new Set((ch.items || []).map((x) => x.v));
+      const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id) && s.cards[id] && zoneOf(s, id) === 'graveyard'))].slice(0, oE.n);
+      if (ids.length < oE.n) { warn(s, ch.pid, `Il faut choisir ${oE.n} carte(s) de ton cimetière à exiler pour payer ce coût.`); return; }
+      const keysE = ids.map((id) => s.cards[id].key);
+      for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner || ch.pid, id, { zone: 'exile' }, true); }
+      L(s, ch.pid, `${pn(s, ch.pid)} exile ${ids.length} carte(s) de son cimetière (coût) : ${ids.map((_, j) => '§' + j).join(', ')}.`, keysE);
+      action(s, ch.pid, { type: 'activate', id: oE.id, idx: oE.idx, x: oE.x, gyCostDone: true });
+      return;
+    }
     if (ch.op && ch.op.op === 'abTapN') { // coût « engager N permanents dégagés » d'une capacité activée (Eladamri, Clock of Omens)
       const oT = ch.op; const allowed = new Set(ch.items.map((x) => x.v));
       const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id) && s.cards[id] && s.cards[id].ctrl === ch.pid && !s.cards[id].tapped && zoneOf(s, id) === 'battlefield'))].slice(0, oT.n);
@@ -22408,6 +22433,8 @@
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
     for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.saddlers = null; c.bkTxt = null; c.regen = 0; c.prevShield = 0; c.noBlockCol = null; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    // octroi temporaire hors du champ de bataille : « gains encore until end of turn » sur une carte du cimetière (Araumi)
+    for (const q of s.order) if (s.players[q]) for (const z of ['hand', 'graveyard', 'exile', 'library']) for (const id of (s.players[q].zones[z] || [])) { const c = s.cards[id]; if (c && c.grantTmp) c.grantTmp = null; }
     for (const q of s.order) if (s.players[q]) { const pp = s.players[q]; pp.prevShield = 0; pp.srcShields = []; if (pp.lifeLock && pp.lifeLock.until === 'turn') { pp.lifeLock = null; L(s, q, `Les points de vie de ${pn(s, q)} peuvent de nouveau changer (fin du tour).`, [], 'sys'); } }
     s.combat = null;
     newTurn(s);
@@ -22885,12 +22912,40 @@
     if (!nd || (nd.IsPresent == null && nd.PresentCompare == null && nd.Condition == null)) return true;
     try { return !!fgCond(s, c, sc, nd, { ctrl: pid }, { me: c, src: c, lki: [] }); } catch (e) { return true; }
   }
+  // Coût d'activation Forge « ExileFromGrave<X/…> » (Araumi of the Dead Tide : X = nombre d'adversaires ;
+  // Painbringer, Winter Cursed Rider…). Renvoie { n, flt } quand le nombre est fixé (chiffre, PlayerCountOpponents$Amount,
+  // ou X payé par le joueur transmis en xPaid) ; null pour un X choisi librement ou un filtre non reconnu.
+  function fgActExileGy(s, c, ab, pid, xPaid) {
+    if (!c || !ab || !ab.fgx) return null;
+    const d = s.db[c.copyOf || c.key] || s.db[c.key]; if (!d) return null;
+    const sc = fgScript(d, info(s.db, c).name); const nd = sc && fgNode(sc, ab.fgx);
+    const m = nd && /(?:^|\s)ExileFromGrave<([^/>]+)\/([^/>]+)(?:\/([^>]*))?>/.exec(String(nd.Cost || ''));
+    if (!m) return null;
+    // « ExileFromGrave<1/CARDNAME/this card> » (Renew, Scavenged Brawler) : la carte s'exile elle-même,
+    // mécanique déjà prise en charge par son propre chemin (« ce coût ») — ne pas la reprendre ici.
+    if (/CARDNAME|this card|^Self$|^~$/i.test(String(m[2]).trim()) || /this card|CARDNAME/i.test(String(m[3] || ''))) return null;
+    const tok = String(m[1]).trim(); let n = NaN;
+    if (/^\d+$/.test(tok)) n = +tok;
+    else if (/^X$/i.test(tok) && /^PlayerCountOpponents\$/i.test(String((sc.svar || {})[tok] || ''))) n = living(s).filter((q) => q !== pid).length;
+    else if (/^X$/i.test(tok) && xPaid != null) n = +xPaid;
+    if (!(n > 0)) return null;
+    return { n, flt: m[2] };
+  }
   function activateCheck(s, pid, id, idx, opts) {
     { // Condition d'activation du script Forge (« IsPresent$ Time Lord.YouCtrl » : « Activate only if you control a Time Lord »)
       const abC = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
       if (abC && abC.fgx && !(opts && opts.force) && !fgActCondOk(s, s.cards[id], abC, pid)) {
         const cnd = (String(abC.effect || '').match(/Activate only if[^.]*/i) || [])[0];
         return { ok: false, why: `§0 : condition d’activation non remplie${cnd ? ' (' + cnd + ')' : ''}.` };
+      }
+    }
+    { // Coût Forge « ExileFromGrave<X/…> » : il faut assez de cartes au cimetière pour payer (Araumi of the Dead Tide)
+      const abX = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
+      const egX = fgActExileGy(s, s.cards[id], abX, pid, opts && opts.x != null ? opts.x : null);
+      if (egX && !(opts && (opts.force || opts.gyCostDone))) {
+        const g0 = ((s.players[pid] || {}).zones || {}).graveyard || [];
+        const have = g0.filter((gid) => gid !== id && s.cards[gid] && zoneOf(s, gid) === 'graveyard' && fgValid(s, { ctrl: pid, key: s.cards[id].key, id }, egX.flt, { card: s.cards[gid] })).length;
+        if (have < egX.n) return { ok: false, why: `§0 demande d'exiler ${egX.n} carte(s) de ton cimetière (coût) : ${have} disponible(s).` };
       }
     }
     { // Lagomos : « Activate only if five or more creatures died this turn »
@@ -23502,6 +23557,25 @@
         }
         const chk = activateCheck(s, pid, a.id, a.idx, a);
         if (!chk.ok) { warn(s, pid, chk.why, [c.key]); return true; }
+        // Coût Forge « ExileFromGrave<X/…> » (Araumi of the Dead Tide : exiler autant de cartes que d'adversaires) :
+        // les cartes sont choisies AVANT le paiement du mana ; l'action repart ensuite avec gyCostDone.
+        if (!a.gyCostDone) {
+          const eg = fgActExileGy(s, c, ab, pid, a.x != null ? a.x : null);
+          if (eg) {
+            const gys = (((s.players[pid] || {}).zones || {}).graveyard || []).filter((gid) => gid !== c.id && s.cards[gid] && zoneOf(s, gid) === 'graveyard' && fgValid(s, { ctrl: pid, key: c.key, id: c.id }, eg.flt, { card: s.cards[gid] }));
+            if (gys.length < eg.n) { warn(s, pid, `Il faut exiler ${eg.n} carte(s) de ton cimetière pour activer §0.`, [c.key]); return true; }
+            if (gys.length > eg.n) {
+              addMulti(s, pid, `${St().cardName(s, c)} : choisis ${eg.n} carte(s) de ton cimetière à exiler (coût)`,
+                gys.map((gid) => ({ v: gid, key: s.cards[gid].key, label: St().cardName(s, s.cards[gid]), sel: false })),
+                { op: 'abExileGyCost', n: eg.n, id: c.id, idx: a.idx, x: a.x }, c.key);
+              return true;
+            }
+            const keysE = gys.map((gid) => s.cards[gid].key);
+            for (const gid of gys) { const cc = s.cards[gid]; St().moveCard(s, cc.owner || pid, gid, { zone: 'exile' }, true); }
+            L(s, pid, `${pn(s, pid)} exile ${gys.length} carte(s) de son cimetière (coût) : ${gys.map((_, j) => '§' + j).join(', ')}.`, keysE);
+            a.gyCostDone = true;
+          }
+        }
         // Coût « Unattach an Equipment from CARDNAME » avec PLUSIEURS équipements : le choix se fait AVANT
         // le paiement, sinon le {N} était payé deux fois (une fois avant le choix, une fois après).
         if (/unattach an equipment/i.test(ab.cost || '') && a.x == null) {
