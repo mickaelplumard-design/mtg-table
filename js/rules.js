@@ -1335,6 +1335,29 @@
           for (const sep of [' and ', ', ', ' ']) for (const bx of [b1, noSub(b1)]) for (const ax of [a1, noSub(a1)])
             if (ax + sep + bx === strip(l)) { mine = [candL[i], candL[j]]; break; }
         }
+        // … ou TROIS statiques Forge et plus sur une seule ligne (Tenza, Godo's Maul : « Equipped creature gets
+        // +1/+1. As long as it's legendary, it gets an additional +2/+2. As long as it's red, it has trample. ») :
+        // la concaténation des descriptions, dans l'ordre de la ligne, la reconstitue exactement.
+        if (!mine.length && candL.length >= 3 && candL.length <= 8) {
+          const sl = strip(l);
+          const cands = candL.map((p) => { const d0 = strip(p.Description); return { p, alts: [d0, noSub(d0)].filter((x, i, a) => x && a.indexOf(x) === i) }; })
+            .filter((x) => x.alts.some((d0) => d0 && sl.includes(d0)));
+          if (cands.length >= 3) {
+            const pick = [], used = new Array(cands.length).fill(0);
+            const dfs = (cur) => {
+              if (mine.length) return;
+              if (cur === sl) { mine = pick.map((x) => x.p); return; }
+              for (let i = 0; i < cands.length; i++) {
+                if (used[i]) continue;
+                for (const d0 of cands[i].alts) {
+                  const next = cur ? cur + ' ' + d0 : d0;
+                  if (next.length <= sl.length && next === sl.slice(0, next.length)) { used[i] = 1; pick.push(cands[i]); dfs(next); pick.pop(); used[i] = 0; if (mine.length) return; }
+                }
+              }
+            };
+            dfs('');
+          }
+        }
       }
       if (!mine.length && !mineD.length && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) {
         const W = (x) => new Set(strip(x).split(' ').map((w) => w.length > 3 ? w.replace(/([^s])s$/, '$1') : w)); const sim = (a, b) => { const A = W(a), B = W(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); }; // pluriel : « Other Goblins get » ≈ « Other Goblin creatures get » (Goblin King)

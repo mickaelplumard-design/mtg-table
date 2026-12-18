@@ -34442,5 +34442,37 @@ t("Yuriko, Blade of the Mighty : combat muet (sorts et capacités non-mana), man
   return true;
 });
 
+// Tenza, Godo's Maul : trois statiques Forge écrites séparément sur une seule ligne Oracle — l'équipé
+// gagne +1/+1, +2/+2 de plus s'il est légendaire, et piétinement s'il est rouge. La ligne se reconnaît à
+// la concaténation exacte des trois descriptions (avant, la carte ne produisait aucune statique).
+t("Tenza, Godo's Maul : +1/+1 à l'équipé, +2/+2 de plus s'il est légendaire, piétinement s'il est rouge", () => {
+  const key = k("Tenza, Godo's Maul");
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const eq = H.add(s, 'A', key, 'battlefield');
+  const rag = H.add(s, 'A', k('Ragavan, Nimble Pilferer'), 'battlefield');     // légendaire rouge 2/1
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');               // non légendaire, vert 2/2
+  const ash = H.add(s, 'A', k('Ashcoat of the Shadow Swarm'), 'battlefield');  // légendaire noir 3/4
+  const skirk = H.add(s, 'A', k('Skirk Prospector'), 'battlefield');           // rouge non légendaire 1/1
+  const pt = (id, att) => { s.cards[eq].attachedTo = att ? id : null; const r = MT.Rules.pt(s, s.cards[id]); return r.p + '/' + r.t; };
+  const tr = (id) => { s.cards[eq].attachedTo = id; return !!(MT.Rules.kwOf(s, s.cards[id]) || {}).trample; };
+  const res = {};
+  res.rag = pt(rag, true); res.ragT = tr(rag);
+  res.ours = pt(ours, true); res.oursT = tr(ours);
+  res.ash = pt(ash, true); res.ashT = tr(ash);
+  res.skirk = pt(skirk, true); res.skirkT = tr(skirk);
+  res.detache = pt(ours, false);
+  // Attendu : Ragavan 5/4 + piétinement ; Ours 3/3 sans ; Ashcoat 6/7 sans ; Skirk 2/2 + piétinement ; détaché 2/2.
+  const mauvais = [];
+  if (res.rag !== '5/4' || !res.ragT) mauvais.push('légendaire rouge ' + res.rag + (res.ragT ? ' piétinement' : ' sans piétinement'));
+  if (res.ours !== '3/3' || res.oursT) mauvais.push('vert non légendaire ' + res.ours + (res.oursT ? ' piétinement' : ''));
+  if (res.ash !== '6/7' || res.ashT) mauvais.push('légendaire noir ' + res.ash + (res.ashT ? ' piétinement' : ''));
+  if (res.skirk !== '2/2' || !res.skirkT) mauvais.push('rouge non légendaire ' + res.skirk + (res.skirkT ? '' : ' sans piétinement'));
+  if (res.detache !== '2/2') mauvais.push('détaché ' + res.detache);
+  return mauvais.length ? mauvais.join(' ; ') : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
