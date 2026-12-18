@@ -34613,5 +34613,55 @@ t('Soulgorger Orgg : perdre tous ses PV sauf 1 à l’arrivée (StoreSVar Calcul
   return true;
 });
 
+const PUBLIC_ENEMY = {
+  key: 'publicEnemyX', name: 'Public Enemy', nameFr: null, img: '', type: 'Enchantment — Aura',
+  text: "Enchant creature\nAll creatures attack enchanted creature's controller each combat if able.\nWhen enchanted creature dies, draw a card.",
+  cost: '{2}{G}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Public Enemy', 'ManaCost:2 G', 'Types:Enchantment Aura', 'K:Enchant:Creature', 'SVar:AttachAILogic:Curse',
+    "S:Mode$ MustAttack | ValidCreature$ Creature | MustAttack$ EnchantedController | Description$ All creatures attack enchanted creature's controller each combat if able.",
+    'T:Mode$ ChangesZone | ValidCard$ Card.AttachedBy | Origin$ Battlefield | Destination$ Graveyard | Execute$ TrigDraw | TriggerDescription$ When enchanted creature dies, draw a card.',
+    'SVar:TrigDraw:DB$ Draw'
+  ].join('\n')
+};
+
+t('Public Enemy : à trois joueurs, toutes les créatures attaquent le contrôleur de la créature enchantée', () => {
+  const db2 = Object.assign({}, db, { publicEnemyX: PUBLIC_ENEMY });
+  const cov = MT.Rules.coverage(db2, 'publicEnemyX');
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game3(db2);
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', 'publicEnemyX', 'battlefield');
+  s.cards[aura].attachedTo = ours; // Public Enemy enchantée sur la créature de A
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  const elfA = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const fresh = () => { s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false }; s.lastWarn = null; };
+  // Tour de B : sa créature ne peut pas attaquer C, elle doit attaquer A
+  s.turn = { pid: 'B', n: 4, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  fresh(); H.act(s, 'B', { type: 'attack', id: bearB, def: 'C' }); H.act(s, 'B', { type: 'confirmAttack' });
+  if (!(s.combat && s.combat.declared === false)) return 'B a pu attaquer C malgré Public Enemy';
+  if (!/doit attaquer Micka/i.test(s.lastWarn && s.lastWarn.msg || '')) return 'avertissement inattendu : ' + (s.lastWarn && s.lastWarn.msg);
+  // B ne peut pas non plus s'abstenir d'attaquer
+  fresh(); H.act(s, 'B', { type: 'confirmAttack' });
+  if (!(s.combat && s.combat.declared === false)) return 'B a pu ne pas attaquer malgré Public Enemy';
+  if (!/doit attaquer Micka/i.test(s.lastWarn && s.lastWarn.msg || '')) return 'avertissement inattendu (sans attaquant) : ' + (s.lastWarn && s.lastWarn.msg);
+  // B attaque A : valide
+  fresh(); H.act(s, 'B', { type: 'attack', id: bearB, def: 'A' }); H.act(s, 'B', { type: 'confirmAttack' });
+  if (s.lastWarn && /doit attaquer/i.test(s.lastWarn.msg || '')) return 'B n’a pas pu attaquer A : ' + s.lastWarn.msg;
+  // Tour de A : ses propres créatures ne peuvent pas attaquer A, elles ne sont donc pas forcées d'attaquer
+  s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  fresh(); H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.lastWarn && /doit attaquer/i.test(s.lastWarn.msg || '')) return 'A a été forcé d’attaquer alors que ses créatures ne peuvent pas attaquer A : ' + s.lastWarn.msg;
+  if (s.combat && s.combat.declared === false) return 'A n’a pas pu déclarer aucun attaquant : ' + (s.lastWarn && s.lastWarn.msg);
+  // et il peut attaquer C librement
+  s.turn = { pid: 'A', n: 6, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  fresh(); H.act(s, 'A', { type: 'attack', id: elfA, def: 'C' }); H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.lastWarn && /doit attaquer/i.test(s.lastWarn.msg || '')) return 'A n’a pas pu attaquer C : ' + s.lastWarn.msg;
+  if (s.combat && s.combat.declared === false) return 'A n’a pas pu attaquer C : ' + (s.lastWarn && s.lastWarn.msg);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1651,7 +1651,8 @@
         // « Spell.IsTargeting Valid <filtre> » conditionne le flash (lu par fgSelfFlash).
         const cfTgt = modes.includes('CastWithFlash') && /^Spell\.IsTargeting Valid [A-Za-z][A-Za-z0-9.!+]*$/.test(p.ValidSA || '')
           && fgKnown(String(p.ValidSA).replace(/^Spell\.IsTargeting Valid /, ''));
-        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'PresentZone', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare', 'CheckSVar', 'UnlessDefender', 'Phases'])
+        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'PresentZone', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare', 'CheckSVar', 'UnlessDefender', 'Phases', 'MustAttack'])
+          && (p.MustAttack == null || (modes.includes('MustAttack') && p.MustAttack === 'EnchantedController')) // Public Enemy : direction forcée, lue au combat
           && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
           && (p.Phases == null || fgPhasesOk(p.Phases)) // « During combat, players can't … » (Yuriko, Hand to Hand) : fenêtre de phases d'une statique simple
           && cles.every((k) => p[k] == null || fgKnown(p[k])) && (p.IsPresent == null || fgKnown(String(p.IsPresent).replace(/^Card\.Self$/, 'Card'))) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
@@ -3384,6 +3385,7 @@
       if (st.scope !== 'fg:' + mode) continue; const p = st.fg;
       if (mode === 'CantAttack' && p.Target) continue; // « ne peut pas t'attaquer » : restriction de DIRECTION, lue au combat
       if (mode === 'CantAttack' && p.UnlessDefender) continue; // Vantress Gargoyle : « sauf si le défenseur … », lu au moment d'attaquer
+      if (mode === 'MustAttack' && p.MustAttack === 'EnchantedController') continue; // Public Enemy : direction forcée, lue au combat (mustAtkEnch)
       if (p.Caster === 'You' && o2.pid != null && o2.pid !== o.ctrl) continue;
       if (p.Activator && o2.pid != null && !fgValid(s, o, p.Activator, { pid: o2.pid })) continue;
       if ((p.ForCost === 'True' && !o2.cost) || (p.ForCost === 'False' && o2.cost)) continue; // seulement pour payer un coût (ou jamais pour un coût)
@@ -3497,6 +3499,23 @@
     .concat((() => { try { return (fx(s, c).kw || {}).goaded ? [{ by: (bfCards(s).find((o) => o.attachedTo === c.id) || {}).ctrl || null }] : []; } catch (e) { return []; } })()); // « is goaded » (Œil de Nidhogg)
   // Toutes les statiques Forge simples d'un mode dont la condition est remplie : [[source, paramètres]]
   function fgStatsAll(s, mode) { const out = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fg:' + mode && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) out.push([o, st.fg, st.sc]); return out; }
+  // Public Enemy : « All creatures attack enchanted creature's controller each combat if able. » — statique Forge
+  // MustAttack$ EnchantedController portée par l'aura ; la cible est le contrôleur de la créature enchantée (jamais
+  // le contrôleur de la créature elle-même, qui ne peut pas s'attaquer). Renvoie le pid visé, ou null.
+  function mustAtkEnch(s, c) {
+    if (!c) return null;
+    for (const o of bfCards(s)) {
+      if (!o.attachedTo) continue;
+      const h = s.cards[o.attachedTo]; if (!h || zoneOf(s, h.id) !== 'battlefield' || !h.ctrl || h.ctrl === c.ctrl || !s.players[h.ctrl] || s.players[h.ctrl].lost) continue;
+      for (const st of info(s.db, o).statics) {
+        if (st.scope !== 'fg:MustAttack' || st.fg.MustAttack !== 'EnchantedController') continue;
+        if (!fgValid(s, o, st.fg.ValidCreature || 'Creature', { card: c })) continue;
+        if (!fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        return h.ctrl;
+      }
+    }
+    return null;
+  }
   // « Creatures named Lightning Rager can't attack you or planeswalkers you control » (Rite of the Raging Storm) :
   // CantAttack avec Target$ = restriction de DIRECTION (le joueur ou ses planeswalkers), pas « ne peut pas attaquer ».
   // « Xantcha can't attack its owner or planeswalkers its owner controls » : Target$ Player.CardOwner — le joueur
@@ -23789,6 +23808,12 @@
           // « CARDNAME attacks that player this combat if able » (Raving Dead, Ursine Monstrosity, Knight Rampager)
           const badDir = ids.map((x) => s.cards[x]).find((c) => c && c.forceAtk === s.turn.n && c.forceAtkPid && s.players[c.forceAtkPid] && cb.attackers[c.id] !== c.forceAtkPid);
           if (badDir) { warn(s, pid, `§0 doit attaquer ${pn(s, badDir.forceAtkPid)} ce combat (s’il le peut).`, [badDir.key]); return true; }
+          // Public Enemy : chaque créature pouvant attaquer le contrôleur de la créature enchantée doit l'attaquer
+          { const able = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c) && !c.tapped && canAttack(s, c) && mustAtkEnch(s, c));
+            const missP = able.find((c) => !cb.attackers[c.id]);
+            if (missP) { warn(s, pid, `§0 doit attaquer ${pn(s, mustAtkEnch(s, missP))} ce combat (s’il le peut).`, [missP.key]); return true; }
+            const badP = able.find((c) => cb.attackers[c.id] !== mustAtkEnch(s, c));
+            if (badP) { warn(s, pid, `§0 doit attaquer ${pn(s, mustAtkEnch(s, badP))} ce combat (s’il le peut).`, [badP.key]); return true; } }
           const others = (c) => living(s).filter((q) => q !== pid && !goadsOf(s, c).some((g) => g.by === q));
           const bad = ids.map((x) => s.cards[x]).find((c) => c && goadsOf(s, c).some((g) => g.by === cb.attackers[c.id]) && others(c).length);
           // AttackRestrict (Silent Arbiter, Crawlspace…) / AttackRequirement (War's Toll)
