@@ -31350,5 +31350,74 @@ t('Street Wraith : cyclage payé 2 PV (coût sans mana, refusé si PV insuffisan
   return true;
 });
 
+// 659. Paramètres d'IA Forge (AICheckSVar, AITgtOwnCards, AIExpectAmount…) : ce sont des indications
+// de choix pour l'IA de Forge, sans effet sur les règles. Un nœud dont tout le reste est compris joue
+// désormais normalement (Vilespawn Spider, Pharika, Anikthea) ; avant, la chaîne était refusée et
+// l'effet partait en « ✋ À faire à la main ».
+{
+const C659VSP = {"key": "3e969073-76cc-4a2c-9abd-3a4094488fe5", "name": "Vilespawn Spider", "nameFr": "Araignée vile engeance", "type": "Creature — Spider", "typeFr": "Créature — araignée", "cost": "{G}{U}", "cmc": 2, "power": "2", "toughness": "3", "loyalty": null, "layout": "normal", "text": "Reach\nAt the beginning of your upkeep, mill a card. (Put the top card of your library into your graveyard.)\n{2}{G}{U}, {T}, Sacrifice this creature: Create a 1/1 green Insect creature token for each creature card in your graveyard. Activate only as a sorcery.", "textFr": "Portée\nAu début de votre entretien, meulez une carte. (Mettez la carte du dessus de votre bibliothèque dans votre cimetière.)\n{2}{G}{U}, {T}, sacrifiez l'Araignée vile engeance : Créez un jeton de créature 1/1 verte Insecte pour chaque carte de créature dans votre cimetière. N'activez que lorsque vous pourriez lancer un rituel.", "forge": "Name:Vilespawn Spider\nK:Reach\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigMill | TriggerDescription$ At the beginning of your upkeep, mill a card. (Put the top card of your library into your graveyard.)\nSVar:TrigMill:DB$ Mill | Defined$ You | NumCards$ 1\nA:AB$ Token | Cost$ 2 G U T Sac<1/CARDNAME> | TokenScript$ g_1_1_insect | TokenAmount$ X | SorcerySpeed$ True | AICheckSVar$ X | AISVarCompare$ GE4 | StackDescription$ {p:You} creates a 1/1 green Insect creature token for each creature card in their graveyard. | SpellDescription$ Create a 1/1 green Insect creature token for each creature card in your graveyard. Activate only as a sorcery.\nSVar:X:Count$ValidGraveyard Creature.YouOwn"};
+const C659PHA = {"key": "b7d05d00-1e69-4d11-bff0-c1ca2026aad6", "name": "Pharika, God of Affliction", "nameFr": "Pharika, déesse de l'Affliction", "type": "Legendary Enchantment Creature — God", "typeFr": "Créature-enchantement légendaire : dieu", "cost": "{1}{B}{G}", "cmc": 3, "power": "5", "toughness": "5", "loyalty": null, "layout": "normal", "text": "Indestructible\nAs long as your devotion to black and green is less than seven, Pharika isn't a creature.\n{B}{G}: Exile target creature card from a graveyard. Its owner creates a 1/1 black and green Snake enchantment creature token with deathtouch.", "textFr": "Indestructible\nTant que votre dévotion au noir et au vert est inférieure à sept, Pharika n'est pas une créature.\n{B}{G} : Exilez une carte de créature ciblée d'un cimetière. Son propriétaire met sur le champ de bataille un jeton de créature-enchantement 1/1 noir et vert Serpent avec le contact mortel.", "forge": "Name:Pharika, God of Affliction\nK:Indestructible\nS:Mode$ Continuous | AffectedDefined$ Self | RemoveType$ Creature | CheckSVar$ X | SVarCompare$ LT7 | Description$ As long as your devotion to black and green is less than seven, NICKNAME isn't a creature.\nSVar:X:Count$DevotionDual.Black.Green\nA:AB$ ChangeZone | Cost$ B G | Origin$ Graveyard | Destination$ Exile | ValidTgts$ Creature | AITgts$ Card.YouOwn | AILogic$ AtOppEOT | AITgtOwnCards$ True | SubAbility$ DBToken | SpellDescription$ Exile target creature card from a graveyard. Its owner creates a 1/1 black and green Snake enchantment creature token with deathtouch.\nSVar:DBToken:DB$ Token | TokenScript$ bg_1_1_e_snake_deathtouch | TokenOwner$ TargetedController"};
+const C659ANI = {"key": "991fd651-0cba-41ee-855a-d01a1a7c8f60", "name": "Anikthea, Hand of Erebos", "nameFr": "Anikthéa, main d'Érébos", "type": "Legendary Enchantment Creature — Demigod", "typeFr": "Créature-enchantement légendaire — demi-dieu", "cost": "{2}{W}{B}{G}", "cmc": 5, "power": "4", "toughness": "4", "loyalty": null, "layout": "normal", "text": "Menace\nOther enchantment creatures you control have menace.\nWhenever Anikthea enters or attacks, exile up to one target non-Aura enchantment card from your graveyard. Create a token that's a copy of that card, except it's a 3/3 black Zombie creature in addition to its other types.", "textFr": "Menace\nLes autres créatures-enchantements que vous contrôlez ont la menace.\nÀ chaque fois qu'Anikthéa arrive sur le champ de bataille ou qu'elle attaque, exilez jusqu'à une carte d'enchantement non-Aura ciblée depuis votre cimetière. Créez un jeton qui est une copie de cette carte, excepté que c'est une créature 3/3 noire Zombie en plus de ses autres types.", "forge": "Name:Anikthea, Hand of Erebos\nK:Menace\nS:Mode$ Continuous | Affected$ Creature.Other+Enchantment+YouCtrl | AddKeyword$ Menace | Description$ Other enchantment creatures you control have menace.\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ Whenever NICKNAME enters or attacks, exile up to one target non-Aura enchantment card from your graveyard. Create a token that's a copy of that card, except it's a 3/3 black Zombie creature in addition to its other types.\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigExile | Secondary$ True | TriggerDescription$ Whenever NICKNAME enters or attacks, exile up to one target non-Aura enchantment card from your graveyard. Create a token that's a copy of that card, except it's a 3/3 black Zombie creature in addition to its other types.\nSVar:TrigExile:DB$ ChangeZone | ValidTgts$ Enchantment.nonAura+YouOwn | Origin$ Graveyard | TargetMin$ 0 | TargetMax$ 1 | Destination$ Exile | TgtPrompt$ Select up to one target non-Aura enchantment card from your graveyard | RememberChanged$ True | AITgtOwnCards$ True | SubAbility$ DBCopy\nSVar:DBCopy:DB$ CopyPermanent | Defined$ Remembered | SetPower$ 3 | SetToughness$ 3 | AddTypes$ Creature & Zombie | SetColor$ Black | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True"};
+  const covGaps = (db2, key) => { const cov = MT.Rules.coverage(db2, key); return [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []); };
+
+  t('Vilespawn Spider : jeton Insecte par carte de créature au cimetière (paramètre d’IA AICheckSVar ignoré)', () => {
+    const db2 = Object.assign({}, db, { c659vsp: C659VSP });
+    const s = H.game(db2);
+    const v = H.add(s, 'A', 'c659vsp', 'battlefield');
+    H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    H.add(s, 'A', k('Island'), 'graveyard');
+    for (const id of H.lands(s, 'A', k('Forest'), 2)) H.act(s, 'A', { type: 'tapMana', id });
+    for (const id of H.lands(s, 'A', k('Island'), 2)) H.act(s, 'A', { type: 'tapMana', id });
+    if (!H.act(s, 'A', { type: 'activate', id: v, idx: 0 })) return 'activation refusée';
+    H.resolve(s);
+    const toks = Object.values(s.cards).filter((c) => c.token && c.ctrl === 'A' && /Insect/.test((s.db[c.key] || {}).type || ''));
+    if (toks.length !== 3) return 'jetons Insecte = ' + toks.length + ' (3 attendus : 2 ours + la créature sacrifiée)';
+    const gaps = covGaps(db2, 'c659vsp');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+
+  t('Pharika, God of Affliction : la carte exilée donne un jeton Serpent 1/1 contact mortel à son propriétaire', () => {
+    const db2 = Object.assign({}, db, { c659pha: C659PHA });
+    const s = H.game(db2);
+    const ph = H.add(s, 'A', 'c659pha', 'battlefield');
+    const dead = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+    H.act(s, 'A', { type: 'tapMana', id: H.lands(s, 'A', k('Swamp'), 1)[0] });
+    H.act(s, 'A', { type: 'tapMana', id: H.lands(s, 'A', k('Forest'), 1)[0] });
+    if (!H.act(s, 'A', { type: 'activate', id: ph, idx: 0 })) return 'activation refusée';
+    H.multiValues = [dead];
+    H.resolve(s);
+    H.multiValues = null;
+    if (H.zone(s, dead) !== 'exile') return 'carte non exilée : ' + H.zone(s, dead);
+    const toks = Object.values(s.cards).filter((c) => c.token && c.ctrl === 'B' && /Snake/.test((s.db[c.key] || {}).type || ''));
+    if (toks.length !== 1) return 'jetons Serpent chez B = ' + toks.length + ' (1 attendu)';
+    if (!MT.Rules.kwOf(s, toks[0]).deathtouch) return 'le jeton n’a pas la contact mortelle';
+    const gaps = covGaps(db2, 'c659pha');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+
+  t('Anikthea, Hand of Erebos : la carte d’enchantement exilée revient en jeton 3/3 noir Zombie', () => {
+    const db2 = Object.assign({}, db, { c659ani: C659ANI });
+    const s = H.game(db2);
+    const an = H.add(s, 'A', 'c659ani', 'hand');
+    const ench = H.add(s, 'A', k('Mana Flare'), 'graveyard');
+    H.act(s, 'A', { type: 'cast', id: an, free: true });
+    H.multiValues = [ench];
+    H.resolve(s);
+    H.multiValues = null;
+    if (H.zone(s, ench) !== 'exile') return 'enchantement non exilé : ' + H.zone(s, ench);
+    const toks = Object.values(s.cards).filter((c) => c.token && c.ctrl === 'A' && /Zombie/.test((s.db[c.key] || {}).type || ''));
+    if (toks.length !== 1) return 'jetons Zombie = ' + toks.length + ' (1 attendu)';
+    const pt = MT.Rules.pt(s, toks[0]);
+    if (pt.p !== 3 || pt.t !== 3) return 'jeton ' + pt.p + '/' + pt.t + ' (3/3 attendu)';
+    if (!/Creature/.test(s.db[toks[0].key].type || '') || !/Enchantment/.test(s.db[toks[0].key].type || '')) return 'types du jeton : ' + s.db[toks[0].key].type;
+    const gaps = covGaps(db2, 'c659ani');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

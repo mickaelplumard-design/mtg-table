@@ -586,6 +586,7 @@
         if (x === 'YouOwn') return c.owner === src.ctrl;
         if (x === 'nonLand') return !isType(s.db, c, 'Land');                                  // « Card.nonLand+Permanent »
         if (x === 'nonCreature') return !hasTy('Creature');                                  // « Card.nonCreature » (Ranger-Captain of Eos)
+        if (x === 'nonAura') return !hasTy('Aura');                                          // « Enchantment.nonAura+YouOwn » (Anikthea)
         if (x === 'Permanent') return ['Artifact', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Battle'].some((ty2) => hasTy(ty2) || isType(s.db, c, ty2));
         if (x === 'OppOwn') return c.owner !== src.ctrl;
         if (x === 'BottomLibrary') { const lib = s.players[c.owner] && s.players[c.owner].zones && s.players[c.owner].zones.library; return !!lib && lib.length > 0 && lib[lib.length - 1] === c.id; }
@@ -8155,7 +8156,11 @@
         && /^(Battlefield|Hand|Graveyard|Exile|Library)$/.test(String(p.Destination || '')) && /^(Battlefield|Hand|Graveyard|Exile|Library)$/.test(String(p.DestinationAlternative || ''))
         && p.Destination !== p.DestinationAlternative;
       if (api === 'ChangeZone' && p.DestinationAlternative && !/^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)\$Valid\s+.+$/.test(String(p.DestAltSVar || '').trim()) && !(p.DestinationAlternative === 'Library' && p.LibraryPositionAlternative === '-1' && /^TargetedOwner$/.test(String(p.AlternativeDecider || ''))) && !altFree) return 'param ChangeZone.DestinationAlternative';
-      if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
+      // Paramètres d'IA (AICheckSVar, AITgtOwnCards, AIExpectAmount…) : ce sont des indications de
+      // choix pour l'IA de Forge, sans effet sur les règles ni sur le déroulement. Un nœud dont tout
+      // le reste est compris joue donc normalement (Vilespawn Spider, Pharika, Anikthea…).
+      const aiHint = (k) => /^AI[A-Z]/.test(k);
+      if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k) && !aiHint(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k) && !aiHint(k));
       // TargetingPlayer : seule la cible choisie par l'adversaire (Karplusan Minotaur) est exécutée ; les
       // autres formes (TriggeredPlayer…) restent bloquées plutôt que comptées à moitié.
       if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent)$/.test(String(p.TargetingPlayer)))) return 'param ' + api + '.TargetingPlayer';
@@ -9074,7 +9079,13 @@
               break;
             case 'ParentTarget': ((tg.length ? ctx.prevLast : ctx.last) || []).forEach((t) => add(t.pid ? { pid: t.pid } : { card: cardOf(t.id) })); break;
             case 'TargetedPlayer': (tg.length ? tg : ctx.last || []).filter((t) => t.pid).forEach((t) => add({ pid: t.pid })); break;
-            case 'TargetedController': (tg.length ? tg : ctx.last || []).forEach((t) => add(t.id ? { pid: t.ctrl } : t.sid ? { pid: (s.stack.find((y) => y.sid === t.sid) || {}).ctrl } : null)); break;
+            // « Defined$ TargetedController » (Pharika, jeton créé par le propriétaire de la carte exilée) :
+            // la cible passée par une question (fgGyT, `ctx.last`) est un simple `{ id }`, sans `ctrl` —
+            // le contrôleur se lit alors sur la carte elle-même (ou son propriétaire une fois exilée).
+            case 'TargetedController': (tg.length ? tg : ctx.last || []).forEach((t) => {
+              if (t.id) { const cc0 = cardOf(t.id) || s.cards[t.id]; const q0 = t.ctrl || (cc0 && (cc0.ctrl || cc0.owner)); if (q0) add({ pid: q0 }); return; }
+              if (t.sid) add({ pid: (s.stack.find((y) => y.sid === t.sid) || {}).ctrl });
+            }); break;
             case 'TargetedOrController': (tg.length ? tg : ctx.last || []).forEach((t) => {
               if (t.pid) { if (s.players[t.pid]) add({ pid: t.pid }); return; }
               if (t.id) { const cc0 = cardOf(t.id) || s.cards[t.id]; const q0 = (cc0 && cc0.ctrl) || t.ctrl; if (q0 && s.players[q0]) add({ pid: q0 }); return; }
@@ -9085,7 +9096,7 @@
             // Dragons) : le contrôleur de la carte retenue, tel qu'il était avant le changement de zone (lkiCtrl).
             case 'ImprintedController': { const cid0 = ctx.impC || ctx.remC; const cc0 = cid0 && (cardOf(cid0) || s.cards[cid0]);
               const q0 = cc0 ? (cc0.lkiCtrl != null ? cc0.lkiCtrl : cc0.ctrl) : null; add(q0 && s.players[q0] ? { pid: q0 } : null); break; }
-            case 'TargetedOwner': (tg.length ? tg : ctx.last || []).filter((t) => t.id).forEach((t) => add({ pid: t.owner })); break;
+            case 'TargetedOwner': (tg.length ? tg : ctx.last || []).filter((t) => t.id).forEach((t) => { const cc0 = cardOf(t.id) || s.cards[t.id]; const q0 = t.owner || (cc0 && cc0.owner); if (q0) add({ pid: q0 }); }); break;
             // « Defined$ ThisTargetedPlayer » / ThisTargetedCard (Prismari Command, Charm) : la cible du NŒUD lui-même
             // (`tg`, rempli par son ValidTgts), sans repli sur la cible parente contrairement à « Targeted ».
             case 'ThisTargetedPlayer': tg.filter((t) => t.pid).forEach((t) => add({ pid: t.pid })); break;
