@@ -33413,5 +33413,59 @@ t('Fallaji Archaeologist : carte meulée mise en main, +1/+1 si on ne la prend p
 });
 
 
+// Smirking Spelljacker : « When this creature enters, exile target spell an opponent controls » puis
+// « Whenever this creature attacks, if a card is exiled with it, you may cast the exiled card without paying
+// its mana cost. » — `Defined$ ExiledWithSource` n'était pas un jeu défini connu (def ExiledWithSource).
+t('Smirking Spelljacker : exil le sort adverse à l’arrivée puis le lance gratuitement à l’attaque', () => {
+  const key = k('Smirking Spelljacker');
+  const cov = MT.Rules.coverage(db, key);
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  const db2 = Object.assign({}, db, {
+    boltSj: { key: 'boltSj', name: 'Test Bolt SJ', type: 'Instant', cost: '{R}', cmc: 1, text: 'Test Bolt SJ deals 3 damage to any target.' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 91, step: 'main1' };
+  const pump = () => {
+    for (let j = 0; j < 60; j++) {
+      if ((s.choices || []).length) { H.yes = true; H.answer(s); continue; }
+      const st = s.stack || [];
+      const ti = st.findIndex((x) => x.needT && !(x.targets || []).length);
+      if (ti >= 0) { const it2 = st[ti]; const cands = MT.Rules.tgtCands(s, it2.ctrl || 'A', it2.sid, it2.targets || []) || []; const need = Math.max(1, it2.nT || 1); const targets = cands.slice(0, need).map((x) => x.sid ? { sid: x.sid } : x.id ? { id: x.id } : { pid: x.pid }); MT.Rules.action(s, it2.ctrl || 'A', { type: 'setTargets', sid: it2.sid, targets }); continue; }
+      if (!st.length) break;
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  const bolt = H.add(s, 'B', 'boltSj', 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  if (!(s.stack || []).some((x) => x.cardId === bolt)) return 'le sort de test n’est pas sur la pile';
+  const sj = H.add(s, 'A', key, 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: sj, free: true });
+  pump();
+  if (H.zone(s, bolt) !== 'exile') return 'le sort ciblé devrait être en exil, zone = ' + H.zone(s, bolt);
+  if (s.cards[bolt].exBy !== sj) return 'la carte exilée n’est pas liée à Smirking Spelljacker';
+  // Déclencheur d'attaque : la carte exilée avec lui est lancée sans payer son coût.
+  s.turn = { pid: 'A', n: 91, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  s.cards[sj].sick = false;
+  H.act(s, 'A', { type: 'attack', id: sj, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  pump();
+  const logs = H.log(s, 40);
+  if (logs.some((m) => /À faire à la main/.test(m))) return 'ligne ✋ inattendue : ' + JSON.stringify(logs.slice(-4));
+  if (!logs.some((m) => /lance Test Bolt SJ sans payer son coût/.test(m))) return 'la carte exilée n’a pas été lancée gratuitement : ' + JSON.stringify(logs.slice(-8));
+  if (H.zone(s, bolt) === 'exile') return 'la carte exilée est restée en exil';
+  // Sens négatif : sans carte exilée avec lui, l’attaque ne propose rien.
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 92, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const sj2 = H.add(s2, 'A', key, 'battlefield'); s2.cards[sj2].sick = false;
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: sj2, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  for (let j = 0; j < 6 && ((s2.stack || []).length || (s2.choices || []).length); j++) H.resolve(s2);
+  if ((s2.choices || []).length) return 'une question posée alors qu’aucune carte n’est exilée avec lui';
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

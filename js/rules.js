@@ -7252,7 +7252,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -9341,7 +9341,7 @@
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer': case 'ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget': case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget': { const q2 = it.ctxPid; add(q2 && s.players[q2] ? { pid: q2 } : null); break; }
-            case 'ExiledWith': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
+            case 'ExiledWith': case 'ExiledWithSource': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
             // « RememberObjects$ ExiledCards » (Conspiracy Theorist) : les cartes exilées par le coût ExileFromGrave
             case 'ExiledCards': (me.fgExCards || []).forEach((id2) => { const c2 = cardOf(id2); if (c2) add({ card: c2 }); }); break;
             // « Defined$ Imprinted » (Mimic Vat, Soul Foundry, Semblance Anvil, Fishing Gear) : les cartes
@@ -15277,7 +15277,18 @@
       }],
       [/^exile (?:cardname|this [a-z]+)$/, () => { const c = self() || (src && ['stack', 'graveyard'].includes(zoneOf(s, src.id)) ? src : null) || (it.cardId && s.cards[it.cardId]) || (it.srcId && s.cards[it.srcId]); if (!c) return false; St().moveCard(s, c.owner || ctrl, c.id, { zone: 'exile' }, true); L(s, ctrl, `§0 est exilé(e).`, [c.key]); }],
       [/^exile (?:up to (?:one|two|three|\d+) )?(?:another |other )?target .+$/, () => {
-        const c = tCard(); if (!c) return; // « up to » : aucune cible choisie = effet vide
+        const t0 = nextT();
+        // « exile target spell … » (Smirking Spelljacker) : la cible est un objet de la PILE (sid), pas une carte
+        // du champ de bataille — le sort quitte la pile et part en exil, lié à la source.
+        if (t0 && t0.sid) {
+          const k0 = (s.stack || []).findIndex((x) => x.sid === t0.sid);
+          if (k0 >= 0) { const x0 = s.stack.splice(k0, 1)[0]; const cc0 = x0 && x0.kind === 'spell' && x0.cardId && s.cards[x0.cardId];
+            if (cc0) { St().placeCard(s, x0.cardId, cc0.owner, 'exile'); if (src) cc0.exBy = src.id; lastEx = [cc0.id]; L(s, ctrl, `§0 est exilé(e) depuis la pile.`, [cc0.key], 'sys'); } }
+          return;
+        }
+        const c0 = t0 && t0.id && zoneOf(s, t0.id) === 'battlefield' ? s.cards[t0.id] : null;
+        if (c0) { lastC = c0; lastPow = pt(s, c0).p; }
+        const c = c0; if (!c) return; // « up to » : aucune cible choisie = effet vide
         St().moveCard(s, ctrl, c.id, { zone: 'exile' }); lastEx = [c.id];
         // « … until CARDNAME leaves the battlefield » (Banishing Light, Ossification) : la carte revient au départ de la source
         if (/until (?:CARDNAME|this \w+) leaves the battlefield/i.test(String(text || ''))) { const sr = self() || (src && s.cards[src.id]); if (sr) (sr.linkedExile = sr.linkedExile || []).push(c.id); }
