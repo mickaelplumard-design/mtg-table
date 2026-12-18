@@ -148,7 +148,7 @@ const listDecks = db.prepare('SELECT json FROM decks ORDER BY updated_at DESC LI
 const CODE_OK = /^[A-Z0-9]{4,8}$/;
 
 // Illustrations : images Scryfall ou illustrations ajoutees dans /img/arts (le site est public, rien d'autre n'entre en base)
-const ART_OK = /^(?:https:\/\/cards\.scryfall\.io\/[a-z0-9/_.-]+\.(jpg|jpeg|png|webp)(\?\d+)?|(?:https:\/\/magicentreamis\.serveurs\.xyz)?\/img\/arts\/[a-z0-9_.-]+\.(jpg|jpeg|png|webp)(\?\d+)?)$/i;
+const ART_OK = /^(?:https:\/\/cards\.scryfall\.io\/[a-z0-9/_.-]+\.(jpg|jpeg|png|webp)(\?\d+)?|(?:https:\/\/magicentreamis\.serveurs\.xyz)?\/img\/arts\/[a-z0-9_.-]+\.(jpg|jpeg|png|webp)(\?[a-z0-9_=-]+)?)$/i;
 // Table arts (globale) conservee pour ne rien supprimer d'ancien ; les choix actifs sont
 // desormais personnels, dans user_arts, sous le pseudo du joueur (issu du cookie mtg_uid).
 const putArt = db.prepare(`INSERT INTO user_arts (owner, key, img, img_back, at) VALUES (?, ?, ?, ?, ?)
