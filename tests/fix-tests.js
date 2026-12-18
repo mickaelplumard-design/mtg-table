@@ -31462,5 +31462,44 @@ const C660RD = {"key": "068cbbe3-43c3-425e-80ec-d1ce5c02ea9b", "name": "Radiant 
   });
 }
 
+// Lot 661 : statiques Forge simples conditionnées par PresentZone (Akawalli, the Seething Tower : Descend 8 —
+// « … gets an additional +2/+2 and can't be blocked by more than one creature ») — PresentZone n'était pas
+// accepté par la reconnaissance des statiques simples, donc la ligne Descend 8 restait hors couverture et
+// rien ne s'appliquait (ni le +2/+2, ni la limite à un bloqueur).
+{
+const C661AK = {"key": "0679dcef-e1c3-4739-a769-18a4ffdcfde7", "name": "Akawalli, the Seething Tower", "nameFr": "Akawalli, la tour bouillonnante", "type": "Legendary Creature — Fungus", "typeFr": "Créature légendaire — fongus", "cost": "{1}{B}{G}", "cmc": 3, "power": "3", "toughness": "3", "loyalty": null, "layout": "normal", "text": "Descend 4 — As long as there are four or more permanent cards in your graveyard, Akawalli gets +2/+2 and has trample.\nDescend 8 — As long as there are eight or more permanent cards in your graveyard, Akawalli gets an additional +2/+2 and can't be blocked by more than one creature.", "textFr": "Descente 4 — Tant qu'il y a au moins quatre cartes de permanent dans votre cimetière, Akawalli, la tour bouillonnante gagne +2/+2 et a le piétinement.\nDescente 8 — Tant qu'il y a au moins huit cartes de permanent dans votre cimetière, Akawalli gagne un +2/+2 supplémentaire et ne peut pas être bloqué par plus d'une créature.", "forge": "Name:Akawalli, the Seething Tower\nS:Mode$ Continuous | AffectedDefined$ Self | AddPower$ 2 | AddToughness$ 2 | IsPresent$ Permanent.YouOwn | PresentZone$ Graveyard | PresentCompare$ GE4 | AddKeyword$ Trample | Description$ Descend 4 — As long as there are four or more permanent cards in your graveyard, CARDNAME gets +2/+2 and has trample.\nS:Mode$ Continuous | AffectedDefined$ Self | AddPower$ 2 | AddToughness$ 2 | IsPresent$ Permanent.YouOwn | PresentZone$ Graveyard | PresentCompare$ GE8 | Description$ Descend 8 — As long as there are eight or more permanent cards in your graveyard, NICKNAME gets an additional +2/+2 and can't be blocked by more than one creature.\nS:Mode$ MinMaxBlocker | ValidCard$ Card.Self | Max$ 1 | IsPresent$ Permanent.YouOwn | PresentZone$ Graveyard | PresentCompare$ GE8 | Secondary$ True | Description$ Descend 8 — As long as there are eight or more permanent cards in your graveyard, NICKNAME gets an additional +2/+2 and can't be blocked by more than one creature."};
+  const covGaps = (db2, key) => { const cov = MT.Rules.coverage(db2, key); return [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []); };
+
+  t('Akawalli, the Seething Tower : Descend 8 — +2/+2 et un seul bloqueur avec huit permanents au cimetière', () => {
+    const db2 = Object.assign({}, db, { c661ak: C661AK });
+    const s = H.game(db2);
+    const ak = H.add(s, 'A', 'c661ak', 'battlefield');
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    let p = MT.Rules.pt(s, s.cards[ak]);
+    if (p.p !== 5 || p.t !== 5) return 'Descend 4 : ' + p.p + '/' + p.t + ' (5/5 attendu)';
+    if (!MT.Rules.kwOf(s, s.cards[ak]).trample) return 'sans piétinement à Descend 4';
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    p = MT.Rules.pt(s, s.cards[ak]);
+    if (p.p !== 7 || p.t !== 7) return 'Descend 8 : ' + p.p + '/' + p.t + ' (7/7 attendu)';
+    // Limite d'un bloqueur : deux bloqueurs refusés, un seul accepté.
+    const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const b2 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.turn = { pid: 'B', n: 3, step: 'blockers' };
+    s.combat = { attackers: { [ak]: 'B' }, blockers: {}, blocked: {}, pw: {}, pending: ['B'], decl: { B: 'B' }, declared: true };
+    H.act(s, 'B', { type: 'block', id: b1, att: ak });
+    H.act(s, 'B', { type: 'block', id: b2, att: ak });
+    H.act(s, 'B', { type: 'confirmBlock' });
+    if (!/plus de 1 créature/.test((s.lastWarn || {}).msg || '')) return 'deux bloqueurs acceptés : ' + JSON.stringify(s.lastWarn);
+    if (!s.combat.pending.includes('B')) return 'la déclaration aurait dû rester en attente';
+    H.act(s, 'B', { type: 'block', id: b2, att: ak }); // retire le second bloqueur
+    H.act(s, 'B', { type: 'confirmBlock' });
+    if (s.combat.pending.length) return 'un seul bloqueur refusé : ' + JSON.stringify(s.lastWarn);
+    if (!s.combat.blocked || !s.combat.blocked[ak]) return 'blocage non enregistré';
+    const gaps = covGaps(db2, 'c661ak');
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
