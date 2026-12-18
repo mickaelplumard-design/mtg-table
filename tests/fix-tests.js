@@ -33095,5 +33095,145 @@ t('Caustic Bronco : IsSaddled reconnu — non sellé on perd la valeur de mana, 
   return true;
 });
 
+// Champ Forge AdventureCard : Edgewall Inn, Hearth Elemental, Sentinel of Lost Lore
+const ADV_EDGEWALL = {
+  key: 'advEdgewallInnX', name: 'Edgewall Inn', nameFr: 'Taverne de Bornemur', img: '', type: 'Land',
+  text: "This land enters tapped.\nAs this land enters, choose a color.\n{T}: Add one mana of the chosen color.\n{3}, {T}, Sacrifice this land: Return target card that has an Adventure from your graveyard to your hand.",
+  cost: '', cmc: 0, power: null, toughness: null, loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Edgewall Inn', 'ManaCost:no cost', 'Types:Land',
+    'R:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplacementResult$ Updated | ReplaceWith$ ETBTapped | Description$ CARDNAME enters tapped.',
+    'SVar:ETBTapped:DB$ Tap | Defined$ Self | ETB$ True',
+    'K:ETBReplacement:Other:ChooseColor',
+    'SVar:ChooseColor:DB$ ChooseColor | Defined$ You | AILogic$ MostProminentInComputerDeck | SpellDescription$ As CARDNAME enters, choose a color.',
+    'A:AB$ Mana | Cost$ T | Produced$ Chosen | SpellDescription$ Add one mana of the chosen color.',
+    'A:AB$ ChangeZone | Cost$ 3 T Sac<1/CARDNAME> | TgtPrompt$ Choose target card in your graveyard that has an adventure | ValidTgts$ Card.YouCtrl+AdventureCard | Origin$ Graveyard | Destination$ Hand | SpellDescription$ Return target card that has an Adventure from your graveyard to your hand.'
+  ].join('\n')
+};
+const ADV_HEARTH = {
+  key: 'advHearthElementalX', name: 'Hearth Elemental // Stoke Genius', nameFr: null, img: '', type: 'Creature — Elemental // Sorcery — Adventure',
+  text: "This spell costs {X} less to cast, where X is the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure.\n//\nDiscard your hand, then draw two cards. (Then exile this card. You may cast the creature later from exile.)",
+  cost: '{5}{R} // {1}{R}', cmc: 6, power: '4', toughness: '5', loyalty: null, layout: 'adventure',
+  faces: [
+    { name: 'Hearth Elemental', type: 'Creature — Elemental', cost: '{5}{R}', text: 'This spell costs {X} less to cast, where X is the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure.', power: '4', toughness: '5' },
+    { name: 'Stoke Genius', type: 'Sorcery — Adventure', cost: '{1}{R}', text: 'Discard your hand, then draw two cards. (Then exile this card. You may cast the creature later from exile.)' }
+  ],
+  forge: [
+    'Name:Hearth Elemental', 'ManaCost:5 R', 'Types:Creature Elemental', 'PT:4/5',
+    'S:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ X | EffectZone$ All | Description$ This spell costs {X} less to cast, where X is the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure.',
+    'SVar:X:Count$ValidGraveyard Instant.YouOwn,Sorcery.YouOwn,Card.AdventureCard+YouOwn',
+    'AlternateMode:Adventure', 'ALTERNATE', 'Name:Stoke Genius', 'ManaCost:1 R', 'Types:Sorcery Adventure',
+    'A:SP$ Discard | Mode$ Hand | Defined$ You | SubAbility$ DBDraw | SpellDescription$ Discard your hand, then draw two cards. (Then exile this card. You may cast the creature later from exile.)',
+    'SVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ 2'
+  ].join('\n')
+};
+const ADV_SENTINEL = {
+  key: 'advSentinelLoreX', name: 'Sentinel of Lost Lore', nameFr: null, img: '', type: 'Creature — Elf Knight',
+  text: "When this creature enters, choose one or more —\n• Return target card you own in exile that has an Adventure to your hand.\n• Put target card you don't own in exile that has an Adventure on the bottom of its owner's library.\n• Exile target player's graveyard.",
+  cost: '{1}{G}{G}', cmc: 3, power: '3', toughness: '4', loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Sentinel of Lost Lore', 'ManaCost:1 G G', 'Types:Creature Elf Knight', 'PT:3/4',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigCharm | TriggerDescription$ When CARDNAME enters, choose one or more —',
+    'SVar:TrigCharm:DB$ Charm | MinCharmNum$ 1 | CharmNum$ 3 | Choices$ DBChangeZone,DBChangeZoneBis,DBExileGrave',
+    'SVar:DBChangeZone:DB$ ChangeZone | ValidTgts$ Card.AdventureCard+YouOwn | TgtPrompt$ Select target card you own in exile that has an Adventure | Origin$ Exile | Destination$ Hand | SpellDescription$ Return target card you own in exile that has an Adventure to your hand.',
+    "SVar:DBChangeZoneBis:DB$ ChangeZone | ValidTgts$ Card.AdventureCard+YouDontOwn | TgtPrompt$ Select target card you don't own in exile that has an Adventure | Origin$ Exile | Destination$ Library | LibraryPosition$ -1 | SpellDescription$ Put target card you don't own in exile that has an Adventure on the bottom of its owner's library.",
+    "SVar:DBExileGrave:DB$ ChangeZoneAll | Origin$ Graveyard | Destination$ Exile | ValidTgts$ Player | ChangeType$ Card | SpellDescription$ Exile target player's graveyard."
+  ].join('\n')
+};
+
+t('champ AdventureCard : Edgewall Inn ne propose que la carte à aventure du cimetière', () => {
+  const db2 = Object.assign({}, db, { advEdgewallInnX: ADV_EDGEWALL });
+  const g = MT.Rules.coverage(db2, 'advEdgewallInnX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const s = H.game(db2);
+  const inn = H.add(s, 'A', 'advEdgewallInnX', 'battlefield');
+  const adv = H.add(s, 'A', k('Brazen Borrower // Petty Theft'), 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (const id of H.lands(s, 'A', k('Forest'), 3)) H.act(s, 'A', { type: 'tapMana', id });
+  const idx = MT.Rules.info(db2, s.cards[inn]).acts.findIndex((a) => /Return target card/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité introuvable';
+  if (!H.act(s, 'A', { type: 'activate', id: inn, idx })) return 'activation refusée';
+  const it = s.stack[s.stack.length - 1]; if (!it || !it.needT) return 'capacité non empilée avec cible';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (!cands.some((x) => x.id === adv)) return 'carte à aventure absente des cibles : ' + JSON.stringify(cands);
+  if (cands.some((x) => x.id === bear)) return 'créature sans aventure proposée';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: adv }] });
+  H.resolve(s);
+  if (H.zone(s, adv) !== 'hand') return 'carte à aventure non renvoyée : ' + H.zone(s, adv);
+  if (H.zone(s, bear) !== 'graveyard') return 'créature sans aventure déplacée : ' + H.zone(s, bear);
+  if (H.zone(s, inn) !== 'graveyard') return 'terrain non sacrifié en coût';
+  return true;
+});
+
+t('champ AdventureCard : Hearth Elemental coûte {X} de moins (instantané + rituel + aventure)', () => {
+  const db2 = Object.assign({}, db, { advHearthElementalX: ADV_HEARTH });
+  const g = MT.Rules.coverage(db2, 'advHearthElementalX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const s = H.game(db2);
+  const he = H.add(s, 'A', 'advHearthElementalX', 'hand');
+  for (const id of H.lands(s, 'A', k('Mountain'), 3)) H.act(s, 'A', { type: 'tapMana', id });
+  const chk0 = MT.Rules.castCheck(s, 'A', he);
+  if (chk0.ok) return 'lanceable sans réduction avec 3 terrains';
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const chkBear = MT.Rules.castCheck(s, 'A', he);
+  if (chkBear.ok) return 'une créature sans aventure ne réduit pas le coût';
+  H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  H.add(s, 'A', k('Wrath of God'), 'graveyard');
+  H.add(s, 'A', k('Brazen Borrower // Petty Theft'), 'graveyard');
+  const chk = MT.Rules.castCheck(s, 'A', he);
+  if (!chk.ok) return 'toujours pas lançable après réduction : ' + chk.why;
+  if (chk.adj !== -3) return 'réduction attendue -3, reçue ' + chk.adj;
+  H.act(s, 'A', { type: 'cast', id: he }); H.resolve(s);
+  if (H.zone(s, he) !== 'battlefield') return 'Hearth Elemental non arrivé sur le champ : ' + H.zone(s, he);
+  return true;
+});
+
+t('champ AdventureCard : Sentinel of Lost Lore — modes ciblés choisis à la résolution', () => {
+  const db2 = Object.assign({}, db, { advSentinelLoreX: ADV_SENTINEL });
+  const g = MT.Rules.coverage(db2, 'advSentinelLoreX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  // a) mode 0 : carte à aventure possédée en exil -> main
+  const s = H.game(db2);
+  const own = H.add(s, 'A', k('Brazen Borrower // Petty Theft'), 'exile');
+  const ownBear = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+  const foe = H.add(s, 'B', k('Brazen Borrower // Petty Theft'), 'exile');
+  const sent = H.add(s, 'A', 'advSentinelLoreX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: sent, free: true });
+  for (let i = 0; i < 4 && !(s.choices && s.choices.length); i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  let ch = (s.choices || [])[0];
+  if (!ch || !ch.options || !ch.options.includes('0')) return 'choix des modes absent';
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: '0' });
+  ch = (s.choices || [])[0];
+  if (!ch) return 'question de cible absente après le mode 0';
+  if (!ch.options.includes(own)) return 'carte à aventure possédée absente : ' + JSON.stringify(ch.options);
+  if (ch.options.includes(ownBear) || ch.options.includes(foe)) return 'options parasites : ' + JSON.stringify(ch.options);
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: own });
+  H.resolve(s);
+  if (H.zone(s, own) !== 'hand') return 'carte possédée non renvoyée en main : ' + H.zone(s, own);
+  if (H.zone(s, ownBear) !== 'exile' || H.zone(s, foe) !== 'exile') return 'autre carte déplacée';
+  // b) mode 1 : carte à aventure adverse en exil -> au-dessous de la bibliothèque adverse
+  const s2 = H.game(db2);
+  const own2 = H.add(s2, 'A', k('Brazen Borrower // Petty Theft'), 'exile');
+  const foe2 = H.add(s2, 'B', k('Brazen Borrower // Petty Theft'), 'exile');
+  for (const n of ['Island', 'Forest']) H.add(s2, 'B', n, 'library');
+  const sent2 = H.add(s2, 'A', 'advSentinelLoreX', 'hand');
+  H.act(s2, 'A', { type: 'cast', id: sent2, free: true });
+  for (let i = 0; i < 4 && !(s2.choices && s2.choices.length); i++) MT.Rules.action(s2, s2.prio ? s2.prio.pid : 'A', { type: 'pass' });
+  ch = (s2.choices || [])[0];
+  if (!ch || !ch.options || !ch.options.includes('1')) return 'choix des modes absent (2)';
+  MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, value: '1' });
+  ch = (s2.choices || [])[0];
+  if (!ch) return 'question de cible absente après le mode 1';
+  if (!ch.options.includes(foe2)) return 'carte adverse absente : ' + JSON.stringify(ch.options);
+  if (ch.options.includes(own2)) return 'carte possédée proposée pour un mode « don’t own »';
+  MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, value: foe2 });
+  H.resolve(s2);
+  const libB = s2.players.B.zones.library;
+  if (H.zone(s2, foe2) !== 'library' || libB[libB.length - 1] !== foe2) return 'carte adverse pas au-dessous de la bibliothèque';
+  if (H.zone(s2, own2) !== 'exile') return 'carte possédée déplacée hors de l\'exil';
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
