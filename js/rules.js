@@ -96,6 +96,7 @@
     for (const line of text.split('\n')) {
       if (/^warp(?:\s|—|–|-)/i.test(line)) { kw.warp = true; continue; } // Warp—{B}, Pay 2 life. : coût additionnel non-mana
       if (/^Prototype \{/i.test(line)) { kw.prototype = true; continue; } // 702.144 : coût alternatif lu par handAlts
+      if (/^Emerge(?: from (?:artifact|creature))? \{[^}]+\}/i.test(line)) { kw.emerge = true; continue; } // 702.146 : coût alternatif lu par handAlts
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
       const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|freerunning|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+|firebending \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
@@ -4926,7 +4927,7 @@
       const types = PTYPES.filter((t) => new RegExp('\\b(?<!non)' + t.toLowerCase() + 's?\\b').test(d));
       const perm = /\bpermanents?\b/.test(d);
       const tok = /\btokens?\b/.test(d);
-      if (!types.length && !perm && !tok) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
+      if (!types.length && !perm && !tok) { if (!wantsPlayer) return true; if (!x.pid) return false; if (/\bopponent\b/.test(d) && x.pid === pid) return false; return true; } // « target opponent » : un adversaire seulement
       if (x.pid) return wantsPlayer;
       const c = s.cards[x.id]; if (!c) return false;
       if (pid && cantTargetStatic(s, c, pid)) return false;
@@ -5484,6 +5485,11 @@
       if ((m = i.text.match(/^Dash ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec Dash (célérité, revient en main à la fin du tour)', cost: m[1], dash: true }));
       if ((m = i.text.match(/^Blitz ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec blitz (célérité, “quand elle meurt, piochez une carte”, sacrifiée à la fin du tour)', cost: m[1], blitz: true })); // 702.152
       if ((m = i.text.match(/^Prototype ((?:\{[^}]+?\})+)\s*(?:—|–|-)\s*(\d+)\/(\d+)/m))) out.push(Object.assign({}, nm, { via: 'avec prototype (coût, couleur et taille réduits)', cost: m[1], proto: { cost: m[1], p: +m[2], t: +m[3] } })); // 702.144
+      // Emerge (702.146) : « Emerge from artifact {5}{B}{B} » — on sacrifie un artefact (ou une créature par défaut)
+      // et on paie le coût d'emerge réduit de la valeur de mana du permanent sacrifié (adj dans castCheck).
+      if ((m = i.text.match(/^Emerge(?: from (artifact|creature))? ((?:\{[^}]+?\})+)/m))) { const ty = m[1] || 'creature';
+        const cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, ty)).map((o) => o.id);
+        out.push(Object.assign({}, nm, { via: 'avec emerge (coût réduit de la valeur de mana du permanent sacrifié)', cost: m[2], pick: 'sac', pf: ty, cands, emerge: true, ok: cands.length > 0, why: 'Il faut un permanent à sacrifier (' + ty + ').' })); }
       if ((m = warpOf(i.text))) out.push(Object.assign({}, nm, { via: 'avec warp (exilée à la fin du tour, relançable depuis l’exil)', cost: m.cost, life: m.life, warp: true })); // Haliya, Timeline Culler
       if ((m = i.text.match(/^Web-slinging ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.ctrl === pid && o.tapped && isCreature(s.db, o)).map((o) => o.id); // 702.188
         out.push(Object.assign({}, nm, { via: 'avec web-slinging', cost: m[1], pick: 'return', pf: 'tapped creature', cands, ok: cands.length > 0, why: 'Il faut renvoyer une de tes créatures engagées.' })); }
@@ -5774,6 +5780,9 @@
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     let cost = way && way.cost && !opts.aftermath ? way.cost : (opts.force && flashback && fb ? fb.cost : spellCost(s, c));
+    // Emerge (702.146) : coût réduit de la valeur de mana du permanent sacrifié (le paiement se fait en générique)
+    if (way && way.hAlt && way.hAlt.emerge && way.pick) { const pk = s.cards[way.pick]; const mv = pk ? ((s.db[pk.key] || {}).cmc || 0) : 0;
+      if (mv) { adj -= mv; adjTxt.push('−' + mv + ' (emerge)'); } }
     // Réduction colorée Forge (Color$ … | IgnoreGeneric$ True, ex. Edgewalker) : retire un symbole par couleur
     if (colorCut) for (const col of colorCut) { const n0 = String(cost); const nx = n0.replace('{' + col + '}', ''); if (nx !== n0) { cost = nx; adjTxt.push('−{' + col + '}'); } }
     { // Sort à modes (Tiered, Spree, « Choisissez un mode ») : le coût du mode choisi s'ajoute au coût de base
@@ -17007,7 +17016,13 @@
       [/^for each opponent, up to one target noncreature artifact they control becomes a 0\/4 Wall artifact creature with defender for as long as you control the permanent$/i, () => { for (const x of (it.targets || [])) { const c = x && x.id && s.cards[x.id]; if (c) { c.anim = { type: 'Artifact Creature — Wall', p: 0, t: 4 }; grantKw(c, 'defender'); } } }],
       [/^put the chosen cards into your graveyard and the rest into your hand$/i, () => { for (const id of (it.lastMoved || [])) if (s.cards[id]) St().moveCard(s, ctrl, id, { zone: 'hand' }, true); }],
       [/^cast one of those two cards without paying its mana cost$/i, () => {}],
-      [/^cast a spell from among cards exiled this way without paying its mana cost$/i, () => {}],
+      [/^cast a spell from among cards exiled this way without paying its mana cost$/i, () => {
+        const ids = (it.exiled || []).filter((x) => s.cards[x] && zoneOf(s, x) === 'exile' && !isType(s.db, s.cards[x], 'Land'));
+        if (!ids.length) return; // rien de lançable (ou clause portée par un autre chemin)
+        addMulti(s, ctrl, 'Choisis le sort à lancer parmi les cartes exilées ainsi (sans payer son coût de mana).',
+          ids.map((x) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: false })),
+          { op: 'castAmong', it, srcId: src ? src.id : null, rest: '' }, it.key);
+      }],
       [/^cast the copy without paying its mana cost$/i, () => {}],
       [/^cast the other cards without paying their mana costs$/i, () => {}],
       [/^cast an artifact, instant, or sorcery spell from your graveyard$/i, () => {}],
@@ -17141,7 +17156,13 @@
       [/^target noncreature artifact you control becomes an artifact creature and gains flying until end of turn$/i, () => { const c = tCard(); if (c) { c.anim = { type: 'Artifact Creature', p: 1, t: 1 }; grantKw(c, 'flying'); } }],
       [/^target opponent chooses two of those cards$/i, () => {}],
       [/^target opponent exiles a nontoken creature they control$/i, () => { const q = anyPid(); const c = q && bfCards(s).find((x) => x.ctrl === q && isCreature(s.db, x) && !x.token); if (c) St().moveCard(s, q, c.id, { zone: 'exile' }, true); }],
-      [/^target opponent exiles the top card of their library, a card at random from their graveyard, and a card at random from their hand$/i, () => { const q = anyPid(); if (!q) return true; const P = s.players[q]; const lib = P.zones.library; if (lib.length) St().moveCard(s, q, lib.shift(), { zone: 'exile' }, true); if (P.zones.graveyard.length) St().moveCard(s, q, P.zones.graveyard[0], { zone: 'exile' }, true); if (P.zones.hand.length) St().moveCard(s, q, P.zones.hand[0], { zone: 'exile' }, true); }],
+      [/^target opponent exiles the top card of their library, a card at random from their graveyard, and a card at random from their hand$/i, () => { const q = anyPid(); if (!q) return true; const P = s.players[q]; const pickR = (arr) => arr.length ? arr[Math.floor(Math.random() * arr.length)] : null; const out = [];
+        // Ne pas retirer la carte de la zone avant moveCard (lib.shift() l'orphelinait : locate() ne la trouvait plus)
+        if (P.zones.library.length) out.push(P.zones.library[0]);
+        const g = pickR(P.zones.graveyard); if (g) out.push(g);
+        const h = pickR(P.zones.hand); if (h && h !== g) out.push(h);
+        for (const x of out) St().moveCard(s, q, x, { zone: 'exile' }, true);
+        it.exiled = out; }],
       [/^target opponent sacrifices half the nonland permanents they control of their choice, rounded down$/i, () => { const q = anyPid(); if (!q) return true; const cs = bfCards(s).filter((c) => c.ctrl === q && !isType(s.db, c, 'Land')); const n = Math.floor(cs.length / 2); for (const c of cs.slice(0, n)) St().moveCard(s, q, c.id, { zone: 'graveyard' }, true); }],
       [/^tempting Offer — Draw a card and create a 1\/1 white Rabbit creature token$/i, () => { St().draw(s, ctrl, 1); makeTokens(s, ctrl, tokenData(1, 1, 'white Rabbit', ''), 1, false); }],
       [/^that creature enters with X additional \+1\/\+1 counters on it, where X is the number of ingredient counters on CARDNAME$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); const x = src && src.counters && src.counters.ingredient || 0; if (c && x > 0) addCtr(s, c, '+1/+1', x); }],

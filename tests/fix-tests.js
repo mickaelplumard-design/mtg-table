@@ -33467,5 +33467,69 @@ t('Smirking Spelljacker : exil le sort adverse à l’arrivée puis le lance gra
 });
 
 
+// Crabomination : « Emerge from artifact {5}{B}{B} » (702.146) — on sacrifie un artefact et on paie
+// le coût d'emerge réduit de la valeur de mana de l'artefact sacrifié ; le déclencheur d'arrivée
+// (déclencheur + « you may cast a spell from among cards exiled this way without paying ») suit.
+t('Crabomination : emerge — sacrifie un artefact, paie le coût réduit, puis exil/cast gratuit', () => {
+  const key = k('Crabomination');
+  const cov = MT.Rules.coverage(db, key);
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  H.lands(s, 'A', k('Swamp'), 2); H.lands(s, 'A', k('Forest'), 2); // 4 manas : trop peu pour {4}{B}{B}
+  const art = H.add(s, 'A', k('Crawlspace'), 'battlefield'); // artefact valeur de mana 3
+  const libB = H.add(s, 'B', k('Forest'), 'library'); // terrain : pas un sort
+  const gyB = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+  const handB = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  const id = H.add(s, 'A', key, 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[id]);
+  const h = alts.find((x) => x.emerge);
+  if (!h) return 'aucun coût d’emerge : ' + JSON.stringify(alts);
+  if (h.cands.length !== 1 || h.cands[0] !== art) return 'candidats = ' + JSON.stringify(h.cands);
+  if (MT.Rules.castCheck(s, 'A', id).ok) return 'le sort est payable sans emerge avec 4 manas';
+  if (MT.Rules.castCheck(s, 'A', id, { hAlt: alts.indexOf(h) }).ok) return 'emerge accepté sans choisir l’artefact à sacrifier';
+  const chk = MT.Rules.castCheck(s, 'A', id, { hAlt: alts.indexOf(h), pick: art });
+  if (!chk.ok) return 'emerge refusé : ' + chk.why;
+  if (chk.adj !== -3) return 'réduction = ' + chk.adj + ' (-3 attendu)';
+  H.act(s, 'A', { type: 'cast', id, hAlt: alts.indexOf(h), pick: art });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' }); // le sort se résout, le déclencheur monte
+  if (!s.players.A.zones.graveyard.includes(art)) return 'l’artefact n’a pas été sacrifié';
+  if (!s.players.A.zones.battlefield.includes(id)) return 'Crabomination n’est pas arrivée en jeu';
+  // Déclencheur « target opponent » : l’adversaire seulement
+  const it = (s.stack || []).find((x) => x.needT);
+  if (!it) return 'le déclencheur d’arrivée n’est pas sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, []);
+  if (cands.some((x) => x.pid === 'A')) return 'le joueur lui-même est proposé comme « target opponent »';
+  if (!cands.some((x) => x.pid === 'B')) return 'l’adversaire n’est pas proposé : ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+  for (let j = 0; j < 20 && !(s.choices || []).length && (s.stack || []).length; j++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ex = s.players.B.zones.exile;
+  if (![libB, gyB, handB].every((x) => ex.includes(x))) return 'cartes exilées = ' + JSON.stringify(ex);
+  if (H.zone(s, libB) !== 'exile') return 'la carte du dessus n’est pas en exil';
+  const ch0 = (s.choices || [])[0];
+  if (!ch0 || ch0.kind !== 'ask') return 'aucune question « lancer le sort gratuitement ? » : ' + JSON.stringify(ch0 && ch0.kind);
+  H.yes = true; H.answer(s); H.yes = false;
+  const ch1 = (s.choices || [])[0];
+  if (!ch1 || ch1.kind !== 'multi') return 'aucun choix de sort parmi les exilés : ' + JSON.stringify(ch1 && (ch1.kind || ch1.op));
+  if (ch1.items.some((x) => x.v === libB)) return 'le terrain exilé est proposé comme sort';
+  if (!ch1.items.some((x) => x.v === gyB) || !ch1.items.some((x) => x.v === handB)) return 'choix incomplet : ' + JSON.stringify(ch1.items.map((x) => x.v));
+  H.multiValues = [gyB]; H.answer(s); H.multiValues = null;
+  for (let j = 0; j < 12 && ((s.stack || []).length || (s.choices || []).length); j++) {
+    if ((s.choices || []).length) { H.yes = false; H.answer(s); H.yes = true; continue; }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!s.players.A.zones.battlefield.includes(gyB)) return 'Hill Giant n’a pas été lancé depuis l’exil';
+  if (H.zone(s, handB) !== 'exile') return 'Grizzly Bears ne devait pas être lancé';
+  // Sens négatif : un artefact de valeur de mana 1 ne ramène pas {4}{B}{B} à 4 manas.
+  const s2 = H.game(db);
+  H.lands(s2, 'A', k('Swamp'), 2); H.lands(s2, 'A', k('Forest'), 2);
+  const art2 = H.add(s2, 'A', k('Sol Ring'), 'battlefield'); // valeur de mana 1
+  const id2 = H.add(s2, 'A', key, 'hand');
+  const a2 = MT.Rules.handAlts(s2, 'A', s2.cards[id2]).find((x) => x.emerge);
+  if (!a2 || !a2.ok) return 'emerge sans candidat valide : ' + JSON.stringify(a2);
+  const chk2 = MT.Rules.castCheck(s2, 'A', id2, { hAlt: MT.Rules.handAlts(s2, 'A', s2.cards[id2]).indexOf(a2), pick: art2 });
+  if (chk2.ok) return 'coût réduit accepté avec seulement 4 manas et un artefact de valeur de mana 1';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
