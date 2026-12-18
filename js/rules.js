@@ -316,6 +316,29 @@
   for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition', 'OrderDuplicates', 'IsSingleTarget']) FG_PARAMS.add(x);
   const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController', 'ValidAttachment'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end', Cleanup: 'cleanup' };
+  // « Phases$ BeginCombat->EndCombat » (statique CantBeCast, Marisi) : fenêtre de phases d'une statique.
+  // Un jeton est une phase seule ou une plage « A->B » ; Combat et Main désignent leurs plages entières.
+  const FG_TURN_ORDER = ['untap', 'upkeep', 'draw', 'main1', 'bcombat', 'attackers', 'blockers', 'fsdamage', 'damage', 'ecombat', 'main2', 'end', 'cleanup'];
+  const FG_PHASE_CAST = { Untap: 'untap', Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', Main: 'main1', Main2: 'main2', BeginCombat: 'bcombat', DeclareAttackers: 'attackers', DeclareBlockers: 'blockers', FirstStrikeCombatDamage: 'fsdamage', CombatDamage: 'damage', EndCombat: 'ecombat', End: 'end', EndOfTurn: 'end', Cleanup: 'cleanup', Combat: 'bcombat' };
+  const fgPhasesOk = (spec) => !!String(spec || '').trim() && String(spec).split(',').every((tok) => {
+    const pr = tok.trim().split('->'); if (!pr.length || pr.length > 2 || pr.some((x) => !FG_PHASE_CAST[x])) return false;
+    return true;
+  });
+  const fgPhaseBound = (x, end) => x === 'Combat' ? (end ? 'ecombat' : 'bcombat') : x === 'Main' ? (end ? 'main2' : 'main1') : (FG_PHASE_CAST[x] || x);
+  const fgPhaseActive = (s, spec) => {
+    const st = s.turn && s.turn.step; const i = FG_TURN_ORDER.indexOf(st === 'combat' ? 'bcombat' : (st || ''));
+    if (i < 0) return false;
+    return String(spec).split(',').some((tok) => {
+      const pr = tok.trim().split('->').map((x) => x.trim());
+      if (pr.length === 1) {
+        if (pr[0] === 'Combat') return i >= FG_TURN_ORDER.indexOf('bcombat') && i <= FG_TURN_ORDER.indexOf('ecombat');
+        if (pr[0] === 'Main') return i === FG_TURN_ORDER.indexOf('main1') || i === FG_TURN_ORDER.indexOf('main2');
+        return FG_PHASE_CAST[pr[0]] === FG_TURN_ORDER[i];
+      }
+      const a = FG_TURN_ORDER.indexOf(fgPhaseBound(pr[0], false)), b = FG_TURN_ORDER.indexOf(fgPhaseBound(pr[1], true));
+      return a >= 0 && b >= 0 && i >= a && i <= b;
+    });
+  };
   // Phase + PhaseCount (Ninja Pizza : « Phase$ Main | PhaseCount$ 2 » = seconde phase principale)
   const fgStepList = (p) => String(p.Phase || '').split(',').map((x) => {
     const v = x.trim(); const n = String(p.PhaseCount == null ? '' : p.PhaseCount).trim();
@@ -1281,7 +1304,7 @@
       const levelRow = l.match(/^LEVEL\s+(\d+)(?:\s*[-–]\s*(\d+)|\+)\s+[\d*]+\/[\d*]+\s+.*\{T\}: Add\b/i);
       if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || (!levelRow && /^[^:"]{1,90}:/.test(l))) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
-      if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && FG_PREFER.has(p.Mode) && dSegs(p).some((x) => strip(x) === strip(l))) && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) continue;
+      if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && (FG_PREFER.has(p.Mode) || (p.Mode === 'CantBeCast' && p.Phases)) && dSegs(p).some((x) => strip(x) === strip(l))) && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) continue;
       let mine = sc.stat.filter((p) => p.Description && dSegs(p).some((x) => strip(x) === strip(l))); const mineD = sc.stat.filter((p) => !p.Description && p.__desc && dSegs(p).some((x) => strip(x) === strip(l)));
       if (!mine.length && !mineD.length && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) {
         // Une ligne Oracle peut réunir PLUSIEURS statiques Forge écrites séparément (« Xantcha attacks each
@@ -1541,7 +1564,7 @@
         && (p.CharacteristicDefining === 'True' ? (!p.Affected || p.Affected === 'Card.Self') && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))
           : safe(p.Affected) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))); // « Equipped creature has base power and toughness X/X, where X is your life total » (Aettir and Priwen)
       // « Your opponents can't cast spells during your turn » (CantBeCast)
-      const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'NumLimitEachTurn', 'Origin', 'cmcGT', 'CheckSVar', 'SVarCompare']) && String(p.Origin || 'Hand').split(',').every((z) => ['Hand', 'Graveyard', 'Library', 'Exile', 'Command'].includes(z.trim())) && /^(\d+)?$/.test(p.NumLimitEachTurn || '')
+      const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'NumLimitEachTurn', 'Origin', 'cmcGT', 'CheckSVar', 'SVarCompare', 'Phases']) && String(p.Origin || 'Hand').split(',').every((z) => ['Hand', 'Graveyard', 'Library', 'Exile', 'Command'].includes(z.trim())) && /^(\d+)?$/.test(p.NumLimitEachTurn || '') && (p.Phases == null || fgPhasesOk(p.Phases))
         && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
         && /^(You|Opponent|Player|Player\.Opponent|Player\.Active|Opponent\.attackedWithCreaturesThisTurn)$/.test(p.Caster || 'Player') && fgKnown(p.ValidCard || 'Card') && (!p.Condition || p.Condition === 'PlayerTurn') && safe(p.IsPresent) && cmp2(p.PresentCompare) && /^(Land)?$/.test(p.cmcGT || ''); // seul « nombre de terrains » est suivi (Lavinia) ; « Turns » (Angel of Eternal Dawn) reste signalé
       // Restrictions simples : ne peut pas attaquer / bloquer, doit attaquer, flash, pas de gain de PV, pas de pioche, règle des légendes (fgStat)
@@ -2778,6 +2801,7 @@
       if (/^Creatures you control have "\{T\}: Add one mana of any color\."/i.test(l)) out.push({ k: 'creaturesAny' });
       if (/^Creatures your opponents control enter(?: the battlefield)? tapped/i.test(l)) out.push({ k: 'oppEnterTapped' });
       if (/^Your opponents can't cast spells during your turn/i.test(l)) out.push({ k: 'noOppCast' });
+      if (/^Your opponents can't cast spells during combat\.?$/i.test(l)) out.push({ k: 'noOppCastCombat' });
       if (/^CARDNAME doesn't untap during your untap step/i.test(l)) out.push({ k: 'noUntap' });
       if ((m = l.match(/^(Persist|Undying)(?: \(|$)/i))) out.push({ k: m[1].toLowerCase() });
       if ((m = l.match(/^([A-Za-z ]*?)spells you control can't be countered/i))) out.push({ k: 'noCounter', f: m[1].trim() });
@@ -3408,6 +3432,7 @@
       if (cs === 'Player.Active' && s.turn && s.turn.pid !== pid) continue;
       if (/\./.test(cs) && !fgValid(s, o, cs, { pid })) continue; // « Opponent.attackedWithCreaturesThisTurn » (Angelic Arbiter)
       if (p.Condition === 'PlayerTurn' && s.turn.pid !== o.ctrl) continue;
+      if (p.Phases && !fgPhaseActive(s, p.Phases)) continue; // « Your opponents can't cast spells during combat » (Marisi)
       if (p.Origin && !String(p.Origin).split(',').some((z) => z.trim().toLowerCase() === (St().locate(s, c.id) || {}).zone)) continue; // Grafdigger's Cage : seulement depuis ces zones
       // « mana value greater than the number of lands that player controls » (Lavinia, Azorius Renegade)
       if (p.cmcGT === 'Land') { const lands = bfCards(s).filter((x) => x.ctrl === pid && isType(s.db, x, 'Land')).length; if (((s.db[c.key] || {}).cmc || 0) <= lands) continue; }
@@ -5499,6 +5524,10 @@
     { const w = c && c.key && s.turn && !isType(s.db, c, 'Land') && fgNoCast(s, pid, c); if (w) return { ok: false, why: w }; }
     // « Your opponents can't cast spells this turn » (Silence, Orim's Chant) : valable pour le tour en cours
     if (s.noCastTurn && s.turn && s.noCastTurn.n === s.turn.n && s.noCastTurn.by !== pid) return { ok: false, why: 'Tes adversaires ne peuvent pas lancer de sorts ce tour-ci.' };
+    // « Your opponents can't cast spells during combat. » (Marisi) : chemin texte seul, valable pendant tout le combat
+    if (c && c.key && s.turn && !isType(s.db, c, 'Land') && /^(bcombat|attackers|blockers|fsdamage|damage|ecombat|combat)$/.test(String(s.turn.step || ''))
+      && bfCards(s).some((o) => o.ctrl !== pid && !o.faceDown && info(s.db, o).rmods.some((m) => m.k === 'noOppCastCombat')))
+      return { ok: false, why: 'Un permanent adverse t’interdit de lancer des sorts pendant le combat.' };
     { // « Players can't cast noncreature spells from graveyards or exile » (Soulless Jailer)
       const z0 = c && c.id ? zoneOf(s, c.id) : null;
       if ((z0 === 'graveyard' || z0 === 'exile') && c.key && !/\bCreature\b/.test(info(s.db, c).type)

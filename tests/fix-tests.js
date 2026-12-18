@@ -32226,5 +32226,66 @@ t('Intégration Friday : Fealty to the Realm — sonde trois joueurs (monarque A
   return true;
 });
 
+
+// Marisi, Breaker of the Coil : « Your opponents can't cast spells during combat. »
+// (statique Forge CantBeCast | Caster$ Player.Opponent | Phases$ BeginCombat->EndCombat).
+t("Marisi, Breaker of the Coil : adversaires muets pendant le combat, libres hors combat", () => {
+  const cov = MT.Rules.coverage(db, k('Marisi, Breaker of the Coil'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  H.add(s, 'A', k('Marisi, Breaker of the Coil'), 'battlefield');
+  const bOpt = H.add(s, 'B', k('Opt'), 'hand'); s.players.B.pool = { U: 3 };
+  const aOpt = H.add(s, 'A', k('Opt'), 'hand'); s.players.A.pool = { U: 3 };
+  // Hors combat (main1) : l'adversaire lance normalement.
+  s.turn.step = 'main1';
+  const r0 = MT.Rules.castCheck(s, 'B', bOpt, { force: true });
+  if (!r0.ok) return 'hors combat, l’adversaire devrait pouvoir lancer : ' + r0.why;
+  // Pendant le combat : l'adversaire est bloqué, le contrôleur de Marisi ne l'est pas.
+  for (const st of ['bcombat', 'attackers', 'blockers', 'damage', 'ecombat']) {
+    s.turn.step = st;
+    const rb = MT.Rules.castCheck(s, 'B', bOpt, { force: true });
+    if (rb.ok) return 'l’adversaire lance un sort pendant le combat (' + st + ')';
+    if (!/Marisi/.test(String(rb.why || ''))) return 'refus sans nommer Marisi à l’étape ' + st + ' : ' + rb.why;
+    const ra = MT.Rules.castCheck(s, 'A', aOpt, { force: true });
+    if (!ra.ok) return 'Marisi bloque son propre contrôleur à l’étape ' + st + ' : ' + ra.why;
+  }
+  // Chemin texte seul (sans script Forge) : la ligne statique suffit.
+  const key = k('Marisi, Breaker of the Coil');
+  const db2 = Object.assign({}, db);
+  db2[key] = Object.assign({}, db[key]); delete db2[key].forge;
+  const s2 = H.game(db2);
+  H.add(s2, 'A', key, 'battlefield');
+  const bOpt2 = H.add(s2, 'B', k('Opt'), 'hand'); s2.players.B.pool = { U: 3 };
+  s2.turn.step = 'bcombat';
+  const rt = MT.Rules.castCheck(s2, 'B', bOpt2, { force: true });
+  if (rt.ok) return 'chemin texte : l’adversaire lance un sort pendant le combat';
+  s2.turn.step = 'main2';
+  const rt2 = MT.Rules.castCheck(s2, 'B', bOpt2, { force: true });
+  if (!rt2.ok) return 'chemin texte : hors combat, l’adversaire devrait pouvoir lancer : ' + rt2.why;
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Marisi — borne de la plage Phases$ BeginCombat->EndCombat (entretien et main2 hors plage).
+t('Intégration Friday : Marisi — sonde bornes de phases (upkeep libre, combat bloqué, main2 libre)', () => {
+  const db2 = Object.assign({}, db, {
+    phaseS: { key: 'phaseS', name: 'Sonde des phases', type: 'Creature — Cat', cost: '{2}', cmc: 2, power: '2', toughness: '2',
+      text: "Your opponents can't cast spells during combat.",
+      forge: "Name:Sonde des phases\nManaCost:2\nTypes:Creature — Cat\nPT:2/2\nS:Mode$ CantBeCast | ValidCard$ Card | Caster$ Player.Opponent | Phases$ BeginCombat->EndCombat | Description$ Your opponents can't cast spells during combat." },
+  });
+  const s = H.game(db2);
+  H.add(s, 'A', 'phaseS', 'battlefield');
+  const bOpt = H.add(s, 'B', k('Opt'), 'hand'); s.players.B.pool = { U: 3 };
+  const aOpt = H.add(s, 'A', k('Opt'), 'hand'); s.players.A.pool = { U: 3 };
+  const chk = (step, pid, id) => { s.turn.step = step; return MT.Rules.castCheck(s, pid, id, { force: true }).ok; };
+  if (!chk('upkeep', 'B', bOpt)) return 'upkeep : l’adversaire doit pouvoir lancer (borne avant BeginCombat)';
+  if (chk('attackers', 'B', bOpt)) return 'attackers : l’adversaire ne doit pas pouvoir lancer';
+  if (chk('ecombat', 'B', bOpt)) return 'ecombat : l’adversaire ne doit pas pouvoir lancer (borne EndCombat)';
+  if (!chk('main2', 'B', bOpt)) return 'main2 : l’adversaire doit pouvoir lancer après le combat';
+  if (!chk('bcombat', 'A', aOpt)) return 'bcombat : le contrôleur doit pouvoir lancer';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
