@@ -108,7 +108,13 @@
     if (/CARDNAME can't block/i.test(text)) kw.cantBlock = true;
     if (kw.decayed) kw.cantBlock = true; // Décomposition (702.176) : ne peut pas bloquer
     if (/CARDNAME can't be blocked\.?$/im.test(text)) kw.unblockable = true;
-    if (/CARDNAME can't attack/i.test(text) && !/CARDNAME can't attack those players/i.test(text)) kw.defender = true; // « At the beginning… can't attack those players » est une restriction de direction, pas Défenseur
+    // Défenseur : « CARDNAME can't attack » (texte de règles — y compris les formes conditionnelles, comme
+    // avant). kwOf() retire ce mot-clé quand le script Forge décrit la restriction (statique CantAttack lue
+    // au combat) : une interdiction conditionnelle (« can't attack or block unless … », « can't block
+    // unless … ») n'est alors plus Défenseur — Bast, Panther Goddess, Vantress Gargoyle, Topiary Stomper
+    // pouvaient sinon ne plus attaquer/bloquer du tout. « can't attack or block alone » est une autre règle.
+    if (/CARDNAME can't attack/i.test(text) && !/CARDNAME can't attack those players/i.test(text) && !/CARDNAME can't attack or block alone/i.test(text)) kw.defender = true;
+    if (/CARDNAME can't attack or block alone/i.test(text)) kw.cantAlone = true; // Loyal Pegasus : pas seul(e) attaquant(e)/bloqueur (lu par confirmAttack/confirmBlock)
     if (/CARDNAME can't be countered/i.test(text)) kw.uncounterable = true;
     if (/^Freerunning \{[^}]+\}/im.test(text)) kw.freerunning = true; // coût alternatif : la ligne de mot-clé n'est pas un effet, le coût vit dans handAlts
     if (/^Changeling(?: \(|$)/im.test(text)) kw.changeling = true;
@@ -1238,7 +1244,7 @@
   const fgApplyN = (n, list) => { if (list.some(([, , r]) => r.prevent)) return 0; for (const [, , r] of list) if (r.plus) n += r.plus; for (const [, , r] of list) if (r.mult) n *= r.mult;
     for (const [, , r] of list) { if (r.minus) n = Math.max(0, n - r.minus); if (r.keep) n = r.keep === 'down' ? Math.floor(n / 2) : Math.ceil(n / 2); if (r.cap != null) n = Math.min(n, r.cap); } return n; }; // préventions partielles après les augmentations
   const FG_WARD = /^Ward:(?:(\d+)|PayLife<(\d+)>)$/;
-  const FG_PREFER = new Set(['CantAttackUnless', 'CanAttackDefender', 'CombatDamageToughness', 'MustBlock', 'MustAttack']); // statiques Forge préférées à la lecture Oracle de la même ligne
+  const FG_PREFER = new Set(['CantAttackUnless', 'CanAttackDefender', 'CombatDamageToughness', 'MustBlock', 'MustAttack', 'CantAttack', 'CantBlock']); // statiques Forge préférées à la lecture Oracle de la même ligne ; CantAttack/CantBlock seulement sur Card.Self (la condition « unless … » ne survit pas à parseKw, alors que la restriction de zone sur d'autres créatures reste lue par le texte)
   const FG_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
   function fgKwKey(k) { k = String(k).trim(); let m; if (KW.includes(k.toLowerCase())) return k.toLowerCase();
     if (/^Protection from everything$/i.test(k) || /^Protection$/i.test(k)) return 'pro:all'; // « lose … protection … » (Shay Cormac)
@@ -1309,7 +1315,7 @@
       const levelRow = l.match(/^LEVEL\s+(\d+)(?:\s*[-–]\s*(\d+)|\+)\s+[\d*]+\/[\d*]+\s+.*\{T\}: Add\b/i);
       if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || (!levelRow && /^[^:"]{1,90}:/.test(l))) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
-      if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && (FG_PREFER.has(p.Mode) || (p.Mode === 'CantBeCast' && p.Phases)) && dSegs(p).some((x) => strip(x) === strip(l))) && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) continue;
+      if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && (String(p.Mode || '').split(',').some((m) => { m = m.trim(); return (m === 'CantAttack' || m === 'CantBlock') ? /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '')) : FG_PREFER.has(m); }) || (p.Mode === 'CantBeCast' && p.Phases)) && dSegs(p).some((x) => strip(x) === strip(l))) && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) continue;
       let mine = sc.stat.filter((p) => p.Description && dSegs(p).some((x) => strip(x) === strip(l))); const mineD = sc.stat.filter((p) => !p.Description && p.__desc && dSegs(p).some((x) => strip(x) === strip(l)));
       if (!mine.length && !mineD.length && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) {
         // Une ligne Oracle peut réunir PLUSIEURS statiques Forge écrites séparément (« Xantcha attacks each
@@ -1588,7 +1594,7 @@
         FlipCoinMod: { Result: /^(True|False)$/, CheckSVar: /./ },
         CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->Any(?:Color|Type)$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
         CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
-        CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner))*$/ } };
+        CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn))*$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
       // simple et partager les mêmes paramètres ; la statique est ensuite enregistrée sous chaque mode.
       const fgModes = (p) => { const q = String(p.Mode || '').split(',').map((x) => x.trim()).filter(Boolean); return q.length ? q : ['']; };
@@ -1603,10 +1609,11 @@
         // « Spell.IsTargeting Valid <filtre> » conditionne le flash (lu par fgSelfFlash).
         const cfTgt = modes.includes('CastWithFlash') && /^Spell\.IsTargeting Valid [A-Za-z][A-Za-z0-9.!+]*$/.test(p.ValidSA || '')
           && fgKnown(String(p.ValidSA).replace(/^Spell\.IsTargeting Valid /, ''));
-        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'PresentZone', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare'])
+        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'PresentZone', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare', 'CheckSVar', 'UnlessDefender'])
           && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
-          && cles.every((k) => p[k] == null || fgKnown(p[k])) && safe(p.IsPresent) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
-          && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+          && cles.every((k) => p[k] == null || fgKnown(p[k])) && (p.IsPresent == null || fgKnown(String(p.IsPresent).replace(/^Card\.Self$/, 'Card'))) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
+          && (p.UnlessDefender == null || (modes.includes('CantAttack') && /^HasCardsInGraveyard_[A-Za-z.]+_GE\d+$/.test(p.UnlessDefender))) // Vantress Gargoyle : lu au moment d'attaquer
+          && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|ExtraTurn)?$/.test(p.Condition || '')
           && /^(Player|Opponent|You)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
       };
       // « Creatures entering the battlefield or dying don't cause abilities to trigger » (Hushbringer, Elesh Norn) : lu par fire
@@ -1943,6 +1950,7 @@
     if (!pre && p.Condition === 'EnduringStory' && !(s.players[c.ctrl] || {}).story) return false;
     if (!pre && p.Condition === 'Blessing' && !(s.players[c.ctrl] || {}).blessing) return false;
     if (!pre && p.Condition === 'Monarch' && s.monarch !== c.ctrl) return false; // « As long as you're the monarch, … » (Dawnglade Regent)
+    if (!pre && p.Condition === 'ExtraTurn' && !(s.turn && s.turn.extra)) return false; // « can't attack during extra turns » (Medomai the Ageless)
     if (!pre && p.Condition && /^(Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)$/.test(p.Condition) && !fgCondKw(s, c.ctrl, p.Condition)) return false;
     const amount = (v) => fgAmount(s, it || {}, sc, v, ctx || { me: c, src: c, lki: [] });
     const cmp = (n, op) => { const m = String(op || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/); if (!m) return true; return fgCmp(n, m[1], /^\d+$/.test(m[2]) ? +m[2] : amount(m[2])); };
@@ -3291,6 +3299,7 @@
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fg:' + mode) continue; const p = st.fg;
       if (mode === 'CantAttack' && p.Target) continue; // « ne peut pas t'attaquer » : restriction de DIRECTION, lue au combat
+      if (mode === 'CantAttack' && p.UnlessDefender) continue; // Vantress Gargoyle : « sauf si le défenseur … », lu au moment d'attaquer
       if (p.Caster === 'You' && o2.pid != null && o2.pid !== o.ctrl) continue;
       if (p.Activator && o2.pid != null && !fgValid(s, o, p.Activator, { pid: o2.pid })) continue;
       if ((p.ForCost === 'True' && !o2.cost) || (p.ForCost === 'False' && o2.cost)) continue; // seulement pour payer un coût (ou jamais pour un coût)
@@ -3416,6 +3425,7 @@
         else if (tg === 'Planeswalker.YouCtrl') out.push({ src: o, pid: o.ctrl, pw: true });
         else if (tg === 'Player.CardOwner' && ownP) out.push({ src: o, pid: ownP, pw: false });
         else if (tg === 'Planeswalker.ControlledBy Player.CardOwner' && ownP) out.push({ src: o, pid: ownP, pw: true });
+        else if (tg === 'Player.attackedBySourceThisTurn' && c && s.turn && c.atkOn && c.atkOn.n === s.turn.n) for (const q of Object.keys(c.atkOn.q || {})) out.push({ src: o, pid: q, pw: false }); // Bloodthirster, Port Razer : ne peut réattaquer un joueur déjà attaqué ce tour
       }
     }
     return out;
@@ -3558,6 +3568,12 @@
     // « loses flying » (Marteau colossal) : la perte l'emporte sur toute source, y compris un mot-clé imprimé
     try { const fk = fx(s, c).kw || {}; for (const k in fk) if (fk[k] === false) delete outK[k]; } catch (e) {}
     if (outK.decayed) outK.cantBlock = true; // Décomposition accordée (KW$ Decayed) : ne peut pas bloquer
+    // Restrictions lues au combat : si le script Forge décrit la CantAttack/CantBlock de la carte elle-même
+    // (statique produite), le mot-clé de texte « Défenseur » / cantBlock ne s'applique pas à la place — la
+    // condition (« unless … », CheckSVar, UnlessDefender) est évaluée par canAttack/canBlockAny.
+    { const sts = info(s.db, c).statics || [];
+      if (outK.defender && sts.some((st) => st.scope === 'fg:CantAttack' && /^(?:Card\.)?Self$/i.test(String((st.fg || {}).ValidCard || '')))) delete outK.defender;
+      if (outK.cantBlock && sts.some((st) => st.scope === 'fg:CantBlock' && /^(?:Card\.)?Self$/i.test(String((st.fg || {}).ValidCard || '')))) delete outK.cantBlock; }
     return outK; }
   // Équipage / selle : force utilisée par une créature pour engager — endurance à la place de la force
   // (Interface Ace, Giant Ox) ou force augmentée de N (Cloudspire Captain, Dynamite Diver).
@@ -7376,6 +7392,7 @@
     { const m = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/); if (m) return fgKnown(m[3]); } // Iridescent Hornbeetle
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
     if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
+    if (base === 'PlayerCountPropertyYou$HasPropertyMaxSpeed') return true; // Hazoret, Godseeker : « unless you have max speed »
     if (base === 'Count$LifeOppsLostThisTurn') return true; // Rakdos, Lord of Riots
     if (base === 'Count$YouFlipThisTurn') return true; // Edgar, King of Figaro : pièces lancées ce tour-ci
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
@@ -7610,6 +7627,7 @@
     else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
     else if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') n = pst(s, you).lost || 0; // Essence Channeler
+    else if (base === 'PlayerCountPropertyYou$HasPropertyMaxSpeed') n = ((s.players[you] || {}).speed || 0) >= 4 ? 1 : 0; // Hazoret, Godseeker
     else if (base === 'Count$LifeOppsLostThisTurn') n = living(s).reduce((a, q) => a + (q === you ? 0 : (pst(s, q).lost || 0)), 0); // Rakdos, Lord of Riots
     else if (base === 'TriggeredDefendingPlayer$LifeTotal') { // PV du joueur défendu par l'attaquant déclencheur (Guild Artisan, Backgrounds)
       const dp = (it && it.ctxTgt != null && s.players[it.ctxTgt]) ? it.ctxTgt : (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null);
@@ -22056,6 +22074,7 @@
     const noXT = (q) => fgRepls(s, 'xturn').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid: q }));
     while ((s.extraTurns || []).length && (!L2.includes(s.extraTurns[s.extraTurns.length - 1]) || noXT(s.extraTurns[s.extraTurns.length - 1]))) { const q = s.extraTurns.pop(); if (L2.includes(q)) L(s, q, `${pn(s, q)} ne peut pas jouer de tour supplémentaire.`, [], 'sys'); }
     if (s.dayTime && s.turn) { const P0 = s.players[s.turn.pid]; const k0 = P0 && P0.castT && P0.castT.n === s.turn.n ? P0.castT.k : 0; if (s.dayTime === 'Day' && !k0) setDay(s, 'Night'); else if (s.dayTime === 'Night' && k0 >= 2) setDay(s, 'Day'); }
+    const xtraTurn = (s.extraTurns || []).length > 0; // tour supplémentaire (Medomai, Condition$ ExtraTurn)
     const next = (s.extraTurns || []).length ? s.extraTurns.pop() : nextLiving(s, s.turn.pid);
     for (const pid of s.order) if (s.players[pid].skipTurn) s.players[pid].skipTurn = 0;
     for (const c of bfCards(s)) if (c.unearthed) { St().moveCard(s, c.ctrl, c.id, { zone: 'exile' }, true); L(s, c.ctrl, `§0 (exhumé) est exilé.`, [c.key]); }
@@ -22082,6 +22101,7 @@
     }
     if (s.mind) mindEnd(s);
     s.turn = { pid: next, n: s.turn.n + 1, step: 'untap' };
+    if (xtraTurn) s.turn.extra = true;
     mindStart(s, 'turn');
     L(s, null, `— Tour ${s.turn.n} : ${pn(s, next)} —`, [], 'turn');
     fire(s, 'F:TurnBegin', { pid: next });
@@ -23247,6 +23267,15 @@
           if (fbid) { warn(s, pid, pwId ? '§0 ne peut pas attaquer §1 (§2).' : `§0 ne peut pas attaquer ${pn(s, a.def)} (§1).`,
             pwId ? [c.key, pwO.key, fbid.src.key] : [c.key, fbid.src.key]); return true; }
         }
+        // Forge CantAttack avec UnlessDefender$ (Vantress Gargoyle) : « ne peut pas attaquer sauf si le défenseur … »
+        if (a.def && s.players[a.def]) {
+          for (const [o, f] of fgStatsAll(s, 'CantAttack')) {
+            if (!f.UnlessDefender || !fgValid(s, o, f.ValidCard || 'Creature', { card: c })) continue;
+            const mm = /^HasCardsInGraveyard_([A-Za-z.]+)_GE(\d+)$/.exec(f.UnlessDefender); if (!mm) continue;
+            const gy = (s.players[a.def].zones.graveyard || []).map((id) => s.cards[id]).filter((x) => x && fgValid(s, o, mm[1], { card: x }));
+            if (gy.length < +mm[2]) { warn(s, pid, `§0 ne peut pas attaquer ${pn(s, a.def)} : son cimetière n'a pas ${mm[2]} carte(s) (§1).`, [c.key, o.key]); return true; }
+          }
+        }
         // « If a player does, creatures that player controls can't attack you or planeswalkers you control
         // until your next turn » (Orzhov Advokist) : restriction de direction portée par un effet temporaire.
         if (a.def && s.players[a.def]) {
@@ -23317,6 +23346,7 @@
             const miss2 = bfCards(s).find((c) => c.ctrl === pid && isCreature(s.db, c) && canAttack(s, c) && !cb.attackers[c.id] && fgValid(s, o, q.ValidCard || 'Creature', { card: c }));
             if (miss2) { warn(s, pid, 'Si une créature attaque, toutes doivent attaquer (§1) : §0 aussi.', [miss2.key, o.key]); return true; }
           }
+          if (ids.length === 1) { const lone0 = s.cards[ids[0]]; if (lone0 && kwOf(s, lone0).cantAlone) { warn(s, pid, '§0 ne peut pas attaquer ou bloquer seul(e).', [lone0.key]); return true; } } // Loyal Pegasus
           if (bad) { warn(s, pid, '§0 est provoqué(e) : il doit attaquer un autre joueur que celui qui l’a provoqué(e).', [bad.key]); return true; }
         }
         { const lone = ids.find((id) => s.cards[id] && /CARDNAME can only attack alone/i.test(info(s.db, s.cards[id]).text)); if (lone && ids.length > 1) { warn(s, pid, '§0 ne peut attaquer que seul(e).', [s.cards[lone].key]); return true; } }
@@ -23339,6 +23369,7 @@
           L(s, pid, `${p.name} paie {${taxTot}} pour attaquer (${taxBy.join(', ')})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [], 'combat');
         }
         cb.declared = true; const atkN = {}, atkDef = {}; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) { s.cards[id].atkTurn = s.turn.n; const ap = s.cards[id].ctrl; if (s.players[ap]) { s.players[ap].atkTurn = s.turn.n; atkN[ap] = (atkN[ap] || 0) + 1; (atkDef[ap] = atkDef[ap] || {})[cb.attackers[id]] = true; } } // « attackedThisTurn » (Kratos) + « unless you attacked this turn »
+        for (const id of Object.keys(cb.attackers)) { const cX = s.cards[id], qX = cb.attackers[id]; if (cX && qX && s.players[qX]) { const prq = cX.atkOn && cX.atkOn.n === s.turn.n ? cX.atkOn.q || {} : {}; cX.atkOn = { n: s.turn.n, q: Object.assign({}, prq, { [qX]: true }) }; } } // joueurs déjà attaqués ce tour (Bloodthirster, Port Razer)
         for (const ap in atkN) { const P = s.players[ap]; P.atkN = (P.atkN && P.atkN.n === s.turn.n) ? { n: s.turn.n, c: P.atkN.c + atkN[ap] } : { n: s.turn.n, c: atkN[ap] };
           P.atkDef = (P.atkDef && P.atkDef.n === s.turn.n) ? { n: s.turn.n, q: Object.assign({}, P.atkDef.q, atkDef[ap]) } : { n: s.turn.n, q: atkDef[ap] };
           P.atkYou = Object.assign({}, P.atkYou, atkDef[ap]); } // « attacked you during their last turn » (Weathered Sentinels)
@@ -23455,6 +23486,7 @@
           for (const b of myB) for (const [o, f] of fgStatsAll(s, 'CantBlockUnless')) if (fgValid(s, o, f.ValidCard || 'Creature', { card: s.cards[b] })) bt += +f.Cost;
           if (bt && !a.manual) { const plan = planPay(s, d, '', 0, bt, myB); if (!plan.ok) { warn(s, pid, `Bloquer coûte {${bt}} : pas assez de mana. Retire des bloqueurs.`); return true; }
             const paid = execPay(s, d, plan); L(s, d, `${pn(s, d)} paie {${bt}} pour bloquer${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [], 'combat'); } }
+        for (const d of myDefs) { const mine0 = Object.keys(cb.blockers).filter((b) => s.cards[b] && s.cards[b].ctrl === d); if (mine0.length === 1 && kwOf(s, s.cards[mine0[0]]).cantAlone) { warn(s, pid, '§0 ne peut pas attaquer ou bloquer seul(e).', [mine0[0].key]); return true; } } // Loyal Pegasus : pas seul bloqueur
         cb.pending = cb.pending.filter((q) => q !== pid);
         for (const d of myDefs) {
           const mine = Object.keys(cb.blockers).filter((b) => s.cards[b] && s.cards[b].ctrl === d);

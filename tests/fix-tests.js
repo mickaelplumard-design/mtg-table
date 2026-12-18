@@ -32849,5 +32849,143 @@ t('Scourge of the Skyclaves : force et endurance = 20 moins le plus haut total d
   return true;
 });
 
+// Bast, Panther Goddess : « can't attack or block unless you control three or more creatures » n'est PAS
+// Défenseur (parseKw posait defender à cause de « CARDNAME can't attack » et la carte ne pouvait plus
+// attaquer du tout, même avec trois créatures). Avec trois créatures : elle attaque et son déclencheur
+// « target attacking creature gets +X/+X, where X is the number of creatures you control » applique +3/+3.
+t("Bast, Panther Goddess : restriction conditionnelle non transformée en Défenseur, attaque et +X/+X", () => {
+  const setup = (nCre) => {
+    const s = H.game(db); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    const bast = H.add(s, 'A', k('Bast, Panther Goddess'), 'battlefield'); s.cards[bast].sick = false;
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+    if (nCre >= 3) { const g = H.add(s, 'A', k('Hill Giant'), 'battlefield'); s.cards[g].sick = false; }
+    H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    MT.Rules.sba(s);
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    return { s, bast, bear };
+  };
+  {
+    const { s, bast } = setup(2);
+    if (MT.Rules.kwOf(s, s.cards[bast]).defender) return 'Défenseur posé à tort sur Bast (interdiction conditionnelle)';
+    H.act(s, 'A', { type: 'attack', id: bast, def: 'B' });
+    if (s.combat.attackers[bast]) return 'Bast attaque avec seulement deux créatures (interdiction conditionnelle ignorée)';
+  }
+  {
+    const { s, bast, bear } = setup(3);
+    H.act(s, 'A', { type: 'attack', id: bast, def: 'B' });
+    if (!s.combat.attackers[bast]) return 'Bast ne peut pas attaquer avec trois créatures';
+    H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    const tr = (s.stack || []).find((x) => x.trig && /target attacking creature/i.test(String(x.text || '')));
+    if (!tr) return 'le déclencheur « whenever you attack » n’est pas sur la pile';
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    const p = MT.Rules.pt(s, s.cards[bear]);
+    if (p.p !== 5 || p.t !== 5) return 'l’ours devrait être 5/5 (+3/+3), lu ' + p.p + '/' + p.t;
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // même règle pour « can't block unless … » : Vantress Gargoyle ne doit pas être bloqué en permanence
+  {
+    const s = H.game(db); const g = H.add(s, 'A', k('Vantress Gargoyle'), 'battlefield'); MT.Rules.sba(s);
+    const kw = MT.Rules.kwOf(s, s.cards[g]);
+    if (kw.defender) return 'Défenseur posé à tort sur Vantress Gargoyle';
+    if (kw.cantBlock) return 'cantBlock posé à tort sur Vantress Gargoyle (interdiction conditionnelle)';
+  }
+  return true;
+});
+
+// Restrictions conditionnelles des statiques Forge lues au combat (CheckSVar, UnlessDefender, Condition,
+// direction) : mêmes cartes que le lot Bast — la condition doit être évaluée, pas ignorée.
+t("Restrictions Forge conditionnelles : Bontu, Rhonas, Hazoret, Vantress, Medomai, Wayward (condition lue)", () => {
+  const setup = (name, three) => {
+    const s = three ? H.game3(db) : H.game(db); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    const id = H.add(s, 'A', k(name), 'battlefield'); s.cards[id].sick = false;
+    H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    return { s, id };
+  };
+  const reset = (s) => { s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false }; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] }; };
+  const atk = (s, id, def) => { H.act(s, 'A', { type: 'attack', id, def: def || 'B' }); return !!s.combat.attackers[id]; };
+  { // Bontu : CheckSVar X EQ0 (une créature est morte ce tour)
+    const { s, id } = setup('Bontu the Glorified'); MT.Rules.sba(s);
+    if (atk(s, id)) return 'Bontu attaque sans qu’une créature soit morte ce tour';
+    const sac = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    MT.Rules.dealDamage(s, s.cards[sac], 'A', s.cards[sac], 2, false); MT.Rules.sba(s); reset(s);
+    if (!atk(s, id)) return 'Bontu ne peut pas attaquer après la mort d’une créature';
+  }
+  { // Rhonas : IsPresent Creature.Other+YouCtrl+powerGE4 EQ0
+    const { s, id } = setup('Rhonas the Indomitable'); MT.Rules.sba(s);
+    if (atk(s, id)) return 'Rhonas attaque sans autre créature de force ≥ 4';
+    const a = H.add(s, 'A', k('Serra Angel'), 'battlefield'); s.cards[a].sick = false; MT.Rules.sba(s); reset(s);
+    if (!atk(s, id)) return 'Rhonas ne peut pas attaquer avec une Serra Angel 4/4';
+  }
+  { // Hazoret : PlayerCountPropertyYou$HasPropertyMaxSpeed NE1
+    const { s, id } = setup('Hazoret, Godseeker'); MT.Rules.sba(s);
+    if (atk(s, id)) return 'Hazoret attaque sans vitesse maximale';
+    s.players.A.speed = 4; reset(s);
+    if (!atk(s, id)) return 'Hazoret ne peut pas attaquer à vitesse maximale';
+  }
+  { // Wayward Swordtooth : Count$Blessing.0.1 (bénédiction de la cité)
+    const { s, id } = setup('Wayward Swordtooth'); MT.Rules.sba(s);
+    if (atk(s, id)) return 'Wayward Swordtooth attaque sans la bénédiction';
+    s.players.A.blessing = true; reset(s);
+    if (!atk(s, id)) return 'Wayward Swordtooth ne peut pas attaquer avec la bénédiction';
+  }
+  { // Vantress Gargoyle : UnlessDefender$ HasCardsInGraveyard_Card_GE7 + CantBlock CheckSVar LT4
+    const { s, id } = setup('Vantress Gargoyle'); MT.Rules.sba(s);
+    if (atk(s, id)) return 'Vantress Gargoyle attaque avec un cimetière adverse vide';
+    if (MT.Rules.canBlockAny(s, s.cards[id], 'A')) return 'Vantress Gargoyle bloque sans 4 cartes en main';
+    for (let i = 0; i < 7; i++) H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    reset(s);
+    if (!atk(s, id)) return 'Vantress Gargoyle ne peut pas attaquer avec 7 cartes au cimetière adverse';
+    if (!MT.Rules.canBlockAny(s, s.cards[id], 'A')) return 'Vantress Gargoyle ne peut pas bloquer avec 4 cartes en main';
+  }
+  { // Medomai : Condition$ ExtraTurn
+    const { s, id } = setup('Medomai the Ageless'); MT.Rules.sba(s);
+    if (!atk(s, id)) return 'Medomai doit pouvoir attaquer pendant un tour normal';
+    reset(s); s.turn.extra = true;
+    if (atk(s, id)) return 'Medomai attaque pendant un tour supplémentaire';
+  }
+  return true;
+});
+
+// « CARDNAME can't attack or block alone » (Loyal Pegasus) : jamais seul attaquant ni seul bloqueur.
+t("Loyal Pegasus : ne peut pas attaquer seul, peut attaquer à deux", () => {
+  const s = H.game(db); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  const lp = H.add(s, 'A', k('Loyal Pegasus'), 'battlefield'); s.cards[lp].sick = false;
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[lp]).defender) return 'Loyal Pegasus ne doit pas recevoir Défenseur';
+  H.act(s, 'A', { type: 'attack', id: lp, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.combat.declared) return 'attaquer seule a été accepté pour Loyal Pegasus';
+  const g = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[g].sick = false; MT.Rules.sba(s);
+  H.act(s, 'A', { type: 'attack', id: g, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!s.combat.declared) return 'Loyal Pegasus + un autre attaquant devrait être accepté';
+  return true;
+});
+
+// CantAttack Target$ Player.attackedBySourceThisTurn (Bloodthirster, Port Razer) : ne peut pas réattaquer
+// le même joueur au cours d'un second combat du même tour, mais peut attaquer un autre joueur.
+t("Bloodthirster : ne peut pas réattaquer le joueur déjà attaqué ce tour, peut attaquer un autre", () => {
+  const s = H.game3(db); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  const bt = H.add(s, 'A', k('Bloodthirster'), 'battlefield'); s.cards[bt].sick = false;
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.sba(s);
+  H.act(s, 'A', { type: 'attack', id: bt, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' });
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false }; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  s.cards[bt].tapped = false;
+  H.act(s, 'A', { type: 'attack', id: bt, def: 'B' });
+  if (s.combat.attackers[bt]) return 'Bloodthirster réattaque le joueur déjà attaqué ce tour';
+  s.cards[bt].tapped = false;
+  H.act(s, 'A', { type: 'attack', id: bt, def: 'C' });
+  if (!s.combat.attackers[bt]) return 'Bloodthirster devrait pouvoir attaquer un autre joueur';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
