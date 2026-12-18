@@ -8350,7 +8350,7 @@
       // « you may remove a … counter from it » : la description du déclencheur porte le « may » même sans
       // OptionalDecider$ You (Biting-Palm Ninja, Purestrain Genestealer).
       const subCtrCost = seen.size === 1 && fgSubCounterCost(p.Cost) && (sc.trig.some((t) => t.Execute === ref && t.OptionalDecider === 'You') || fgMayCostDesc(sc, ref));
-      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && (/^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || '')) || (api0(p) === 'ImmediateTrigger.X' && String(sc.svar.X || '') === 'Count$xPaid'))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && (/^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || '')) || (api0(p) === 'ImmediateTrigger.X' && String(sc.svar.X || '') === 'Count$xPaid'))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME|Card)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -9068,6 +9068,18 @@
           it.x = nD;
           if (gotD) L(s, ctrl, `${pn(s, ctrl)} pioche ${gotD} carte(s) (coût de §0).`, [me.key]);
           ctx.cpaid = name;
+        }
+        // « you may exile N cards from your graveyard » (Emeritus of Ideation, Ultimecia) : coût ExileFromGrave<N/Card>
+        // payé à la résolution en choisissant N cartes de son propre cimetière.
+        const exGCN = /^ExileFromGrave<(\d+)\/Card>$/.exec(p.Cost || '');
+        if (exGCN && fgMayCostDesc(sc, ref)) {
+          const nEx = +exGCN[1];
+          const gyE = ((s.players[ctrl] && s.players[ctrl].zones.graveyard) || []).filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; });
+          if (gyE.length < nEx) return; // trop peu de cartes au cimetière : le coût n'est pas payable, « If you do » n'a pas lieu
+          const descE2 = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : exiler ${nEx} carte(s) de ton cimetière ? (« ${descE2} »)`,
+            { op: 'fgExileGraveN', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, n: nEx }, it.key);
+          return;
         }
         const exGC = /^ExileFromGrave<1\/([^>]+)>$/.exec(p.Cost || '');
         if (exGC && /^CARDNAME$/i.test(exGC[1]) && fgMayCostDesc(sc, ref)) { // « you may exile this card from your graveyard » (Kozilek's Return, Ugin's Binding)
@@ -19001,6 +19013,17 @@
     if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
   }
   function answerMulti(s, ch, values) {
+    if (ch.op && ch.op.op === 'fgExileGraveN') { // cartes exilées du cimetière pour le coût « ExileFromGrave<N/Card> »
+      const oG = ch.op; const me = s.cards[oG.srcId]; const fe = me && fgEntry(s, oG.it); if (!fe) return;
+      const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; }))].slice(0, oG.n);
+      if (ids.length < oG.n) { L(s, ch.pid, `Coût non payé : il faut exiler ${oG.n} carte(s) de son cimetière.`, [], 'sys'); return; }
+      for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner || ch.pid, id, { zone: 'exile' }, true); }
+      me.fgExCards = ids.slice();
+      const keysE = ids.map((id) => s.cards[id].key);
+      L(s, ch.pid, `${pn(s, ch.pid)} exile ${oG.n} carte(s) de son cimetière (coût de §${oG.n}) : ${keysE.map((_, k) => '§' + k).join(', ')}.`, keysE.concat([ch.key]));
+      forgeRun(s, oG.it, fe.sc, oG.ref, { me, src: me, lki: oG.lki || [], ti: oG.ti || 0, cpaid: oG.ref });
+      return;
+    }
     if (ch.op && ch.op.op === 'fgForageExile') { // cartes exilées du cimetière pour le coût « Forage »
       const oF = ch.op;
       const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; }))].slice(0, 3);
@@ -21249,6 +21272,25 @@
         execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.cost} (§0).`, [ch.key]); }
       const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
       addPick(s, ch.pid, `§0 : quelle carte défausser (coût) ?`, hand, { op: 'fgDiscCostPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti }, ch.key, hand.length, hand.map(nm));
+      return;
+    }
+    if (o.op === 'fgExileGraveN') { // coût « ExileFromGrave<N/Card> » (Emeritus of Ideation, Ultimecia)
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} n’exile rien de son cimetière.`, [ch.key]); return; }
+      const gyE = ((s.players[ch.pid] || {}).zones || {}).graveyard || [];
+      const candsE = gyE.filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; });
+      if (candsE.length < o.n) { L(s, ch.pid, `Coût non payé : il faut exiler ${o.n} carte(s) de son cimetière.`, [ch.key], 'sys'); return; }
+      if (candsE.length === o.n) {
+        for (const id of candsE) { const cc = s.cards[id]; St().moveCard(s, cc.owner || ch.pid, id, { zone: 'exile' }, true); }
+        me.fgExCards = candsE.slice();
+        const keysE = candsE.map((id) => s.cards[id].key);
+        L(s, ch.pid, `${pn(s, ch.pid)} exile ${o.n} carte(s) de son cimetière (coût de §${o.n}) : ${keysE.map((_, k) => '§' + k).join(', ')}.`, keysE.concat([ch.key]));
+        forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+        return;
+      }
+      addMulti(s, ch.pid, `§0 : choisis ${o.n} cartes de ton cimetière à exiler (coût).`,
+        candsE.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })),
+        { op: 'fgExileGraveN', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, n: o.n }, ch.key);
       return;
     }
     if (o.op === 'fgExileCost') { // coût « ExileFromGrave<1/Card.TriggeredCards> » (Conspiracy Theorist)

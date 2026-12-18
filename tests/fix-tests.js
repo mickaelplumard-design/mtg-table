@@ -33903,5 +33903,56 @@ t('Lot 690 : Bala Ged Thief — la cible révèle autant de cartes que d’Alli�
   return true;
 });
 
+const EMERITUS_691 = { key: 'emeritus691', name: 'Emeritus of Ideation', nameFr: null,
+  type: 'Creature — Human Wizard', typeFr: null, cost: '{3}{U}{U}', cmc: 5, power: '5', toughness: '5', loyalty: null, layout: 'prepare',
+  text: "Flying, ward {2}\nThis creature enters prepared.\nWhenever this creature attacks, you may exile eight cards from your graveyard. If you do, this creature becomes prepared.\n//\nTarget player draws three cards.",
+  textFr: null,
+  faces: [
+    { name: 'Emeritus of Ideation', nameFr: null, type: 'Creature — Human Wizard', cost: '{3}{U}{U}', text: "Flying, ward {2}\nThis creature enters prepared.\nWhenever this creature attacks, you may exile eight cards from your graveyard. If you do, this creature becomes prepared.", power: '5', toughness: '5' },
+    { name: 'Ancestral Recall', nameFr: null, type: 'Instant', cost: '{U}', text: 'Target player draws three cards.' }],
+  forge: ['Name:Emeritus of Ideation', 'K:Flying', 'K:Ward:2', 'K:ETBReplacement:Other:DBPrepare',
+    'SVar:DBPrepare:DB$ AlterAttribute | Attributes$ Prepared | SpellDescription$ This creature enters prepared.',
+    'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigPrepare | TriggerDescription$ Whenever this creature attacks, you may exile eight cards from your graveyard. If you do, this creature becomes prepared.',
+    'SVar:TrigPrepare:AB$ AlterAttribute | Cost$ ExileFromGrave<8/Card> | Attributes$ Prepared',
+    'AlternateMode:Prepare', 'ALTERNATE', 'CopyFaceFrom:Ancestral Recall'].join('\n') };
+
+t('Lot 691 : Emeritus of Ideation — coût ExileFromGrave<8/Card> : 8 cartes exilées et la carte devient préparée', () => {
+  const db2 = Object.assign({}, db, { emeritus691: EMERITUS_691 });
+  const cov = MT.Rules.coverage(db2, 'emeritus691');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes ' + JSON.stringify(gaps);
+  const att = () => { const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 71, step: 'attackers' }; s.prio = { pid: 'A', passed: [] }; return s; };
+  const toStack = (s) => { for (let i = 0; i < 40 && s.stack.length && !(s.choices || []).length; i++) { const p = s.prio ? s.prio.pid : 'A'; H.act(s, p, { type: 'pass' }); } };
+  // coût payé : 10 cartes au cimetière → question, choix de 8, 8 exilées, préparé
+  const s = att(); const em = H.add(s, 'A', 'emeritus691', 'battlefield'); s.cards[em].prepared = false;
+  const gy = []; for (let i = 0; i < 10; i++) gy.push(H.add(s, 'A', k('Island'), 'graveyard'));
+  attackWith(s, em); toStack(s);
+  const ask = (s.choices || [])[0];
+  if (!ask || ask.kind !== 'ask' || ask.pid !== 'A') return 'question oui/non attendue : ' + JSON.stringify(ask && { kind: ask.kind, pid: ask.pid }) + ' | ' + JSON.stringify(H.log(s, 3));
+  const y0 = H.yes, m0 = H.multiValues;
+  H.yes = true; H.multiValues = gy.slice(0, 8);
+  try { H.resolve(s); } finally { H.yes = y0; H.multiValues = m0; }
+  const ex = gy.filter((id) => H.zone(s, id) === 'exile').length, gyL = gy.filter((id) => H.zone(s, id) === 'graveyard').length;
+  if (ex !== 8 || gyL !== 2) return `exil=${ex} (8 attendu), cimetière=${gyL} (2 attendu)`;
+  if (!s.cards[em].prepared) return 'la carte n’est pas devenue préparée';
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle : ' + JSON.stringify(H.log(s, 4));
+  // refus : rien n'est exilé, la carte n'est pas préparée
+  const s2 = att(); const em2 = H.add(s2, 'A', 'emeritus691', 'battlefield'); s2.cards[em2].prepared = false;
+  const gy2 = []; for (let i = 0; i < 9; i++) gy2.push(H.add(s2, 'A', k('Island'), 'graveyard'));
+  attackWith(s2, em2); toStack(s2);
+  const y1 = H.yes; H.yes = false;
+  try { H.resolve(s2); } finally { H.yes = y1; }
+  if (gy2.some((id) => H.zone(s2, id) !== 'graveyard')) return 'refus : des cartes ont quitté le cimetière';
+  if (s2.cards[em2].prepared) return 'refus : la carte est devenue préparée';
+  // moins de huit cartes au cimetière : coût impossible, aucune question, pas préparé
+  const s3 = att(); const em3 = H.add(s3, 'A', 'emeritus691', 'battlefield'); s3.cards[em3].prepared = false;
+  const gy3 = []; for (let i = 0; i < 5; i++) gy3.push(H.add(s3, 'A', k('Island'), 'graveyard'));
+  attackWith(s3, em3); toStack(s3);
+  if ((s3.choices || []).length) return 'question posée alors que le coût est impossible';
+  H.resolve(s3);
+  if (gy3.some((id) => H.zone(s3, id) !== 'graveyard') || s3.cards[em3].prepared) return 'coût impossible : la carte devient préparée ou exile des cartes';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
