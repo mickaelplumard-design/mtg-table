@@ -1649,7 +1649,9 @@
         && p.SharedKeywordsZone === 'Exile' && p.SharedRestrictions === 'Card.ExiledWithSource' && !!p.AddKeyword
         && only(p, ['Mode', 'Affected', 'EffectZone', 'SharedKeywordsZone', 'SharedRestrictions', 'AddKeyword', 'Description'])
         && String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k));
-      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
+      // « This spell can't be copied » (CantBeCopied, EffectZone$ Stack) : lu par copySpell
+      const cbc = (p) => p.Mode === 'CantBeCopied' && only(p, ['Mode', 'ValidCard', 'EffectZone', 'Description', 'Condition']) && /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '').trim()) && /^(?:Stack|Battlefield)?$/.test(String(p.EffectZone || '')) && (!p.Condition || p.Condition === 'PlayerTurn');
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
           let fgActs0 = null;
@@ -2432,6 +2434,7 @@
       if ((m = l.match(/^As long as an opponent['’]s life total is less than half their starting life total, CARDNAME has (indestructible)$/i))) {
         out.push({ scope: 'self', perOppHalfLife: true, p: 0, t: 0, kw: [m[1].toLowerCase()] }); continue;
       }
+      if (/^(?:CARDNAME|this spell) can['’]t be copied$/i.test(l)) { out.push({ scope: 'self', noCopy: true, p: 0, t: 0, kw: [] }); continue; } // textes sans script Forge (Display of Power…)
       if (/^As (?:CARDNAME|this Aura) is turned face up, you may attach it to a creature$/i.test(l)) { out.push({ scope: 'flipAttach' }); continue; } // Gift of Doom
       if (/^During your turn, each creature assigns combat damage equal to its toughness rather than its power$/i.test(l)) { out.push({ scope: 'all', duringTurn: true, p: 0, t: 0, kw: ['toughDmg'] }); continue; } // Baldin, Century Herdmaster
       if ((m = l.match(/^Each creature you control(?: with (\w+))? assigns combat damage equal to its toughness rather than its power( and can attack as though it didn't have \w+)?$/i))) {
@@ -4548,8 +4551,17 @@
 
   // ---------- Pile ----------
   // Copie d'un sort ou d'une capacité activée sur la pile (mêmes cibles, modifiables avec « Changer les cibles ») ; une copie n'a pas de carte.
+  // « This spell can't be copied » (CantBeCopied de Forge ou texte seul) : aucune copie n'est créée (707.10)
+  function cantBeCopied(s, src) {
+    if (!src || !src.key) return false;
+    const txt = String(src.text || (s.db[src.key] || {}).text || '');
+    if (/^(?:CARDNAME|this (?:spell|ability)) can['’]t be copied/im.test(txt)) return true;
+    let i = null; try { i = info(s.db, { key: src.key }); } catch (e) {}
+    return !!(i && (i.statics || []).some((st) => st.noCopy || st.scope === 'fgcbc'));
+  }
   function copySpell(s, pid, src, n) {
     if (!src || (src.kind !== 'spell' && src.kind !== 'ability')) return [];
+    if (cantBeCopied(s, src)) { L(s, pid, `§0 ne peut pas être copié(e).`, [src.key], 'sys'); return []; }
     // Thunderclap Drake : « copy it for each time you've cast your commander » — zéro lancement = ZÉRO copie
     // (un compte absent vaut 1 ; seul un compte calculé à 0 n'copie rien).
     if (n == null) n = 1;
@@ -15785,6 +15797,7 @@
       [/^(?:then )?(?:that player|they|its controller|its owner) shuffles?(?: (?:their|his or her) library)?$/, () => {}],
       [/^(?:CARDNAME|this spell) costs .+ less to cast.*$/, () => {}],
       [/^(?:CARDNAME|this spell) can't be countered(?: by .+)?$/, () => {}],
+      [/^(?:CARDNAME|this spell) can['’]t be copied(?: by .+)?\.?$/, () => {}], // appliqué par cantBeCopied (copySpell)
       [/^as an additional cost to cast CARDNAME, .+$/, () => {}],
       [/^this ability triggers only once each turn$/, () => {}],
       [/^this ability costs \{\d+\} less to activate for each .+ you control$/, () => {}],

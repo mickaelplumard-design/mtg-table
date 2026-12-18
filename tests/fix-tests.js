@@ -31959,5 +31959,96 @@ t('Intégration Friday : Crystalline Giant — sonde UniqueType (exclusion et de
   return true;
 });
 
+
+// Display of Power : « This spell can't be copied. Copy any number of target instant and/or sorcery spells.
+// You may choose new targets for the copies. » (CantBeCopied EffectZone$ Stack + CopySpellAbility).
+// La ligne « can't be copied » partait en « ✋ à faire à la main » et Flare of Duplication copiait le sort.
+t('Display of Power : copie un éphémère ciblé, et ne peut pas être copié (Flare of Duplication)', () => {
+  const FD = "Name:Display of Power\nS:Mode$ CantBeCopied | ValidCard$ Card.Self | EffectZone$ Stack | Description$ This spell can't be copied.\nA:SP$ CopySpellAbility | ValidTgts$ Instant,Sorcery | TargetMin$ 0 | TargetMax$ X | TgtPrompt$ Select any number of target instant and sorcery spells | TargetType$ Spell | MayChooseTarget$ True | SpellDescription$ Copy any number of target instant and/or sorcery spells. You may choose new targets for the copies.\nSVar:X:Count$ValidStack Card";
+  const db2 = Object.assign({}, db, {
+    dop: { key: 'dop', name: 'Display of Power', type: 'Instant', cost: '{1}{R}{R}', cmc: 3,
+      text: "This spell can't be copied.\nCopy any number of target instant and/or sorcery spells. You may choose new targets for the copies.", forge: FD },
+  });
+  const cov = MT.Rules.coverage(db2, 'dop');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1. il copie un éphémère sur la pile : la copie et l'original font piocher 6 cartes au total
+  const s = H.game(db2);
+  for (let i = 0; i < 12; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const dop = H.add(s, 'A', 'dop', 'hand');
+  const harm = H.add(s, 'A', k('Harmonize'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: harm, free: true });
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: dop, free: true });
+  const it = s.stack.find((x) => x.key === 'dop');
+  if (!it) return 'Display of Power n’est pas sur la pile : ' + JSON.stringify(H.log(s, 4));
+  const hs = s.stack.find((x) => x.key === k('Harmonize'));
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (!cands.some((x) => x.sid === hs.sid)) return 'l’éphémère sur la pile n’est pas proposé : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ sid: hs.sid }] });
+  const h0 = s.players.A.zones.hand.length;
+  H.resolve(s, 40);
+  const drawn = s.players.A.zones.hand.length - h0;
+  if (drawn !== 6) return 'pioche = ' + drawn + ' (6 attendues : copie + original)';
+  if (s.log.some((e) => e.kind === 'manual')) return 'une ligne reste « à faire à la main » : ' + JSON.stringify(s.log.filter((e) => e.kind === 'manual'));
+  // 2. Flare of Duplication cible Display of Power : aucune copie n'est créée
+  const s2 = H.game(db2);
+  for (let i = 0; i < 6; i++) H.add(s2, 'A', k('Island'), 'library');
+  const d2 = H.add(s2, 'A', 'dop', 'hand');
+  const opt = H.add(s2, 'A', k('Opt'), 'hand');
+  const flare = H.add(s2, 'A', k('Flare of Duplication'), 'hand');
+  s2.prio = { pid: 'A', passed: [] };
+  H.act(s2, 'A', { type: 'cast', id: opt, free: true });
+  s2.prio = { pid: 'A', passed: [] };
+  H.act(s2, 'A', { type: 'cast', id: d2, free: true });
+  const d2it = s2.stack.find((x) => x.key === 'dop');
+  const optIt = s2.stack.find((x) => x.key === k('Opt'));
+  if (!d2it || !optIt) return 'sorts absents de la pile (2)';
+  H.act(s2, 'A', { type: 'setTargets', sid: d2it.sid, targets: [{ sid: optIt.sid }] });
+  s2.prio = { pid: 'A', passed: [] };
+  H.act(s2, 'A', { type: 'cast', id: flare, free: true });
+  const fl = s2.stack.find((x) => x.key === k('Flare of Duplication'));
+  H.act(s2, 'A', { type: 'setTargets', sid: fl.sid, targets: [{ sid: d2it.sid }] });
+  H.resolve(s2, 40);
+  if (s2.log.some((e) => /copie §0/.test(e.msg) && (e.refs || []).includes('dop'))) return 'Display of Power a été copié (interdit) : ' + JSON.stringify(s2.log.slice(-6));
+  if (!s2.log.some((e) => /ne peut pas être copié/.test(e.msg) && (e.refs || []).includes('dop'))) return 'refus de copie absent du journal : ' + JSON.stringify(s2.log.slice(-6));
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Display of Power — un sort sans script Forge portant « This spell can't be copied. » refuse aussi la copie.
+t('Intégration Friday : Display of Power — sonde texte seul (CantBeCopied sans Forge)', () => {
+  const db2 = Object.assign({}, db, {
+    dopTxt: { key: 'dopTxt', name: 'Sonde non copiable', type: 'Instant', cost: '{1}{R}', cmc: 2,
+      text: "This spell can't be copied.\nDraw a card." },
+  });
+  const s = H.game(db2);
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Island'), 'library');
+  const opt = H.add(s, 'A', k('Opt'), 'hand');
+  const d = H.add(s, 'A', 'dopTxt', 'hand');
+  const flare = H.add(s, 'A', k('Flare of Duplication'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: opt, free: true });
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: d, free: true });
+  const dIt = s.stack.find((x) => x.key === 'dopTxt');
+  const optIt = s.stack.find((x) => x.key === k('Opt'));
+  if (!dIt || !optIt) return 'sorts absents de la pile';
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: flare, free: true });
+  const fl = s.stack.find((x) => x.key === k('Flare of Duplication'));
+  if (!fl) return 'Flare of Duplication absente de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: fl.sid, targets: [{ sid: dIt.sid }] });
+  H.resolve(s, 40);
+  if (!s.log.some((e) => /ne peut pas être copié/.test(e.msg) && (e.refs || []).includes('dopTxt'))) {
+    return 'refus de copie absent du journal : ' + JSON.stringify(s.log.slice(-6));
+  }
+  if (s.log.some((e) => /copie §0/.test(e.msg) && (e.refs || []).includes('dopTxt'))) {
+    return 'le sort texte seul a été copié (interdit) : ' + JSON.stringify(s.log.slice(-6));
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
