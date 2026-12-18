@@ -31056,5 +31056,39 @@ t('The Gitrog, Ravenous Ride : sacrifie une créature qui l’a sellé, pioche s
   return true;
 });
 
+t('Silverquill Lecturer : les sorts de créature que vous lancez ont la démonstration (copie + un adversaire copie aussi)', () => {
+  const K2 = 'silverquill:test';
+  const FG = [
+    'Name:Silverquill Lecturer',
+    'S:Mode$ Continuous | Affected$ Card.Creature+YouCtrl+wasCast | AffectedZone$ Stack | AddKeyword$ Demonstrate | Description$ Creature spells you cast have demonstrate. (Whenever you cast a creature spell, you may copy it. If you do, choose an opponent to also copy it. Each copy becomes a token.)',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    [K2]: { key: K2, name: 'Silverquill Lecturer', type: 'Creature — Kor Wizard', cost: '{4}{W}', cmc: 5, power: '3', toughness: '3',
+      text: 'Creature spells you cast have demonstrate. (Whenever you cast a creature spell, you may copy it. If you do, choose an opponent to also copy it. Each copy becomes a token.)', forge: FG },
+  });
+  // contre-épreuve : sans Silverquill sur le champ, lancer une créature ne pose aucune question de démonstration
+  const s0 = H.game(db2);
+  const b0 = H.add(s0, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s0, 'A', { type: 'cast', id: b0, free: true });
+  if ((s0.choices || []).some((c) => c.kind === 'ask')) return 'démonstration proposée sans Silverquill (' + JSON.stringify((s0.choices || []).map((c) => c.kind)) + ')';
+  // avec Silverquill : le sort de créature reçoit la démonstration, on accepte → deux copies, l'adversaire en a une
+  const s = H.game(db2);
+  H.add(s, 'A', K2, 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bears, free: true });
+  const ask = (s.choices || []).find((c) => c.kind === 'ask');
+  if (!ask) return 'aucune question de démonstration posée (choix=' + JSON.stringify((s.choices || []).map((c) => c.kind)) + ')';
+  H.yes = true; H.answer(s); H.yes = true;
+  const wrt = k('Grizzly Bears');
+  const stk = (s.stack || []).filter((it) => it.kind === 'spell' && it.key === wrt);
+  if (stk.length !== 3) return 'copies sur la pile = ' + stk.length + ' (3 attendues : original + une copie + celle de l’adversaire)';
+  const ctrls = stk.map((it) => it.ctrl).sort().join(',');
+  if (ctrls !== 'A,A,B') return 'contrôleurs des sorts = ' + ctrls + ' (A,A,B attendu)';
+  const cov = MT.Rules.coverage(db2, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

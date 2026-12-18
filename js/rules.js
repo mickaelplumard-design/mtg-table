@@ -6019,7 +6019,30 @@
       addAsk(s, pid, `Extorsion de ${St().cardName(s, o)} : payer {W/B} pour que chaque adversaire perde 1 PV (et tu les gagnes) ?`, { op: 'mayPay', it: { ctrl: pid, key: o.key, srcId: o.id, targets: [] }, srcId: o.id, life: 0, cost: '{W/B}', yes: 'each opponent loses 1 life. You gain ' + living(s).filter((q) => q !== pid).length + ' life', no: '' }, o.key);
     // Tempête : une copie pour chaque sort lancé avant celui-ci ce tour-ci (par tous les joueurs)
     if (/^Gravestorm\b/m.test(i.text)) { const n = s.gyBf && s.gyBf.n === s.turn.n ? s.gyBf.k : 0; if (n > 0) { L(s, pid, `Tempête funèbre : ${n} copie(s) de §0.`, [c.key]); copySpell(s, pid, item, n); } } // 702.69
-    if (/^Demonstrate\b/m.test(i.text)) addAsk(s, pid, `Démonstration (${St().cardName(s, c)}) : copier ce sort ? (un adversaire choisi en aura aussi une copie)`, { op: 'demo', sid: item.sid }, c.key); // 702.144
+    // 702.144 : Démonstration, écrite sur le sort ou accordée par une statique de champ de bataille
+    // (Silverquill Lecturer : S:Mode$ Continuous | Affected$ Card.Creature+YouCtrl+wasCast | AffectedZone$ Stack | AddKeyword$ Demonstrate).
+    let hasDemo = /^Demonstrate\b/m.test(i.text);
+    if (!hasDemo) for (const o of bfCards(s)) {
+      if (o.faceDown) continue;
+      for (const st of (info(s.db, o).statics || [])) {
+        if (!st.fg || String(st.fg.AffectedZone || '') !== 'Stack' || !/\bDemonstrate\b/i.test(String(st.fg.AddKeyword || ''))) continue;
+        if (!fgValid(s, o, st.fg.Affected || '', { card: c })) continue;
+        // Condition de la statique (The Twelfth Doctor : « le premier sort lancé ce tour d'ailleurs que de la
+        // main ») : le sort en cours n'est pas encore compté dans « les sorts lancés ce tour ».
+        if (st.fg.CheckSVar || st.fg.Condition || st.fg.IsPresent) {
+          const T0 = s.castsT; let swapped = false;
+          if (st.fg.CheckSVar && T0 && T0.n === s.turn.n && T0.ids.length && T0.ids[T0.ids.length - 1] === c.id && /ThisTurnCast_/.test(String((st.sc || {}).svar[st.fg.CheckSVar] || ''))) {
+            s.castsT = { n: T0.n, ids: T0.ids.slice(0, -1), by: (T0.by || []).slice(0, -1) }; swapped = true;
+          }
+          let condOk = false;
+          try { condOk = fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }, ''); } finally { if (swapped) s.castsT = T0; }
+          if (!condOk) continue;
+        }
+        hasDemo = true; break;
+      }
+      if (hasDemo) break;
+    }
+    if (hasDemo) addAsk(s, pid, `Démonstration (${St().cardName(s, c)}) : copier ce sort ? (un adversaire choisi en aura aussi une copie)`, { op: 'demo', sid: item.sid }, c.key); // 702.144
     { const spent = chk.plan ? chk.plan.spent || 0 : 0; for (const o of bfCards(s)) if (o.ctrl === pid && /^Increment\b/m.test(info(s.db, o).text) && spent > Math.min(pt(s, o).p, pt(s, o).t)) pushItem(s, { kind: 'ability', trig: true, srcId: o.id, key: o.key, ctrl: pid, text: 'Put a +1/+1 counter on CARDNAME.', cond: 'incrément', needT: false, nT: 0 }); } // 702.181
     if (i.rmods.some((m) => m.k === 'storm')) { const n = s.order.reduce((a, q) => a + (s.players[q].castT && s.players[q].castT.n === s.turn.n ? s.players[q].castT.k : 0), 0) - 1; if (n > 0) { L(s, pid, `Tempête : ${n} copie(s) de §0.`, [c.key]); copySpell(s, pid, item, n); } }
     // Thousand-Year Storm : une copie par autre éphémère/rituel lancé par ce joueur avant celui-ci ce tour-ci
@@ -20939,7 +20962,7 @@
   const fgMc = (x) => String(x).trim().split(/\s+/).map((y) => '{' + y + '}').join('');
   function zkwTxt(k) {
     const [n, a, b] = String(k).trim().split(':');
-    if (/^(Convoke|Improvise|Cascade|Storm|Split second|Retrace|Delve|Deathtouch|Lifelink)$/.test(n) && a == null) return n;
+    if (/^(Convoke|Improvise|Cascade|Storm|Split second|Retrace|Delve|Deathtouch|Lifelink|Demonstrate)$/.test(n) && a == null) return n;
     if (n === 'Affinity' && /^[A-Z][a-z]+$/.test(a || '') && b == null) return 'Affinity for ' + a.toLowerCase() + 's';
     if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }
     if (n === 'Unearth' && /^[0-9WUBRGCX ]+$/.test(a || '') && b == null) return 'Unearth ' + fgMc(a); // Solemn Doomguide
