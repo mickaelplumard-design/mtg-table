@@ -7183,7 +7183,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -22908,6 +22908,7 @@
           L(s, it.ctrl, `Capacité de §0 annulée faute de cible : mana et permanents rendus.`, [it.key], 'sys');
           return true;
         }
+        const retApp = !!it.retargetAppend; it.retargetAppend = false;
         delete it.retarget;
         // ValidTgts du nœud Forge qui décrit CHAQUE cible (Saheeli : la 2ᵉ est « un autre artefact ou créature »,
         // que targetLegal refuse parce que le texte parle d'abord d'un artefact). On l'ajoute en secours de
@@ -22997,15 +22998,29 @@
             const paid = execPay(s, it.ctrl, plan);
             L(s, it.ctrl, `${pn(s, it.ctrl)} paie {${taxTgt}} (taxe de ${St().cardName(s, taxSrc)})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [taxSrc.key], 'cast');
           } }
-        it.targets = list; it.needT = false;
-        if (it.optionalTargets || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(list.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
+        const finalTg = retApp ? (it.tgtCtl || []).concat(list) : list;
+        it.targets = finalTg; it.needT = false;
+        // Capacité avec une cible choisie par un adversaire (Cuombajj Witches) : après les cibles du
+        // contrôleur, la main passe à un adversaire pour la ou les siennes (deux temps, même mécanique
+        // de `retarget` que Karplusan Minotaur). `tgtCtl` garde les cibles déjà choisies par le contrôleur.
+        if (it.tgtOpp && !retApp) {
+          const chooser = living(s).find((q) => q !== it.ctrl);
+          if (chooser) {
+            it.tgtCtl = finalTg.slice(); it.targets = []; it.retarget = chooser; it.retargetAppend = true;
+            it.needT = true; it.nT = it.tgtOpp;
+            L(s, it.ctrl, `🎯 ${pn(s, chooser)} choisit ${it.tgtOpp > 1 ? it.tgtOpp + ' cibles' : 'la cible'} de §0 (effet de la carte).`, [it.key]);
+            return true;
+          }
+        }
+        if (retApp) { it.tgtCtl = null; delete it.tgtOpp; }
+        if (it.optionalTargets || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(finalTg.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
         { const card0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] ? s.cards[it.cardId] : null;
           const tt0 = card0 && info(s.db, card0).rmods.find((m) => m.k === 'tgtTax'); // « coûte {W}{U} de plus par cible au-delà de la première » (Forge RaiseCost Relative)
           const sc0 = !tt0 && card0 && info(s.db, card0).text.match(/^(?:Strive — )?(?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im);
           const perT = tt0 ? tt0.cost : sc0 && sc0[1];
-          if (perT && list.length > 1) { const cost = perT.repeat(list.length - 1); const plan = planPay(s, it.ctrl, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
-          if (plan.ok) { const paid = execPay(s, it.ctrl, plan); L(s, it.ctrl, `${pn(s, it.ctrl)} paie ${cost} (effort, ${list.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${list.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
-        for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = list;
+          if (perT && finalTg.length > 1) { const cost = perT.repeat(finalTg.length - 1); const plan = planPay(s, it.ctrl, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
+          if (plan.ok) { const paid = execPay(s, it.ctrl, plan); L(s, it.ctrl, `${pn(s, it.ctrl)} paie ${cost} (effort, ${finalTg.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${finalTg.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
+        for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = finalTg;
         const refs = []; const names = it.targets.map((x) => { if (x.pid) return pn(s, x.pid); if (x.id && s.cards[x.id]) { refs.push(s.cards[x.id].key); return '§' + (refs.length - 1); } if (x.sid) { const o = s.stack.find((y) => y.sid === x.sid); if (o) { refs.push(o.key); return '§' + (refs.length - 1) + ' (pile)'; } } return '?'; });
         refs.push(it.key);
         L(s, pid, `🎯 Cibles de §${refs.length - 1} : ${names.join(', ') || 'aucune'}.`, refs);
@@ -23169,6 +23184,25 @@
         // Et « Two target creatures … » (TargetMin$ 2) : le texte de l'effet ne répète pas le mot « target »,
         // countTargets n'en voit qu'une alors que la capacité en exige deux (Secret Tunnel).
         if (ab.fgx) { try { const dN = ab.gainKey && s.db[ab.gainKey] ? s.db[ab.gainKey] : s.db[c.copyOf || c.key]; const ndT = fgNode(fgScript(dN, dN.name || info(s.db, c).name), ab.fgx); if (ndT && ndT.ValidTgts) nT = Math.max(nT, Math.max(1, +(ndT.TargetMin || 1))); } catch (e) {} }
+        // Cible(s) choisie(s) par un adversaire dans une capacité AVEC cibles du contrôleur
+        // (« deals 1 damage to any target and 1 damage to any target of an opponent's choice », Cuombajj
+        // Witches) : le contrôleur ne choisit que ses propres cibles, l'adversaire choisit les autres
+        // juste après (même mécanique de `retarget` que Karplusan Minotaur, en deux temps).
+        let tgtOppN = 0;
+        if (ab.fgx) { try {
+          const dO = ab.gainKey && s.db[ab.gainKey] ? s.db[ab.gainKey] : s.db[c.copyOf || c.key];
+          const scO = fgScript(dO, dO.name || info(s.db, c).name);
+          let ndO = fgNode(scO, ab.fgx), gO = 0, tgtOwnN = 0;
+          while (ndO && gO++ < 8) {
+            if (ndO.ValidTgts) {
+              const mxO = ndO.TargetMax && /^[0-9]+$/.test(String(ndO.TargetMax)) ? +ndO.TargetMax : 1;
+              if (/^(Opponent|Player[.]Opponent)$/.test(String(ndO.TargetingPlayer || '').trim())) tgtOppN += mxO; else tgtOwnN += mxO;
+            }
+            ndO = ndO.SubAbility ? fgNode(scO, ndO.SubAbility) : null;
+          }
+          // Sans cible du contrôleur (toutes choisies par un adversaire) : cas non traité ici, on laisse nT tel quel.
+          if (tgtOppN > 0 && tgtOwnN > 0) nT = tgtOwnN; else tgtOppN = 0;
+        } catch (e) { tgtOppN = 0; } }
         // Gogo, Master of Mimicry : « copy target activated or triggered ability you control X times » — le moteur
         // ne cible pas les capacités de la pile : la capacité est choisie à la résolution (comme Strionic Resonator).
         if (/^copy target (?:activated or triggered |activated |triggered )?ability you control x times/i.test(String(ab.effect || '').trim())) nT = 0;
@@ -23236,7 +23270,7 @@
           return true;
         }
         const optionalTargets = nT > 0 && /^[^.]*\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) target\b/i.test(ab.effect) && (ab.effect.match(/\btarget\b/gi) || []).length === 1;
-        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX });
+        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, tgtOpp: tgtOppN || undefined, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX });
         if (abItem) abItem.paySnap = paySnap;
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }

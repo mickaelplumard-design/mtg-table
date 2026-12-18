@@ -32987,5 +32987,38 @@ t("Bloodthirster : ne peut pas réattaquer le joueur déjà attaqué ce tour, pe
   return true;
 });
 
+// Cuombajj Witches : « deals 1 damage to any target and 1 damage to any target of an opponent's choice ».
+// Le script Forge (DealDamage | DamageMap$ True → SubAbility DealDamage | TargetingPlayer$ Player.Opponent)
+// était refusé (« param DealDamage.DamageMap ») : capacité entière en « ✋ à faire à la main ».
+// Désormais le contrôleur choisit sa cible, puis un adversaire choisit la sienne (même mécanique de
+// `retarget` que Karplusan Minotaur, en deux temps), et les deux blessures partent à la résolution.
+t("Cuombajj Witches : 1 blessure à la cible du contrôleur, 1 blessure à la cible choisie par l'adversaire", () => {
+  const key = k('Cuombajj Witches');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const witch = H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const acts = MT.Rules.info(s.db, s.cards[witch]).acts;
+  const idx = acts.findIndex((x) => /deals 1 damage to any target/i.test(x.effect || ''));
+  if (idx < 0) return 'capacité introuvable';
+  H.act(s, 'A', { type: 'activate', id: witch, idx });
+  const it = s.stack.find((x) => x.kind === 'ability');
+  if (!it) return 'la capacité n’est pas partie sur la pile';
+  if (it.nT !== 1) return 'le contrôleur ne choisit qu’une cible (nT=' + it.nT + ')';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  if (it.retarget !== 'B') return 'la seconde cible doit être choisie par l’adversaire (retarget=' + it.retarget + ')';
+  if (s.cards[bear].damage) return 'la cible du contrôleur est blessée avant le choix de l’adversaire';
+  H.act(s, 'B', { type: 'setTargets', sid: it.sid, targets: [{ id: giant }] });
+  H.resolve(s);
+  if (it.targets.length !== 2) return 'deux cibles attendues sur la capacité : ' + it.targets.length;
+  if ((s.cards[bear].damage || 0) !== 1) return '1 blessure attendue sur la cible du contrôleur : ' + (s.cards[bear].damage || 0);
+  if ((s.cards[giant].damage || 0) !== 1) return '1 blessure attendue sur la cible de l’adversaire : ' + (s.cards[giant].damage || 0);
+  if (s.log.some((x) => x.kind === 'manual')) return 'intervention manuelle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
