@@ -31182,5 +31182,36 @@ t('Mog, Moogle Warrior : chaque joueur peut défausser ; pioche, jeton Moogle si
   return true;
 });
 
+t('Teferi, Who Slows the Sunset : l’emblème (dégager les permanents et piocher à l’étape de l’adversaire) agit sur le tour adverse', () => {
+  const K2 = k('Teferi, Who Slows the Sunset');
+  const cov = MT.Rules.coverage(db, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const tef = H.add(s, 'A', K2, 'battlefield');
+  s.cards[tef].counters.loyauté = 7; MT.Rules.sba(s);
+  const island = H.add(s, 'A', k('Island'), 'battlefield'); s.cards[island].tapped = true;
+  for (const n of ['Mountain', 'Swamp', 'Forest']) H.add(s, 'A', k(n), 'library');
+  H.add(s, 'B', k('Mountain'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+  const acts = MT.Rules.info(db, s.cards[tef]).acts;
+  const idx = acts.findIndex((a) => a.loyalty === -7);
+  if (idx < 0) return 'capacité -7 introuvable (' + acts.map((a) => a.loyalty) + ')';
+  if (!H.act(s, 'A', { type: 'activate', id: tef, idx })) return 'activation refusée';
+  H.resolve(s);
+  if (!(s.fgEmb || []).length) return 'aucun emblème créé';
+  const hand0 = s.players.A.zones.hand.length;
+  const n4 = H.nextTurn(s);
+  if (s.turn.pid !== 'B') return 'pas au tour de B (' + s.turn.pid + ')';
+  if (s.cards[island].tapped) return 'l’île n’est pas dégagée à l’étape de dégagement de B';
+  let guard = 0;
+  while (s.turn.n === n4 && s.turn.pid === 'B' && guard++ < 120) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    const pid = (s.prio && s.prio.pid) || s.turn.pid;
+    H.act(s, pid, { type: 'pass' });
+  }
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'pas de pioche à l’étape de pioche de B (' + hand0 + ' → ' + s.players.A.zones.hand.length + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

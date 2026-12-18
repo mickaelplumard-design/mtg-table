@@ -157,6 +157,9 @@
       if (/^Whenever another creature enters, its controller may draw a card/i.test(line)) { out.push({ ev: 'creatureEtb', f: { another: true }, cond: 'Whenever another creature enters', eff: line.slice(line.indexOf(',') + 1).trim(), text: line }); continue; }
       const hide = line.match(/^Hideaway (\d+)/i); // Dissimulation : capacité d'arrivée (texte de rappel)
       if (hide) { out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Look at the top ${hide[1]} cards of your library. Exile one of them face down. Put the rest on the bottom of your library in a random order.`, text: line }); continue; }
+      // « You draw a card during each opponent's draw step. » (emblème de Teferi, Who Slows the Sunset) :
+      // formulation d'emblème sans « When/Whenever/At » — capacité déclenchée à l'étape de pioche adverse.
+      if (/^You draw a card during each opponent's draw step\.?$/i.test(line)) { out.push({ ev: 'draw', f: { who: 'opp' }, cond: line, eff: 'Draw a card.', text: line }); continue; }
       // Mots-clés = capacités déclenchées (texte de rappel)
       // « When the twelfth hour counter is put on CARDNAME, … » (Midnight Clock)
       { const cn = line.match(/^When the ([a-z]+|\d+)(?:st|nd|rd|th)? ([a-z]+) counters? (?:is|are) put on (?:CARDNAME|this [a-z]+),?\s*([\s\S]+)$/i);
@@ -2691,7 +2694,7 @@
       if ((m = l.match(/^Suspend (\d+)—((?:\{[^}]+\})+)/))) out.push({ k: 'suspend', n: +m[1], cost: m[2] });
       if ((m = l.match(/^Fabricate (\d+)(?: \(|$)/))) out.push({ k: 'fabricate', n: +m[1] });
       if (/^Evolve(?: \(|$)/.test(l)) out.push({ k: 'evolve' });
-      if ((m = l.match(/^Untap (CARDNAME|all ([a-z ]+?) you control) during each other player's untap step/i))) out.push({ k: 'otherUntap', f: m[2] ? m[2].replace(/s$/, '') : null });
+      if ((m = l.match(/^Untap (CARDNAME|all ([a-z ]+?) you control) during each (?:other player|opponent)'s untap step/i))) out.push({ k: 'otherUntap', f: m[2] ? m[2].replace(/s$/, '') : null });
       if (/^Lands you control enter untapped/i.test(l)) out.push({ k: 'landsUntapped' });
       // Lignes sans effet de jeu ici (déjà gérées ailleurs ou seulement pour la construction du deck)
       if (/^CARDNAME attacks each (?:combat|turn) if able\.?$/i.test(l)) out.push({ k: 'mustAttack' });
@@ -15075,13 +15078,15 @@
         makeTokens(s, ctrl, { key, name: 'Dragon', nameFr: 'Dragon', colors: 'R', type: 'Token Creature — Dragon', typeFr: 'Jeton créature — Dragon', power: '4', toughness: '4', kw: { flying: true } }, 1);
         L(s, ctrl, `${pn(s, ctrl)} crée un jeton Dragon 4/4 rouge avec le vol (Rith).`);
       }],
-      // « You get an emblem with "…" » : emblème porteur de la phrase citée, relue par info() puis appliquée dans fx
-      [/^you get an emblem with "([^"]+)"\.?$/i, (m) => {
+      // « You get an emblem with "…" » (et « … » and « … » : Teferi, Who Slows the Sunset) : emblème porteur
+      // des phrases citées, relues par info() puis appliquées dans fx / rmods / déclencheurs.
+      [/^you get an emblem with "([^"]+)"(?:,? and "([^"]+)")?\.?$/i, (m) => {
         const id = 'emb' + ((s.nextSid = (s.nextSid || 0) + 1));
+        const txts = [m[1], m[2]].filter(Boolean);
         s.cards[id] = { id, key: it.key, owner: ctrl, ctrl, emblem: { n: (s.turn && s.turn.n) || 1, once: false },
-          grantTxt: [m[1]], counters: {}, mods: [], kwTemp: {} };
+          grantTxt: txts, counters: {}, mods: [], kwTemp: {} };
         s.fgEmb = (s.fgEmb || []).concat(id);
-        L(s, ctrl, `${pn(s, ctrl)} obtient un emblème : « ${m[1]} » (§0).`, [it.key]);
+        L(s, ctrl, `${pn(s, ctrl)} obtient un emblème : « ${txts.join(' » et « ')} » (§0).`, [it.key]);
       }],
       // Gogo, Master of Mimicry : « Copy target activated or triggered ability you control X times »
       // (pas de ciblage de capacité dans le moteur : on choisit comme Strionic Resonator parmi les capacités de la pile)
@@ -21418,9 +21423,10 @@
             tapSet(s, c, false);
           }
           // « Untap CARDNAME / all artifacts you control during each other player's untap step » (Seedborn Muse, Unwinding Clock…)
-          for (const o of bfCards(s)) {
+          // et emblèmes qui portent la même statique (Teferi, Who Slows the Sunset).
+          for (const o of bfCards(s).concat((s.fgEmb || []).map((id) => s.cards[id]).filter((x) => x && x.emblem))) {
             if (o.ctrl === act || o.faceDown) continue;
-            for (const m of info(s.db, o).rmods) if (m.k === 'otherUntap') for (const x of m.f ? bfCards(s).filter((y) => y.ctrl === o.ctrl && matchF(s, y, m.f)) : [o]) x.tapped = false;
+            for (const m of info(s.db, o).rmods) if (m.k === 'otherUntap') for (const x of (m.f ? bfCards(s).filter((y) => y.ctrl === o.ctrl && matchF(s, y, m.f)) : (o.emblem ? [] : [o]))) if (x) x.tapped = false;
           }
           // Forge UntapOtherPlayer : « Untap all permanents you control during each other player's untap step » (Seedborn Muse)
           for (const x of bfCards(s)) if (x.ctrl !== act && x.tapped && !x.faceDown && fgStat(s, 'UntapOtherPlayer', { card: x })) tapSet(s, x, false);
