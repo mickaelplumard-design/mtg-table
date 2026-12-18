@@ -31321,5 +31321,34 @@ t('Benevolent Blessing : protection contre la couleur choisie (dégâts prévenu
   return true;
 });
 
+// 658. Street Wraith : « Cycling—Pay 2 life. » — coût de cyclage payé en PV, sans mana
+// (Forge : K:Cycling:PayLife<2>). Refusé avec 1 PV, accepté sinon : 2 PV perdus, carte au
+// cimetière, puis pioche.
+t('Street Wraith : cyclage payé 2 PV (coût sans mana, refusé si PV insuffisants)', () => {
+  const SW = "Name:Street Wraith\nK:Landwalk:Swamp\nK:Cycling:PayLife<2>";
+  const db2 = Object.assign({}, db, {
+    sw: { key: 'sw', name: 'Street Wraith', nameFr: 'Apparition des rues', type: 'Creature — Wraith', typeFr: 'Créature — Spectre', cost: '{3}{B}{B}', cmc: 5, power: '3', toughness: '4', loyalty: null, layout: 'normal',
+      text: "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)\nCycling—Pay 2 life. (Pay 2 life, Discard this card: Draw a card.)", textFr: null, forge: SW },
+  });
+  const cov = MT.Rules.coverage(db2, 'sw');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s0 = H.game(db2);
+  const sw0 = H.add(s0, 'A', 'sw', 'hand');
+  s0.players.A.life = 1;
+  if (MT.Rules.specialCheck(s0, 'A', sw0, 'cycling').ok) return 'cyclage accepté avec 1 PV (2 attendus)';
+  const s = H.game(db2);
+  const sw = H.add(s, 'A', 'sw', 'hand');
+  const drawn = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const chk = MT.Rules.specialCheck(s, 'A', sw, 'cycling');
+  if (!chk.ok) return 'cyclage refusé : ' + chk.why;
+  H.act(s, 'A', { type: 'special', id: sw, kind: 'cycling' });
+  if (s.players.A.life !== 18) return 'PV après cyclage = ' + s.players.A.life + ' (18 attendu)';
+  if (H.zone(s, sw) !== 'graveyard') return 'carte non défaussée : ' + H.zone(s, sw);
+  H.resolve(s);
+  if (!s.players.A.zones.hand.includes(drawn)) return 'carte non piochée après le cyclage';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

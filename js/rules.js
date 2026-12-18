@@ -2665,8 +2665,8 @@
       if ((m = l.match(/^Bestow ((?:\{[^}]+\})+)/i))) out.push({ k: 'bestow', cost: m[1] }); // Bestow {2}{W}{W}
       if ((m = l.match(/^CARDNAME escapes with (\w+) \+1\/\+1 counters? on it\.?$/i))) out.push({ k: 'escapeCtr', n: m[1] }); // Chainweb Aracnir (appliqué à l'arrivée)
       if ((m = l.match(/^(Embalm|Eternalize) ((?:\{[^}]+\})+)/i))) out.push({ k: m[1].toLowerCase(), cost: m[2] });
-      // Cyclage (« Cycling {2} », « Swampcycling {2} », « Basic landcycling {1} »)
-      if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });
+      // Cyclage (« Cycling {2} », « Cycling—Pay 2 life. », « Swampcycling {2} », « Basic landcycling {1} »)
+      if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling)\s*(?:[—–-]\s*)?((?:\{[^}]+\})+|Pay (\d+) life)/i))) out.push({ k: 'cycling', cost: m[2] && /^\{/.test(m[2]) ? m[2] : '', life: m[3] ? +m[3] : 0, find: m[1] ? m[1].trim().toLowerCase() : null });
       if ((m = l.match(/^Transmute ((?:\{[^}]+\})+)/))) out.push({ k: 'transmute', cost: m[1] });
       if ((m = l.match(/^Reinforce (\d+)—((?:\{[^}]+\})+)/))) out.push({ k: 'reinforce', cost: m[2], n: +m[1] });
       if ((m = l.match(/^Saddle (\d+)/i))) out.push({ k: 'saddle', n: +m[1] }); // « Saddle N » (monture)
@@ -6218,8 +6218,10 @@
       for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.cycLess) cycRed += st.cycLess;
       if (cycRed) { const g0 = parseCost(cost).generic || 0; abilRed -= Math.min(cycRed, g0); }
     }
+    if (kind === 'cycling' && m.life && ((s.players[pid] || {}).life || 0) < m.life) return { ok: false, why: `Il faut ${m.life} PV pour cycler.` };
     const plan = planPay(s, pid, cost, 0, abilRed);
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost}.` };
+    if (kind === 'cycling' && m.life) plan.life = (plan.life || 0) + m.life;
     return { ok: true, plan, cost };
   }
   function sagaSc(s, c) { const d = c && s.db[c.copyOf || c.key]; const sc = d && d.forge && /\bSaga\b/.test(info(s.db, c).type) ? fgScript(d, info(s.db, c).name) : null;
@@ -6317,7 +6319,7 @@
     if (kind === 'cycling') {
       const m = info(s.db, c).rmods.find((x) => x.k === 'cycling');
       St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
-      L(s, pid, `${pn(s, pid)} recycle §0${eng}.`, [c.key]);
+      L(s, pid, `${pn(s, pid)} recycle §0${m && m.life ? ` en payant ${m.life} PV` : ''}${eng}.`, [c.key]);
       pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: m && m.find ? `Chercher une carte « ${m.find} »` : 'Piocher une carte', cond: 'cyclage', op: 'cycle', find: m && m.find, needT: false, nT: 0 });
       fire(s, 'oppdiscard', { pid, card: c }); fire(s, 'F:Cycled', { pid, card: c });
       if (s.prio) startPrio(s, pid);
