@@ -1551,11 +1551,12 @@
         WitherDamage: 'ValidCard', InfectDamage: 'ValidTarget', ManaBurn: 'ValidPlayer',
         CantPreventDamage: 'ValidSource', CanAttackDefender: 'ValidCard', MinMaxBlocker: 'ValidCard', AttackRestrict: 'ValidDefender', BlockRestrict: 'ValidCard', UnspentMana: 'ValidPlayer',
         SurveilNum: 'ValidPlayer', GainLifeRadiation: 'ValidPlayer', Devotion: 'ValidPlayer', AttackRequirement: 'ValidCard|ValidAttacker',
-        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget', FlipCoinDoubler: 'ValidPlayer', IgnoreHexproof: 'ValidEntity' };
+        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget', FlipCoinDoubler: 'ValidPlayer', IgnoreHexproof: 'ValidEntity', FlipCoinMod: 'ValidPlayer' };
       // paramètres propres à certains modes (et leur forme acceptée)
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^(\d+|All)$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
+        FlipCoinMod: { Result: /^(True|False)$/, CheckSVar: /./ },
         CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->Any(?:Color|Type)$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
         CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
         CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner))*$/ } };
@@ -3314,13 +3315,36 @@
   }
   // « If you would flip a coin, instead flip two coins and ignore one. » (Krark's Thumb, statique Forge FlipCoinDoubler) :
   // deux pièces sont lancées et le joueur garde le meilleur résultat (gagnant dès qu'au moins une pièce gagne).
-  function coinWin(s, pid) {
-    const a = Math.random() < 0.5;
-    const dbl = pid && fgStat(s, 'FlipCoinDoubler', { pid });
-    if (!dbl) return a;
-    const b = Math.random() < 0.5;
-    return a || b;
+  // « Two-Headed Coin — The first time you flip one or more coins each turn, those coins come up heads and you
+  // win those flips. » (Edgar, King of Figaro : statique Forge FlipCoinMod, ValidPlayer$ You, CheckSVar$
+  // Count$YouFlipThisTurn | SVarCompare$ EQ0 | Result$ True) : la condition est lue AVANT d'incrémenter le compteur
+  // du tour (pst().flips, remis à zéro au changement de tour), puis Result$ True/False fige le résultat.
+  // « Flip N coins » : un LOT de pièces. La condition de FlipCoinMod (Edgar, « the first time you flip one or more
+  // coins each turn ») est lue une fois AVANT le lot et s'applique à toutes ses pièces, puis le compteur du tour
+  // avance pour le lot entier : la pièce suivante du même tour ne bénéficie plus de la garantie.
+  function coinFlips(s, pid, n) {
+    n = Math.max(0, n == null ? 1 : n | 0);
+    let forced = null;
+    if (pid && s.players && s.players[pid] && s.order) {
+      for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+        if (st.scope !== 'fg:FlipCoinMod') continue;
+        const p = st.fg;
+        if (!fgValid(s, o, p.ValidPlayer || 'Player', { pid })) continue;
+        if (!fgCond(s, o, st.sc, p, { ctrl: pid }, { me: o, src: o, lki: [] })) continue;
+        if (forced == null) forced = p.Result !== 'False';
+      }
+    }
+    const dbl = !!(pid && fgStat(s, 'FlipCoinDoubler', { pid }));
+    if (pid && s.players && s.players[pid]) pstAdd(s, pid, 'flips', n * (dbl ? 2 : 1));
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      if (forced != null) { out.push(forced); continue; }
+      const a = Math.random() < 0.5;
+      out.push(dbl ? (a || Math.random() < 0.5) : a);
+    }
+    return out;
   }
+  function coinWin(s, pid) { return coinFlips(s, pid, 1)[0]; }
   // « Enchanted creature can't be the target of spells or abilities your opponents control » (Shielding Plax,
   // Canopy Cover) : statique Forge CantTarget (ValidTarget$ Card.EnchantedBy, Activator$ Opponent), lue au ciblage.
   function cantTargetStatic(s, c, byPid) {
@@ -7130,7 +7154,7 @@
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility'], ChooseColor: ['TwoColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
@@ -7313,6 +7337,7 @@
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
     if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
     if (base === 'Count$LifeOppsLostThisTurn') return true; // Rakdos, Lord of Riots
+    if (base === 'Count$YouFlipThisTurn') return true; // Edgar, King of Figaro : pièces lancées ce tour-ci
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
     if (base === 'Discarded$Amount') return true; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
@@ -7547,6 +7572,7 @@
       const dp = (it && it.ctxTgt != null && s.players[it.ctxTgt]) ? it.ctxTgt : (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null);
       n = dp != null && s.players[dp] ? (s.players[dp].life || 0) : 0; }
     else if (base === 'Count$OppGreatestLifeTotal') { const ls = living(s).filter((q) => q !== you).map((q) => (s.players[q] && s.players[q].life) || 0); n = ls.length ? Math.max(...ls) : 0; }
+    else if (base === 'Count$YouFlipThisTurn') n = pst(s, you).flips || 0; // Edgar, King of Figaro
     else if (base === 'Count$AttackersDeclared') n = atkDeclared(s, you); // Minas Tirith : nombre de créatures avec lesquelles tu as attaqué ce tour-ci
     // « copy it for each time you've cast your commander from the command zone this game » (Thunderclap Drake, Fury Storm) :
     // c.casts est posé à chaque lancement depuis la zone de commandement (castCheck/cast) et reste sur l'instance de carte.
@@ -11506,11 +11532,25 @@
             if (won && p.WinSubAbility) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.WinSubAbility, cx); ctx.ti = cx.ti; }
             break;
           }
-          const win = coinWin(s, ctrl); // le joueur annonce pile ou face : une chance sur deux de gagner (deux pièces si FlipCoinDoubler)
-          L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${win ? 'gagne' : 'perd'} (§0).`, [me.key], 'roll');
-          fire(s, 'F:FlippedCoin', { pid: ctrl, win });
-          const sub = win ? p.WinSubAbility : p.LoseSubAbility;
-          if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
+          const nCoins = p.Amount ? Math.max(0, amt('Amount')) : 1;
+          if (nCoins === 1) {
+            const win = coinWin(s, ctrl); // le joueur annonce pile ou face : une chance sur deux de gagner (deux pièces si FlipCoinDoubler)
+            L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${win ? 'gagne' : 'perd'} (§0).`, [me.key], 'roll');
+            fire(s, 'F:FlippedCoin', { pid: ctrl, win });
+            const sub = win ? p.WinSubAbility : p.LoseSubAbility;
+            if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
+            break;
+          }
+          // « Flip N coins » (Goblin Traprunner : FlipCoin | Amount$ 3) : un seul lot, la garantie FlipCoinMod couvre
+          // toutes ses pièces, le nombre de gains part dans Wins (WinSubAbility / RememberNumber$ Wins).
+          const coinWins = coinFlips(s, ctrl, nCoins);
+          const nWon = coinWins.filter(Boolean).length;
+          L(s, ctrl, `🪙 ${pn(s, ctrl)} lance ${nCoins} pièces : ${coinWins.map((w) => w ? 'gagne' : 'perd').join(', ')} (§0).`, [me.key], 'roll');
+          for (const w of coinWins) fire(s, 'F:FlippedCoin', { pid: ctrl, win: w });
+          { const c0 = cardOf(me.id) || me; c0.fgSv = Object.assign({}, c0.fgSv, { Wins: nWon }); }
+          for (const [okSub, sub] of [[nWon > 0, p.WinSubAbility], [nWon < nCoins, p.LoseSubAbility]]) if (okSub && sub) {
+            const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti;
+          }
           break;
         }
         case 'Clash':
@@ -12952,6 +12992,15 @@
 
       // « Flip a coin » : le résultat est retenu pour les phrases « if you win/lose, … » qui suivent
       [/^flip a coin\.?$/i, () => { it.coinWin = coinWin(s, ctrl); L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${it.coinWin ? 'gagne' : 'perd'}.`, [], 'roll'); return true; }],
+      // « Flip N coins » : lot de pièces — la garantie FlipCoinMod (Edgar, « the first time you flip one or more coins
+      // each turn ») couvre toutes les pièces du lot, puis elle est consommée pour le tour.
+      [/^flip NW coins\.?$/i, (m) => {
+        const n = Math.max(1, N(m[1], it) || 1);
+        const wins = coinFlips(s, ctrl, n);
+        it.coinWin = wins.every(Boolean);
+        L(s, ctrl, `🪙 ${pn(s, ctrl)} lance ${n} pièces : ${wins.map((w) => w ? 'gagne' : 'perd').join(', ')}.`, [], 'roll');
+        return true;
+      }],
       // Populate (701.36) : « create a token that's a copy of a creature token you control » — le joueur choisit le jeton
       [/^(?:populate\.?|create a token that(?:'s| is) a copy of a creature token you control)$/i, () => {
         const toks = () => bfCards(s).filter((c) => c.ctrl === ctrl && c.token && isType(s.db, c, 'Creature'));

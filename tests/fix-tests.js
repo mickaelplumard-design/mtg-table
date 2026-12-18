@@ -32050,5 +32050,94 @@ t('Intégration Friday : Display of Power — sonde texte seul (CantBeCopied san
   return true;
 });
 
+
+// Edgar, King of Figaro : « Two-Headed Coin — The first time you flip one or more coins each turn, those coins
+// come up heads and you win those flips. » (statique Forge FlipCoinMod | ValidPlayer$ You | CheckSVar$
+// Count$YouFlipThisTurn | SVarCompare$ EQ0 | Result$ True) et « When Edgar enters, draw a card for each artifact
+// you control. » (DB$ Draw | NumCards$ Count$Valid Artifact.YouCtrl).
+t('Edgar, King of Figaro : 1re pièce du tour gagnée, la suivante perdue, et ça repart au tour suivant', () => {
+  const cov = MT.Rules.coverage(db, k('Edgar, King of Figaro'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1. arrivée : une carte par artefact contrôlé
+  const s0 = H.game(db);
+  H.add(s0, 'A', k('Lightning Greaves'), 'battlefield');
+  H.add(s0, 'A', k('Lightning Greaves'), 'battlefield');
+  s0.players.A.zones.hand = [];
+  for (let i = 0; i < 6; i++) H.add(s0, 'A', k('Grizzly Bears'), 'library');
+  const ed0 = H.add(s0, 'A', k('Edgar, King of Figaro'), 'hand');
+  H.act(s0, 'A', { type: 'cast', id: ed0, free: true });
+  H.resolve(s0);
+  if (H.zone(s0, ed0) !== 'battlefield') return 'Edgar n’est pas arrivé en jeu (' + H.zone(s0, ed0) + ')';
+  if (s0.players.A.zones.hand.length !== 2) return 'pioche d’arrivée = ' + s0.players.A.zones.hand.length + ' (2 attendues)';
+  // 2. Two-Headed Coin : Math.random toujours perdant (0.9) → seule la 1re pièce du tour est gagnée
+  const s = H.game(db);
+  const ed = H.add(s, 'A', k('Edgar, King of Figaro'), 'battlefield');
+  s.players.A.zones.hand = [];
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const old = Math.random; Math.random = () => 0.9;
+  const flip = () => { MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ed].key, targets: [] }, 'Flip a coin. If you win, draw a card.'); H.resolve(s); };
+  try {
+    flip();
+    if (s.players.A.zones.hand.length !== 1) return '1re pièce du tour non gagnée : ' + s.players.A.zones.hand.length + ' carte(s) piochée(s)';
+    flip();
+    if (s.players.A.zones.hand.length !== 1) return '2e pièce gagnée à tort : ' + s.players.A.zones.hand.length + ' carte(s)';
+    H.nextTurn(s); // tour suivant : le compteur se remet à zéro
+    flip();
+    if (s.players.A.zones.hand.length !== 2) return '1re pièce du tour suivant non gagnée : ' + s.players.A.zones.hand.length + ' carte(s)';
+  } finally { Math.random = old; }
+  // 3. sans Edgar, la même pièce reste perdue (pas de gain statique)
+  const s2 = H.game(db);
+  const bear = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  s2.players.A.zones.hand = [];
+  for (let i = 0; i < 3; i++) H.add(s2, 'A', k('Grizzly Bears'), 'library');
+  Math.random = () => 0.9;
+  try { MT.Rules._apply(s2, { kind: 'ability', ctrl: 'A', key: s2.cards[bear].key, targets: [] }, 'Flip a coin. If you win, draw a card.'); H.resolve(s2); }
+  finally { Math.random = old; }
+  if (s2.players.A.zones.hand.length !== 0) return 'sans Edgar, une pièce perdue a pioché';
+  return true;
+});
+
+
+// « Flip N coins. » : lot de pièces — la garantie Two-Headed Coin (FlipCoinMod, « the first time you flip one or more
+// coins each turn ») couvre toutes les pièces du lot, puis la pièce suivante du même tour est perdue.
+t('Edgar, King of Figaro : « Flip 2 coins. » gagne les deux pièces du lot, la pièce suivante perd', () => {
+  const s = H.game(db);
+  const ed = H.add(s, 'A', k('Edgar, King of Figaro'), 'battlefield');
+  const old = Math.random; Math.random = () => 0.9;
+  try {
+    const flip = (text) => { const it = { kind: 'ability', ctrl: 'A', key: s.cards[ed].key, targets: [] }; MT.Rules._apply(s, it, text); return it.coinWin; };
+    const batch = flip('Flip 2 coins.');
+    const next = flip('Flip a coin.');
+    if (batch !== true) return 'le lot de deux pièces sous la garantie ne gagne pas : ' + batch;
+    if (next !== false) return 'la pièce suivante du tour est gagnée à tort : ' + next;
+  } finally { Math.random = old; }
+  // sans Edgar, le même hasard perd toutes les pièces du lot (aucun gain statique)
+  const s2 = H.game(db), b = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  Math.random = () => 0.9;
+  try {
+    const it = { kind: 'ability', ctrl: 'A', key: s2.cards[b].key, targets: [] };
+    MT.Rules._apply(s2, it, 'Flip 2 coins.');
+    if (it.coinWin !== false) return 'sans Edgar, le lot gagne à tort : ' + it.coinWin;
+  } finally { Math.random = old; }
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Edgar, King of Figaro — la garantie FlipCoinMod ne couvre que « You » (pas l'adversaire) et se consomme pour le tour.
+t('Intégration Friday : Edgar, King of Figaro — sonde ValidPlayer$ You et consomption du tour', () => {
+  const s = H.game(db);
+  const ed = H.add(s, 'A', k('Edgar, King of Figaro'), 'battlefield');
+  const b = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const old = Math.random; Math.random = () => 0.9;
+  try {
+    const flip = (ctrl, src) => { const it = { kind: 'ability', ctrl, key: s.cards[src].key, targets: [] }; MT.Rules._apply(s, it, 'Flip 2 coins.'); return it.coinWin; };
+    if (flip('B', b) !== false) return 'l’adversaire gagne ses pièces alors que la garantie ne vise que You';
+    if (flip('A', ed) !== true) return 'la première garantie de A ne couvre pas le lot';
+    if (flip('A', ed) !== false) return 'la deuxième garantie de A est accordée à tort dans le même tour';
+    return true;
+  } finally { Math.random = old; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
