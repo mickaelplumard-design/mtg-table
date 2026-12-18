@@ -31302,5 +31302,24 @@ t('Sphinx Ambassador : recherche chez le joueur blessé, nom choisi par lui, arr
   return true;
 });
 
+// 657. Benevolent Blessing : la créature enchantée a la protection contre la couleur choisie
+// (statique Forge « Protection:Card.ChosenColor » lue sur l'aura, sans retirer les auras déjà attachées).
+t('Benevolent Blessing : protection contre la couleur choisie (dégâts prévenus, couverture propre)', () => {
+  const s = H.game(db);
+  const bb = H.add(s, 'A', k('Benevolent Blessing'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const src = H.add(s, 'B', k("Ajani's Pridemate"), 'battlefield');
+  s.cards[bb].attachedTo = bears; s.cards[bb].chosenColor = 'White';
+  MT.Rules.sba(s);
+  const kw = MT.Rules._fg.kwOf(s, s.cards[bears]) || {};
+  if (!kw['pro:W']) return 'protection absente : ' + JSON.stringify(Object.keys(kw).filter((x) => /pro/.test(x)));
+  MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[bears], 2, true);
+  if ((s.cards[bears].damage || 0) !== 0) return 'dégâts blancs non prévenus : ' + s.cards[bears].damage;
+  const cov = MT.Rules.coverage(db, k('Benevolent Blessing'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'couverture signalée : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
