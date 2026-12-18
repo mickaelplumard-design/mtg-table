@@ -1259,6 +1259,7 @@
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
     if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver
     if ((m = k.match(/^Fabricate:(\d+)$/i))) return 'fabricate:' + m[1]; // Cayth : « Other nontoken creatures you control have fabricate 1 »
+    if (/^Evolve$/i.test(k)) return 'evolve'; // Tyranid Prime, Propagator Drone : « Other creatures you control have evolve »
     if ((m = k.match(/^Firebending:(\d+)$/i))) return 'firebend:' + m[1]; // 702.188 : mot-clé accordé (Pump KW$)
     if ((m = k.match(/^(Annihilator|Bloodthirst):(\d+)$/i))) return m[1].toLowerCase() + ':' + m[2]; // mot-clé numéroté accordé (Idol of False Gods, Flayer of Loyalties)
     if ((m = k.match(/^Protection:([A-Z][a-z]+)(?::[a-z ]+)?$/)) && proType(m[1])) return 'pro:' + proType(m[1]); // Protection:Assassin, Protection:Instant:instants
@@ -18566,7 +18567,7 @@
       const fbn = fb ? fb.n : fgK ? +fgK[1] : 0;
       if (s.phase === 'game' && fbn) addAsk(s, c.ctrl, `${St().cardName(s, c)} (fabrication ${fbn}) : ${fbn} marqueur(s) +1/+1 ? (Non → ${fbn} Servo(s) 1/1)`, { op: 'fabricate', id: c.id, n: fbn }, c.key); }
     // Évolution : une autre créature plus grande arrive sous ton contrôle → un marqueur +1/+1
-    if (s.phase === 'game' && isCreature(s.db, c)) { const q = pt(s, c); for (const o of bfCards(s)) if (o.id !== c.id && o.ctrl === c.ctrl && isCreature(s.db, o) && info(s.db, o).rmods.some((m) => m.k === 'evolve')) { const w = pt(s, o); if (q.p > w.p || q.t > w.t) { addCtr(s, o, '+1/+1', 1); L(s, o.ctrl, `Évolution : §0 reçoit un marqueur +1/+1 (§1 est plus grande).`, [o.key, c.key]); } } }
+    if (s.phase === 'game' && isCreature(s.db, c)) { const q = pt(s, c); for (const o of bfCards(s)) if (o.id !== c.id && o.ctrl === c.ctrl && isCreature(s.db, o) && (info(s.db, o).rmods.some((m) => m.k === 'evolve') || kwOf(s, o).evolve)) { const w = pt(s, o); if (q.p > w.p || q.t > w.t) { addCtr(s, o, '+1/+1', 1); L(s, o.ctrl, `Évolution : §0 reçoit un marqueur +1/+1 (§1 est plus grande).`, [o.key, c.key]); } } }
     if (/Planeswalker/.test(i.type) && i.loyalty != null && !c.counters['loyauté']) c.counters['loyauté'] = num(i.loyalty);
     if (/Planeswalker/.test(i.type)) c.pw = true;
     c.prepared = /\benters prepared\b/i.test(i.text); // « This creature enters prepared »

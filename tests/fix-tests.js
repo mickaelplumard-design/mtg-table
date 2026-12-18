@@ -33270,6 +33270,66 @@ t('Stoic Angel : une seule créature se dégage par étape de dégagement', () =
   return true;
 });
 
+// Statique Forge AddKeyword$ Evolve (Tyranid Prime, Propagator Drone) : « Other creatures you control have evolve »
+const TYRANID_PRIME = {
+  key: 'tyranidPrimeX', name: 'Tyranid Prime', nameFr: null, img: '', type: 'Creature — Tyranid',
+  text: 'Evolve\nSynapse Creature — Other creatures you control have evolve.',
+  cost: '{1}{G}{U}', cmc: 3, power: '2', toughness: '2', loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Tyranid Prime', 'ManaCost:1 G U', 'Types:Creature Tyranid', 'PT:2/2', 'K:Evolve',
+    'S:Mode$ Continuous | Affected$ Creature.Other+YouCtrl | AddKeyword$ Evolve | Description$ Synapse Creature — Other creatures you control have evolve.'
+  ].join('\n')
+};
+const PROPAGATOR_DRONE = {
+  key: 'propagatorDroneX', name: 'Propagator Drone', nameFr: null, img: '', type: 'Creature — Eldrazi Drone',
+  text: 'Devoid (This card has no color.)\nCreature tokens you control have evolve.',
+  cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Propagator Drone', 'ManaCost:1 G', 'Types:Creature Eldrazi Drone', 'PT:2/2', 'K:Devoid',
+    'S:Mode$ Continuous | Affected$ Creature.token+YouCtrl | AddKeyword$ Evolve | Description$ Creature tokens you control have evolve.'
+  ].join('\n')
+};
+
+t('Tyranid Prime : les autres créatures que tu contrôles ont l’évolution', () => {
+  const db2 = Object.assign({}, db, {
+    tyranidPrimeX: TYRANID_PRIME,
+    tyrBears: { key: 'tyrBears', name: 'Ours 2/2', type: 'Creature — Bear', cost: '', cmc: 2, power: '2', toughness: '2', text: '' },
+    tyrBig: { key: 'tyrBig', name: 'Géant 3/3', type: 'Creature — Giant', cost: '', cmc: 3, power: '3', toughness: '3', text: '' },
+    tyrSmall: { key: 'tyrSmall', name: 'Elfe 1/1', type: 'Creature — Elf', cost: '', cmc: 1, power: '1', toughness: '1', text: '' },
+  });
+  const g = MT.Rules.coverage(db2, 'tyranidPrimeX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const s = H.game(db2);
+  const prime = H.add(s, 'A', 'tyranidPrimeX', 'battlefield');
+  const bears = H.add(s, 'A', 'tyrBears', 'battlefield');
+  const big = H.add(s, 'A', 'tyrBig', 'hand');
+  MT.Rules.onMove(s, s.cards[big], 'hand', 'battlefield');
+  if (((s.cards[bears].counters || {})['+1/+1'] || 0) !== 1) return 'l’Ours 2/2 n’a pas reçu de marqueur (évolution accordée par Prime)';
+  if (((s.cards[prime].counters || {})['+1/+1'] || 0) !== 1) return 'Tyranid Prime n’a pas évolué sur la 3/3';
+  const small = H.add(s, 'A', 'tyrSmall', 'hand');
+  MT.Rules.onMove(s, s.cards[small], 'hand', 'battlefield');
+  if (((s.cards[bears].counters || {})['+1/+1'] || 0) !== 1) return 'l’Ours a évolué sur une créature plus petite';
+  return true;
+});
+
+t('Propagator Drone : les jetons de créature que tu contrôles ont l’évolution', () => {
+  const db2 = Object.assign({}, db, {
+    propagatorDroneX: PROPAGATOR_DRONE,
+    tokEvol: { key: 'tokEvol', name: 'Jeton 1/1', type: 'Creature — Soldier', cost: '', cmc: 0, power: '1', toughness: '1', text: '' },
+    tyrBig: { key: 'tyrBig', name: 'Géant 3/3', type: 'Creature — Giant', cost: '', cmc: 3, power: '3', toughness: '3', text: '' },
+  });
+  const g = MT.Rules.coverage(db2, 'propagatorDroneX');
+  if ((g.manual || []).length || (g.other || []).length || (g.trigUnknown || []).length) return 'couverture non vide : ' + JSON.stringify(g);
+  const s = H.game(db2);
+  const drone = H.add(s, 'A', 'propagatorDroneX', 'battlefield');
+  const tok = H.add(s, 'A', 'tokEvol', 'battlefield'); s.cards[tok].token = true;
+  const big = H.add(s, 'A', 'tyrBig', 'hand');
+  MT.Rules.onMove(s, s.cards[big], 'hand', 'battlefield');
+  if (((s.cards[tok].counters || {})['+1/+1'] || 0) !== 1) return 'le jeton 1/1 n’a pas évolué';
+  if (((s.cards[drone].counters || {})['+1/+1'] || 0) !== 0) return 'Propagator Drone (non-jeton) a évolué';
+  return true;
+});
+
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
