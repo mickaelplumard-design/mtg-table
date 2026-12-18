@@ -7183,7 +7183,7 @@
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
@@ -8651,7 +8651,7 @@
       try { applyEffects(s, dry, text, src); } catch (e) { dry.dryOut.push('?'); }
       // Les motifs Oracle génériques ne décrivent pas ces contraintes de la chaîne validée.
       const spec = fgNode(fe.sc, fe.ref) || {};
-      const precise = spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
+      const precise = (fgApi(spec) === 'ChooseColor' && spec.OrColors === 'True') || spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
         || fgRetargetStack(spec)
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
@@ -10701,7 +10701,14 @@
             if (gActs && gActs.length) c.anim.acts = gActs; // capacités accordées (Abilities$ : trésor « {T}, Sacrifice … »)
             if (p.RemoveCreatureTypes === 'True') c.anim.rmCre = true; // « … becomes a green Elk creature » : les sous-types d'origine disparaissent (Oko)
             if (p.RemoveAllAbilities === 'True') c.anim.noAb = true; // 613.1f : perd toutes ses capacités (Oko)
-            if (p.Colors && p.OverwriteColors === 'True') c.anim.cols = String(p.Colors).split(',').map((x) => FG_COLOR[x.trim()] || x.trim()).join(''); // couleur fixée (613.1d)
+            if (p.Colors && p.OverwriteColors === 'True') { // couleur fixée (613.1d) ; Colors$ ChosenColor lit la couleur choisie par la source (Scuttlemutt)
+              const cols0 = String(p.Colors).split(',').map((x) => {
+                const t0 = x.trim();
+                if (/^ChosenColor$/i.test(t0)) return String(me.chosenColor || '').split(',').map((y) => FG_COLOR[y.trim()] || y.trim()).join('');
+                return FG_COLOR[t0] || t0;
+              }).join('');
+              if (cols0) c.anim.cols = cols0;
+            }
             if (p.AddAllCreatureTypes === 'True') c.anim.allTypes = true; // « … and gain all creature types » (Mirror Entity)
             if (p.Keywords) { // « Enchant:Creature.IsRemembered:… » : la carte devient une aura (Necromancy)
               const kws = adur ? (c.anim.kws = []) : null;
@@ -11588,6 +11595,12 @@
 
         case 'ChooseColor': {
           const q = players('You')[0] || ctrl;
+          if (p.OrColors === 'True') { // « the color or colors of your choice » : une ou plusieurs couleurs (Scuttlemutt)
+            addMulti(s, q, `${St().cardName(s, me)} : choisis une ou plusieurs couleurs`,
+              [['W', 'Blanc'], ['U', 'Bleu'], ['B', 'Noir'], ['R', 'Rouge'], ['G', 'Vert']].map(([v, label]) => ({ v, label, sel: false })),
+              { op: 'fgPickColors', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+            return;
+          }
           const two = p.TwoColors === 'True';
           addPick(s, q, `${St().cardName(s, me)} : choisis ${two ? 'une première couleur' : 'une couleur'}`, ['White', 'Blue', 'Black', 'Red', 'Green'], { op: 'fgPick', what: 'color', two, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
           return;
@@ -18874,6 +18887,21 @@
       if (ids.length < n) for (const id of hand) { if (ids.length >= n) break; if (!ids.includes(id)) ids.push(id); }
       for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner || q, id, { zone: 'exile' }, true); }
       L(s, q, `${pn(s, q)} exile ${ids.length} carte(s) de sa main${o.key ? ' (§0)' : ''}.`, o.key ? [o.key] : []);
+      return true;
+    }
+    if (o.op === 'fgPickColors') { // ChooseColor | OrColors$ True : une ou plusieurs couleurs « de votre choix » (Scuttlemutt)
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!me || !fe) return true;
+      const okc = ['W', 'U', 'B', 'R', 'G'];
+      const cols = [...new Set((Array.isArray(values) ? values : (values ? [values] : [])).map((v) => String(v)).filter((v) => okc.includes(v)))];
+      if (!cols.length) {
+        warn(s, ch.pid, `${St().cardName(s, me)} : choisis au moins une couleur.`, [me.key]);
+        addMulti(s, ch.pid, ch.q, (ch.items || []).map((x) => Object.assign({}, x, { sel: false })), ch.op, ch.key);
+        return true;
+      }
+      me.chosenColor = cols.join('');
+      const frc = { W: 'blanc', U: 'bleu', B: 'noir', R: 'rouge', G: 'vert' };
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur${cols.length > 1 ? 's' : ''} ${cols.map((x) => frc[x]).join(', ')} (§0).`, [ch.key]);
+      if (o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
     if (o.op === 'anyDiscard') { // « discard any number of cards » : 0 à N cartes

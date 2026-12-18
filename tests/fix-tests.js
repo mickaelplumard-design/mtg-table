@@ -32287,5 +32287,90 @@ t('Intégration Friday : Marisi — sonde bornes de phases (upkeep libre, combat
   return true;
 });
 
+
+// 1186. Scuttlemutt : « target creature becomes the color or colors of your choice until end of turn » —
+// ChooseColor OrColors$ True (une ou plusieurs couleurs) + Animate Colors$ ChosenColor | OverwriteColors$ True.
+t("Scuttlemutt : couleur ou couleurs choisies appliquées à la cible, jusqu'à la fin du tour", () => {
+  const scut = {
+    key: 'test:scut', name: 'Scuttlemutt', nameFr: null, img: null,
+    type: 'Artifact Creature — Scarecrow',
+    text: '{T}: Add one mana of any color.\n{T}: Target creature becomes the color or colors of your choice until end of turn.',
+    cost: '{3}', cmc: 4, power: 2, toughness: 2, layout: 'normal', faces: null,
+    forge: `Name:Scuttlemutt
+ManaCost:3
+Types:Artifact Creature Scarecrow
+PT:2/2
+A:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.
+A:AB$ ChooseColor | Cost$ T | Defined$ You | OrColors$ True | SubAbility$ Animate | SpellDescription$ Target creature becomes the color or colors of your choice until end of turn.
+SVar:Animate:DB$ Animate | ValidTgts$ Creature | Colors$ ChosenColor | OverwriteColors$ True
+Oracle:{T}: Add one mana of any color.\\n{T}: Target creature becomes the color or colors of your choice until end of turn.`,
+  };
+  const db2 = Object.assign({}, db); db2[scut.key] = scut;
+  const s = H.game(db2);
+  for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const sm = H.add(s, 'A', 'test:scut', 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const R = MT.Rules;
+  if ((R.info(s.db, s.cards[sm]).acts || []).length < 2) return 'la capacité de couleur n’est pas reconnue';
+  H.act(s, 'A', { type: 'activate', id: sm, idx: 1 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'aucun objet sur la pile après l’activation';
+  if (it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: foe }] });
+  H.multiValues = ['W', 'U'];
+  H.resolve(s);
+  H.multiValues = null;
+  if (!s.cards[foe].anim || s.cards[foe].anim.cols !== 'WU') return 'couleurs choisies non appliquées : ' + JSON.stringify(s.cards[foe].anim || null);
+  if (s.cards[ours].anim) return 'une créature non ciblée a changé de couleur';
+  if (!s.cards[sm].tapped) return 'le coût {T} n’a pas engagé Scuttlemutt';
+  if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  // deuxième activation : une seule couleur remplace la précédente (OverwriteColors)
+  s.cards[sm].tapped = false;
+  H.act(s, 'A', { type: 'activate', id: sm, idx: 1 });
+  const it2 = s.stack[s.stack.length - 1];
+  if (!it2) return 'seconde activation non posée';
+  if (it2.needT) H.act(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: foe }] });
+  H.multiValues = ['B'];
+  H.resolve(s);
+  H.multiValues = null;
+  if (!s.cards[foe].anim || s.cards[foe].anim.cols !== 'B') return 'couleur unique non appliquée : ' + JSON.stringify(s.cards[foe].anim || null);
+  // fin de tour : la couleur revient à celle imprimée
+  H.nextTurn(s);
+  if (s.cards[foe].anim) return 'la couleur modifiée n’est pas rendue à la fin du tour';
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Scuttlemutt — trois couleurs R,G,B sur une carte sonde, sans toucher une autre créature.
+t('Intégration Friday : Scuttlemutt — sonde trois couleurs R,G,B', () => {
+  const scut = {
+    key: 'test:scutS', name: 'Scuttlemutt sonde', nameFr: null, img: null,
+    type: 'Artifact Creature — Scarecrow',
+    text: '{T}: Add one mana of any color.\n{T}: Target creature becomes the color or colors of your choice until end of turn.',
+    cost: '{3}', cmc: 4, power: 2, toughness: 2, layout: 'normal', faces: null,
+    forge: ['Name:Scuttlemutt', 'ManaCost:3', 'Types:Artifact Creature Scarecrow', 'PT:2/2',
+      'A:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.',
+      'A:AB$ ChooseColor | Cost$ T | Defined$ You | OrColors$ True | SubAbility$ Animate | SpellDescription$ Target creature becomes the color or colors of your choice until end of turn.',
+      'SVar:Animate:DB$ Animate | ValidTgts$ Creature | Colors$ ChosenColor | OverwriteColors$ True'].join('\n'),
+  };
+  const db2 = Object.assign({}, db); db2[scut.key] = scut;
+  const s = H.game(db2);
+  for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const sm = H.add(s, 'A', 'test:scutS', 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: sm, idx: 1 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'aucun objet sur la pile';
+  if (it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: foe }] });
+  H.multiValues = ['R', 'G', 'B'];
+  H.resolve(s);
+  H.multiValues = null;
+  if (!s.cards[foe].anim || s.cards[foe].anim.cols !== 'RGB') return 'trois couleurs non appliquées : ' + JSON.stringify(s.cards[foe].anim || null);
+  if (s.cards[ours].anim) return 'une autre créature a changé de couleur';
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'ligne ✋ dans le journal';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
