@@ -34562,5 +34562,56 @@ t("Tenza, Godo's Maul : +1/+1 à l'équipé, +2/+2 de plus s'il est légendaire,
   return mauvais.length ? mauvais.join(' ; ') : true;
 });
 
+// Soulgorger Orgg : « When CARDNAME enters, you lose all but 1 life. When CARDNAME leaves the
+// battlefield, you gain life equal to the life you lost when it entered. » — script Forge StoreSVar
+// Type$ Calculate (Expression$ <SVar>) : la valeur mémorisée sur le champ reste lisible par le
+// déclencheur de départ (LKI). Sans ça, l'arrivée ne baissait pas les PV (✋ « you lose all but 1 life »).
+const SOULGORGER = {
+  key: 'soulgorgerX', name: 'Soulgorger Orgg', nameFr: null, img: '', type: 'Creature — Nightmare',
+  text: 'Trample\nWhen Soulgorger Orgg enters, you lose all but 1 life.\nWhen Soulgorger Orgg leaves the battlefield, you gain life equal to the life you lost when it entered.',
+  cost: '{3}{R}{R}', cmc: 5, power: 6, toughness: 6, loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Soulgorger Orgg', 'ManaCost:3 R R', 'Types:Creature Nightmare', 'PT:6/6', 'K:Trample',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigLoseLife | TriggerDescription$ When CARDNAME enters, you lose all but 1 life.',
+    'SVar:TrigLoseLife:DB$ StoreSVar | SVar$ LifePaidOnETB | Type$ Calculate | Expression$ LifeAllButOne | SubAbility$ DBLoseLife',
+    'SVar:DBLoseLife:DB$ LoseLife | LifeAmount$ LifePaidOnETB',
+    'SVar:LifePaidOnETB:Number$0',
+    'SVar:LifeAllButOne:Count$YourLifeTotal/Minus.1',
+    'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigGainLife | TriggerDescription$ When CARDNAME leaves the battlefield, you gain life equal to the life you lost when it entered.',
+    'SVar:TrigGainLife:DB$ GainLife | LifeAmount$ LifePaidOnETB'
+  ].join('\n')
+};
+
+t('Soulgorger Orgg : perdre tous ses PV sauf 1 à l’arrivée (StoreSVar Calculate), les regagne en partant', () => {
+  const db2 = Object.assign({}, db, { soulgorgerX: SOULGORGER });
+  const cov = MT.Rules.coverage(db2, 'soulgorgerX');
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // Arrivée : 31 PV → 1 PV (30 perdus).
+  const s = H.game(db2); s.players.A.life = 31; s.players.B.life = 25;
+  const id = H.add(s, 'A', 'soulgorgerX', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'la créature n’est pas arrivée : ' + H.zone(s, id);
+  if (s.players.A.life !== 1) return 'vie A à l’arrivée = ' + s.players.A.life + ' (1 attendu)';
+  if (s.players.B.life !== 25) return 'la vie de l’adversaire a bougé : ' + s.players.B.life;
+  // Départ (blessures mortelles) : les 30 PV perdus sont regagnés (1 → 31).
+  MT.Rules.dealDamage(s, s.cards[id], 'B', s.cards[id], 6, false);
+  MT.Rules.sba(s);
+  H.resolve(s); MT.Rules.sba(s);
+  if (H.zone(s, id) !== 'graveyard') return 'la créature n’est pas morte : ' + H.zone(s, id);
+  if (s.players.A.life !== 31) return 'vie A au départ = ' + s.players.A.life + ' (31 attendu)';
+  // Une nouvelle partie à 20 PV : la valeur est recalculée, pas figée à 19.
+  const s2 = H.game(db2); s2.players.A.life = 20;
+  const id2 = H.add(s2, 'A', 'soulgorgerX', 'hand');
+  H.act(s2, 'A', { type: 'cast', id: id2, free: true });
+  H.resolve(s2);
+  if (s2.players.A.life !== 1) return 'vie A (20 de départ) = ' + s2.players.A.life + ' (1 attendu)';
+  MT.Rules.dealDamage(s2, s2.cards[id2], 'B', s2.cards[id2], 6, false);
+  MT.Rules.sba(s2); H.resolve(s2); MT.Rules.sba(s2);
+  if (s2.players.A.life !== 20) return 'vie A au départ (20 de départ) = ' + s2.players.A.life + ' (20 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

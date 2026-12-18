@@ -7704,7 +7704,8 @@
       return sign * (c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0);
     }
     if (m[2] === 'CastTotalManaSpent') { const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); return sign * ((cc && cc.castSpent) || 0); }
-    { const me0 = ctx && (ctx.me || ctx.src); const c0 = me0 && (s.cards[me0.id] || me0); if (c0 && c0.fgSv && c0.fgSv[m[2]] != null) return sign * c0.fgSv[m[2]]; } // StoreSVar
+    { const me0 = ctx && (ctx.me || ctx.src); const c0 = me0 && (s.cards[me0.id] || me0);
+      if (c0) { const sv0 = (c0.fgSv && c0.fgSv[m[2]] != null) ? c0.fgSv[m[2]] : (c0.fgLastSv && c0.fgLastSv[m[2]]); if (sv0 != null) return sign * sv0; } } // StoreSVar (valeur du champ conservée en LKI après le départ)
     if (m[2] === 'Doubles') return sign * (it && it.doubles ? 1 : 0); // NoteDoubles du dernier RollDice
     const [base, ...ops] = String(sc.svar[m[2]]).split('/'); let n = 0;
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
@@ -8625,7 +8626,7 @@
       if (api === 'PeekAndReveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || !fgAmountOk(sc, p.PeekAmount) || (p.ImprintRevealed != null && p.ImprintRevealed !== 'True'))) return 'regard';
       if (api === 'CopySpellAbility' && p.Controller && !/^(You|TriggeredActivator)$/.test(p.Controller)) return 'copie contrôleur';
       if (api === 'CopySpellAbility' && p.CopyForEachCanTarget != null && !fgKnown(p.CopyForEachCanTarget)) return 'copie filtre ' + p.CopyForEachCanTarget;
-      if (api === 'StoreSVar' && !(p.Type === 'Number' ? /^-?\d+$/.test(p.Expression) : p.Type === 'Count' && fgBaseOk(sc, 'Count$' + p.Expression, 0))) return 'svar ' + p.Type;
+      if (api === 'StoreSVar' && !(p.Type === 'Number' ? /^-?\d+$/.test(p.Expression) : p.Type === 'Count' ? fgBaseOk(sc, 'Count$' + p.Expression, 0) : p.Type === 'Calculate' && fgAmountOk(sc, p.Expression))) return 'svar ' + p.Type;
       if (api === 'Repeat' && !fgAmountOk(sc, p.RepeatCount)) return 'qte ' + p.RepeatCount;
       if (api === 'EachDamage' && ((p.DefinedDamagers && !(/^Valid /.test(p.DefinedDamagers) ? fgKnown(p.DefinedDamagers.slice(6)) : FG_DEF.test(p.DefinedDamagers))) || (p.ValidCards && !fgKnown(p.ValidCards)))) return 'blessures ' + p.DefinedDamagers;
       if (api === 'Cloak' && p.Choices && !fgKnown(p.Choices)) return 'voiler ' + p.Choices;
@@ -12339,7 +12340,7 @@
           if (p.RememberExchanged) me.fgMem = (me.fgMem || []).concat([b.id]); // « that creature » = la cible échangée
           L(s, ctrl, `§0 et §1 échangent de contrôleur.`, [a.key, b.key]); break;
         }
-        case 'StoreSVar': { const c0 = cardOf(me.id) || me; c0.fgSv = Object.assign({}, c0.fgSv); if (p.Type === 'Number') c0.fgSv[p.SVar] = +p.Expression; else { sc.svar.__store = 'Count$' + p.Expression; c0.fgSv[p.SVar] = fgAmount(s, it, sc, '__store', ctx); } break; }
+        case 'StoreSVar': { const c0 = cardOf(me.id) || me; c0.fgSv = Object.assign({}, c0.fgSv); if (p.Type === 'Number') c0.fgSv[p.SVar] = +p.Expression; else if (p.Type === 'Calculate') c0.fgSv[p.SVar] = fgAmount(s, it, sc, p.Expression, ctx); else { sc.svar.__store = 'Count$' + p.Expression; c0.fgSv[p.SVar] = fgAmount(s, it, sc, '__store', ctx); } break; }
         case 'UnlockDoor': { const rooms = (p.Choices ? bfCards(s).filter((x) => fgValid(s, me, p.Choices, { card: x })) : cards('Targeted').filter(onBf)).filter((x) => x.doors);
           if (!rooms.length) break; const lock = p.Mode === 'LockOrUnlock';
           const opts = [], labels = []; for (const r of rooms.slice(0, p.Choices ? rooms.length : 1)) [0, 1].forEach((i) => { const fc = ((s.db[r.key] || {}).faces || [])[i] || {}; if (!r.doors[i]) { opts.push(r.id + '|u' + i); labels.push(`Déverrouiller « ${fc.name} »`); } else if (lock) { opts.push(r.id + '|l' + i); labels.push(`Verrouiller « ${fc.name} »`); } });
