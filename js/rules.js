@@ -7102,7 +7102,7 @@
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
-    RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults'],
+    RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'SubsForEach', 'NoteDoubles'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
@@ -7373,6 +7373,7 @@
     // SVar rempli à la résolution par « DealDamage | ExcessSVar$ X » (blessures en trop), relu par LifeAmount$ X
     if (Object.values(sc.svar || {}).some((v) => new RegExp('(^|[|\\s])ExcessSVar\\$ ' + m[2] + '(?=[|\\s]|$)').test(String(v)))) return true;
     if (m[2] === 'OddResults' || m[2] === 'EvenResults') return true; // dés impairs / pairs du dernier RollDice (Clown Car)
+    if (m[2] === 'Doubles') return true; // doubles des dés du dernier RollDice (NoteDoubles, Celebr-8000)
     if (m[2] === 'ConvertedManaCost') return true; // valeur de mana de la carte concernée (PlayCost$ PayEnergy<ConvertedManaCost>)
     if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) return true; // X payé (Memory Deluge) — sauf si un SVar X décrit la valeur
     const e = sc.svar[m[2]]; if (e == null) return false;
@@ -7438,6 +7439,7 @@
     }
     if (m[2] === 'CastTotalManaSpent') { const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); return sign * ((cc && cc.castSpent) || 0); }
     { const me0 = ctx && (ctx.me || ctx.src); const c0 = me0 && (s.cards[me0.id] || me0); if (c0 && c0.fgSv && c0.fgSv[m[2]] != null) return sign * c0.fgSv[m[2]]; } // StoreSVar
+    if (m[2] === 'Doubles') return sign * (it && it.doubles ? 1 : 0); // NoteDoubles du dernier RollDice
     const [base, ...ops] = String(sc.svar[m[2]]).split('/'); let n = 0;
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
@@ -21088,11 +21090,19 @@
   // « After you roll a die, you may pay 1 life. If you do, increase or decrease the result by 1. Do this only once each turn. »
   function rollFinFg(s, it, sc, p, ctrl, rolls, md, me, ctx, resume) { const k = rolls.length, sides = +(p.Sides || 6);
     const r = rolls.reduce((a, b) => a + b, 0) + md; it.lastRoll = r; it.lastOdd = rolls.filter((x) => x % 2 === 1).length; it.lastEven = rolls.length - it.lastOdd;
+    { const dbl = rolls.length > 1 && new Set(rolls).size < rolls.length; it.doubles = dbl; // NoteDoubles : « if you rolled doubles »
+      if (p.NoteDoubles === 'True') { const src = (me && s.cards[me.id]) || me; if (src) src.fgSv = Object.assign({}, src.fgSv, { Doubles: dbl ? 1 : 0 }); } }
     for (const x of rolls) fire(s, 'F:RolledDie', { pid: ctrl, dmg: x + md }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r });
     L(s, ctrl, `🎲 ${pn(s, ctrl)} lance ${k > 1 ? k + ' ' : 'un '}d${sides} : ${rolls.join(' + ')}${md ? ' ' + (md > 0 ? '+ ' : '− ') + Math.abs(md) : ''}${k > 1 || md ? ' = ' + r : ''} (§0).`, [me.key], 'roll');
-    let hit = null, els = null;
-    for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const [rg, ref] = e.split(':'); if (rg === 'Else') { els = ref; continue; } const [a, b] = rg.split('-').map(Number); if (r >= a && r <= (b == null || isNaN(b) ? a : b)) hit = ref; }
-    if (hit || els) forgeRun(s, it, sc, hit || els, Object.assign({}, ctx, { ok: false }));
+    if (p.SubsForEach === 'True') { // « for each result … » : une sous-capacité par dé, d'après SON résultat
+      const subs = String(p.ResultSubAbilities || '').split(',').filter(Boolean).map((e) => { const [rg, ref] = e.split(':'); if (rg === 'Else') return { ref, els: true }; const [a, b] = rg.split('-').map(Number); return { ref, a, b: b == null || isNaN(b) ? a : b }; });
+      const els = (subs.find((e) => e.els) || {}).ref || null;
+      for (const d of rolls) { let hit = null; for (const e of subs) if (!e.els && d >= e.a && d <= e.b) hit = e.ref; hit = hit || els; if (hit) forgeRun(s, it, sc, hit, Object.assign({}, ctx, { ok: false })); }
+    } else {
+      let hit = null, els = null;
+      for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const [rg, ref] = e.split(':'); if (rg === 'Else') { els = ref; continue; } const [a, b] = rg.split('-').map(Number); if (r >= a && r <= (b == null || isNaN(b) ? a : b)) hit = ref; }
+      if (hit || els) forgeRun(s, it, sc, hit || els, Object.assign({}, ctx, { ok: false }));
+    }
     if (resume && p.SubAbility) forgeRun(s, it, sc, p.SubAbility, Object.assign({}, ctx, { ok: false })); } // reprise après le choix : la suite de la chaîne
   function dieModCan(s, pid) { const P = s.players[pid]; return !!(P && s.turn && P.dieModT !== s.turn.n && P.life >= 1 && P.zones.battlefield.some((id) => s.cards[id] && /^After you roll a die, you may pay 1 life/m.test(info(s.db, s.cards[id]).text))); }
   // Le joueur choisit : payer 1 PV pour +1 ou −1 sur un dé, ou rien ; o.then = suite (Forge ou texte Oracle)

@@ -31767,5 +31767,55 @@ const C665BPN = {"key":"5c22447b-7a7f-4a27-8d3b-1bb664ea94c3","name":"Biting-Pal
     return true;
   });
 }
+
+// Celebr-8000 : RollDice Amount$ 2 + SubsForEach$ True (une sous-capacité par dé selon SON résultat)
+// + NoteDoubles$ True (SVar Doubles lu par ConditionCheckSVar$ Doubles sur PumpDS).
+t('Celebr-8000 : deux dés — un résultat par dé, doubles = +2/+2 et double initiative', () => {
+  const run = (seq) => {
+    const s = H.game(db);
+    const id = H.add(s, 'A', k('Celebr-8000'), 'battlefield');
+    s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+    const rnd = Math.random; let n = 0;
+    Math.random = () => seq[n++];
+    try { MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' }); H.resolve(s); } finally { Math.random = rnd; }
+    const c = s.cards[id];
+    return { pt: MT.Rules.pt(s, c), kw: MT.Rules.kwOf(s, c) };
+  };
+  // doubles [1,1] : +1/+1 par résultat de 1 (deux fois) + double initiative
+  const a = run([0.0, 0.0]);
+  if (a.pt.p !== 5 || a.pt.t !== 5) return 'doubles : ' + a.pt.p + '/' + a.pt.t + ' (attendu 5/5)';
+  if (!a.kw['double strike']) return 'doubles : double initiative manquante';
+  if (a.kw.menace || a.kw.flying) return 'doubles : capacités indues ' + JSON.stringify(Object.keys(a.kw).filter((x) => x === 'menace' || x === 'flying'));
+  // [1,2] : 1 → +1/+1, 2 → menace, pas de doubles
+  const b = run([0.0, 0.2]);
+  if (b.pt.p !== 4 || b.pt.t !== 4) return 'dés 1 et 2 : ' + b.pt.p + '/' + b.pt.t + ' (attendu 4/4)';
+  if (!b.kw.menace) return 'dés 1 et 2 : menace manquante';
+  if (b.kw['double strike'] || b.kw.flying || b.kw.indestructible) return 'dés 1 et 2 : capacités indues';
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Celebr-8000, doubles [3,3] puis [2,4] (pump seulement sur 1, double initiative seulement sur doubles).
+t('Intégration Friday : Celebr-8000 — sonde doubles [3,3] et [2,4]', () => {
+  const run = (seq) => {
+    const s = H.game(db);
+    const id = H.add(s, 'A', k('Celebr-8000'), 'battlefield');
+    s.turn = { pid: 'A', n: 2, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+    const rnd = Math.random; let n = 0; Math.random = () => seq[n++];
+    try { MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' }); H.resolve(s); } finally { Math.random = rnd; }
+    const c = s.cards[id];
+    return { pt: MT.Rules.pt(s, c), kw: MT.Rules.kwOf(s, c) };
+  };
+  const a = run([0.4, 0.4]); // 3 et 3
+  if (a.pt.p !== 3 || a.pt.t !== 3) return 'doubles [3,3] : ' + a.pt.p + '/' + a.pt.t + ' (attendu 3/3, pas de pump sur 3)';
+  if (!a.kw.vigilance || !a.kw['double strike']) return 'doubles [3,3] : capacités ' + JSON.stringify(Object.keys(a.kw));
+  if (a.kw.menace || a.kw.lifelink || a.kw.flying || a.kw.indestructible) return 'doubles [3,3] : capacités indues ' + JSON.stringify(Object.keys(a.kw));
+  const b = run([0.2, 0.6]); // 2 et 4
+  if (b.pt.p !== 3 || b.pt.t !== 3) return 'dés [2,4] : ' + b.pt.p + '/' + b.pt.t + ' (attendu 3/3)';
+  if (!b.kw.menace || !b.kw.lifelink) return 'dés [2,4] : capacités ' + JSON.stringify(Object.keys(b.kw));
+  if (b.kw['double strike'] || b.kw.vigilance || b.kw.flying) return 'dés [2,4] : capacités indues ' + JSON.stringify(Object.keys(b.kw));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
