@@ -37803,5 +37803,69 @@ t('Firkraag, Cunning Instigator : provoque une créature de l’adversaire attaq
   return true;
 });
 
+// Lot 763. Ghost of Ramirez DePietro : « Whenever CARDNAME deals combat damage to a player, choose up to one
+// target card in a graveyard that was discarded or put there from a library this turn. Put that card into its
+// owner's hand. » Le filtre Forge `Card.DiscardedThisTurn` n'était pas connu (fgWhy : filtre refusé) ; la
+// propriété lit `c.discT` (posé par F:Discarded) et `ThisTurnEnteredFrom_Library` lit `c.zFrom`.
+t('Ghost of Ramirez DePietro : cible une carte défaussée ou meulée ce tour (pas une carte plus ancienne) et la rend à son propriétaire', () => {
+  const GHOST_FORGE = [
+    'Name:Ghost of Ramirez DePietro',
+    "S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.toughnessGE3 | Description$ CARDNAME can't be blocked by creatures with toughness 3 or greater.",
+    'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigChangeZone | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, choose up to one target card in a graveyard that was discarded or put there from a library this turn. Put that card into its owner\'s hand.',
+    'SVar:TrigChangeZone:DB$ ChangeZone | TargetMin$ 0 | TargetMax$ 1 | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Card.DiscardedThisTurn,Card.ThisTurnEnteredFrom_Library | TgtPrompt$ Choose up to one target card in any graveyard that has been discarded or put there from a library this turn',
+    'K:Partner',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    'test:ghost': { key: 'test:ghost', name: 'Ghost of Ramirez DePietro', type: 'Legendary Creature — Spirit Pirate', cost: '{2}{U}', cmc: 3, power: '2', toughness: '3',
+      text: "Ghost of Ramirez DePietro can't be blocked by creatures with toughness 3 or greater.\nWhenever Ghost of Ramirez DePietro deals combat damage to a player, choose up to one target card in a graveyard that was discarded or put there from a library this turn. Put that card into its owner's hand.\nPartner (You can have two commanders if both have partner.)",
+      forge: GHOST_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'test:ghost');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) une carte défaussée ce tour et une carte meulée ce tour sont ciblables ; une carte au cimetière depuis avant non
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 77, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const gh = H.add(s, 'A', 'test:ghost', 'battlefield');
+  const disc = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: s.cards[disc].key, targets: [] }, 'Discard a card', s.cards[disc]);
+  H.answer(s);
+  if (MT.State._.locate(s, disc).zone !== 'graveyard') return 'la carte n’a pas été défaussée';
+  const milled = H.add(s, 'B', k('Hill Giant'), 'library');
+  MT.State._.moveCard(s, 'B', milled, { zone: 'graveyard' }, true);
+  const old = H.add(s, 'B', k('Forest'), 'graveyard');
+  s.cards[old].zT = 70; delete s.cards[old].discT; delete s.cards[old].millT;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: gh, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  s.turn.step = 'damage';
+  MT.Rules._combatDamage(s, false);
+  const it = (s.stack || []).find((x) => x.trig && /choose up to one target card in a graveyard/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur de Ghost n’est pas sur la pile : ' + JSON.stringify(H.log(s, 6));
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((z) => z.id).filter(Boolean);
+  if (!cands.includes(disc)) return 'la carte défaussée ce tour n’est pas proposée : ' + JSON.stringify(cands);
+  if (!cands.includes(milled)) return 'la carte venue de la bibliothèque ce tour n’est pas proposée : ' + JSON.stringify(cands);
+  if (cands.includes(old)) return 'une carte au cimetière depuis un tour passé ne devait pas être proposée';
+  it.targets = [{ id: disc }];
+  H.resolve(s);
+  if (MT.State._.locate(s, disc).zone !== 'hand' || s.cards[disc].owner !== 'B') return 'la carte défaussée n’est pas revenue dans la main de B (zone ' + MT.State._.locate(s, disc).zone + ')';
+  if (MT.State._.locate(s, milled).zone !== 'graveyard') return 'la carte meulée non ciblée ne devait pas bouger';
+  // 2) la carte venue de la bibliothèque ce tour est rendue à son propriétaire
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 78, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const gh2 = H.add(s2, 'A', 'test:ghost', 'battlefield');
+  const mil2 = H.add(s2, 'B', k('Hill Giant'), 'library');
+  MT.State._.moveCard(s2, 'B', mil2, { zone: 'graveyard' }, true);
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: gh2, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  s2.turn.step = 'damage';
+  MT.Rules._combatDamage(s2, false);
+  const it2 = (s2.stack || []).find((x) => x.trig && /choose up to one target card in a graveyard/i.test(String(x.text || '')));
+  if (!it2) return 'second déclencheur absent';
+  it2.targets = [{ id: mil2 }];
+  H.resolve(s2);
+  if (MT.State._.locate(s2, mil2).zone !== 'hand' || s2.cards[mil2].owner !== 'B') return 'la carte venue de la bibliothèque n’est pas revenue dans la main de B (zone ' + MT.State._.locate(s2, mil2).zone + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
