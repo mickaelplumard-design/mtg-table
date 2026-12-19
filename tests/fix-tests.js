@@ -37626,5 +37626,57 @@ t('Unidentified Hovership : le propriétaire de la carte exilée manifeste l\'ef
   return true;
 });
 
+// Lot 760. Power Surge : « At the beginning of each player's upkeep, Power Surge deals X damage to that
+// player, where X is the number of untapped lands they controlled at the beginning of this turn. »
+// Le SVar Forge TriggeredPlayer$NumPowerSurgeLands était refusé (paramètre inconnu) : le déclencheur
+// restait en ✋ et rien n'était infligé. L'instantané est pris au début du tour, AVANT le dégagement :
+// un terrain engagé au tour précédent ne compte pas, même s'il se dégage ensuite.
+t('Power Surge : dégâts égaux aux terrains non engagés du joueur au début de son tour (avant dégagement)', () => {
+  const PS_FORGE = [
+    'Name:Power Surge',
+    "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player | TriggerZones$ Battlefield | Execute$ TrigDamage | TriggerDescription$ At the beginning of each player's upkeep, CARDNAME deals X damage to that player, where X is the number of untapped lands they controlled at the beginning of this turn.",
+    'SVar:TrigDamage:DB$ DealDamage | Defined$ TriggeredPlayer | NumDmg$ X',
+    'SVar:X:TriggeredPlayer$NumPowerSurgeLands',
+    'S:Mode$ Continuous | Affected$ Land | AddSVar$ AITap',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    'test:psurge': { key: 'test:psurge', name: 'Power Surge', type: 'Enchantment', cost: '{1}{R}{R}', cmc: 3,
+      text: "At the beginning of each player's upkeep, Power Surge deals X damage to that player, where X is the number of untapped lands they controlled at the beginning of this turn.",
+      forge: PS_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'test:psurge');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  H.add(s, 'A', 'test:psurge', 'battlefield');
+  H.add(s, 'A', k('Island'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'battlefield');
+  const aTap = H.add(s, 'A', k('Mountain'), 'battlefield');
+  s.cards[aTap].tapped = true; // engagé avant le tour de A : ne compte pas au début de son tour
+  H.add(s, 'B', k('Island'), 'battlefield');
+  H.add(s, 'B', k('Island'), 'battlefield');
+  H.add(s, 'B', k('Island'), 'battlefield');
+  const bTap = H.add(s, 'B', k('Mountain'), 'battlefield');
+  s.cards[bTap].tapped = true; // engagé avant le tour de B : ne compte pas
+  const toMain1 = () => { // laisse passer jusqu'à la phase principale du tour courant
+    for (let i = 0; i < 40; i++) {
+      if (s.stack.length) { H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' }); continue; }
+      if (s.turn.step === 'main1') break;
+      H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+    }
+  };
+  H.nextTurn(s); // tour de Bob : 3 terrains non engagés au début du tour (le Mountain engagé ne compte pas)
+  if (!s.turn.psLands || s.turn.psLands.pid !== 'B' || s.turn.psLands.n !== 3) return 'instantané du début du tour de Bob faux : ' + JSON.stringify(s.turn.psLands);
+  toMain1();
+  if (s.players.B.life !== 17) return 'Bob devrait avoir 17 PV (20 − 3), il a ' + s.players.B.life;
+  if (s.players.A.life !== 20) return 'Micka ne devrait pas être blessé au tour de Bob (il a ' + s.players.A.life + ')';
+  H.nextTurn(s); // tour de Micka : 2 terrains non engagés au début du tour (le Mountain engagé ne compte pas)
+  if (!s.turn.psLands || s.turn.psLands.pid !== 'A' || s.turn.psLands.n !== 2) return 'instantané du début du tour de Micka faux : ' + JSON.stringify(s.turn.psLands);
+  toMain1();
+  if (s.players.A.life !== 18) return 'Micka devrait avoir 18 PV (20 − 2), il a ' + s.players.A.life;
+  if (s.players.B.life !== 17) return 'Bob ne devrait pas être blessé au tour de Micka (il a ' + s.players.B.life + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

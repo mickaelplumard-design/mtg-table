@@ -7888,6 +7888,7 @@
     if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
+    if (base === 'TriggeredPlayer$NumPowerSurgeLands') return true; // Power Surge : terrains non engagés du joueur actif au début du tour
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins
     if (base === 'TriggeredCard$CardSumPT') return true; // Wild Pair : force + endurance de la créature entrante
     if (/^Spawner>TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nine-Lives Familiar : « draw a card for each -1/-1 counter on it »
@@ -8081,6 +8082,10 @@
         .reduce((a, e) => a + e.n, 0);
     }
     else if (base === 'TriggeredCard$CastTotalManaSpent') n = it.ctxCastSpent || 0;
+    else if (base === 'TriggeredPlayer$NumPowerSurgeLands') { // Power Surge : terrains non engagés contrôlés au début de ce tour (avant le dégagement)
+      const tp = it.ctxPid || (ctx && ctx.pid) || (s.turn && s.turn.pid) || you;
+      n = (s.turn && s.turn.psLands && s.turn.psLands.pid === tp) ? s.turn.psLands.n : bfCards(s).filter((c) => c.ctrl === tp && isType(s.db, c, 'Land') && !c.tapped).length;
+    }
     else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
     else if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') n = pst(s, you).lost || 0; // Essence Channeler
@@ -23232,6 +23237,8 @@
     }
     if (s.mind) mindEnd(s);
     s.turn = { pid: next, n: s.turn.n + 1, step: 'untap' };
+    // Power Surge : terrains non engagés du joueur actif au début de ce tour (avant le dégagement)
+    s.turn.psLands = { pid: next, n: bfCards(s).filter((c) => c.ctrl === next && !c.tapped && isType(s.db, c, 'Land')).length };
     if (xtraTurn) s.turn.extra = true;
     mindStart(s, 'turn');
     L(s, null, `— Tour ${s.turn.n} : ${pn(s, next)} —`, [], 'turn');
