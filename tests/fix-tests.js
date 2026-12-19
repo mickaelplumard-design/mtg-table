@@ -35103,5 +35103,95 @@ t('Lot 714 : Silverquill, the Disputant — chaque éphémère/rituel lancé a v
   return (b.s.choices || []).some((q) => q.op && q.op.op === 'casualtyCast') ? 'victime proposée sans Silverquill' : true;
 });
 
+// Lot 715 : Hive Mind / Curse of Echoes — « each other player copies / may copy that spell » (Forge
+// CopySpellAbility | Defined$ TriggeredSpellAbility | Controller$ NonTriggeredCardController | Optional$ True |
+// MayChooseTarget$ True). Controller$ NonTriggeredCardController était refusé par fgWhy et le handler copiait au
+// contrôleur du déclencheur : un exemplaire par joueur AUTRE que le contrôleur du sort, chacun sous son propre
+// contrôle, facultatif joueur par joueur (Curse of Echoes), et chaque copie peut choisir ses propres cibles.
+const HIVE_715 = {
+  key: 'hive715', name: 'Hive Mind', nameFr: null, img: '', type: 'Enchantment',
+  text: 'Whenever a player casts an instant or sorcery spell, each other player copies that spell. Each of those players may choose new targets for their copy.',
+  cost: '{5}{U}', cmc: 6, power: null, toughness: null, layout: 'normal',
+  forge: 'Name:Hive Mind\nManaCost:5 U\nTypes:Enchantment\nT:Mode$ SpellCast | ValidCard$ Instant,Sorcery | ValidActivatingPlayer$ Player | Execute$ TrigCopy | TriggerZones$ Battlefield | TriggerDescription$ Whenever a player casts an instant or sorcery spell, each other player copies that spell. Each of those players may choose new targets for their copy.\nSVar:TrigCopy:DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Controller$ NonTriggeredCardController | MayChooseTarget$ True',
+};
+const CURSE_715 = {
+  key: 'curse715', name: 'Curse of Echoes', nameFr: null, img: '', type: 'Enchantment — Aura Curse',
+  text: 'Enchant player\nWhenever enchanted player casts an instant or sorcery spell, each other player may copy that spell and may choose new targets for the copy they control.',
+  cost: '{4}{U}', cmc: 5, power: null, toughness: null, layout: 'normal',
+  forge: "Name:Curse of Echoes\nManaCost:4 U\nTypes:Enchantment — Aura Curse\nK:Enchant:Player\nT:Mode$ SpellCast | ValidCard$ Instant,Sorcery | ValidActivatingPlayer$ Player.EnchantedBy | Execute$ TrigCopy | TriggerZones$ Battlefield | TriggerDescription$ Whenever enchanted player casts an instant or sorcery spell, each other player may copy that spell and may choose new targets for the copy they control.\nSVar:TrigCopy:DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Controller$ NonTriggeredCardController | Optional$ True | MayChooseTarget$ True",
+};
+
+t('Lot 715 : Hive Mind — chaque autre joueur copie le sort (un exemplaire par joueur, pas celui qui lance)', () => {
+  const db2 = Object.assign({}, db, { hive715: HIVE_715 });
+  const s = H.game3(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 15, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', 'hive715', 'battlefield');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.players.B.pool = { R: 1 };
+  H.act(s, 'B', { type: 'cast', id: bolt });
+  const bit = (s.stack || []).find((x) => x.cardId === bolt);
+  if (!bit) return 'le sort n’est pas parti sur la pile';
+  MT.Rules.action(s, 'B', { type: 'setTargets', sid: bit.sid, targets: [{ pid: 'A' }] }, 'B');
+  const who = [];
+  for (let i = 0; i < 120 && ((s.stack || []).length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.op && ch.op.op === 'copyRetarget') who.push(ch.pid);
+      H.answer(s); continue;
+    }
+    H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if ((s.stack || []).length) return 'la pile ne s’est pas vidée';
+  const uniq = [...new Set(who)].sort().join(',');
+  if (uniq !== 'A,C') return 'les copies devaient être contrôlées par A et C (reçues : ' + (uniq || 'aucune') + ')';
+  if (s.players.A.life !== 11) return 'A devait subir 3 × 3 dégâts (éclair de B + copies de A et C), PV = ' + s.players.A.life;
+  if (s.players.B.life !== 20 || s.players.C.life !== 20) return 'B et C ne devaient pas être blessés (B=' + s.players.B.life + ', C=' + s.players.C.life + ')';
+  return true;
+});
+
+t('Lot 715 : Curse of Echoes — chaque autre joueur PEUT copier, sa réponse est facultative et individuelle', () => {
+  const db2 = Object.assign({}, db, { curse715: CURSE_715 });
+  const mk = () => {
+    const s = H.game3(db2); s.phase = 'game'; s.turn = { pid: 'B', n: 16, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+    const curse = H.add(s, 'C', 'curse715', 'battlefield'); s.cards[curse].enchPlayer = 'B';
+    const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+    s.players.B.pool = { R: 1 };
+    H.act(s, 'B', { type: 'cast', id: bolt });
+    const bit = (s.stack || []).find((x) => x.cardId === bolt);
+    if (bit) MT.Rules.action(s, 'B', { type: 'setTargets', sid: bit.sid, targets: [{ pid: 'A' }] }, 'B');
+    return s;
+  };
+  // A accepte, C refuse : une seule copie, contrôlée par A.
+  const s = mk();
+  const asked = [], copiedBy = [];
+  for (let i = 0; i < 160 && ((s.stack || []).length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.op && ch.op.op === 'fgCopyOpt') {
+        asked.push(ch.pid);
+        MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: ch.pid === 'A' });
+        continue;
+      }
+      if (ch.op && ch.op.op === 'copyRetarget') copiedBy.push(ch.pid);
+      H.answer(s); continue;
+    }
+    H.act(s, s.prio ? s.prio.pid : 'B', { type: 'pass' });
+  }
+  if ([...new Set(asked)].sort().join(',') !== 'A,C') return 'la question devait être posée à A et C (reçus : ' + (asked.join(',') || 'aucun') + ')';
+  if (copiedBy.join(',') !== 'A') return 'seule la copie de A (qui a accepté) devait être questionnée sur ses cibles (reçu : ' + (copiedBy.join(',') || 'aucune') + ')';
+  if (s.players.A.life !== 14) return 'A devait subir 3 (éclair) + 3 (sa copie) = 6 dégâts, PV = ' + s.players.A.life;
+  // Refus de tous : aucun effet en plus de l'éclair original.
+  const s2 = mk();
+  for (let i = 0; i < 160 && ((s2.stack || []).length || (s2.choices || []).length); i++) {
+    if ((s2.choices || []).length) {
+      const ch = s2.choices[0];
+      if (ch.op && ch.op.op === 'fgCopyOpt') { MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, answer: false }); continue; }
+      H.answer(s2); continue;
+    }
+    H.act(s2, s2.prio ? s2.prio.pid : 'B', { type: 'pass' });
+  }
+  if (s2.players.A.life !== 17) return 'sans copie, A devait subir seulement 3 dégâts, PV = ' + s2.players.A.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

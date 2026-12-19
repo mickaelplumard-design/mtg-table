@@ -8716,7 +8716,7 @@
       if (api === 'SkipPhase' && (!(p.Step === 'Draw' || p.Step === 'Untap' || /^(BeginCombat|Main)$/.test(p.Phase || '')) || !/^(EndOfTurn)?$/.test(p.Duration || ''))) return 'sauter ' + (p.Phase || p.Step);
       if (api === 'PutCounter' && p.Monstrosity != null && (p.CounterType || !fgAmountOk(sc, p.Monstrosity))) return 'monstruosité';
       if (api === 'PeekAndReveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || !fgAmountOk(sc, p.PeekAmount) || (p.ImprintRevealed != null && p.ImprintRevealed !== 'True'))) return 'regard';
-      if (api === 'CopySpellAbility' && p.Controller && !/^(You|TriggeredActivator)$/.test(p.Controller)) return 'copie contrôleur';
+      if (api === 'CopySpellAbility' && p.Controller && !/^(You|TriggeredActivator|NonTriggeredCardController)$/.test(p.Controller)) return 'copie contrôleur';
       if (api === 'CopySpellAbility' && p.CopyForEachCanTarget != null && !fgKnown(p.CopyForEachCanTarget)) return 'copie filtre ' + p.CopyForEachCanTarget;
       if (api === 'StoreSVar' && !(p.Type === 'Number' ? /^-?\d+$/.test(p.Expression) : p.Type === 'Count' ? fgBaseOk(sc, 'Count$' + p.Expression, 0) : p.Type === 'Calculate' && fgAmountOk(sc, p.Expression))) return 'svar ' + p.Type;
       if (api === 'Repeat' && !fgAmountOk(sc, p.RepeatCount)) return 'qte ' + p.RepeatCount;
@@ -9119,10 +9119,13 @@
       // ChooseCard par joueur « each player may choose … » (Druid of Purification) : chaque joueur a son propre
       // choix avec « Non », pas une question oui/non posée au contrôleur avant.
       const fgChOpt = p.DB === 'ChooseCard' && p.Defined === 'Player' && p.Optional === 'True';
+      // CopySpellAbility « each other player copies / may copy » (Hive Mind, Curse of Echoes) : chaque autre joueur
+      // que le contrôleur du sort répond pour sa propre copie dans le cas du handler, pas une question au contrôleur.
+      const fgCopyOpt = p.DB === 'CopySpellAbility' && (p.Optional === 'True' || p.Controller === 'NonTriggeredCardController');
       // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver) : le montant X se choisit dans la
       // question de coût (0 = ne rien payer), pas par une question oui/non générique en plus.
       const fgXOpt = fgApi(p) === 'ImmediateTrigger' && /^X$/.test(String(p.Cost || '')) && !p.XColor;
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgXOpt) {
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgCopyOpt && !fgXOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -12333,6 +12336,24 @@
           // qu'à sa résolution ; le sous-nœud qui l'anime (« If it's a permanent spell, it gains haste… ») est
           // gardé sur la copie et rejoué à ce moment-là, quand le jeton existe.
           const remNode = p.RememberNewCard ? { srcId: me.id, srcKey: me.key, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null;
+          // « each other player copies / may copy that spell » (Hive Mind, Curse of Echoes) : un exemplaire par joueur
+          // autre que le contrôleur du sort, chacun sous son propre contrôle. S'il est facultatif, chaque joueur répond
+          // pour lui-même (op fgCopyOpt) ; chaque copie peut ensuite choisir ses propres cibles.
+          if (p.Controller === 'NonTriggeredCardController') {
+            for (const o of (p.Defined ? defd(p.Defined) : defd('Targeted'))) { const src = o.sid && s.stack.find((y) => y.sid === o.sid); if (!src) continue;
+              for (const q of living(s).filter((z) => z !== src.ctrl)) {
+                if (p.Optional === 'True') {
+                  addAsk(s, q, `${St().cardName(s, me)} : copier ${St().cardName(s, src)} ?`, { op: 'fgCopyOpt', sid: src.sid, n, mayTgt: p.MayChooseTarget === 'True', nonLeg: p.NonLegendary === 'True' }, it.key);
+                } else {
+                  const cps = copySpell(s, q, src, n) || [];
+                  if (p.NonLegendary === 'True') for (const cp of cps) cp.nonLegendary = true;
+                  if (p.MayChooseTarget === 'True') for (const cp of cps) if ((cp.targets || []).length)
+                    addAsk(s, q, `${St().cardName(s, me)} : choisir de nouvelles cibles pour la copie ?`, { op: 'copyRetarget', sid: cp.sid }, it.key);
+                }
+              }
+            }
+            break;
+          }
           // « CopyForEachCanTarget$ Creature.YouCtrl » (Zada, Mirrorwing Dragon) : une copie du sort par créature
           // que le sort pourrait cibler, chacune visant une créature différente (707.10c).
           if (p.CopyForEachCanTarget != null) {
@@ -21228,6 +21249,16 @@
       const hosts = bfCards(s).filter((h) => h.id !== cc.id && isCreature(s.db, h));
       if (hosts.length === 1) { cc.attachedTo = hosts[0].id; cc.x = Math.min(0.94, hosts[0].x + 0.015); cc.y = Math.max(0, hosts[0].y - 0.06); L(s, ch.pid, `§0 enchante §1.`, [cc.key, hosts[0].key]); }
       else if (hosts.length > 1) addPick(s, ch.pid, `§0 : choisis la créature qu’elle enchante`, hosts.map((h) => h.id), { op: 'fgAttach', card: cc.id }, cc.key, null, hosts.map((h) => St().cardName(s, h)));
+      return true;
+    }
+    if (ch.op && ch.op.op === 'fgCopyOpt') { // « each other player may copy that spell » (Curse of Echoes)
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne copie pas le sort.`, [], 'sys'); return true; }
+      const src = (s.stack || []).find((x) => x.sid === ch.op.sid);
+      if (!src) return true;
+      const cps = copySpell(s, ch.pid, src, ch.op.n || 1) || [];
+      if (ch.op.nonLeg) for (const cp of cps) cp.nonLegendary = true;
+      if (ch.op.mayTgt) for (const cp of cps) if ((cp.targets || []).length)
+        addAsk(s, ch.pid, `Nouvelles cibles pour la copie de ${St().cardName(s, src)} ?`, { op: 'copyRetarget', sid: cp.sid }, ch.key);
       return true;
     }
     if (ch.op && ch.op.op === 'copyRetarget') { // « You may choose new targets for the copy » (Illusionist's Bracers)
