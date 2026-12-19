@@ -5397,6 +5397,12 @@
         if (!isSpell && api0 !== 'CopySpellAbility' && vtg && !/^(Card|SpellOrAbility)$/.test(vtg)) {
           const sc1 = s.cards[o.srcId || o.cardId]; if (!sc1 || !fgValid(s, src || null, vtg, { card: sc1 })) continue;
         }
+        // « Counter target black spell » (Thrull Wizard) : le filtre de CARTE du ValidTgts (Card.Black,
+        // Card.nonCreature, cmc…) s'applique aussi aux sorts de la pile — sinon tout sort est proposé.
+        if (isSpell && vtg) {
+          const altsC = vtgAlt.filter((a) => a && !isStkAlt(a) && !/^(?:Card|SpellOrAbility|Spell|Emblem)$/.test(a) && fgKnown(a));
+          if (altsC.length) { const ocB = o.cardId && s.cards[o.cardId]; if (!ocB || !altsC.some((a) => fgValid(s, src || (s.cards[it.srcId] || null), a, { card: ocB, tp: it.ctxPid, tgtPid: it.ctxTgt, trigId: it.ctxId }, it))) continue; }
+        }
         out.push({ sid: o.sid }); continue;
       }
       if (/\bspell\b/i.test(txt) && !isSpell && !wantsAbilTgt) continue; // « cible un sort » ne vise pas une capacité
@@ -7626,7 +7632,7 @@
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'SetPower', 'SetToughness', 'AddTypes'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
@@ -9918,9 +9924,10 @@
         const dy = /^DamageYou<([^>]+)>$/.exec(uc0); // « … unless target opponent has CARDNAME deal N damage to them »
         const rt = /^Return<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0); // « … unless you return a creature to its owner's hand » (Quickling)
         const exG = /^ExileFromGrave<(\d+)\/Card>$/.exec(uc0); // « … unless they exile a card from their graveyard » (Web of Inertia)
-        const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
+        const mcU = fgMana(uc0); // « B » / « 3 » : coût de mana pur — ne pas passer par fgAmount (« B » n'est pas un montant)
+        const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : mcU ? 0 : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
         const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const payersAll = (defd(p.UnlessPayer || 'TargetedController') || []).map((o) => o && o.pid).filter((q, i2, arr) => q && s.players[q] && arr.indexOf(q) === i2);
-        const cost = lc || dc || dy || rt || exG ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
+        const cost = lc || dc || dy || rt || exG ? null : pe ? `${n} énergie` : (mcU || '{' + n + '}');
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
@@ -12603,12 +12610,21 @@
             const p1 = /^PayLife<(\d+)>$/.exec(uc1); if (p1) return `Payer ${p1[1]} point(s) de vie`;
             const d1 = /^Discard<(\d+)\/Card>$/.exec(uc1); if (d1) return `Défausser ${d1[1]} carte(s)`;
             const s1 = /^Sac<(\d+)\/([^/>]+)/.exec(uc1); if (s1) return `Sacrifier ${/^Creature$/i.test(s1[2]) ? 'une créature' : s1[2].replace(/\./g, ' ').toLowerCase()}`;
+            const m1 = fgMana(uc1); if (m1) return `Payer ${m1}`;
             return String(nd.SpellDescription || r).replace(/CARDNAME/g, St().cardName(s, me)); };
           // « ValidTgts$ Opponent » (Indulgent Tormentor, Combustible Gearhulk) : c'est l'adversaire CIBLÉ qui choisit ;
           // « Defined$ TriggeredTarget » (Master of Predicaments) : le joueur ciblé par le déclencheur (ctx.lki)
           // ou, pour un déclencheur de blessures, le joueur blessé (ctxPid)
           const tpT = (tg.find((t) => t && t.pid) || (ctx.lki || []).find((t) => t && t.pid) || (it.targets || []).find((t) => t && t.pid) || (it.ctxPid && s.players[it.ctxPid] ? { pid: it.ctxPid } : {}) || {}).pid;
-          addPick(s, tpT || (/Opponent/i.test(String(p.Defined || '')) ? (opps[0] || ctrl) : (players('You')[0] || ctrl)), `${St().cardName(s, me)} : choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: tg, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
+          // « Defined$ TargetedController » (Thrull Wizard) : c'est le contrôleur du sort ciblé qui choisit
+          let chPid = tpT;
+          if (!chPid && /^(?:TargetedController|Targeted|ThisTargetedController|TargetedPlayer)$/.test(String(p.Defined || ''))) {
+            for (const t of [].concat(tg, ctx.lki || [], ctx.last || [], it.targets || [])) {
+              const q = !t ? null : t.pid || (t.sid && (s.stack.find((y) => y.sid === t.sid) || {}).ctrl) || (t.id && (cardOf(t.id) || s.cards[t.id] || {}).ctrl);
+              if (q && s.players[q]) { chPid = q; break; }
+            }
+          }
+          addPick(s, chPid || (/Opponent/i.test(String(p.Defined || '')) ? (opps[0] || ctrl) : (players('You')[0] || ctrl)), `${St().cardName(s, me)} : choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: tg, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
           return;
         }
         case 'CopySpellAbility': {

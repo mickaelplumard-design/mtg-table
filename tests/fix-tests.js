@@ -37216,5 +37216,70 @@ t("The Tenth Doctor : voyage dans le temps trois fois (Amount$ 3)", () => {
   return true;
 });
 
+// Campagne 631 — Thrull Wizard : « Counter target black spell unless that spell's controller pays {B} or {3}. »
+// GenericChoice choisi par le CONTRÔLEUR DU SORT CIBLÉ (Defined$ TargetedController), pas par l'activateur ;
+// les deux sous-capacités UnlessCost {B} / {3} sont payées par ce même joueur, sinon le sort est contrecarré.
+t("Thrull Wizard : le contrôleur du sort noir ciblé choisit de payer {B} ou {3}, sinon le sort est contrecarré", () => {
+  const TW = 'thrull_wizard_test', BS = 'black_spell_tw', RS = 'red_spell_tw';
+  const forge = 'Name:Thrull Wizard\n'
+    + 'ManaCost:1 B\n'
+    + 'Types:Creature — Thrull Wizard\n'
+    + 'Power:1\n'
+    + 'Toughness:1\n'
+    + "A:AB$ GenericChoice | Cost$ 1 B | TgtPrompt$ Select target black spell | TargetType$ Spell | ValidTgts$ Card.Black | TgtZone$ Stack | Choices$ PayB,Pay3 | Defined$ TargetedController | AILogic$ PayUnlessCost | SpellDescription$ Counter target black spell unless that spell's controller pays {B} or {3}.\n"
+    + 'SVar:PayB:DB$ Counter | Defined$ Targeted | UnlessCost$ B | SpellDescription$ Counter spell unless you pay {B}.\n'
+    + 'SVar:Pay3:DB$ Counter | Defined$ Targeted | UnlessCost$ 3 | SpellDescription$ Counter spell unless you pay {3}.';
+  const db2 = Object.assign({}, db, {
+    [TW]: { key: TW, name: 'Thrull Wizard', nameFr: null, img: null, type: 'Creature — Thrull Wizard', text: "{1}{B}: Counter target black spell unless that spell's controller pays {B} or {3}.", textFr: null, cost: '{1}{B}', cmc: 2, power: '1', toughness: '1', layout: 'normal', forge },
+    [BS]: { key: BS, name: 'Test Black Spell', nameFr: null, img: null, type: 'Sorcery', text: 'You gain 5 life.', textFr: null, cost: '{B}', cmc: 1, colors: ['B'], layout: 'normal' },
+    [RS]: { key: RS, name: 'Test Red Spell', nameFr: null, img: null, type: 'Sorcery', text: 'You gain 5 life.', textFr: null, cost: '{R}', cmc: 1, colors: ['R'], layout: 'normal' },
+  });
+  const cov = MT.Rules.coverage(db2, TW);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const scenario = (opt, pool, payYes) => {
+    const s = H.game(db2);
+    s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const wiz = H.add(s, 'A', TW, 'battlefield');
+    const bs = H.add(s, 'B', BS, 'hand');
+    const rs = H.add(s, 'B', RS, 'hand');
+    s.players.B.life = 20; s.players.B.pool = Object.assign({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, pool || {});
+    s.stack.push({ sid: 'sp9', kind: 'spell', cardId: bs, key: BS, ctrl: 'B', text: 'Test Black Spell', targets: [] });
+    s.stack.push({ sid: 'sp8', kind: 'spell', cardId: rs, key: RS, ctrl: 'B', text: 'Test Red Spell', targets: [] });
+    for (const l of H.lands(s, 'A', k('Swamp'), 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+    H.act(s, 'A', { type: 'activate', id: wiz, idx: 0 });
+    const it = s.stack[s.stack.length - 1];
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((c) => c.sid);
+    if (cands.length !== 1 || cands[0] !== 'sp9') return { err: 'cibles proposées = ' + JSON.stringify(cands) + ' (seul le sort noir sp9 est légal)' };
+    s.stack = s.stack.filter((o) => o.sid !== 'sp8'); // le sort rouge ne fait que vérifier le filtre de ciblage
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ sid: 'sp9' }] });
+    for (let i = 0; i < 10 && !(s.choices || []).length && s.stack.length; i++) H.act(s, (s.prio || { pid: 'A' }).pid, { type: 'pass' });
+    const ch0 = (s.choices || [])[0];
+    if (!ch0) return { err: 'question du choix {B}/{3} absente' };
+    if (ch0.pid !== 'B') return { err: 'question posée à ' + ch0.pid + ' au lieu du contrôleur du sort (B)' };
+    if (!ch0.options || !ch0.options.includes('PayB') || !ch0.options.includes('Pay3')) return { err: 'options = ' + JSON.stringify(ch0.options) };
+    MT.Rules.action(s, 'B', { type: 'choose', cid: ch0.cid, value: opt });
+    for (let i = 0; i < 12 && !(s.choices || []).length && s.stack.length; i++) H.act(s, (s.prio || { pid: 'A' }).pid, { type: 'pass' });
+    const ch1 = (s.choices || [])[0];
+    if (ch1) MT.Rules.action(s, ch1.pid, { type: 'choose', cid: ch1.cid, answer: payYes });
+    H.resolve(s);
+    if ((s.choices || []).length) return { err: 'question restée en attente' };
+    return { life: s.players.B.life, pool: s.players.B.pool };
+  };
+  const a = scenario('Pay3', { C: 3 }, true);
+  if (a.err) return a.err;
+  if (a.life !== 25 || (a.pool.C || 0) !== 0) return 'paiement {3} : vie ' + a.life + ', réserve ' + JSON.stringify(a.pool);
+  const b = scenario('PayB', { B: 1 }, true);
+  if (b.err) return b.err;
+  if (b.life !== 25 || (b.pool.B || 0) !== 0) return 'paiement {B} : vie ' + b.life + ', réserve ' + JSON.stringify(b.pool);
+  const c = scenario('PayB', { B: 1 }, false);
+  if (c.err) return c.err;
+  if (c.life !== 20) return 'refus de paiement : le sort a été résolu (vie ' + c.life + ')';
+  const d = scenario('PayB', {}, false);
+  if (d.err) return d.err;
+  if (d.life !== 20) return 'sans mana : le sort a été résolu (vie ' + d.life + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
