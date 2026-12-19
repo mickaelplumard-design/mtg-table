@@ -37353,5 +37353,48 @@ t('Spatial Binding : « jusqu’à ton prochain entretien, le permanent ciblé n
   return true;
 });
 
+// Library of Leng : « If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard »
+t('Library of Leng : la carte défaussée peut aller au-dessus de la bibliothèque (au choix)', () => {
+  const LL = 'library-of-leng-test';
+  const db2 = Object.assign({}, db, {
+    [LL]: { key: LL, name: 'Library of Leng', nameFr: 'Bibliothèque de Leng', img: null, type: 'Artifact',
+      text: "You have no maximum hand size.\nIf an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard.",
+      textFr: null, cost: '{1}', cmc: 1, layout: 'normal',
+      forge: "Name:Library of Leng\nManaCost:1\nTypes:Artifact\nS:Mode$ Continuous | EffectZone$ Battlefield | Affected$ You | SetMaxHandSize$ Unlimited | Description$ You have no maximum hand size.\nR:Event$ Moved | ActiveZones$ Battlefield | ValidCard$ Card.YouCtrl | Discard$ True | EffectOnly$ True | ReplaceWith$ DiscardToLibrary | Optional$ True | Description$ If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard.\nSVar:DiscardToLibrary:DB$ ChangeZone | Hidden$ True | Origin$ All | Destination$ Library | NoShuffle$ True | Defined$ ReplacedCard\nSVar:NonStackingEffect:True" },
+  });
+  const cov = MT.Rules.coverage(db2, LL);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) réponse OUI : la carte défaussée quitte le cimetière pour le dessus de la bibliothèque
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', LL, 'battlefield');
+  const h1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.add(s, 'A', 'Mountain', 'library');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'Discard a card.', s.cards[h1]);
+  const ask = (s.choices || []).find((x) => x.kind === 'ask' && x.op && x.op.op === 'gyTop');
+  if (!ask) return 'aucune question posée pour déplacer la carte défaussée au-dessus de la bibliothèque';
+  if (H.zone(s, h1) !== 'graveyard') return 'la carte défaussée n’est pas d’abord au cimetière (' + H.zone(s, h1) + ')';
+  H.act(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+  const lib = s.players.A.zones.library;
+  if (H.zone(s, h1) !== 'library' || lib[0] !== h1) return 'la carte défaussée n’est pas au-dessus de la bibliothèque (zone ' + H.zone(s, h1) + ')';
+  // 2) réponse NON : la carte reste au cimetière
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 5, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  H.add(s2, 'A', LL, 'battlefield');
+  const h2 = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  H.add(s2, 'A', 'Mountain', 'library');
+  MT.Rules._apply(s2, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'Discard a card.', s2.cards[h2]);
+  const ask2 = (s2.choices || []).find((x) => x.kind === 'ask' && x.op && x.op.op === 'gyTop');
+  if (!ask2) return 'aucune question posée (2e cas)';
+  H.act(s2, 'A', { type: 'choose', cid: ask2.cid, answer: false });
+  if (H.zone(s2, h2) !== 'graveyard') return 'la carte quitte le cimetière alors que le joueur a refusé (' + H.zone(s2, h2) + ')';
+  // 3) sans Library of Leng : aucune question, la carte reste au cimetière
+  const s3 = H.game(db2); s3.phase = 'game'; s3.turn = { pid: 'A', n: 5, step: 'main1' }; s3.prio = { pid: 'A', passed: [] };
+  const h3 = H.add(s3, 'A', k('Grizzly Bears'), 'hand');
+  H.add(s3, 'A', 'Mountain', 'library');
+  MT.Rules._apply(s3, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'Discard a card.', s3.cards[h3]);
+  if ((s3.choices || []).length || H.zone(s3, h3) !== 'graveyard') return 'sans Library of Leng, une question est posée ou la carte quitte le cimetière';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1220,6 +1220,14 @@
       && only(['Destination', 'ValidCard']) && p.ValidCard === 'Card.Self+!wasCast,Card.Self+CastSa Spell.ManaSpent EQ0'
       && body && body.DB === 'ChangeZone' && body.Origin === 'All' && body.Destination === 'Exile' && body.Defined === 'ReplacedCard'
       && Object.keys(body).every((k) => ['DB', 'Origin', 'Destination', 'Defined', 'Hidden'].includes(k))) return { k: 'etbExileUnpaid' };
+    // « If an effect causes you to discard a card, discard it, but you may put it on top of your library
+    // instead of into your graveyard. » (Library of Leng) : remplacement FACULTATIF de la défausse (question
+    // posée au joueur propriétaire, voir gyReplOpt). Sans Destination$ : le Forge marque Discard$ True.
+    if (p.Event === 'Moved' && p.ActiveZones === 'Battlefield' && p.Discard === 'True' && p.Optional === 'True' && !p.Destination
+      && only(['ValidCard', 'Discard', 'Optional']) && okSpec(p.ValidCard)
+      && body && body.DB === 'ChangeZone' && body.Destination === 'Library' && body.NoShuffle === 'True' && body.Defined === 'ReplacedCard'
+      && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'NoShuffle', 'Shuffle'].includes(k)))
+      return { k: 'gy', zone: 'library', top: true, opt: true };
     // « If a card/creature … would be put into a graveyard …, exile it instead » (Dauthi Voidwalker, Liesa)
     // Origin$ Stack : le sort lancé depuis l'exil (Dire Fleet Daredevil, Halo Forager) — « if that spell would
     // be put into a graveyard, exile it instead » ; le sort n'est dans aucune zone lors de sa résolution,
@@ -21727,6 +21735,11 @@
       L(s, ch.pid, `${pn(s, ch.pid)} met §0 au cimetière (folie non utilisée).`, [c.key]);
       return true;
     }
+    if (o.op === 'gyTop') { // Library of Leng : « you may put it on top of your library instead of into your graveyard »
+      if (!c || zoneOf(s, c.id) !== 'graveyard') return true;
+      if (yes) { St().moveCard(s, c.owner, c.id, { zone: 'library' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 au-dessus de sa bibliothèque au lieu du cimetière (§1).`, [c.key, o.srcKey]); }
+      return true;
+    }
     if (o.op === 'fgCloneAsk') { // « tu peux choisir un jeton que tu contrôles » (Brudiclad) : le lot devient sa copie
       const src2 = s.cards[o.srcId] || {};
       if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne choisit aucune carte à copier.`, [], 'sys'); return true; }
@@ -25001,6 +25014,12 @@
     if (r.rem && r.src && r.repId) { const cur = r.src.fgMem || []; if (!cur.includes(r.repId)) r.src.fgMem = cur.concat(r.repId); } // RememberChanged$ True : la carte remplacée reste « retenue » pour la suite
     if (r.sub && r.sc) forgeRun(s, { ctrl: r.src.ctrl, key: r.src.key, srcId: r.src.id, targets: [], repId: r.repId, repCtrl: r.repCtrl, repPow: r.repPow, repTough: r.repTough, repMV: r.repMV }, r.sc, r.sub, { me: r.src, src: r.src, lki: [], ti: 0 });
   }
+  // Remplacement FACULTATIF de la défausse (Library of Leng) : la carte est d'abord défaussée normalement
+  // (le déplacement vers le cimetière a lieu), puis son propriétaire répond à la question posée ici —
+  // oui : la carte passe du cimetière au-dessus de sa bibliothèque (sans mélange).
+  function gyReplOpt(s, actor, c, r) {
+    addAsk(s, c.owner, `${St().cardName(s, r.src)} : mettre ${St().cardName(s, c)} au-dessus de votre bibliothèque au lieu du cimetière ?`, { op: 'gyTop', id: c.id, srcId: r.src.id, srcKey: r.src.key }, r.src.key);
+  }
   const dieWord = (s, c) => (!c.token && gyRepl(s, c, 'battlefield') ? 'est détruite' : 'meurt'); // exilée à la place : elle ne meurt pas
   function gyRepl(s, c, fromZone) {
     // Texte Oracle seul (sans ligne R: Forge) : « If CARDNAME would be put into a graveyard from anywhere,
@@ -25022,7 +25041,7 @@
       if (o !== c && /\bSelf\b/.test(p.ValidCard || '')) continue;
       if ((p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c })) || (p.ValidLKI && !fgValid(s, o, p.ValidLKI, { card: c }))) continue;
       if (r.cyc != null && !!c.cycled !== r.cyc) continue; // « Cycling$ False » : la carte n'a pas été recyclée (Abandoned Sarcophagus)
-      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, rem: r.rem, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repCtrl: c.ctrl, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
+      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, rem: r.rem, opt: r.opt || undefined, top: r.top || undefined, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repCtrl: c.ctrl, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
     }
     // Texte Oracle seul (script Forge absent ou incomplet) : « If a card that has a cycling ability would be put
     // into your graveyard from anywhere and it wasn't cycled, exile it instead » (Abandoned Sarcophagus)
@@ -25159,7 +25178,7 @@
       return out;
     },
     etbExileUnpaid,
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf, goadsOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, castModeChoices, modeSpec, modeCost, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, gyReplOpt, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf, goadsOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, castModeChoices, modeSpec, modeCost, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
     setCards,

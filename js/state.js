@@ -243,7 +243,8 @@
     }
     if (to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // « exilez-la à la place » (Forge R: Moved)
       const r = MT.Rules.gyRepl(s, c, from.zone);
-      if (r) {
+      if (r && r.opt && MT.Rules.gyReplOpt) { MT.Rules.gyReplOpt(s, actor, c, r); } // facultatif (Library of Leng) : question posée, le cimetière reste le déplacement normal
+      else if (r) {
         log(s, actor, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]);
         moveCard(s, actor, id, { zone: r.zone }, true); if (r.shuffle) shuffleLib(s, c.owner);
         if (r.zone === 'exile' && r.src) c.exBy = r.src.id; // exilée AU NOM de la source : « exiled with CARDNAME » (The Darkness Crystal)
