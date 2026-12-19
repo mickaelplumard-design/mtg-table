@@ -38276,5 +38276,46 @@ t("Lazav, Wearer of Faces : attaque → exil lié + indice, puis copie de la cr�
   return true;
 });
 
+t('Atris : l’adversaire ciblé sépare les trois cartes, seul le tas visible est révélé', () => {
+  const name = 'Atris, Oracle of Half-Truths';
+  const text = 'Menace\nWhen Atris enters, target opponent looks at the top three cards of your library and separates them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.';
+  const forge = `Name:${name}
+K:Menace
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ DBChoosePlayer | TriggerDescription$ When CARDNAME enters, target opponent looks at the top three cards of your library and separates them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.
+SVar:DBChoosePlayer:DB$ TargetOnly | ValidTgts$ Opponent | IsCurse$ True | SubAbility$ DBPeekAndReveal
+SVar:DBPeekAndReveal:DB$ PeekAndReveal | Defined$ You | PeekAmount$ 3 | NoPeek$ True | NoReveal$ True | RememberPeeked$ True | SubAbility$ Separate
+SVar:Separate:DB$ TwoPiles | Defined$ You | Separator$ Targeted | Chooser$ You | DefinedCards$ Remembered | ChosenPile$ DBHand | UnchosenPile$ DBGrave | Zone$ Library | FaceDown$ One | StackDescription$ None
+SVar:DBHand:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Hand
+SVar:DBGrave:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Graveyard`;
+  const s = H.game3({ ...db, atrisPiles: { name, text, forge, type: 'Legendary Creature — Human Advisor', cost: '{2}{U}{B}', power: '3', toughness: '2' } });
+  for (const q of s.order) s.players[q].deck = { cards: [] };
+  const [a, b, c] = s.order;
+  const ids = ['Grizzly Bears', 'Hill Giant', 'Forest', 'Mountain'].map((n) => H.add(s, a, k(n), 'library'));
+  s.players[a].zones.library = ids.slice();
+  const id = H.add(s, a, 'atrisPiles', 'hand');
+  MT.State._.moveCard(s, a, id, { zone: 'battlefield', pid: a }, true);
+  const it = s.stack.find((x) => x.srcId === id);
+  if (!it || !it.needT) return 'la capacité d’arrivée doit cibler un adversaire';
+  H.act(s, a, { type: 'setTargets', sid: it.sid, targets: [{ pid: c }] });
+  if (it.targets[0]?.pid !== c) return 'le troisième joueur doit pouvoir être ciblé';
+  for (let j = 0; j < 12 && s.prio && s.stack.length && !s.choices?.length; j++) H.act(s, s.prio.pid, { type: 'pass' });
+  const sep = s.choices?.[0];
+  if (sep?.pid !== c || sep.kind !== 'multi' || sep.items.map((x) => x.v).join() !== ids.slice(0, 3).join()) return 'l’adversaire ciblé ne reçoit pas les trois cartes à répartir';
+  const hidden = k('Grizzly Bears');
+  if (MT.State.viewFor(s, c).choices[0].items[0].key !== hidden) return 'la vue de l’adversaire ciblé doit identifier les cartes';
+  for (const q of [a, b]) {
+    const view = MT.State.viewFor(s, q);
+    if (!view.cards[ids[0]].hidden || JSON.stringify(view.choices).includes(hidden)) return 'le choix privé révèle les cartes avant la séparation';
+  }
+  H.act(s, c, { type: 'choose', cid: sep.cid, values: [ids[0]] });
+  const pick = s.choices[0];
+  if (pick?.pid !== a || !pick.labels[0].includes('1 carte') || !pick.labels[1].includes('Hill Giant')) return 'le contrôleur doit choisir entre le tas caché et le tas visible';
+  const log0 = s.log.length;
+  H.act(s, a, { type: 'choose', cid: pick.cid, value: '1' });
+  if (H.zone(s, ids[0]) !== 'hand' || ids.slice(1, 3).some((x) => H.zone(s, x) !== 'graveyard') || H.zone(s, ids[3]) !== 'library') return 'le tas choisi doit aller en main, l’autre au cimetière';
+  if (JSON.stringify(s.log.slice(log0)).includes(hidden)) return 'le journal révèle la carte cachée mise en main';
+  return s.choices.length === 0 || 'le choix reste ouvert';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

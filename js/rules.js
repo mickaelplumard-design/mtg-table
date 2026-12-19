@@ -8970,7 +8970,13 @@
       if (p.ChangeValid != null && !fgKnown(p.ChangeValid)) return 'filtre ' + p.ChangeValid;
       for (const k of ['DigNum', 'Num', 'ScryNum', 'Multiplier', 'WithCountersAmount']) if (!fgAmountOk(sc, p[k])) return 'qte ' + p[k];
       if (api === 'Charm') { const ch = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean); if (ch.length < 2) return 'charm'; for (const x of ch) { const w = fgWhy(sc, x); if (w) return 'mode: ' + w; } if (p.CharmNum && !/^\d+$/.test(p.CharmNum) && !fgUniqueModes(sc, p) && !fgAmountOk(sc, p.CharmNum)) return 'charm num'; }
-      if (api === 'TwoPiles') { if (p.Zone && p.Zone !== 'Battlefield') return 'tas ' + p.Zone; if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards; if (!/^(You|Opponent)?$/.test(p.Separator || '') || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui'; for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; } }
+      if (api === 'TwoPiles') {
+        const lib = p.Zone === 'Library' && p.Defined === 'You' && p.DefinedCards === 'Remembered' && p.FaceDown === 'One';
+        if (p.Zone && p.Zone !== 'Battlefield' && !lib) return 'tas ' + p.Zone;
+        if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards;
+        if (!(/^(You|Opponent)?$/.test(p.Separator || '') || (lib && p.Separator === 'Targeted')) || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui';
+        for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; }
+      }
       if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted|Harnessed|Saddled)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
       if (api === 'Vote') for (const x of [...String(p.Choices || '').split(','), p.VoteSubAbility, p.VoteTiedAbility].map((y) => String(y || '').trim()).filter(Boolean)) { if (!sc.svar[x]) return 'vote ' + x; const w = fgWhy(sc, x); if (w) return 'vote: ' + w; }
       if (p.UnlessCost != null) {
@@ -11225,7 +11231,8 @@
             // ne doit pas la reprendre.
             if (p.ForgetChanged === 'True') me.fgMem = (me.fgMem || []).filter((x) => x !== c.id);
             const FR = { battlefield: 'arrive sur le champ de bataille', graveyard: 'va au cimetière', hand: 'retourne dans la main de son propriétaire', library: 'va dans la bibliothèque de son propriétaire', exile: 'est exilé(e)' };
-            L(s, ctrl, `§1 ${FR[to]} (§0).`, [me.key, c.key]);
+            if (ctx.hiddenPile && from === 'library' && to === 'hand') L(s, ctrl, `Une carte du tas face cachée est mise en main (§0).`, [me.key]);
+            else L(s, ctrl, `§1 ${FR[to]} (§0).`, [me.key, c.key]);
           }
           if (api === 'ChangeZoneAll' && to === 'library' && p.Shuffle === 'True') for (const q of new Set(list.map((c) => c.owner))) St().shuffleLib(s, q);
           break;
@@ -12937,10 +12944,15 @@
         }
         case 'PeekAndReveal': {
           const qs = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : [players('You')[0] || ctrl];
+          const pileNode = p.SubAbility && fgNode(sc, p.SubAbility);
+          const privatePeek = p.NoPeek === 'True' && p.NoReveal === 'True' && p.RememberPeeked === 'True'
+            && pileNode && pileNode.DB === 'TwoPiles' && pileNode.Zone === 'Library' && pileNode.DefinedCards === 'Remembered';
+          if (privatePeek) ctx.pilePeek = [];
           for (const q of qs) {
             const top = s.players[q].zones.library.slice(0, p.PeekAmount ? amt('PeekAmount') : 1); if (!top.length) continue;
             if (p.NoPeek !== 'True') { s.players[ctrl].peek = [...new Set((s.players[ctrl].peek || []).concat(top))]; L(s, ctrl, `${pn(s, ctrl)} regarde ${top.length} carte(s) du dessus de la bibliothèque de ${pn(s, q)} (§0).`, [me.key]); }
-            if (p.RememberPeeked) me.fgMem = (me.fgMem || []).concat(top);
+            if (privatePeek) ctx.pilePeek.push(...top);
+            else if (p.RememberPeeked) me.fgMem = (me.fgMem || []).concat(top);
             const rv = p.NoReveal === 'True' ? [] : top.filter((id) => fgValid(s, me, p.RevealValid || 'Card', { card: s.cards[id] }));
             if (rv.length && p.RevealOptional === 'True' && qs.length === 1) { addAsk(s, ctrl, `${St().cardName(s, me)} : révéler ${rv.map((id) => St().cardName(s, s.cards[id])).join(', ')} ?`, { op: 'fgPeekRev', rv, mem: !!p.RememberRevealed, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key); return; }
             if (rv.length) { L(s, q, `👁 ${pn(s, q)} révèle ${rv.map((_, j) => '§' + j).join(', ')}.`, rv.map((id) => s.cards[id].key)); if (p.RememberRevealed) me.fgMem = (me.fgMem || []).concat(rv); if (p.ImprintRevealed === 'True') me.fgImp = (me.fgImp || []).concat(rv); }
@@ -12987,13 +12999,14 @@
           addPick(s, ctrl, `${St().cardName(s, me)} : quelle porte ?`, opts, { op: 'fgPick', what: 'door', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, labels);
           return; }
         case 'TwoPiles': { // Fact or Fiction, Liliana of the Veil, Sauron's Ransom
-          const tp = players('Targeted')[0]; let pool;
+          const tp = p.Separator === 'Targeted' ? defd('Targeted').find((o) => o.pid)?.pid : players('Targeted')[0]; let pool;
           const top = /^Top_(\d+)_OfLibrary$/.exec(p.DefinedCards || '');
           if (top) pool = s.players[ctrl].zones.library.slice(0, +top[1]);
+          else if (p.Zone === 'Library' && ctx.pilePeek) pool = ctx.pilePeek.filter((id) => s.players[ctrl].zones.library.includes(id));
           else if (p.DefinedCards) pool = defd(p.DefinedCards).map((o) => o.card && o.card.id).filter(Boolean);
           else pool = bfCards(s).filter((c) => c.ctrl === (tp || ctrl) && fgValid(s, me, p.ValidCards || 'Card', { card: c })).map((c) => c.id);
           const chooser = p.Chooser === 'You' ? ctrl : p.Defined ? players('You')[0] : tp || ctrl;
-          const seps = p.Separator === 'Opponent' ? opps : [ctrl];
+          const seps = p.Separator === 'Targeted' ? opps.filter((q) => q === tp) : p.Separator === 'Opponent' ? opps : [ctrl];
           if (!pool.length || !seps.length) break;
           const st = { pool, chooser, sep: seps.length === 1 ? seps[0] : null, seps, chosen: p.ChosenPile || null, unchosen: p.UnchosenPile || null, faceDown: p.FaceDown === 'One', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, ctrl };
           pilesNext(s, st); return; }
@@ -21540,9 +21553,11 @@
       if (o.what === 'door') { if (!doorOp(s, ch.pid, value)) return false; }
       if (o.what === 'readahead') { const k = parseInt(value, 10); if (!(k >= 1)) return false; me.counters = me.counters || {}; me.counters.lore = (me.counters.lore || 0) + k - 1; addCtr(s, me, 'lore', 1);
         const sc0 = sagaSc(s, me); if (sc0 && sc0.chap.text) chapterTrig(s, me, k - 1, k); } // saga sans script : le chapitre choisi se déclenche ici
-      if (o.what === 'pile') { const st = o.st; const ch1 = value === '1' ? st.p1 : st.p2, ch2 = value === '1' ? st.p2 : st.p1;
-        L(s, ch.pid, `${pn(s, ch.pid)} choisit le tas ${value} (${ch1.length} carte(s)).`, ch1.map((x) => (s.cards[x] || {}).key).filter(Boolean));
-        if (fe && st.chosen) { me.fgMem = ch1.slice(); forgeRun(s, o.it, fe.sc, st.chosen, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
+      if (o.what === 'pile') { if (value !== '1' && value !== '2') return false;
+        const st = o.st; const ch1 = value === '1' ? st.p1 : st.p2, ch2 = value === '1' ? st.p2 : st.p1;
+        const hiddenPile = st.faceDown && value === '1';
+        L(s, ch.pid, `${pn(s, ch.pid)} choisit le tas ${value} (${ch1.length} carte(s)).`, hiddenPile ? [] : ch1.map((x) => (s.cards[x] || {}).key).filter(Boolean));
+        if (fe && st.chosen) { me.fgMem = ch1.slice(); forgeRun(s, o.it, fe.sc, st.chosen, { me, src: me, lki: o.lki || [], ti: o.ti || 0, hiddenPile }); }
         if (fe && st.unchosen) { me.fgMem = ch2.slice(); forgeRun(s, o.it, fe.sc, st.unchosen, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
         me.fgMem = []; }
       if (o.what === 'pilesep') { if (!s.players[value]) return false; o.st.sep = value; pilesNext(s, o.st); return true; }
