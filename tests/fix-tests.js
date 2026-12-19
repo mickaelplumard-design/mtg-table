@@ -34771,5 +34771,40 @@ t('Mornsong Aria : à l’étape de pioche de chaque joueur, ce joueur perd 3 PV
   return true;
 });
 
+// Evra, Halcyon Witness : « {4}: Exchange your life total with Evra's power. » — l'API Forge
+// ExchangeLifeVariant n'acceptait que Mode$ Toughness (Arbre de la rédemption) : la force était
+// refusée (✋), et le motif de texte ne connaissait pas non plus la formulation « power ».
+const EVRA = {
+  key: 'evraX', name: 'Evra, Halcyon Witness', nameFr: null, img: '', type: 'Legendary Creature — Avatar',
+  text: "Lifelink\n{4}: Exchange your life total with Evra's power.", cost: '{4}{W}{W}', cmc: 6,
+  power: '4', toughness: '4', layout: 'normal',
+  forge: [
+    'Name:Evra, Halcyon Witness', 'ManaCost:4 W W', 'Types:Legendary Creature Avatar', 'K:Lifelink',
+    "A:AB$ ExchangeLifeVariant | Cost$ 4 | Defined$ You | Mode$ Power | SpellDescription$ Exchange your life total with CARDNAME's power."
+  ].join('\n')
+};
+
+t('Evra, Halcyon Witness : l’activation échange le total de PV avec la force (20 PV / 4/4 → 4 PV / 20/4)', () => {
+  const db2 = Object.assign({}, db, { evraX: EVRA });
+  const cov = MT.Rules.coverage(db2, 'evraX');
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const evra = H.add(s, 'A', 'evraX', 'battlefield');
+  const idx = MT.Rules.info(db2, s.cards[evra]).acts.findIndex((a) => /exchange your life total/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité introuvable';
+  if (MT.Rules.activateCheck(s, 'A', evra, idx).ok) return 'activation acceptée sans mana';
+  for (const id of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id });
+  if (!H.act(s, 'A', { type: 'activate', id: evra, idx })) return 'activation refusée';
+  H.resolve(s);
+  if (s.players.A.life !== 4) return 'vie de A = ' + s.players.A.life + ' (4 attendu)';
+  const q = MT.Rules.pt(s, s.cards[evra]);
+  if (q.p !== 20) return 'force d’Evra = ' + q.p + ' (20 attendue)';
+  if (q.t !== 4) return 'endurance d’Evra = ' + q.t + ' (4 attendue)';
+  if (s.players.B.life !== 20) return 'la vie de B a bougé : ' + s.players.B.life;
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

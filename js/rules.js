@@ -8638,7 +8638,7 @@
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
         : p.Gains === 'TargetedCardColor' || String(p.Gains || '').split(',').every((w) => PRO_W[w.trim().toLowerCase()])))) return 'protection ' + p.Gains;
-      if (api === 'ExchangeLifeVariant' && p.Mode !== 'Toughness') return 'échange ' + p.Mode;
+      if (api === 'ExchangeLifeVariant' && !/^(Toughness|Power)$/.test(p.Mode || '')) return 'échange ' + p.Mode;
       if (api === 'Reveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || (p.RevealDefined && !FG_DEF.test(p.RevealDefined)) || (!p.RevealValid && !p.RevealDefined && p.Random !== 'True'))) return 'révéler';
       if (api === 'SkipPhase' && (!(p.Step === 'Draw' || p.Step === 'Untap' || /^(BeginCombat|Main)$/.test(p.Phase || '')) || !/^(EndOfTurn)?$/.test(p.Duration || ''))) return 'sauter ' + (p.Phase || p.Step);
       if (api === 'PutCounter' && p.Monstrosity != null && (p.CounterType || !fgAmountOk(sc, p.Monstrosity))) return 'monstruosité';
@@ -12152,8 +12152,11 @@
           break;
         }
         case 'Unattach': for (const c of cards('Self')) if (c.attachedTo) { noAttach(s, c); L(s, ctrl, `§1 n'est plus attaché(e) (§0).`, [me.key, c.key]); } break;
-        case 'ExchangeLifeVariant': { const c = cardOf(me.id); const q = players('You')[0]; if (!c || !onBf(c) || !q) break; // Arbre de la rédemption / de la perdition
-          const life = s.players[q].life, tg = pt(s, c).t; s.players[q].life = tg; c.setT = life;
+        case 'ExchangeLifeVariant': { const c = cardOf(me.id); const q = players('You')[0]; if (!c || !onBf(c) || !q) break; // Arbre de la rédemption / de la perdition (endurance), Evra (force)
+          const life = s.players[q].life;
+          if (p.Mode === 'Power') { const pw = pt(s, c).p; s.players[q].life = pw; c.setP = life - (pt(s, c).p - (c.setP != null ? c.setP : num(info(s.db, c).power)));
+            L(s, q, `${pn(s, q)} échange ses points de vie (${life}) avec la force de §0 (${pw}).`, [c.key], 'life'); break; }
+          const tg = pt(s, c).t; s.players[q].life = tg; c.setT = life;
           L(s, q, `${pn(s, q)} échange ses points de vie (${life}) avec l'endurance de §0 (${tg}).`, [c.key], 'life'); break; }
         case 'PreventDamage': { const n = amt('Amount'); // bouclier « prevent the next N damage … this turn » (dealDamage, remis à 0 au nettoyage)
           for (const o of objs('Targeted')) { const x = o.pid ? s.players[o.pid] : o.card; if (!x) continue; x.prevShield = (x.prevShield || 0) + n;
@@ -13294,11 +13297,16 @@
         for (const c of creaturesOf()) { const p = pt(s, c).p; if (/greater than or equal|^greater$/.test(op) ? p >= n : /less than or equal|^less$/.test(op) ? p <= n : op === 'greater than' ? p > n : op === 'less than' ? p < n : p === n) destroy(s, c.id, ctrl); }
       }],
       [/^destroy all creatures with power greater than target creature's power$/, () => { const t = tCard(); if (!t) return false; const n = pt(s, t).p; for (const c of creaturesOf()) if (pt(s, c).p > n) destroy(s, c.id, ctrl); }],
-      // « Exchange your life total with CARDNAME's toughness » (Arbre de la rédemption)
+      // « Exchange your life total with CARDNAME's toughness / power » (Arbre de la rédemption, Evra)
       [/^exchange your life total with CARDNAME's toughness$/, () => {
         const c = self(); if (!c) return false; const life = s.players[ctrl].life, t = pt(s, c).t;
         s.players[ctrl].life = t; c.setT = life - (pt(s, c).t - (c.setT != null ? c.setT : num(info(s.db, c).toughness)));
         L(s, ctrl, `${pn(s, ctrl)} échange ses points de vie (${life}) avec l'endurance de §0 (${t}) : ${pn(s, ctrl)} a ${t} PV, §0 a ${pt(s, c).t} d'endurance.`, [c.key]);
+      }],
+      [/^exchange your life total with CARDNAME's power$/, () => {
+        const c = self(); if (!c) return false; const life = s.players[ctrl].life, p0 = pt(s, c).p;
+        s.players[ctrl].life = p0; c.setP = life - (pt(s, c).p - (c.setP != null ? c.setP : num(info(s.db, c).power)));
+        L(s, ctrl, `${pn(s, ctrl)} échange ses points de vie (${life}) avec la force de §0 (${p0}) : ${pn(s, ctrl)} a ${p0} PV, §0 a ${pt(s, c).p} de force.`, [c.key]);
       }],
       // « … doesn't untap during its controller's next untap step » (Mur de glace, Gel…)
       [/^(it|that creature|target creature|CARDNAME|that permanent) doesn't untap during its controller's next untap step$/, (m) => {
