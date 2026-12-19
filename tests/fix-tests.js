@@ -35627,5 +35627,64 @@ t("Intégration Friday : The Necrobloom — dredge 2 sur deux terrains et meule 
   return true;
 });
 
+// Unbreathing Horde : « This creature enters with a +1/+1 counter on it for each other Zombie you control and
+// each Zombie card in your graveyard. If this creature would be dealt damage, prevent that damage and remove
+// a +1/+1 counter from it. » — la Description Forge (« If damage would be dealt to CARDNAME, prevent that
+// damage. Remove a +1/+1 counter from CARDNAME. ») ne se rapprochait pas de la ligne Oracle, donc le
+// remplacement R: n'était jamais enregistré ; le compte d'arrivée comptait la carte elle-même ; et un
+// remplacement à nombre FIXE de marqueurs doit céder (blessures infligées) quand il n'y a rien à retirer.
+t("Unbreathing Horde : un marqueur par AUTRE Zombie + carte au cimetière, blessures prévenues en retirant un marqueur", () => {
+  const cov = MT.Rules.coverage(db, k('Unbreathing Horde'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  H.add(s, 'A', k('Gleaming Overseer'), 'battlefield'); // autre Zombie
+  H.add(s, 'A', k('Gleaming Overseer'), 'graveyard'); // carte de Zombie au cimetière
+  const id = H.add(s, 'A', k('Unbreathing Horde'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'la Horde n’est pas arrivée : ' + H.zone(s, id);
+  const c0 = (s.cards[id].counters || {})['+1/+1'] || 0;
+  if (c0 !== 2) return 'marqueurs à l’arrivée = ' + c0 + ' (2 attendus : 1 autre Zombie + 1 carte au cimetière, pas elle-même)';
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[id], 2, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, id) !== 'battlefield') return 'blessures non prévenues : la Horde est morte';
+  if ((s.cards[id].damage || 0) !== 0) return 'blessures marquées = ' + s.cards[id].damage + ' (0 attendu)';
+  if (((s.cards[id].counters || {})['+1/+1'] || 0) !== 1) return 'marqueurs après la 1re blessure = ' + ((s.cards[id].counters || {})['+1/+1'] || 0) + ' (1 attendu)';
+  // Sans marqueur à retirer : le remplacement ne s'applique pas, les blessures sont infligées normalement.
+  const s2 = H.game(db);
+  const h2 = H.add(s2, 'A', k('Unbreathing Horde'), 'battlefield');
+  s2.cards[h2].mods = [{ p: 0, t: 2 }]; // 0/2 sans marqueur (sinon 0/0 meurt aussitôt)
+  const b2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[b2], 'B', s2.cards[h2], 2, false);
+  MT.Rules.sba(s2);
+  if (H.zone(s2, h2) !== 'graveyard') return 'sans marqueur, les 2 blessures devaient être infligées (0/2 meurt) : zone ' + H.zone(s2, h2);
+  return true;
+});
+
+// Sonde indépendante d'intégration : Unbreathing Horde — 2 blessures groupées ne retirent qu'un marqueur, et sans marqueur les blessures sont infligées.
+t("Intégration Friday : Unbreathing Horde — 2 blessures groupées = 1 marqueur retiré, sans marqueur elles passent", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Gleaming Overseer'), 'battlefield');
+  H.add(s, 'A', k('Gleaming Overseer'), 'graveyard');
+  const id = H.add(s, 'A', k('Unbreathing Horde'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Horde non arrivée';
+  if (((s.cards[id].counters || {})['+1/+1'] || 0) !== 2) return 'marqueurs initiaux ≠ 2';
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[id], 2, false);
+  if ((s.cards[id].damage || 0) !== 0) return 'les 2 blessures devaient être prévenues';
+  if (((s.cards[id].counters || {})['+1/+1'] || 0) !== 1) return 'un seul marqueur devait être retiré (observé ' + ((s.cards[id].counters || {})['+1/+1'] || 0) + ')';
+  const s2 = H.game(db);
+  const h2 = H.add(s2, 'A', k('Unbreathing Horde'), 'battlefield');
+  s2.cards[h2].mods = [{ p: 0, t: 2 }];
+  const b2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[b2], 'B', s2.cards[h2], 1, false);
+  if ((s2.cards[h2].damage || 0) !== 1) return 'sans marqueur, 1 blessure devait être marquée (observé ' + s2.cards[h2].damage + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1325,7 +1325,14 @@
     // Palier Station (« Station:1 », « Station:8 ») : la condition est le nombre de marqueurs charge sur la carte.
     for (const p of sc.stat) if (p.Station != null && p.Affected && !/counters_GE/i.test(String(p.Affected))) p.Affected = String(p.Affected) + '+counters_GE' + p.Station + '_CHARGE';
     sc.stat.forEach((p, k) => { if (!p.Description && k && (sc.stat[k - 1].Description || sc.stat[k - 1].__desc)) Object.defineProperty(p, '__desc', { value: sc.stat[k - 1].Description || sc.stat[k - 1].__desc, enumerable: false }); }); // statique sans texte : même ligne que la précédente (Khârn)
-    const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null; const dSame = (a, b) => { const sa = strip(a).replace(/\bcounters it\b/g, 'counters from it'), sb = strip(b).replace(/\bcounters it\b/g, 'counters from it'); return sa === sb || sa.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ') === sb.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a '); };
+    const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null;
+    // Description Forge ↔ ligne Oracle : même phrase écrite autrement (« If damage would be dealt to CARDNAME,
+    // prevent that damage. Remove a +1/+1 counter from CARDNAME. » vs « If this creature would be dealt
+    // damage, prevent that damage and remove a +1/+1 counter from it. » — Unbreathing Horde).
+    const dCan = (x) => strip(x).replace(/\bcounters it\b/g, 'counters from it')
+      .replace(/\bdamage would be dealt to (cardname|it)\b/g, '$1 would be dealt damage')
+      .replace(/\bfrom (?:it|cardname)\b$/g, '').replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const dSame = (a, b) => { const sa = dCan(a), sb = dCan(b); return sa === sb || sa.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ') === sb.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a '); };
     // Capacité déclenchée accordée par une statique Forge (AddTrigger$ <SVar>) : lue même quand aucune ligne
     // de texte n'atteint la boucle ci-dessous (palier Station « STATION 1+ … » dont la ligne commence par « At »).
     const grantT0 = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && Object.keys(p).every((k) => ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'].includes(k))
@@ -7072,7 +7079,8 @@
         tc.counters.shield--; if (!tc.counters.shield) delete tc.counters.shield;
         fire(s, 'F:CounterRemoved', { card: tc, ctr: 'shield', dmg: n });
         L(s, srcCtrl, `🛡 Les blessures sont prévenues : un marqueur bouclier est retiré de §0.`, [tc.key], 'sys'); return prev(); } }
-    if (tgt.id && !noPrev) { const tc = s.cards[tgt.id]; const rc = fgRepls(s, 'dmgCtr').find(([o, p]) => o.id === tc.id && fgValid(s, o, p.ValidTarget, { card: tc }));
+    if (tgt.id && !noPrev) { const tc = s.cards[tgt.id]; // retrait de marqueurs comme remplacement : avec un nombre FIXE (« retirez UN marqueur +1/+1 »), le remplacement ne s'applique que si le permanent a de quoi payer — sinon les blessures sont infligées normalement (Unbreathing Horde sans marqueur)
+      const rc = fgRepls(s, 'dmgCtr').find(([o, p, r]) => o.id === tc.id && fgValid(s, o, p.ValidTarget, { card: tc }) && (r.num == null || (((tc.counters || {})[r.ctr] || 0) >= r.num && !ctrLocked(s, tc, r.ctr))));
       if (rc) { const k = rc[2].ctr; const m = Math.min(rc[2].num != null ? rc[2].num : n, (tc.counters || {})[k] || 0);
         if (m && !ctrLocked(s, tc, k)) { tc.counters[k] -= m; if (!tc.counters[k]) delete tc.counters[k]; fire(s, 'F:CounterRemoved', { card: tc, ctr: k, dmg: m }); }
         L(s, srcCtrl, `Les blessures sont prévenues : ${m} marqueur(s) ${CTRL(k)} retiré(s) de §0.`, [tc.key]);
@@ -19031,7 +19039,12 @@
         let n2 = /^\d+$/.test(km2[2]) ? +km2[2] : null;
         if (n2 == null) { // « K:etbCounter:P1P1:Y » : Y est un SVar (Ulamog, the Defiler : plus grande valeur de mana en exil)
           const sc2 = fgScript(s.db[c.key], info(s.db, c).name);
+          // La carte n'est pas encore sur le champ de bataille au moment de son arrivée : un compte
+          // « Zombie.YouCtrl » ne doit pas se compter elle-même (Unbreathing Horde : « each other Zombie »).
+          const zbf = s.players[c.ctrl] && s.players[c.ctrl].zones.battlefield; const ix = zbf ? zbf.indexOf(c.id) : -1;
+          if (ix >= 0) zbf.splice(ix, 1);
           if (sc2) { try { n2 = fgAmount(s, { ctrl: c.ctrl, targets: [] }, sc2, km2[2], { me: c, src: c, lki: [] }); } catch (e) { n2 = 0; } }
+          if (ix >= 0) zbf.splice(Math.min(ix, zbf.length), 0, c.id);
         }
         if (n2 > 0) addCtr(s, c, FG_CTR[km2[1]] || String(km2[1]).toLowerCase(), n2);
       } } // « K:etbCounter:SHIELD:1 »
