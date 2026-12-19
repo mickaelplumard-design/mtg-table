@@ -36159,5 +36159,39 @@ t('New Perspectives : cyclage à {0} avec sept cartes en main (AlternativeCost F
   return true;
 });
 
+// Campagne 631 — Colonel Autumn : mot-clé Exploit (K:Exploit), statique Forge « AddKeyword$ Exploit » aux autres
+// créatures légendaires (ligne Oracle « Other legendary creatures you control have exploit. ») et déclencheur
+// « Whenever a creature you control exploits a creature, put a +1/+1 counter on each creature you control. »
+// (F:Exploited, qui n'était jamais émis : « you may sacrifice a creature » passait par la sacrifice générique).
+t('Colonel Autumn : exploit accordé aux autres légendaires + déclencheur F:Exploited', () => {
+  const cov = MT.Rules.coverage(db, k('Colonel Autumn'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) Colonel Autumn en jeu : le légendaire qui arrive reçoit exploit, sacrifie une créature, le déclencheur compte
+  {
+    const s = H.game(db);
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const ca = H.add(s, 'A', k('Colonel Autumn'), 'battlefield');
+    const other = H.add(s, 'A', k('Danitha Capashen, Paragon'), 'hand');
+    MT.State._.moveCard(s, 'A', other, { zone: 'battlefield', pid: 'A' }, true);
+    if (!MT.Rules.kwOf(s, s.cards[other]).exploit) return 'exploit non accordé au légendaire';
+    H.resolve(s);
+    if (H.zone(s, bears) !== 'graveyard') return 'créature non sacrifiée par exploit : ' + H.zone(s, bears);
+    const p1 = MT.Rules.pt(s, s.cards[ca]), p2 = MT.Rules.pt(s, s.cards[other]);
+    if (p1.p !== 3 || p1.t !== 4 || p2.p !== 3 || p2.t !== 3) return `marqueurs manquants : Colonel Autumn ${p1.p}/${p1.t}, Danitha ${p2.p}/${p2.t}`;
+  }
+  // 2) sans Colonel Autumn : Danitha n'a pas exploit, aucune question, rien n'est sacrifié
+  {
+    const s = H.game(db);
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const other = H.add(s, 'A', k('Danitha Capashen, Paragon'), 'hand');
+    MT.State._.moveCard(s, 'A', other, { zone: 'battlefield', pid: 'A' }, true);
+    if (MT.Rules.kwOf(s, s.cards[other]).exploit) return 'exploit sans source';
+    H.resolve(s);
+    if (H.zone(s, bears) !== 'battlefield') return 'sacrifice sans exploit';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
