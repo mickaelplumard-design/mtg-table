@@ -36234,6 +36234,26 @@ t('Pandemonium : le contrôleur de la créature entrante choisit la cible et le 
   }
   return true;
 });
+// Leonin Shikari : équiper à vitesse d'éphémère, même pendant le tour adverse
+t("Leonin Shikari : équiper devient possible hors de ton tour, pas sans elle", () => {
+  const s = H.game(db);
+  const bottes = H.add(s, 'A', k('Lightning Greaves'), 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.turn.pid = 'B'; s.turn.step = 'main1'; s.turn.phase = 'main'; s.prio = { pid: 'A', passed: [] };
+  const acts = MT.Rules.info(s.db, s.cards[bottes]).acts || [];
+  const idx = acts.findIndex((a) => a.equip);
+  if (idx < 0) return 'aucune capacité d’équipement trouvée';
+  const sans = MT.Rules.activateCheck(s, 'A', bottes, idx, {});
+  H.add(s, 'A', k('Leonin Shikari'), 'battlefield');
+  const avec = MT.Rules.activateCheck(s, 'A', bottes, idx, {});
+  if (sans.ok !== false || avec.ok !== true) return `sans → « ${sans.why} », avec → ok=${avec.ok} ${avec.why || ''}`;
+  H.act(s, 'A', { type: 'activate', id: bottes, idx });
+  const it = s.stack[0];
+  if (!it) return 'aucun objet de pile après activation';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ours }] });
+  H.resolve(s);
+  return s.cards[bottes].attachedTo === ours ? true : `équipement attaché à ${s.cards[bottes].attachedTo} au lieu de ${ours}`;
+});
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1699,7 +1699,7 @@
           && (p.Phases == null || fgPhasesOk(p.Phases)) // « During combat, players can't … » (Yuriko, Hand to Hand) : fenêtre de phases d'une statique simple
           && cles.every((k) => p[k] == null || fgKnown(p[k])) && (p.IsPresent == null || fgKnown(String(p.IsPresent).replace(/^Card\.Self$/, 'Card'))) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
           && (p.UnlessDefender == null || (modes.includes('CantAttack') && /^HasCardsInGraveyard_[A-Za-z.]+_GE\d+$/.test(p.UnlessDefender))) // Vantress Gargoyle : lu au moment d'attaquer
-          && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.!ManaAbility\+!Loyalty|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|ExtraTurn)?$/.test(p.Condition || '')
+          && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.!ManaAbility\+!Loyalty|Activated\.Loyalty|Activated\.Equip|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|ExtraTurn)?$/.test(p.Condition || '')
           && /^(Player|Opponent|You|Player\.EnchantedBy)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
       };
       // « Creatures entering the battlefield or dying don't cause abilities to trigger » (Hushbringer, Elesh Norn) : lu par fire
@@ -2801,6 +2801,8 @@
         out.push({ scope: 'player', actReduce: +m[1] }); // Training Grounds (plancher : 1 mana, géré par planPay)
       } else if ((m = l.match(/^Cycling abilities you activate cost \{(\d+)\} less to activate\.?$/i))) {
         out.push({ scope: 'player', p: 0, t: 0, kw: [], cycLess: +m[1] }); // Fluctuator (remise sans plancher : appliquée dans specialCheck)
+      } else if (/^You may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
+        out.push({ scope: 'self', equipInstant: true, equipAnyTurn: true, p: 0, t: 0, kw: [] }); // Leonin Shikari
       } else if (/^During your turn, you may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
         out.push({ scope: 'self', equipInstant: true });
       } else if (/^As long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time$/.test(l)) {
@@ -3455,6 +3457,7 @@
       if (p.ValidSA === 'Activated.!ManaAbility' && o2.manaAct) continue; // Pithing Needle : les capacités de mana restent activables
       if (p.ValidSA === 'Activated.!ManaAbility+!Loyalty' && (o2.manaAct || o2.loyalty)) continue; // Overwhelming Splendor : ni mana ni loyauté
       if (p.ValidSA === 'Activated.Loyalty' && !o2.loyalty) continue; // Teferi, Master of Time : n'autorise que les capacités de loyauté
+      if (p.ValidSA === 'Activated.Equip' && !o2.equip) continue; // Leonin Shikari : n'autorise que les capacités d'équipement
       if (p.CounterType && p.CounterType !== o2.ctr) continue; // « can't have -1/-1 counters / can't get poison counters »
       if (mode === 'CastWithFlash' && /IsTargeting/.test(String(p.ValidSA || ''))) continue; // flash conditionnel : lu par fgSelfFlash
       if (p.DrawLimit != null && (o2.drawn || 0) < +p.DrawLimit) continue; // « can't draw more than one card each turn »
@@ -23416,7 +23419,9 @@
       if (!ab.mana && (!s.prio || s.prio.pid !== pid || pending(s))) return { ok: false, why: 'Tu n’as pas la priorité.' };
       if (!ab.mana && splitSec(s)) return { ok: false, why: 'Un sort à « split second » est sur la pile : seules les capacités de mana sont possibles.' };
       // « During your turn, you may activate equip abilities any time you could cast an instant » (Léonine… / Cranial Plating)
-      const fastEquip = ab.equip && s.turn && s.turn.pid === pid && bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.equipInstant));
+      // et « You may activate equip abilities any time you could cast an instant » (Leonin Shikari : même hors de ton tour)
+      const fastEquip = ab.equip && (bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.equipInstant && (x.equipAnyTurn || (s.turn && s.turn.pid === pid))))
+        || !!fgStat(s, 'CastWithFlash', { card: c, pid, equip: true }));
       // Teferi, Master of Time : « You may activate loyalty abilities of CARDNAME on any player's turn any time you
       // could cast an instant » — la capacité de loyauté n'est plus limitée à ta phase principale (phaseForge CastWithFlash
       // ValidSA$ Activated.Loyalty, lue par fgStat).
