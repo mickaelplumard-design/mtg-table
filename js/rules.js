@@ -1767,6 +1767,16 @@
         for (const p of mine) out.statics.push({ scope: 'fgaltcost', cost: String(p.Cost || '').trim() === '0' ? '{0}' : '{' + String(p.Cost).trim().split(/\s+/).join('}{') + '}', fg: altFilt(p) ? p : undefined, p: 0, t: 0, kw: [] });
         continue;
       }
+      // « As long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs. »
+      // (New Perspectives) : coût alternatif du recyclage ({0} au lieu du coût imprimé), sous condition
+      // CheckSVar / SVarCompare. Lu par specialCheck (kind 'cycling').
+      const cycAlt = (p) => p.Mode === 'AlternativeCost'
+        && only(p, ['Mode', 'ValidSA', 'ValidPlayer', 'Cost', 'CostDesc', 'CheckSVar', 'SVarCompare', 'Description', 'EffectZone', 'Secondary'])
+        && /^Activated\.Cycling$/.test(String(p.ValidSA || '')) && /^(You)?$/.test(String(p.ValidPlayer || ''))
+        && /^Discard<1\/CARDNAME>$/.test(String(p.Cost || '')) && /^0$/.test(String(p.CostDesc || ''))
+        && !!p.CheckSVar && /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(String(p.SVarCompare || ''))
+        && fgAmountOk(sc, p.CheckSVar);
+      if (mine.length && mine.every(cycAlt)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgcycalt', cycAlt: true, fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       // « Craft with … » : le verso a les mots-clés des cartes exilées avec la source (SharedKeywordsZone)
       const shkw = (p) => p.Mode === 'Continuous' && p.EffectZone === 'Battlefield' && /^(Card\.)?Self$/i.test(String(p.Affected || '').trim())
         && p.SharedKeywordsZone === 'Exile' && p.SharedRestrictions === 'Card.ExiledWithSource' && !!p.AddKeyword
@@ -6599,9 +6609,19 @@
     // « Cycling abilities you activate cost {N} less to activate » (Fluctuator) : remise sur le générique
     // du coût de recyclage, sans plancher à un mana (un cyclage {2} devient {0}, un cyclage {U} reste {U}).
     if (kind === 'cycling') {
-      let cycRed = 0;
-      for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.cycLess) cycRed += st.cycLess;
-      if (cycRed) { const g0 = parseCost(cost).generic || 0; abilRed -= Math.min(cycRed, g0); }
+      // « As long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs. »
+      // (New Perspectives) : la statique Forge remplace le coût de recyclage par {0} tant que sa condition est vraie.
+      let cycZero = false;
+      for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.cycAlt) {
+        let okC = false; try { okC = fgCond(s, o, st.sc, st.fg, { ctrl: pid }, { me: o, src: o, lki: [] }, ''); } catch (e) { okC = false; }
+        if (okC) cycZero = true;
+      }
+      if (cycZero) { cost = '{0}'; abilRed = 0; }
+      else {
+        let cycRed = 0;
+        for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.cycLess) cycRed += st.cycLess;
+        if (cycRed) { const g0 = parseCost(cost).generic || 0; abilRed -= Math.min(cycRed, g0); }
+      }
     }
     if (kind === 'cycling' && m.life && ((s.players[pid] || {}).life || 0) < m.life) return { ok: false, why: `Il faut ${m.life} PV pour cycler.` };
     const plan = planPay(s, pid, cost, 0, abilRed);

@@ -36108,5 +36108,56 @@ t("Death's Oasis : cmcLTY sur SVar Y — renvoie la créature de valeur inférie
   return true;
 });
 
+// Campagne 631 — New Perspectives : statique Forge « AlternativeCost | ValidSA$ Activated.Cycling »
+// (coût {0} au lieu du coût de recyclage tant que la condition CheckSVar/SVarCompare est vraie, ici
+// sept cartes en main). Avant : la statique n'était pas reconnue (ligne en « à faire à la main ») et le
+// recyclage restait au coût imprimé. Vérifie les deux sens du seuil, le coût réellement payé et la pioche.
+const NP_631 = { key: 'np631', name: 'New Perspectives', type: 'Enchantment', cost: '{5}{U}', cmc: 6,
+  power: null, toughness: null, loyalty: null, layout: 'normal',
+  text: 'As long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs.',
+  forge: ['Name:New Perspectives',
+    'S:Mode$ AlternativeCost | ValidSA$ Activated.Cycling | ValidPlayer$ You | Cost$ Discard<1/CARDNAME> | CostDesc$ 0 | CheckSVar$ X | SVarCompare$ GE7 | Description$ As long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs.',
+    'SVar:X:Count$ValidHand Card.YouOwn'].join('\n') };
+t('New Perspectives : cyclage à {0} avec sept cartes en main (AlternativeCost Forge)', () => {
+  const db2 = Object.assign({}, db, { np631: NP_631 });
+  const cov = MT.Rules.coverage(db2, 'np631');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) sans New Perspectives : sept cartes en main, cyclage {2} refusé sans mana
+  {
+    const s = H.game(db2);
+    const th = H.add(s, 'A', k('Festering Thicket'), 'hand');
+    for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'hand');
+    if (MT.Rules.specialCheck(s, 'A', th, 'cycling').ok) return 'cyclage {2} activable sans mana ni New Perspectives';
+  }
+  // 2) six cartes en main (la cyclable comprise) : le seuil n'est pas atteint, refusé sans mana
+  {
+    const s = H.game(db2);
+    H.add(s, 'A', 'np631', 'battlefield');
+    const th = H.add(s, 'A', k('Festering Thicket'), 'hand');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'hand');
+    if (MT.Rules.specialCheck(s, 'A', th, 'cycling').ok) return 'cyclage gratuit avec seulement six cartes en main';
+  }
+  // 3) sept cartes en main : cyclage à {0}, la carte part au cimetière, la pioche arrive, aucun mana dépensé
+  {
+    const s = H.game(db2);
+    const np = H.add(s, 'A', 'np631', 'battlefield');
+    const th = H.add(s, 'A', k('Festering Thicket'), 'hand');
+    for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'hand');
+    const drawn = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const land = H.add(s, 'A', k('Forest'), 'battlefield');
+    const chk = MT.Rules.specialCheck(s, 'A', th, 'cycling');
+    if (!chk.ok) return 'cyclage refusé avec sept cartes en main : ' + chk.why;
+    H.act(s, 'A', { type: 'special', id: th, kind: 'cycling' });
+    if (H.zone(s, th) !== 'graveyard') return 'carte non défaussée : ' + H.zone(s, th);
+    H.resolve(s);
+    if (!s.players.A.zones.hand.includes(drawn)) return 'carte non piochée après le cyclage';
+    if (s.cards[land].tapped) return 'le terrain a été engagé alors que le coût alternatif est {0}';
+    if (s.players.A.pool && Object.values(s.players.A.pool).some((v) => v)) return 'du mana a été prélevé pour un coût {0}';
+    if (!s.players.A.zones.battlefield.includes(np)) return 'New Perspectives a quitté le champ de bataille';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
