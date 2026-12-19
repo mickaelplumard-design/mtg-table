@@ -36405,5 +36405,39 @@ t('Mutagen Man : {1} de moins sur les capacités des jetons-artefacts, jusqu’�
   return true;
 });
 
+// Campagne 631 — Donal, Herald of Wings : « Whenever you cast a nonlegendary creature spell with flying, you may
+// copy it, except the copy is a 1/1 Spirit in addition to its other types. Do this only once each turn. »
+// (CopySpellAbility | Defined$ TriggeredSpellAbility | SetPower$ 1 | SetToughness$ 1 | AddTypes$ Spirit)
+t("Donal, Herald of Wings : un sort de créature volante non légendaire est copié en jeton 1/1 Esprit, une fois par tour", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Donal, Herald of Wings'), 'battlefield');
+  const a1 = H.add(s, 'A', k('Serra Angel'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: a1, free: true });
+  H.resolve(s, 40);
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token && /^tok:copy:/.test(String(c.key)));
+  if (toks.length !== 1) return 'un jeton copie attendu, obtenu ' + toks.length + ' : ' + JSON.stringify(bfCardsOf(s, 'A').map((c) => c.key));
+  const tok = toks[0];
+  const v = MT.Rules.pt(s, tok);
+  if (v.p !== 1 || v.t !== 1) return 'le jeton copie devait être 1/1, obtenu ' + v.p + '/' + v.t;
+  const ty = String((s.db[tok.key] || {}).type || '');
+  if (!/\bSpirit\b/.test(ty)) return 'le jeton devait gagner le type Esprit : ' + ty;
+  if (!/\bAngel\b/.test(ty) || !/\bCreature\b/.test(ty)) return 'le jeton devait rester une créature Ange (autres types conservés) : ' + ty;
+  if (!s.players.A.zones.battlefield.some((id) => { const c = s.cards[id]; return c && !c.token && c.key === k('Serra Angel'); })) return "le sort d'origine devait aussi arriver en jeu";
+  // une deuxième créature volante du même tour ne déclenche plus la copie (ResolvedLimit 1)
+  const a2 = H.add(s, 'A', k('Serra Angel'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: a2, free: true });
+  H.resolve(s, 40);
+  const toks2 = bfCardsOf(s, 'A').filter((c) => c.token && /^tok:copy:/.test(String(c.key)));
+  if (toks2.length !== 1) return 'une seule copie par tour attendue, obtenu ' + toks2.length;
+  // sans Donal, aucune copie
+  const s2 = H.game(db);
+  const b1 = H.add(s2, 'A', k('Serra Angel'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: b1, free: true });
+  H.resolve(s2, 40);
+  const none = bfCardsOf(s2, 'A').filter((c) => c.token && /^tok:copy:/.test(String(c.key)));
+  if (none.length) return 'sans Donal, aucune copie ne devait être créée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

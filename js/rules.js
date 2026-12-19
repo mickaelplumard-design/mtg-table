@@ -6830,7 +6830,7 @@
       const prepTxt = it.from === 'prep' && it.text ? it.text : null;
       if (!prepTxt && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type)) {
         L(s, it.ctrl, `La copie de §0 se résout et devient un jeton.`, [it.key], 'resolve');
-        const ids = copyToken(s, it.ctrl, c, 1, it.nonLegendary ? "it isn't legendary" : '', { fromSpell: true });
+        const ids = copyToken(s, it.ctrl, c, 1, it.nonLegendary ? "it isn't legendary" : '', Object.assign({}, it.copyMods || {}, { fromSpell: true }));
         // « RememberNewCard$ True » : le jeton copie reçoit maintenant l'Animate différé (« gains haste and "At
         // the beginning of the end step, sacrifice this permanent." », Nalfeshnee / Spider-Verse)
         if (it.fgAnimate && it.fgAnimate.ref && ids.length) {
@@ -7462,7 +7462,7 @@
     const base = c.copyOf || c.key; const d = s.db[base] || {};
     const nonLeg = /isn't legendary|aren't legendary|not legendary/i.test(except);
     const half = /half .*power|power is half/i.test(except);
-    const sfx = mods && (mods.color != null || mods.ctypes || mods.addTypes || mods.rmCard || mods.rmSub) ? ':' + (mods.color != null ? mods.color : '') + ':' + String(mods.ctypes || '').replace(/\s+/g, '_') + (mods.addTypes ? ':' + mods.addTypes.join('_') : '') + (mods.rmCard ? ':rc' : '') + (mods.rmSub ? ':rs' : '') : '';
+    const sfx = mods && (mods.color != null || mods.ctypes || mods.addTypes || mods.setP != null || mods.setT != null || mods.rmCard || mods.rmSub) ? ':' + (mods.color != null ? mods.color : '') + ':' + String(mods.ctypes || '').replace(/\s+/g, '_') + (mods.addTypes ? ':' + mods.addTypes.join('_') : '') + (mods.setP != null ? ':p' + mods.setP : '') + (mods.setT != null ? ':t' + mods.setT : '') + (mods.rmCard ? ':rc' : '') + (mods.rmSub ? ':rs' : '') : '';
     const key = 'tok:copy:' + base + (nonLeg ? ':nl' : '') + (half ? ':half' : '') + sfx;
     const data = Object.assign({}, d, { key, faces: d.faces && ['transform', 'modal_dfc'].includes(d.layout) ? null : d.faces });
     if (half) { // Saw in Half : force et endurance réduites de moitié, arrondies au supérieur
@@ -7471,6 +7471,8 @@
       if (!isNaN(t0)) data.toughness = String(Math.ceil(t0 / 2));
     }
     if (mods && mods.color != null) { data.colors = mods.color; data.cost = ''; } // SetColor$ White (Preston) ; '' = incolore (Benthic Anomaly) : un jeton n'a pas de coût de mana
+    if (mods && mods.setP != null) data.power = String(mods.setP); // SetPower$ 1 (Donal, Herald of Wings)
+    if (mods && mods.setT != null) data.toughness = String(mods.setT); // SetToughness$ 1
     if (mods && mods.ctypes) { // SetCreatureTypes$ Illusion : seuls les sous-types de créature changent, pas les types de carte
       const ty0 = String(data.type || '');
       data.type = (ty0.includes('—') ? ty0.split('—')[0].trim() + ' — ' : 'Creature — ') + mods.ctypes;
@@ -7575,7 +7577,7 @@
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
@@ -8848,6 +8850,7 @@
       if (api === 'PutCounter' && p.Monstrosity != null && (p.CounterType || !fgAmountOk(sc, p.Monstrosity))) return 'monstruosité';
       if (api === 'PeekAndReveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || !fgAmountOk(sc, p.PeekAmount) || (p.ImprintRevealed != null && p.ImprintRevealed !== 'True'))) return 'regard';
       if (api === 'CopySpellAbility' && p.Controller && !/^(You|TriggeredActivator|NonTriggeredCardController)$/.test(p.Controller)) return 'copie contrôleur';
+      if (api === 'CopySpellAbility' && ((p.SetPower != null && !fgAmountOk(sc, p.SetPower)) || (p.SetToughness != null && !fgAmountOk(sc, p.SetToughness)) || (p.AddTypes && !/^[A-Za-zÀ-ÿ' -]+( & [A-Za-zÀ-ÿ' -]+)*$/.test(String(p.AddTypes))))) return 'copie modifiée';
       if (api === 'CopySpellAbility' && p.CopyForEachCanTarget != null && !fgKnown(p.CopyForEachCanTarget)) return 'copie filtre ' + p.CopyForEachCanTarget;
       if (api === 'StoreSVar' && !(p.Type === 'Number' ? /^-?\d+$/.test(p.Expression) : p.Type === 'Count' ? fgBaseOk(sc, 'Count$' + p.Expression, 0) : p.Type === 'Calculate' && fgAmountOk(sc, p.Expression))) return 'svar ' + p.Type;
       if (api === 'Repeat' && !fgAmountOk(sc, p.RepeatCount)) return 'qte ' + p.RepeatCount;
@@ -12492,6 +12495,14 @@
         }
         case 'CopySpellAbility': {
           const n = p.Amount ? amt('Amount') : 1;
+          // « except the copy is a 1/1 Spirit in addition to its other types » (Donal, Herald of Wings) :
+          // la copie d'un sort de permanent hérite des retouches à appliquer au jeton (707.9a).
+          const cpMod = {};
+          if (p.SetPower != null) cpMod.setP = amt('SetPower');
+          if (p.SetToughness != null) cpMod.setT = amt('SetToughness');
+          if (p.AddTypes) cpMod.addTypes = String(p.AddTypes).split(' & ').map((x) => x.trim()).filter(Boolean);
+          const hasCpMod = Object.keys(cpMod).length > 0;
+          const markCp = (cps) => { if (hasCpMod) for (const cp of cps) cp.copyMods = Object.assign({}, cpMod); return cps; };
           // « RememberNewCard$ True » (Nalfeshnee, Spider-Verse) : la copie d'un sort de permanent n'est un jeton
           // qu'à sa résolution ; le sous-nœud qui l'anime (« If it's a permanent spell, it gains haste… ») est
           // gardé sur la copie et rejoué à ce moment-là, quand le jeton existe.
@@ -12505,7 +12516,7 @@
                 if (p.Optional === 'True') {
                   addAsk(s, q, `${St().cardName(s, me)} : copier ${St().cardName(s, src)} ?`, { op: 'fgCopyOpt', sid: src.sid, n, mayTgt: p.MayChooseTarget === 'True', nonLeg: p.NonLegendary === 'True' }, it.key);
                 } else {
-                  const cps = copySpell(s, q, src, n) || [];
+                  const cps = markCp(copySpell(s, q, src, n) || []);
                   if (p.NonLegendary === 'True') for (const cp of cps) cp.nonLegendary = true;
                   if (p.MayChooseTarget === 'True') for (const cp of cps) if ((cp.targets || []).length)
                     addAsk(s, q, `${St().cardName(s, me)} : choisir de nouvelles cibles pour la copie ?`, { op: 'copyRetarget', sid: cp.sid }, it.key);
@@ -12523,13 +12534,13 @@
               const elig = bfCards(s).filter((c) => c && !already.has(c.id) && fgValid(s, me, p.CopyForEachCanTarget, { card: c, tp: it.ctxPid, tgtPid: it.ctxTgt }))
                 .filter((c) => { try { return targetLegal(s, String(src.text || ''), { id: c.id }, who); } catch (e) { return true; } });
               if (!elig.length) continue;
-              const cps = copySpell(s, who, src, elig.length) || [];
+              const cps = markCp(copySpell(s, who, src, elig.length) || []);
               cps.forEach((cp, i) => { if (elig[i]) { cp.targets = [{ id: elig[i].id }]; cp.nT = 1; cp.needT = false; } });
             }
             break;
           }
           for (const o of (p.Defined ? defd(p.Defined) : defd('Targeted'))) { const src = o.sid && s.stack.find((y) => y.sid === o.sid); if (!src) continue;
-            const cps = copySpell(s, ctrl, src, n) || [];
+            const cps = markCp(copySpell(s, ctrl, src, n) || []);
             if (p.NonLegendary === 'True') for (const cp of cps) cp.nonLegendary = true; // « except the copy isn't legendary » (Storm of Saruman)
             if (remNode) {
               const st = String(info(s.db, { key: src.key }).type || '');
