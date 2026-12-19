@@ -36827,5 +36827,58 @@ t('Tajuru Paragon : kicker → révèle 6 cartes, une carte partageant un type (
   return true;
 });
 
+// Azor's Gateway // Sanctum of the Sun : exiler une carte de sa main (5 valeurs de mana distinctes),
+// +5 PV, dégager et transformer ; le verso produit X mana où X = points de vie.
+t("Azor's Gateway // Sanctum of the Sun : 5 valeurs de mana exilées → +5 PV, dégagement, transformation, mana = vie", () => {
+  const K2 = 'test:azor-gateway';
+  const fiche = {
+    key: K2, name: "Azor's Gateway // Sanctum of the Sun", nameFr: null, img: null, type: 'Legendary Artifact // Legendary Land',
+    text: "{1}, {T}: Draw a card, then exile a card from your hand. If cards with five or more different mana values are exiled with Azor's Gateway, you gain 5 life, untap Azor's Gateway, and transform it.\n//\n(Transforms from Azor's Gateway.)\n{T}: Add X mana of any one color, where X is your life total.",
+    textFr: null, cost: '{2}', cmc: 2, power: null, toughness: null, layout: 'transform',
+    faces: [
+      { name: "Azor's Gateway", nameFr: null, type: 'Legendary Artifact', cost: '{2}', text: "{1}, {T}: Draw a card, then exile a card from your hand. If cards with five or more different mana values are exiled with Azor's Gateway, you gain 5 life, untap Azor's Gateway, and transform it." },
+      { name: 'Sanctum of the Sun', nameFr: null, type: 'Legendary Land', cost: '', text: "(Transforms from Azor's Gateway.)\n{T}: Add X mana of any one color, where X is your life total." },
+    ],
+    forge: "Name:Azor's Gateway\nA:AB$ Draw | Cost$ 1 T | SubAbility$ DBExile | SpellDescription$ Draw a card, then exile a card from your hand. If cards with five or more different mana values are exiled with CARDNAME, you gain 5 life, untap CARDNAME, and transform it.\nSVar:DBExile:DB$ ChangeZone | Origin$ Hand | Destination$ Exile | ChangeType$ Card | Mandatory$ True | SubAbility$ DBGainLife\nSVar:DBGainLife:DB$ GainLife | LifeAmount$ 5 | SubAbility$ DBUntap | ConditionCheckSVar$ Y | ConditionSVarCompare$ GE5\nSVar:DBUntap:DB$ Untap | Defined$ Self | SubAbility$ DBTransform | ConditionCheckSVar$ Y | ConditionSVarCompare$ GE5\nSVar:DBTransform:DB$ SetState | Defined$ Self | Mode$ Transform | ConditionCheckSVar$ Y | ConditionSVarCompare$ GE5\nSVar:Y:ExiledWith$DifferentCardManaCost\nAlternateMode:DoubleFaced\nALTERNATE\nName:Sanctum of the Sun\nA:AB$ Mana | Cost$ T | Produced$ Any | Amount$ X | SpellDescription$ Add X mana of any one color, where X is your life total.\nSVar:X:Count$YourLifeTotal",
+  };
+  const db2 = Object.assign({}, db, { [K2]: fiche });
+  const cov = MT.Rules.coverage(db2, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const gw = H.add(s, 'A', K2, 'battlefield');
+  for (let i = 0; i < 10; i++) H.add(s, 'A', k('Island'), 'library');
+  // valeurs de mana : 1, 2, 3, 4, 4 (doublon), 0 (5e valeur distincte)
+  const seq = ['Lightning Bolt', 'Grizzly Bears', 'Cultivate', 'Hill Giant', 'Wrath of God', 'Island'].map((n) => H.add(s, 'A', k(n), 'hand'));
+  const acts = MT.Rules.info(s.db, s.cards[gw]).acts || [];
+  const idx = acts.findIndex((a) => !a.mana && a.fgx);
+  if (idx < 0) return 'activation absente : ' + JSON.stringify(acts.map((a) => ({ mana: a.mana, fgx: !!a.fgx })));
+  const activate = (pick) => {
+    s.cards[gw].tapped = false;
+    const l = H.lands(s, 'A', k('Plains'), 1); H.act(s, 'A', { type: 'tapMana', id: l[0] });
+    H.act(s, 'A', { type: 'activate', id: gw, idx });
+    H.resolve(s, 80);
+    if (!s.players.A.searching) return 'aucune fenêtre d’exil ouverte';
+    H.act(s, 'A', { type: 'searchPick', id: pick });
+    H.resolve(s, 80);
+    return 'ok';
+  };
+  for (let i = 0; i < 4; i++) { const r = activate(seq[i]); if (r !== 'ok') return 'étape ' + i + ' : ' + r; }
+  if (s.players.A.life !== 20 || s.cards[gw].back || !s.cards[gw].tapped) return `4 valeurs : vie ${s.players.A.life}, verso ${s.cards[gw].back}, engagé ${s.cards[gw].tapped}`;
+  if (activate(seq[4]) !== 'ok') return 'doublon refusé';
+  if (s.players.A.life !== 20 || s.cards[gw].back) return `doublon compté : vie ${s.players.A.life}, verso ${s.cards[gw].back}`;
+  if (activate(seq[5]) !== 'ok') return '5e valeur refusée';
+  if (s.players.A.life !== 25) return 'points de vie = ' + s.players.A.life + ' (25 attendus)';
+  if (s.cards[gw].tapped) return 'la carte doit être dégagée par la capacité';
+  if (!s.cards[gw].back) return 'la carte ne s’est pas transformée';
+  const ib = MT.Rules.info(s.db, s.cards[gw]);
+  if (ib.name !== 'Sanctum of the Sun' || !/^Legendary Land$/.test(ib.type)) return `verso = ${ib.name} (${ib.type})`;
+  if (s.players.A.zones.exile.length !== 6) return 'exil = ' + s.players.A.zones.exile.length + ' (6 attendues)';
+  const mu = MT.Rules.manaUnits(s, s.cards[gw]);
+  if (!mu || mu.length !== 25) return 'mana produit = ' + (mu ? mu.length : null) + ' (25 attendus, = points de vie)';
+  if (!mu.every((x) => ['W', 'U', 'B', 'R', 'G'].every((y) => x.includes(y)))) return 'couleurs du mana = ' + JSON.stringify(mu[0]);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

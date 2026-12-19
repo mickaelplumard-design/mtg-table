@@ -4107,6 +4107,7 @@
       return units(count, ALL5);
     }
     let m;
+    if ((m = text.match(/^Add X mana of any one color, where X is your life total$/i))) return units(s.players[c.ctrl] ? s.players[c.ctrl].life : 0, ALL5); // Sanctum of the Sun
     if ((m = text.match(/^Add (?:an amount of \{([WUBRGC])\} equal to|X mana in any combination of ([^,]+), where X is|X mana of any one color, where X is) CARDNAME's power$/i)))
       return units(pt(s, c).p, m[1] ? [m[1].toUpperCase()] : m[2] ? colors(m[2]).length ? colors(m[2]) : ALL5 : ALL5);
     if ((m = text.match(/^Add (one|two|three|four|five|six|seven|eight|nine|ten|\d+) \{([WUBRGC])\}$/i)))
@@ -4283,6 +4284,7 @@
         if (!ab.actSub || !bfCards(s).some((o) => o.ctrl === c.ctrl && matchF(s, o, ab.actSub))) continue;
       }
       let u = parseManaEffect(ab.effect);
+      if (!u) { const vm = variableMana(s, c, ab.effect); if (vm) { u = vm; dyn = true; } } // mana variable dépendant de la partie : jamais mis en cache
       if (!u) { const ex = manaExiledColors(s, c, ab.effect); if (ex !== null) { u = ex; dyn = true; } }
       if (!u) continue;
       if (!u.length) continue; // phrase reconnue mais aucune carte exilée colorée : aucun mana, pas d'anomalie
@@ -7791,7 +7793,7 @@
     if (base === 'Discarded$Amount') return true; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Duplicant : force/endurance de la dernière carte empreinte
-    if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Craft : cartes exilées avec la source
+    if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost|DifferentCardManaCost)$/.test(base)) return true; // Craft : cartes exilées avec la source ; Azor's Gateway : valeurs de mana distinctes
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') return true; // Great Unclean One : adversaires ayant moins de PV que vous
@@ -7975,6 +7977,11 @@
       const which = base.split('$')[1];
       if (which === 'CardManaCost') n = exs.reduce((a, x) => a + ((s.db[x.key] || {}).cmc || 0), 0);
       else n = exs.reduce((a, x) => { const q = pt(s, x); return a + (which === 'CardPower' ? q.p : q.t); }, 0);
+    }
+    else if (base === 'ExiledWith$DifferentCardManaCost') { // Azor's Gateway : nombre de valeurs de mana différentes parmi les cartes exilées avec la source
+      const srcC = me && s.cards[me.id] ? s.cards[me.id] : me;
+      const exs = srcC ? Object.values(s.cards || {}).filter((x) => x && x.id !== srcC.id && x.exBy === srcC.id && zoneOf(s, x.id) === 'exile') : [];
+      n = new Set(exs.map((x) => (s.db[x.key] || {}).cmc || 0)).size;
     }
     else if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) { const t2 = base.split('.')[1]; const cc0 = (me && s.cards[me.id] ? s.cards[me.id] : me) || {};
       // « CardCounters.ALL » (Twenty-Toed Toad) : total de TOUS les marqueurs de la carte
@@ -10904,7 +10911,7 @@
             const eotSac = /^Sacrifice$/i.test(String(p.AtEOT || ''));
             // Le choix d'une carte retenue (IsRemembered, exilée par la sous-capacité précédente) doit attendre la
             // fenêtre : la suite (Cleanup qui vide fgMem) ne peut pas s'exécuter avant que le joueur ait choisi.
-            const pickSub = wait || (!!p.SubAbility && /IsRemembered/.test(p.ChangeType || ''));
+            const pickSub = wait || !!p.SubAbility; // toute sous-capacité Forge attend la carte choisie : elle peut la compter (Azor's Gateway : valeurs de mana exilées)
             startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who, trigId: it.ctxId }, fd: p.ExileFaceDown === 'True', foretold: p.Foretold === 'True', foretoldCost: p.ForetoldCost === 'True', mem: wait ? me.id : null, atkPid, eotHome, eotSac, srcId: to === 'exile' ? me.id : undefined, fgThen: pickSub ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (pickSub) return;
             break;
