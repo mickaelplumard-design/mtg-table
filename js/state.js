@@ -943,9 +943,16 @@
     // emblèmes et effets Forge en cours (pseudo-cartes sans zone, publiques)
     v.fgEmb = (s.fgEmb || []).filter((id) => s.cards[id]); for (const id of v.fgEmb) v.cards[id] = s.cards[id];
     const sees = (q) => q === viewer || !!(s.mind && s.mind.active && s.mind.by === viewer && s.mind.q === q); // 722.2 : le contrôleur voit ce que voit le joueur contrôlé
-    // Dans une séparation privée, seul le joueur qui forme les tas voit toutes les cartes.
-    v.choices = v.choices.map((ch) => ch.op?.op === 'fgPiles' && ch.op.st.faceDown && !sees(ch.pid)
-      ? { cid: ch.cid, pid: ch.pid, kind: ch.kind, q: ch.q, key: ch.key } : ch);
+    v.choices = v.choices.map((ch) => {
+      // Cartes de la main ou d'un tas caché : seul le joueur qui choisit voit les options.
+      const privateDiscard = ch.op?.op === 'drawDiscardCompare';
+      if ((privateDiscard || (ch.op?.op === 'fgPiles' && ch.op.st.faceDown)) && !sees(ch.pid)) {
+        return { cid: ch.cid, pid: ch.pid, kind: ch.kind, q: ch.q, key: ch.key };
+      }
+      // Même le joueur qui répond ne voit pas les choix de défausse précédents.
+      if (privateDiscard) { const { op, ...view } = ch; return view; }
+      return ch;
+    });
     // Opposition Agent : « You control your opponents while they're searching their libraries » → le contrôleur voit la bibliothèque cherchée
     let oaBy = null;
     try { oaBy = (s.phase === 'game' && MT.Rules && MT.Rules._fg && MT.Rules._fg.oaCtrl) ? MT.Rules._fg.oaCtrl(s) : null; } catch (e) { oaBy = null; }

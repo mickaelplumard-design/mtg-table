@@ -18,13 +18,14 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **31 109 cartes automatisées sur 34 482** (90,2 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **31 110 cartes automatisées sur 34 482** (90,2 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **11 099 cartes automatisées sur 11 361** soit **97,7 %**, et **99,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 262 cartes bloquées, 0 sans fiche.
+  **11 100 cartes automatisées sur 11 361** soit **97,7 %**, et **99,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 261 cartes bloquées, 0 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 775 : **Cait, Cage Brawler** (1 deck) — à l’attaque, son contrôleur et le joueur défenseur piochent puis choisissent chacun une carte à défausser sans voir le choix de l’autre. Cait reçoit deux marqueurs +1/+1 si la carte défaussée par son contrôleur a la valeur de mana la plus élevée, égalité comprise. Tests avec et sans script Forge : **1 569 tests OK**. Banc : **1 → 0** anomalie, 631 contrôles historiques sans anomalie. Decks **11 099 → 11 100 / 11 361**, corpus **31 109 → 31 110 / 34 482**, aucune perte.
 - Lot 774 : **"Lifetime" Pass Holder** (1 deck) — sur un 6 lancé pour visiter ses attractions, son propriétaire peut le faire revenir engagé du cimetière. Avant : aucun déclenchement sans Forge, retour obligatoire avec Forge. Après : choix facultatif dans les deux cas, sans retour si la carte a quitté le cimetière entre-temps. **1 567 tests OK**. Banc : **0 → 0** anomalie sur la carte, 631 contrôles historiques sans anomalie. Decks **11 098 → 11 099 / 11 361**, corpus **31 109 / 34 482** inchangé, aucune perte.
 - Lot 773 : **Braided Net** (1 deck) — engage un autre permanent non-terrain et bloque ses capacités activées jusqu’à son dégagement effectif, même si le filet quitte le champ. Test rouge puis vert avec et sans Forge : **1 565 tests OK**. Banc : **0 → 0** anomalie sur la carte, 631 contrôles historiques sans anomalie. Decks **11 097 → 11 098 / 11 361**, corpus **31 108 → 31 109 / 34 482**, aucune perte.
 - Lot 772 : **Atris, Oracle of Half-Truths** (1 deck) — à son arrivée, l’adversaire ciblé regarde les trois cartes du dessus de la bibliothèque et les répartit en deux tas, l’un visible et l’autre caché ; le contrôleur choisit lequel mettre en main, l’autre va au cimetière. `TwoPiles` reçoit l’adversaire ciblé et le lot courant de `PeekAndReveal`. Ni la vue des autres joueurs ni le journal ne révèlent les cartes cachées mises en main. Test à trois joueurs rouge puis vert, **1 564 tests OK** ; banc 631 : **1 anomalie → 0** sur Atris, 631 contrôles historiques sans anomalie. Decks **11 096 → 11 097 / 11 361**, corpus **31 107 → 31 108 / 34 482**, aucune régression.

@@ -38410,5 +38410,43 @@ SVar:TrigReturn:DB$ ChangeZone | Defined$ Self | Origin$ Graveyard | Destination
   return true;
 });
 
+for (const withForge of [false, true]) t(`Cait, Cage Brawler : seules les défausses du duel comptent (${withForge ? 'Forge' : 'Oracle'})`, () => {
+  const name = 'Cait, Cage Brawler';
+  const text = 'During your turn, Cait has indestructible.\nWhenever Cait attacks, you and defending player each draw a card, then discard a card. Put two +1/+1 counters on Cait if you discarded the card with the greatest mana value among those cards or tied for greatest.';
+  const forge = `Name:${name}
+S:Mode$ Continuous | AffectedDefined$ Self | AddKeyword$ Indestructible | Condition$ PlayerTurn | Description$ During your turn, CARDNAME has indestructible.
+T:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ Whenever NICKNAME attacks, you and defending player each draw a card, then discard a card. Put two +1/+1 counters on NICKNAME if you discarded the card with the highest mana value among those cards or tied for highest.
+SVar:TrigDraw:DB$ Draw | Defined$ You & TriggeredDefendingPlayer | NumCards$ 1 | SubAbility$ DBDiscard
+SVar:DBDiscard:DB$ Discard | Mode$ TgtChoose | Defined$ TriggeredDefendingPlayer & You | RememberDiscarded$ True | SubAbility$ DBPutCounter
+SVar:DBPutCounter:DB$ PutCounter | ConditionDefined$ Remembered | ConditionPresent$ Card.greatestRememberedCMC+YouOwn | CounterType$ P1P1 | CounterNum$ 2 | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True`;
+  for (const [mvA, mvC, counters] of [[4, 2, 2], [2, 2, 2], [1, 2, 0]]) {
+    const filler = (cmc) => ({ name: `Carte ${cmc}`, type: 'Sorcery', cost: `{${cmc}}`, cmc, text: '' });
+    const s = H.game3({ ...db, cait: { name, text, forge: withForge ? forge : '', type: 'Legendary Creature — Human Warrior', power: '1', toughness: '1', cost: '{R}{G}' }, dcA: filler(mvA), dcC: filler(mvC), keep: filler(9) });
+    const id = H.add(s, 'A', 'cait', 'battlefield');
+    const kept = H.add(s, 'A', 'keep', 'hand'), keepC = H.add(s, 'C', 'keep', 'hand');
+    const a = H.add(s, 'A', 'dcA', 'library'), b = H.add(s, 'B', 'keep', 'library'), c = H.add(s, 'C', 'dcC', 'library');
+    s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id, def: 'C' }); H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 6 && s.stack.length && !(s.choices || []).length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    if (!s.players.A.zones.hand.includes(a) || !s.players.C.zones.hand.includes(c) || !s.players.B.zones.library.includes(b)) return 'seuls A et le défenseur C doivent avoir pioché : ' + JSON.stringify({ log: H.log(s, 10), stack: s.stack, choices: s.choices });
+    const choose = (pid, value) => {
+      const ch = s.choices.find((q) => q.pid === pid && q.options?.includes(value));
+      if (!ch) return false;
+      H.act(s, pid, { type: 'choose', cid: ch.cid, value }); return true;
+    };
+    if (!choose('A', a) || !s.players.A.zones.hand.includes(a)) return 'la première défausse doit attendre le choix du défenseur';
+    const view = MT.State.viewFor(s, 'B');
+    if (view.choices.some((q) => q.options || q.labels || q.op)) return 'le tiers ne doit voir ni les options ni la défausse en attente';
+    const defender = MT.State.viewFor(s, 'C').choices.find((q) => q.pid === 'C');
+    if (!defender?.options?.includes(c) || defender.op || defender.options.includes(a)) return 'le défenseur ne doit voir que ses propres options';
+    if (!choose('C', c)) return 'le défenseur choisit lui-même sa défausse';
+    if (!s.players.A.zones.graveyard.includes(a) || !s.players.C.zones.graveyard.includes(c) || !s.players.A.zones.hand.includes(kept) || !s.players.C.zones.hand.includes(keepC)) return 'seules les cartes choisies doivent être défaussées';
+    if (((s.cards[id].counters || {})['+1/+1'] || 0) !== counters) return `valeurs ${mvA}/${mvC} : ${counters} marqueurs attendus`;
+    if (s.choices.length || s.log.some((e) => /✋/.test(e.msg))) return 'pas de choix ni de traitement manuel restant';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

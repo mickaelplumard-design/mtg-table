@@ -13412,7 +13412,46 @@
     const c = x.id && s.cards[x.id];
     return !!(c && c.id !== it.srcId && zoneOf(s, c.id) === 'battlefield' && !isType(s.db, c, 'Land'));
   }
+  // 101.4a : choix cachés en ordre de tour, puis défausse sans dévoiler un choix au suivant.
+  function drawDiscardCompareNext(s, st) {
+    while (st.pending.length) {
+      const pid = st.pending.shift();
+      const hand = s.players[pid].zones.hand.slice();
+      if (!hand.length) continue;
+      addPick(s, pid, 'Quelle carte défausser ?', hand, { op: 'drawDiscardCompare', st }, st.key, 0,
+        hand.map((id) => St().cardName(s, s.cards[id])), hand.map((id) => (s.db[s.cards[id].key] || {}).img || ''));
+      return;
+    }
+    const discarded = [];
+    for (const { pid, id } of st.picks) {
+      const c = s.cards[id];
+      if (!c || !s.players[pid].zones.hand.includes(id)) continue;
+      const mv = Number((s.db[c.key] || {}).cmc) || 0;
+      St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
+      if (s.players[pid].zones.hand.includes(id)) continue;
+      discarded.push({ pid, c, mv });
+    }
+    for (const { pid, c } of discarded) {
+      L(s, pid, `${pn(s, pid)} défausse §0.`, [c.key]);
+      fire(s, 'oppdiscard', { pid, card: c });
+    }
+    const mine = discarded.find((x) => x.pid === st.ctrl);
+    const src = s.cards[st.srcId];
+    if (mine && discarded.every((x) => mine.mv >= x.mv) && src && zoneOf(s, src.id) === 'battlefield'
+      && !src.phased && (src.bfEntry || 0) === st.srcBfEntry) addCtr(s, src, '+1/+1', st.n);
+  }
   function applyEffects(s, it, text, src) {
+    const drawDiscardCompare = String(text || '').trim().match(/^you and (?:the )?defending player each draw a card, then (?:each )?discard a card\.\s+put (\w+) \+1\/\+1 counters? on (?:cardname|this creature|this permanent) if you discarded the card with the (greatest|highest) mana value among those cards or tied for \2\.?$/i);
+    if (drawDiscardCompare) {
+      if (!it.dry) {
+        const players = [...new Set([it.ctrl, it.ctxDefPid || it.ctxPid])].filter((pid) => pid && s.players[pid] && !s.players[pid].lost)
+          .sort((a, b) => apnapIndex(s, a) - apnapIndex(s, b));
+        for (const pid of players) St().draw(s, pid, 1);
+        drawDiscardCompareNext(s, { pending: players, picks: [], ctrl: it.ctrl, key: it.key, srcId: it.srcId || (src && src.id),
+          srcBfEntry: it.srcBfEntry ?? (src && src.bfEntry) ?? 0, n: N(drawDiscardCompare[1], it) });
+      }
+      return;
+    }
     if (TAP_LOCK_RE.test(String(text || '').trim())) {
       if (!it.dry) {
         const x = (it.targets || [])[0];
@@ -19197,6 +19236,7 @@
       }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
+        ctxDefPid: ev === 'F:Attacks' ? ctx.defPid : undefined,
         ctxAttach: ev === 'F:Attached' && ctx.card && ctx.other ? { rev: ctx.card.attachRev, entry: ctx.card.bfEntry, hostEntry: ctx.other.bfEntry || 0 } : undefined,
         gyVisit: (fgGySelfPresent(t.fg) || (t.f && t.f.visitReturn)) ? (c.gyVisit || 0) : undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
@@ -20524,6 +20564,12 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'drawDiscardCompare') {
+      if (!ch.options.includes(value) || !s.players[ch.pid].zones.hand.includes(value)) return false;
+      o.st.picks.push({ pid: ch.pid, id: value });
+      drawDiscardCompareNext(s, o.st);
+      return true;
+    }
     if (o.op === 'osPay') {
       if (!o.st || !ch.options.includes(value)) return false;
       const st = o.st;
@@ -24857,7 +24903,7 @@
           if (em && !(em[1] && x.exertT === s.turn.n)) addAsk(s, x.ctrl, `Épuiser ${St().cardName(s, x)} en attaquant ? (Il ne se dégagera pas lors de ton prochain dégagement.)`, { op: 'exert', id, then: em[2] }, x.key); }
         for (const id of ids) fire(s, 'allyAttacks', { card: s.cards[id] });
         s.turn.nAtk = (s.turn.nAtk || 0) + 1; // « first combat phase of the turn »
-        for (const id of ids) fire(s, 'F:Attacks', { card: s.cards[id], tgt: cb.pw[id] || cb.attackers[id] });
+        for (const id of ids) fire(s, 'F:Attacks', { card: s.cards[id], tgt: cb.pw[id] || cb.attackers[id], defPid: cb.attackers[id] });
         fire(s, 'youAttack', { pid, ids });
         // Exaltation : une créature qui attaque seule gagne +1/+1 par instance
         if (ids.length === 1) {
