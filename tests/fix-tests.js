@@ -35988,5 +35988,64 @@ t('Thran Turbine : le mana {C}{C} restreint paie une capacité mais jamais un so
   return true;
 });
 
+// Campagne 631 — Prophetic Titan : « Délire — Quand cette créature arrive, choisissez l'un. S'il y a au moins
+// quatre types de carte dans votre cimetière, choisissez les deux à la place. » Le script Forge
+// (Charm | CharmNum$ Y, SVar:Y:Count$Delirium.2.1) était refusé par fgWhy (« charm num » : CharmNum n'acceptait
+// qu'un nombre, une expression Count$ ou les modes d'adversaires distincts), donc le déclencheur entier restait
+// hors couverture et le Titan ne faisait rien. CharmNum accepte désormais un SVar dont la valeur est connue.
+const PROPHETIC_631 = { key: 'titan631', name: 'Prophetic Titan', type: 'Creature — Giant Wizard', cost: '{4}{U}{R}', cmc: 6, power: '4', toughness: '4',
+  text: "Delirium — When this creature enters, choose one. If there are four or more card types among cards in your graveyard, choose both instead.\n• This creature deals 4 damage to any target.\n• Look at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in a random order.",
+  forge: ['Name:Prophetic Titan',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigCharm | TriggerDescription$ Delirium — When CARDNAME enters, ABILITY',
+    'SVar:TrigCharm:DB$ Charm | CharmNum$ Y | Choices$ DBDealDamage,DBDig | AdditionalDescription$ . If there are four or more card types among cards in your graveyard, choose both.',
+    'SVar:DBDealDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ 4 | SpellDescription$ CARDNAME deals 4 damage to any target.',
+    'SVar:DBDig:DB$ Dig | DigNum$ 4 | RestRandomOrder$ True | NoReveal$ True | SpellDescription$ Look at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in a random order.',
+    'SVar:Y:Count$Delirium.2.1'].join('\n') };
+t('Prophetic Titan : CharmNum SVar (délire) — un mode sans délire, les deux avec quatre types', () => {
+  const dbP = Object.assign({}, db, { titan631: PROPHETIC_631 });
+  const setup = () => {
+    const s = H.game(dbP); for (const p of ['A', 'B']) s.players[p].deck = {};
+    const lib = [H.add(s, 'A', k('Lightning Bolt'), 'library'), H.add(s, 'A', k('Grizzly Bears'), 'library'),
+      H.add(s, 'A', k('Forest'), 'library'), H.add(s, 'A', k('Island'), 'library')];
+    return { s, lib };
+  };
+  // 1) Sans délire (0 type au cimetière) : un seul mode, le choix entre les deux est proposé ; on prend la fouille.
+  {
+    const { s, lib } = setup();
+    const tit = H.add(s, 'A', 'titan631', 'battlefield');
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[tit], pid: 'A', to: 'battlefield', from: 'hand' });
+    if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+    H.pickValue = '1'; H.resolve(s); H.pickValue = null;
+    if (s.players.B.life !== 20) return 'sans délire, un seul mode : B ne doit pas être blessé (' + s.players.B.life + ')';
+    if (!s.players.A.search || !s.players.A.search.top || s.players.A.search.top.length !== 4) return 'la fouille des 4 cartes ne s’est pas ouverte';
+    const top0 = s.players.A.search.top[0];
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: top0 });
+    if (!s.players.A.zones.hand.includes(top0)) return 'la carte choisie n’arrive pas en main';
+    const rest = lib.filter((id) => id !== top0);
+    if (rest.some((id) => !s.players.A.zones.library.slice(-3).includes(id))) return 'les 3 autres cartes ne sont pas au-dessous';
+    if (s.players.A.zones.library.length !== 3) return 'taille de bibliothèque : ' + s.players.A.zones.library.length + ' (3 attendue)';
+  }
+  // 2) Avec délire (4 types au cimetière) : CharmNum = 2, les deux modes sont choisis ensemble (dégâts ET fouille).
+  {
+    const { s, lib } = setup();
+    for (const n of ['Sol Ring', 'Grizzly Bears', 'Lightning Bolt', 'Forest']) H.add(s, 'A', k(n), 'graveyard');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const tit = H.add(s, 'A', 'titan631', 'battlefield');
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[tit], pid: 'A', to: 'battlefield', from: 'hand' });
+    if (!s.stack.length) return 'le déclencheur ne s’est pas levé (délire)';
+    H.resolve(s);
+    if (s.players.B.life !== 20) return 'les deux modes ne doivent pas toucher le joueur ici : ' + s.players.B.life;
+    MT.Rules.sba(s);
+    if (!s.players.A.zones.graveyard.includes(bear)) return 'l’ours 2/2 devrait avoir subi 4 blessures et être au cimetière';
+    if (!s.players.A.search || !s.players.A.search.top || s.players.A.search.top.length !== 4) return 'le mode fouille ne s’est pas exécuté avec le mode dégâts';
+    const top0 = s.players.A.search.top[0];
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: top0 });
+    if (!s.players.A.zones.hand.includes(top0)) return 'la carte choisie n’arrive pas en main (délire)';
+    const rest = lib.filter((id) => id !== top0);
+    if (rest.some((id) => !s.players.A.zones.library.slice(-3).includes(id))) return 'les 3 autres cartes ne sont pas au-dessous (délire)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
