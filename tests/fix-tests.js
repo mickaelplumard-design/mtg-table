@@ -35910,5 +35910,48 @@ t("Intégration Friday : Avenger of the Fallen — Mobilize X = 1 avec une seule
   return true;
 });
 
+// Campagne 631 — Duskmantle Seer : « At the beginning of your upkeep, each player reveals the top card of their
+// library, loses life equal to that card's mana value, then puts it into their hand. »
+// Forge : RepeatEach(Player) → Dig | Defined$ Remembered | DigNum$ 1 | Reveal$ True | ChangeNum$ All |
+// DestinationZone$ Hand | Imprint$ True → LoseLife | Defined$ Remembered | LifeAmount$ X (SVar:X:Imprinted$CardManaCost).
+// fgWhy refusait « Dig.Imprint » dès que la carte ne partait pas en exil, et le handler n'empreignait que les
+// cartes exilées : l'entretien ne declenchait rien et les PV ne bougeaient pas.
+const DUSKMANTLE_631 = { key: 'duskmantle631', name: 'Duskmantle Seer', type: 'Creature — Vampire Wizard', power: '4', toughness: '4', cmc: 4,
+  text: "Flying\nAt the beginning of your upkeep, each player reveals the top card of their library, loses life equal to that card's mana value, then puts it into their hand.",
+  forge: ['Name:Duskmantle Seer', 'K:Flying',
+    "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigRepeat | TriggerDescription$ At the beginning of your upkeep, each player reveals the top card of their library, loses life equal to that card's mana value, then puts it into their hand.",
+    'SVar:TrigRepeat:DB$ RepeatEach | RepeatPlayers$ Player | RepeatSubAbility$ EachDig',
+    'SVar:EachDig:DB$ Dig | Defined$ Remembered | DigNum$ 1 | Reveal$ True | ChangeNum$ All | ChangeValid$ Card | DestinationZone$ Hand | Imprint$ True | SubAbility$ EachLose',
+    'SVar:EachLose:DB$ LoseLife | Defined$ Remembered | LifeAmount$ X | SubAbility$ DBCleanup',
+    'SVar:DBCleanup:DB$ Cleanup | ClearImprinted$ True',
+    'SVar:X:Imprinted$CardManaCost'].join('\n') };
+t('Duskmantle Seer : chaque joueur révèle le dessus, perd des PV = coût converti, puis met la carte en main', () => {
+  const dbD = Object.assign({}, db, { duskmantle631: DUSKMANTLE_631 });
+  const s = H.game(dbD); s.players.A.deck = {}; s.players.B.deck = {};
+  H.add(s, 'A', 'duskmantle631', 'battlefield');
+  const libA = H.add(s, 'A', k('Lightning Bolt'), 'library');   // coût converti 1
+  const libB = H.add(s, 'B', k('Hill Giant'), 'library');       // coût converti 4
+  s.turn = { pid: 'A', n: 5, step: 'upkeep' }; s.prio = null;
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  s.prio = { pid: 'A', passed: [] };
+  H.resolve(s);
+  if (s.players.A.life !== 19) return 'A devrait perdre 1 PV (Lightning Bolt) : ' + s.players.A.life;
+  if (s.players.B.life !== 16) return 'B devrait perdre 4 PV (Hill Giant) : ' + s.players.B.life;
+  if (H.zone(s, libA) !== 'hand') return 'la carte révélée de A doit aller en main : ' + H.zone(s, libA);
+  if (H.zone(s, libB) !== 'hand') return 'la carte révélée de B doit aller en main : ' + H.zone(s, libB);
+  if ((s.choices || []).length) return 'question laissée en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  // Deuxième entretien : l'empreinte a été effacée par Cleanup (B sans carte ne perd rien, A perd 2)
+  s.turn = { pid: 'A', n: 7, step: 'upkeep' }; s.prio = null;
+  const libA2 = H.add(s, 'A', k('Grizzly Bears'), 'library');   // coût converti 2
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  s.prio = { pid: 'A', passed: [] };
+  H.resolve(s);
+  if (s.players.A.life !== 17) return '2e entretien : A devrait perdre 2 PV : ' + s.players.A.life;
+  if (s.players.B.life !== 16) return '2e entretien : B (bibliothèque vide) ne doit rien perdre : ' + s.players.B.life;
+  if (H.zone(s, libA2) !== 'hand') return '2e entretien : la carte de A doit aller en main : ' + H.zone(s, libA2);
+  if (s.cards[Object.keys(s.cards).find((id) => s.cards[id].key === 'duskmantle631')].fgImp && s.cards[Object.keys(s.cards).find((id) => s.cards[id].key === 'duskmantle631')].fgImp.length) return 'l’empreinte doit être effacée par Cleanup';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

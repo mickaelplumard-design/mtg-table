@@ -8627,14 +8627,20 @@
         // « RememberObjects$ Imprinted » plus loin dans la CHAÎNE (Synth Eradicator : Dig → PutCounter
         // d'énergie optionnel → Effect « vous pouvez jouer cette carte », auparavant refusé parce que
         // le nœud suivant n'était pas immédiatement l'Effect).
-        let qE = p, okImp = false;
+        let qE = p, okImp = false, okImpSvar = false;
         for (let j = 0; j < 8 && qE && qE.SubAbility; j++) {
           const nx = fgNode(sc, qE.SubAbility);
           if (!nx) break;
           if (nx.DB === 'Effect' && nx.RememberObjects === 'Imprinted') { okImp = true; break; }
+          // « Imprint$ True » suivi d'un nœud qui lit un SVar « Imprinted$… » (Duskmantle Seer :
+          // Dig → LoseLife | LifeAmount$ X, SVar:X:Imprinted$CardManaCost) : la carte révélée puis
+          // mise en main reste empreinte sur la source le temps de la chaîne.
+          if (Object.values(nx).some((v) => typeof v === 'string' && /^Imprinted\$/i.test(String(sc.svar[v] || '').trim()))) okImpSvar = true;
           qE = nx;
         }
-        if (p.Imprint !== 'True' || p.ChangeNum !== 'All' || p.DestinationZone !== 'Exile' || p.ExileFaceDown || !okImp) return 'param Dig.Imprint';
+        const impDest = p.DestinationZone === 'Exile' ? okImp
+          : (p.DestinationZone === 'Hand' && p.Reveal === 'True' && (okImp || okImpSvar));
+        if (p.Imprint !== 'True' || p.ChangeNum !== 'All' || p.ExileFaceDown || !impDest) return 'param Dig.Imprint';
       }
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent|Delirium|Blessing)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
@@ -11695,7 +11701,9 @@
               }
               if (p.Imprint === 'True') {
                 const exiled = got.filter((id) => zoneOf(s, id) === 'exile');
-                me.fgImp = [...new Set([...(me.fgImp || []), ...exiled])];
+                // « Imprint$ True » retient la carte sur la source même quand elle part ailleurs (Duskmantle Seer :
+                // la carte révélée va en main, le nœud suivant lit « Imprinted$CardManaCost »)
+                me.fgImp = [...new Set([...(me.fgImp || []), ...exiled, ...(p.DestinationZone === 'Exile' ? [] : got)])];
                 for (const id of exiled) s.cards[id].exBy = me.id;
               }
               if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top);
