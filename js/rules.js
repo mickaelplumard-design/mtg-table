@@ -144,6 +144,7 @@
     if ((m = line.match(/^Backup (\d+)(?: \(|$)/))) return [`When CARDNAME enters, put ${m[1] === '1' ? 'a +1/+1 counter' : m[1] + ' +1/+1 counters'} on target creature. Give CARDNAME's backup abilities to that creature until end of turn.`]; // 702.165
     if ((m = line.match(/^Firebending (\d+)(?: \(|$)/))) return [`Whenever CARDNAME attacks, firebend ${m[1]}.`]; // 702.188 : N {R} jusqu'à la fin du combat
     if (/^Firebending X, where X is (?:this creature's|CARDNAME's) power/i.test(line)) return ['Whenever CARDNAME attacks, firebend its power.']; // Firebending Student : X = force au moment de l'attaque
+    if ((m = line.match(/^Mobilize X,?\s+where X is (.+?)\.?$/i))) return [`Whenever CARDNAME attacks, create X 1/1 red Warrior creature tokens that are tapped and attacking, where X is ${m[1]}. Sacrifice them at the beginning of the next end step.`]; // Mobilisation X (Avenger of the Fallen) : X est évalué à la résolution (qtyRewrite)
     if (/^Living weapon(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 0/0 black Phyrexian Germ creature token. Attach CARDNAME to that token.'];
     if (/^For Mirrodin!(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 2/2 red Rebel creature token. Attach CARDNAME to that token.']; // 702.162
     if (/^Double team(?: \(|$)/.test(line)) return ['When CARDNAME attacks, conjure a duplicate of CARDNAME into your hand.']; // 702.194

@@ -35829,5 +35829,86 @@ t('Intégration Friday : Archelos, Lagoon Mystic — deux arrivées de suite sel
   return true;
 });
 
+
+// 1236. Avenger of the Fallen : « Mobilize X, where X is the number of creature cards in your graveyard » —
+// le mot-clé à X est converti en texte de règles relu par parseTriggers, et X est évalué à la résolution
+// (qtyRewrite + qtyOf) : X jetons 1/1 rouges Guerrier engagés et attaquants, sacrifiés à la prochaine étape de fin.
+// Seules les cartes de créature de VOTRE cimetière comptent (ni les éphémères, ni celles de l'adversaire).
+t('Avenger of the Fallen : Mobilize X — X jetons selon les cartes de créature dans votre cimetière', () => {
+  const forgeAvenger = ['Name:Avenger of the Fallen', 'K:Deathtouch', 'K:Mobilize:X', 'SVar:X:Count$ValidGraveyard Creature.YouOwn'].join('\n');
+  const dbA = Object.assign({}, db, {
+    avenger: { key: 'avenger', name: 'Avenger of the Fallen', type: 'Creature — Human Warrior', power: '2', toughness: '4', cmc: 3,
+      text: 'Deathtouch\nMobilize X, where X is the number of creature cards in your graveyard. (Whenever this creature attacks, create X tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)',
+      forge: forgeAvenger },
+    av_cre1: { key: 'av_cre1', name: 'Créature au cimetière 1', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    av_cre2: { key: 'av_cre2', name: 'Créature au cimetière 2', type: 'Creature — Elf', power: '1', toughness: '1', cmc: 1, text: '' },
+    av_ins: { key: 'av_ins', name: 'Éphémère au cimetière', type: 'Instant', cmc: 1, text: '' },
+    av_cre_foe: { key: 'av_cre_foe', name: 'Créature adverse au cimetière', type: 'Creature — Goblin', power: '2', toughness: '2', cmc: 2, text: '' },
+  });
+  const attaquer = (s, av) => {
+    s.turn = { pid: 'A', n: 36, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: av, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 8 && ((s.stack || []).length || (s.choices || []).length); i++) H.act(s, 'A', { type: 'pass' });
+    H.resolve(s, 6);
+  };
+  const jetons = (s, n0) => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && +c.id.slice(1) >= n0);
+  // deux créatures + un éphémère dans le cimetière de A, une créature dans celui de B : X = 2
+  const s = H.game(dbA); s.players.A.deck = {}; s.players.B.deck = {};
+  const av = H.add(s, 'A', 'avenger', 'battlefield');
+  H.add(s, 'A', 'av_cre1', 'graveyard'); H.add(s, 'A', 'av_cre2', 'graveyard'); H.add(s, 'A', 'av_ins', 'graveyard');
+  H.add(s, 'B', 'av_cre_foe', 'graveyard');
+  const i0 = MT.Rules.info(s.db, s.cards[av]);
+  if (!i0.trig.some((x) => x.ev === 'attacks')) return 'le mot-clé Mobilize X doit produire un déclencheur d’attaque : ' + JSON.stringify(i0.trig);
+  const n0 = s.nextId;
+  attaquer(s, av);
+  let tk = jetons(s, n0);
+  if (tk.length !== 2) return `deux cartes de créature dans votre cimetière : 2 jetons attendus, ${tk.length} obtenu(s) — ${H.log(s, 8).join(' | ')}`;
+  const t0 = tk[0];
+  if (String(t0.key).indexOf('1/1 red warrior') < 0) return 'jeton attendu 1/1 rouge Guerrier : ' + t0.key;
+  if (!t0.tapped) return 'les jetons de Mobilize doivent arriver engagés';
+  if (!s.combat || s.combat.attackers[t0.id] !== 'B') return 'les jetons doivent arriver attaquants (défenseur B) : ' + JSON.stringify(s.combat && s.combat.attackers);
+  const sac = (s.delayed || []).filter((d) => d.end && tk.some((x) => x.id === d.id));
+  if (sac.length !== 2) return 'les deux jetons doivent être programmés pour être sacrifiés à la prochaine étape de fin : ' + JSON.stringify(s.delayed);
+  // aucun cimetière garni : X = 0, aucun jeton
+  const s0 = H.game(dbA); s0.players.A.deck = {}; s0.players.B.deck = {};
+  const av0 = H.add(s0, 'A', 'avenger', 'battlefield');
+  const n00 = s0.nextId;
+  attaquer(s0, av0);
+  if (jetons(s0, n00).length !== 0) return 'cimetière sans créature : X = 0, aucun jeton attendu : ' + jetons(s0, n00).length;
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Avenger of the Fallen — une seule carte de créature au cimetière propre (la créature adverse ne compte pas) → 1 jeton Guerrier engagé et attaquant.
+t("Intégration Friday : Avenger of the Fallen — Mobilize X = 1 avec une seule créature dans son cimetière", () => {
+  const dbA = Object.assign({}, db, {
+    avenger: { key: 'avenger', name: 'Avenger of the Fallen', type: 'Creature — Human Warrior', power: '2', toughness: '4', cmc: 3,
+      text: 'Deathtouch\nMobilize X, where X is the number of creature cards in your graveyard. (Whenever this creature attacks, create X tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)',
+      forge: ['Name:Avenger of the Fallen', 'K:Deathtouch', 'K:Mobilize:X', 'SVar:X:Count$ValidGraveyard Creature.YouOwn'].join('\n') },
+    av_cre1: { key: 'av_cre1', name: 'Créature au cimetière', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    av_inst: { key: 'av_inst', name: 'Éphémère au cimetière', type: 'Instant', cmc: 1, text: '' },
+    av_foe: { key: 'av_foe', name: 'Créature adverse', type: 'Creature — Goblin', power: '2', toughness: '2', cmc: 2, text: '' },
+  });
+  const s = H.game(dbA); s.players.A.deck = {}; s.players.B.deck = {};
+  const av = H.add(s, 'A', 'avenger', 'battlefield');
+  H.add(s, 'A', 'av_cre1', 'graveyard');
+  H.add(s, 'A', 'av_inst', 'graveyard');
+  H.add(s, 'B', 'av_foe', 'graveyard');
+  const n0 = s.nextId;
+  s.turn = { pid: 'A', n: 44, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: av, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 8 && ((s.stack || []).length || (s.choices || []).length); i++) H.act(s, 'A', { type: 'pass' });
+  H.resolve(s, 6);
+  const tk = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && +c.id.slice(1) >= n0);
+  if (tk.length !== 1) return '1 jeton attendu (une créature propre, éphémère et créature adverse exclues), obtenu ' + tk.length;
+  if (!tk[0].tapped || !s.combat || s.combat.attackers[tk[0].id] !== 'B') return 'le jeton doit être engagé et attaquant';
+  if (!(s.delayed || []).some((d) => d.end && d.id === tk[0].id)) return 'le jeton doit être sacrifié à la prochaine fin de tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
