@@ -35240,5 +35240,63 @@ t('Lot 716 : Myth Unbound — le commandant coûte {1} de moins par lancement de
   return true;
 });
 
+// Lot 717 : Kid Loki — « Each creature you control that you've put one or more +1/+1 counters on this turn
+// has hexproof. » Le script Forge porte S:Mode$ Continuous | Affected$ Creature.YouCtrl+
+// countersReceivedThisTurn_GE1_P1P1_You : la propriété countersReceivedThisTurn (et sa variante _Any de
+// La Forge) n'était pas connue de FG_PROP, donc la statique restait hors couverture et aucun mot-clé
+// n'était accordé en jeu.
+const KIDLOKI_717 = {
+  key: 'kidloki717', name: 'Kid Loki', nameFr: 'Kid Loki', img: '', type: 'Legendary Creature — God Hero Villain',
+  text: "Each creature you control that you've put one or more +1/+1 counters on this turn has hexproof.\nWhenever you draw your second card each turn, put a +1/+1 counter on Kid Loki.",
+  cost: '{U}', cmc: 1, power: '1', toughness: '1', layout: 'normal',
+  forge: "Name:Kid Loki\nS:Mode$ Continuous | Affected$ Creature.YouCtrl+countersReceivedThisTurn_GE1_P1P1_You | AddKeyword$ Hexproof | Description$ Each creature you control that you've put one or more +1/+1 counters on this turn has hexproof.\nT:Mode$ Drawn | ValidCard$ Card.YouCtrl | Number$ 2 | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you draw your second card each turn, put a +1/+1 counter on CARDNAME.\nSVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1",
+};
+const LAFORGE_717 = {
+  key: 'laforge717', name: 'La Forge, Thoughtful as Ever', nameFr: 'La Forge, toujours aussi réfléchi', img: '',
+  type: 'Legendary Creature — Human Artificer',
+  text: "{T}: For each permanent you control that you've put a counter on this turn, create a 1/1 blue Faerie creature token with flying.",
+  cost: '{3}{U}', cmc: 4, power: '2', toughness: '4', layout: 'normal',
+  forge: "Name:La Forge, Thoughtful as Ever\nA:AB$ Token | Cost$ T | TokenAmount$ X | TokenScript$ u_1_1_faerie_flying | TokenOwner$ You | SpellDescription$ For each permanent you control that you've put a counter on this turn, create a 1/1 blue Faerie creature token with flying.\nSVar:X:Count$Valid Permanent.YouCtrl+countersReceivedThisTurn_GE1_Any_You",
+};
+
+t('Lot 717 : Kid Loki — défense talismanique pour les créatures ayant reçu un marqueur +1/+1 ce tour-ci', () => {
+  const db2 = Object.assign({}, db, { kidloki717: KIDLOKI_717, laforge717: LAFORGE_717 });
+  const cov = MT.Rules.coverage(db2, 'kidloki717');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'Kid Loki encore bloquée : ' + JSON.stringify(gaps);
+  const cov2 = MT.Rules.coverage(db2, 'laforge717');
+  const gaps2 = [].concat(cov2.manual || [], cov2.trigUnknown || [], cov2.other || []);
+  if (gaps2.length) return 'La Forge encore bloquée : ' + JSON.stringify(gaps2);
+  const s = H.game(db2);
+  const kl = H.add(s, 'A', 'kidloki717', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const autre = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[bear]).hexproof) return 'sans marqueur : la créature ne devrait pas avoir la défense talismanique';
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'kidloki717', targets: [{ id: bear }] },
+    'put a +1/+1 counter on target creature you control', s.cards[kl]);
+  MT.Rules.sba(s);
+  if (!((s.cards[bear].counters || {})['+1/+1'])) return 'le marqueur +1/+1 n’a pas été posé (fixture)';
+  if (!MT.Rules.kwOf(s, s.cards[bear]).hexproof) return 'la créature marquée n’a pas la défense talismanique';
+  if (MT.Rules.kwOf(s, s.cards[autre]).hexproof) return 'une créature sans marqueur a la défense talismanique';
+  H.nextTurn(s); H.nextTurn(s);
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[bear]).hexproof) return 'la défense talismanique reste au tour suivant';
+  return true;
+});
+
+t('Lot 717 : La Forge — un jeton Peuple fée par permanent ayant reçu un marqueur ce tour-ci', () => {
+  const db2 = Object.assign({}, db, { laforge717: LAFORGE_717 });
+  const s = H.game(db2);
+  const lf = H.add(s, 'A', 'laforge717', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'laforge717', targets: [{ id: bear }] },
+    'put a +1/+1 counter on target permanent you control', s.cards[lf]);
+  H.act(s, 'A', { type: 'activate', id: lf, idx: 0 }); H.resolve(s);
+  const toks = s.players.A.zones.battlefield.filter((id) => s.cards[id].token).length;
+  if (toks !== 1) return 'jetons créés = ' + toks + ' (1 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
