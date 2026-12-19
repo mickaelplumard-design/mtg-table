@@ -34806,5 +34806,90 @@ t('Evra, Halcyon Witness : l’activation échange le total de PV avec la force 
   return true;
 });
 
+// Archfiend of Spite : « Whenever a source an opponent controls deals damage to this creature,
+// that source's controller loses that much life unless they sacrifice that many permanents of
+// their choice. » — le script Forge écrit `UnlessCost$ Sac<X/Permanent>` : le NOMBRE est un SVar
+// (X = TriggerCount$DamageAmount), ce que fgWhy refusait (« à moins de Sac<X/Permanent> »), et
+// `N` permanents à sacrifier quand N > 1 (addMulti + handler de réponse).
+const ARCHFIEND = {
+  key: 'archSpiteX', name: 'Archfiend of Spite', nameFr: null, img: '', type: 'Creature — Demon',
+  text: "Flying\nWhenever a source an opponent controls deals damage to this creature, that source's controller loses that much life unless they sacrifice that many permanents of their choice.\nMadness {3}{B}{B}",
+  cost: '{5}{B}{B}', cmc: 7, power: '6', toughness: '6', layout: 'normal',
+  forge: [
+    'Name:Archfiend of Spite', 'ManaCost:5 B B', 'Types:Creature Demon', 'PT:6/6', 'K:Flying',
+    "T:Mode$ DamageDone | ValidSource$ Card.OppCtrl,Emblem.OppCtrl | ValidTarget$ Card.Self | TriggerZones$ Battlefield | Execute$ DBLoseLife | TriggerDescription$ Whenever a source an opponent controls deals damage to CARDNAME, that source's controller loses that much life unless they sacrifice that many permanents.",
+    'SVar:DBLoseLife:DB$ LoseLife | Defined$ TriggeredSourceController | LifeAmount$ X | UnlessCost$ Sac<X/Permanent> | UnlessPayer$ TriggeredSourceController',
+    'SVar:X:TriggerCount$DamageAmount', 'K:Madness:3 B B'
+  ].join('\n')
+};
+
+t('Archfiend of Spite : le contrôleur de la source perd autant de PV S’IL NE sacrifie pas autant de permanents', () => {
+  const db2 = Object.assign({}, db, { archSpiteX: ARCHFIEND });
+  const cov = MT.Rules.coverage(db2, 'archSpiteX');
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(db2); s.phase = 'game';
+    const arch = H.add(s, 'A', 'archSpiteX', 'battlefield');
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const l1 = H.add(s, 'B', k('Forest'), 'battlefield');
+    const l2 = H.add(s, 'B', k('Island'), 'battlefield');
+    return { s, arch, bear, l1, l2 };
+  };
+  // 1 blessure, B refuse : B perd 1 PV.
+  {
+    const { s, arch, bear, l1 } = mk();
+    MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[arch], 1, false);
+    const pv = H.pickValue; H.pickValue = '__none';
+    try { H.resolve(s, 20); } finally { H.pickValue = pv; }
+    if (s.players.B.life !== 19) return 'refus : vie de B = ' + s.players.B.life + ' (19 attendue)';
+    if (H.zone(s, l1) !== 'battlefield') return 'refus : la forêt a bougé';
+  }
+  // 1 blessure, B sacrifie la forêt : rien n’est perdu.
+  {
+    const { s, arch, bear, l1 } = mk();
+    MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[arch], 1, false);
+    const pv = H.pickValue; H.pickValue = l1;
+    try { H.resolve(s, 20); } finally { H.pickValue = pv; }
+    if (s.players.B.life !== 20) return 'sacrifice : vie de B = ' + s.players.B.life + ' (20 attendue)';
+    if (H.zone(s, l1) !== 'graveyard') return 'sacrifice : la forêt est en ' + H.zone(s, l1);
+  }
+  // 2 blessures : il faut 2 permanents ; B en sacrifie 2 → 20 PV.
+  {
+    const { s, arch, bear, l1, l2 } = mk();
+    MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[arch], 2, false);
+    for (let i = 0; i < 10 && !(s.choices && s.choices.length); i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'B', { type: 'pass' });
+    const ch = (s.choices || []).find((c) => c.kind === 'multi' && c.op && c.op.op === 'fgUnlessSac');
+    if (!ch) return 'aucun choix multiple pour 2 blessures : ' + JSON.stringify((s.choices || []).map((c) => c.kind));
+    if (ch.op.need !== 2) return 'nombre de permanents à sacrifier = ' + ch.op.need + ' (2 attendu)';
+    MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [l1, l2] });
+    for (let i = 0; i < 20 && s.choices && s.choices.length; i++) H.resolve(s, 1);
+    if (s.players.B.life !== 20) return '2 sacrifiés : vie de B = ' + s.players.B.life + ' (20 attendue)';
+    if (H.zone(s, l1) !== 'graveyard' || H.zone(s, l2) !== 'graveyard') return '2 sacrifiés : zones ' + H.zone(s, l1) + '/' + H.zone(s, l2);
+  }
+  // 2 blessures, B n’en sacrifie qu’un : insuffisant, B perd 2 PV et rien n’est sacrifié.
+  {
+    const { s, arch, bear, l1, l2 } = mk();
+    MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[arch], 2, false);
+    for (let i = 0; i < 10 && !(s.choices && s.choices.length); i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'B', { type: 'pass' });
+    const ch = (s.choices || []).find((c) => c.kind === 'multi' && c.op && c.op.op === 'fgUnlessSac');
+    if (!ch) return 'aucun choix multiple (refus partiel)';
+    MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [l1] });
+    for (let i = 0; i < 20 && s.choices && s.choices.length; i++) H.resolve(s, 1);
+    if (s.players.B.life !== 18) return 'sacrifice insuffisant : vie de B = ' + s.players.B.life + ' (18 attendue)';
+    if (H.zone(s, l1) !== 'battlefield' || H.zone(s, l2) !== 'battlefield') return 'sacrifice insuffisant : une carte a bougé';
+  }
+  // Source contrôlée par A (le contrôleur de l’Archifielleux) : aucun déclenchement.
+  {
+    const { s, arch, l1 } = mk();
+    const own = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const lv = s.players.B.life;
+    MT.Rules.dealDamage(s, s.cards[own], 'A', s.cards[arch], 1, false);
+    if (s.stack && s.stack.length) return 'la source alliée a déclenché la capacité';
+    if (s.players.B.life !== lv) return 'la vie de B a bougé sans déclencheur';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
