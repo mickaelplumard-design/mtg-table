@@ -2566,6 +2566,13 @@
       if (/^(?:prevent all combat damage that would be dealt to and dealt by CARDNAME|prevent all combat damage that would be dealt to or dealt by CARDNAME)$/i.test(l)) { out.push({ scope: 'self', fogSelf: true, p: 0, t: 0, kw: [] }); continue; } // Fog Bank
       if (/^prevent all combat damage that would be dealt to CARDNAME$/i.test(l)) { out.push({ scope: 'self', fogTo: true, p: 0, t: 0, kw: [] }); continue; } // Seraph of the Sword
       if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) { out.push({ scope: 'you', fogCre: true, p: 0, t: 0, kw: [] }); continue; } // Statecraft
+      // « If a source would deal damage to a player, you may prevent X of that damage, where X is the number of Clerics you control. » (Battletide Alchemist)
+      if ((m = l.match(/^if a source would deal damage to a player, you may prevent x of that damage, where x is the number of ([a-z]+?)s you control$/i))) {
+        const w0 = m[1]; const cands = [w0];
+        if (/ves$/i.test(w0)) cands.push(w0.replace(/ves$/i, 'f'));
+        if (/ies$/i.test(w0)) cands.push(w0.replace(/ies$/i, 'y'));
+        out.push({ scope: 'self', prevX: cands.map((x) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()), p: 0, t: 0, kw: [] }); continue;
+      }
       if ((m = l.match(/^creatures with power (\d+) or less can['\u2019]t attack you(?: or planeswalkers you control)?$/i))) { out.push({ scope: 'self', noAtkPow: +m[1], p: 0, t: 0, kw: [] }); continue; } // Reverence
       if ((m = l.match(/^if a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i))) { out.push({ scope: 'self', dmgPlus: +m[1], p: 0, t: 0, kw: [] }); continue; } // Artist's Talent (niveau 3)
       if (/^if damage would be dealt to you, prevent that damage and mill twice that many cards$/i.test(l)) { out.push({ scope: 'fgrep', fg: { ValidTarget: 'You' }, rp: { k: 'dmgMill', mult: 2 }, p: 0, t: 0, kw: [] }); continue; }
@@ -6998,6 +7005,23 @@
     if (!noPrev && tgt.id && s.cards[tgt.id]) { // Absorption N : prévient N blessures
       const ab = absorbOf(s, s.cards[tgt.id]);
       if (ab > 0) { const k = Math.min(ab, n); n -= k; L(s, srcCtrl, `🛡 Absorption : ${k} blessure(s) prévenue(s) sur §0.`, [s.cards[tgt.id].key]); if (n <= 0) return prev(); }
+    }
+    // Prévention optionnelle selon un comptage de créatures : « If a source would deal damage to a player,
+    // you may prevent X of that damage, where X is the number of Clerics you control. » (Battletide Alchemist).
+    // Politique du « you may » : le contrôleur ne prévient que les blessures qu'il reçoit lui-même
+    // (il ne gaspille pas sa prévention pour protéger un adversaire).
+    if (!noPrev && tgt.pid && src && s.players[tgt.pid]) {
+      for (const o of bfCards(s)) {
+        if (o.ctrl !== tgt.pid) continue;
+        const sts = (info(s.db, o).statics || []).filter((x) => x.prevX);
+        for (const st of sts) {
+          const x = bfCards(s).filter((c2) => c2.ctrl === o.ctrl && st.prevX.some((t2) => isType(s.db, c2, t2))).length;
+          if (x <= 0) continue;
+          const k = Math.min(x, n); n -= k;
+          L(s, o.ctrl, `🛡 §0 prévient ${k} blessure(s) infligée(s) à ${pn(s, tgt.pid)} (${x} créature(s) de ce type).`, [o.key]);
+          if (n <= 0) return prev();
+        }
+      }
     }
     const millRepls = tgt.pid && s.players[tgt.pid] ? fgRepls(s, 'dmgMill').filter(([o, p]) => fgValid(s, o, p.ValidTarget, { pid: tgt.pid })) : [];
     const millDamage = ([o, , r]) => {

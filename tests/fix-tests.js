@@ -34891,5 +34891,43 @@ t('Archfiend of Spite : le contrôleur de la source perd autant de PV S’IL NE 
   return true;
 });
 
+// Battletide Alchemist : « If a source would deal damage to a player, you may prevent X of that damage,
+// where X is the number of Clerics you control. » — prévention optionnelle comptée sur les clercs contrôlés.
+const BATTLETIDE = {
+  key: 'battleTideX', name: 'Battletide Alchemist', nameFr: null, img: '', type: 'Creature — Kithkin Cleric',
+  text: 'If a source would deal damage to a player, you may prevent X of that damage, where X is the number of Clerics you control.',
+  cost: '{3}{W}{W}', cmc: 5, power: '3', toughness: '4', layout: 'normal'
+};
+
+t('Battletide Alchemist : prévient X blessures (X = nombre de clercs contrôlés)', () => {
+  const db2 = Object.assign({}, db, { battleTideX: BATTLETIDE });
+  const cov = MT.Rules.coverage(db2, 'battleTideX');
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game';
+  const bat = H.add(s, 'A', 'battleTideX', 'battlefield');
+  H.add(s, 'A', k('Impassioned Orator'), 'battlefield');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  // 2 clercs chez A (Battletide + Orateur) : 5 blessures sur A → 2 prévenues, 3 infligées.
+  MT.Rules.dealDamage(s, s.cards[theirs], 'B', { pid: 'A' }, 5, false);
+  if (s.players.A.life !== 17) return 'vie de A = ' + s.players.A.life + ' (17 attendue après 5-2)';
+  // 1 blessure : entièrement prévenue.
+  MT.Rules.dealDamage(s, s.cards[theirs], 'B', { pid: 'A' }, 1, false);
+  if (s.players.A.life !== 17) return 'vie de A après 1 blessure = ' + s.players.A.life + ' (17 attendue)';
+  // L’adversaire n’est pas protégé par le « may » (le contrôleur refuse de prévenir ses blessures).
+  MT.Rules.dealDamage(s, s.cards[mine], 'A', { pid: 'B' }, 5, false);
+  if (s.players.B.life !== 15) return 'vie de B = ' + s.players.B.life + ' (15 attendue)';
+  if (!s.log.some((e) => /prévient/.test(e.msg || ''))) return 'aucune ligne de prévention au journal';
+  // Un seul clerc (lui-même) : X = 1 ; l’ours n’est pas un clerc.
+  const s2 = H.game(db2); s2.phase = 'game';
+  H.add(s2, 'A', 'battleTideX', 'battlefield');
+  H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[foe], 'B', { pid: 'A' }, 3, false);
+  if (s2.players.A.life !== 18) return 'un seul clerc : vie de A = ' + s2.players.A.life + ' (18 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
