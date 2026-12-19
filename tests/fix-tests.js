@@ -37042,5 +37042,76 @@ t("Bridge from Below : déclencheur depuis le cimetière — jeton Zombie puis e
   return true;
 });
 
+// Campagne 631 — Blue Mage's Cane : « Equipped creature gets +0/+2, is a Wizard in addition to its other types, and has
+// "Whenever this creature attacks, exile up to one target instant or sorcery card from defending player's graveyard.
+// If you do, copy it. You may cast the copy by paying {3} rather than paying its mana cost." » — trois manques : le
+// ChangeZone du cimetière adverse (DefinedPlayer$ You + TargetsWithDefinedController$ TriggeredDefendingPlayer,
+// refusé par fgWhy « param DefinedPlayer »), le PlayCost$ 3 générique (« coût de jeu 3 ») et le coût alternatif
+// réellement payé au lancement de la copie (un sort copié ne part pas au cimetière : il reste en exil).
+t("Blue Mage's Cane : +0/+2 et Magicien, déclencheur à l'attaque qui exile et copie un sort du cimetière du défenseur", () => {
+  const KB = 'test:blue-mages-cane';
+  const txt = 'Equipped creature gets +0/+2, is a Wizard in addition to its other types, and has "Whenever this creature attacks, exile up to one target instant or sorcery card from defending player\'s graveyard. If you do, copy it. You may cast the copy by paying {3} rather than paying its mana cost."\nSpirit of the Whalaqee — Equip {2}';
+  const fiche = {
+    key: KB, name: "Blue Mage's Cane", nameFr: null, img: null, type: 'Artifact — Equipment',
+    text: txt, textFr: null, cost: '{2}{U}', cmc: 3, power: null, toughness: null, layout: 'normal',
+    forge: "Name:Blue Mage's Cane\nK:Job select\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddToughness$ 2 | AddType$ Wizard | AddTrigger$ TrigAttack | AddSVar$ AE | Description$ Equipped creature gets +0/+2, is a Wizard in addition to its other types, and has \"Whenever this creature attacks, exile up to one target instant or sorcery card from defending player's graveyard. If you do, copy it. You may cast the copy by paying {3} rather than paying its mana cost.\"\nSVar:TrigAttack:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigExile | TriggerDescription$ Whenever this creature attacks, exile up to one target instant or sorcery card from defending player's graveyard. If you do, copy it. You may cast the copy by paying {3} rather than paying its mana cost.\nSVar:TrigExile:DB$ ChangeZone | DefinedPlayer$ You | TargetMin$ 0 | TargetMax$ 1 | Destination$ Exile | ChangeNum$ 1 | ValidTgts$ Instant,Sorcery | TargetsWithDefinedController$ TriggeredDefendingPlayer | TgtPrompt$ Select target instant or sorcery card from the defending player's graveyard | Origin$ Graveyard | RememberChanged$ True | SubAbility$ DBPlay\nSVar:DBPlay:DB$ Play | Defined$ Remembered | Controller$ You | CopyCard$ True | ValidSA$ Spell | Optional$ True | PlayCost$ 3 | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nK:Equip:2:Flavor Spirit of the Whalaqee\nSVar:AE:SVar:HasAttackEffect:TRUE",
+  };
+  const db2 = Object.assign({}, db, { [KB]: fiche, bmc_div: { key: 'bmc_div', name: 'Divination', type: 'Sorcery', cmc: 3, text: 'Draw two cards.', forge: null } });
+  const cov = MT.Rules.coverage(db2, KB);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const atk = () => {
+    const s = H.game(db2);
+    const cane = H.add(s, 'A', KB, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[cane].attachedTo = bear;
+    const div = H.add(s, 'B', 'bmc_div', 'graveyard');
+    const foe = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+    const ours = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+    const lands = [];
+    for (let i = 0; i < 3; i++) { const l = H.add(s, 'A', k('Mountain'), 'battlefield'); lands.push(l); H.act(s, 'A', { type: 'tapMana', id: l }); }
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+    s.turn = { pid: 'A', n: 44, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    MT.Rules.sba(s);
+    const it = (s.stack || []).find((x) => x.fgRef === 'TrigExile' || /defending player's graveyard/.test(String(x.text || '')));
+    return { s, cane, bear, div, foe, ours, lands, it };
+  };
+  // a) statique accordée : +0/+2 et Magicien sur la créature équipée
+  const a = atk();
+  if (!a.it) return 'aucun déclencheur à l\'attaque sur la pile : ' + JSON.stringify((a.s.stack || []).map((x) => x.text || x.key));
+  const pt = MT.Rules.pt(a.s, a.s.cards[a.bear]);
+  if (pt.p !== 2 || pt.t !== 4) return 'créature équipée 2/4 attendue : ' + JSON.stringify(pt);
+  if (!MT.Rules.isType(a.s, a.s.cards[a.bear], 'Wizard')) return 'la créature équipée devait être Magicien : ' + MT.Rules.info(a.s.db, a.s.cards[a.bear]).type;
+  // cibles proposées : uniquement les éphémères/sorts du cimetière du DÉFENSEUR
+  const cands = MT.Rules.tgtCands(a.s, 'A', a.it.sid, 0) || [];
+  if (!cands.some((x) => x.id === a.div)) return 'Divination (cimetière de B) doit être proposé : ' + JSON.stringify(cands);
+  if (cands.some((x) => x.id === a.ours)) return 'un sort de NOTRE cimetière ne doit pas être proposé';
+  if (cands.some((x) => x.id === a.foe)) return 'une créature du cimetière ne doit pas être proposé';
+  // b) oui : exil, copie lancée en payant {3} (les 3 terrains engagés sont consommés), Divination fait piocher 2 cartes
+  H.act(a.s, 'A', { type: 'setTargets', sid: a.it.sid, targets: [{ id: a.div }] });
+  const hand0 = (a.s.players.A.zones.hand || []).length;
+  H.yes = true; H.resolve(a.s, 60);
+  if (!(a.s.players.B.zones.exile || []).includes(a.div)) return 'Divination devait être exilé (chez son propriétaire)';
+  const poolAfter = a.s.players.A.pool || {};
+  if (Object.values(poolAfter).some((v) => +v > 0)) return 'les 3 manas devaient être payés pour lancer la copie : ' + JSON.stringify(poolAfter);
+  if (!a.lands.every((id) => a.s.cards[id].tapped)) return 'les terrains engagés pour payer la copie devaient l\'être';
+  if ((a.s.players.A.zones.hand || []).length !== hand0 + 2) return 'la copie de Divination devait faire piocher 2 cartes : ' + ((a.s.players.A.zones.hand || []).length - hand0);
+  if ((a.s.players.B.zones.graveyard || []).includes(a.div)) return 'le sort copié ne devait pas partir au cimetière (la carte physique reste en exil)';
+  // c) non : la question « lancer la copie en payant {3} ? » refusée ne lance rien
+  const b = atk();
+  if (!b.it) return 'aucun déclencheur sur la pile (cas refus)';
+  H.act(b.s, 'A', { type: 'setTargets', sid: b.it.sid, targets: [{ id: b.div }] });
+  const handB = (b.s.players.B.zones.hand || []).length;
+  const poolB = JSON.stringify(b.s.players.A.pool || {});
+  H.yes = false; H.resolve(b.s, 60); H.yes = true;
+  if (!(b.s.players.B.zones.exile || []).includes(b.div)) return 'Divination devait tout de même être exilé';
+  if (JSON.stringify(b.s.players.A.pool || {}) !== poolB) return 'refuser la copie ne doit rien coûter';
+  if ((b.s.players.B.zones.hand || []).length !== handB) return 'refuser la copie ne doit rien lancer';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

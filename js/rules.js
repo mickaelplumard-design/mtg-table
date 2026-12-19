@@ -4760,7 +4760,7 @@
         if (nE > 0) { P.pc = P.pc || {}; P.pc.energy -= nE; energySpent(s, pid, nE); L(s, pid, `${pn(s, pid)} paie ${nE} énergie pour jouer §0.`, [c.key], 'sys'); }
         free = true;
       }
-      const n0 = s.stack.length; cast(s, pid, id, { free, force: true, byEffect: true, copy: !!o.copy });
+      const n0 = s.stack.length; cast(s, pid, id, { free, force: true, byEffect: true, copy: !!o.copy, altCost: o.altCost || null });
       const it2 = s.stack.length > n0 ? s.stack[s.stack.length - 1] : null;
       if (it2 && it2.cardId === id && o.exile) it2.flashback = true;
       if (it2 && o.copy) it2.fgCopy = true; // c'est une COPIE lancée, pas un sort lancé (707.10)
@@ -5207,6 +5207,11 @@
   function twdPid(s, nd, it) {
     const v = nd && nd.TargetsWithDefinedController; if (!v) return null;
     if (/TriggeredAttackedTarget$/.test(v)) return (it.ctxTgt != null && s.players[it.ctxTgt]) ? it.ctxTgt : null; // Gornog : le joueur attaqué par les créatures du déclencheur
+    if (/TriggeredDefendingPlayer$/.test(v)) { // « from defending player's graveyard » (Blue Mage's Cane) : joueur attaqué par la créature déclencheuse
+      if (it.ctxTgt != null && s.players[it.ctxTgt]) return it.ctxTgt;
+      const att = it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null;
+      return (att && s.players[att]) ? att : null;
+    }
     if (/TriggeredTarget$|TriggeredTargetController/.test(v)) return (it.ctxOtherId && s.cards[it.ctxOtherId]) ? s.cards[it.ctxOtherId].ctrl : (it.ctxPid || null);
     if (/Triggered(Player|Activator)$/.test(v)) return it.ctxPid || null;
     if (/Triggered(Card|CardLKICopy)$/.test(v)) return it.ctxId && s.cards[it.ctxId] ? s.cards[it.ctxId].ctrl : null;
@@ -5869,6 +5874,9 @@
       const ways = altWays(s, pid, c, loc, i, land);
       way = (opts.alt && ways.find((w) => w.alt === opts.alt)) || ways[0] || null;
     }
+    // Coût alternatif imposé par un effet Forge : « You may cast the copy by paying {3} rather than paying its mana cost »
+    // (PlayCost$ 3) — le coût remplace celui de la carte, le mana est réellement payé.
+    if (opts.altCost) way = { alt: 'altCost', via: ' en payant ' + opts.altCost, cost: opts.altCost, free: false };
     if (loc.zone === 'hand' && opts.hAlt != null) {
       const h = handAlts(s, pid, c)[opts.hAlt]; if (!h) return { ok: false, why: 'Coût alternatif inconnu.' };
       if (!h.ok && !opts.force) return { ok: false, why: h.why };
@@ -8803,7 +8811,7 @@
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
       // Animate.LeaveBattlefield : seul « Exile » est exécuté (« if it would leave the battlefield, exile it instead »)
       if (api === 'Animate' && p.LeaveBattlefield != null && p.LeaveBattlefield !== 'Exile') return 'mode Animate.LeaveBattlefield';
-      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent|(?:Spawner>)?TriggeredTarget)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredPlayer' && p.Origin === 'Library' && p.Destination === 'Hand' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && ((/^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) || (p.Destination === 'Battlefield' && /^Player[.](?:Opponent|Other)$/.test(String(p.DefinedPlayer))))) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredTarget' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts && /^(?:You)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || '')))) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent|(?:Spawner>)?TriggeredTarget)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredPlayer' && p.Origin === 'Library' && p.Destination === 'Hand' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && ((/^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) || (p.Destination === 'Battlefield' && /^Player[.](?:Opponent|Other)$/.test(String(p.DefinedPlayer))))) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Exile' && p.ValidTgts && p.TargetsWithDefinedController && !p.Defined) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredTarget' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts && /^(?:You)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || '')))) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !fgRetargetStack(p) && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ValidCards2', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -8899,7 +8907,7 @@
         || p.Optional !== 'True' || p.WithoutManaCost !== 'True' || p.Amount !== 'All' || p.SubAbility
         || !prev || fgApi(prev) !== 'Dig' || prev.Defined !== 'You' || prev.ChangeNum !== 'All' || prev.DestinationZone !== 'Exile' || prev.RememberChanged !== 'True')) return 'param Play.WithTotalCMC';
       // Coût alternatif de jeu : seule la forme PayEnergy<X> est appliquée (Amped Raptor : énergie = valeur de mana)
-      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); if (!pc || !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
+      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); if (!pc && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if (pc && !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
       if (api === 'AddPhase' && !((p.ExtraPhase === 'Upkeep' && !p.FollowedBy && !p.AfterPhase && !p.ConditionPhases && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases)) || (p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
@@ -12367,8 +12375,11 @@
           const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
           // PlayCost$ PayEnergy<X> : coût alternatif payé en énergie au lieu du coût de mana (Amped Raptor).
           const pce = p.PlayCost ? /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()) : null;
+          // PlayCost$ <générique> : « You may cast the copy by paying {3} rather than paying its mana cost » (Blue Mage's Cane)
+          const pcg0 = p.PlayCost && !pce ? String(p.PlayCost).trim() : null;
+          const pcg = pcg0 && (/^\d+$/.test(pcg0) ? '{' + pcg0 + '}' : /^\{[0-9WUBRGC]+\}$/i.test(pcg0) ? pcg0 : null);
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
@@ -12386,7 +12397,7 @@
                 const nE0 = o.energy != null ? o.energy : fgAmount(s, it, sc, pce[1], Object.assign({}, ctx, { payCard: cands[0] }));
                 if ((((s.players[whoP] || {}).pc || {}).energy || 0) < nE0) { L(s, whoP, `${pn(s, whoP)} n'a pas assez d'énergie pour lancer §0 (${nE0} {E} requis).`, [cands[0].key], 'sys'); break; }
                 payTxt = `en payant ${nE0} énergie`;
-              }
+              } else if (pcg) payTxt = `en payant ${pcg}`;
               addAsk(s, whoP, `${St().cardName(s, me)} : lancer §0 ${payTxt} ?`, { op: 'fgPlayAsk', id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key); return;
             }
             fgPlay(s, whoP, [cands[0].id], o); break;
