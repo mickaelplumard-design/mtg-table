@@ -37730,5 +37730,78 @@ t('Torrent Elemental : capacité activable depuis l’exil (revient sur le champ
   return true;
 });
 
+// Lot 762. Firkraag, Cunning Instigator : « Whenever one or more Dragons you control attack an opponent, goad target
+// creature that player controls. » (Goad avec TargetsWithDefinedController$ TriggeredAttackedTarget) puis
+// « Whenever a creature deals combat damage to one of your opponents, if that creature had to attack this combat,
+// you put a +1/+1 counter on CARDNAME and you draw a card. » (filtre Creature.hadToAttackThisCombat : marque posée
+// à la déclaration des attaquantes pour les créatures provoquées ou tenues d'attaquer).
+t('Firkraag, Cunning Instigator : provoque une créature de l’adversaire attaqué, puis marqueur + pioche si l’attaquant devait attaquer', () => {
+  const FIRKRAAG_FORGE = [
+    'Name:Firkraag, Cunning Instigator',
+    'K:Flying',
+    'K:Haste',
+    'T:Mode$ AttackersDeclaredOneTarget | ValidAttackers$ Dragon.YouCtrl | AttackedTarget$ Opponent | Execute$ TrigGoad | TriggerZones$ Battlefield | TriggerDescription$ Whenever one or more Dragons you control attack an opponent, goad target creature that player controls.',
+    'SVar:TrigGoad:DB$ Goad | ValidTgts$ Creature | TargetsWithDefinedController$ TriggeredAttackedTarget | TgtPrompt$ Select target creature that player controls',
+    'T:Mode$ DamageDone | ValidSource$ Creature.hadToAttackThisCombat | ValidTarget$ Opponent | CombatDamage$ True | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever a creature deals combat damage to one of your opponents, if that creature had to attack this combat, you put a +1/+1 counter on CARDNAME and you draw a card.',
+    'SVar:TrigPutCounter:DB$ PutCounter | CounterType$ P1P1 | SubAbility$ DBDraw',
+    'SVar:DBDraw:DB$ Draw',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    'test:firkraag': { key: 'test:firkraag', name: 'Firkraag, Cunning Instigator', type: 'Creature — Dragon', cost: '{3}{U}{R}', cmc: 5, power: '3', toughness: '3',
+      text: 'Flying, haste\nWhenever one or more Dragons you control attack an opponent, goad target creature that player controls.\nWhenever a creature deals combat damage to one of your opponents, if that creature had to attack this combat, you put a +1/+1 counter on Firkraag, Cunning Instigator and you draw a card.',
+      forge: FIRKRAAG_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'test:firkraag');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) un Dragon attaque B → goad sur une créature de B seulement (pas un terrain, pas Firkraag)
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 91, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const fk = H.add(s, 'A', 'test:firkraag', 'battlefield');
+  const foe1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const foe2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const foeLand = H.add(s, 'B', k('Mountain'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: fk, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 6 && (s.stack || []).length && !(s.choices || []).length; i++) H.act(s, 'A', { type: 'pass' });
+  const it = (s.stack || []).find((x) => x.trig && /goad target creature/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur de provocation n’est pas sur la pile : ' + JSON.stringify(H.log(s, 6));
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((z) => z.id).filter(Boolean);
+  if (!cands.includes(foe1) || !cands.includes(foe2)) return 'cibles proposées : ' + JSON.stringify(cands) + ' (les créatures de B attendues)';
+  if (cands.includes(fk)) return 'Firkraag lui-même ne doit pas être proposé (il appartient à A)';
+  if (cands.includes(foeLand)) return 'un terrain ne doit pas être proposé au goad';
+  it.targets = [{ id: foe1 }];
+  H.resolve(s);
+  if (!(s.cards[foe1].goads || []).length || s.cards[foe1].goads[0].by !== 'A') return 'la créature n’est pas provoquée par A : ' + JSON.stringify(s.cards[foe1].goads);
+  // 2) une créature provoquée attaque B et blesse B → marqueur +1/+1 sur Firkraag et pioche
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 92, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const fk2 = H.add(s2, 'A', 'test:firkraag', 'battlefield');
+  const gob = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  s2.cards[gob].goads = [{ by: 'B', n: 92 }];
+  H.add(s2, 'A', k('Forest'), 'library');
+  const hand0 = s2.players.A.zones.hand.length;
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: gob, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  s2.turn.step = 'damage';
+  MT.Rules._combatDamage(s2, false); H.resolve(s2);
+  if ((s2.cards[fk2].counters || {})['+1/+1'] !== 1) return 'marqueur +1/+1 manquant sur Firkraag : ' + JSON.stringify(s2.cards[fk2].counters);
+  if (s2.players.A.zones.hand.length !== hand0 + 1) return 'A devrait piocher 1 carte (main ' + hand0 + ' → ' + s2.players.A.zones.hand.length + ')';
+  // 3) un attaquant volontaire (non provoqué, pas tenu d'attaquer) ne déclenche rien
+  const s3 = H.game(db2); s3.phase = 'game'; s3.turn = { pid: 'A', n: 93, step: 'attackers' }; s3.prio = { pid: 'A', passed: [] };
+  const fk3 = H.add(s3, 'A', 'test:firkraag', 'battlefield');
+  const vol = H.add(s3, 'A', k('Hill Giant'), 'battlefield');
+  H.add(s3, 'A', k('Forest'), 'library');
+  const hand3 = s3.players.A.zones.hand.length;
+  s3.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s3, 'A', { type: 'attack', id: vol, def: 'B' });
+  H.act(s3, 'A', { type: 'confirmAttack' });
+  s3.turn.step = 'damage';
+  MT.Rules._combatDamage(s3, false); H.resolve(s3);
+  if ((s3.cards[fk3].counters || {})['+1/+1']) return 'un attaquant volontaire ne devait pas mettre de marqueur';
+  if (s3.players.A.zones.hand.length !== hand3) return 'un attaquant volontaire ne devait pas faire piocher';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
