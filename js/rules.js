@@ -7866,6 +7866,7 @@
     if (base === 'PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount') return true; // Oreskos Explorer
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
+    { const m = base.match(/^TriggeredCardController\$ValidGraveyard (.+)$/); if (m) return fgKnown(m[1]); } // Herald of the Forgotten, Iname, Life Aspect : cartes du cimetière du contrôleur de la carte déclencheuse
     { const m = base.match(/^TriggeredCardLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Fblthp, the Lost : « if it enters from your library » (LKI = zone d'où la carte vient d'arriver)
     { const m = base.match(/^TriggeredAttacker\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Andúril, Flame of the West : « if that creature is legendary » (SVar:X:TriggeredAttacker$Valid Card.Legendary)
     { const m = base.match(/^TriggeredObject\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Captain Marvel, Apex Avenger
@@ -8269,6 +8270,15 @@
       const ids = (me && me.fgMem) || []; const c0 = (it && it.ctxId && s.cards[it.ctxId]) || (ids.length ? cardOf(ids[ids.length - 1]) : null);
       const kk = /^REVIVAL$/i.test(mm[1]) ? 'revival' : ((typeof FG_CTR !== 'undefined' && FG_CTR[mm[1]]) || (/^M1M1$/i.test(mm[1]) ? '-1/-1' : /^P1P1$/i.test(mm[1]) ? '+1/+1' : mm[1].toLowerCase()));
       n = (c0 && ((c0.lastCounters || c0.counters || {})[kk] || 0)) || 0;
+    }
+    else if ((mm = base.match(/^TriggeredCardController\$ValidGraveyard (.+)$/))) {
+      // Herald of the Forgotten, Iname, Life Aspect : « TargetMax$ X » = nombre de cartes du cimetière du
+      // contrôleur de la carte déclencheuse qui correspondent au filtre (« Permanent.YouOwn+withCycling »)
+      const tc = it && (it.ctxId || it.cardId) && s.cards[it.ctxId || it.cardId];
+      const q = (tc && tc.ctrl) || you || (me && me.ctrl);
+      const gy = (s.players[q] && s.players[q].zones && s.players[q].zones.graveyard) || [];
+      const who = Object.assign({}, me || {}, { ctrl: q });
+      n = gy.filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard' && fgValid(s, who, mm[1].trim(), { card: s.cards[id] })).length;
     }
     else if (/^TriggeredCard\$/.test(base)) {
       // carte partie du champ de bataille : dernière information connue (ses marqueurs au moment du départ)

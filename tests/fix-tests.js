@@ -37396,5 +37396,39 @@ t('Library of Leng : la carte défaussée peut aller au-dessus de la bibliothèq
   return true;
 });
 
+// Herald of the Forgotten : « … return any number of target permanent cards with cycling abilities from your
+// graveyard to the battlefield » — le montant X du TargetMax (« TriggeredCardController$ValidGraveyard
+// Permanent.YouOwn+withCycling,Permanent.YouOwn+withTypeCycling ») n'était pas reconnu par fgAmount : le
+// déclencheur restait hors couverture et ne ramenait rien du cimetière.
+{
+const CH754 = {"key":"c754her","name":"Herald of the Forgotten","nameFr":"Héraut des oubliés","type":"Creature — Cat Beast","typeFr":null,"cost":"{6}{W}{W}","cmc":8,"power":"6","toughness":"6","loyalty":null,"layout":"normal","text":"Flying\nWhen this creature enters, if you cast it, return any number of target permanent cards with cycling abilities from your graveyard to the battlefield.","textFr":null,"forge":"Name:Herald of the Forgotten\nK:Flying\nT:Mode$ ChangesZone | ValidCard$ Card.Self+wasCastByYou | Destination$ Battlefield | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, if you cast it, return any number of target permanent cards with cycling abilities from your graveyard to the battlefield.\nSVar:TrigChange:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | ValidTgts$ Permanent.YouOwn+withCycling,Permanent.YouOwn+withTypeCycling | TgtPrompt$ Select any number of target permanent cards with cycling abilities | TargetMin$ 0 | TargetMax$ X\nSVar:X:TriggeredCardController$ValidGraveyard Permanent.YouOwn+withCycling,Permanent.YouOwn+withTypeCycling"};
+  t('Herald of the Forgotten : ramène du cimetière les permanents avec recyclage ciblés', () => {
+    const db2 = Object.assign({}, db, { c754her: CH754 });
+    const s = H.game(db2);
+    const her = H.add(s, 'A', 'c754her', 'hand');
+    const cyc = H.add(s, 'A', k('Cloud of Faeries'), 'graveyard');
+    const land = H.add(s, 'A', k('Forgotten Cave'), 'graveyard');
+    const inst = H.add(s, 'A', k('Starstorm'), 'graveyard');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    H.act(s, 'A', { type: 'cast', id: her, free: true });
+    H.resolve(s);
+    if (!s.players.A.searching || !s.players.A.search) return 'aucune fenêtre de choix dans le cimetière';
+    if (s.players.A.search.n !== 2) return 'nombre de cibles = ' + s.players.A.search.n + ' (2 permanents avec recyclage attendus)';
+    // un sort avec recyclage et une créature sans recyclage sont refusés par le filtre
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: inst });
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: bear });
+    if (H.zone(s, inst) !== 'graveyard' || H.zone(s, bear) !== 'graveyard') return 'une carte hors filtre a été ramenée';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: land });
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: cyc });
+    if (H.zone(s, cyc) !== 'battlefield' || H.zone(s, land) !== 'battlefield') return 'permanents avec recyclage non ramenés : ' + H.zone(s, cyc) + ', ' + H.zone(s, land);
+    if (H.zone(s, inst) !== 'graveyard') return 'un sort avec recyclage a été ramené (' + H.zone(s, inst) + ')';
+    if (H.zone(s, bear) !== 'graveyard') return 'une créature sans recyclage a été ramenée (' + H.zone(s, bear) + ')';
+    const cov = MT.Rules.coverage(db2, 'c754her');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
