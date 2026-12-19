@@ -1513,7 +1513,7 @@
       // réduction appliquée dans activateCheck, avec le plancher MinMana$ 1 (le générique ne descend pas sous 1).
       // « Activated abilities of creatures cost {1} less to activate » (Heartstone) : sans « .YouCtrl » ni
       // « Activator$ You », la réduction s'applique aux capacités de TOUTES les créatures, quel que soit leur contrôleur.
-      const abF = (v) => String(v || '').split(',').every((x) => /^[A-Z][a-z]+(?:\.YouCtrl)?$/.test(x.trim()));
+      const abF = (v) => String(v || '').split(',').every((x) => /^[A-Z][a-z]+(?:\.(?:YouCtrl|token|nonToken))*(?:\+(?:YouCtrl|token|nonToken))*$/.test(x.trim()));
       const costAb = (p) => p.Mode === 'ReduceCost' && p.Type === 'Ability' && abF(p.ValidCard) && (/^\d+$/.test(p.Amount || '1') || fgAmountOk(sc, p.Amount))
         && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'MinMana', 'Description', 'AffectedZone', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k))
         && costC(p)
@@ -1525,7 +1525,7 @@
       if (mine.length && mine.every(costAb)) {
         out.lines.push(l);
         for (const p of mine) { const num = /^\d+$/.test(p.Amount || '1');
-          out.statics.push({ scope: 'player', fg: p, sc, actReduce: num ? +(p.Amount || 1) : 0, actReduceAmt: num ? null : (p.Amount || '1'), actReduceF: String(p.ValidCard).split(',').map((x) => x.trim().replace(/\.YouCtrl$/, '')).join(','), actReduceAll: !/\.YouCtrl/.test(String(p.ValidCard)), p: 0, t: 0, kw: [] }); }
+          out.statics.push({ scope: 'player', fg: p, sc, actReduce: num ? +(p.Amount || 1) : 0, actReduceAmt: num ? null : (p.Amount || '1'), actReduceF: String(p.ValidCard).split(',').map((x) => x.trim().replace(/[.+]YouCtrl$/, '').replace(/[.+]/g, ' ')).join(','), actReduceAll: !/\.YouCtrl/.test(String(p.ValidCard)), actReduceYou: /(?:\.|\+)YouCtrl/.test(String(p.ValidCard)), actReduceMin: p.MinMana ? +(p.MinMana) : 0, p: 0, t: 0, kw: [] }); }
         continue;
       }
       const only = (p, ks) => Object.keys(p).every((k) => ks.includes(k)); const cmp2 = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v);
@@ -2811,7 +2811,7 @@
         const NA = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
         out.push({ scope: 'player', equipOverride: +m[1], needArtifacts: m[2] ? (NA[m[2].toLowerCase()] || +m[2] || 0) : null }); // Puresteel Paladin
       } else if ((m = l.match(/^Activated abilities of creatures you control cost \{(\d+)\} less to activate/i))) {
-        out.push({ scope: 'player', actReduce: +m[1] }); // Training Grounds (plancher : 1 mana, géré par planPay)
+        out.push({ scope: 'player', actReduce: +m[1], actReduceMin: 1 }); // Training Grounds (plancher : 1 mana, géré par planPay)
       } else if ((m = l.match(/^Cycling abilities you activate cost \{(\d+)\} less to activate\.?$/i))) {
         out.push({ scope: 'player', p: 0, t: 0, kw: [], cycLess: +m[1] }); // Fluctuator (remise sans plancher : appliquée dans specialCheck)
       } else if (/^You may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
@@ -23560,13 +23560,14 @@
     // « Activated abilities of creatures you control cost {N} less to activate » (Training Grounds) ;
     // « … of artifacts you control » (Forensic Gadgeteer, actReduceF). Le générique ne descend pas sous 1
     // (« This effect can't reduce the mana in that cost to less than one mana »).
-    let abRed = 0;
+    let abRed = 0, abFloor = 0;
     if (c.ctrl === pid) for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (!(st.actReduce || st.actReduceAmt)) continue;
       if (!st.actReduceAll && o.ctrl !== pid) continue; // réduction globale (Heartstone) : vaut aussi pour l'adversaire
-      if (st.actReduceF ? matchF(s, c, st.actReduceF) : isCreature(s.db, c)) abRed += st.actReduce || Math.max(0, fgAmount(s, { ctrl: pid }, st.sc, st.actReduceAmt, { me: o, src: o, lki: [] }));
+      if (st.actReduceYou && c.ctrl !== pid) continue; // « … que tu contrôles » (artefacts, jetons)
+      if (st.actReduceF ? matchF(s, c, st.actReduceF) : isCreature(s.db, c)) { abRed += st.actReduce || Math.max(0, fgAmount(s, { ctrl: pid }, st.sc, st.actReduceAmt, { me: o, src: o, lki: [] })); abFloor = Math.max(abFloor, st.actReduceMin != null ? st.actReduceMin : 1); }
     }
-    if (abRed) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(abRed, Math.max(0, g0 - 1)); }
+    if (abRed) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(abRed, Math.max(0, g0 - abFloor)); }
     // « Les capacités que tu actives qui ne sont pas des capacités de mana coûtent {N} de moins » (Zirda, éveilleur
     // de l'aube) — équipement compris : la réduction ne peut pas descendre le générique sous 1.
     if (!ab.mana) {

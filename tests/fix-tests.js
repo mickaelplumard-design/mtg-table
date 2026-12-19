@@ -36368,5 +36368,42 @@ t("Campagne 631 — Fleshwrither : Transfigure sacrifie et cherche une créature
   return true;
 });
 
+// Mutagen Man : « Activated abilities of artifact tokens you control cost {1} less to activate »
+// — sans plancher (MinMana absent), un jeton Mutagen {1}, {T}, Sacrifiez : ... devient {T}, Sacrifiez : ...
+t('Mutagen Man : {1} de moins sur les capacités des jetons-artefacts, jusqu’à 0 mana', () => {
+  const mk = (withMM) => {
+    const s = H.game(db);
+    const cid = withMM ? H.add(s, 'A', k('Mutagen Man, Living Ooze'), 'battlefield') : null;
+    const src = cid ? s.cards[cid] : H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: src.key, targets: [] }, 'Create one Mutagen token.', s.cards[src.id]);
+    const tok = bfCardsOf(s, 'A').find((c) => c.token && /Mutagen/.test((s.db[c.key] || {}).name || ''));
+    if (!tok) return { err: 'jeton Mutagen absent' };
+    const idx = (MT.Rules.info(s.db, tok).acts || []).findIndex((a) => /\{1\}/.test(a.cost || ''));
+    if (idx < 0) return { err: 'capacité {1} introuvable sur le jeton Mutagen : ' + JSON.stringify((MT.Rules.info(s.db, tok).acts || []).map((a) => a.cost)) };
+    return { s, tok, idx };
+  };
+  const sans = mk(false);
+  if (sans.err) return sans.err;
+  const chkSans = MT.Rules.activateCheck(sans.s, 'A', sans.tok.id, sans.idx, { force: true });
+  if (chkSans.ok !== false) return 'sans Mutagen Man, la capacité {1} devait être refusée sans terrain';
+  const avec = mk(true);
+  if (avec.err) return avec.err;
+  const s = avec.s;
+  const chk = MT.Rules.activateCheck(s, 'A', avec.tok.id, avec.idx, { force: true });
+  if (chk.ok !== true) return 'avec Mutagen Man, la capacité {1} devait être payable sans mana : ' + chk.why;
+  // un artefact non-jeton (Voltaic Key) n'est PAS réduit
+  const key = H.add(s, 'A', k('Voltaic Key'), 'battlefield');
+  const kidx = (MT.Rules.info(s.db, s.cards[key]).acts || []).findIndex((a) => /\{1\}/.test(a.cost || ''));
+  if (kidx >= 0 && MT.Rules.activateCheck(s, 'A', key, kidx, { force: true }).ok) return 'Voltaic Key (artefact non-jeton) ne devait pas être réduit';
+  // effet réel : le jeton est sacrifié et met un marqueur +1/+1 sur la créature ciblée, sans mana payé
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: avec.tok.id, idx: avec.idx });
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (((s.cards[bear].counters || {})['+1/+1'] || 0) !== 1) return 'la créature ciblée devait recevoir un marqueur +1/+1 : ' + JSON.stringify(s.cards[bear].counters);
+  if (H.zone(s, avec.tok.id) !== 'graveyard' && s.cards[avec.tok.id]) return 'le jeton Mutagen devait être sacrifié : ' + H.zone(s, avec.tok.id);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
