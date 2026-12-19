@@ -4872,7 +4872,9 @@
     if (was && !v && (c.counters || {}).stun > 0 && zoneOf(s, c.id) === 'battlefield') { // marqueur étourdissement : on en retire un au lieu de dégager
       if (!ctrLocked(s, c, 'stun')) { c.counters.stun--; if (!c.counters.stun) delete c.counters.stun; fire(s, 'F:CounterRemoved', { card: c, ctr: 'stun', dmg: 1 }); L(s, c.ctrl, `§0 reste engagé(e) : un marqueur étourdissement est retiré.`, [c.key], 'sys'); }
       return; }
-    c.tapped = !!v; if (v && !was && s.players && zoneOf(s, c.id) === 'battlefield') (s.tapBatch = s.tapBatch || []).push(c.id);
+    c.tapped = !!v;
+    if (!v || !was) delete c.noActWhileTapped;
+    if (v && !was && s.players && zoneOf(s, c.id) === 'battlefield') (s.tapBatch = s.tapBatch || []).push(c.id);
     if (was !== !!v && zoneOf(s, c.id) === 'battlefield') fire(s, v ? 'F:Taps' : 'F:Untaps', Object.assign({ card: c, pid: c.ctrl }, ex || {}));
   }
   // Explorer (701.44) : révéler le dessus ; terrain → main ; sinon +1/+1 sur la créature et la carte peut aller au cimetière
@@ -5358,6 +5360,7 @@
     // (Goblin Welder) : deux passes ordonnées — le permanent d'abord, la carte du cimetière ensuite.
     const artPair = /\btarget artifact\b[^.]*\band target artifact card in (?:that|a) player['’]s graveyard/i.test(String(txt));
     const ok = (x) => {
+      if (TAP_LOCK_RE.test(String(txt || '').trim()) && !validTapLockTarget(s, it, x)) return false;
       // Joueur ayant la protection contre ses adversaires (Absolute Virtue) : pas une cible d'un sort/ capacité adverse
       if (x.pid && playerProtected(s, x.pid, it.ctrl)) return false;
       // Flash conditionnel (Flash Photography) : le sort n'a été lançable hors de la phase principale que
@@ -8578,6 +8581,13 @@
   }
 
   function fgEff(sc, p) {
+    if (p.Duration === 'UntilTargetedUntaps') {
+      const st = fgParams(sc.svar[p.StaticAbilities] || '');
+      if (p.RememberObjects === 'Targeted' && p.ForgetOnMoved === 'Battlefield' && !p.Triggers && !p.ReplacementEffects
+        && st.Mode === 'CantBeActivated' && st.ValidCard === 'Card.IsRemembered' && st.ValidSA === 'Activated'
+        && Object.keys(st).every((k) => ['Mode', 'ValidCard', 'ValidSA', 'Description'].includes(k))) return [{ k: 'noActWhileTapped', st }];
+      return 'durée ' + p.Duration;
+    }
     const dur = p.Duration || ''; if (!(dur in FG_EDUR)) return 'durée ' + dur;
     if (p.RememberObjects && !String(p.RememberObjects).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberObjects;
     const names = String(p.StaticAbilities || '').split(',').map((x) => x.trim()).filter(Boolean); const out = [];
@@ -9299,6 +9309,7 @@
       // Les motifs Oracle génériques ne décrivent pas ces contraintes de la chaîne validée.
       const spec = fgNode(fe.sc, fe.ref) || {};
       const precise = (fgApi(spec) === 'ChooseColor' && spec.OrColors === 'True') || (fgApi(spec) === 'Untap' && spec.UntapUpTo === 'True') || spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
+        || (fgApi(spec) === 'Tap' && fgNode(fe.sc, spec.SubAbility)?.Duration === 'UntilTargetedUntaps')
         || fgRetargetStack(spec)
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
@@ -12241,6 +12252,7 @@
               s.fgEff = (s.fgEff || []).concat({ k: 'cantSac', ids: [c.id], ctrl, srcId: me.id, until, n: n0 });
               L(s, ctrl, `§1 ne peut pas être sacrifié(e) ${until && until !== 'turn' ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key, c.key]);
             }
+            if (k === 'noActWhileTapped') for (const c of rem.filter(onBf)) lockActivatedWhileTapped(s, it, c);
             if (k === 'detainMem') for (const c of rem.filter(onBf)) { // Linvala, Shield of Sea Gate : détenu jusqu'au prochain tour
               c.detained = { by: ctrl };
               L(s, ctrl, `§1 ne peut pas attaquer ni bloquer, et ses capacités ne peuvent pas être activées jusqu'au prochain tour de ${pn(s, ctrl)} (§0).`, [me.key, c.key]);
@@ -13383,7 +13395,28 @@
     }
     return true;
   }
+  const TAP_LOCK_RE = /^tap another target nonland permanent\.\s+its activated abilities can['’]t be activated for as long as it remains tapped\.?$/i;
+  function lockActivatedWhileTapped(s, it, c) {
+    if (!c.tapped || zoneOf(s, c.id) !== 'battlefield') return;
+    c.noActWhileTapped = true;
+    L(s, it.ctrl, 'Les capacités de §0 ne peuvent pas être activées tant que ce permanent reste engagé.', [c.key]);
+  }
+  function validTapLockTarget(s, it, x) {
+    const c = x.id && s.cards[x.id];
+    return !!(c && c.id !== it.srcId && zoneOf(s, c.id) === 'battlefield' && !isType(s.db, c, 'Land'));
+  }
   function applyEffects(s, it, text, src) {
+    if (TAP_LOCK_RE.test(String(text || '').trim())) {
+      if (!it.dry) {
+        const x = (it.targets || [])[0];
+        if (x && validTapLockTarget(s, it, x)) {
+          const c = s.cards[x.id];
+          tapSet(s, c, true);
+          lockActivatedWhileTapped(s, it, c);
+        }
+      }
+      return;
+    }
     if (/^(?:you may )?choose new targets for any number of other spells and\/or abilities\.?$/i.test(String(text || '').trim())) {
       if (!it.dry) startStackRetarget(s, it);
       return;
@@ -22437,6 +22470,7 @@
   }
   function onMove(s, c, from, to) {
     if (s.phase !== 'game') return;
+    if (from !== to) delete c.noActWhileTapped;
     if (from !== to) c.zoneRev = (c.zoneRev || 0) + 1; // 400.7 : même id technique, nouvel objet
     if (from === 'battlefield' && to !== 'battlefield' && c.attachedTo && s.cards[c.attachedTo]) expireAttachedClone(s, s.cards[c.attachedTo]);
     if (from === 'exile' && to !== 'exile' && c.gyExileLink) delete c.gyExileLink;
@@ -22806,6 +22840,7 @@
     return (s.choices || []).some((ch) => { const o = ch.op || {}; return (o.srcId === id || o.card === id) && /^(fgPick|choosePlayerOnEnter|chooseDirOnEnter|chooseType|chooseColorOnEnter)$/.test(o.op); });
   }
   function sba(s) {
+    for (const c of bfCards(s)) if (c.noActWhileTapped && !c.tapped) delete c.noActWhileTapped;
     for (const c of bfCards(s)) if (c.attachClone) expireAttachedClone(s, c);
     // « Enchanted creature is a copy of the chosen creature » (Metamorphic Alteration) : statique portée par une
     // aura attachée, appliquée dès que la créature-modèle a été choisie (ETBReplacement) et tant que l'attachement dure.
@@ -23875,7 +23910,7 @@
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
-    if (zn === 'battlefield' && (c.detained || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana, loyalty: ab.loyalty !== undefined || !!ab.loyX }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
+    if (zn === 'battlefield' && (c.detained || (c.tapped && c.noActWhileTapped) || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana, loyalty: ab.loyalty !== undefined || !!ab.loyX }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
     { const cc0 = ctrCostOf(ab.cost); // « retirez un marqueur -1/-1 de CARDNAME » (coût)
       if (cc0 && !cc0.all && !opts.force && ((c.counters || {})[cc0.k] || 0) < cc0.n)
         return { ok: false, why: `Il faut ${cc0.n} marqueur(s) ${CTRL(cc0.k)} sur §0 pour cette capacité.` }; }
@@ -24268,6 +24303,9 @@
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
         const list = (a.targets || []).slice(0, Math.max(10, it.nT || 0)).filter((x, ki) => {
           if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
+          if (!a.manual && TAP_LOCK_RE.test(String(it.tText || it.text || '').trim()) && !validTapLockTarget(s, it, x)) {
+            warn(s, pid, '§0 doit cibler un autre permanent non-terrain.', [it.key]); return false;
+          }
           const vk = ki > 0 && fvt[ki] && fvt[ki] !== fvt[0] ? fvt[ki] : null;
           const legalFg = vk && s.cards[x.id] && fgValid(s, s.cards[it.srcId] || s.cards[it.cardId] || null, vk, { card: s.cards[x.id], tp: it.ctxPid });
           if (!a.manual && !it.distinctModes && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, it.ctrl)) {
@@ -24362,7 +24400,7 @@
           }
         }
         if (retApp) { it.tgtCtl = null; delete it.tgtOpp; }
-        if (it.optionalTargets || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(finalTg.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
+        if (it.optionalTargets || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim()) || TAP_LOCK_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(finalTg.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
         { const card0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] ? s.cards[it.cardId] : null;
           const tt0 = card0 && info(s.db, card0).rmods.find((m) => m.k === 'tgtTax'); // « coûte {W}{U} de plus par cible au-delà de la première » (Forge RaiseCost Relative)
           const sc0 = !tt0 && card0 && info(s.db, card0).text.match(/^(?:Strive — )?(?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im);

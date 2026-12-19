@@ -38317,5 +38317,55 @@ SVar:DBGrave:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destinatio
   return s.choices.length === 0 || 'le choix reste ouvert';
 });
 
+t('Braided Net : la cible engagée ne peut plus activer ses capacités, jusqu’à son dégagement', () => {
+  const name = 'Braided Net';
+  const effect = "Tap another target nonland permanent. Its activated abilities can't be activated for as long as it remains tapped.";
+  const forge = `Name:Braided Net
+K:etbCounter:NET:3
+A:AB$ Tap | Cost$ T SubCounter<1/NET> | ValidTgts$ Permanent.Other+nonLand | SubAbility$ DBEffect | SpellDescription$ Tap another target nonland permanent.
+SVar:DBEffect:DB$ Effect | RememberObjects$ Targeted | StaticAbilities$ CantActivate | ForgetOnMoved$ Battlefield | Duration$ UntilTargetedUntaps | SpellDescription$ Its activated abilities can't be activated for as long as it remains tapped.
+SVar:CantActivate:Mode$ CantBeActivated | ValidCard$ Card.IsRemembered | ValidSA$ Activated | Description$ Its activated abilities can't be activated for as long as it remains tapped.`;
+  for (const script of [null, forge]) {
+    const s = H.game({ ...db, netTest: { name, cost: '{2}{U}', type: 'Artifact', forge: script, text: `Braided Net enters with three net counters on it.\n{T}, Remove a net counter from Braided Net: ${effect}` },
+      switchTest: { name: 'Test switch', type: 'Artifact', text: '{0}: You gain 1 life.' } });
+    const net = H.add(s, 'A', 'netTest', 'hand');
+    MT.State._.moveCard(s, 'A', net, { zone: 'battlefield', pid: 'A' }, true);
+    const target = H.add(s, 'B', 'switchTest', 'battlefield');
+    const other = H.add(s, 'B', 'switchTest', 'battlefield');
+    const land = H.add(s, 'B', k('Forest'), 'battlefield');
+    const R = MT.Rules;
+    if (script && R._fg.fgWhy(R._fg.fgScript(s.db.netTest, name), 'A#0')) return 'la chaîne Forge doit être exécutable';
+    H.act(s, 'A', { type: 'activate', id: net, idx: 0 });
+    const it = s.stack.at(-1);
+    if (!it || s.cards[net].counters.net !== 2 || !s.cards[net].tapped) return 'coût : engager le filet et retirer un marqueur';
+    if (script && R.info(s.db, s.cards[net]).acts[0]?.fgx !== 'A#0') return 'la capacité doit être reliée à Forge';
+    const candidates = R.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+    if (candidates.includes(net) || candidates.includes(land) || !candidates.includes(target)) return 'seuls les autres permanents non-terrains sont ciblables';
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: net }] });
+    if (!it.needT) return 'le filet ne peut pas se cibler lui-même';
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: target }] });
+    H.resolve(s);
+    if (!s.cards[target].tapped) return 'la cible doit être engagée';
+    s.prio = { pid: 'B', passed: [] };
+    const before = s.players.B.life;
+    H.act(s, 'B', { type: 'activate', id: target, idx: 0 }); H.resolve(s);
+    if (s.players.B.life !== before) return 'la cible a activé sa capacité alors qu’elle restait engagée';
+    H.act(s, 'B', { type: 'activate', id: other, idx: 0 }); H.resolve(s);
+    if (s.players.B.life !== before + 1) return 'le permanent non ciblé doit encore pouvoir s’activer';
+    MT.State._.moveCard(s, 'A', net, { zone: 'graveyard' }, true);
+    s.prio = { pid: 'B', passed: [] };
+    if (R.activateCheck(s, 'B', target, 0).ok) return 'le départ du filet ne termine pas le verrou';
+    R._fg.addCtr(s, s.cards[target], 'stun', 1);
+    R._apply(s, { ctrl: 'B', targets: [{ id: target }] }, 'Untap target artifact.', null);
+    if (!s.cards[target].tapped || R.activateCheck(s, 'B', target, 0).ok) return 'l’étourdissement empêche le dégagement, le verrou doit rester';
+    R._apply(s, { ctrl: 'B', targets: [{ id: target }] }, 'Untap target artifact.', null);
+    R._apply(s, { ctrl: 'B', targets: [{ id: target }] }, 'Tap target artifact.', null);
+    s.prio = { pid: 'B', passed: [] };
+    H.act(s, 'B', { type: 'activate', id: target, idx: 0 }); H.resolve(s);
+    if (!s.cards[target].tapped || s.players.B.life !== before + 2 || s.cards[land].tapped) return 'après un dégagement, réengager la cible ne doit pas rétablir le verrou';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
