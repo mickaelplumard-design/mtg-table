@@ -4824,6 +4824,20 @@
       if (o.forgetRem && s.cards[o.srcId]) s.cards[o.srcId].fgMem = (s.cards[o.srcId].fgMem || []).filter((x) => x !== id);
     }
   }
+  // PlayCost$ Discard<1/Card> : « cast that card by discarding a card rather than paying its mana cost »
+  // (The Infamous Cruelclaw). Le joueur choisit la carte à défausser en main, puis le sort part gratuitement.
+  function askPlayDiscard(s, pid, op) {
+    const me = s.cards[op.srcId]; const c0 = s.cards[op.id]; const P = s.players[pid];
+    const hand = (((P && P.zones) || {}).hand || []).filter((id) => s.cards[id]);
+    const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
+    if (!c0 || !St().locate(s, c0.id)) return;
+    if (!hand.length) {
+      L(s, pid, `${pn(s, pid)} n'a aucune carte en main à défausser pour lancer §0 : le sort n'est pas lancé.`, [c0.key], 'sys');
+      const fe0 = me && fgEntry(s, op.it); if (fe0 && op.rest) forgeRun(s, op.it, fe0.sc, op.rest, { me, src: me, lki: op.lki || [], ti: op.ti || 0 });
+      return;
+    }
+    addPick(s, pid, `${St().cardName(s, me)} : quelle carte défausser pour lancer §0 ? (coût)`, hand, { op: 'fgPlayDiscPick', id: op.id, pay: op.pay, it: op.it, srcId: op.srcId, lki: op.lki, ti: op.ti, rest: op.rest }, me ? me.key : c0.key, null, hand.map(nm));
+  }
   // Manifester (701.40) : la carte arrive face cachée en créature 2/2
   function cloak(s, pid, id, src) { manifest(s, pid, id, src); const c = s.cards[id]; if (c) c.cloaked = true; L(s, pid, '(Voilé : protection (ward) {2}.)', [], 'sys'); }
   function manifest(s, pid, id, src) {
@@ -8997,7 +9011,7 @@
         || p.Optional !== 'True' || p.WithoutManaCost !== 'True' || p.Amount !== 'All' || p.SubAbility
         || !prev || fgApi(prev) !== 'Dig' || prev.Defined !== 'You' || prev.ChangeNum !== 'All' || prev.DestinationZone !== 'Exile' || prev.RememberChanged !== 'True')) return 'param Play.WithTotalCMC';
       // Coût alternatif de jeu : seule la forme PayEnergy<X> est appliquée (Amped Raptor : énergie = valeur de mana)
-      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); if (!pc && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if (pc && !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
+      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); const pdc0 = /^Discard<1\/Card>$/.test(String(p.PlayCost).trim()); if (!pc && !pdc0 && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if (pc && !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
       if (api === 'AddPhase' && !((p.ExtraPhase === 'Upkeep' && !p.FollowedBy && !p.AfterPhase && !p.ConditionPhases && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases)) || (p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
@@ -12517,11 +12531,13 @@
           const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
           // PlayCost$ PayEnergy<X> : coût alternatif payé en énergie au lieu du coût de mana (Amped Raptor).
           const pce = p.PlayCost ? /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()) : null;
+          // PlayCost$ Discard<1/Card> : « cast that card by discarding a card rather than paying its mana cost » (The Infamous Cruelclaw).
+          const pdc = p.PlayCost && !pce && /^Discard<1\/Card>$/.test(String(p.PlayCost).trim());
           // PlayCost$ <générique> : « You may cast the copy by paying {3} rather than paying its mana cost » (Blue Mage's Cane)
-          const pcg0 = p.PlayCost && !pce ? String(p.PlayCost).trim() : null;
+          const pcg0 = p.PlayCost && !pce && !pdc ? String(p.PlayCost).trim() : null;
           const pcg = pcg0 && (/^\d+$/.test(pcg0) ? '{' + pcg0 + '}' : /^\{[0-9WUBRGC]+\}$/i.test(pcg0) ? pcg0 : null);
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce || pdc, disc: !!pdc, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
@@ -12540,8 +12556,13 @@
                 if ((((s.players[whoP] || {}).pc || {}).energy || 0) < nE0) { L(s, whoP, `${pn(s, whoP)} n'a pas assez d'énergie pour lancer §0 (${nE0} {E} requis).`, [cands[0].key], 'sys'); break; }
                 payTxt = `en payant ${nE0} énergie`;
               } else if (pcg) payTxt = `en payant ${pcg}`;
+              else if (pdc) {
+                if (!((((s.players[whoP] || {}).zones || {}).hand) || []).length) { L(s, whoP, `${pn(s, whoP)} n'a aucune carte en main à défausser pour lancer §0.`, [cands[0].key], 'sys'); break; }
+                payTxt = 'en défaussant une carte';
+              }
               addAsk(s, whoP, `${St().cardName(s, me)} : lancer §0 ${payTxt} ?`, { op: 'fgPlayAsk', id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key); return;
             }
+            if (pdc) { askPlayDiscard(s, whoP, { id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }); break; }
             fgPlay(s, whoP, [cands[0].id], o); break;
           }
           addMulti(s, whoP, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${o.free ? 'lancer sans payer son coût' : 'jouer'}.`,
@@ -21027,6 +21048,18 @@
       if (o.rest) applyEffects(s, sub, o.rest, o.srcId ? s.cards[o.srcId] : null);
       return true;
     }
+    if (o.op === 'fgPlayDiscPick') { // carte défaussée pour lancer un sort via PlayCost$ Discard<1/Card>
+      const dc = s.cards[value]; if (!dc || zoneOf(s, value) !== 'hand') return false;
+      const me = s.cards[o.srcId];
+      St().moveCard(s, ch.pid, value, { zone: 'graveyard' }, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} défausse §0 (coût).`, [dc.key]);
+      fire(s, 'oppdiscard', { pid: ch.pid, card: dc });
+      const cT = s.cards[o.id];
+      if (cT && St().locate(s, cT.id)) fgPlay(s, ch.pid, [cT.id], o.pay);
+      const fe = me && fgEntry(s, o.it);
+      if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
     if (o.op === 'fgDiscCostPick') { // carte choisie pour le coût « … Discard<1/Card> »
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
       const dc = s.cards[value]; if (!dc || zoneOf(s, value) !== 'hand') return false;
@@ -21732,7 +21765,10 @@
     }
     if (ch.op && ch.op.op === 'fgPlayAsk') { // « you may cast it without paying its mana cost » (Sunbird's Invocation)
       const me = s.cards[ch.op.srcId]; const c0 = s.cards[ch.op.id];
-      if (yes && c0 && St().locate(s, c0.id)) fgPlay(s, ch.pid, [c0.id], ch.op.pay);
+      if (yes && c0 && St().locate(s, c0.id)) {
+        if (ch.op.pay && ch.op.pay.disc) { askPlayDiscard(s, ch.pid, ch.op); return true; }
+        fgPlay(s, ch.pid, [c0.id], ch.op.pay);
+      }
       else if (c0) L(s, ch.pid, `${pn(s, ch.pid)} ne lance pas §0.`, [c0.key], 'sys');
       const fe = me && fgEntry(s, ch.op.it);
       if (fe && ch.op.rest) forgeRun(s, ch.op.it, fe.sc, ch.op.rest, { me, src: me, lki: ch.op.lki || [], ti: ch.op.ti || 0 });

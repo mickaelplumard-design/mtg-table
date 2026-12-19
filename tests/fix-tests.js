@@ -38101,5 +38101,56 @@ t("Hawkeye, Young Avenger : les blessures non-combat des sources contrôlées ve
   return true;
 });
 
+// Lot 769 : The Infamous Cruelclaw — PlayCost$ Discard<1/Card> (« cast that card by discarding a card
+// rather than paying its mana cost ») : le sort exilé est lancé gratuitement après défausse d'une carte.
+t("The Infamous Cruelclaw : le sort exilé se lance gratuitement en défaussant une carte", () => {
+  const FC = "Name:The Infamous Cruelclaw\nK:Menace\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigDigUntil | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, exile cards from the top of your library until you exile a nonland card. You may cast that card by discarding a card rather than paying its mana cost.\nSVar:TrigDigUntil:DB$ DigUntil | Valid$ Card.nonLand | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | SubAbility$ DBPlay\nSVar:DBPlay:DB$ Play | Defined$ Remembered | ValidSA$ Spell | PlayCost$ Discard<1/Card> | Optional$ True | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True";
+  const text = "Menace\nWhenever this creature deals combat damage to a player, exile cards from the top of your library until you exile a nonland card. You may cast that card by discarding a card rather than paying its mana cost.";
+  const db2 = Object.assign({}, db, { cruelclaw: { key: 'cruelclaw', name: 'The Infamous Cruelclaw', type: 'Legendary Creature — Rat Rogue', cost: '{1}{B}{R}', cmc: 3, power: '4', toughness: '3', text, forge: FC } });
+  const cov = MT.Rules.coverage(db2, 'cruelclaw');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture non vide : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const sp = H.add(s, 'A', 'cruelclaw', 'battlefield');
+    const found = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    H.add(s, 'A', k('Forest'), 'library');
+    const disc = H.add(s, 'A', k('Hill Giant'), 'hand');
+    return { s, sp, found, disc };
+  };
+  // 1) accepte : défausse une carte, le sort exilé part gratuitement et se résout
+  {
+    const { s, sp, found, disc } = setup();
+    const pv0 = H.pickValue; H.pickValue = disc;
+    MT.Rules.dealDamage(s, s.cards[sp], 'A', { pid: 'B' }, 4, true); H.resolve(s);
+    H.pickValue = pv0;
+    if (s.players.B.life !== 16) return 'vie B = ' + s.players.B.life;
+    if (MT.State._.locate(s, disc).zone !== 'graveyard') return 'la carte en main n’a pas été défaussée';
+    const foundZone = MT.State._.locate(s, found).zone;
+    if (foundZone !== 'battlefield') return 'le sort exilé n’a pas été lancé (zone ' + foundZone + ')';
+    if ((s.players.A.zones.exile || []).length) return 'exil non vidé : ' + s.players.A.zones.exile.length;
+  }
+  // 2) refuse : aucune défausse, le sort reste en exil
+  {
+    const { s, sp, found, disc } = setup();
+    H.yes = false;
+    MT.Rules.dealDamage(s, s.cards[sp], 'A', { pid: 'B' }, 4, true); H.resolve(s);
+    H.yes = true;
+    if (MT.State._.locate(s, disc).zone !== 'hand') return 'la carte en main a été défaussée sur refus';
+    if (MT.State._.locate(s, found).zone !== 'exile') return 'le sort exilé devait rester en exil sur refus (zone ' + MT.State._.locate(s, found).zone + ')';
+  }
+  // 3) aucune carte en main : pas de lancement, le sort reste en exil
+  {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const sp = H.add(s, 'A', 'cruelclaw', 'battlefield');
+    const found = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    H.add(s, 'A', k('Forest'), 'library');
+    s.players.A.zones.hand = [];
+    MT.Rules.dealDamage(s, s.cards[sp], 'A', { pid: 'B' }, 4, true); H.resolve(s);
+    if (MT.State._.locate(s, found).zone !== 'exile') return 'sans carte en main, le sort n’aurait pas dû être lancé (zone ' + MT.State._.locate(s, found).zone + ')';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
