@@ -37459,5 +37459,36 @@ const CH755DS = {"key":"c755ds","name":"Dark Sphere","nameFr":null,"type":"Artif
   });
 }
 
+// Frontline Heroism : « Whenever you cast a spell that targets only a single creature you control, create a 1/1
+// red Soldier creature token with haste, then copy that spell. The copy targets that token. » Le nœud Forge
+// (CopySpellAbility | CopyForEachCanTarget$ Permanent.IsRemembered | ChooseOnlyOne$ True) était refusé sur le
+// paramètre ChooseOnlyOne : le déclencheur restait en « ✋ à faire à la main » et le sort n'était jamais copié.
+{
+  t('Frontline Heroism : le sort ciblant une seule créature est copié sur le jeton Soldat créé', () => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Frontline Heroism'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const other = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const gg = H.add(s, 'A', k('Brute Force'), 'hand');
+    const cov = MT.Rules.coverage(db, k('Frontline Heroism'));
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+    H.act(s, 'A', { type: 'cast', id: gg, free: true });
+    const sp = (s.stack || []).find((x) => x.kind === 'spell' && x.cardId === gg);
+    if (!sp) return 'Brute Force n’a pas été lancé';
+    H.act(s, 'A', { type: 'setTargets', sid: sp.sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    const toks = bfCardsOf(s, 'A').filter((c) => c.token && /Soldier|Soldat/.test(String((s.db[c.key] || {}).name || '') + String((s.db[c.key] || {}).type || '')));
+    if (toks.length !== 1) return 'un jeton Soldat attendu, obtenu ' + toks.length;
+    const pb = MT.Rules.pt(s, s.cards[bear]);
+    if (pb.p !== 5 || pb.t !== 5) return 'la Grizzly Bears ciblée devait être 5/5, obtenu ' + pb.p + '/' + pb.t;
+    const ptk = MT.Rules.pt(s, toks[0]);
+    if (ptk.p !== 4 || ptk.t !== 4) return 'le jeton Soldat copié devait être 4/4, obtenu ' + ptk.p + '/' + ptk.t;
+    const po = MT.Rules.pt(s, s.cards[other]);
+    if (po.p !== 3 || po.t !== 3) return 'la créature non ciblée ne devait pas changer : ' + po.p + '/' + po.t;
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

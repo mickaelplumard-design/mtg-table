@@ -7647,7 +7647,7 @@
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'SetPower', 'SetToughness', 'AddTypes'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
@@ -12700,8 +12700,9 @@
             const who = /^TriggeredActivator$/.test(String(p.Controller || '')) ? (it.ctxPid || ctrl) : ctrl;
             for (const o of (p.Defined ? defd(p.Defined) : defd('Targeted'))) { const src = o.sid && s.stack.find((y) => y.sid === o.sid); if (!src) continue;
               const already = new Set((src.targets || []).map((t) => t && t.id).filter(Boolean));
-              const elig = bfCards(s).filter((c) => c && !already.has(c.id) && fgValid(s, me, p.CopyForEachCanTarget, { card: c, tp: it.ctxPid, tgtPid: it.ctxTgt }))
+              let elig = bfCards(s).filter((c) => c && !already.has(c.id) && fgValid(s, me, p.CopyForEachCanTarget, { card: c, tp: it.ctxPid, tgtPid: it.ctxTgt }))
                 .filter((c) => { try { return targetLegal(s, String(src.text || ''), { id: c.id }, who); } catch (e) { return true; } });
+              if (p.ChooseOnlyOne === 'True') elig = elig.slice(0, 1); // « ChooseOnlyOne$ True » (Frontline Heroism) : une seule copie, sur la seule cible retenue possible
               if (!elig.length) continue;
               const cps = markCp(copySpell(s, who, src, elig.length) || []);
               cps.forEach((cp, i) => { if (elig[i]) { cp.targets = [{ id: elig[i].id }]; cp.nT = 1; cp.needT = false; } });
