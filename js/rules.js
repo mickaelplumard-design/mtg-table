@@ -1069,6 +1069,9 @@
     { const b = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null; // « Lands you control enter untapped » (The Wandering Minstrel)
       if (p.Event === 'Moved' && p.Destination === 'Battlefield' && p.ValidCard && !/\bSelf\b/.test(p.ValidCard) && fgKnown(p.ValidCard) && Object.keys(p).every((k) => ['Event', 'ValidCard', 'Destination', 'ReplacementResult', 'ReplaceWith', 'ActiveZones', 'Description'].includes(k))
         && b && b.DB === 'Untap' && b.ETB === 'True' && b.Defined === 'ReplacedCard' && Object.keys(b).every((k) => ['DB', 'ETB', 'Defined', 'StackDescription'].includes(k))) return { k: 'etbUntap' }; }
+    { const b = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null; // « If it's neither day nor night, it becomes day as CARDNAME enters » (The Celestus, Brimstone Vandal…)
+      if (p.Event === 'Moved' && p.ValidCard === 'Card.Self' && p.Destination === 'Battlefield' && p.DayTime === 'Neither' && only(['ValidCard', 'Destination', 'DayTime'])
+        && b && b.DB === 'DayTime' && /^(Day|Night)$/.test(b.Value || '') && Object.keys(b).every((k) => ['DB', 'Value'].includes(k))) return { k: 'etbDay', to: b.Value }; }
     const body = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null;
     // « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types » (Displaced Dinosaurs)
     if (p.Event === 'Moved' && p.Destination === 'Battlefield' && p.ValidCard && p.ValidCard !== 'Card.Self' && !/\bSelf\b/.test(p.ValidCard) && fgKnown(p.ValidCard)
@@ -18938,6 +18941,11 @@
       c.anim = { types: [c.anim && c.anim.types, r.types].filter(Boolean).join(','), p: r.p, t: r.t };
     }
     const i = info(s.db, c);
+    // « If it's neither day nor night, it becomes day as CARDNAME enters » (remplacement Forge, The Celestus…)
+    if (s.phase === 'game' && c.ctrl && !s.dayTime) {
+      const sc0 = fgScript(s.db[c.copyOf || c.key], i.name);
+      for (const q0 of ((sc0 && sc0.repl) || [])) { const r0 = fgRepl(sc0, q0); if (r0 && r0.k === 'etbDay') { setDay(s, r0.to); break; } }
+    }
     if (extraP1P1) addCtr(s, c, '+1/+1', extraP1P1);
     // « that creature enters with X additional counters » (Communal Brewing, Torgal) : remplacement porté par un effet
     if (s.phase === 'game' && c.ctrl && fgRepls(s, 'etbCtr').length) for (const [o, p, r] of fgRepls(s, 'etbCtr')) {
@@ -22682,9 +22690,9 @@
   // Jour / nuit (Forge DayTime) : s.dayTime ; jour-lié / nuit-lié = face avant / arrière
   const isDaybound = (s, c) => { const d = s.db[c.key] || {}; return /\bDaybound\b/.test(((d.faces || [])[0] || d).text || ''); };
   function setDay(s, v) {
-    if (!v || s.dayTime === v) return; s.dayTime = v; L(s, null, v === 'Day' ? '☀ Il fait jour.' : '🌙 Il fait nuit.', [], 'sys');
+    if (!v || s.dayTime === v) return; const prev = s.dayTime; s.dayTime = v; L(s, null, v === 'Day' ? '☀ Il fait jour.' : '🌙 Il fait nuit.', [], 'sys');
     for (const c of bfCards(s)) if (isDaybound(s, c) && !!c.back !== (v === 'Night')) { c.back = v === 'Night'; fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); }
-    fire(s, 'F:DayTimeChanges', {});
+    if (prev === 'Day' || prev === 'Night') fire(s, 'F:DayTimeChanges', {}); // « quand le jour devient nuit ou l'inverse » : pas au premier passage (règle du jour/nuit)
   }
   // 722 : contrôler un autre joueur pendant son prochain tour (ou sa prochaine phase de combat)
   // Sources choisissables : permanents et sorts sur la pile (filtre de couleur facultatif)

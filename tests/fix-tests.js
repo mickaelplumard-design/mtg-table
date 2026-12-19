@@ -35422,5 +35422,73 @@ t("Lot 720 : Wren's Run Hydra — renfort X (X choisi à l'activation) et arriv�
   return true;
 });
 
+
+// The Celestus : « If it's neither day nor night, it becomes day as CARDNAME enters » (remplacement Forge d'arrivée)
+t('The Celestus : jour au premier passage, sans déclencher sa propre capacité jour→nuit', () => {
+  const key = k('The Celestus');
+  const cov = MT.Rules.coverage(db, key);
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture incomplète : ' + JSON.stringify(cov);
+  const mk = (day) => {
+    const s = H.game(db); s.phase = 'game'; s.dayTime = day; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    for (let i = 0; i < 8; i++) H.add(s, 'A', k('Forest'), 'library');
+    return s;
+  };
+  const cast = (s) => {
+    const id = H.add(s, 'A', key, 'hand');
+    for (const l of H.lands(s, 'A', k('Plains'), 3)) H.act(s, 'A', { type: 'tapMana', id: l });
+    H.act(s, 'A', { type: 'cast', id });
+    H.resolve(s, 80);
+    return id;
+  };
+  // 1) ni jour ni nuit : il fait jour ; le premier passage ne déclenche PAS « le jour devient nuit ou l'inverse »
+  let s = mk(undefined); let id = cast(s);
+  if (s.dayTime !== 'Day') return 'dayTime après entrée (ni jour ni nuit) = ' + s.dayTime + ' (Day attendu)';
+  if (s.players.A.life !== 20 || (s.stack || []).length) return 'la capacité jour→nuit s’est déclenchée au premier passage (vie ' + s.players.A.life + ', pile ' + (s.stack || []).length + ')';
+  // 2) déjà jour : rien ne change ; déjà nuit : reste nuit
+  s = mk('Day'); cast(s); if (s.dayTime !== 'Day') return 'en plein jour, dayTime devient ' + s.dayTime;
+  s = mk('Night'); cast(s); if (s.dayTime !== 'Night') return 'la nuit, dayTime devient ' + s.dayTime;
+  // 3) {3}, {T} : jour → nuit, et là la capacité gagne 1 PV
+  s = mk('Day'); id = cast(s);
+  const acts = MT.Rules.info(s.db, s.cards[id]).acts || [];
+  const idx = acts.findIndex((a) => !a.mana && a.fgx);
+  if (idx < 0) return 'activation jour/nuit absente : ' + JSON.stringify(acts.map((a) => ({ mana: a.mana, fgx: a.fgx })));
+  for (const l of H.lands(s, 'A', k('Plains'), 3)) H.act(s, 'A', { type: 'tapMana', id: l });
+  H.act(s, 'A', { type: 'activate', id, idx });
+  H.resolve(s, 80);
+  if (s.dayTime !== 'Night') return 'après le changement, dayTime = ' + s.dayTime + ' (Night attendu)';
+  if (s.players.A.life !== 21) return 'points de vie après le passage jour→nuit = ' + s.players.A.life + ' (21 attendus)';
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : The Celestus — entrer en pleine nuit laisse la nuit, et sa capacité {3},{T} passe le jour à la nuit (+1 PV).
+t("Intégration Friday : The Celestus — la nuit reste la nuit à l'entrée, le passage jour→nuit rend 1 PV", () => {
+  const key = k('The Celestus');
+  const mk = (day) => {
+    const s = H.game(db); s.phase = 'game'; s.dayTime = day; s.turn = { pid: 'A', n: 12, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'library');
+    return s;
+  };
+  const cast = (s) => {
+    const id = H.add(s, 'A', key, 'hand');
+    for (const l of H.lands(s, 'A', k('Plains'), 3)) H.act(s, 'A', { type: 'tapMana', id: l });
+    H.act(s, 'A', { type: 'cast', id });
+    H.resolve(s, 80);
+    return id;
+  };
+  let s = mk('Night'); cast(s);
+  if (s.dayTime !== 'Night') return 'en pleine nuit, dayTime devient ' + s.dayTime;
+  s = mk('Day'); const id = cast(s);
+  if (s.dayTime !== 'Day' || s.players.A.life !== 20) return 'déjà jour : dayTime ' + s.dayTime + ', vie ' + s.players.A.life;
+  const acts = MT.Rules.info(s.db, s.cards[id]).acts || [];
+  const ai = acts.findIndex((a) => !a.mana && a.fgx);
+  if (ai < 0) return 'capacité de bascule absente';
+  for (const l of H.lands(s, 'A', k('Plains'), 3)) H.act(s, 'A', { type: 'tapMana', id: l });
+  H.act(s, 'A', { type: 'activate', id, idx: ai });
+  H.resolve(s, 80);
+  if (s.dayTime !== 'Night' || s.players.A.life !== 21) return 'bascule : dayTime ' + s.dayTime + ', vie ' + s.players.A.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
