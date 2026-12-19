@@ -36464,5 +36464,32 @@ t("Farideh, Devil's Chosen : un résultat de dé ≥ 10 fait piocher, un petit r
   } finally { Math.random = rnd0; }
 });
 
+// Campagne 631 — Righteous Authority : « Enchanted creature gets +1/+1 for each card in its controller's
+// hand. » (statique Forge AddPower$ X/AddToughness$ X, SVar X: Count$ValidHand Card.OwnedBy EnchantedController)
+t("Righteous Authority : +1/+1 par carte dans la main du contrôleur de la créature enchantée", () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', k('Righteous Authority'), 'battlefield');
+  s.cards[aura].attachedTo = bear;
+  H.add(s, 'A', k('Lightning Bolt'), 'hand'); H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  MT.Rules.sba(s);
+  const v0 = MT.Rules.pt(s, s.cards[bear]);
+  if (v0.p !== 4 || v0.t !== 4) return 'ours 2/2 enchanté, 2 cartes en main → 4/4 attendu : ' + v0.p + '/' + v0.t;
+  H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const v1 = MT.Rules.pt(s, s.cards[bear]);
+  if (v1.p !== 5 || v1.t !== 5) return '3 cartes en main → 5/5 attendu : ' + v1.p + '/' + v1.t;
+  // l'aura (contrôlée par A) enchante la créature de B : ce sont les cartes de la main de B qui comptent
+  const s2 = H.game(db);
+  const bearB = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  const auraB = H.add(s2, 'A', k('Righteous Authority'), 'battlefield');
+  s2.cards[auraB].attachedTo = bearB;
+  for (let i = 0; i < 3; i++) H.add(s2, 'A', k('Lightning Bolt'), 'hand');
+  H.add(s2, 'B', k('Lightning Bolt'), 'hand');
+  MT.Rules.sba(s2);
+  const v2 = MT.Rules.pt(s2, s2.cards[bearB]);
+  if (v2.p !== 3 || v2.t !== 3) return 'créature de B (1 carte en main, 3 chez A) → 3/3 attendu : ' + v2.p + '/' + v2.t;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
