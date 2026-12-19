@@ -1185,6 +1185,10 @@
       && body && !body.ValidTgts && body.DB === 'Draw' && body.Defined === 'You' && /^\d+$/.test(String(body.NumCards || '1')) && !body.SubAbility
       && Object.keys(body).every((k) => ['DB', 'Defined', 'NumCards'].includes(k)) && fgChainOk(sc, p.ReplaceWith))
       return { k: 'drawRep', ref: p.ReplaceWith, first: p.NotFirstCardInDrawStep === 'True' };
+    // « The first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead » (Reed Richards, Smartest Man)
+    if (p.Event === 'Draw' && only(['ValidPlayer', 'FirstExtraCardDrawnThisTurn']) && p.ValidPlayer === 'You' && p.FirstExtraCardDrawnThisTurn === 'True'
+      && body && body.DB === 'Draw' && body.Defined === 'You' && /^\d+$/.test(String(body.NumCards || '')) && !body.SubAbility
+      && Object.keys(body).every((k) => ['DB', 'Defined', 'NumCards'].includes(k))) return { k: 'drawRep', ref: p.ReplaceWith, extraFirst: true };
     // « If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead » (Alhammarret's Archive)
     if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep']) && p.ValidPlayer === 'You' && body && body.DB === 'Draw' && body.Defined === 'You' && body.NumCards === '2' && !body.SubAbility) return { k: 'draw', more: 1, nf: p.NotFirstCardInDrawStep === 'True' };
     // « the next time they would draw a card this turn, instead they exile the top card of their library »
@@ -24991,6 +24995,7 @@
       const firstDraw = !!(s.players[pid] && s.turn && s.turn.step === 'draw' && s.turn.pid === pid && (s.players[pid].dsN || 0) === 0);
       { const P1 = s.players[pid]; if (P1 && s.turn && s.turn.step === 'draw' && s.turn.pid === pid) P1.dsN = (P1.dsN || 0) + 1; } // compté avant tout refus : la 2e pioche de l'étape n'est plus « la première »
       let list = fgRepls(s, 'drawRep').filter(([o, p, rp]) => fgValid(s, o, p.ValidPlayer, { pid }) && !(rp.first && firstDraw)
+        && !(rp.extraFirst && (firstDraw || (s.turn && o.extraDrawN === s.turn.n)))
         && (!p.IsPresent || fgCond(s, o, null, p, { srcId: o.id, ctxId: o.id }, { me: o, src: o, lki: [] }, '', null)));
       const P2 = s.players[pid];
       if (P2 && P2.drawRepAsk) return true; // remplacement facultatif en attente de réponse : la pioche reste suspendue
@@ -25002,6 +25007,7 @@
         return true; }
       const r = list[0]; if (!r) return false;
       const [o, , rp] = r;
+      if (rp.extraFirst && s.turn) o.extraDrawN = s.turn.n;
       L(s, pid, `${pn(s, pid)} ne pioche pas : effet de remplacement de §0.`, [o.key]);
       runDrawRep(s, o, rp.ref, pid); return true; },
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;

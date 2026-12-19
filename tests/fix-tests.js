@@ -36730,5 +36730,44 @@ t('Woolly Razorback : marqueurs glace, défenseur et blessures de combat préven
   return true;
 });
 
+// Reed Richards, Smartest Man : « The first time you would draw a card each turn except the first card
+// you draw during each of your draw steps, you draw four cards instead. » (remplacement FirstExtraCardDrawnThisTurn)
+t('Reed Richards, Smartest Man : la 1re pioche hors étape de pioche devient 4, une seule fois par tour', () => {
+  const K2 = 'test:reed-richards';
+  const fiche = {
+    key: K2, name: 'Reed Richards, Smartest Man', nameFr: null, img: null, type: 'Legendary Creature — Human Scientist Hero',
+    text: 'Reach\nYou have no maximum hand size.\nThe first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead.',
+    cost: '{5}{U}', cmc: 6, power: '2', toughness: '4', layout: 'normal', faces: null,
+    forge: 'Name:Reed Richards, Smartest Man\nK:Reach\nS:Mode$ Continuous | Affected$ You | SetMaxHandSize$ Unlimited | Description$ You have no maximum hand size.\nR:Event$ Draw | ActiveZones$ Battlefield | ValidPlayer$ You | FirstExtraCardDrawnThisTurn$ True | ReplaceWith$ DrawFour | Description$ The first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead.\nSVar:DrawFour:DB$ Draw | Defined$ You | NumCards$ 4',
+  };
+  const db2 = Object.assign({}, db, { [K2]: fiche });
+  const cov = MT.Rules.coverage(db2, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game';
+  const reed = H.add(s, 'A', K2, 'battlefield');
+  for (let i = 0; i < 20; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  s.turn = { pid: 'A', n: 5, step: 'draw' }; s.prio = { pid: 'A', passed: [] };
+  const hand = () => s.players.A.zones.hand.length;
+  let h0 = hand();
+  MT.State._.draw(s, 'A', 1); // 1re carte de l'étape de pioche d'A : pas de remplacement
+  if (hand() - h0 !== 1) return 'la 1re pioche de l’étape de pioche doit rester 1 carte (' + (hand() - h0) + ')';
+  h0 = hand();
+  MT.State._.draw(s, 'A', 1); // 2e pioche du tour : remplacée par 4
+  if (hand() - h0 !== 4) return 'la 2e pioche du tour doit être remplacée par 4 cartes (' + (hand() - h0) + ')';
+  h0 = hand();
+  MT.State._.draw(s, 'A', 1); // déjà utilisé ce tour : pioche normale
+  if (hand() - h0 !== 1) return 'la pioche suivante doit être normale (' + (hand() - h0) + ')';
+  s.turn = { pid: 'B', n: 6, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  h0 = hand();
+  MT.State._.draw(s, 'A', 1); // hors de son étape de pioche, nouveau tour : remplacée
+  if (hand() - h0 !== 4) return 'hors étape de pioche, la 1re pioche du tour doit devenir 4 (' + (hand() - h0) + ')';
+  h0 = hand();
+  MT.State._.draw(s, 'A', 1);
+  if (hand() - h0 !== 1) return 'une seule remplacement par tour (' + (hand() - h0) + ')';
+  if (!s.cards[reed]) return 'Reed Richards absent';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
