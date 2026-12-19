@@ -34929,5 +34929,69 @@ t('Battletide Alchemist : prévient X blessures (X = nombre de clercs contrôlé
   return true;
 });
 
+// Arm-Mounted Anchor : « Whenever equipped creature deals combat damage to a player, draw two cards. Then discard
+// two cards unless you discard a Pirate card. » (Forge Discard NumCards$ 2 | UnlessType$ Pirate)
+const ARM_ANCHOR = {
+  key: 'armMountX', name: 'Arm-Mounted Anchor', nameFr: null, img: '', type: 'Artifact — Equipment',
+  text: 'Equipped creature gets +2/+2 and has menace.\nWhenever equipped creature deals combat damage to a player, draw two cards. Then discard two cards unless you discard a Pirate card.\nEquip {2}',
+  cost: '{3}', cmc: 3, power: null, toughness: null, layout: 'normal', forge: "Name:Arm-Mounted Anchor\nManaCost:3\nTypes:Artifact Equipment\nK:Equip:2:::ReduceCost$ Y:This ability costs {2} less to activate if you have one or fewer cards in hand\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Menace | Description$ Equipped creature gets +2/+2 and has menace.\nSVar:X:Count$ValidHand Card.YouOwn\nSVar:Y:Count$Compare X LE1.2.0\nT:Mode$ DamageDone | ValidSource$ Creature.AttachedBy | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigLoot | TriggerZones$ Battlefield | TriggerDescription$ Whenever equipped creature deals combat damage to a player, draw two cards. Then discard two cards unless you discard a Pirate card.\nSVar:TrigLoot:DB$ Draw | NumCards$ 2 | SubAbility$ DBDiscard\nSVar:DBDiscard:DB$ Discard | Defined$ You | Mode$ TgtChoose | NumCards$ 2 | UnlessType$ Pirate"
+};
+const PIRATE_X = { key: 'pirateX', name: 'Mousse pirate', nameFr: null, img: '', type: 'Creature — Human Pirate', text: '', cost: '{1}', cmc: 1, power: '1', toughness: '1', layout: 'normal' };
+const PLAIN_X = { key: 'plainX', name: 'Garde ordinaire', nameFr: null, img: '', type: 'Creature — Human Soldier', text: '', cost: '{1}', cmc: 1, power: '1', toughness: '1', layout: 'normal' };
+const DRAWN_X = { key: 'drawnX', name: 'Carte piochée', nameFr: null, img: '', type: 'Creature — Bear', text: '', cost: '{1}', cmc: 1, power: '2', toughness: '2', layout: 'normal' };
+
+t('Arm-Mounted Anchor : pioche 2 puis défausse 2 cartes sauf une carte Pirate (UnlessType)', () => {
+  const db2 = Object.assign({}, db, { armMountX: ARM_ANCHOR, pirateX: PIRATE_X, plainX: PLAIN_X, drawnX: DRAWN_X });
+  const cov = MT.Rules.coverage(db2, 'armMountX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const setup = (initial) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    const wep = H.add(s, 'A', 'armMountX', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+    s.cards[wep].attachedTo = bear; MT.Rules.sba(s);
+    const ids = initial.map((key) => H.add(s, 'A', key, 'hand'));
+    H.add(s, 'A', 'drawnX', 'library'); H.add(s, 'A', 'drawnX', 'library');
+    s.players.A.life = 20; s.players.B.life = 20;
+    s.combat = { attackers: { [bear]: 'B' }, pw: {}, blockers: {}, blockOf: {} }; s.cards[bear].atkTurn = s.turn.n;
+    MT.Rules._combatDamage(s, false); H.resolve(s);
+    return { s, ids };
+  };
+  // 1) Oui : une seule carte Pirate en main → elle est défaussée, les autres restent.
+  H.yes = true;
+  const a = setup(['pirateX', 'plainX']);
+  if (a.s.players.A.zones.hand.length !== 3) return 'pirate : main = ' + a.s.players.A.zones.hand.length + ' (3 attendue : 2+2 pioche-1 défausse)';
+  if (H.zone(a.s, a.ids[0]) !== 'graveyard') return 'pirate : la carte Pirate devait être défaussée (' + H.zone(a.s, a.ids[0]) + ')';
+  if (H.zone(a.s, a.ids[1]) !== 'hand') return 'pirate : la carte ordinaire devait rester en main (' + H.zone(a.s, a.ids[1]) + ')';
+  // 2) Non : deux cartes défaussées.
+  H.yes = false;
+  const b = setup(['pirateX', 'plainX']);
+  H.yes = true;
+  if (b.s.players.A.zones.hand.length !== 2) return 'refus : main = ' + b.s.players.A.zones.hand.length + ' (2 attendues)';
+  if ((b.s.players.A.zones.graveyard || []).length !== 2) return 'refus : cimetière = ' + (b.s.players.A.zones.graveyard || []).length + ' (2 attendues)';
+  // 3) Deux Pirates en main : choisir laquelle défausser (une seule).
+  const s3 = H.game(db2); s3.phase = 'game'; s3.turn.step = 'attackers'; s3.prio = { pid: 'A', passed: [] };
+  const w3 = H.add(s3, 'A', 'armMountX', 'battlefield'); const be3 = H.add(s3, 'A', k('Grizzly Bears'), 'battlefield');
+  s3.cards[w3].attachedTo = be3; s3.cards[be3].sick = false; MT.Rules.sba(s3);
+  const p1 = H.add(s3, 'A', 'pirateX', 'hand'), p2 = H.add(s3, 'A', 'pirateX', 'hand');
+  H.add(s3, 'A', 'drawnX', 'library'); H.add(s3, 'A', 'drawnX', 'library');
+  s3.combat = { attackers: { [be3]: 'B' }, pw: {}, blockers: {}, blockOf: {} }; s3.cards[be3].atkTurn = s3.turn.n;
+  MT.Rules._combatDamage(s3, false); H.resolve(s3);
+  if (s3.players.A.zones.hand.length !== 3) return 'deux pirates : main = ' + s3.players.A.zones.hand.length + ' (3 attendue)';
+  if (!((H.zone(s3, p1) === 'graveyard' && H.zone(s3, p2) === 'hand') || (H.zone(s3, p1) === 'hand' && H.zone(s3, p2) === 'graveyard'))) return 'deux pirates : une seule devait partir (' + H.zone(s3, p1) + '/' + H.zone(s3, p2) + ')';
+  // 4) Aucun Pirate en main : pas de question, deux cartes défaussées.
+  const s4 = H.game(db2); s4.phase = 'game'; s4.turn.step = 'attackers'; s4.prio = { pid: 'A', passed: [] };
+  const w4 = H.add(s4, 'A', 'armMountX', 'battlefield'); const be4 = H.add(s4, 'A', k('Grizzly Bears'), 'battlefield');
+  s4.cards[w4].attachedTo = be4; s4.cards[be4].sick = false; MT.Rules.sba(s4);
+  H.add(s4, 'A', 'plainX', 'hand'); H.add(s4, 'A', 'plainX', 'hand');
+  H.add(s4, 'A', 'drawnX', 'library'); H.add(s4, 'A', 'drawnX', 'library');
+  s4.combat = { attackers: { [be4]: 'B' }, pw: {}, blockers: {}, blockOf: {} }; s4.cards[be4].atkTurn = s4.turn.n;
+  MT.Rules._combatDamage(s4, false); H.resolve(s4);
+  if (s4.players.A.zones.hand.length !== 2) return 'sans pirate : main = ' + s4.players.A.zones.hand.length + ' (2 attendue)';
+  if ((s4.players.A.zones.graveyard || []).length !== 2) return 'sans pirate : cimetière = ' + (s4.players.A.zones.graveyard || []).length + ' (2 attendues)';
+  if (s4.log.some((e) => /au lieu de/.test(e.msg || ''))) return 'sans pirate : une question a été posée à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

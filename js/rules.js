@@ -7389,7 +7389,7 @@
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
-    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber'],
+    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber', 'UnlessType'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted', 'ClearNamedCard'],
     Bookkeeping: ['ForgetImprinted', 'NoteCards'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
@@ -10145,6 +10145,23 @@
           }
           for (const q of players('You')) {
             const before = s.players[q].zones.graveyard.slice();
+            if (p.UnlessType && (!p.Mode || p.Mode === 'TgtChoose')) {
+              // « discard two cards unless you discard a <Type> card » (Arm-Mounted Anchor, Thirst for Knowledge, Bandit's Talent) :
+              // le joueur choisit entre défausser une carte du type indiqué ou défausser les N cartes.
+              const handU = s.players[q].zones.hand.slice().filter((id) => s.cards[id]);
+              const ut = String(p.UnlessType);
+              const utOk = (id) => { const c2 = s.cards[id]; if (!c2) return false;
+                if (/^Card\.nonLand$/i.test(ut)) return !isType(s.db, c2, 'Land');
+                return isType(s.db, c2, ut.replace(/^Card\./i, '')); };
+              const candsU = handU.filter(utOk);
+              if (handU.length > 1 && candsU.length) {
+                const utLab = /^Card\.nonLand$/i.test(ut) ? 'non-terrain' : ut.replace(/^Card\./i, '').toLowerCase();
+                fgWait(s, [q], (q2, then) => addAsk(s, q2, `${pn(s, q2)} : défausser une carte ${utLab} (au lieu de ${n >= 2 ? 'deux cartes' : n + ' carte'}) ?`,
+                  { op: 'fgUnlessDisc', q: q2, ut, utLab, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, g: then && then.op === 'fgRest' ? then.g : null }, me.key),
+                  { it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberDiscarded });
+                continue;
+              }
+            }
             if (p.Mode === 'RevealYouChoose' && p.RevealNumber) {
               // « target player reveals a number of cards from their hand equal to … » : le joueur ciblé choisit
               // lesquelles lorsque sa main dépasse le nombre demandé, puis le contrôleur en choisit une.
@@ -20926,6 +20943,9 @@
     if (o.op === 'cmodetype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); if (o.g) fgDone(s, o.g, [value]); } }
+    if (o.op === 'fgUnlessPick') { const dc = s.cards[value]; if (!dc || zoneOf(s, value) !== 'hand') return false;
+      St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc });
+      if (o.g) fgDone(s, o.g, [value]); return true; }
     if (o.op === 'fgRecruit') { // « recrute » : la carte défaussée décide du jeton (non-terrain → 1/1 blanc Humain Soldat)
       const dc = s.cards[value];
       if (dc && zoneOf(s, value) === 'hand') {
@@ -21182,6 +21202,29 @@
       return true;
     }
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'fgUnlessDisc') { // « discard N cards unless you discard a <Type> card » : type indiqué ou N cartes
+      const P = s.players[o.q]; const hand = ((P || {}).zones || {}).hand || [];
+      const ut = String(o.ut || '');
+      const utOk = (id) => { const c2 = s.cards[id]; if (!c2) return false;
+        if (/^Card\.nonLand$/i.test(ut)) return !isType(s.db, c2, 'Land');
+        return isType(s.db, c2, ut.replace(/^Card\./i, '')); };
+      const cands = hand.filter((id) => s.cards[id] && utOk(id));
+      if (yes && cands.length) {
+        if (cands.length === 1) {
+          const id = cands[0]; const c2 = s.cards[id];
+          St().moveCard(s, o.q, id, { zone: 'graveyard' }, true);
+          L(s, o.q, `${pn(s, o.q)} défausse §0.`, [c2.key]); fire(s, 'oppdiscard', { pid: o.q, card: c2 });
+          if (o.g) fgDone(s, o.g, [id]);
+          return true;
+        }
+        const labels = cands.map((id) => St().cardName(s, s.cards[id]));
+        const imgs = cands.map((id) => ((s.db[s.cards[id].key] || {}).img || ''));
+        addPick(s, o.q, `§0 : quelle carte ${o.utLab || 'du type indiqué'} défausser ?`, cands, { op: 'fgUnlessPick', q: o.q, g: o.g || null }, ch.key, null, labels, imgs);
+        return true;
+      }
+      if (hand.length) addChoice(s, o.q, 'discard', Math.min(2, hand.length), null, 'effet de ' + St().cardName(s, s.cards[o.srcId] || { key: ch.key }), o.g ? { op: 'fgRest', g: o.g } : null);
+      return true;
+    }
     if (o.op === 'madness') { // Folie : la carte défaussée dans l'exil peut être lancée pour son coût de folie
       if (!c || zoneOf(s, c.id) !== 'exile') return true;
       if (yes) {
