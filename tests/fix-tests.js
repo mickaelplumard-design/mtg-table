@@ -36686,5 +36686,49 @@ t('Bonecache Overseer : activation conditionnée à 3 cartes sorties du cimetiè
   return true;
 });
 
+// Woolly Razorback : ligne Oracle unique réunissant le remplacement (« prevent all combat damage it would
+// deal ») et la statique (« and it has defender ») sous la même condition de marqueur glace.
+t('Woolly Razorback : marqueurs glace, défenseur et blessures de combat prévenues tant qu’il en a', () => {
+  const K = 'test:woolly-razorback';
+  const fiche = {
+    key: K, name: 'Woolly Razorback', nameFr: null, img: null, type: 'Creature — Boar Beast',
+    text: 'This creature enters with three ice counters on it.\nAs long as this creature has an ice counter on it, prevent all combat damage it would deal and it has defender.\nWhenever this creature blocks, remove an ice counter from it.',
+    cost: '{2}{W}{W}', cmc: 4, power: '4', toughness: '4', layout: 'normal', faces: null,
+    forge: 'Name:Woolly Razorback\nK:etbCounter:ICE:3\nR:Event$ DamageDone | Prevent$ True | IsCombat$ True | ValidSource$ Card.Self+counters_GE1_ICE | Description$ As long as CARDNAME has an ice counter on it, prevent all combat damage it would deal.\nS:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.counters_GE1_ICE | AddKeyword$ Defender | Description$ As long as CARDNAME has an ice counter on it, it has defender.\nT:Mode$ Blocks | ValidCard$ Card.Self | Execute$ TrigRemoveCounter | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME blocks, remove an ice counter from it.\nSVar:TrigRemoveCounter:DB$ RemoveCounter | CounterType$ ICE | CounterNum$ 1 | Defined$ TriggeredBlockerLKICopy',
+  };
+  const db2 = Object.assign({}, db, { [K]: fiche });
+  const cov = MT.Rules.coverage(db2, K);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const w = H.add(s, 'A', K, 'battlefield'); MT.Rules.onMove(s, s.cards[w], 'hand', 'battlefield'); MT.Rules.sba(s);
+  const ice = () => (s.cards[w].counters || {}).ice || 0;
+  if (ice() !== 3) return 'marqueurs glace à l’arrivée : ' + ice();
+  if (!MT.Rules.kwOf(s, s.cards[w]).defender) return 'défenseur manquant avec un marqueur glace';
+  if (MT.Rules.canAttack(s, s.cards[w])) return 'une créature avec défenseur ne doit pas pouvoir attaquer';
+  s.combat = { attackers: { [w]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  const b0 = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  if (s.players.B.life !== b0) return 'les blessures de combat devaient être prévenues (vie B ' + b0 + '→' + s.players.B.life + ')';
+  s.cards[w].counters.ice = 0; MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[w]).defender) return 'défenseur encore là sans marqueur glace';
+  s.combat = { attackers: { [w]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  const b1 = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  if (s.players.B.life !== b1 - 4) return 'sans marqueur, 4 blessures attendues (vie B ' + b1 + '→' + s.players.B.life + ')';
+  // Bloquer retire un marqueur glace (déclencheur Blocks par le vrai combat)
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'B', n: 7, step: 'attackers' }; s2.prio = { pid: 'B', passed: [] };
+  const wb = H.add(s2, 'A', K, 'battlefield'); MT.Rules.onMove(s2, s2.cards[wb], 'hand', 'battlefield'); MT.Rules.sba(s2);
+  const att = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'B', { type: 'attack', id: att, def: 'A' }); H.act(s2, 'B', { type: 'confirmAttack' });
+  MT.Rules.enter(s2, 'blockers');
+  H.act(s2, 'A', { type: 'block', id: wb, att }); H.act(s2, 'A', { type: 'confirmBlock' });
+  MT.Rules._combatDamage(s2, false); H.resolve(s2);
+  const iceB = (s2.cards[wb].counters || {}).ice || 0;
+  if (iceB !== 2) return 'bloquer doit retirer un marqueur glace (2 attendu, ' + iceB + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

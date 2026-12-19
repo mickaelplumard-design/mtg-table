@@ -1396,6 +1396,26 @@
           for (const sep of [' and ', ', ', ' ']) for (const bx of [b1, noSub(b1)]) for (const ax of [a1, noSub(a1)])
             if (ax + sep + bx === strip(l)) { mine = [candL[i], candL[j]]; break; }
         }
+        // … ou un REMPLACEMENT et une statique sous une condition commune (« As long as CARDNAME has an ice
+        // counter on it, prevent all combat damage it would deal AND it has defender. » — Woolly Razorback) :
+        // la condition n'est écrite qu'une fois dans l'Oracle, la statique la répète dans sa Description.
+        if (!mine.length) {
+          const sl0 = strip(l);
+          for (const rp0 of (sc.repl || [])) {
+            if (!rp0.Description || !fgRepl(sc, rp0)) continue;
+            const sr = strip(rp0.Description);
+            if (!sr || !sl0.startsWith(sr + ' ')) continue;
+            for (const stp of candL) {
+              const ss = strip(stp.Description);
+              let k = 0; while (k < sr.length && k < ss.length && sr[k] === ss[k]) k++;
+              const cut = sr.lastIndexOf(' ', k); if (cut < 0) continue;
+              const tail = ss.slice(cut + 1); if (!tail) continue;
+              for (const sep of [' and ', ', ', ' ']) if (sr + sep + tail === sl0) { mine = [stp]; break; }
+              if (mine.length) break;
+            }
+            if (mine.length) break;
+          }
+        }
         // … ou TROIS statiques Forge et plus sur une seule ligne (Tenza, Godo's Maul : « Equipped creature gets
         // +1/+1. As long as it's legendary, it gets an additional +2/+2. As long as it's red, it has trample. ») :
         // la concaténation des descriptions, dans l'ordre de la ligne, la reconstitue exactement.
@@ -9759,7 +9779,10 @@
               : (it.discGen != null && s.discAll && s.discAll.g === it.discGen) ? s.discAll.ids : [];
               const vd = it.czGen != null ? it.czValid : it.discValid;
               for (const id of batch) { const cc = cardOf(id) || s.cards[id]; if (cc && (!vd || fgValid(s, me, vd, { card: cc }))) add({ card: cc }); } break; }
-            case 'TriggeredBlocker': case 'TriggeredBlockerLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
+            // « Defined$ TriggeredBlocker » : la créature BLOQUEUSE de l'événement. Pour le déclencheur F:Blocks
+            // la carte déclencheuse EST le bloqueur (ctx.card) ; « l'autre » de l'événement est l'attaquant
+            // (Woolly Razorback : « Whenever this creature blocks, remove an ice counter from it »).
+            case 'TriggeredBlocker': case 'TriggeredBlockerLKICopy': { const bid = it.ctxBlocker || it.ctxOtherId; add(bid && s.cards[bid] ? { card: s.cards[bid] } : null); break; }
             // « Defined$ TriggeredObjectLKICopy » (Grafted Exoskeleton : « sacrifice that permanent ») : le permanent
             // dont la carte s'est détachée (passé en other de l'événement F:Unattached)
             case 'TriggeredObject': case 'TriggeredObjectLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
@@ -18844,7 +18867,7 @@
         gyVisit: fgGySelfPresent(t.fg) ? (c.gyVisit || 0) : undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
-        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : (ctrHit ? ctrHit.id : null), ctxCtrs: ctrHit ? ctrHit.list : undefined, dmg: ctx.dmg != null ? ctx.dmg : undefined, dmgMax: ctx.dmgMax != null ? ctx.dmgMax : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : (ctrHit ? ctrHit.id : null), ctxBlocker: ev === 'F:Blocks' && ctx.card ? ctx.card.id : undefined, ctxCtrs: ctrHit ? ctrHit.list : undefined, dmg: ctx.dmg != null ? ctx.dmg : undefined, dmgMax: ctx.dmgMax != null ? ctx.dmgMax : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
