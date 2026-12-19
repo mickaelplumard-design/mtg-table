@@ -410,6 +410,19 @@
         out.push({ mode: 'MustAttack', p, sc });
         continue;
       }
+      // Mode$ Continuous avec SetPower/SetToughness (Svogthos : « power and toughness are each equal to
+      // the number of creature cards in your graveyard ») : F/E dynamiques évaluées à la demande par pt().
+      if (p.Mode === 'Continuous' && (p.SetPower != null || p.SetToughness != null)) {
+        const affP = String(p.AffectedDefined || p.Affected || '').trim();
+        const okP = ['Mode', 'Affected', 'AffectedDefined', 'SetPower', 'SetToughness', 'EffectZone', 'Description'];
+        const amtP = (v) => v == null || /^[+-]?\d+$/.test(String(v)) || fgAmountOk(sc, v);
+        if (!Object.keys(p).every((k) => okP.includes(k)) || !/^(Self|Card\.Self|Card)$/.test(affP)) return null;
+        if (p.AffectedDefined && p.Affected && !/^(Self|Card\.Self|Card)$/.test(String(p.Affected).trim())) return null;
+        if (p.EffectZone && p.EffectZone !== 'Battlefield') return null;
+        if (!amtP(p.SetPower) || !amtP(p.SetToughness)) return null;
+        out.push({ mode: 'PT', p, sc });
+        continue;
+      }
       const aff = String(p.AffectedDefined || p.Affected || '').trim();
       const allowed = ['Mode', 'Affected', 'AffectedDefined', 'AddKeyword', 'Condition', 'Description', 'CharacteristicDefining'];
       if (p.Mode !== 'Continuous' || !/^(Self|Card\.Self|Card)$/.test(aff) || !Object.keys(p).every((k) => allowed.includes(k))) return null;
@@ -3808,6 +3821,14 @@
     let p = num(i.power), t = num(i.toughness);
     const f = fx(s, c);
     const sp = fgSetPT(s, c); if (sp) { if (sp.p != null) p = sp.p; if (sp.t != null) t = sp.t; }
+    // F/E caractéristiques définissantes portées par une animation Forge (staticAbilities$ : Svogthos,
+    // « power and toughness are each equal to the number of creature cards in your graveyard »).
+    if (c.anim && c.anim.stModes) for (const sm of c.anim.stModes) {
+      if (sm.mode !== 'PT') continue;
+      const av = (v) => (/^[+-]?\d+$/.test(String(v)) ? +v : fgAmount(s, { ctrl: c.ctrl }, sm.sc || {}, v, { me: c, src: c, lki: [] }));
+      if (sm.p.SetPower != null) p = av(sm.p.SetPower);
+      if (sm.p.SetToughness != null) t = av(sm.p.SetToughness);
+    }
     if (c.setT != null) t = c.setT; // endurance fixée par un effet (Arbre de la rédemption…)
     if (c.setP != null) p = c.setP;
     // « base power and toughness N/N » d'une aura / d'un équipement : remplace la valeur de base, les marqueurs s'ajoutent

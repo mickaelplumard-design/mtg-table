@@ -36303,5 +36303,37 @@ t("Campagne 631 — Tilonalli's Summoner : X jetons attaquants, exilés à la fi
   return true;
 });
 
+// Campagne 631 — Svogthos, the Restless Tomb : Animate.staticAbilities avec SetPower/SetToughness dynamiques
+// (« power and toughness are each equal to the number of creature cards in your graveyard »).
+const SVOGTHOS_631 = { key: 'svogthos631', name: 'Svogthos, the Restless Tomb', type: 'Land', cost: '', cmc: 0,
+  text: "{T}: Add {C}.\n{3}{B}{G}: Until end of turn, this land becomes a black and green Plant Zombie creature with \"This creature's power and toughness are each equal to the number of creature cards in your graveyard.\" It's still a land.",
+  forge: ["Name:Svogthos, the Restless Tomb", 'A:AB$ Mana | Cost$ T | Produced$ C | SpellDescription$ Add {C}.',
+    'A:AB$ Animate | Cost$ 3 B G | Defined$ Self | Types$ Creature,Zombie,Plant | Colors$ Black,Green | OverwriteColors$ True | staticAbilities$ Static | SpellDescription$ Until end of turn, CARDNAME becomes a black and green Plant Zombie creature with "CARDNAME\'s power and toughness are each equal to the number of creature cards in your graveyard." It\'s still a land.',
+    'SVar:Static:Mode$ Continuous | AffectedDefined$ Self | EffectZone$ Battlefield | SetPower$ X | SetToughness$ X | Description$ This creature\'s power and toughness are each equal to the number of creature cards in your graveyard.',
+    'SVar:X:Count$ValidGraveyard Creature.YouOwn'].join('\n') };
+t("Campagne 631 — Svogthos, the Restless Tomb : animation 2/2 puis 3/3 selon les créatures au cimetière", () => {
+  const dbT = Object.assign({}, db, { svogthos631: SVOGTHOS_631 });
+  const cov = MT.Rules.coverage(dbT, 'svogthos631');
+  if (cov.manual.length) return 'couverture non vide : ' + JSON.stringify(cov.manual);
+  const s = H.game(dbT); s.players.B.deck = {}; s.turn = { pid: 'A', n: 40, step: 'main1' };
+  const id = H.add(s, 'A', 'svogthos631', 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (const n of ['Mountain', 'Mountain', 'Mountain', 'Swamp', 'Forest']) { const lid = H.add(s, 'A', k(n), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: lid }); }
+  H.act(s, 'A', { type: 'activate', id, idx: 1 });
+  H.resolve(s, 5);
+  if (H.zone(s, id) !== 'battlefield') return 'la carte devait rester sur le champ de bataille';
+  const c = s.cards[id];
+  if (!MT.Rules.isType(s, c, 'Creature') || !MT.Rules.isType(s, c, 'Zombie') || !MT.Rules.isType(s, c, 'Land')) return 'types attendus Creature Zombie Land : ' + MT.Rules.info(s.db, c).type;
+  let pt1 = MT.Rules.pt(s, c);
+  if (pt1.p !== 2 || pt1.t !== 2) return `2/2 attendu (2 créatures au cimetière), ${pt1.p}/${pt1.t} obtenu`;
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  let pt2 = MT.Rules.pt(s, c);
+  if (pt2.p !== 3 || pt2.t !== 3) return `3/3 attendu après une créature de plus, ${pt2.p}/${pt2.t} obtenu`;
+  H.nextTurn(s);
+  if (MT.Rules.isType(s, s.cards[id], 'Creature')) return 'la créature devait redevenir un terrain à la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
