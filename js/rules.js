@@ -97,6 +97,7 @@
       if (/^warp(?:\s|—|–|-)/i.test(line)) { kw.warp = true; continue; } // Warp—{B}, Pay 2 life. : coût additionnel non-mana
       if (/^Prototype \{/i.test(line)) { kw.prototype = true; continue; } // 702.144 : coût alternatif lu par handAlts
       if (/^Emerge(?: from (?:artifact|creature))? \{[^}]+\}/i.test(line)) { kw.emerge = true; continue; } // 702.146 : coût alternatif lu par handAlts
+      if (/^More Than Meets the Eye \{[^}]+\}/i.test(line)) { kw.mtme = true; continue; } // Transformers : coût alternatif lu par handAlts (carte convertie)
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
       const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|freerunning|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+|firebending \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
@@ -1329,6 +1330,7 @@
     if (/^Landwalk:YourBasic$/i.test(k)) return 'walk:yourbasic'; // Domain — traversée pour chaque type de terrain de base que tu contrôles (Magnigoth Treefolk)
     if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver
     if ((m = k.match(/^Fabricate:(\d+)$/i))) return 'fabricate:' + m[1]; // Cayth : « Other nontoken creatures you control have fabricate 1 »
+    if ((m = k.match(/^Modular:(\d+)$/i))) return 'modular:' + m[1]; // Blaster, Combat DJ : « Other nontoken artifact creatures and Vehicles you control have modular 1 »
     if (/^Evolve$/i.test(k)) return 'evolve'; // Tyranid Prime, Propagator Drone : « Other creatures you control have evolve »
     if ((m = k.match(/^Firebending:(\d+)$/i))) return 'firebend:' + m[1]; // 702.188 : mot-clé accordé (Pump KW$)
     if ((m = k.match(/^(Annihilator|Bloodthirst):(\d+)$/i))) return m[1].toLowerCase() + ':' + m[2]; // mot-clé numéroté accordé (Idol of False Gods, Flayer of Loyalties)
@@ -19338,7 +19340,8 @@
       if (/^Soulbond\b/m.test(i.text) && others.length) addPick(s, c.ctrl, `Engagement d'âme (${St().cardName(s, c)}) : associer à une autre créature ?`, others.map((o) => o.id).concat('none'), { op: 'pair', id: c.id }, c.key, 0, others.map((o) => St().cardName(s, o)).concat('Non'));
       else for (const o of others) if (/^Soulbond\b/m.test(info(s.db, o).text)) { addPick(s, c.ctrl, `Engagement d'âme (${St().cardName(s, o)}) : l'associer à ${St().cardName(s, c)} ?`, [c.id, 'none'], { op: 'pair', id: o.id }, o.key, 0, [St().cardName(s, c), 'Non']); break; } }
     { const bt = s.phase === 'game' && (i.text.match(/^Bloodthirst (\d+)(?: \(|$)/m) || (Object.keys(kwOf(s, c)).find((k) => /^bloodthirst:\d+$/.test(k)) || '').match(/^bloodthirst:(\d+)$/)); if (bt && living(s).some((q) => q !== c.ctrl && s.players[q].dmgT === s.turn.n)) addCtr(s, c, '+1/+1', +bt[1]); } // 702.54 (imprimé ou accordé : Bloodlord of Vaasgoth)
-    { const md = s.phase === 'game' && i.text.match(/^Modular (\d+)(?: \(|$|\s)/m); // 702.43 : entre avec N marqueurs +1/+1
+    { // 702.43 : entre avec N marqueurs +1/+1 (imprimé ou accordé : Blaster, Combat DJ)
+      const md = s.phase === 'game' && (i.text.match(/^Modular (\d+)(?: \(|$|\s)/m) || (Object.keys(kwOf(s, c)).find((k) => /^modular:\d+$/.test(k)) || '').match(/^modular:(\d+)$/));
       if (md && +md[1] > 0) { const nn = +md[1]; addCtr(s, c, '+1/+1', nn); L(s, c.ctrl, `Modulaire ${nn} : §0 arrive avec ${nn} marqueur(s) +1/+1.`, [c.key]); } }
     if (s.phase === 'game' && /^Unleash(?: \(|$)/m.test(i.text)) { // 702.142 : arrivée facultative avec un marqueur +1/+1
       c.unleash = true;
@@ -22222,8 +22225,9 @@
           if (sf) { const lim = +sf[1], me = s.players[c.owner];
             const cands = ((me && me.zones.graveyard) || []).filter((id) => { const o = s.cards[id], d = o && s.db[o.key]; return d && /Spirit/i.test(String(d.type || '')) && (d.cmc || 0) <= lim; });
             if (cands.length) addPick(s, c.owner, `Soulshift ${lim} : renvoyer un esprit (valeur de mana ≤ ${lim}) du cimetière en main ?`, cands.concat(['none']), { op: 'soulshift' }, c.key, 0, cands.map((id) => St().cardName(s, s.cards[id])).concat(['Non'])); } }
-        { // Modulaire (702.43) : « you may put its +1/+1 counters on target artifact creature »
-          const md = String((s.db[c.key] || {}).text || '').match(/^Modular (\d+)/m);
+        { // Modulaire (702.43) : « you may put its +1/+1 counters on target artifact creature » (imprimé ou accordé)
+          let kkM = {}; try { kkM = kwOf(s, c) || {}; } catch (e) { kkM = {}; }
+          const md = String((s.db[c.key] || {}).text || '').match(/^Modular (\d+)/m) || (Object.keys(kkM).find((k) => /^modular:\d+$/.test(k)) || '').match(/^modular:(\d+)$/);
           const n = (c.lastCounters || {})['+1/+1'] || 0;
           if (md && n > 0) {
             const cands = bfCards(s).filter((o) => isCreature(s.db, o) && isType(s.db, o, 'Artifact'));

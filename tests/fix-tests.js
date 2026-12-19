@@ -12677,6 +12677,60 @@ t('Modulaire : refuser le transfert laisse les marqueurs au cimetière', () => {
   return true;
 });
 
+// Blaster, Combat DJ : « Other nontoken artifact creatures and Vehicles you control have modular 1 »
+// — mot-clé Modulaire accordé par une statique Forge (entrée avec un marqueur, transfert à la mort),
+// et ligne de mot-clé « More Than Meets the Eye {1}{R}{G} » reconnue (coût alternatif lu par handAlts).
+const dbBlast = () => Object.assign({}, db, {
+  blastt: { key: 'blastt', name: 'Blaster test', type: 'Legendary Artifact Creature — Robot', cost: '{3}', cmc: 5, power: '3', toughness: '3',
+    text: 'Other nontoken artifact creatures and Vehicles you control have modular 1. (They enter with an additional +1/+1 counter on them. When they die, you may put their +1/+1 counters on target artifact creature.)',
+    forge: 'Name:Blaster test\nS:Mode$ Continuous | Affected$ Artifact.Creature+Other+YouCtrl+!token,Vehicle.Other+YouCtrl+!token | AddKeyword$ Modular:1 | Description$ Other nontoken artifact creatures and Vehicles you control have modular 1. (They enter with an additional +1/+1 counter on them. When they die, you may put their +1/+1 counters on target artifact creature.)' },
+  artbear: { key: 'artbear', name: 'Ours artif', type: 'Artifact Creature — Bear', cost: '{1}', cmc: 1, power: '1', toughness: '1', text: '' },
+  artbear2: { key: 'artbear2', name: 'Ours artif 2', type: 'Artifact Creature — Bear', cost: '{1}', cmc: 1, power: '1', toughness: '1', text: '' },
+  mtmecard: { key: 'mtmecard', name: 'Carte MTMTE', type: 'Artifact Creature — Robot', cost: '{3}{R}{G}', cmc: 5, power: '3', toughness: '3',
+    text: 'More Than Meets the Eye {1}{R}{G} (You may cast this card converted for {1}{R}{G}.)' },
+});
+
+t('Modulaire accordé (Blaster) : un autre artefact-créature arrive avec 1 marqueur +1/+1', () => {
+  const s = H.game(dbBlast()); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'blastt', 'battlefield');
+  const m = H.add(s, 'A', 'artbear', 'battlefield');
+  MT.Rules.onMove(s, s.cards[m], 'hand', 'battlefield');
+  const n = (s.cards[m].counters || {})['+1/+1'] || 0;
+  if (n !== 1) return 'marqueurs : ' + n + ' (1 attendu)';
+  const p = MT.Rules.pt(s, s.cards[m]);
+  if (p.p !== 2 || p.t !== 2) return 'force/endurance ' + p.p + '/' + p.t + ' (2/2 attendu)';
+  return true;
+});
+
+t('Modulaire accordé (Blaster) : à la mort, le marqueur va sur l\'artefact-créature choisi', () => {
+  const s = H.game(dbBlast()); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'blastt', 'battlefield');
+  const m = H.add(s, 'A', 'artbear', 'battlefield');
+  MT.Rules.onMove(s, s.cards[m], 'hand', 'battlefield');
+  const tgt = H.add(s, 'A', 'artbear2', 'battlefield');
+  MT.Rules.onMove(s, s.cards[tgt], 'hand', 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[m], 'A', s.cards[m], 3, false); MT.Rules.sba(s);
+  if (H.zone(s, m) !== 'graveyard') return 'la créature n\'est pas morte (' + H.zone(s, m) + ')';
+  const ch = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'modular');
+  if (!ch) return 'aucune question Modulaire : ' + JSON.stringify((s.choices || []).map((x) => x.op));
+  if (!ch.options.includes(tgt)) return 'l\'artefact-créature cible n\'est pas proposé : ' + JSON.stringify(ch.options);
+  H.pickValue = tgt; H.answer(s); H.pickValue = null;
+  const n2 = (s.cards[tgt].counters || {})['+1/+1'] || 0;
+  if (n2 < 2) return 'marqueurs sur la cible : ' + n2 + ' (2 attendus : 1 entrée + 1 transféré)';
+  return true;
+});
+
+t('Blaster : les lignes « More Than Meets the Eye » et « other … have modular 1 » sont reconnues', () => {
+  const d = dbBlast();
+  const i = MT.Rules.info(d, { key: 'blastt', counters: {} });
+  if (!(i.statics || []).some((st) => (st.kw || []).includes('modular:1'))) return 'statique modular:1 non produite';
+  const c = MT.Rules.coverage(d, 'blastt');
+  if ((c.other || []).length) return 'lignes restantes : ' + JSON.stringify(c.other);
+  const im = MT.Rules.info(d, { key: 'mtmecard', counters: {} });
+  if (!im.kw || !im.kw.mtme) return 'mot-clé More Than Meets the Eye non reconnu';
+  return true;
+});
+
 // 690. Réductions Forge lues par leur filtre : valeur de mana (« Card.cmcGE7 ») et sort lancé depuis le
 // cimetière (« Card.wasCastFromYourGraveyard ») — It That Heralds the End, Thryx, Gravebreaker Lamia.
 t('It That Heralds the End : sorts incolores de valeur 7+ moins chers de {1}', () => {
