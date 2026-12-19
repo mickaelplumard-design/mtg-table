@@ -37522,5 +37522,49 @@ t('Ravenous Tyrannosaurus : les blessures en excès vont au contrôleur de la cr
   return true;
 });
 
+// Lot 758. Robaran Mercenaries : « CARDNAME has all activated abilities of all legendary creatures you control. »
+// Une statique Forge GainsAbilitiesOf$ Creature.Legendary+YouCtrl : seules les créatures légendaires du
+// contrôleur prêtent leurs capacités activées (pas les autres créatures du camp).
+t('Robaran Mercenaries : recopie les capacités activées de tes créatures légendaires, pas des autres', () => {
+  const ROB_FORGE = [
+    'Name:Robaran Mercenaries',
+    'K:Vigilance',
+    'S:Mode$ Continuous | AffectedDefined$ Self | EffectZone$ Battlefield | GainsAbilitiesOf$ Creature.Legendary+YouCtrl | Description$ CARDNAME has all activated abilities of all legendary creatures you control.',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    'test:robaran': { key: 'test:robaran', name: 'Robaran Mercenaries', type: 'Creature — Human Mercenary', cost: '{3}{W}', cmc: 4, power: '3', toughness: '4',
+      text: 'Vigilance\nThis creature has all activated abilities of all legendary creatures you control.', forge: ROB_FORGE },
+    tleg: { key: 'tleg', name: 'Test Legendary', type: 'Legendary Creature — Human', cost: '{1}{R}', cmc: 2, power: '2', toughness: '2',
+      text: '{T}: Test Legendary deals 1 damage to any target.' },
+    tplain: { key: 'tplain', name: 'Test Plain', type: 'Creature — Human', cost: '{1}{R}', cmc: 2, power: '2', toughness: '2',
+      text: '{T}: Draw a card.' },
+  });
+  const cov = MT.Rules.coverage(db2, 'test:robaran');
+  if ((cov.manual || []).length || (cov.other || []).length) return 'encore bloquée : ' + JSON.stringify([].concat(cov.manual || [], cov.other || []));
+  const s = H.game(db2);
+  const rb = H.add(s, 'A', 'test:robaran', 'battlefield');
+  H.add(s, 'A', 'tleg', 'battlefield');
+  H.add(s, 'A', 'tplain', 'battlefield');
+  MT.Rules.sba(s);
+  const acts = () => MT.Rules.info(s.db, s.cards[rb]).acts || [];
+  const ping = acts().filter((x) => /deals 1 damage to any target/i.test(x.effect || ''));
+  if (ping.length !== 1) return ping.length + ' capacité(s) légendaire(s) recopiée(s) (1 attendue)';
+  if (acts().some((x) => /draw a card/i.test(x.effect || '') && x.gainKey)) return 'capacité d’une créature non légendaire recopiée';
+  H.act(s, 'A', { type: 'activate', id: rb, idx: acts().indexOf(ping[0]) });
+  const it = (s.stack || []).find((x) => x.srcId === rb);
+  if (!it) return 'la capacité recopiée n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 19) return 'vie de B = ' + s.players.B.life + ' (19 attendu)';
+  if (!s.cards[rb].tapped) return 'Robaran Mercenaries n’a pas payé le coût {T}';
+  // Sans créature légendaire, rien n’est recopié
+  const s2 = H.game(db2);
+  const rb2 = H.add(s2, 'A', 'test:robaran', 'battlefield');
+  H.add(s2, 'A', 'tplain', 'battlefield');
+  MT.Rules.sba(s2);
+  if ((MT.Rules.info(s2.db, s2.cards[rb2]).acts || []).some((x) => x.gainKey)) return 'capacité recopiée sans créature légendaire';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1631,10 +1631,11 @@
           || (p.GainsAbilitiesOf === 'Creature.ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^[A-Z][A-Za-z]+\.YouCtrl(?:\+[^\s]+)?$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs && /^[A-Z][A-Za-z]+\.TopLibrary\+YouCtrl$/.test(String(p.GainsAbilitiesOf || '').trim()) && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Planeswalker.Other' && p.GainsValidAbilities === 'Activated.Loyalty' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
-          || (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim())));
+          || (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
+          || (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : (p.GainsAbilitiesOf === 'Card.counters_GE1_BRAIN' && p.GainsAbilitiesOfZones === 'Exile') ? 'exileCtr' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : (p.GainsAbilitiesOf === 'Card.counters_GE1_BRAIN' && p.GainsAbilitiesOfZones === 'Exile') ? 'exileCtr' : (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl') ? 'legendaryYouCtrl' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -2603,6 +2604,15 @@
           for (const o of bfCards(s)) {
             if (o.ctrl === c.ctrl || !isCreature(s.db, o)) continue;
             (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
+          }
+          continue;
+        }
+        if (st.gainFrom === 'legendaryYouCtrl') {
+          // « CARDNAME has all activated abilities of all legendary creatures you control » (Robaran Mercenaries)
+          for (const o of bfCards(s)) {
+            if (o.id === c.id || o.ctrl !== c.ctrl || !isCreature(s.db, o)) continue;
+            const oi = info(s.db, o); if (!/\bLegendary\b/.test(String(oi.type || ''))) continue;
+            (oi.acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
           }
           continue;
         }
