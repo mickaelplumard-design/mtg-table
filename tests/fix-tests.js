@@ -35686,5 +35686,81 @@ t("Intégration Friday : Unbreathing Horde — 2 blessures groupées = 1 marqueu
   return true;
 });
 
+
+// Amy Pond : « Whenever Amy Pond deals combat damage to a player, choose a suspended card you own and remove
+// that many time counters from it » (Forge : RemoveCounter | Choices$ Card.suspended+YouOwn | ChoiceZone$ Exile |
+// CounterNum$ X ; X = TriggerCount$DamageAmount). Le choix porte sur l'exil (all() ne voit que le champ de bataille).
+t('Amy Pond : blessures de combat → choix d’une carte suspendue possédée, autant de marqueurs temps que de blessures', () => {
+  const key = 'test:amypond';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Amy Pond', nameFr: null, img: null,
+    type: 'Legendary Creature — Human',
+    text: "Partner with Rory Williams (When this creature enters, target player may put Rory into their hand from their library, then shuffle.)\nWhenever Amy Pond deals combat damage to a player, choose a suspended card you own and remove that many time counters from it.\nDoctor's companion (You can have two commanders if the other is the Doctor.)",
+    cost: '{2}{R}', cmc: 3, power: '2', toughness: '2', layout: 'normal', faces: null,
+    forge: "Name:Amy Pond\nK:Partner with:Rory Williams:Rory\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigRemove | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, choose a suspended card you own and remove that many time counters from it.\nSVar:TrigRemove:DB$ RemoveCounter | Choices$ Card.suspended+YouOwn | ChoiceZone$ Exile | CounterType$ TIME | CounterNum$ X\nSVar:X:TriggerCount$DamageAmount\nK:Doctor's companion",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) carte suspendue possédée + carte suspendue adverse : seule la sienne est proposée ; 3 blessures → 3 marqueurs
+  let s = H.game(db2);
+  const amy = H.add(s, 'A', key, 'battlefield');
+  const gbA = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+  s.cards[gbA].suspended = true; s.cards[gbA].counters = { time: 5 };
+  const gbB = H.add(s, 'B', k('Hill Giant'), 'exile');
+  s.cards[gbB].suspended = true; s.cards[gbB].counters = { time: 4 };
+  MT.Rules.dealDamage(s, s.cards[amy], 'A', { pid: 'B' }, 3, true);
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  let ch = null;
+  for (let i = 0; i < 20 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question de choix posée';
+  const opts = ch.options || [];
+  if (!opts.includes(gbA) || opts.includes(gbB)) return 'choix attendu : uniquement la carte suspendue possédée par A, vu ' + JSON.stringify(opts);
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: gbA });
+  H.resolve(s);
+  if ((s.cards[gbA].counters || {}).time !== 2) return 'marqueurs temps de la carte de A = ' + JSON.stringify(s.cards[gbA].counters) + ' (2 attendus)';
+  if ((s.cards[gbB].counters || {}).time !== 4) return 'la carte suspendue de B a été modifiée : ' + JSON.stringify(s.cards[gbB].counters);
+  if ((s.choices || []).length || s.stack.length) return 'pile ou question restante';
+  // 2) aucune carte suspendue possédée : rien ne se passe, aucune question, la carte adverse reste intacte
+  s = H.game(db2);
+  const amy2 = H.add(s, 'A', key, 'battlefield');
+  const gbB2 = H.add(s, 'B', k('Hill Giant'), 'exile');
+  s.cards[gbB2].suspended = true; s.cards[gbB2].counters = { time: 4 };
+  MT.Rules.dealDamage(s, s.cards[amy2], 'A', { pid: 'B' }, 2, true);
+  H.resolve(s);
+  if ((s.choices || []).length || s.stack.length) return 'question ou pile restante sans carte possédée';
+  if ((s.cards[gbB2].counters || {}).time !== 4) return 'la carte suspendue adverse a été modifiée sans choix : ' + JSON.stringify(s.cards[gbB2].counters);
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Amy Pond — 2 blessures retirent 2 marqueurs temps d'une carte suspendue possédée, une seconde carte du même joueur reste intacte.
+t("Intégration Friday : Amy Pond — 2 blessures → 2 marqueurs temps retirés de la carte suspendue choisie", () => {
+  const key = 'test:amypond-sonde';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Amy Pond', nameFr: null, img: null, type: 'Legendary Creature — Human',
+    text: "Whenever Amy Pond deals combat damage to a player, choose a suspended card you own and remove that many time counters from it.",
+    cost: '{2}{R}', cmc: 3, power: '2', toughness: '2', layout: 'normal', faces: null,
+    forge: "Name:Amy Pond\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigRemove | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, choose a suspended card you own and remove that many time counters from it.\nSVar:TrigRemove:DB$ RemoveCounter | Choices$ Card.suspended+YouOwn | ChoiceZone$ Exile | CounterType$ TIME | CounterNum$ X\nSVar:X:TriggerCount$DamageAmount",
+  };
+  const s = H.game(db2);
+  const amy = H.add(s, 'A', key, 'battlefield');
+  const one = H.add(s, 'A', k('Grizzly Bears'), 'exile'); s.cards[one].suspended = true; s.cards[one].counters = { time: 6 };
+  const two = H.add(s, 'A', k('Hill Giant'), 'exile'); s.cards[two].suspended = true; s.cards[two].counters = { time: 3 };
+  MT.Rules.dealDamage(s, s.cards[amy], 'A', { pid: 'B' }, 2, true);
+  for (let i = 0; i < 20 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question de choix';
+  if (!(ch.options || []).includes(one) || !(ch.options || []).includes(two)) return 'les deux cartes suspendues devaient être proposées';
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: one });
+  H.resolve(s);
+  if ((s.cards[one].counters || {}).time !== 4) return 'carte choisie : marqueurs temps ' + JSON.stringify(s.cards[one].counters) + ' (4 attendus)';
+  if ((s.cards[two].counters || {}).time !== 3) return 'l’autre carte a été modifiée : ' + JSON.stringify(s.cards[two].counters);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

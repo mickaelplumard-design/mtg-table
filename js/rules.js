@@ -7504,9 +7504,9 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'SubsForEach', 'NoteDoubles'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
-    ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber'],
-    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
+    ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
+    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
@@ -11996,6 +11996,21 @@
           // « Defined$ ReplacedTarget / Self » : on retire sur les permanents désignés (pas seulement la source)
           // « Remove any number of counters from among permanents » (Eventide's Shadow) : le joueur choisit
           const anyN = String(p.CounterNum || '') === 'Any';
+          // « choose a suspended card you own and remove that many time counters from it » (Amy Pond :
+          // Choices$ Card.suspended+YouOwn | ChoiceZone$ Exile) : le choix porte sur une carte EN EXIL,
+          // que `all()` (champ de bataille) ne voit jamais. Le nombre (X = blessures du déclencheur) est calculé ici.
+          if (p.Choices && p.ChoiceZone && String(p.ChoiceZone).toLowerCase() !== 'battlefield' && !anyN) {
+            const znC = ZN[p.ChoiceZone] || String(p.ChoiceZone).toLowerCase();
+            const poolC = [].concat(...s.order.map((q) => (s.players[q] && s.players[q].zones[znC]) || [])).map((id) => s.cards[id])
+              .filter((c) => c && fgValid(s, me, p.Choices, { card: c }));
+            if (!poolC.length) { L(s, ctrl, `§0 : aucune carte à choisir pour retirer des marqueurs.`, [me.key], 'sys'); break; }
+            const nC = p.CounterNum ? amt('CounterNum') : 1;
+            if (!(nC > 0)) break;
+            addPick(s, ctrl, `${St().cardName(s, me)} : choisis la carte (${nC} marqueur(s) ${CTRL(k)} à retirer)`, poolC.map((c) => c.id),
+              { op: 'fgCtrRemovePick', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, k, n: nC, zone: znC }, me.key, null,
+              poolC.map((c) => St().cardName(s, c) + ` (${((c.counters || {})[k] || 0)})`));
+            return;
+          }
           if (anyN && p.Choices) {
             const cands = all(p.Choices).filter((c) => Object.values(c.counters || {}).some((v) => v > 0));
             if (!cands.length) break;
@@ -20758,6 +20773,23 @@
       const cr = s.cards[value]; if (!cr) return false;
       let need = o.n; for (const k of Object.keys(cr.counters || {})) { while (need > 0 && (cr.counters[k] || 0) > 0) { cr.counters[k]--; need--; } }
       L(s, ch.pid, `§0 : ${o.n} marqueur(s) retiré(s) pour lancer un sort depuis l’exil.`, [cr.key]);
+      return true;
+    }
+    if (o.op === 'fgCtrRemovePick') { // carte choisie hors du champ de bataille (exil) : retirer N marqueurs, puis suite Forge
+      const c = s.cards[value]; const me = s.cards[o.srcId];
+      if (!c || !me || zoneOf(s, c.id) !== o.zone) return false;
+      const cur = (c.counters || {})[o.k] || 0;
+      const n = Math.min(cur, o.n > 0 ? o.n : 1);
+      if (!n || ctrLocked(s, c, o.k)) return false;
+      c.counters[o.k] = cur - n; if (!c.counters[o.k]) delete c.counters[o.k];
+      L(s, ch.pid, `§0 : ${n} marqueur(s) ${CTRL(o.k)} retiré(s) de §1.`, [me.key, c.key]);
+      // 702.62 : le dernier marqueur temps retiré d'une carte suspendue permet de la lancer sans son coût
+      if (o.k === 'time' && c.suspended && zoneOf(s, c.id) === 'exile' && !((c.counters || {}).time > 0)) {
+        pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: ch.pid, text: 'Dernier marqueur temps retiré : tu peux la lancer sans payer son coût', cond: 'suspension', op: 'suspCast', needT: false, nT: 0 });
+        if (s.prio) startPrio(s, s.turn.pid);
+      }
+      const fe = me && fgEntry(s, o.it);
+      if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
     if (o.op === 'fgCtrWhich') { // quel permanent, puis combien de marqueurs
