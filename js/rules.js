@@ -1067,7 +1067,8 @@
     }
     if (fgEtbTapOk(sc, p)) return { k: 'etbSelf' }; // « enters tapped [unless …] » : lu à l'arrivée (fgEtbTap)
     { const b = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null; // « Lands you control enter untapped » (The Wandering Minstrel)
-      if (p.Event === 'Moved' && p.Destination === 'Battlefield' && p.ValidCard && !/\bSelf\b/.test(p.ValidCard) && fgKnown(p.ValidCard) && Object.keys(p).every((k) => ['Event', 'ValidCard', 'Destination', 'ReplacementResult', 'ReplaceWith', 'ActiveZones', 'Description'].includes(k))
+      if (p.Event === 'Moved' && p.Destination === 'Battlefield' && p.ValidCard && !/\bSelf\b/.test(p.ValidCard) && fgKnown(p.ValidCard) && Object.keys(p).every((k) => ['Event', 'ValidCard', 'Destination', 'ReplacementResult', 'ReplaceWith', 'ActiveZones', 'Description', 'IsPresent', 'PresentCompare'].includes(k))
+        && (p.IsPresent == null || fgKnown(p.IsPresent)) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare))
         && b && b.DB === 'Untap' && b.ETB === 'True' && b.Defined === 'ReplacedCard' && Object.keys(b).every((k) => ['DB', 'ETB', 'Defined', 'StackDescription'].includes(k))) return { k: 'etbUntap' }; }
     { const b = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null; // « If it's neither day nor night, it becomes day as CARDNAME enters » (The Celestus, Brimstone Vandal…)
       if (p.Event === 'Moved' && p.ValidCard === 'Card.Self' && p.Destination === 'Battlefield' && p.DayTime === 'Neither' && only(['ValidCard', 'Destination', 'DayTime'])
@@ -1231,7 +1232,8 @@
       r = body ? (body.DB === 'ReplaceEffect' && body.VarName === 'DamageAmount' && !body.SubAbility ? val(body.VarValue) : null) : FG_RNAME[p.ReplaceWith];
     else if (p.Event === 'GainLife' && only(['ValidPlayer']) && /^(You|Player|Opponent)?$/.test(p.ValidPlayer || ''))
       r = body ? (body.DB === 'ReplaceEffect' && body.VarName === 'LifeGained' && !body.SubAbility ? val(body.VarValue) : null) : FG_RNAME[p.ReplaceWith];
-    else if (p.Event === 'Moved' && p.Destination === 'Battlefield' && only(['ValidCard', 'Destination']) && p.ValidCard && okSpec(p.ValidCard) && !/\bSelf\b/.test(p.ValidCard) && body && body.DB === 'Tap' && body.ETB === 'True'
+    else if (p.Event === 'Moved' && p.Destination === 'Battlefield' && only(['ValidCard', 'Destination', 'IsPresent', 'PresentCompare']) && p.ValidCard && okSpec(p.ValidCard) && !/\bSelf\b/.test(p.ValidCard) && (p.IsPresent == null || fgKnown(p.IsPresent))
+      && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)) && body && body.DB === 'Tap' && body.ETB === 'True'
       && Object.keys(body).every((k) => ['DB', 'ETB', 'Defined', 'SpellDescription'].includes(k)) && (!body.Defined || body.Defined === 'ReplacedCard')) r = {};
     if (!r) return null;
     return Object.assign({ k: { CreateToken: 'tok', AddCounter: 'ctr', DamageDone: 'dmg', GainLife: 'life', Moved: 'etbTap' }[p.Event] }, r);
@@ -1252,6 +1254,8 @@
   }
   // « Spell.YouCtrl » / « Spell.Creature+YouCtrl » → filtre de carte
   function fgSaSpec(x) { const r = String(x).trim().slice(6); const a = r.replace('+', '.'); return fgKnown(a) ? a : 'Card.' + r; }
+  // Condition IsPresent$ d'une ligne R: (« tant que CARDNAME est engagée », Archelos) relue sur sa source en jeu
+  const fgReplCond = (s, o, p) => !(p && p.IsPresent) || fgCond(s, o, null, p, { srcId: o.id, ctxId: o.id }, { me: o, src: o, lki: [] }, '');
   function fgRepls(s, k) { const out = []; if (!s.players || !s.order) return out;
     // règles de remplacement portées par un emblème (DB$ Effect | ReplacementEffects$ …)
     for (const id of (s.fgEmb || [])) { const e = s.cards[id]; if (!e) continue;
@@ -18952,7 +18956,7 @@
       }
     }
     if (s.phase === 'game' && /^Exploit\b/m.test(info(s.db, c).text || '')) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'You may sacrifice a creature.', exploit: true, targets: [] }); L(s, c.ctrl, '⚡ Capacité déclenchée de §0 : « Exploiter »', [c.key], 'trigger'); }
-    const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }));
+    const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }) && fgReplCond(s, o, p));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
     c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
     if (c.enterKw) { if (from === 'stack') c.permKw = Object.assign({}, c.permKw, c.enterKw); c.enterKw = null; } // octroi durable reçu comme sort (Animate Keywords$ Permanent)
@@ -19214,7 +19218,7 @@
   function enterTappedUnless(s, c, i) {
     if (s.phase !== 'game') return;
     // « … enter untapped » : remplace « arrive engagé » (le contrôleur choisit l'ordre, 616.1 ; dégagé est toujours à son avantage)
-    if (fgRepls(s, 'etbUntap').some(([o, p]) => fgValid(s, o, p.ValidCard, { card: c }))) { if (c.tapped) L(s, c.ctrl, `§0 arrive dégagé(e).`, [c.key], 'sys'); c.tapped = false; return; }
+    if (fgRepls(s, 'etbUntap').some(([o, p]) => fgValid(s, o, p.ValidCard, { card: c }) && fgReplCond(s, o, p))) { if (c.tapped) L(s, c.ctrl, `§0 arrive dégagé(e).`, [c.key], 'sys'); c.tapped = false; return; }
     if (fgEtbTap(s, c, i)) return;
     const t = i.text; let m;
     const ET = 'enters(?: the battlefield)?';

@@ -35762,5 +35762,72 @@ t("Intégration Friday : Amy Pond — 2 blessures → 2 marqueurs temps retirés
   return true;
 });
 
+
+// 1229. Archelos, Lagoon Mystic : les autres permanents arrivent engagés tant qu'il est engagé, dégagés tant qu'il est dégagé
+t('Archelos, Lagoon Mystic : autres permanents engagés/dégagés selon son état', () => {
+  const FG = 'Name:Archelos, Lagoon Mystic\n' +
+    'R:Event$ Moved | ValidCard$ Permanent | Destination$ Battlefield | IsPresent$ Card.Self+tapped | ReplaceWith$ ETBTapped | ReplacementResult$ Updated | ActiveZones$ Battlefield | Description$ As long as CARDNAME is tapped, other permanents enter tapped.\n' +
+    'SVar:ETBTapped:DB$ Tap | ETB$ True | Defined$ ReplacedCard\n' +
+    'R:Event$ Moved | ValidCard$ Permanent | Destination$ Battlefield | IsPresent$ Card.Self+untapped | ReplaceWith$ ETBUntapped | ReplacementResult$ Updated | ActiveZones$ Battlefield | Description$ As long as NICKNAME is untapped, other permanents enter untapped.\n' +
+    'SVar:ETBUntapped:DB$ Untap | ETB$ True | Defined$ ReplacedCard';
+  const db2 = Object.assign({}, db, {
+    farch: { key: 'farch', name: 'Archelos, Lagoon Mystic', type: 'Legendary Creature — Turtle Druid', cost: '{1}{B}{G}{U}', cmc: 4, power: '2', toughness: '4', text: 'As long as Archelos, Lagoon Mystic is tapped, other permanents enter tapped.\nAs long as Archelos, Lagoon Mystic is untapped, other permanents enter untapped.', forge: FG },
+    fours: { key: 'fours', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    fterre: { key: 'fterre', name: 'Test Terre', type: 'Land', text: 'This land enters tapped.' },
+  });
+  const entrer = (etat, ckey) => {
+    const s = H.game(db2);
+    const arch = H.add(s, 'A', 'farch', 'battlefield'); MT.Rules.sba(s);
+    if (etat === 'engagee') s.cards[arch].tapped = true;
+    const cid = H.add(s, 'A', ckey, 'hand');
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'cast', id: cid, free: true });
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(cid)) return { err: 'la carte n’est pas arrivée sur le champ de bataille' };
+    return { tapped: !!s.cards[cid].tapped };
+  };
+  // 1) Archelos engagé : une créature jouée arrive engagée
+  const r1 = entrer('engagee', 'fours');
+  if (r1.err) return 'Archelos engagé, créature : ' + r1.err;
+  if (!r1.tapped) return 'Archelos engagé : la créature arrive dégagée (engagée attendue)';
+  // 2) Archelos dégagé : la même créature arrive dégagée
+  const r2 = entrer('degagee', 'fours');
+  if (r2.err) return 'Archelos dégagé, créature : ' + r2.err;
+  if (r2.tapped) return 'Archelos dégagé : la créature arrive engagée (dégagée attendue)';
+  // 3) Archelos dégagé : un terrain « arrive engagé » arrive dégagé
+  const r3 = entrer('degagee', 'fterre');
+  if (r3.err) return 'Archelos dégagé, terrain : ' + r3.err;
+  if (r3.tapped) return 'Archelos dégagé : le terrain qui entre engagé reste engagé (dégagé attendu)';
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : Archelos, Lagoon Mystic — engagé, deux créatures successives arrivent engagées ; dégagé, la suivante arrive dégagée.
+t('Intégration Friday : Archelos, Lagoon Mystic — deux arrivées de suite selon son état', () => {
+  const FG = 'Name:Archelos, Lagoon Mystic\n' +
+    'R:Event$ Moved | ValidCard$ Permanent | Destination$ Battlefield | IsPresent$ Card.Self+tapped | ReplaceWith$ ETBTapped | ReplacementResult$ Updated | ActiveZones$ Battlefield | Description$ As long as CARDNAME is tapped, other permanents enter tapped.\n' +
+    'SVar:ETBTapped:DB$ Tap | ETB$ True | Defined$ ReplacedCard\n' +
+    'R:Event$ Moved | ValidCard$ Permanent | Destination$ Battlefield | IsPresent$ Card.Self+untapped | ReplaceWith$ ETBUntapped | ReplacementResult$ Updated | ActiveZones$ Battlefield | Description$ As long as NICKNAME is untapped, other permanents enter untapped.\n' +
+    'SVar:ETBUntapped:DB$ Untap | ETB$ True | Defined$ ReplacedCard';
+  const db2 = Object.assign({}, db, {
+    farch: { key: 'farch', name: 'Archelos, Lagoon Mystic', type: 'Legendary Creature — Turtle Druid', cost: '{1}{B}{G}{U}', cmc: 4, power: '2', toughness: '4', text: 'As long as Archelos, Lagoon Mystic is tapped, other permanents enter tapped.\nAs long as Archelos, Lagoon Mystic is untapped, other permanents enter untapped.', forge: FG },
+  });
+  const s = H.game(db2);
+  const arch = H.add(s, 'A', 'farch', 'battlefield');
+  s.turn = { pid: 'A', n: 20, step: 'main1' };
+  s.cards[arch].tapped = true;
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: b1, free: true });
+  H.resolve(s);
+  if (H.zone(s, b1) !== 'battlefield' || !s.cards[b1].tapped) return 'Archelos engagé : la première créature devait arriver engagée';
+  s.cards[arch].tapped = false;
+  const b2 = H.add(s, 'A', k('Hill Giant'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: b2, free: true });
+  H.resolve(s);
+  if (H.zone(s, b2) !== 'battlefield' || s.cards[b2].tapped) return 'Archelos dégagé : la seconde créature devait arriver dégagée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
