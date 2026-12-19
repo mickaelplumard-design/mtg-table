@@ -36047,5 +36047,66 @@ t('Prophetic Titan : CharmNum SVar (délire) — un mode sans délire, les deux 
   return true;
 });
 
+// Campagne 631 — Death's Oasis : le filtre Forge « Creature.YouOwn+cmcLTY » (SVar:Y =
+// TriggeredCard$CardManaCost) était refusé par fgKnown, donc tout le déclencheur restait hors
+// couverture. cmc/ power/ toughness acceptent désormais une lettre de SVar (Y), résolue par
+// fgAmount depuis la carte déclencheuse. Vérifie aussi la capacité activée (plus grande valeur de mana).
+const OASIS_631 = { key: 'oasis631', name: "Death's Oasis", type: 'Enchantment', cost: '{1}{B}{G}', cmc: 3,
+  text: "Whenever a nontoken creature you control dies, mill two cards. Then return a creature card with lesser mana value than the creature that died from your graveyard to your hand.\n{1}, Sacrifice this enchantment: You gain life equal to the highest mana value among creatures you control.",
+  forge: ['Name:Death\'s Oasis',
+    'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.YouCtrl+!token | TriggerZones$ Battlefield | Execute$ TrigMill | TriggerDescription$ Whenever a nontoken creature you control dies, mill two cards. Then return a creature card with lesser mana value than the creature that died from your graveyard to your hand.',
+    'SVar:TrigMill:DB$ Mill | NumCards$ 2 | Defined$ You | SubAbility$ DBReturn',
+    'SVar:DBReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | ChangeType$ Creature.YouOwn+cmcLTY | Hidden$ True | ChangeNum$ 1',
+    'SVar:Y:TriggeredCard$CardManaCost',
+    'A:AB$ GainLife | Cost$ 1 Sac<1/CARDNAME> | LifeAmount$ X | SpellDescription$ You gain life equal to the highest mana value among creatures you control.',
+    'SVar:X:Count$Valid Creature.YouCtrl$GreatestCardManaCost'].join('\n') };
+const STAG_631 = { key: 'stag631', name: 'Stag de test', type: 'Creature — Elk', cost: '{2}{G}', cmc: 3, power: '3', toughness: '3', text: '' };
+t("Death's Oasis : cmcLTY sur SVar Y — renvoie la créature de valeur inférieure à celle qui est morte", () => {
+  const dbO = Object.assign({}, db, { oasis631: OASIS_631, stag631: STAG_631 });
+  const setup = (deadKey) => {
+    const s = H.game(dbO); for (const p of ['A', 'B']) s.players[p].deck = {};
+    const oasis = H.add(s, 'A', 'oasis631', 'battlefield');
+    const dead = H.add(s, 'A', deadKey, 'battlefield');
+    H.add(s, 'A', k('Lightning Bolt'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');  // cmc 2
+    const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');   // cmc 4
+    s.players.A.zones.battlefield = s.players.A.zones.battlefield.filter((x) => x !== dead);
+    s.players.A.zones.graveyard.push(dead);
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[dead], pid: 'A', from: 'battlefield', to: 'graveyard' });
+    H.resolve(s);
+    return { s, oasis, dead, bear, giant };
+  };
+  // 1) Mort d'une créature cmc 3 : seule Grizzly Bears (cmc 2) est renvoyable, Hill Giant (cmc 4) non.
+  {
+    const { s, bear, giant } = setup('stag631');
+    if (s.players.A.zones.library.length !== 0) return 'la moulure de 2 cartes n’a pas eu lieu (bibliothèque : ' + s.players.A.zones.library.length + ')';
+    if (s.players.A.zones.graveyard.length !== 5) return 'cimetière : ' + s.players.A.zones.graveyard.length + ' (5 attendues : 2 + 1 morte + 2 meulées)';
+    if (!s.players.A.search || s.players.A.search.zone !== 'graveyard') return 'aucune fenêtre de choix dans le cimetière';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: giant });
+    if (s.players.A.zones.hand.includes(giant)) return 'Hill Giant (cmc 4) ne doit pas pouvoir être renvoyé';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: bear });
+    if (!s.players.A.zones.hand.includes(bear)) return 'Grizzly Bears (cmc 2) devrait être en main';
+  }
+  // 2) Mort d'une créature cmc 2 : aucune carte de valeur inférieure → pas de fenêtre, rien ne remonte.
+  {
+    const { s, giant } = setup(k('Grizzly Bears'));
+    if (s.players.A.search) return 'aucune carte valide : la fenêtre de choix ne devrait pas s’ouvrir';
+    if (!s.players.A.zones.graveyard.includes(giant)) return 'Hill Giant (cmc 4) devait rester au cimetière';
+  }
+  // 3) Capacité activée : gain de vie = plus grande valeur de mana parmi tes créatures.
+  {
+    const { s, oasis } = setup('stag631');
+    s.players.A.zones.hand = []; s.players.A.search = null;
+    H.add(s, 'A', k('Hill Giant'), 'battlefield'); // cmc 4
+    s.players.A.pool = { B: 1 }; s.prio = { pid: 'A', passed: [] };
+    const act = (MT.Rules.info(s.db, s.cards[oasis]).acts || []).findIndex((a) => /sacrif/i.test(a.cost || ''));
+    if (act < 0) return 'capacité de sacrifice introuvable';
+    H.act(s, 'A', { type: 'activate', id: oasis, idx: act });
+    H.resolve(s); MT.Rules.sba(s);
+    if (s.players.A.life !== 24) return 'gain de vie attendu 4 (20 → 24) : ' + s.players.A.life;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
