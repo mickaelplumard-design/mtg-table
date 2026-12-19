@@ -193,6 +193,11 @@
       if (!m) continue;
       let cond = (m[1] + m[2]).toLowerCase().replace(/cardname/g, 'CARDNAME');
       const eff = m[3];
+      const visitReturn = /^if you roll a ([1-6]), (you may return (?:CARDNAME|this card) from your graveyard to the battlefield\.?$)/i.exec(eff);
+      if (cond === 'whenever you roll to visit your attractions' && visitReturn) {
+        out.push({ ev: 'F:RolledDie', f: { visitReturn: +visitReturn[1] }, cond, eff: visitReturn[2], text: line });
+        continue;
+      }
       // « When CARDNAME enters and whenever X, effect » : deux capacités déclenchées, pas une seule
       { const sp = cond.match(/^(.*?)\s+and\s+(whenever\s.+)$/i);
         if (sp && /^when/.test(sp[1])) {
@@ -972,6 +977,8 @@
         if (sc2.length && sc2[0][1] >= 0.6 && (!other || other[1] < sc2[0][1] - 0.1)) { mine = same.map(([p]) => p); mine.forEach((p) => used.add(p)); }
       }
       // Effet Forge utilisable seulement si le déclencheur est compris (sinon condition cachée possible)
+      // Le texte gère déjà le retour depuis le cimetière, y compris le choix que le script peut omettre.
+      if (trig.some((t) => t.text === line && t.f.visitReturn)) continue;
       if (mine.length && mine[0].Execute && ok(mine[0])) for (const t of trig) if (t.text === line) { t.fgx = mine[0].Execute; t.fgOpt = !!mine[0].OptionalDecider; t.fgDesc = mine[0].TriggerDescription; }
       if (!mine.length || !mine.every(ok)) continue; // Forge ne décrit pas (entièrement) cette ligne : on garde la lecture du texte
       replaced.add(line);
@@ -14134,7 +14141,7 @@
         const c = self(); if (!c) return; const u = manaUnits(s, c); if (u) addMana(s, ctrl, u, null, c);
       }],
       // « Return CARDNAME from your graveyard to the battlefield (tapped) » (Squelette réassemblé…)
-      [/^return CARDNAME from your graveyard to the battlefield( tapped)?$/, (m) => {
+      [/^return (?:CARDNAME|this card) from your graveyard to the battlefield( tapped)?$/, (m) => {
         if (it.trig && src && (sourceChanged() || zoneOf(s, src.id) !== 'graveyard')) return;
         const c = src && s.cards[src.id]; if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
         St().moveCard(s, ctrl, c.id, { zone: 'battlefield' }, true); if (m[1]) c.tapped = true;
@@ -19079,7 +19086,8 @@
       const pz = s.players[q] && s.players[q].zones; if (!pz) continue;
       for (const id of pz.graveyard || []) {
         const o = s.cards[id]; if (!o || !o.key || cands.includes(o)) continue;
-        if (info(s.db, o).trig.some((t) => t.fg && /(?:^|,)\s*Graveyard\s*(?:,|$)/.test(String(t.fg.TriggerZones || '')))) cands = cands.concat([o]);
+        if (info(s.db, o).trig.some((t) => (ev === 'F:RolledDie' && ctx.visit && t.f && t.f.visitReturn)
+          || (t.fg && /(?:^|,)\s*Graveyard\s*(?:,|$)/.test(String(t.fg.TriggerZones || ''))))) cands = cands.concat([o]);
       }
       // « TriggerZones$ Exile » (Deep-Sea Kraken, Nihilith…) : la carte suspendue en exil déclenche depuis l'exil
       for (const id of pz.exile || []) {
@@ -19190,7 +19198,7 @@
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
         ctxAttach: ev === 'F:Attached' && ctx.card && ctx.other ? { rev: ctx.card.attachRev, entry: ctx.card.bfEntry, hostEntry: ctx.other.bfEntry || 0 } : undefined,
-        gyVisit: fgGySelfPresent(t.fg) ? (c.gyVisit || 0) : undefined,
+        gyVisit: (fgGySelfPresent(t.fg) || (t.f && t.f.visitReturn)) ? (c.gyVisit || 0) : undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
         ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : (ctrHit ? ctrHit.id : null), ctxBlocker: ev === 'F:Blocks' && ctx.card ? ctx.card.id : undefined, ctxCtrs: ctrHit ? ctrHit.list : undefined, dmg: ctx.dmg != null ? ctx.dmg : undefined, dmgMax: ctx.dmgMax != null ? ctx.dmgMax : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
@@ -19294,6 +19302,7 @@
     const f = t.f || {}; const act = s.turn.pid;
     if (t.fg) return fgMatch(s, c, t, ctx);
     switch (t.ev) {
+      case 'F:RolledDie': return !!f.visitReturn && ctx.visit === true && ctx.dmg === f.visitReturn && ctx.pid === c.owner && zoneOf(s, c.id) === 'graveyard';
       case 'upkeep': case 'draw': case 'main1': case 'combat': case 'end':
         if (f.who === 'ench') return !!(c.enchPlayer && c.enchPlayer === act);
         return f.who === 'you' ? c.ctrl === act : f.who === 'opp' ? c.ctrl !== act : true;

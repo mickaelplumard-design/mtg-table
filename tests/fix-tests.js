@@ -38367,5 +38367,48 @@ SVar:CantActivate:Mode$ CantBeActivated | ValidCard$ Card.IsRemembered | ValidSA
   return true;
 });
 
+for (const withForge of [false, true]) t(`"Lifetime" Pass Holder : retour facultatif sur un 6 de visite (${withForge ? 'Forge' : 'Oracle'})`, () => {
+  const name = '"Lifetime" Pass Holder';
+  const text = 'This creature enters tapped.\nWhen this creature dies, open an Attraction.\nWhenever you roll to visit your Attractions, if you roll a 6, you may return this card from your graveyard to the battlefield.';
+  const forge = `Name:${name}
+R:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplacementResult$ Updated | ReplaceWith$ ETBTapped | Description$ CARDNAME enters tapped.
+SVar:ETBTapped:DB$ Tap | Defined$ Self | ETB$ True
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigOpenAttraction | TriggerDescription$ When CARDNAME dies, open an Attraction.
+SVar:TrigOpenAttraction:DB$ OpenAttraction
+T:Mode$ RolledDie | TriggerZones$ Graveyard | Execute$ TrigReturn | ValidResult$ 6 | RolledToVisitAttractions$ True | ValidPlayer$ You | TriggerDescription$ Whenever you roll to visit your Attractions, if you roll a 6, you may return CARDNAME from your graveyard to the battlefield.
+SVar:TrigReturn:DB$ ChangeZone | Defined$ Self | Origin$ Graveyard | Destination$ Battlefield`;
+  const s = H.game({ ...db, passHolder: { name, text, forge: withForge ? forge : '', type: 'Creature — Zombie Guest', cost: '{B}', power: '2', toughness: '1' } });
+  const R = MT.Rules, move = MT.State._.moveCard;
+  const id = H.add(s, 'A', 'passHolder', 'battlefield');
+  const witness = H.add(s, 'B', 'passHolder', 'graveyard');
+  s.players.A.attr = ['Information Booth'];
+  for (let i = 0; i < 6; i++) H.add(s, 'A', 'Island', 'library');
+  R.dealDamage(s, null, 'B', s.cards[id], 2, false); R.sba(s); H.resolve(s);
+  if (!s.players.A.zones.graveyard.includes(id) || !bfCardsOf(s, 'A').some((c) => R.isType(s, c, 'Attraction'))) return 'la mort doit ouvrir une attraction';
+  const visit = (r) => {
+    const rnd = Math.random; Math.random = () => (r - 0.5) / 6;
+    try { R.enter(s, 'bcombat'); } finally { Math.random = rnd; }
+  };
+  const queued = () => s.stack.filter((it) => it.srcId === id || it.srcId === witness);
+  R._fg.fire(s, 'F:RolledDie', { pid: 'A', dmg: 6 });
+  if (queued().length) return 'un 6 hors visite ne doit rien déclencher';
+  visit(1);
+  if (queued().length) return 'un résultat autre que 6 ne doit rien déclencher';
+  visit(6);
+  if (queued().length !== 1 || queued()[0].srcId !== id) return 'le 6 de visite doit déclencher uniquement le retour de la carte du visiteur';
+  const oldYes = H.yes;
+  try { H.yes = false; H.resolve(s); } finally { H.yes = oldYes; }
+  if (!s.players.A.zones.graveyard.includes(id)) return 'le refus doit laisser la carte au cimetière';
+  visit(6);
+  move(s, 'A', id, { zone: 'exile' }, true); move(s, 'A', id, { zone: 'graveyard' }, true);
+  H.resolve(s);
+  if (!s.players.A.zones.graveyard.includes(id)) return 'une nouvelle arrivée au cimetière ne doit pas revenir via l’ancien déclencheur';
+  visit(6);
+  try { H.yes = true; H.resolve(s); } finally { H.yes = oldYes; }
+  if (!s.players.A.zones.battlefield.includes(id) || !s.cards[id].tapped) return 'en acceptant, la carte doit revenir engagée';
+  if (s.log.some((e) => /✋/.test(e.msg))) return 'le scénario ne doit demander aucune action manuelle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
