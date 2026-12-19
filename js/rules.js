@@ -5514,7 +5514,7 @@
     const rmk = (k) => i.rmods.find((m) => m.k === k);
     // Coût alternatif en mana d'une statique MayPlay (« MayPlayAltManaCost$ U », Glimpse the Cosmos)
     const altCostFg = (v) => /^[WUBRG](?: ?[WUBRG])*$/.test(String(v || '')) ? '{' + String(v).trim().split(/\s+/).join('}{') + '}' : undefined;
-    const mp0 = c.mayPlay && c.mayPlay.pid === pid && !(c.mayPlay.zones && !c.mayPlay.zones.includes(loc.zone)) && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
+    const mp0 = c.mayPlay && c.mayPlay.pid === pid && !(c.mayPlay.zones && !c.mayPlay.zones.includes(loc.zone)) && (!c.mayPlay.filt || matchF(s, c, c.mayPlay.filt)) && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
     // Limite « MayPlayLimit$ N » (comptée par tour dans p.fgMayU) et couche temporaire « lancer sans payer »
     // posée par-dessus une permission permanente (Court of Locthwain).
     const limUsed = (m) => { const u = m && m.lim && (p.fgMayU || {})[m.limKey]; return !!(u && s.turn && u.t === s.turn.n && u.n >= m.lim); };
@@ -8570,7 +8570,7 @@
       if (!names.length && !out.length) return rps.map((rp0) => ({ k: 'repl', rp: rp0 }));
     }
     if (!names.length && !out.length) return 'sans statique';
-    const REM = /^(Card|Permanent|Land|Creature)\.(IsRemembered(\+nonLand)?|nonLand\+IsRemembered)$/;
+    const REM = /^(Card|Permanent|Land|Creature)\.(?:IsRemembered|nonLand\+IsRemembered)(?:\+[A-Za-z0-9!]+)*$/; // « Card.IsRemembered+Red+nonLand » (Chandra, Dressed to Kill)
     const only = (st, ks) => Object.keys(st).every((k) => ks.includes(k));
     const eot = FG_EDUR[dur] === 'turn';
     for (const n of names) {
@@ -12083,6 +12083,10 @@
               for (const q of ps0) s.players[q].noGainT = nn;
               L(s, ctrl, `Les adversaires de ${pn(s, ctrl)} ne peuvent pas gagner de points de vie ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys'); continue; }
             if (k === 'may') {
+              // Restriction de la permission : « You may cast red spells from among them this turn » (Chandra,
+              // Dressed to Kill) → Affected$ Card.IsRemembered+Red+nonLand. Les mots-clés hors IsRemembered/nonLand
+              // (couleur, type…) restreignent les cartes jouables ; sans ça tout le lot exilé était lançable.
+              const faMay = String(st.Affected || '').replace(/^(?:Card|Permanent|Land|Creature)\./, '').split('+').filter((x) => x && !/^(?:IsRemembered|nonLand)$/.test(x)).join(' ');
               // Permission sur une carte que l'effet ne mémorise pas encore (Urabrask : la carte est exilée
               // par le remplacement de pioche qui suit) : la statique reste sur l'emblème et runDrawRep la
               // posera sur la carte retenue (MayPlayPlayer$ CardOwner = le propriétaire de la carte).
@@ -12097,6 +12101,7 @@
               if (hImp) { for (const oid of (hImp.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id && oid !== c.id) oc.mayPlay = null; } }
               const zMay = String(st.AffectedZone || 'Exile').split(',').map((x) => x.trim().toLowerCase());
               if (!zMay.includes(zoneOf(s, c.id)) || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
+              if (faMay && !matchF(s, c, faMay)) continue;
               // « its owner may cast it » (EffectOwner$ TargetedOwner) : la permission appartient au
               // PROPRIÉTAIRE de la carte exilée, pas au contrôleur de l'effet (Aerial Extortionist).
               const mpPid = (/^(?:TargetedOwner|Owner)$/.test(String(own0 || '')) || /^Card\.?Owner$/i.test(String(st.MayPlayPlayer || ''))) && c.owner ? c.owner : ctrl;
@@ -12110,7 +12115,7 @@
                 // la couche temporaire s'ajoute sans écraser la permission permanente.
                 prev.freeT = { n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim, limKey };
               } else {
-                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, zones: zMay, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null, impHost: impHost0 ? me.id : undefined };
+                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, zones: zMay, filt: faMay || undefined, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null, impHost: impHost0 ? me.id : undefined };
               }
               L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
               }

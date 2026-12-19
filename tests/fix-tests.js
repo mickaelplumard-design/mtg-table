@@ -38008,5 +38008,52 @@ t("Curse of Unbinding : l'entretien du joueur enchanté révèle jusqu'à une cr
   return true;
 });
 
+// Lot 767 : Chandra, Dressed to Kill — le −7 exile les cinq premières cartes puis la statique Forge
+// `MayPlay$ True | Affected$ Card.IsRemembered+Red+nonLand` (STPlay2) restreint le lancement aux sorts rouges
+// non-terrain exilés. Le filtre combiné (IsRemembered+couleur+nonLand) était refusé par fgWhy et la permission
+// ne gardait aucune restriction : la clause restée manuelle, puis le filtre de couleur est lu à la pose comme au lancement.
+t("Chandra, Dressed to Kill : le −7 exilé cinq cartes, seuls les sorts rouges non-terrain sont lançables ce tour", () => {
+  const FC = "Name:Chandra, Dressed to Kill\nA:AB$ Mana | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | Produced$ R | SubAbility$ DBDealDamage | SpellDescription$ Add {R}. CARDNAME deals 1 damage to up to one target player or planeswalker.\nSVar:DBDealDamage:DB$ DealDamage | ValidTgts$ Player,Planeswalker | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Select up to one target player or planeswalker | NumDmg$ 1\nA:AB$ Dig | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | Defined$ You | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect | StackDescription$ SpellDescription | SpellDescription$ Exile the top card of your library. If it's red, you may cast it this turn.\nSVar:DBEffect:DB$ Effect | Name$ Chandra, Dressed to Kill's Effect — +1 May Play | ConditionDefined$ Remembered | ConditionPresent$ Card.Red | ConditionCompare$ GE1 | RememberObjects$ RememberedCard | StaticAbilities$ STPlay | SubAbility$ DBCleanup | ForgetOnMoved$ Exile\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:STPlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered+nonLand | AffectedZone$ Exile | Description$ You may cast the exiled card this turn.\nA:AB$ Dig | Cost$ SubCounter<7/LOYALTY> | Planeswalker$ True | Ultimate$ True | Defined$ You | DigNum$ 5 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect2 | StackDescription$ SpellDescription | SpellDescription$ Exile the top five cards of your library. You may cast red spells from among them this turn. You get an emblem with \"Whenever you cast a red spell, this emblem deals X damage to any target, where X is the amount of mana spent to cast that spell.\"\nSVar:DBEffect2:DB$ Effect | Name$ Chandra, Dressed to Kill's Effect — Ultimate May Play | RememberObjects$ RememberedCard | StaticAbilities$ STPlay2 | SubAbility$ DBEffect3 | ForgetOnMoved$ Exile\nSVar:DBEffect3:DB$ Effect | Name$ Emblem — Chandra, Dressed to Kill | Triggers$ TRSpellCast | Duration$ Permanent | SubAbility$ DBCleanup\nSVar:STPlay2:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered+Red+nonLand | AffectedZone$ Exile | Description$ You may cast red spells from among the exiled cards this turn.\nSVar:TRSpellCast:Mode$ SpellCast | ValidCard$ Card.Red | ValidActivatingPlayer$ You | TriggerZones$ Command | Execute$ TrigDealDamage | TriggerDescription$ Whenever you cast a red spell, this emblem deals X damage to any target, where X is the amount of mana spent to cast that spell.\nSVar:TrigDealDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ X\nSVar:X:TriggeredCard$CastTotalManaSpent";
+  const db2 = Object.assign({}, db, {
+    chd767: { key: 'chd767', name: 'Chandra, Dressed to Kill', type: 'Legendary Planeswalker — Chandra', cost: '{1}{R}{R}', cmc: 3, loyalty: '3',
+      text: "+1: Add {R}. Chandra deals 1 damage to up to one target player or planeswalker.\n+1: Exile the top card of your library. If it's red, you may cast it this turn.\n−7: Exile the top five cards of your library. You may cast red spells from among them this turn. You get an emblem with \"Whenever you cast a red spell, this emblem deals X damage to any target, where X is the amount of mana spent to cast that spell.\"",
+      forge: FC },
+  });
+  const cov = MT.Rules.coverage(db2, 'chd767');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  s.players.A.zones.hand = []; s.players.A.zones.battlefield = []; s.players.A.zones.exile = []; s.players.A.zones.library = [];
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'library');
+  const mtn = H.add(s, 'A', k('Mountain'), 'library');
+  const cs = H.add(s, 'A', k('Counterspell'), 'library');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'library');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const chd = H.add(s, 'A', 'chd767', 'battlefield');
+  s.cards[chd].counters['loyauté'] = 7; MT.Rules.sba(s);
+  // mana disponible de toutes les couleurs pour que seul le filtre de permission décide
+  for (const [lk, n] of [[k('Mountain'), 2], [k('Island'), 2], [k('Forest'), 1], [k('Swamp'), 1], [k('Plains'), 1]]) {
+    for (let i = 0; i < n; i++) { const l = H.add(s, 'A', lk, 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  }
+  const idx = MT.Rules.info(db2, s.cards[chd]).acts.findIndex((a) => a.loyalty === -7);
+  if (idx < 0) return 'capacité −7 introuvable : ' + JSON.stringify(MT.Rules.info(db2, s.cards[chd]).acts.map((a) => a.loyalty));
+  MT.Rules.action(s, 'A', { type: 'activate', id: chd, idx });
+  if (!s.stack.length) return 'la capacité −7 n’est pas allée sur la pile';
+  try { H.resolve(s, 100); } catch (e) { return 'exception: ' + e.message; }
+  for (const id of [bolt, mtn, cs, ring, bears]) if (!s.players.A.zones.exile.includes(id)) return 'carte non exilée : ' + (s.cards[id].key);
+  if (s.cards[chd].counters['loyauté'] !== 0) return 'loyauté = ' + s.cards[chd].counters['loyauté'] + ' (0 attendu)';
+  const can = (id) => MT.Rules.castCheck(s, 'A', id);
+  const oBolt = can(bolt), oCs = can(cs), oRing = can(ring);
+  if (!oBolt.ok) return 'le sort rouge exilé devrait être lançable : ' + JSON.stringify(oBolt);
+  if (oCs.ok) return 'un sort bleu exilé ne devrait pas être lançable (filtre Red ignoré)';
+  if (oRing.ok) return 'un artefact non rouge exilé ne devrait pas être lançable';
+  // le sort rouge est réellement lancé depuis l'exil
+  H.act(s, 'A', { type: 'cast', id: bolt, targets: [{ pid: 'B' }] });
+  try { H.resolve(s, 100); } catch (e) { return 'exception au lancement : ' + e.message; }
+  if (H.zone(s, bolt) === 'exile') return 'le sort rouge n’a pas quitté l’exil après le lancement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
