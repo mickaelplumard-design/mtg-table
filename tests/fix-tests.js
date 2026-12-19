@@ -30924,6 +30924,50 @@ t('The Valeyard : un adversaire qui affronte un choix crapuleux le fait une fois
   return true;
 });
 
+// Davros, Dalek Creator : Defined$ Opponent.LostLifeThisTurn GE3 (comparaison de filtre joueur) et
+// VillainousChoice à plusieurs adversaires (vcRest : chacun répond à tour de rôle).
+t('Davros, Dalek Creator : jeton Dalek et choix crapuleux réservés aux adversaires ayant perdu 3 PV ou plus ce tour-ci', () => {
+  const key = k('Davros, Dalek Creator');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const run = (lossB, lossC, choice) => {
+    const s = H.game3(db); s.turn = { pid: 'A', n: 5, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+    H.add(s, 'B', k('Grizzly Bears'), 'hand'); H.add(s, 'B', k('Hill Giant'), 'hand');
+    H.add(s, 'C', k('Forest'), 'hand');
+    const bolt = k('Lightning Bolt');
+    if (lossB) MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: bolt, targets: [] }, `You lose ${lossB} life.`, null);
+    if (lossC) MT.Rules._apply(s, { kind: 'ability', ctrl: 'C', key: bolt, targets: [] }, `You lose ${lossC} life.`, null);
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+    const picks = [];
+    for (let i = 0; i < 20 && (s.stack.length || (s.choices || []).length); i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.kind === 'pick' && /choix crapuleux/.test(ch.q)) { picks.push(ch.pid); MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: choice }); }
+        else H.answer(s);
+      } else MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    }
+    const logs = H.log(s, 30).join(' / ');
+    if (/✋|À faire à la main/.test(logs)) throw new Error('ligne manuelle : ' + logs);
+    const bf = s.players.A.zones.battlefield.map((id) => s.db[s.cards[id].key].name);
+    return { picks, dalek: bf.filter((n) => n === 'Dalek').length, handA: s.players.A.zones.hand.length, handB: s.players.B.zones.hand.length };
+  };
+  const r1 = run(3, 0, 'Discard');
+  if (r1.picks.join() !== 'B') return 'seul Bob (3 PV perdus) doit choisir : ' + JSON.stringify(r1);
+  if (r1.dalek !== 1) return 'jeton Dalek manquant : ' + JSON.stringify(r1);
+  if (r1.handB !== 1) return 'Discard doit faire défausser Bob (2 → 1) : ' + JSON.stringify(r1);
+  if (r1.handA !== 0) return 'choix Discard ne doit pas faire piocher A : ' + JSON.stringify(r1);
+  const r2 = run(3, 3, 'Draw');
+  if (r2.picks.join() !== 'B,C') return 'Bob puis Carla doivent choisir : ' + JSON.stringify(r2);
+  if (r2.handA !== 2) return 'Draw deux fois : A doit piocher 2 : ' + JSON.stringify(r2);
+  if (r2.dalek !== 1) return 'jeton Dalek manquant (2) : ' + JSON.stringify(r2);
+  const r3 = run(2, 1, 'Draw');
+  if (r3.picks.length || r3.dalek !== 0) return 'personne sous 3 PV perdus : ni jeton ni choix : ' + JSON.stringify(r3);
+  return true;
+});
+
 // Lot 648. Nœud Forge Attach (plusieurs objets, hôte Defined$ / Choices$ / ValidTgts, RememberAttached$ True),
 // ciblage « any number of target … » suivi des cibles fixes de la chaîne (603.3d) et source DelayTriggerRemembered.
 

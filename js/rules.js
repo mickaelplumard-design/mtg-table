@@ -452,7 +452,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -548,6 +548,9 @@
           if (props.includes('!Active') && act) return false;
         }
         if (props.includes('LostLifeThisTurn')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; return !!(s.turn && s.players[o.pid] && pst(s, o.pid).lost > 0); }
+        // « Opponent.LostLifeThisTurn GE3 » (Davros, Dalek Creator : « each opponent who lost 3 or more life this turn »)
+        { const lc0 = props.map((x) => /^LostLifeThisTurn (GE|LE|EQ|GT|LT)([0-9]+)$/.exec(x)).find(Boolean);
+          if (lc0) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; if (!(s.turn && s.players[o.pid] && fgCmp(pst(s, o.pid).lost || 0, lc0[1], +lc0[2]))) return false; } }
         // « Opponent.castSpellThisTurn » / « Opponent.attackedWithCreaturesThisTurn » (Angelic Arbiter)
         if (props.includes('castSpellThisTurn')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
           if (!(s.turn && s.castsT && s.castsT.n === s.turn.n && (s.castsT.by || []).includes(o.pid))) return false; }
@@ -567,7 +570,7 @@
           if (props.includes('TriggeredActivator') || props.includes('TriggeredPlayer')) { if (actP == null || o.pid !== actP) return false; }
           if (props.includes('!TriggeredActivator') || props.includes('!TriggeredPlayer')) { if (actP != null && o.pid === actP) return false; }
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -9796,7 +9799,7 @@
             if (tc && fgValid(s, me, mTCD[1], { card: tc })) add({ card: tc });
             continue;
           }
-          if (/^(?:You|Opponent|Player)\.(?:NonActive|LostLifeThisTurn|descended|withMostLife|attackedYouTheirLastTurn|IsCorrupted)$/.test(d0)) {
+          if (/^(?:You|Opponent|Player)\.(?:NonActive|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|descended|withMostLife|attackedYouTheirLastTurn|IsCorrupted)$/.test(d0)) {
             for (const q of living(s)) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
             continue;
           }
@@ -12690,9 +12693,15 @@
             L(s, ctrl, `Les ${n} prochaines blessures infligées à ${o.pid ? pn(s, o.pid) : '§1'} ce tour-ci seront prévenues (§0).`, o.pid ? [me.key] : [me.key, o.card.key]); }
           break; }
         case 'VillainousChoice': { // choix crapuleux : un adversaire choisit l'option (répété par AdditionalVillainousChoice, The Valeyard)
-          const q = players('Opponent')[0]; if (!q) break; const ch = String(p.Choices).split(',').map((x) => x.trim()); const lab = (r) => String((fgNode(sc, r) || {}).SpellDescription || r).replace(/CARDNAME/g, St().cardName(s, me));
-          const extra = fgStatsAll(s, 'AdditionalVillainousChoice').reduce((n, [o, vp]) => n + (fgValid(s, o, vp.Affected || 'Opponent', { pid: q }) ? (+vp.AdditionalVillainousChoice || 1) : 0), 0);
-          addPick(s, q, `${St().cardName(s, me)} : choix crapuleux — choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, vcLeft: extra }, it.key, 0, ch.map(lab));
+          // Defined$ filtre les joueurs qui affrontent le choix (« Opponent.LostLifeThisTurn GE3 », Davros) ;
+          // chacun répond à tour de rôle (vcRest porte les suivants), sans Defined : un adversaire.
+          const qs = p.Defined ? defd(p.Defined).map((o) => o.pid).filter((x) => x && s.players[x] && !s.players[x].lost) : players('Opponent').slice(0, 1);
+          if (!qs.length) break; const ch = String(p.Choices).split(',').map((x) => x.trim()); const lab = (r) => String((fgNode(sc, r) || {}).SpellDescription || r).replace(/CARDNAME/g, St().cardName(s, me));
+          const mk = (q, rest) => {
+            const extra = fgStatsAll(s, 'AdditionalVillainousChoice').reduce((n, [o, vp]) => n + (fgValid(s, o, vp.Affected || 'Opponent', { pid: q }) ? (+vp.AdditionalVillainousChoice || 1) : 0), 0);
+            addPick(s, q, `${St().cardName(s, me)} : choix crapuleux — choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, vcLeft: extra, vcRest: rest, vcChoices: ch, vcLabels: ch.map(lab) }, it.key, 0, ch.map(lab));
+          };
+          mk(qs[0], qs.slice(1));
           return;
         }
         case 'Cloak': { // voiler : manifester avec la protection (ward) {2}
@@ -21381,10 +21390,15 @@
       if (me && (!fe || !fe.sc.svar[value])) { const sc0 = fgScript(txtDb(s.db, me), info(s.db, me).name); if (sc0 && sc0.svar[value]) fe = { sc: sc0 }; }
       if (!fe || !fe.sc.svar[value]) return false;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${String((fgNode(fe.sc, value) || {}).SpellDescription || value).replace(/CARDNAME/g, '~')} » (§0).`, [ch.key]);
-      const cx = { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last || [] }; forgeRun(s, o.it, fe.sc, value, cx);
+      const cx = { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last || [], remP: ch.pid }; forgeRun(s, o.it, fe.sc, value, cx);
       if (o.vcLeft > 0) { // « they face that choice an additional time » (The Valeyard) : le même choix est reposé une fois de plus
         L(s, ch.pid, `${pn(s, ch.pid)} affronte à nouveau le choix crapuleux (§0).`, [ch.key]);
         addPick(s, ch.pid, ch.q, ch.options, Object.assign({}, o, { vcLeft: o.vcLeft - 1 }), ch.key, 0, ch.labels);
+        return true;
+      }
+      if (o.vcRest && o.vcRest.length) { // « each opponent … faces a villainous choice » (Davros) : le joueur suivant répond
+        const q2 = o.vcRest[0];
+        addPick(s, q2, ch.q, o.vcChoices || ch.options, Object.assign({}, o, { vcRest: o.vcRest.slice(1) }), ch.key, 0, o.vcLabels || ch.labels);
         return true;
       }
       if (o.rest) forgeRun(s, o.it, fe.sc, o.rest, Object.assign(cx, { ok: false, opt: false }));
