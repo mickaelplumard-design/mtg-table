@@ -916,7 +916,7 @@
       && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmpOk(p.SVarCompare) && cmpOk(p.PresentCompare)
       && (p.PresentZone == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.PresentZone)) && (p.PresentDefined == null || p.PresentDefined === 'Self')
       && (p.CounterType == null || /^[A-Z0-9]+$/.test(p.CounterType)) && (p.Number == null || /^\d+$/.test(p.Number)) && (p.OneOff == null || p.OneOff === 'True')
-      && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
+      && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded' || (p.Mode === 'Attached' && fgChosenAttachClone(fgNode(sc, p.Execute)))) && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
       && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
@@ -924,7 +924,7 @@
       && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'Alone'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
       && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
     // Adopter uniquement la famille dont la durée et les modèles sont implémentés.
-    return ok(p) && (p.Mode !== 'Attached' || fgExiledAttachClone(fgNode(sc, p.Execute)));
+    return ok(p) && (p.Mode !== 'Attached' || fgAttachClone(fgNode(sc, p.Execute)));
   }
   function forgeTriggers(d, name, text, trig) {
     if (!d || !d.forge) return trig;
@@ -991,6 +991,15 @@
         used.add(p);
         out.push({ ev: ev0, fg: p, f: {}, cond: m0[1], eff: m0[2], text: s0, fgx: p.Execute, fgOpt: !!p.OptionalDecider, fgDesc: p.TriggerDescription });
       } }
+    // Déclencheur statique Forge (Static$ True) écrit en texte statique (« Enchanted creature is a copy of the
+    // chosen creature. » — Metamorphic Alteration) : l'événement Attached déclenche l'effet sans passer par la pile.
+    for (const p of fts) {
+      if (p.Mode !== 'Attached' || p.Static !== 'True' || used.has(p) || !p.Execute || !p.TriggerDescription || !ok(p)) continue;
+      const d0 = fgNorm(stripName(String(p.TriggerDescription)));
+      const hitLine = lines2(text).find((l) => fgNorm(stripName(l)) === d0); if (!hitLine) continue;
+      used.add(p);
+      out.push({ ev: 'F:' + p.Mode, fg: p, f: {}, cond: String(p.TriggerDescription).split(',')[0], eff: hitLine, text: hitLine, fgx: p.Execute, fgOpt: !!p.OptionalDecider, fgDesc: p.TriggerDescription });
+    }
     return trig.filter((t) => !replaced.has(t.text)).concat(out);
   }
   // Capacités activées : la ligne « A:AB$ … | SpellDescription$ … » qui correspond à l'effet (entrée « A#n »)
@@ -3764,6 +3773,14 @@
       && p.ChoiceZone === 'Exile' && p.Choices === 'Creature.ExiledWithSource'
       && !Object.keys(p).some((k) => !['DB', 'Duration', 'CloneTarget', 'ChoiceZone', 'Choices', 'ChoiceTitle'].includes(k));
   }
+  // « Enchanted creature is a copy of the chosen creature » (Metamorphic Alteration) : l'aura choisit un modèle
+  // à l'arrivée (K:ETBReplacement) et l'hôte en devient une copie tant qu'elle reste attachée.
+  function fgChosenAttachClone(p) {
+    return !!p && p.DB === 'Clone' && p.Duration === 'UntilUnattached' && p.CloneTarget === 'Enchanted'
+      && p.Defined === 'ChosenCard'
+      && !Object.keys(p).some((k) => !['DB', 'Duration', 'CloneTarget', 'Defined'].includes(k));
+  }
+  function fgAttachClone(p) { return fgExiledAttachClone(p) || fgChosenAttachClone(p); }
   function attachedCloneValid(s, host, o) {
     const src = s.cards[o.src];
     return !!src && src.attachedTo === host.id && src.attachRev === o.rev && src.bfEntry === o.entry
@@ -3780,7 +3797,8 @@
   }
   function attachedClone(s, pid, o, id) {
     const host = s.cards[o.host], src = s.cards[o.src], model = s.cards[id];
-    if (!host || !model || !attachedCloneValid(s, host, o) || !fgValid(s, src, 'Creature.ExiledWithSource', { card: model })) return;
+    if (!host || !src || !model || !attachedCloneValid(s, host, o) || (o.kind === 'chosen' ? !(src.chosenCards || []).includes(id) : !fgValid(s, src, 'Creature.ExiledWithSource', { card: model }))) return;
+    if (host.attachClone && host.copyOf === model.key && host.attachClone.src === o.src && host.attachClone.rev === o.rev && host.attachClone.entry === o.entry && host.attachClone.model === model.key) return;
     const saved = {};
     for (const k of ATTACH_COPY_FIELDS) { if (host[k] !== undefined) saved[k] = host[k]; delete host[k]; }
     host.attachClone = { ...o, saved, prev: host.attachClone || null, model: model.key };
@@ -6957,7 +6975,7 @@
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
         c.zT = s.turn ? s.turn.n : 0; c.zFrom = it.from || 'stack'; // « entered this turn » (ThisTurnEntered) : un sort résolu arrive ce tour-ci
         c.castHand = it.from === 'hand' && !it.copy; // « if you didn't cast it from your hand » (Chainer, Twilight Diviner)
-        if (tgt) { c.attachedTo = tgt.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, tgt); }
+        if (tgt) { c.attachedTo = tgt.id; c.attachRev = (c.attachRev || 0) + 1; if (MT.State._.fanAttached) MT.State._.fanAttached(s, tgt); }
         { const tp = /enchant player/i.test(i.text) && it.targets[0] && it.targets[0].pid; // « Enchant player » (Curse of Opulence)
           if (tp && s.players[tp] && s.players[tp].lost !== true) { c.enchPlayer = tp; L(s, it.ctrl, `§0 est attaché(e) au joueur ${pn(s, tp)}.`, [c.key]); } }
         if (it.giftAsk) c.giftP = !!it.giftTo;
@@ -8993,7 +9011,7 @@
         if (!tp.Execute || !fgTOk(sc, tp0)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && !fgExiledAttachClone(p) && (p.ChoiceZone === 'Exile' || !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && !fgAttachClone(p) && (p.ChoiceZone === 'Exile' || !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && !(((/^A#/.test(ref)) || ((sc.trig || []).some((t) => /this ability/i.test(t.TriggerDescription || '')))) && (p.ValidTgts || p.Defined)))))) return 'clone';
@@ -11721,6 +11739,14 @@
               .filter((model) => model && fgValid(s, src, p.Choices, { card: model }));
             if (pool.length === 1) attachedClone(s, ctrl, o, pool[0].id);
             else if (pool.length > 1) addPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte exilée à copier', pool.map((model) => model.id), o, me.key, null, pool.map((model) => St().cardName(s, model)));
+            break;
+          }
+          if (fgChosenAttachClone(p)) { // « Enchanted creature is a copy of the chosen creature » (Metamorphic Alteration)
+            const src = cardOf(me.id), host = src && src.attachedTo && cardOf(src.attachedTo);
+            const mid = src && (src.chosenCards || [])[0], model = mid && cardOf(mid);
+            if (!src || !host || !model) break;
+            const o = { op: 'fgAttachedClone', host: host.id, src: src.id, rev: src.attachRev || 0, entry: src.bfEntry, hostEntry: host.bfEntry || 0, kind: 'chosen' };
+            attachedClone(s, ctrl, o, mid);
             break;
           }
           // « jusqu'à ton prochain tour » (Taskmaster) : la copie survit au tour adverse, effacée au début du nôtre.
@@ -22662,6 +22688,20 @@
   }
   function sba(s) {
     for (const c of bfCards(s)) if (c.attachClone) expireAttachedClone(s, c);
+    // « Enchanted creature is a copy of the chosen creature » (Metamorphic Alteration) : statique portée par une
+    // aura attachée, appliquée dès que la créature-modèle a été choisie (ETBReplacement) et tant que l'attachement dure.
+    for (const c of bfCards(s)) {
+      if (!c.attachedTo) continue;
+      if (c.fgChosenClone == null) {
+        const tg = (info(s.db, c).trig || []).find((t) => t.fg && t.fg.Mode === 'Attached' && t.fg.Static === 'True');
+        c.fgChosenClone = !!(tg && fgChosenAttachClone(fgNode(fgScript(s.db[c.copyOf || c.key], info(s.db, c).name), tg.fg.Execute)));
+      }
+      if (!c.fgChosenClone) continue;
+      const host = s.cards[c.attachedTo]; const mid = (c.chosenCards || [])[0]; const model = mid && s.cards[mid];
+      if (!host || !model) continue;
+      const o = { op: 'fgAttachedClone', host: host.id, src: c.id, rev: c.attachRev || 0, entry: c.bfEntry, hostEntry: host.bfEntry || 0, kind: 'chosen' };
+      if (!host.attachClone || host.attachClone.src !== c.id || host.attachClone.rev !== o.rev || host.attachClone.entry !== o.entry || host.attachClone.model !== model.key) attachedClone(s, c.ctrl, o, mid);
+    }
     // Règle 122.3 : annuler les marqueurs opposés sur un même permanent (y compris posés hors addCtr)
     if (s.players && s.order) for (const q3 of s.order) { const P4 = s.players[q3]; if (!P4) continue;
       for (const id3 of (P4.zones.battlefield || [])) { const c3 = s.cards[id3]; if (c3 && c3.counters && c3.counters['+1/+1'] && c3.counters['-1/-1']) annihilateCtr(s, c3); } }

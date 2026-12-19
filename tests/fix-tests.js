@@ -37867,5 +37867,48 @@ t('Ghost of Ramirez DePietro : cible une carte défaussée ou meulée ce tour (p
   return true;
 });
 
+// Metamorphic Alteration : l'aura choisie à l'arrivée et l'hôte devient une copie du modèle choisi tant qu'elle reste attachée
+t('Metamorphic Alteration : l’enchantée devient une copie de la créature choisie, et redevient elle-même au détachement', () => {
+  const MA_FORGE = [
+    'Name:Metamorphic Alteration',
+    'K:Enchant:Creature',
+    'K:ETBReplacement:Other:ChooseCreature',
+    "SVar:ChooseCreature:DB$ ChooseCard | Defined$ You | Mandatory$ True | Choices$ Creature.Other | SpellDescription$ As CARDNAME enters, choose a creature.",
+    'T:Mode$ Attached | ValidSource$ Card.Self | Static$ True | Execute$ DBClone | TriggerDescription$ Enchanted creature is a copy of the chosen creature.',
+    'SVar:DBClone:DB$ Clone | Defined$ ChosenCard | CloneTarget$ Enchanted | Duration$ UntilUnattached'
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    'test:metaalt': { key: 'test:metaalt', name: 'Metamorphic Alteration', type: 'Enchantment — Aura', cost: '{1}{U}', cmc: 2,
+      text: 'As Metamorphic Alteration enters, choose a creature.\nEnchanted creature is a copy of the chosen creature.', forge: MA_FORGE },
+    'test:meta-model': { key: 'test:meta-model', name: 'Test Meta Model', type: 'Creature — Angel', cost: '{4}{W}{W}', cmc: 6,
+      power: '4', toughness: '4', text: 'Flying' }
+  });
+  const cov = MT.Rules.coverage(db2, 'test:metaalt');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 94, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const model = H.add(s, 'A', 'test:meta-model', 'battlefield');
+  const aura = H.add(s, 'A', 'test:metaalt', 'hand');
+  H.act(s, 'A', { type: 'cast', id: aura, free: true, targets: [{ id: host }] });
+  const stItem = s.stack.find((x) => x.cardId === aura);
+  if (!stItem) return 'le sort d’aura n’est pas sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: stItem.sid, targets: [{ id: host }] });
+  H.multiValues = [model];
+  try { H.resolve(s); } finally { H.multiValues = null; }
+  MT.Rules.sba(s); // répondre au choix via H.answer n'appelle pas after() : passe d'état explicite
+  if (!s.cards[host].copyOf) return 'l’hôte n’est pas devenu une copie après la résolution : ' + JSON.stringify(H.log(s, 6));
+  if (s.cards[host].copyOf !== 'test:meta-model') return 'copie de la mauvaise carte : ' + s.cards[host].copyOf;
+  const pt1 = MT.Rules.pt(s, s.cards[host]);
+  if (pt1.p !== 4 || pt1.t !== 4) return 'force/endurance de la copie = ' + pt1.p + '/' + pt1.t + ' (4/4 attendu)';
+  // l'aura quitte le champ : la créature reprend son identité
+  MT.State._.moveCard(s, 'A', aura, { zone: 'graveyard' }, true);
+  MT.Rules.sba(s);
+  if (s.cards[host].copyOf) return 'la copie devait s’effacer quand l’aura quitte le champ : ' + s.cards[host].copyOf;
+  const pt2 = MT.Rules.pt(s, s.cards[host]);
+  if (pt2.p !== 2 || pt2.t !== 2) return 'force/endurance après détachement = ' + pt2.p + '/' + pt2.t + ' (2/2 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
