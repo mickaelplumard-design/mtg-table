@@ -34710,5 +34710,66 @@ t('Araumi of the Dead Tide : la carte du cimetière gagne « Encore {coût de ma
   return true;
 });
 
+// Mornsong Aria : « At the beginning of each player's draw step, that player loses 3 life, searches their
+// library for a card, puts it into their hand, then shuffles. » — ChangeZone avec DefinedPlayer$ TriggeredPlayer
+// refusé par fgWhy (« param DefinedPlayer ») puis, même accepté, la recherche s'ouvrait sur la bibliothèque du
+// CONTRÔLEUR (repli [it.ctrl]) au lieu de celle du joueur dont c'est l'étape de pioche.
+const MORNSONG_ARIA = {
+  key: 'mornsongAriaX', name: 'Mornsong Aria', nameFr: null, img: '', type: 'Legendary Enchantment',
+  text: "Players can't draw cards or gain life.\nAt the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+  cost: '{1}{B}{B}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal',
+  forge: [
+    'Name:Mornsong Aria', 'ManaCost:1 B B', 'Types:Legendary Enchantment',
+    "S:Mode$ CantDraw | Description$ Players can't draw cards or gain life.",
+    "S:Mode$ CantGainLife | Secondary$ True | Description$ Players can't draw cards or gain life.",
+    "T:Mode$ Phase | Phase$ Draw | TriggerZones$ Battlefield | Execute$ TrigDrain | TriggerDescription$ At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+    'SVar:TrigDrain:DB$ LoseLife | Defined$ TriggeredPlayer | LifeAmount$ 3 | SubAbility$ DBTutor',
+    'SVar:DBTutor:DB$ ChangeZone | DefinedPlayer$ TriggeredPlayer | Origin$ Library | Destination$ Hand | ChangeType$ Card | ChangeNum$ 1 | Mandatory$ True'
+  ].join('\n')
+};
+
+t('Mornsong Aria : à l’étape de pioche de chaque joueur, ce joueur perd 3 PV et cherche dans SA bibliothèque', () => {
+  const db2 = Object.assign({}, db, { mornsongAriaX: MORNSONG_ARIA });
+  const cov = MT.Rules.coverage(db2, 'mornsongAriaX');
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game';
+  H.add(s, 'A', 'mornsongAriaX', 'battlefield');
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  MT.Rules.enter(s, 'draw');
+  if (s.players.B.zones.hand.length) return 'B a pioché malgré « Players can’t draw cards »';
+  H.resolve(s);
+  if (s.players.B.life !== 17) return 'vie de B = ' + s.players.B.life + ' (17 attendu)';
+  if (s.players.A.life !== 20) return 'la vie de A a bougé : ' + s.players.A.life;
+  if (!(s.players.B.searching && s.players.B.search)) return 'aucune recherche ouverte pour B';
+  if (s.players.A.searching) return 'la recherche s’est ouverte pour le contrôleur A au lieu de B';
+  if ((s.players.B.search.zone || 'library') !== 'library') return 'recherche dans ' + s.players.B.search.zone;
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: bearB });
+  H.resolve(s);
+  if (!s.players.B.zones.hand.includes(bearB)) return 'la carte cherchée n’est pas arrivée dans la main de B';
+  if (s.players.A.zones.hand.length) return 'une carte est arrivée dans la main de A';
+  if (s.players.B.searching) return 'la recherche de B est restée ouverte';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // Étape de pioche de A : c'est A qui perd 3 PV et cherche ; la bibliothèque de B ne bouge pas.
+  const s2 = H.game(db2); s2.phase = 'game';
+  H.add(s2, 'A', 'mornsongAriaX', 'battlefield');
+  const libB2 = H.add(s2, 'B', k('Grizzly Bears'), 'library');
+  const libA2 = H.add(s2, 'A', k('Grizzly Bears'), 'library');
+  s2.turn = { pid: 'A', n: 4, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  MT.Rules.enter(s2, 'draw');
+  H.resolve(s2);
+  if (s2.players.A.life !== 17) return 'vie de A à son étape de pioche = ' + s2.players.A.life + ' (17 attendu)';
+  if (s2.players.B.life !== 20) return 'la vie de B a bougé pendant le tour de A : ' + s2.players.B.life;
+  if (!(s2.players.A.searching && s2.players.A.search)) return 'aucune recherche ouverte pour A';
+  if (s2.players.B.zones.library[0] !== libB2) return 'la bibliothèque de B a été touchée';
+  MT.Rules.action(s2, 'A', { type: 'searchPick', id: libA2 });
+  H.resolve(s2);
+  if (!s2.players.A.zones.hand.includes(libA2)) return 'A n’a pas reçu sa carte';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
