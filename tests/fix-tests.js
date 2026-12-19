@@ -35490,5 +35490,77 @@ t("Intégration Friday : The Celestus — la nuit reste la nuit à l'entrée, le
   return true;
 });
 
+// 1103. Norn's Annex : « Creatures can't attack you or planeswalkers you control unless their controller
+// pays {W/P} for each of those creatures » (Forge CantAttackUnless Cost$ WP) — payé en {W} si possible,
+// sinon 2 PV par créature attaquante, et seulement contre le contrôleur de la statique.
+t("Norn's Annex : coût {W/P} par créature attaquante — {W} si disponible, sinon 2 PV", () => {
+  const dbN = Object.assign({}, db, {
+    norn: { key: 'norn', name: "Norn's Annex", type: 'Artifact', cost: '{3}{W}{W}', cmc: 5,
+      text: "({W/P} can be paid with either {W} or 2 life.)\nCreatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures.",
+      forge: "Name:Norn's Annex\nTypes:Artifact\nS:Mode$ CantAttackUnless | ValidCard$ Creature | Target$ You,Planeswalker.YouCtrl | Cost$ WP | Description$ Creatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures." },
+  });
+  const cov = MT.Rules.coverage(dbN, 'norn');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(dbN); s.phase = 'game'; s.turn = { pid: 'A', n: 80, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const at = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[at].sick = false;
+    H.add(s, 'B', 'norn', 'battlefield');
+    s.combat = { attackers: {}, pw: {}, blockers: {}, blocked: {}, declared: false };
+    return { s, at };
+  };
+  // 1) sans {W} : 2 PV par créature attaquante
+  let r = mk();
+  H.act(r.s, 'A', { type: 'attack', id: r.at, def: 'B' });
+  H.act(r.s, 'A', { type: 'confirmAttack' });
+  if (r.s.players.A.life !== 18) return 'sans {W}, 2 PV attendus (vie ' + r.s.players.A.life + ')';
+  if (!r.s.combat || !r.s.combat.declared || r.s.combat.attackers[r.at] !== 'B') return 'l’attaque n’a pas été déclarée';
+  // 2) avec un Blanc : {W} payé, aucun PV perdu
+  r = mk();
+  const pl = H.add(r.s, 'A', k('Plains'), 'battlefield');
+  H.act(r.s, 'A', { type: 'attack', id: r.at, def: 'B' });
+  H.act(r.s, 'A', { type: 'confirmAttack' });
+  if (r.s.players.A.life !== 20) return 'avec un Blanc, aucun PV ne devait être perdu (vie ' + r.s.players.A.life + ')';
+  if (!r.s.cards[pl].tapped) return 'le Blanc n’a pas été engagé pour payer {W/P}';
+  // 3) deux attaquantes sans blanc : 2 PV chacune
+  r = mk();
+  const at2 = H.add(r.s, 'A', k('Grizzly Bears'), 'battlefield'); r.s.cards[at2].sick = false;
+  H.act(r.s, 'A', { type: 'attack', id: r.at, def: 'B' });
+  H.act(r.s, 'A', { type: 'attack', id: at2, def: 'B' });
+  H.act(r.s, 'A', { type: 'confirmAttack' });
+  if (r.s.players.A.life !== 16) return 'deux attaquantes : 4 PV attendus (vie ' + r.s.players.A.life + ')';
+  // 4) multi : attaquer un autre joueur que le contrôleur de Norn's Annex ne coûte rien
+  const s3 = H.game3(dbN); s3.phase = 'game'; s3.turn = { pid: 'A', n: 81, step: 'attackers' }; s3.prio = { pid: 'A', passed: [] };
+  const a3 = H.add(s3, 'A', k('Grizzly Bears'), 'battlefield'); s3.cards[a3].sick = false;
+  H.add(s3, 'B', 'norn', 'battlefield');
+  s3.combat = { attackers: {}, pw: {}, blockers: {}, blocked: {}, declared: false };
+  H.act(s3, 'A', { type: 'attack', id: a3, def: 'C' });
+  H.act(s3, 'A', { type: 'confirmAttack' });
+  if (s3.players.A.life !== 20) return 'attaquer un autre joueur ne doit rien coûter (vie ' + s3.players.A.life + ')';
+  return true;
+});
+
+// Sonde indépendante d'intégration : Norn's Annex — un Blanc disponible paie {W} pour une seule attaquante, la seconde paie 2 PV.
+t("Intégration Friday : Norn's Annex — {W} pour la 1re attaquante puis 2 PV pour la 2e", () => {
+  const dbN = Object.assign({}, db, {
+    norn: { key: 'norn', name: "Norn's Annex", type: 'Artifact', cost: '{3}{W}{W}', cmc: 5,
+      text: "({W/P} can be paid with either {W} or 2 life.)\nCreatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures.",
+      forge: "Name:Norn's Annex\nTypes:Artifact\nS:Mode$ CantAttackUnless | ValidCard$ Creature | Target$ You,Planeswalker.YouCtrl | Cost$ WP | Description$ Creatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures." },
+  });
+  const s = H.game(dbN); s.phase = 'game'; s.turn = { pid: 'A', n: 90, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[a1].sick = false;
+  const a2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[a2].sick = false;
+  const pl = H.add(s, 'A', k('Plains'), 'battlefield');
+  H.add(s, 'B', 'norn', 'battlefield');
+  s.combat = { attackers: {}, pw: {}, blockers: {}, blocked: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: a1, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: a2, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.players.A.life !== 18) return 'vie attendue 18 (un Blanc + 2 PV), observée ' + s.players.A.life;
+  if (!s.cards[pl].tapped) return 'le Blanc devait être engagé pour la première attaquante';
+  if (!s.combat.declared || s.combat.attackers[a1] !== 'B' || s.combat.attackers[a2] !== 'B') return 'les deux attaques devaient être déclarées';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1651,7 +1651,7 @@
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
         FlipCoinMod: { Result: /^(True|False)$/, CheckSVar: /./ },
-        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->Any(?:Color|Type)$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
+        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(?:\d+|X|(?:\d+|2[WUBRG]|[WUBRG]P|[WUBRG]{1,2}|C)(?:\s+(?:\d+|2[WUBRG]|[WUBRG]P|[WUBRG]{1,2}|C))*)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->Any(?:Color|Type)$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
         CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
         CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn))*$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
@@ -2910,7 +2910,7 @@
       if (/^If a creature you control would deal damage to a permanent or player, it deals double that damage instead/i.test(l)) out.push({ k: 'dmgDouble' });
       if (/^If one or more \+1\/\+1 counters would be put on a creature you control, that many plus one/i.test(l)) out.push({ k: 'ctrPlusOne' });
       // Prison fantomatique, Propagande : « Creatures can't attack you unless their controller pays {2} for each creature… »
-      if ((m = l.match(/^Creatures can't attack you(?: or planeswalkers you control)? unless their controller pays \{(\d+)\} for each (?:creature they control that's attacking you|of those creatures)/i))) out.push({ k: 'atkTax', n: +m[1] });
+      if ((m = l.match(/^Creatures can't attack you(?: or planeswalkers you control)? unless their controller pays \{(\d+|[WUBRG]\/P)\} for each (?:creature they control that's attacking you|of those creatures)/i))) out.push({ k: 'atkTax', n: /^\d+$/.test(m[1]) ? +m[1] : 0, cost: /^\d+$/.test(m[1]) ? null : '{' + m[1] + '}' });
       // Entretien cumulatif (Rémora mystique…)
       if ((m = l.match(/^Cumulative upkeep(?:\s*[—–]\s*|\s+)(\{[^}]+\}(?:\{[^}]+\})*|.+?)(?: \(|$)/i))) out.push({ k: 'cumUpkeep', cost: m[1] });
       // Rythme de la nature : « Nontoken creatures you control have riot »
@@ -3939,7 +3939,7 @@
           case 'ctrDouble': if (mine) { if (m.all) r.ctrAll = (r.ctrAll || 0) + 1; else r.ctrPlus = (r.ctrPlus || 0) + 1; } else used = false; break;
           case 'dmgDouble': if (mine) r.dmgDouble = (r.dmgDouble || 0) + 1; else used = false; break;
           case 'ctrPlusOne': if (mine) r.ctrPlusOne = (r.ctrPlusOne || 0) + 1; else used = false; break;
-          case 'atkTax': if (mine) r.atkTax = (r.atkTax || 0) + m.n; else used = false; break;
+          case 'atkTax': if (mine) { if (m.n) r.atkTax = (r.atkTax || 0) + m.n; if (m.cost) r.atkTaxCost = (r.atkTaxCost || '') + m.cost; } else used = false; break;
           case 'riotAll': if (mine) r.riotAll = true; else used = false; break;
           case 'landsAny': if (mine) r.landsAny = true; else used = false; break;
           case 'landsUntapped': if (mine) r.landsUntapped = true; else used = false; break;
@@ -24152,22 +24152,27 @@
         }
         { const lone = ids.find((id) => s.cards[id] && /CARDNAME can only attack alone/i.test(info(s.db, s.cards[id]).text)); if (lone && ids.length > 1) { warn(s, pid, '§0 ne peut attaquer que seul(e).', [s.cards[lone].key]); return true; } }
         // Prison fantomatique / Propagande : payer {N} par créature qui attaque ce joueur
-        let taxTot = 0; const taxBy = [];
+        let taxTot = 0, taxSym = ''; const taxBy = [];
         for (const q of new Set(ids.map((x) => cb.attackers[x]))) {
-          const n = ruleMods(s, q).atkTax || 0; if (!n) continue;
+          const rm = ruleMods(s, q); const n = rm.atkTax || 0, sc0 = rm.atkTaxCost || ''; if (!n && !sc0) continue;
           const k = ids.filter((x) => cb.attackers[x] === q && !cb.pw[x]).length; if (!k) continue;
-          taxTot += n * k; taxBy.push(`${pn(s, q)} : {${n * k}}`);
+          if (n) { taxTot += n * k; taxBy.push(`${pn(s, q)} : {${n * k}}`); }
+          if (sc0) { taxSym += sc0.repeat(k); taxBy.push(`${pn(s, q)} : ${sc0.repeat(k)}`); }
         }
-        for (const id of ids) { // Forge CantAttackUnless (Ghostly Prison, Sphere of Safety, Archangel of Tithes…)
+        for (const id of ids) { // Forge CantAttackUnless (Ghostly Prison, Sphere of Safety, Archangel of Tithes, Norn's Annex…)
           const c = s.cards[id]; const q = cb.attackers[id]; const pw = cb.pw[id] && s.cards[cb.pw[id]];
           for (const [o, f, sc2] of fgStatsAll(s, 'CantAttackUnless')) { if (!fgValid(s, o, f.ValidCard || 'Creature', { card: c })) continue;
             const T = String(f.Target || 'You').split(',').map((x) => x.trim()); if (!(pw ? T.includes('Planeswalker.YouCtrl') && pw.ctrl === o.ctrl : T.includes('You') && q === o.ctrl)) continue;
-            const n = /^\d+$/.test(f.Cost) ? +f.Cost : Math.max(0, fgAmount(s, o, sc2, f.Cost, { me: o, src: o, lki: [], atk: c })); if (n) { taxTot += n; taxBy.push(`${St().cardName(s, o)} : {${n}}`); } } }
-        if (taxTot && !a.manual) {
-          const plan = planPay(s, pid, '', 0, taxTot, ids);
-          if (!plan.ok) { warn(s, pid, `Attaquer coûte {${taxTot}} (${taxBy.join(', ')}) : pas assez de mana. Retire des attaquants.`); return true; }
+            const cst = String(f.Cost || '');
+            if (/^\d+$/.test(cst)) { const n = +cst; if (n) { taxTot += n; taxBy.push(`${St().cardName(s, o)} : {${n}}`); } }
+            else if (cst === 'X') { const n = Math.max(0, fgAmount(s, o, sc2, f.Cost, { me: o, src: o, lki: [], atk: c })); if (n) { taxTot += n; taxBy.push(`${St().cardName(s, o)} : {${n}}`); } }
+            else { const g = fgManaCostSym(cst); if (g) { taxSym += g; taxBy.push(`${St().cardName(s, o)} : ${g}`); } } } }
+        if ((taxTot || taxSym) && !a.manual) {
+          const costTxt = taxSym + (taxTot ? '{' + taxTot + '}' : '');
+          const plan = planPay(s, pid, taxSym, 0, taxTot, ids);
+          if (!plan.ok) { warn(s, pid, `Attaquer coûte ${costTxt} (${taxBy.join(', ')}) : pas assez de mana. Retire des attaquants.`); return true; }
           const paid = execPay(s, pid, plan);
-          L(s, pid, `${p.name} paie {${taxTot}} pour attaquer (${taxBy.join(', ')})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [], 'combat');
+          L(s, pid, `${p.name} paie ${costTxt} pour attaquer (${taxBy.join(', ')})${plan.life ? ' — ' + plan.life + ' PV payés' : ''}${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [], 'combat');
         }
         cb.declared = true; const atkN = {}, atkDef = {}; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) { s.cards[id].atkTurn = s.turn.n; const ap = s.cards[id].ctrl; if (s.players[ap]) { s.players[ap].atkTurn = s.turn.n; atkN[ap] = (atkN[ap] || 0) + 1; (atkDef[ap] = atkDef[ap] || {})[cb.attackers[id]] = true; } } // « attackedThisTurn » (Kratos) + « unless you attacked this turn »
         for (const id of Object.keys(cb.attackers)) { const cX = s.cards[id], qX = cb.attackers[id]; if (cX && qX && s.players[qX]) { const prq = cX.atkOn && cX.atkOn.n === s.turn.n ? cX.atkOn.q || {} : {}; cX.atkOn = { n: s.turn.n, q: Object.assign({}, prq, { [qX]: true }) }; } } // joueurs déjà attaqués ce tour (Bloodthirster, Port Razer)
