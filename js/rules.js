@@ -2950,6 +2950,7 @@
       // Mots-clés lus comme déclencheurs (parseTriggers)
       if (/^(Annihilator|Mobilize|Vanishing|Fading) \d+(?: \(|$)/.test(l) || kwRules(l)) out.push({ k: 'kwTrig' });
       if (/^Outlast \{/.test(l)) out.push({ k: 'noop' }); // lu par parseActs
+      if (/^Transfigure \{/.test(l)) out.push({ k: 'noop' }); // lu par parseActs (702.71)
       if (/^If you control a commander, you may cast CARDNAME without paying its mana cost/i.test(l)) out.push({ k: 'freeCmd' });
       if (altParse(l)) out.push({ k: 'altHand' }); // coût alternatif depuis la main (handAlts)
       if (/^If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead/i.test(l)) out.push({ k: 'tokDouble' });

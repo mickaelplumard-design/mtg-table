@@ -36335,5 +36335,38 @@ t("Campagne 631 — Svogthos, the Restless Tomb : animation 2/2 puis 3/3 selon l
   return true;
 });
 
+// Campagne 631 — Fleshwrither : ligne de mot-clé Transfigure reconnue + capacité activée réelle
+// (sacrifice, recherche d'une créature de valeur de mana égale, champ de bataille, mélange).
+t("Campagne 631 — Fleshwrither : Transfigure sacrifie et cherche une créature de valeur de mana 4", () => {
+  const fk = k('Fleshwrither');
+  const cov = MT.Rules.coverage(db, fk);
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  s.players.B.deck = {};
+  const id = H.add(s, 'A', fk, 'battlefield');
+  const hill = H.add(s, 'A', k('Hill Giant'), 'library');
+  H.add(s, 'A', k('Grizzly Bears'), 'library');
+  // Capacité rituelle : refusée hors de la phase principale
+  s.turn.step = 'combat';
+  const chk = MT.Rules.activateCheck(s, 'A', id, 0);
+  if (chk.ok) return 'la capacité devait être refusée hors phase principale';
+  s.turn.step = 'main1';
+  for (const n of ['Swamp', 'Swamp', 'Swamp']) { const lid = H.add(s, 'A', k(n), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: lid }); }
+  H.act(s, 'A', { type: 'activate', id, idx: 0 });
+  H.resolve(s, 1);
+  if (!s.players.A.searching || !s.players.A.search) return 'la recherche ne s’est pas ouverte';
+  if (!s.players.A.search.mv || s.players.A.search.mv.n !== 4 || s.players.A.search.mv.op !== 'eq') return 'filtre de valeur de mana attendu = 4 : ' + JSON.stringify(s.players.A.search.mv);
+  if (H.zone(s, id) !== 'graveyard') return 'Fleshwrither devait être sacrifié : ' + H.zone(s, id);
+  const bear = s.players.A.zones.library.map((x) => s.cards[x]).find((c) => s.db[c.key].name === 'Grizzly Bears');
+  if (!bear) return 'le Grizzly Bears de test a disparu';
+  H.act(s, 'A', { type: 'searchPick', id: bear.id });
+  if (!s.players.A.searching) return 'une carte de valeur de mana 2 ne devait pas être acceptée';
+  H.act(s, 'A', { type: 'searchPick', id: hill });
+  if (H.zone(s, hill) !== 'battlefield' || s.cards[hill].ctrl !== 'A') return 'Hill Giant devait arriver sur le champ de bataille sous le contrôle de A : ' + H.zone(s, hill);
+  const libNames = s.players.A.zones.library.map((x) => s.db[s.cards[x].key].name);
+  if (libNames.length !== 1 || libNames[0] !== 'Grizzly Bears') return 'bibliothèque après mélange : ' + JSON.stringify(libNames);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
