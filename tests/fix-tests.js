@@ -36255,5 +36255,53 @@ t("Leonin Shikari : équiper devient possible hors de ton tour, pas sans elle", 
   return s.cards[bottes].attachedTo === ours ? true : `équipement attaché à ${s.cards[bottes].attachedTo} au lieu de ${ours}`;
 });
 
+// Campagne 631 — Tilonalli's Summoner : « Whenever CARDNAME attacks, you may pay {X}{R}. If you do, create X
+// 1/1 red Elemental creature tokens that are tapped and attacking. At the beginning of the next end step, exile
+// those tokens unless you have the city's blessing. » — le coût X R était refusé par fgWhy (fgManaCostSym ne
+// connaissait pas X), et Token.AtEOT$ Exile + AtEOTCondition$ Y (Count$Blessing.0.1) n'étaient pas gérés.
+const TILONALLI_631 = { key: 'tilonalli631', name: "Tilonalli's Summoner", type: 'Creature — Human Shaman', power: '1', toughness: '1', cmc: 2,
+  text: "Ascend\nWhenever Tilonalli's Summoner attacks, you may pay {X}{R}. If you do, create X 1/1 red Elemental creature tokens that are tapped and attacking. At the beginning of the next end step, exile those tokens unless you have the city's blessing.",
+  forge: ["Name:Tilonalli's Summoner", 'K:Ascend',
+    "T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ Whenever CARDNAME attacks, you may pay {X}{R}. If you do, create X 1/1 red Elemental creature tokens that are tapped and attacking. At the beginning of the next end step, exile those tokens unless you have the city's blessing.",
+    'SVar:TrigToken:AB$ Token | Cost$ X R | TokenAmount$ X | TokenScript$ r_1_1_elemental | TokenOwner$ You | TokenTapped$ True | TokenAttacking$ True | AtEOT$ Exile | AtEOTCondition$ Y | AtEOTDesc$ At the beginning of the next end step, exile those tokens unless you have the city\'s blessing.',
+    'SVar:X:Count$xPaid', 'SVar:Y:Count$Blessing.0.1'].join('\n') };
+t("Campagne 631 — Tilonalli's Summoner : X jetons attaquants, exilés à la fin du tour sauf bénédiction", () => {
+  const dbT = Object.assign({}, db, { tilonalli631: TILONALLI_631 });
+  if (MT.Rules.coverage(dbT, 'tilonalli631').manual.length) return 'couverture non vide : ' + JSON.stringify(MT.Rules.coverage(dbT, 'tilonalli631').manual);
+  const mk = () => {
+    const s = H.game(dbT); s.players.A.deck = {}; s.players.B.deck = {};
+    const av = H.add(s, 'A', 'tilonalli631', 'battlefield');
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Mountain'), 'battlefield');
+    s.turn = { pid: 'A', n: 52, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: av, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    return { s, av };
+  };
+  // sans bénédiction : X=2 payé, deux jetons engagés et attaquants, exilés à la fin du tour
+  const { s, av } = mk();
+  const n0 = s.nextId;
+  const pv0 = H.pickValue; H.pickValue = '2';
+  try { H.resolve(s, 8); } finally { H.pickValue = pv0; }
+  const tk = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && +c.id.slice(1) >= n0);
+  if (tk.length !== 2) return `2 jetons attendus avec X=2, ${tk.length} obtenu(s) — ${H.log(s, 8).join(' | ')}`;
+  if (!tk.every((c) => c.tapped)) return 'les jetons doivent arriver engagés';
+  if (!s.combat || tk.some((c) => s.combat.attackers[c.id] !== 'B')) return 'les jetons doivent arriver attaquants : ' + JSON.stringify(s.combat && s.combat.attackers);
+  if (!s.players.A.zones.battlefield.includes(av)) return 'la créature attaquante devait rester sur le champ de bataille';
+  H.nextTurn(s);
+  if (tk.some((c) => H.zone(s, c.id) === 'battlefield')) return 'sans bénédiction, les jetons devaient quitter le champ de bataille à la fin du tour : ' + tk.map((c) => H.zone(s, c.id)).join(',');
+  // avec bénédiction : ils restent
+  const { s: s2 } = mk();
+  s2.players.A.blessing = true;
+  const n1 = s2.nextId;
+  const pv1 = H.pickValue; H.pickValue = '2';
+  try { H.resolve(s2, 8); } finally { H.pickValue = pv1; }
+  const tk2 = s2.players.A.zones.battlefield.map((id) => s2.cards[id]).filter((c) => c.token && +c.id.slice(1) >= n1);
+  if (tk2.length !== 2) return `bénédiction : 2 jetons attendus, ${tk2.length} obtenu(s) — ${H.log(s2, 8).join(' | ')}`;
+  H.nextTurn(s2);
+  if (!tk2.every((c) => H.zone(s2, c.id) === 'battlefield')) return 'avec la bénédiction, les jetons devaient rester en jeu : ' + tk2.map((c) => H.zone(s2, c.id)).join(',');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

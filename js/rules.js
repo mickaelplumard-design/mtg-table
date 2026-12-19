@@ -7526,7 +7526,7 @@
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
-      'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame)
+      'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
@@ -8578,6 +8578,7 @@
     if (!toks.length) return null;
     let out = '';
     for (const tk of toks) {
+      if (tk === 'X') { out += '{X}'; continue; }
       const m = tk.match(/^(?:(\d+)|2([WUBRG])|([WUBRG])P|([WUBRG])([WUBRG])|([WUBRG])|C)$/);
       if (!m) return null;
       if (m[1] != null) out += '{' + m[1] + '}';
@@ -8712,7 +8713,9 @@
       if (api === 'Animate' && p.AtEOT != null && !/^(Sacrifice|Exile)$/.test(p.AtEOT)) return 'mode Animate.AtEOT';
       // Token.AtEOT : « sacrifice à la prochaine étape de fin » (Chandra, Acolyte of Flame) et
       // « exile à la fin du combat » (Kari Zev, Skyship Raider ; Geist of Saint Traft)
-      if (api === 'Token' && p.AtEOT != null && !/^(Sacrifice|ExileCombat)$/i.test(p.AtEOT)) return 'mode Token.AtEOT';
+      // AtEOT$ Exile avec condition (Tilonalli's Summoner : « exile those tokens unless you have the city's blessing ») :
+      // la condition est un SVar évalué à la prochaine étape de fin.
+      if (api === 'Token' && p.AtEOT != null && !/^(Sacrifice|ExileCombat)$/i.test(p.AtEOT) && !(p.AtEOT === 'Exile' && p.AtEOTCondition && fgAmountOk(sc, p.AtEOTCondition))) return 'mode Token.AtEOT';
       // ChangeZone.AtEOT : seul « Hand » est exécuté (« Return that creature to your hand at the beginning
       // of the next end step » — Ilharg) ; les autres fins de tour restent bloquées plutôt que comptées à moitié.
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
@@ -9463,14 +9466,17 @@
         }
         // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver, Depala) : X générique choisi par le joueur,
         // payé à la résolution par le plan de mana habituel. Le montant retenu part dans it.x (Count$xPaid).
-        if (/^X$/.test(p.Cost) && !p.XColor && (fgApi(p) === 'ImmediateTrigger' || fgMayCostDesc(sc, ref))) {
+        // Coût « X R » (Tilonalli's Summoner : « you may pay {X}{R} ») : le « tail » fixe reste à payer avec X.
+        const xCostM = /^X(?:\s+([A-Za-z0-9/ ]+))?$/.exec(String(p.Cost || ''));
+        const xTail = xCostM && xCostM[1] ? fgManaCostSym(xCostM[1]) : '';
+        if (xCostM && xTail != null && !p.XColor && (fgApi(p) === 'ImmediateTrigger' || fgMayCostDesc(sc, ref))) {
           let maxX = 0;
-          for (let z = 1; z <= 20; z++) { if (!planPay(s, ctrl, '{' + z + '}', 0, 0).ok) break; maxX = z; }
+          for (let z = 1; z <= 20; z++) { if (!planPay(s, ctrl, '{' + z + '}' + xTail, 0, 0).ok) break; maxX = z; }
           const dscG = String(p.SpellDescription || p.TriggerDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
-          addPick(s, ctrl, `${St().cardName(s, me)} : payer combien de mana ({X}) ? (« ${dscG} »)`,
+          addPick(s, ctrl, `${St().cardName(s, me)} : payer combien de mana (${'{X}' + xTail}) ? (« ${dscG} »)`,
             Array.from({ length: maxX + 1 }, (_, z) => String(z)),
-            { op: 'fgXGen', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key,
-            maxX + 1, Array.from({ length: maxX + 1 }, (_, z) => (z ? `payer {${z}}` : 'ne rien payer')));
+            { op: 'fgXGen', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, tail: xTail }, it.key,
+            maxX + 1, Array.from({ length: maxX + 1 }, (_, z) => (z ? `payer ${'{' + z + '}' + xTail}` : 'ne rien payer')));
           return;
         }
         // « you may pay any amount of {R}. When you do, … » (Leyline Tyrant) : X manas colorés choisis par le
@@ -10253,6 +10259,7 @@
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
           if (p.AtEOT === 'Sacrifice') for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // « Sacrifice them at the beginning of the next end step. » (Chandra, Acolyte of Flame)
           if (/^ExileCombat$/i.test(String(p.AtEOT || ''))) for (const id of made) { s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key }); L(s, ctrl, `§0 sera exilé(e) à la fin du combat (§1).`, [s.cards[id].key, me.key]); } // « Exile that token at end of combat. » (Kari Zev ; Geist of Saint Traft)
+          if (p.AtEOT === 'Exile' && p.AtEOTCondition) for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: me.key, eotCond: p.AtEOTCondition, srcId: me.id, pid: ctrl }); L(s, ctrl, `§0 sera exilé(e) au début de la prochaine étape de fin, sauf condition remplie (§1).`, [s.cards[id].key, me.key]); } // Tilonalli's Summoner
           if (p.WithCountersType) { const cn = amt('WithCountersAmount') || 0;
             if (cn > 0) for (const id of made) for (const ck of fgCtrNames(p.WithCountersType)) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); } }
           break;
@@ -20775,11 +20782,13 @@
     if (o.op === 'fgXGen') { // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver) : X générique choisi, payé, puis « When you do »
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
       const n = Math.max(0, parseInt(value, 10) || 0);
+      const tail = o.tail || '';
       if (n > 0) {
-        const plan = planPay(s, ch.pid, '{' + n + '}', 0, 0);
-        if (!plan || !plan.ok) { L(s, ch.pid, `${pn(s, ch.pid)} ne peut pas payer {${n}} pour §0.`, [ch.key], 'sys'); return true; }
+        const costX = '{' + n + '}' + tail;
+        const plan = planPay(s, ch.pid, costX, 0, 0);
+        if (!plan || !plan.ok) { L(s, ch.pid, `${pn(s, ch.pid)} ne peut pas payer ${costX} pour §0.`, [ch.key], 'sys'); return true; }
         execPay(s, ch.pid, plan);
-        L(s, ch.pid, `${pn(s, ch.pid)} paie {${n}} pour §0.`, [ch.key]);
+        L(s, ch.pid, `${pn(s, ch.pid)} paie ${costX} pour §0.`, [ch.key]);
       } else L(s, ch.pid, `${pn(s, ch.pid)} ne paie rien pour §0.`, [ch.key], 'sys');
       forgeRun(s, Object.assign({}, o.it, { x: n, xPaid: n }), fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return true;
     }
@@ -22743,6 +22752,12 @@
               L(s, d.pid, `${lands.length} terrain(s) dégagé(s) (effet retardé de §0).`, [d.key]); continue;
             }
             const c = s.cards[d.id]; if (!c || zoneOf(s, d.id) !== d.from) continue;
+            if (d.eotCond) { // condition évaluée au début de l'étape de fin (Token.AtEOTCondition$ SVar)
+              let hold = false;
+              try { const scC = fgScript(s.db[d.key], (s.db[d.key] || {}).name); const meC = (d.srcId && s.cards[d.srcId]) || { key: d.key, ctrl: d.pid };
+                hold = !fgAmount(s, { ctrl: d.pid, srcId: d.srcId, key: d.key, src: meC }, scC, d.eotCond, { me: meC, src: meC, lki: [] }); } catch (e) { hold = false; }
+              if (hold) { L(s, d.pid, `§0 reste sur le champ de bataille : la condition d'exil n'est pas remplie (§1).`, [c.key, d.key]); continue; }
+            }
             St().moveCard(s, c.owner, d.id, { zone: d.to }, true);
             if (d.condCtr && d.to === 'battlefield' && s.cards[d.condCtr] && zoneOf(s, d.condCtr) === 'battlefield' && s.cards[d.condCtr].ctrl === c.owner) { addCtr(s, s.cards[d.condCtr], '+1/+1', 1); L(s, c.owner, `§0 revient sous ton contrôle : §1 reçoit un marqueur +1/+1.`, [c.key, s.cards[d.condCtr].key]); }
             if (d.to === 'graveyard') { L(s, c.owner, `§0 est sacrifié (effet retardé de §1).`, [c.key, d.key]); continue; }
