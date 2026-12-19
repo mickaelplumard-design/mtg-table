@@ -4505,6 +4505,7 @@
     const sc = opt && opt.spellCard;
     if (f === 'CantCastNonArtifactSpells') return !!(sc && isType(s.db, sc, 'Artifact'));
     if (f === 'Activated') return !(opt && opt.spellCard); // mana utilisable seulement pour activer une capacité (The Enigma Jewel)
+    if (f === 'nonSpell') return !(opt && opt.spellCard); // Thran Turbine : « can't be spent to cast spells »
     return false;
   }
   function countPoolSnow(p, col) { p.poolSnow = p.poolSnow || {}; p.poolSnow[col] = (p.poolSnow[col] || 0) + 1; }
@@ -8853,7 +8854,7 @@
       // Mana restreint : seule la forme « This mana can't be spent to cast nonartifact spells » (Karn, Legacy
       // Reforged) est appliquée — et seulement pour une production d'une seule couleur, le marquage se faisant
       // couleur par couleur dans la réserve (p.poolRf). Les autres restrictions restent bloquées.
-      if (api === 'Mana' && p.RestrictValid && !(p.RestrictValid === 'CantCastNonArtifactSpells' && /^[WUBRGC]$/.test(p.Produced || '')) && p.RestrictValid !== 'Activated') return 'filtre Mana.RestrictValid';
+      if (api === 'Mana' && p.RestrictValid && !(p.RestrictValid === 'CantCastNonArtifactSpells' && /^[WUBRGC]$/.test(p.Produced || '')) && p.RestrictValid !== 'Activated' && p.RestrictValid !== 'nonSpell') return 'filtre Mana.RestrictValid';
       if (api === 'Amass' && p.Type && !/^[A-Z][a-z]+$/.test(p.Type)) return 'amass';
       if (p.WithCountersType && !String(p.WithCountersType).split(',').every((x) => { const t = x.trim(); return FG_CTR[t.toUpperCase()] || /^[A-Za-z0-9]+$/.test(t); })) return 'marqueurs';
     }
@@ -12746,7 +12747,7 @@
           if (p.RestrictValid) {
             if (n <= 0) break;
             const got2 = addMana(s, ctrl, Array(n).fill(String(pp)), null, me, p.RestrictValid);
-            L(s, ctrl, `${pn(s, ctrl)} ajoute ${got2} à sa réserve — utilisable seulement pour des sorts d’artefact (§0).`, [me.key]);
+            L(s, ctrl, `${pn(s, ctrl)} ajoute ${got2} à sa réserve — utilisable seulement ${p.RestrictValid === 'nonSpell' ? 'pour activer des capacités' : 'pour des sorts d’artefact'} (§0).`, [me.key]);
             break;
           }
           const cmb = String(pp).match(/^Combo ([WUBRG](?: [WUBRG])+)$/); // « Add {R} or {G} »

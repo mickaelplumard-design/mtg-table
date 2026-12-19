@@ -35953,5 +35953,40 @@ t('Duskmantle Seer : chaque joueur révèle le dessus, perd des PV = coût conve
   return true;
 });
 
+// Lot 722. Thran Turbine : « At the beginning of your upkeep, you may add {C}{C}. This mana can't be
+// spent to cast spells. » — le script Forge (Mana | RestrictValid$ nonSpell) était refusé par fgWhy
+// (« filtre Mana.RestrictValid »). Le mana restreint entre dans la réserve marqué nonSpell : le plan de
+// paiement l'ignore pour un sort mais l'accepte pour activer une capacité.
+const THRAN_631 = { key: 'thran631', name: 'Thran Turbine', type: 'Artifact', cost: '{1}', cmc: 1,
+  text: "At the beginning of your upkeep, you may add {C}{C}. This mana can't be spent to cast spells.",
+  forge: ['Name:Thran Turbine',
+    'T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | OptionalDecider$ You | TriggerZones$ Battlefield | Execute$ DBMana | TriggerDescription$ At the beginning of your upkeep, you may add {C}{C}. This mana can\'t be spent to cast spells.',
+    'SVar:DBMana:DB$ Mana | Amount$ 2 | Produced$ C | RestrictValid$ nonSpell'].join('\n') };
+t('Thran Turbine : le mana {C}{C} restreint paie une capacité mais jamais un sort', () => {
+  const dbT = Object.assign({}, db, { thran631: THRAN_631 });
+  const s = H.game(dbT);
+  H.add(s, 'A', 'thran631', 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'hand');
+  const yes0 = H.yes; H.yes = true;
+  s.turn = { pid: 'A', n: 5, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  s.prio = { pid: 'A', passed: [] };
+  H.resolve(s);
+  H.yes = yes0;
+  if ((s.players.A.pool.C || 0) !== 2) return 'réserve C = ' + (s.players.A.pool.C || 0) + ' (2 attendu)';
+  s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', ring);
+  if (chk.ok) return 'Sol Ring ne doit pas être payable avec ce mana';
+  if (!/mana/i.test(chk.why || '')) return 'refus inattendu : ' + chk.why;
+  const mv = H.add(s, 'A', k('Mutavault'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: mv, idx: 1 });
+  if (!s.stack.length) return 'la capacité de Mutavault ne va pas sur la pile';
+  H.resolve(s); MT.Rules.sba(s);
+  if ((s.players.A.pool.C || 0) !== 1) return 'un seul {C} devait être dépensé : C = ' + (s.players.A.pool.C || 0);
+  if (!MT.Rules.isCreature(s.db, s.cards[mv])) return 'Mutavault n’est pas devenu une créature';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
