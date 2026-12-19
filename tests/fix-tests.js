@@ -35374,5 +35374,53 @@ t("Lot 719 : Sivvi's Valor — les blessures visant la créature ciblée sont in
   return true;
 });
 
+const WRENS_RUN_HYDRA_720 = {
+  key: 'wrenshydra720', name: "Wren's Run Hydra", nameFr: '', img: '',
+  type: 'Creature — Hydra',
+  text: "Reach\nThis creature enters with X +1/+1 counters on it.\nReinforce X—{X}{G}{G}",
+  cost: '{X}{G}{G}', cmc: 2, power: '0', toughness: '0', layout: 'normal',
+  forge: "Name:Wren's Run Hydra\nK:Reach\nK:Reinforce:X:X G G\nK:etbCounter:P1P1:X\nSVar:X:Count$xPaid",
+};
+
+t("Lot 720 : Wren's Run Hydra — renfort X (X choisi à l'activation) et arrivée avec X marqueurs", () => {
+  const db2 = Object.assign({}, db, { wrenshydra720: WRENS_RUN_HYDRA_720 });
+  const cov = MT.Rules.coverage(db2, 'wrenshydra720');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'Wren’s Run Hydra encore bloquée : ' + JSON.stringify(gaps);
+  // sans mana : refusé
+  const s0 = H.game(db2);
+  const h0 = H.add(s0, 'A', 'wrenshydra720', 'hand');
+  const no = MT.Rules.specialCheck(s0, 'A', h0, 'reinforce', 1);
+  if (no.ok) return 'le renfort est accepté sans mana';
+  // avec du mana : X est demandé, payé ({2}{G}{G}), la carte est défaussée et la capacité va sur la pile
+  const s = H.game(db2); s.players.A.pool = { G: 2, C: 2 };
+  const hyd = H.add(s, 'A', 'wrenshydra720', 'hand');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'special', id: hyd, kind: 'reinforce' });
+  const ch = (s.choices || [])[0];
+  if (!ch || !ch.op || ch.op.op !== 'reinfX') return 'aucune question de valeur de X : ' + JSON.stringify((s.choices || []).map((c) => c.q));
+  if (!ch.options.includes('2') || ch.options.includes('3')) return 'options de X inattendues : ' + JSON.stringify(ch.options);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '2' });
+  if (!s.players.A.zones.graveyard.includes(hyd)) return 'la carte n’a pas été défaussée';
+  if (s.players.A.pool.G || s.players.A.pool.C) return 'le coût {2}{G}{G} n’a pas été payé : ' + JSON.stringify(s.players.A.pool);
+  const it = (s.stack || [])[s.stack.length - 1];
+  if (!it || !/Put 2 \+1\/\+1 counters on target creature/.test(it.text || '')) return 'capacité inattendue sur la pile : ' + JSON.stringify(it && it.text);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  const ctr = (s.cards[bear].counters || {})['+1/+1'] || 0;
+  if (ctr !== 2) return 'la créature ciblée a reçu ' + ctr + ' marqueur(s) (2 attendus)';
+  // Lancement de la carte : elle arrive avec X marqueurs +1/+1 (0/0 de base) et Portée
+  const s2 = H.game(db2); s2.players.A.pool = { G: 2, C: 2 };
+  const hyd2 = H.add(s2, 'A', 'wrenshydra720', 'hand');
+  H.act(s2, 'A', { type: 'cast', id: hyd2, x: 2 });
+  H.resolve(s2, 20);
+  if (!s2.players.A.zones.battlefield.includes(hyd2)) return 'la créature n’est pas arrivée';
+  const c2 = s2.cards[hyd2];
+  const p = MT.Rules.pt(s2, c2);
+  if (String(p.p) !== '2' || String(p.t) !== '2') return 'P/T à l’arrivée ' + p.p + '/' + p.t + ' (2/2 attendu avec X = 2)';
+  if (!MT.Rules.kwOf(s2, c2).reach) return 'Portée manquante';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

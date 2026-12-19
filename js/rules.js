@@ -2833,7 +2833,7 @@
       // Cyclage (« Cycling {2} », « Cycling—Pay 2 life. », « Swampcycling {2} », « Basic landcycling {1} »)
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling)\s*(?:[—–-]\s*)?((?:\{[^}]+\})+|Pay (\d+) life)/i))) out.push({ k: 'cycling', cost: m[2] && /^\{/.test(m[2]) ? m[2] : '', life: m[3] ? +m[3] : 0, find: m[1] ? m[1].trim().toLowerCase() : null });
       if ((m = l.match(/^Transmute ((?:\{[^}]+\})+)/))) out.push({ k: 'transmute', cost: m[1] });
-      if ((m = l.match(/^Reinforce (\d+)—((?:\{[^}]+\})+)/))) out.push({ k: 'reinforce', cost: m[2], n: +m[1] });
+      if ((m = l.match(/^Reinforce (\d+|X)—((?:\{[^}]+\})+)/))) out.push({ k: 'reinforce', cost: m[2], n: /^x$/i.test(m[1]) ? 'X' : +m[1] }); // 702.77 (N fixe ou X choisi à l'activation : Wren's Run Hydra)
       if ((m = l.match(/^Saddle (\d+)/i))) out.push({ k: 'saddle', n: +m[1] }); // « Saddle N » (monture)
       if ((m = l.match(/^Crew (\d+)/i))) out.push({ k: 'crew', n: +m[1] });
       if (/^Station\b/i.test(l)) out.push({ k: 'station' });
@@ -6552,7 +6552,13 @@
       return { ok: true, plan: null, crew: pick.map((o) => o.id) };
     }
     if (kind === 'crew') return { ok: false };
-    const cost = kind === 'foretell' ? '{2}' : m.cost;
+    let cost = kind === 'foretell' ? '{2}' : m.cost;
+    // Renfort X (Wren's Run Hydra) : X choisi par le joueur, retiré du coût coloré ({X}{G}{G} → {N}{G}{G})
+    if (kind === 'reinforce' && /^x$/i.test(String(m.n))) {
+      if (x == null) return { ok: false, why: 'Valeur de X manquante pour le renfort.' };
+      const xn = Math.max(0, parseInt(x, 10) || 0);
+      cost = cost.replace(/\{X\}/i, xn > 0 ? '{' + xn + '}' : '');
+    }
     // « Abilities you activate that aren't mana abilities cost {N} less » (Zirda, the Dawnwaker)
     let abilRed = 0;
     if (!/\bMana\b/.test(String(kind || ''))) {
@@ -6612,6 +6618,20 @@
   function doorOp(s, pid, v) { const [id, op] = String(v).split('|'); const c = s.cards[id]; if (!c || !c.doors || !op) return false; const i = +op.slice(1);
     if (op[0] === 'u') unlockDoor(s, pid, c, i); else if (c.doors[i]) { c.doors[i] = false; L(s, pid, `🔒 ${pn(s, pid)} verrouille « ${(((s.db[c.key] || {}).faces || [])[i] || {}).name} » (§0).`, [c.key]); } return true; }
   function specialAct(s, pid, id, kind, x) {
+    // Renfort X (Wren's Run Hydra) : X se choisit à l'activation (aucune valeur passée par le menu)
+    if (kind === 'reinforce' && s.cards[id]) {
+      const mm0 = info(s.db, s.cards[id]).rmods.find((y) => y.k === 'reinforce');
+      if (mm0 && /^x$/i.test(String(mm0.n)) && x == null) {
+        const chk0 = specialCheck(s, pid, id, kind, 0);
+        if (!chk0.ok) { warn(s, pid, chk0.why); return; }
+        let maxX = 0;
+        for (let z = 1; z <= 20; z++) { if (!specialCheck(s, pid, id, kind, z).ok) break; maxX = z; }
+        const opts = Array.from({ length: maxX + 1 }, (_, z) => String(z));
+        addPick(s, pid, `${St().cardName(s, s.cards[id])} : renfort — valeur de X à payer ? (coût ${mm0.cost})`, opts,
+          { op: 'reinfX', id }, s.cards[id].key, opts.length, opts.map((z) => (z === '0' ? 'X = 0 (aucun marqueur)' : `X = ${z} (${z} marqueur(s) +1/+1)`)));
+        return;
+      }
+    }
     const chk = specialCheck(s, pid, id, kind, x); const c = s.cards[id];
     if (!chk.ok) { warn(s, pid, chk.why); return; }
     if (/^unlock[01]$/.test(kind)) { const paid = execPay(s, pid, chk.plan); unlockDoor(s, pid, c, chk.door, paid); if (s.prio) startPrio(s, pid); return; }
@@ -6662,8 +6682,8 @@
     const eng = paid && paid.length ? ' — engage : ' + paid.join(', ') : '';
     if (kind === 'ninjutsu') { fire(s, 'F:AbilityCast', { card: c, pid, ninjutsu: true }); const un = ninUnbl(s, pid); addPick(s, pid, `${St().cardName(s, c)} : ninjutsu — renvoie dans ta main une créature attaquante non bloquée`, un, { op: 'ninja', id }, c.key, null, un.map((a) => St().cardName(s, s.cards[a]))); return; }
     // Cyclage, exhumer, embaumer, éterniser : capacités activées (défausse / exil = coût), l'effet va sur la pile
-    if (kind === 'reinforce') { const m = info(s.db, c).rmods.find((x) => x.k === 'reinforce'); St().moveCard(s, pid, id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} défausse §0 (renfort)${eng}.`, [c.key]); // 702.77
-      pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: `Put ${m.n === 1 ? 'a +1/+1 counter' : m.n + ' +1/+1 counters'} on target creature.`, cond: 'renfort', needT: true, nT: 1, targets: [] }); fire(s, 'oppdiscard', { pid, card: c }); if (s.prio) startPrio(s, pid); return; }
+    if (kind === 'reinforce') { const m = info(s.db, c).rmods.find((y) => y.k === 'reinforce'); const cnt = /^x$/i.test(String(m.n)) ? Math.max(0, parseInt(x, 10) || 0) : m.n; St().moveCard(s, pid, id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} défausse §0 (renfort${/^x$/i.test(String(m.n)) ? ' X = ' + cnt : ''})${eng}.`, [c.key]); // 702.77
+      pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: `Put ${cnt === 1 ? 'a +1/+1 counter' : cnt + ' +1/+1 counters'} on target creature.`, cond: 'renfort', needT: true, nT: 1, targets: [] }); fire(s, 'oppdiscard', { pid, card: c }); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'transmute') { const mv = (s.db[c.key] || {}).cmc || 0; St().moveCard(s, pid, id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} transmute §0${eng}.`, [c.key]);
       pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: `Chercher une carte de valeur de mana ${mv}`, cond: 'transmutation', op: 'cycle', mv, needT: false, nT: 0 }); fire(s, 'oppdiscard', { pid, card: c }); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'cycling') {
@@ -21120,6 +21140,14 @@
         pushItem(s, { kind: 'ability', srcId: nj.id, key: nj.key, ctrl: ch.pid, text: 'Ninjutsu : mettre cette carte sur le champ de bataille, engagée et attaquante', op: 'ninja', cid: nj.id, def, needT: false, nT: 0 }); if (s.prio) startPrio(s, ch.pid); } }
     if (o.op === 'cmode' && c) { c.chosenMode = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'color' && c) { c.chosenColor = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » pour §0.`, [c.key]); }
+    if (o.op === 'reinfX') { // renfort X : valeur de X choisie puis activation (Wren's Run Hydra)
+      if (!(ch.options || []).includes(String(value))) return false;
+      const xn = parseInt(value, 10);
+      if (!(xn >= 0) || !s.cards[o.id]) return false;
+      s.choices = (s.choices || []).filter((x) => x !== ch); // la question est consommée avant specialCheck (sinon « Pas maintenant »)
+      specialAct(s, ch.pid, o.id, 'reinforce', xn);
+      return true;
+    }
     return true;
   }
   function answerAsk(s, ch, yes) {
