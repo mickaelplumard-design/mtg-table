@@ -35298,5 +35298,39 @@ t('Lot 717 : La Forge — un jeton Peuple fée par permanent ayant reçu un marq
   return true;
 });
 
+// Lot 718 : Panther Habit — « If equipped creature would be dealt damage, prevent that damage and put
+// that many +1/+1 counters on it. » Le remplacement Forge (R:Event$ DamageDone | ValidTarget$ Card.EquippedBy |
+// ReplaceWith$ DBPutCounter | PreventionEffect$ True | AlwaysReplace$ True) était refusé : la branche
+// « blessures remplacées par des marqueurs » n'admettait ni PreventionEffect$ ni AlwaysReplace$ dans ses clés.
+const PANTHER_HABIT_718 = {
+  key: 'pantherhabit718', name: 'Panther Habit', nameFr: 'Habitude de la panthère', img: '',
+  type: 'Artifact — Equipment',
+  text: "Equip {2}\nIf equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it.",
+  cost: '{2}{G}', cmc: 3, layout: 'normal',
+  forge: "Name:Panther Habit\nK:Equip:2\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ Card.EquippedBy | ReplaceWith$ DBPutCounter | PreventionEffect$ True | AlwaysReplace$ True | Description$ If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it.\nSVar:DBPutCounter:DB$ PutCounter | Defined$ Equipped | CounterType$ P1P1 | CounterNum$ X\nSVar:X:ReplaceCount$DamageAmount",
+};
+
+t('Lot 718 : Panther Habit — blessures de la créature équipée prévenues et remplacées par des marqueurs +1/+1', () => {
+  const db2 = Object.assign({}, db, { pantherhabit718: PANTHER_HABIT_718 });
+  const cov = MT.Rules.coverage(db2, 'pantherhabit718');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'Panther Habit encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const eq = H.add(s, 'A', 'pantherhabit718', 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const another = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.cards[eq].attachedTo = ours;
+  MT.Rules.dealDamage(s, s.cards[foe], 'B', s.cards[ours], 3, false);
+  MT.Rules.sba(s);
+  if (s.players.A.zones.graveyard.includes(ours)) return 'la créature équipée est morte : les blessures n’ont pas été prévenues';
+  const c1 = (s.cards[ours].counters || {})['+1/+1'] || 0;
+  if (c1 !== 3) return 'marqueurs +1/+1 = ' + c1 + ' (3 attendus)';
+  MT.Rules.dealDamage(s, s.cards[foe], 'B', s.cards[another], 3, false);
+  MT.Rules.sba(s);
+  if (!s.players.A.zones.graveyard.includes(another)) return 'la créature non équipée aurait dû mourir (aucune prévention)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
