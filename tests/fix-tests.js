@@ -36538,5 +36538,47 @@ t("Web of Inertia : l'adversaire exile une carte de son cimetière ou ses créat
   return true;
 });
 
+// Campagne 631 — Kroxa, Titan of Death's Hunger : « When CARDNAME enters, sacrifice it unless it escaped. » /
+// « Whenever CARDNAME enters or attacks, each opponent discards a card, then each opponent who didn't discard a
+// nonland card this way loses 3 life. » (filtres Forge Card.Self+escaped et Remembered$Valid
+// Card.nonLand+RememberedPlayerOwn, ce dernier relu par RepeatEach avec le joueur retenu)
+t("Kroxa, Titan of Death's Hunger : évasion, défausse et perte de 3 PV", () => {
+  const key = k("Kroxa, Titan of Death's Hunger");
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const monter = (evade) => {
+    const s = H.game(db); s.phase = 'game';
+    const id = evade ? H.add(s, 'A', key, 'graveyard') : H.add(s, 'A', key, 'hand');
+    if (evade) for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'graveyard');
+    return { s, id };
+  };
+  // 1) lancé depuis la main (pas d'évasion) : sacrifié à l'arrivée ; B défausse un terrain → 3 PV perdus
+  const a = monter(false);
+  H.add(a.s, 'B', k('Swamp'), 'hand');
+  H.add(a.s, 'B', k('Lightning Bolt'), 'hand');
+  H.act(a.s, 'A', { type: 'cast', id: a.id, free: true });
+  H.resolve(a.s);
+  if (H.zone(a.s, a.id) !== 'graveyard') return 'non évasion : devait être sacrifié, zone ' + H.zone(a.s, a.id);
+  if (a.s.players.B.life !== 17) return 'B a défaussé un terrain : 17 PV attendus, ' + a.s.players.B.life;
+  if (a.s.players.B.zones.graveyard.length !== 1) return 'B devait s’être défaussé : ' + a.s.players.B.zones.graveyard.length;
+  // 2) évasion : reste en jeu ; terrain défaussé → 3 PV perdus
+  const b = monter(true);
+  H.add(b.s, 'B', k('Swamp'), 'hand');
+  H.act(b.s, 'A', { type: 'cast', id: b.id, free: true, alt: 'escape' });
+  H.resolve(b.s);
+  if (H.zone(b.s, b.id) !== 'battlefield') return 'évasion : devait rester en jeu, zone ' + H.zone(b.s, b.id);
+  if (b.s.players.B.life !== 17) return 'évasion + terrain défaussé : 17 PV attendus, ' + b.s.players.B.life;
+  // 3) évasion + carte non-terrain défaussée : aucune perte de vie
+  const c = monter(true);
+  H.add(c.s, 'B', k('Grizzly Bears'), 'hand');
+  H.act(c.s, 'A', { type: 'cast', id: c.id, free: true, alt: 'escape' });
+  H.resolve(c.s);
+  if (H.zone(c.s, c.id) !== 'battlefield') return 'évasion (créature) : devait rester en jeu, zone ' + H.zone(c.s, c.id);
+  if (c.s.players.B.life !== 20) return 'carte non-terrain défaussée : 20 PV attendus, ' + c.s.players.B.life;
+  if (c.s.players.B.zones.graveyard.length !== 1) return 'B devait s’être défaussé une créature : ' + c.s.players.B.zones.graveyard.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
