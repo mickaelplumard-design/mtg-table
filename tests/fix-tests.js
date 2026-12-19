@@ -37312,5 +37312,46 @@ t('The Moment : dégage, met hors phase tant qu’il reste en jeu, puis retour a
   return true;
 });
 
+// Spatial Binding : paie 1 PV, le permanent ciblé ne peut pas être mis hors phase jusqu'au prochain entretien
+t('Spatial Binding : « jusqu’à ton prochain entretien, le permanent ciblé ne peut pas être mis hors phase »', () => {
+  const SB = 'spatial-binding-test';
+  const db2 = Object.assign({}, db, {
+    [SB]: { key: SB, name: 'Spatial Binding', nameFr: 'Entrave spatiale', img: null, type: 'Enchantment',
+      text: "Pay 1 life: Until your next upkeep, target permanent can't phase out.",
+      textFr: null, cost: '{U}{B}', cmc: 2, layout: 'normal',
+      forge: "Name:Spatial Binding\\nA:AB$ Effect | Cost$ PayLife<1> | RememberObjects$ Targeted | ValidTgts$ Permanent | ForgetOnMoved$ Battlefield | StaticAbilities$ CantPhaseOut | Duration$ UntilYourNextUpkeep | SpellDescription$ Until your next upkeep, target permanent can't phase out.\\nSVar:CantPhaseOut:Mode$ CantPhaseOut | ValidCard$ Card.IsRemembered | Description$ Until your next upkeep, this permanent can't phase out." },
+  });
+  const cov = MT.Rules.coverage(db2, SB);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const sb = H.add(s, 'A', SB, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const other = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const life0 = s.players.A.life;
+  H.act(s, 'A', { type: 'activate', id: sb, idx: 0 });
+  if (!s.stack.length) return 'capacité non mise sur la pile';
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  for (let i = 0; i < 8 && s.stack.length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  if (s.players.A.life !== life0 - 1) return 'coût de 1 PV non payé (vie ' + s.players.A.life + ')';
+  if (!s.cards[bear].cantPhaseOut) return 'le permanent ciblé n’est pas protégé du phasage';
+  // Effet « phases out » bloqué sur la cible, mais actif sur un autre permanent
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: k('Grizzly Bears'), targets: [{ id: bear }] }, 'Target creature phases out.', s.cards[other]);
+  if (s.cards[bear].phased) return 'la créature protégée a été mise hors phase';
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: k('Grizzly Bears'), targets: [{ id: other }] }, 'Target creature phases out.', s.cards[other]);
+  if (!s.cards[other].phased) return 'une créature non protégée n’est pas mise hors phase';
+  s.cards[other].phased = false;
+  // Tour adverse : l'effet tient toujours
+  H.nextTurn(s);
+  if (!s.cards[bear].cantPhaseOut) return 'l’effet a expiré trop tôt (tour adverse)';
+  // Prochain entretien de A : l'effet prend fin et le phasage redevient possible
+  H.nextTurn(s);
+  if (s.cards[bear].cantPhaseOut) return 'l’effet n’a pas expiré au prochain entretien de A';
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: k('Grizzly Bears'), targets: [{ id: bear }] }, 'Target creature phases out.', s.cards[other]);
+  if (!s.cards[bear].phased) return 'la créature reste hors phase après la fin de l’effet';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

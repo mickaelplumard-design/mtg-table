@@ -3235,6 +3235,8 @@
   const isCreature = (db, c) => isType(db, c, 'Creature');
   // Permanents en jeu (sans ceux « hors phase », traités comme s'ils n'existaient pas)
   function bfCards(s) { const out = []; for (const pid of s.order) for (const id of s.players[pid].zones.battlefield) if (s.cards[id] && s.cards[id].key && !s.cards[id].phased) out.push(s.cards[id]); return out; }
+  // « ce permanent ne peut pas être mis hors phase » (Spatial Binding) : vrai tant qu'il reste le même objet en jeu
+  const noPhase = (c) => !!(c && c.cantPhaseOut && c.cantPhaseOut.entry === (c.bfEntry || 0));
 
   // Effets continus (bonus, équipements, auras)
   let FX_IN = 0;
@@ -8445,7 +8447,7 @@
   function fgChainOk(sc, ref) { return !fgWhy(sc, ref); }
   // Raison du refus (texte court) ou null si toute la chaîne est comprise
   // Effet Forge (DB$ Effect) : statiques temporaires traduites vers les mécanismes du site
-  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', UntilEndOfCombat: 'turn', Permanent: null, UntilHostLeavesPlay: null, AsLongAsControl: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn', UntilHostLeavesPlayOrEndOfCombat: 'turn' };
+  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', UntilEndOfCombat: 'turn', Permanent: null, UntilHostLeavesPlay: null, AsLongAsControl: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextUpkeep: 'nextUpkeep', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn', UntilHostLeavesPlayOrEndOfCombat: 'turn' };
   let FG_EFF_D = 0;
   // Paramètres de déclencheur d'un nœud DelayedTrigger
   const fgDelT = (p) => { const o = {}; for (const k of Object.keys(p)) if (FG_PARAMS.has(k) && k !== 'TriggerDescription') o[k] = p[k]; o.TriggerDescription = p.TriggerDescription || p.SpellDescription || ''; return o; };
@@ -8635,6 +8637,10 @@
       else if (String(st.Mode || '').split(',').map((x) => x.trim()).sort().join(',') === 'CantAttack,CantBeActivated,CantBlock'
         && /^(?:Card|Permanent|Creature)\.IsRemembered$/.test(String(st.ValidCard || '')) && p.RememberObjects
         && FG_EDUR[dur] !== null && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'detainMem', st });
+      // « Until your next upkeep, target permanent can't phase out. » (Spatial Binding) : statique CantPhaseOut
+      // portée par l'effet sur la carte mémorisée ; le drapeau vit sur la carte jusqu'au prochain entretien.
+      else if (st.Mode === 'CantPhaseOut' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(String(st.ValidCard || ''))
+        && only(st, ['Mode', 'ValidCard', 'Description', 'Secondary']) && p.RememberObjects) out.push({ k: 'cantPhase', st });
       // « it can't be sacrificed this turn » (Slicer) : statique CantSacrifice portée par l'effet sur la carte
       // mémorisée ; le drapeau vit dans fgEff jusqu'à la fin du tour (lu par fgStat CantSacrifice).
       else if (st.Mode === 'CantSacrifice' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(String(st.ValidCard || ''))
@@ -11962,7 +11968,7 @@
           const du = FG_EDUR[p.Duration || '']; const n0 = s.turn ? s.turn.n : 0;
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean) : [];
-          const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour" };
+          const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour", nextUpkeep: "jusqu'à son prochain entretien" };
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, impHost: impHost0, kws: kws0 } of ef) { const st = st0 || { tp };
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const af = String(st.Affected || ''); const cr = /^Creature/.test(af); const perm = /Permanent/.test(af); // « Permanent » : terrains et sorts de permanent (Wrenn and Realmbreaker)
               if (du === null) { P2.gyCastPerm = { f: cr ? 'creature' : perm ? 'permanent' : '', land: perm || /Land/.test(af) }; // emblème permanent : survit au tour
@@ -12067,6 +12073,10 @@
               }
             }
             if (k === 'goadHost') for (const c of rem.filter(onBf)) { c.goads = (c.goads || []).concat({ by: ctrl, perm: true, host: me.id }); L(s, ctrl, `§1 est provoqué(e) tant que §0 reste sur le champ de bataille.`, [me.key, c.key]); }
+            if (k === 'cantPhase') for (const c of rem.filter(onBf)) { // Spatial Binding : « can't phase out » jusqu'au prochain entretien
+              c.cantPhaseOut = { pid: ctrl, n: n0, entry: c.bfEntry || 0 };
+              L(s, ctrl, `§1 ne peut pas être mis(e) hors phase ${DUR[until] || 'ce tour-ci'} (§0).`, [me.key, c.key]);
+            }
             if (k === 'cantSac') for (const c of rem.filter(onBf)) { // Slicer : « it can't be sacrificed this turn »
               s.fgEff = (s.fgEff || []).concat({ k: 'cantSac', ids: [c.id], ctrl, srcId: me.id, until, n: n0 });
               L(s, ctrl, `§1 ne peut pas être sacrifié(e) ${until && until !== 'turn' ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key, c.key]);
@@ -12989,7 +12999,7 @@
         }
         case 'Regenerate': for (const c of cards('Self').filter(onBf)) { c.regen = (c.regen || 0) + 1; L(s, ctrl, `§0 a un bouclier de régénération ce tour-ci.`, [c.key]); } break;
         case 'Fog': s.fog = s.turn.n; L(s, ctrl, `🛡 Les blessures de combat de ce tour seront prévenues (§0).`, [me.key]); break;
-        case 'Phases': for (const c of cards('Self').filter(onBf)) { c.phased = true; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; } L(s, ctrl, `§1 est hors phase (§0).`, [me.key, c.key]); } break;
+        case 'Phases': for (const c of cards('Self').filter(onBf)) { if (noPhase(c)) { L(s, ctrl, `§1 ne peut pas être mis(e) hors phase (§0).`, [me.key, c.key]); continue; } c.phased = true; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; } L(s, ctrl, `§1 est hors phase (§0).`, [me.key, c.key]); } break;
         case 'MultiplyCounter': {
           const k = FG_CTR[p.CounterType] || String(p.CounterType || 'P1P1').toLowerCase(); const mult = p.Multiplier ? amt('Multiplier') : 2;
           for (const c of cards('Self').filter(onBf)) { const cur = (c.counters || {})[k] || 0; if (cur) { addCtr(s, c, k, cur * (mult - 1)); L(s, ctrl, `Marqueurs ${k} de §1 multipliés par ${mult} (§0).`, [me.key, c.key]); } }
@@ -13926,9 +13936,10 @@
       }],
       [/^(?:until your next turn, )?you gain protection from everything$/, () => { s.players[ctrl].protAll = true; L(s, ctrl, `${pn(s, ctrl)} a la protection contre tout jusqu'à son prochain tour (ne peut pas être ciblé(e) ni blessé(e)).`, [], 'sys'); }],
       [/^all permanents you control phase out$/, () => {
-        const list = bfCards(s).filter((c) => c.ctrl === ctrl);
+        const all = bfCards(s).filter((c) => c.ctrl === ctrl);
+        const list = all.filter((c) => !noPhase(c));
         for (const c of list) { c.phased = true; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; } }
-        L(s, ctrl, `${list.length} permanent(s) de ${pn(s, ctrl)} sont hors phase jusqu'à son prochain tour.`, [], 'sys');
+        L(s, ctrl, `${list.length} permanent(s) de ${pn(s, ctrl)} sont hors phase jusqu'à son prochain tour${all.length > list.length ? ` (${all.length - list.length} ne peut/peuvent pas être mis hors phase)` : ''}.`, [], 'sys');
       }],
       // Biomancer's Familiar : « la prochaine fois que la créature ciblée s'adapte ce tour, elle s'adapte
       // comme si elle n'avait aucun marqueur +1/+1 » — drapeau ponctuel lu par le motif « adapt NW ».
@@ -13968,6 +13979,7 @@
       }],
       [/^(target (?:creature|permanent|nonland permanent|artifact)(?: you control| you don't control)?|CARDNAME) phases out$/, (m) => {
         const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false;
+        if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); return true; }
         c.phased = true; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
         L(s, ctrl, `§0 est hors phase jusqu'au prochain tour de son contrôleur.`, [c.key]);
       }],
@@ -13975,6 +13987,7 @@
       [/^target creature phases out until (?:cardname|this \w+) leaves the battlefield$/, () => {
         const c = tCard(); if (!c) return false;
         const sr = self() || (src && s.cards[src.id]); if (!sr) return false;
+        if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); return true; }
         c.phased = true; c.phaseHold = sr.id; c.phaseTap = true;
         if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
         L(s, ctrl, `§0 est hors phase tant que §1 reste en jeu.`, [c.key, sr.key]);
@@ -13984,6 +13997,7 @@
       [/^it phases out until (?:cardname|this \\w+) leaves the battlefield$/, () => {
         const c = itCard() || refCard(); if (!c) return false;
         const sr = self() || (src && s.cards[src.id]); if (!sr) return false;
+        if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); return true; }
         c.phased = true; c.phaseHold = sr.id;
         if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
         L(s, ctrl, `§0 est hors phase tant que §1 reste en jeu.`, [c.key, sr.key]);
@@ -17361,8 +17375,14 @@
       [/^return each creature your opponents control with toughness NW or less to its owner's hand$/i, (m) => { const n = N(m[1], it); for (const c of bfCards(s)) if (c.ctrl !== ctrl && isCreature(s.db, c) && pt(s, c).t <= n) St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); }],
       [/^return each nonland, nontoken permanent to its owner's hand$/i, () => { for (const c of bfCards(s).slice()) if (!isType(s.db, c, 'Land') && !c.token) St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); }],
       [/^return all non-([a-z]+) creatures to their owners' hands$/i, (m) => { for (const c of bfCards(s).slice()) if (isCreature(s.db, c) && pt(s, c).t >= 0 && !new RegExp('\\b' + m[1] + '\\b', 'i').test(String(info(s.db, c).type || ''))) St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); }],
-      [/^(?:up to one|up to two|up to three|any number of|other) target creatures? phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c && zoneOf(s, c.id) === 'battlefield') { c.phased = true; if (c.attachedTo && s.cards[c.attachedTo]) s.cards[c.attachedTo].phased = true; } } }],
-      [/^target creature phases out$/i, () => { const c = tCard() || itCard(); if (c) { c.phased = true; if (c.attachedTo && s.cards[c.attachedTo]) s.cards[c.attachedTo].phased = true; } }],
+      // Spatial Binding : « Until your next upkeep, target permanent can't phase out. » — le permanent ne peut pas être mis hors phase jusqu'au prochain entretien du contrôleur de l'effet.
+      [/^until your next upkeep, target permanent can't phase out\.?$/i, () => {
+        const c = tCard(); if (!c) return false;
+        c.cantPhaseOut = { pid: ctrl, n: s.turn ? s.turn.n : 0, entry: c.bfEntry || 0 };
+        L(s, ctrl, `Jusqu'au prochain entretien de ${pn(s, ctrl)}, §0 ne peut pas être mis(e) hors phase.`, [c.key]);
+      }],
+      [/^(?:up to one|up to two|up to three|any number of|other) target creatures? phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id];    if (c && zoneOf(s, c.id) === 'battlefield') { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); continue; } c.phased = true; if (c.attachedTo && s.cards[c.attachedTo] && !noPhase(s.cards[c.attachedTo])) s.cards[c.attachedTo].phased = true; } } }],
+      [/^target creature phases out$/i, () => { const c = tCard() || itCard(); if (c) { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); return true; } c.phased = true; if (c.attachedTo && s.cards[c.attachedTo] && !noPhase(s.cards[c.attachedTo])) s.cards[c.attachedTo].phased = true; } }],
       [/^untap (?:that permanent|that creature)$/i, () => { const c = refCard() || itCard() || tCard() || (src && src.attachedTo && s.cards[src.attachedTo]); if (c) tapSet(s, c, false); }],
       [/^put NW ([+-]\d+\/[+-]\d+) counters? on a creature$/i, (m) => { const c = bfCards(s).find((x) => isCreature(s.db, x)); if (c) addCtr(s, c, m[2], N(m[1], it)); }],
       [/^target creature becomes the color or colors of your choice until end of turn$/i, () => { const c = tCard(); if (c) c.ctrlColorsT = c.ctrlColorsT || true; }],
@@ -17467,7 +17487,7 @@
       [/^tap up to one target creature(?: defending player controls)?$/i, () => { const c = tCard() || itCard(); if (c) tapSet(s, c, true); }],
       [/^tap X target creatures$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); for (const c of ps) tapSet(s, c, true); }],
       [/^up to X target creatures gain fear until end of turn$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c) grantKw(c, 'fear'); } }],
-      [/^up to X target creatures phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c) c.phased = true; } }],
+      [/^up to X target creatures phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c) { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); continue; } c.phased = true; } } }],
       [/^up to one target creature can't block this turn$/i, () => { const c = tCard() || itCard() || refCard(); if (c) c.cantBlockT = (s.turn ? s.turn.n : 0) + 1; }],
       [/^up to one target creature can't block for as long as you control There and Back Again$/i, () => { const c = tCard() || itCard(); if (c) c.cantBlockT = (s.turn ? s.turn.n : 0) + 100; }],
       [/^target creature can block any number of creatures this turn$/i, () => { const c = tCard() || itCard(); if (c) c.blockAny = true; }],
@@ -22828,6 +22848,13 @@
         }
         return enter(s, 'upkeep');
       case 'upkeep':
+        // « jusqu'à votre prochain entretien » (Spatial Binding) : les effets de cette durée prennent fin au début de l'entretien du joueur concerné
+        { const tn0 = s.turn.n;
+          for (const c of bfCards(s)) if (c.cantPhaseOut && c.cantPhaseOut.pid === act && tn0 > c.cantPhaseOut.n) { c.cantPhaseOut = null; L(s, act, `§0 peut de nouveau être mis(e) hors phase (fin de l'effet).`, [c.key], 'sys'); }
+          if (s.fgEmb) s.fgEmb = s.fgEmb.filter((id) => { const cc = s.cards[id]; const e = cc && cc.emblem; if (!e || e.until !== 'nextUpkeep') return true; if (cc.ctrl === act && tn0 > e.n) { L(s, act, `L'effet « jusqu'à son prochain entretien » de §0 prend fin.`, [cc.key], 'sys'); return false; } return true; });
+          if (s.fgEff) s.fgEff = s.fgEff.filter((e) => !(e.until === 'nextUpkeep' && (e.exp || e.pid) === act && tn0 > e.n));
+          for (const c of bfCards(s)) if (c.lmods) { c.lmods = c.lmods.filter((e) => !(e.until === 'nextUpkeep' && e.pid === act && tn0 > e.n)); if (!c.lmods.length) c.lmods = null; }
+        }
         if (s.delayed && s.delayed.length) { const due = s.delayed.filter((d) => d.upkeep); s.delayed = s.delayed.filter((d) => !d.upkeep); for (const d of due) if (d.draw && s.players[d.pid]) { St().draw(s, d.pid, d.draw); L(s, d.pid, pn(s, d.pid) + ' pioche ' + d.draw + ' carte(s) (effet retardé de §0).', [d.key]); } }
         fire(s, 'upkeep', {}); fire(s, 'F:Phase', { step, pid: s.turn.pid });
         // Entretien cumulatif : un marqueur d'âge, puis payer le coût autant de fois, sinon sacrifier
