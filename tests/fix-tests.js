@@ -38055,5 +38055,51 @@ t("Chandra, Dressed to Kill : le −7 exilé cinq cartes, seuls les sorts rouges
   return true;
 });
 
+// Lot 768 : Hawkeye, Young Avenger — remplacement Forge `R:Event$ DamageDone … ReplaceWith$ DmgPlusX`
+// avec `VarValue$ X` = `ReplaceCount$DamageAmount/Plus.Y` et `Y:Count$CardPower` (valeur dynamique, la
+// force de Hawkeye). Le remplacement `dmg` n'acceptait que `Plus.<chiffre>` : la clause restait bloquée.
+t("Hawkeye, Young Avenger : les blessures non-combat des sources contrôlées vers un adversaire ou ses permanents gagnent la force de Hawkeye", () => {
+  const FC = "Name:Hawkeye, Young Avenger\nK:Reach\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidSource$ Card.YouCtrl,Emblem.YouCtrl | ValidTarget$ Permanent.OppCtrl,Opponent | IsCombat$ False | ReplaceWith$ DmgPlusX | Description$ If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, instead it deals that much damage plus X, where X is NICKNAME's power.\nSVar:DmgPlusX:DB$ ReplaceEffect | VarName$ DamageAmount | VarValue$ X\nSVar:X:ReplaceCount$DamageAmount/Plus.Y\nSVar:Y:Count$CardPower";
+  const db2 = Object.assign({}, db, {
+    hawk768: { key: 'hawk768', name: 'Hawkeye, Young Avenger', type: 'Legendary Creature — Human Archer Hero', cost: '{3}{R}', cmc: 4, power: '2', toughness: '4',
+      text: "Reach\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, instead it deals that much damage plus X, where X is Hawkeye's power.",
+      forge: FC },
+  });
+  const cov = MT.Rules.coverage(db2, 'hawk768');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 1, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.stack = []; s.choices = [];
+    const hawk = H.add(s, 'A', 'hawk768', 'battlefield');
+    const src = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const srcB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const vic = H.add(s, 'B', k('Metalwork Colossus'), 'battlefield');
+    return { s, hawk, src, srcB, vic };
+  };
+  // 1) joueur adverse : 1 blessure non-combat devient 1 + force de Hawkeye (2 → 3)
+  const a = setup();
+  const lifeB = a.s.players.B.life;
+  MT.Rules.dealDamage(a.s, a.s.cards[a.src], 'A', { pid: 'B' }, 1, false);
+  if (lifeB - a.s.players.B.life !== 3) return 'blessure joueur adverse : ' + (lifeB - a.s.players.B.life) + ' (3 attendu)';
+  // 2) créature adverse : 1 blessure non-combat devient 3 ; la force de Hawkeye est dynamique
+  const b = setup();
+  MT.Rules.dealDamage(b.s, b.s.cards[b.src], 'A', { id: b.vic }, 1, false);
+  if (b.s.cards[b.vic].damage !== 3) return 'blessure sur créature adverse : ' + b.s.cards[b.vic].damage + ' (3 attendu)';
+  b.s.cards[b.hawk].counters['+1/+1'] = 1; MT.Rules.sba(b.s);
+  MT.Rules.dealDamage(b.s, b.s.cards[b.src], 'A', { id: b.vic }, 1, false);
+  if (b.s.cards[b.vic].damage !== 7) return 'force dynamique non prise en compte : ' + b.s.cards[b.vic].damage + ' (3 puis 4 = 7 attendu)';
+  // 3) source contrôlée par l'adversaire : aucun bonus
+  const c = setup();
+  const lifeA = c.s.players.A.life;
+  MT.Rules.dealDamage(c.s, c.s.cards[c.srcB], 'B', { pid: 'A' }, 1, false);
+  if (lifeA - c.s.players.A.life !== 1) return 'une source adverse ne devait pas recevoir le bonus : ' + (lifeA - c.s.players.A.life);
+  // 4) blessures de combat : aucun bonus (IsCombat$ False)
+  const d = setup();
+  MT.Rules.dealDamage(d.s, d.s.cards[d.src], 'A', { id: d.vic }, 1, true);
+  if (d.s.cards[d.vic].damage !== 1) return 'les blessures de combat ne devaient pas recevoir le bonus : ' + d.s.cards[d.vic].damage;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

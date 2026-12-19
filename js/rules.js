@@ -1142,7 +1142,7 @@
       const cn = String(sc.svar[body.CounterNum] || body.CounterNum || '');
       if (cn === 'ReplaceCount$DamageAmount' || /^\d+$/.test(cn)) return { k: 'dmg', prevent: true, ctr: FG_CTR[body.CounterType], num: /^\d+$/.test(cn) ? +cn : null };
     }
-    const val = (v) => { const x = String(sc.svar[v] || v || ''); let m; if ((m = x.match(/^ReplaceCount\$\w+\/(Twice|Thrice|HalfDown|HalfUp|Plus\.(\d+)|Times\.(\d+))$/))) return /^Half/.test(m[1]) ? { keep: m[1] === 'HalfDown' ? 'down' : 'up' } : m[1] === 'Twice' ? { mult: 2 } : m[1] === 'Thrice' ? { mult: 3 } : m[3] ? { mult: +m[3] } : { plus: +m[2] }; return null; };
+    const val = (v) => { const x = String(sc.svar[v] || v || ''); let m; if ((m = x.match(/^ReplaceCount\$\w+\/(Twice|Thrice|HalfDown|HalfUp|Plus\.(\d+)|Plus\.([A-Za-z]\w*)|Times\.(\d+))$/))) return /^Half/.test(m[1]) ? { keep: m[1] === 'HalfDown' ? 'down' : 'up' } : m[1] === 'Twice' ? { mult: 2 } : m[1] === 'Thrice' ? { mult: 3 } : m[4] ? { mult: +m[4] } : m[3] ? (String(sc.svar[m[3]] || '') === 'Count$CardPower' ? { plusPow: true } : null) : { plus: +m[2] }; return null; };
     const okSpec = (v) => v == null || fgKnown(String(v).split(',').filter((a) => !/^(Emblem|Player)\b/.test(a.trim())).join(',') || 'Card');
     // « that creature enters with X additional +1/+1 counters on it » (Communal Brewing, Torgal, Jade Orb…) :
     // remplacement d'arrivée porté par un effet ; le nombre vient du chosenNumber posé par SetChosenNumber (Count$ChosenNumber)
@@ -7233,7 +7233,14 @@
     }
     const nPre = n; const replD = src ? fgRepls(s, 'dmg').filter(([o, p, r]) => !(noPrev && (r.prevent || r.minus || r.keep || r.cap != null)) && (!r.cond || fgCond(s, o, r.cond.sc, r.cond, {}, { me: o, src: o, lki: [] })) && (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (!p.ValidTarget || fgValid(s, o, p.ValidTarget, tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] }))
       && (!p.IsCombat || (p.IsCombat === 'True') === !!combat)) : [];
-    if (src) n = fgApplyN(n, replD);
+    if (src) { // remplacements dynamiques « plus X, où X est la force de la source du remplacement » (Hawkeye)
+      let pp = 0, pk = null;
+      for (const [o, , r] of replD) if (r.plusPow && o && o.id && zoneOf(s, o.id) === 'battlefield') {
+        const v = Math.max(0, pt(s, o).p); if (v > 0) { pp += v; if (!pk) pk = o.key; }
+      }
+      if (pp > 0) { n += pp; L(s, srcCtrl, `🔥 ${pp} blessure(s) supplémentaire(s) (§0).`, pk ? [pk] : []); }
+      n = fgApplyN(n, replD);
+    }
     if (n <= 0) { if (tgt.id && zoneOf(s, tgt.id) === 'battlefield') for (const [, , rr] of replD) if (rr.ctr) { const tc = s.cards[tgt.id]; if (tc && !ctrLocked(s, tc, rr.ctr)) addCtr(s, tc, rr.ctr, rr.num != null ? rr.num : nPre); }
       L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []);
       const reflR = replD.find(([, , rr]) => rr && rr.refl); // « When damage is prevented this way, CARDNAME deals that much damage to any other target »
