@@ -1275,7 +1275,8 @@
       r = body ? (body.DB === 'ReplaceCounter' && (!body.ValidSource || body.ValidSource === p.ValidSource) && Object.keys(body).every((k) => ['DB', 'ValidCounterType', 'ValidSource', 'ChooseCounter', 'Amount', 'SpellDescription', 'Description', 'StackDescription'].includes(k)) ? val(body.Amount) : null) : FG_RNAME[p.ReplaceWith];
     // Prévention partielle : « prevent half that damage, rounded up » (Gisela), « all but 1 of that damage » (Temple Altisaur), « prevent 1 of that damage »
     if (p.Event === 'DamageDone' && only(['ValidSource', 'ValidTarget', 'IsCombat', 'PreventionEffect']) && okSpec(p.ValidSource) && okSpec(p.ValidTarget) && /^(True|False)?$/.test(p.IsCombat || '')
-      && body && body.DB === 'ReplaceDamage' && Object.keys(body).every((k) => ['DB', 'Amount'].includes(k))) {
+      && body && body.DB === 'ReplaceDamage' && Object.keys(body).every((k) => ['DB', 'Amount', 'SubAbility'].includes(k))
+      && (!body.SubAbility || fgChainOk(sc, body.SubAbility))) {
       const a = String(sc.svar[body.Amount] || body.Amount || ''); let m;
       if (/^\d+$/.test(a)) return { k: 'dmg', minus: +a };
       if ((m = a.match(/^ReplaceCount\$DamageAmount\/(HalfUp|HalfDown|Minus\.(\d+))$/))) return { k: 'dmg', keep: m[1] === 'HalfUp' ? 'down' : m[1] === 'HalfDown' ? 'up' : null, cap: m[2] ? +m[2] : null };
@@ -7217,8 +7218,12 @@
           L(s, srcCtrl, `☢ Chaque joueur reçoit ${m} marqueur(s) rad.`, [tc.key], 'life'); }
         return prev(); } }
     if (!noPrev && tgt.pid && src && s.players[tgt.pid]) { const P = s.players[tgt.pid]; const j = (P.srcShields || []).findIndex((x) => x.srcId === src.id && s.turn && x.n === s.turn.n);
-      if (j >= 0) { const sh = P.srcShields.splice(j, 1)[0]; L(s, srcCtrl, `🛡 Les blessures infligées par §0 à ${pn(s, tgt.pid)} sont prévenues.`, [src.key]);
-        const fr = s.cards[sh.from]; if (sh.reflect && fr && s.players[src.ctrl]) dealDamage(s, fr, tgt.pid, { pid: src.ctrl }, n); return prev(); } }
+      if (j >= 0) { const sh = P.srcShields.splice(j, 1)[0];
+        if (sh.keep) { const kept = sh.keep === 'down' ? Math.floor(n / 2) : Math.ceil(n / 2); const prevN = n - kept;
+          L(s, srcCtrl, `🛡 §0 prévient ${prevN} blessure(s) sur ${n} infligée(s) à ${pn(s, tgt.pid)} (moitié arrondie au bas).`, src.key ? [src.key] : []);
+          n = kept; if (n <= 0) return prev(); }
+        else { L(s, srcCtrl, `🛡 Les blessures infligées par §0 à ${pn(s, tgt.pid)} sont prévenues.`, [src.key]);
+          const fr = s.cards[sh.from]; if (sh.reflect && fr && s.players[src.ctrl]) dealDamage(s, fr, tgt.pid, { pid: src.ctrl }, n); return prev(); } } }
     // Boucliers « prevent the next N damage » (PreventDamage) ; protection contre la source
     { const sh = tgt.pid ? s.players[tgt.pid] : s.cards[tgt.id]; if (!noPrev && sh && sh.prevShield > 0) { const k = Math.min(sh.prevShield, n); sh.prevShield -= k; n -= k; if (n <= 0) { L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []); return prev(); } } }
     if (!noPrev && tgt.id) { // « Prevent all damage that would be dealt to CARDNAME » (Caduceus, via l'équipement attaché)
@@ -11956,8 +11961,10 @@
           if (p.ReplacementEffects) { // règle de remplacement portée par l'effet (Inkshield, Walk-In Closet)
             const rps = fgReplList(sc, p.ReplacementEffects) || [];
             const rp = rps[0] || fgParams(''); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
-            if (!p.StaticAbilities && !p.Triggers && rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && rp.ValidTarget === 'You') { // Deflecting Palm
-              const ch = ((cardOf(me.id) || me).chosenCards || [])[0]; if (ch) srcShield(s, ctrl, ch, me.id, !!(b && b.DB === 'DealDamage' && b.Defined === 'ChosenCardController')); break; }
+            if (!p.StaticAbilities && !p.Triggers && rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && rp.ValidTarget === 'You') { // Deflecting Palm, Dark Sphere
+              const am0 = b && b.DB === 'ReplaceDamage' ? String(sc.svar[b.Amount] || b.Amount || '') : '';
+              const keep0 = /^ReplaceCount\$DamageAmount\/HalfDown$/.test(am0) ? 'up' : /^ReplaceCount\$DamageAmount\/HalfUp$/.test(am0) ? 'down' : null; // HalfDown = moitié prévenue arrondie au bas → reste ceil
+              const ch = ((cardOf(me.id) || me).chosenCards || [])[0]; if (ch) srcShield(s, ctrl, ch, me.id, !!(b && b.DB === 'DealDamage' && b.Defined === 'ChosenCardController'), keep0); break; }
             const rrs = rps.map((x) => ({ fg: x, rp: fgRepl(sc, x, true) })).filter((x) => x.rp);
             if (rrs.length) {
               const id = 'c' + s.nextId++; const n0 = s.turn ? s.turn.n : 0;
@@ -16368,10 +16375,11 @@
       [/^(?:you )?create NW (tapped )?(treasure|food|clue|blood|map|powerstone|gold) tokens?$/, (m) => {
         const d = NAMED_TOKENS[m[3].toLowerCase()]; makeTokens(s, ctrl, Object.assign({ key: 'tok:named:' + m[3].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it), !!m[2]);
       }],
-      [/^the next time an? (?:(white|blue|black|red|green|colorless) )?source of your choice would deal damage to you this turn, prevent that damage$/, (m) => {
+      [/^the next time an? (?:(white|blue|black|red|green|colorless) )?source of your choice would deal damage to you this turn, prevent (half )?that damage(?:, rounded (down|up))?$/, (m) => {
         const col = m[1] ? ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: '' })[m[1]] : null; const me2 = src || { id: null, key: it.key, ctrl };
+        const keep = m[2] ? (m[3] === 'down' ? 'up' : 'down') : null; // « prevent half that damage, rounded down » : moitié prévenue arrondie au bas → reste ceil
         let ids = srcCands(s, me2, null, col || null); if (m[1] === 'colorless') ids = ids.filter((x) => !permColors(s, s.cards[x]).length);
-        srcPick(s, ctrl, me2, ids, { op: 'srcShield', pid: ctrl, from: src ? src.id : null, reflect: /If damage is prevented this way, (?:CARDNAME|~) deals that much damage to that source's controller/i.test(it.text || '') }); }],
+        srcPick(s, ctrl, me2, ids, { op: 'srcShield', pid: ctrl, from: src ? src.id : null, keep, reflect: /If damage is prevented this way, (?:CARDNAME|~) deals that much damage to that source's controller/i.test(it.text || '') }); }],
       [/^if damage is prevented this way, CARDNAME deals that much damage to that source's controller$/, () => {}], // fait par le bouclier
       [/^(?:you )?(?:gain )?control (?:of )?target (?:opponent|player) during (?:their|that player's) next (turn|combat phase)$/, (m) => { const q = tPlayer(); if (!q) return false; mindAdd(s, ctrl, q, m[1] === 'turn' ? 'turn' : 'combat', it.key); }],
       [/^(?:you )?investigate(?: NW times?)?$/, (m) => { makeTokens(s, ctrl, Object.assign({ key: 'tok:named:clue', power: null, toughness: null, img: null }, NAMED_TOKENS.clue), m[1] ? N(m[1], it) : 1); }],
@@ -21316,7 +21324,7 @@
       if (giveControl(s, card, o.to)) { if (o.rem) me.fgMem = (me.fgMem || []).concat([card.id]); L(s, ch.pid, `§0 passe sous le contrôle de ${pn(s, o.to)}.`, [card.key]); }
       if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true; }
-    if (o.op === 'srcShield') { if (!s.cards[value]) return false; srcShield(s, o.pid, value, o.from, o.reflect); return true; }
+    if (o.op === 'srcShield') { if (!s.cards[value]) return false; srcShield(s, o.pid, value, o.from, o.reflect, o.keep); return true; }
     if (o.op === 'fgTimeTravel') { // « Time travel » : ajouter / retirer un marqueur temps, puis l'objet suivant
       const c = s.cards[o.id]; const me = s.cards[o.srcId];
       if (!c || !me || !['+time', '-time', 'none'].includes(String(value))) return false;
@@ -23085,9 +23093,10 @@
   function srcPick(s, pid, me, ids, then) { if (!ids.length) { L(s, pid, `Aucune source à choisir (§0).`, [me.key]); return false; }
     addPick(s, pid, `${St().cardName(s, me)} : choisis une source`, ids, then, me.key, 0, ids.map((x) => St().cardName(s, s.cards[x]) + (zoneOf(s, x) === 'battlefield' ? '' : ' (pile)'))); return true; }
   // Bouclier : la prochaine fois que cette source infligerait des blessures à ce joueur ce tour-ci, elles sont prévenues (et éventuellement renvoyées)
-  function srcShield(s, pid, srcId, from, reflect) { const P = s.players[pid]; if (!P || !s.cards[srcId]) return;
-    P.srcShields = (P.srcShields || []).concat({ srcId, from, reflect: !!reflect, n: s.turn ? s.turn.n : 0 });
-    L(s, pid, `🛡 La prochaine fois que §0 infligerait des blessures à ${pn(s, pid)} ce tour-ci, elles seront prévenues.`, [s.cards[srcId].key]); }
+  // keep : 'up' = seule la moitié arrondie au bas est prévenue (Dark Sphere), 'down' = la moitié arrondie au haut
+  function srcShield(s, pid, srcId, from, reflect, keep) { const P = s.players[pid]; if (!P || !s.cards[srcId]) return;
+    P.srcShields = (P.srcShields || []).concat({ srcId, from, reflect: !!reflect, n: s.turn ? s.turn.n : 0, keep: keep || null });
+    L(s, pid, keep ? `🛡 La prochaine fois que §0 infligerait des blessures à ${pn(s, pid)} ce tour-ci, la moitié ${keep === 'up' ? 'arrondie au bas' : 'arrondie au haut'} sera prévenue.` : `🛡 La prochaine fois que §0 infligerait des blessures à ${pn(s, pid)} ce tour-ci, elles seront prévenues.`, [s.cards[srcId].key]); }
   // Fusion : exiler les deux cartes (qu'on possède et contrôle), puis elles reviennent ensemble comme la carte fusionnée
   function meldDo(s, pid, me, into, pName, sName, tapped, attacking) {
     const mine = (nm) => bfCards(s).find((o) => o.ctrl === pid && o.owner === pid && info(s.db, o).name === nm && !o.token);

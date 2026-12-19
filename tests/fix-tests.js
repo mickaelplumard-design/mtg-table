@@ -37430,5 +37430,34 @@ const CH754 = {"key":"c754her","name":"Herald of the Forgotten","nameFr":"Hérau
   });
 }
 
+// Dark Sphere : « {T}, Sacrifice this artifact: The next time a source of your choice would deal damage to
+// you this turn, prevent half that damage, rounded down. » — le remplacement Forge (Effect.ReplacementEffects
+// + ReplaceDamage Amount$ ReplaceCount$DamageAmount/HalfDown) n'était pas reconnu : la capacité partait en
+// « ✋ à faire à la main » et ne prévenait rien.
+{
+const CH755DS = {"key":"c755ds","name":"Dark Sphere","nameFr":null,"type":"Artifact","typeFr":null,"cost":"{0}","cmc":0,"power":null,"toughness":null,"loyalty":null,"layout":"normal","text":"{T}, Sacrifice this artifact: The next time a source of your choice would deal damage to you this turn, prevent half that damage, rounded down.","textFr":null,"forge":"Name:Dark Sphere\nManaCost:no cost\nTypes:Artifact\nA:AB$ ChooseSource | Cost$ T Sac<1/CARDNAME> | Choices$ Card,Emblem | AILogic$ NeedsPrevention | SubAbility$ DBEffect | SpellDescription$ The next time a source of your choice would deal damage to you this turn, prevent half that damage, rounded down.\nSVar:DBEffect:DB$ Effect | ReplacementEffects$ DBPrevent\nSVar:DBPrevent:Event$ DamageDone | ActiveZones$ Command | ValidSource$ Card.ChosenCardStrict,Emblem.ChosenCard | ValidTarget$ You | ReplaceWith$ DBReplace | PreventionEffect$ True | Description$ The next time a source of your choice would deal damage to you this turn, prevent half that damage, rounded down.\nSVar:DBReplace:DB$ ReplaceDamage | Amount$ ShieldAmount | SubAbility$ ExileEffect\nSVar:ExileEffect:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile\nSVar:ShieldAmount:ReplaceCount$DamageAmount/HalfDown"};
+  t('Dark Sphere : prévient la moitié (arrondie au bas) des blessures de la source choisie', () => {
+    const db2 = Object.assign({}, db, { c755ds: CH755DS });
+    const s = H.game(db2);
+    const ds = H.add(s, 'A', 'c755ds', 'battlefield');
+    const src1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const src2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const cov = MT.Rules.coverage(db2, 'c755ds');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+    H.act(s, 'A', { type: 'activate', id: ds, idx: 0 });
+    H.pickValue = src1; H.resolve(s); H.pickValue = null;
+    if (!s.players.A.srcShields) return 'aucun bouclier posé sur A';
+    if (H.zone(s, ds) !== 'graveyard') return 'Dark Sphere n’est pas sacrifiée (' + H.zone(s, ds) + ')';
+    MT.Rules.dealDamage(s, s.cards[src1], 'B', { pid: 'A' }, 5, false);
+    if (s.players.A.life !== 17) return '5 blessures de la source choisie → ' + s.players.A.life + ' PV (17 attendus : 5 − 2 prévenues)';
+    MT.Rules.dealDamage(s, s.cards[src1], 'B', { pid: 'A' }, 5, false);
+    if (s.players.A.life !== 12) return '2e salve non prévenue → ' + s.players.A.life + ' PV (12 attendus)';
+    MT.Rules.dealDamage(s, s.cards[src2], 'B', { pid: 'A' }, 3, false);
+    if (s.players.A.life !== 9) return 'autre source → ' + s.players.A.life + ' PV (9 attendus)';
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
