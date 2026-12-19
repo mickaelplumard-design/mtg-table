@@ -13980,6 +13980,14 @@
         L(s, ctrl, `§0 est hors phase tant que §1 reste en jeu.`, [c.key, sr.key]);
       }],
       [/^tap that creature as it phases in this way$/, () => {}], // l'engagement est appliqué au retour (phaseTap)
+      // The Moment : « Untap target creature you control. It phases out until CARDNAME leaves the battlefield. »
+      [/^it phases out until (?:cardname|this \\w+) leaves the battlefield$/, () => {
+        const c = itCard() || refCard(); if (!c) return false;
+        const sr = self() || (src && s.cards[src.id]); if (!sr) return false;
+        c.phased = true; c.phaseHold = sr.id;
+        if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
+        L(s, ctrl, `§0 est hors phase tant que §1 reste en jeu.`, [c.key, sr.key]);
+      }],
       // Ingenious Prodigy : « if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it. If you do, draw a card. »
       [/^if (?:cardname|this creature) has one or more \+1\/\+1 counters on it, (?:you may )?remove a \+1\/\+1 counter from it$/, () => {
         const c = self(); if (!c) return false;

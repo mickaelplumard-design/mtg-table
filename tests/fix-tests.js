@@ -37281,5 +37281,36 @@ t("Thrull Wizard : le contrôleur du sort noir ciblé choisit de payer {B} ou {3
   return true;
 });
 
+// The Moment : dégage la créature ciblée, la met hors phase tant qu'il reste en jeu, elle revient à son départ
+t('The Moment : dégage, met hors phase tant qu’il reste en jeu, puis retour au départ', () => {
+  const TM = 'tm-test';
+  const db2 = Object.assign({}, db, {
+    [TM]: { key: TM, name: 'The Moment', nameFr: null, img: null, type: 'Legendary Artifact',
+      text: 'At the beginning of your upkeep, put a time counter on The Moment.\n{2}, {T}: Untap target creature you control. It phases out until The Moment leaves the battlefield.\n{3}, {T}: Destroy each nonland permanent with mana value less than or equal to the number of time counters on The Moment. Then sacrifice The Moment. Activate only as a sorcery.',
+      textFr: null, cost: '{2}', cmc: 2, layout: 'normal',
+      forge: 'Name:The Moment\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ At the beginning of your upkeep, put a time counter on CARDNAME.\nSVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1\nA:AB$ Untap | Cost$ 2 T | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature you control | SubAbility$ DBPhase | SpellDescription$ Untap target creature you control. It phases out until CARDNAME leaves the battlefield.\nSVar:DBPhase:DB$ Phases | Defined$ Targeted | RememberAffected$ True | WontPhaseInNormal$ True | ConditionPresent$ Card.Self | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | Triggers$ TrigComeBack | RememberObjects$ Remembered | ImprintCards$ Self | ConditionPresent$ Card.Self | Duration$ Permanent | ForgetOnPhasedIn$ True\nSVar:TrigComeBack:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.IsImprinted | Execute$ DBPhaseIn | TriggerZones$ Command | TriggerController$ TriggeredCardController | Static$ True | TriggerDescription$ It phases out until CARDNAME leaves the battlefield.\nSVar:DBPhaseIn:DB$ Phases | Defined$ Remembered | PhaseInOrOut$ True | SubAbility$ DBExileSelf\nSVar:DBExileSelf:DB$ ChangeZone | Origin$ Command | Destination$ Exile | Defined$ Self\nA:AB$ DestroyAll | Cost$ 3 T | ValidCards$ Permanent.nonLand+cmcLEX | SorcerySpeed$ True | SubAbility$ DBSacrifice | SpellDescription$ Destroy each nonland permanent with mana value less than or equal to the number of time counters on CARDNAME. Then sacrifice CARDNAME. Activate only as a sorcery.\nSVar:DBSacrifice:DB$ Sacrifice | ConditionDefined$ Self\nSVar:X:Count$CardCounters.TIME' },
+  });
+  const cov = MT.Rules.coverage(db2, TM);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const mom = H.add(s, 'A', TM, 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[bears].tapped = true;
+  const l1 = H.add(s, 'A', k('Plains'), 'battlefield'), l2 = H.add(s, 'A', k('Plains'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: l1 }); H.act(s, 'A', { type: 'tapMana', id: l2 });
+  H.act(s, 'A', { type: 'activate', id: mom, idx: 0 });
+  if (!s.stack.length) return 'capacité non mise sur la pile';
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+  for (let i = 0; i < 8 && s.stack.length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  if (s.cards[bears].tapped) return 'la créature n’est pas dégagée';
+  if (!s.cards[bears].phased) return 'la créature n’est pas hors phase';
+  MT.State._.moveCard(s, 'A', mom, { zone: 'graveyard' }, true);
+  MT.Rules.sba(s);
+  if (s.cards[bears].phased) return 'la créature reste hors phase après le départ de The Moment';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
