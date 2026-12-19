@@ -37910,5 +37910,66 @@ t('Metamorphic Alteration : l’enchantée devient une copie de la créature cho
   return true;
 });
 
+// Unscythe, Killer of Kings : une créature blessée par l'équipée meurt → exil facultatif, puis jeton Zombie 2/2
+t('Unscythe, Killer of Kings : blessée par l’équipée puis morte → exil facultatif et jeton Zombie 2/2', () => {
+  const UNS_FORGE = [
+    'Name:Unscythe, Killer of Kings',
+    'K:Equip:2',
+    'S:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 3 | AddToughness$ 3 | AddKeyword$ First Strike | Description$ Equipped creature gets +3/+3 and has first strike.',
+    'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.DamagedBy Equipped | Execute$ UnscytheTrigExile | TriggerZones$ Battlefield | OptionalDecider$ You | TriggerDescription$ Whenever a creature dealt damage by equipped creature this turn dies, you may exile that card. If you do, create a 2/2 black Zombie creature token.',
+    'SVar:UnscytheTrigExile:DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Exile | RememberChanged$ True | SubAbility$ UnscytheDBToken',
+    'SVar:UnscytheDBToken:DB$ Token | TokenOwner$ You | TokenScript$ b_2_2_zombie | ConditionDefined$ Remembered | ConditionPresent$ Card | SubAbility$ UnscytheDBCleanup',
+    'SVar:UnscytheDBCleanup:DB$ Cleanup | ClearRemembered$ True'
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    'test:unscythe': { key: 'test:unscythe', name: 'Unscythe, Killer of Kings', type: 'Artifact — Equipment', cost: '{B}{G}{U}', cmc: 3,
+      text: "Equipped creature gets +3/+3 and has first strike.\nWhenever a creature dealt damage by equipped creature this turn dies, you may exile that card. If you do, create a 2/2 black Zombie creature token.\nEquip {2}", forge: UNS_FORGE }
+  });
+  const cov = MT.Rules.coverage(db2, 'test:unscythe');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 40, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const uns = H.add(s, 'A', 'test:unscythe', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const vic = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.cards[uns].attachedTo = bear;
+    return { s, uns, bear, vic };
+  };
+  // 1) refus : la carte reste au cimetière, aucun jeton
+  const a = setup();
+  MT.Rules.dealDamage(a.s, a.s.cards[a.bear], 'A', a.s.cards[a.vic], 5, false);
+  MT.Rules.sba(a.s);
+  if (!(a.s.stack || []).some((x) => x.trig && x.key === 'test:unscythe')) return 'déclencheur absent après la mort (refus) : ' + JSON.stringify(H.log(a.s, 6));
+  H.yes = false; try { H.resolve(a.s); } finally { H.yes = true; }
+  if (MT.State._.locate(a.s, a.vic).zone !== 'graveyard') return 'refus : la carte devait rester au cimetière (zone ' + MT.State._.locate(a.s, a.vic).zone + ')';
+  if (Object.values(a.s.cards).some((c) => c.token)) return 'refus : aucun jeton ne devait être créé';
+  // 2) acceptation : la carte est exilée et un jeton Zombie 2/2 arrive
+  const b = setup();
+  MT.Rules.dealDamage(b.s, b.s.cards[b.bear], 'A', b.s.cards[b.vic], 5, false);
+  MT.Rules.sba(b.s);
+  H.resolve(b.s);
+  if (MT.State._.locate(b.s, b.vic).zone !== 'exile') return 'la carte morte devait être exilée (zone ' + MT.State._.locate(b.s, b.vic).zone + ')';
+  const tok = Object.values(b.s.cards).find((c) => c.token);
+  if (!tok) return 'aucun jeton Zombie créé : ' + JSON.stringify(H.log(b.s, 6));
+  if (!/\bZombie\b/.test(String((b.s.db[tok.key] || {}).type || ''))) return 'jeton de mauvais type : ' + (b.s.db[tok.key] || {}).type;
+  const tpt = MT.Rules.pt(b.s, tok);
+  if (tpt.p !== 2 || tpt.t !== 2) return 'jeton ' + tpt.p + '/' + tpt.t + ' (2/2 attendu)';
+  if (tok.ctrl !== 'A') return 'jeton au mauvais contrôleur : ' + tok.ctrl;
+  // 3) blessures d'un tour passé : pas de déclencheur
+  const c = setup();
+  MT.Rules.dealDamage(c.s, c.s.cards[c.bear], 'A', c.s.cards[c.vic], 5, false);
+  c.s.cards[c.vic].dmgBy.forEach((e) => { e.turn = 39; });
+  MT.Rules.sba(c.s);
+  if ((c.s.stack || []).some((x) => x.trig && x.key === 'test:unscythe')) return 'un tour passé ne devait pas déclencher';
+  // 4) blessures d'une créature NON équipée : pas de déclencheur
+  const d = setup();
+  const other = H.add(d.s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(d.s, d.s.cards[other], 'A', d.s.cards[d.vic], 5, false);
+  MT.Rules.sba(d.s);
+  if ((d.s.stack || []).some((x) => x.trig && x.key === 'test:unscythe')) return 'une créature non équipée ne devait pas déclencher';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
