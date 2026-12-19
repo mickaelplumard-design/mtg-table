@@ -37490,5 +37490,37 @@ const CH755DS = {"key":"c755ds","name":"Dark Sphere","nameFr":null,"type":"Artif
   });
 }
 
+const RAVTYR_FORGE = [
+  'Name:Ravenous Tyrannosaurus', 'K:Devour:3',
+  'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigExchangeDamage | TriggerDescription$ Whenever CARDNAME attacks, it deals damage equal to its power to up to one other target creature. Excess damage is dealt to that creature\'s controller instead.',
+  'SVar:TrigExchangeDamage:DB$ DealDamage | ValidTgts$ Creature.Other | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Select up to one other target creature | NumDmg$ MyX | ExcessDamage$ TargetedController',
+  'SVar:MyX:Count$CardPower',
+].join('\n');
+const RAVTYR_DB = { key: 'test:ravtyr', name: 'Ravenous Tyrannosaurus', type: 'Creature — Dinosaur', cost: '{4}{R}{G}', cmc: 6, power: '6', toughness: '6',
+  text: "Devour 3 (As this creature enters, you may sacrifice any number of creatures. It enters with three times that many +1/+1 counters on it.)\nWhenever this creature attacks, it deals damage equal to its power to up to one other target creature. Excess damage is dealt to that creature's controller instead.",
+  forge: RAVTYR_FORGE };
+// Ravenous Tyrannosaurus : le paramètre Forge ExcessDamage$ TargetedController était refusé
+// (« param DealDamage.ExcessDamage ») : le déclencheur restait en « ✋ à faire à la main » et les
+// blessures en trop n'étaient pas infligées au contrôleur de la créature blessée.
+t('Ravenous Tyrannosaurus : les blessures en excès vont au contrôleur de la créature ciblée', () => {
+  const db2 = Object.assign({}, db, { 'test:ravtyr': RAVTYR_DB });
+  const cov = MT.Rules.coverage(db2, 'test:ravtyr');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const rav = H.add(s, 'A', 'test:ravtyr', 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); // 2/2 : 6 blessures → 4 en excès
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: rav, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const it = (s.stack || []).find((x) => x.trig && /deals damage equal to its power/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur d’attaque n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.players.B.life !== 16) return 'vie de B = ' + s.players.B.life + ' (16 attendu : 4 blessures en excès)';
+  if (H.zone(s, bear) !== 'graveyard') return 'la Grizzly Bears 2/2 devait mourir (6 blessures)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

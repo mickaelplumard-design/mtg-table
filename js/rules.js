@@ -7616,7 +7616,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -10104,6 +10104,11 @@
             if (o.card && s.cards[o.card.id]) s.cards[o.card.id].lastExcess = 0;
             const dg = (dealDamage(s, from, dCtrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0); dealt += dg;
             if (o.card && s.cards[o.card.id]) excessD += s.cards[o.card.id].lastExcess || 0;
+            // « ExcessDamage$ TargetedController » (Ravenous Tyrannosaurus) : les blessures en trop vont au contrôleur de la créature
+            if (dg > 0 && p.ExcessDamage === 'TargetedController' && o.card && s.cards[o.card.id] && (s.cards[o.card.id].lastExcess || 0) > 0) {
+              const vic = s.cards[o.card.id], ex = vic.lastExcess, vc = (vic.ctrl != null && s.players[vic.ctrl]) ? vic.ctrl : vic.owner;
+              if (s.players[vc]) { dealDamage(s, from, dCtrl, { pid: vc }, ex); L(s, dCtrl, `${pn(s, vc)} subit ${ex} blessure(s) en excès (§0).`, [(from && from.key) || me.key]); }
+            }
             // « If a permanent dealt damage this way would die this turn, exile it instead » (Chandra, Spikefield Hazard)
             if (dg > 0 && p.ReplaceDyingDefined && o.card && s.cards[o.card.id] && zoneOf(s, o.card.id) === 'battlefield') o.card.dieExileT = s.turn ? s.turn.n : -1;
             if (p.RememberDamaged === 'True') { // « … if a player is dealt damage this way » (Screaming Nemesis)
