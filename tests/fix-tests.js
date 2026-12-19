@@ -36491,5 +36491,52 @@ t("Righteous Authority : +1/+1 par carte dans la main du contrôleur de la créa
   return true;
 });
 
+// Campagne 631 — Web of Inertia : « At the beginning of combat on each opponent's turn, that player may exile
+// a card from their graveyard. If the player doesn't, creatures they control can't attack you this turn. »
+// (UnlessCost$ ExileFromGrave<1/Card> + Effect StaticAbilities$ STCantAttack)
+t("Web of Inertia : l'adversaire exile une carte de son cimetière ou ses créatures ne peuvent plus attaquer", () => {
+  const key = k('Web of Inertia');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const monter = (avecGy) => {
+    const s = H.game(db); s.phase = 'game';
+    H.add(s, 'A', key, 'battlefield');
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+    const gy = avecGy ? H.add(s, 'B', k('Hill Giant'), 'graveyard') : null;
+    s.turn = { pid: 'B', n: 3, step: 'bcombat' }; s.prio = { pid: 'B', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'B' });
+    for (let i = 0; i < 20 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'B', { type: 'pass' });
+    return { s, bear, gy };
+  };
+  // 1) B exile une carte de son cimetière : l'effet est empêché et B peut attaquer
+  const a = monter(true);
+  const chA = (a.s.choices || [])[0];
+  if (!chA || chA.pid !== 'B') return 'question non posée à B : ' + JSON.stringify(chA || {});
+  if (!(chA.options || []).includes(a.gy)) return 'la carte du cimetière n’est pas proposée : ' + JSON.stringify(chA.options);
+  MT.Rules.action(a.s, 'B', { type: 'choose', cid: chA.cid, value: a.gy });
+  H.resolve(a.s);
+  if (H.zone(a.s, a.gy) !== 'exile') return 'la carte devait être exilée : ' + H.zone(a.s, a.gy);
+  if ((a.s.fgEff || []).some((e) => e.k === 'noAtk' && e.pid === 'B')) return 'restriction posée alors que B a payé';
+  a.s.turn.step = 'attackers'; a.s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, pending: [], declared: false };
+  MT.Rules.action(a.s, 'B', { type: 'attack', id: a.bear, def: 'A' });
+  if (!a.s.combat.attackers[a.bear]) return 'B a payé mais ne peut pas attaquer — ' + ((a.s.lastWarn || {}).msg || '?');
+  // 2) B refuse : ses créatures ne peuvent plus attaquer A ce tour
+  const b = monter(true);
+  const chB = (b.s.choices || [])[0];
+  if (!chB || chB.pid !== 'B') return 'question de refus absente';
+  MT.Rules.action(b.s, 'B', { type: 'choose', cid: chB.cid, value: '__none' });
+  H.resolve(b.s);
+  if (!(b.s.fgEff || []).some((e) => e.k === 'noAtk' && e.pid === 'B')) return 'restriction d’attaque non posée après refus';
+  b.s.turn.step = 'attackers'; b.s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, pending: [], declared: false };
+  MT.Rules.action(b.s, 'B', { type: 'attack', id: b.bear, def: 'A' });
+  if (b.s.combat.attackers[b.bear]) return 'B attaque alors qu’il n’a rien exilé';
+  // 3) cimetière vide : aucune question, l'effet s'applique directement
+  const c = monter(false);
+  if ((c.s.choices || []).length) return 'aucune question ne devait être posée (cimetière vide)';
+  if (!(c.s.fgEff || []).some((e) => e.k === 'noAtk' && e.pid === 'B')) return 'restriction absente avec un cimetière vide';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

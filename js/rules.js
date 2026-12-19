@@ -8817,7 +8817,10 @@
         // (Sac<X/Permanent>, X = TriggerCount$DamageAmount) et non un chiffre écrit.
         const ucSac = /^Sac<(\d+|[A-Z]\w*)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc);
         const ucSacOk = !!ucSac && (/^\d+$/.test(ucSac[1]) || fgAmountOk(sc, ucSac[1]));
-        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || ucSacOk || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || (!!ucM && fgAmountOk(sc, ucM[1])) || ucDmgOk || ucRetOk || (!!tapU && fgKnown(tapU[1]));
+        // « UnlessCost$ ExileFromGrave<1/Card> » (Web of Inertia) : exiler une carte de son cimetière pour empêcher l'effet
+        const ucEx = /^ExileFromGrave<(\d+)\/Card>$/.exec(uc);
+        const ucExOk = !!ucEx && +ucEx[1] === 1;
+        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || ucExOk || /^Sac<\d+\/[^>]+>$/.test(uc) || ucSacOk || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || (!!ucM && fgAmountOk(sc, ucM[1])) || ucDmgOk || ucRetOk || (!!tapU && fgKnown(tapU[1]));
         const unlOk = ucM
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
@@ -9840,9 +9843,10 @@
         const lc = /^PayLife<(\d+)>$/.exec(uc0); const dc = /^Discard<(\d+)\/Card>$/.exec(uc0); const pe = /^PayEnergy<([^>]+)>$/.exec(uc0);
         const dy = /^DamageYou<([^>]+)>$/.exec(uc0); // « … unless target opponent has CARDNAME deal N damage to them »
         const rt = /^Return<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0); // « … unless you return a creature to its owner's hand » (Quickling)
+        const exG = /^ExileFromGrave<(\d+)\/Card>$/.exec(uc0); // « … unless they exile a card from their graveyard » (Web of Inertia)
         const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
         const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const payersAll = (defd(p.UnlessPayer || 'TargetedController') || []).map((o) => o && o.pid).filter((q, i2, arr) => q && s.players[q] && arr.indexOf(q) === i2);
-        const cost = lc || dc || dy || rt ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
+        const cost = lc || dc || dy || rt || exG ? null : pe ? `${n} énergie` : (fgMana(uc0) || '{' + n + '}');
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
@@ -9850,7 +9854,17 @@
         const scxN = scx ? (/^\d+$/.test(scx[1]) ? +scx[1] : fgAmount(s, it, sc, scx[1], ctx)) : 0;
         const sacCand = (!lc && !dc && !pe && !dy && scx && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, scx[2], { card: cc })) : [];
         const retCand = (!lc && !dc && !pe && !dy && rt && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, rt[2], { card: cc, trigId: it.ctxId })) : [];
-        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= scxN : rt ? retCand.length >= +rt[1] : dy ? true : planPay(s, payer, cost, 0, 0).ok));
+        const exCand = (!lc && !dc && !pe && !dy && !rt && exG && payer && s.players[payer]) ? s.players[payer].zones.graveyard.filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard') : [];
+        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= scxN : rt ? retCand.length >= +rt[1] : dy ? true : exG ? false : planPay(s, payer, cost, 0, 0).ok));
+        if (exG && !lc && !dc && !pe && !dy && payer && s.players[payer]) { // « … unless they exile a card from their graveyard » (Web of Inertia)
+          if (exCand.length) {
+            addPick(s, payer, `Exiler une carte de votre cimetière pour empêcher l’effet de ${St().cardName(s, me)} ?`,
+              exCand.concat(['__none']), { op: 'fgUnlessExile', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, payer }, it.key, 0,
+              exCand.map((id) => St().cardName(s, s.cards[id])).concat(['Ne rien exiler']));
+            return;
+          }
+          L(s, payer, `${pn(s, payer)} n’a aucune carte dans son cimetière : l’effet s’applique.`, [me.key], 'sys');
+        }
         if (mandU) { // paiement forcé (déjà choisi, ex. ChooseNumber d'énergie) : pas de question
           if (canPay) {
             if (pe) { const pl = s.players[payer]; pl.pc.energy -= n; energySpent(s, payer, n); L(s, payer, `${pn(s, payer)} paie ${n} énergie (§0).`, [me.key], 'sys'); }
@@ -9911,7 +9925,7 @@
           if (p.SubAbility && !/^WhenPaid$/.test(p.UnlessResolveSubs || '')) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
           return;
         }
-        if (payer && !tapU0 && !scx && !rt) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
+        if (payer && !tapU0 && !scx && !rt && !exG) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
       }
       const objs = (dflt) => (p.ValidTgts && !p.Defined ? defd('Targeted') : defd(p.Defined, dflt));
       const players = (dflt) => objs(dflt).map((o) => o.pid || (o.card && o.card.ctrl)).filter(Boolean);
@@ -21023,6 +21037,19 @@
       const fe2 = me0 && fgEntry(s, o.it);
       if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
       L(s, ch.pid, `${pn(s, ch.pid)} ne renvoie rien : l'effet s'applique.`);
+      return true;
+    }
+    if (o.op === 'fgUnlessExile') { // Web of Inertia : exiler une carte de son cimetière pour empêcher l'effet
+      const me0 = s.cards[o.srcId];
+      const cc = value && value !== '__none' ? s.cards[value] : null;
+      if (cc && zoneOf(s, cc.id) === 'graveyard' && ch.pid && s.players[ch.pid]) {
+        St().moveCard(s, cc.owner, cc.id, { zone: 'exile' }, true);
+        L(s, ch.pid, `${pn(s, ch.pid)} exile §0 de son cimetière : l'effet est empêché.`, [cc.key]);
+        return true;
+      }
+      const fe2 = me0 && fgEntry(s, o.it);
+      if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
+      L(s, ch.pid, `${pn(s, ch.pid)} n'exile rien : l'effet s'applique.`);
       return true;
     }
     if (o.op === 'tokCopy') { // Esix, Fractal Bloom : « vous pouvez choisir une autre créature et créer des jetons copies »
