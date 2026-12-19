@@ -37971,5 +37971,42 @@ t('Unscythe, Killer of Kings : blessée par l’équipée puis morte → exil fa
   return true;
 });
 
+// Lot 766 : Curse of Unbinding — DigUntil avec Defined$ Player.EnchantedBy (le joueur enchanté par l'aura
+// source) : à l'entretien de ce joueur, il révèle jusqu'à une créature (mise sur le champ de bataille sous
+// le contrôle de l'enchanteur), le reste des cartes révélées va dans son cimetière.
+t("Curse of Unbinding : l'entretien du joueur enchanté révèle jusqu'à une créature, la donne à l'enchanteur, le reste au cimetière", () => {
+  const FC = "Name:Curse of Unbinding\nManaCost:6 U\nTypes:Enchantment — Aura Curse\nK:Enchant:Player\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player.EnchantedBy | TriggerZones$ Battlefield | Execute$ TrigDig | TriggerDescription$ At the beginning of enchanted player's upkeep, that player reveals cards from the top of their library until they reveal a creature card. Put that card onto the battlefield under your control. That player puts the rest of the revealed cards into their graveyard.\nSVar:TrigDig:DB$ DigUntil | Defined$ Player.EnchantedBy | Valid$ Creature | FoundDestination$ Battlefield | RevealedDestination$ Graveyard | GainControl$ True";
+  const db2 = Object.assign({}, db, {
+    cou766: { key: 'cou766', name: 'Curse of Unbinding', type: 'Enchantment — Aura Curse', cost: '{6}{U}', cmc: 7,
+      text: "Enchant player\nAt the beginning of enchanted player's upkeep, that player reveals cards from the top of their library until they reveal a creature card. Put that card onto the battlefield under your control. That player puts the rest of the revealed cards into their graveyard.",
+      forge: FC },
+  });
+  const cov = MT.Rules.coverage(db2, 'cou766');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 1, step: 'main1' };
+    const aura = H.add(s, 'A', 'cou766', 'battlefield'); s.cards[aura].enchPlayer = 'B';
+    const f1 = H.add(s, 'B', k('Forest'), 'library');
+    const f2 = H.add(s, 'B', k('Forest'), 'library');
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'library');
+    return { s, aura, f1, f2, bear };
+  };
+  // 1) entretien de A (pas le joueur enchanté) : rien n'est révélé
+  const a = setup();
+  a.s.turn = { pid: 'A', n: 2, step: 'upkeep' }; a.s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(a.s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(a.s);
+  if (!a.s.players.B.zones.library.includes(a.bear)) return "un entretien d'un autre joueur ne devait rien révéler";
+  // 2) entretien de B (joueur enchanté) : révèle jusqu'à la créature
+  const b = setup();
+  b.s.turn = { pid: 'B', n: 2, step: 'upkeep' }; b.s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(b.s, 'F:Phase', { step: 'upkeep', pid: 'B' }); H.resolve(b.s);
+  if (!b.s.players.A.zones.battlefield.includes(b.bear)) return 'la créature révélée devait arriver sous le contrôle de A : ' + JSON.stringify(H.log(b.s, 8));
+  if (b.s.players.B.zones.graveyard.includes(b.bear)) return 'la créature trouvée ne devait pas aller au cimetière';
+  if (!b.s.players.B.zones.graveyard.includes(b.f1) || !b.s.players.B.zones.graveyard.includes(b.f2)) return 'les cartes révélées avant la créature devaient aller au cimetière de B';
+  if (b.s.players.B.zones.library.length) return 'la bibliothèque de B devait être vide : ' + b.s.players.B.zones.library.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

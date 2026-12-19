@@ -9040,7 +9040,7 @@
       if (api === 'Dig' && p.RevealOptional === 'True' && (String(p.DigNum || '1') !== '1' || !/^All$/.test(String(p.ChangeNum || '')))) return 'dig reveal';
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.ConditionDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')) return 'optionnel ' + p.OptionalDecider;
-      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
+      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer|Player\.EnchantedBy)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       // Attach « Object$ Valid <filtre> » : « you may attach any number of Equipment you control to target creature you control »
       // (Beatrix, Loyal General) — les objets à attacher sont les permanents qui correspondent au filtre.
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)
@@ -11267,6 +11267,7 @@
           } else if (p.Defined && /^(Player|EachPlayer|All)$/.test(p.Defined)) who = s.order.filter((x) => s.players[x] && !s.players[x].lost);
           else if (p.Defined && /^(Opponent|Player\.Opponent)$/.test(p.Defined)) who = living(s).filter((x) => x !== caster);
           else if (p.Defined && /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator)$/.test(p.Defined)) { if (it.ctxPid && s.players[it.ctxPid]) who = [it.ctxPid]; }
+          else if (p.Defined === 'Player.EnchantedBy') { const en = me && (s.cards[me.id] || me); if (en && en.enchPlayer && s.players[en.enchPlayer]) who = [en.enchPlayer]; } // « Defined$ Player.EnchantedBy » (Curse of Unbinding) : le joueur enchanté par l'aura source
           else who = [caster];
           for (const q2 of who) digFor(q2);
           break;
