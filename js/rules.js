@@ -7819,7 +7819,7 @@
     if (/^TriggerObjectsAttackers\$(Greatest)?Card(Power|Toughness)$/.test(base)) return true; // Shriekwood Devourer : plus grande force (ou endurance) parmi les attaquantes du lot
     if (base === 'Count$TimesKicked') return true; // nombre de kicks (Comet Storm, Marshal's Anthem)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
-    if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
+    if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|TriggerCountMax\$Result|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     if (base === 'SVar$CostCountersRemoved') return true; // marqueurs retirés pour payer le coût (Sage of Hours)
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -8210,6 +8210,7 @@
     else if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') { const P0 = s.players[you] || {}; n = (P0.loyActT && s.turn && P0.loyActT.n === s.turn.n) ? P0.loyActT.k : 0; } // The Chain Veil
     else if (base === 'Count$Domain') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Land')).map((c) => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter((b) => isType(s.db, c, b))))).size;
     else if (base === 'Count$Party') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Creature')).map((c) => ['Cleric', 'Rogue', 'Warrior', 'Wizard'].filter((t0) => isType(s.db, c, t0))))).size; // groupe complet = 4 rôles distincts
+    else if (base === 'TriggerCountMax$Result') n = it.dmgMax != null ? it.dmgMax : (it.dmg || 0); // plus grand résultat parmi les dés du déclencheur (Farideh)
     else if (/^TriggerCount\$/.test(base)) n = base === 'TriggerCount$ScryNum' ? (it.scryN != null ? it.scryN : 0) : (it.dmg || 0);
     else if ((mm = base.match(/^Count\$YourCounters(Experience|Poison|Energy)$/))) { const P = s.players[you] || {}; n = mm[1] === 'Poison' ? P.poison || 0 : mm[1] === 'Energy' ? (P.pc || {}).energy || 0 : (P.pc || {}).xp || 0; }
     else if ((mm = base.match(/^Count\$CountersRemovedThisTurn ([A-Z0-9]+) (?:You|Player)$/))) { const P = s.players[you] || {}; n = mm[1] === 'ENERGY' ? ((P.enRem && s.turn && P.enRem.n === s.turn.n) ? P.enRem.c : 0) : 0; }
@@ -11641,7 +11642,7 @@
             for (const x of res) {
               L(s, x.pid, `🎲 ${pn(s, x.pid)} lance un d${sides0} : ${x.r} (§0).`, [me.key], 'roll');
               fire(s, 'F:RolledDie', { pid: x.pid, dmg: x.r });
-              fire(s, 'F:RolledDieOnce', { pid: x.pid, dmg: x.r });
+              fire(s, 'F:RolledDieOnce', { pid: x.pid, dmg: x.r, dmgMax: x.r });
             }
             if (p.RememberHighestPlayer === 'True' && res.length) {
               const mx = Math.max(...res.map((x) => x.r));
@@ -16213,7 +16214,7 @@
         const r = 1 + Math.floor(Math.random() * +m[1]); it.lastRoll = r;
         L(s, ctrl, `🎲 ${pn(s, ctrl)} lance un d${m[1]} : ${r}.`, [], 'roll');
         if (!it.dry && dieModCan(s, ctrl)) { s.players[ctrl].rollHold = { pending: true }; dieModAsk(s, ctrl, [r], +m[1], { fg: false }, it.key); return; }
-        fire(s, 'F:RolledDie', { pid: ctrl, dmg: r }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r });
+        fire(s, 'F:RolledDie', { pid: ctrl, dmg: r }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r, dmgMax: r });
       }],
       [/^(?:you )?roll (two|2) d(\d+) and choose one result$/, (m) => {
         const a = 1 + Math.floor(Math.random() * +m[2]), b = 1 + Math.floor(Math.random() * +m[2]); it.lastRoll = Math.max(a, b);
@@ -18809,7 +18810,7 @@
         gyVisit: fgGySelfPresent(t.fg) ? (c.gyVisit || 0) : undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
-        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : (ctrHit ? ctrHit.id : null), ctxCtrs: ctrHit ? ctrHit.list : undefined, dmg: ctx.dmg != null ? ctx.dmg : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : (ctrHit ? ctrHit.id : null), ctxCtrs: ctrHit ? ctrHit.list : undefined, dmg: ctx.dmg != null ? ctx.dmg : undefined, dmgMax: ctx.dmgMax != null ? ctx.dmgMax : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
@@ -21096,7 +21097,7 @@
       if (v !== 'none' && P) { const [j, d] = v.split(':').map(Number); P.dieModT = s.turn.n; loseLife(s, ch.pid, 1); paidLife(s, ch.pid, 1); rolls[j] += d; L(s, ch.pid, `🎲 ${pn(s, ch.pid)} paie 1 PV : le résultat devient ${rolls[j]}.`, [], 'roll'); }
       const th = o.then || {};
       if (th.fg) { const me = s.cards[th.srcId]; const fe = me && fgEntry(s, th.it); if (me && fe) rollFinFg(s, th.it, fe.sc, th.p, ch.pid, rolls, th.md || 0, me, { me, src: me, lki: th.lki || [], ti: th.ti || 0 }, true); return true; }
-      const r = rolls[0]; fire(s, 'F:RolledDie', { pid: ch.pid, dmg: r }); fire(s, 'F:RolledDieOnce', { pid: ch.pid, dmg: r });
+      const r = rolls[0]; fire(s, 'F:RolledDie', { pid: ch.pid, dmg: r }); fire(s, 'F:RolledDieOnce', { pid: ch.pid, dmg: r, dmgMax: r });
       const hd = P && P.rollHold; if (P) P.rollHold = null;
       if (hd && hd.then) { hd.then.it.lastRoll = r; applyEffects(s, hd.then.it, hd.then.text, s.cards[hd.then.srcId] || null); }
       return true; }
@@ -22145,7 +22146,7 @@
     const r = rolls.reduce((a, b) => a + b, 0) + md; it.lastRoll = r; it.lastOdd = rolls.filter((x) => x % 2 === 1).length; it.lastEven = rolls.length - it.lastOdd;
     { const dbl = rolls.length > 1 && new Set(rolls).size < rolls.length; it.doubles = dbl; // NoteDoubles : « if you rolled doubles »
       if (p.NoteDoubles === 'True') { const src = (me && s.cards[me.id]) || me; if (src) src.fgSv = Object.assign({}, src.fgSv, { Doubles: dbl ? 1 : 0 }); } }
-    for (const x of rolls) fire(s, 'F:RolledDie', { pid: ctrl, dmg: x + md }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r });
+    for (const x of rolls) fire(s, 'F:RolledDie', { pid: ctrl, dmg: x + md }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r, dmgMax: Math.max(...rolls.map((x) => x + md)) });
     L(s, ctrl, `🎲 ${pn(s, ctrl)} lance ${k > 1 ? k + ' ' : 'un '}d${sides} : ${rolls.join(' + ')}${md ? ' ' + (md > 0 ? '+ ' : '− ') + Math.abs(md) : ''}${k > 1 || md ? ' = ' + r : ''} (§0).`, [me.key], 'roll');
     if (p.SubsForEach === 'True') { // « for each result … » : une sous-capacité par dé, d'après SON résultat
       const subs = String(p.ResultSubAbilities || '').split(',').filter(Boolean).map((e) => { const [rg, ref] = e.split(':'); if (rg === 'Else') return { ref, els: true }; const [a, b] = rg.split('-').map(Number); return { ref, a, b: b == null || isNaN(b) ? a : b }; });

@@ -36439,5 +36439,30 @@ t("Donal, Herald of Wings : un sort de créature volante non légendaire est cop
   return true;
 });
 
+// Campagne 631 — Farideh, Devil's Chosen : « Whenever you roll one or more dice, CARDNAME gains flying and
+// menace until end of turn. If any of those results was 10 or higher, draw a card. » (TriggerCountMax$Result)
+t("Farideh, Devil's Chosen : un résultat de dé ≥ 10 fait piocher, un petit résultat non", () => {
+  const rnd0 = Math.random;
+  try {
+    const s = H.game(db);
+    const fid = H.add(s, 'A', k("Farideh, Devil's Chosen"), 'battlefield');
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const roll = () => { MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k("Farideh, Devil's Chosen"), targets: [] }, 'Roll a d20.', s.cards[fid]); H.resolve(s, 20); };
+    // d20 = 15 : la capacité se déclenche, Farideh gagne vol + menace et le joueur pioche une carte
+    Math.random = () => 14.5 / 20;
+    const h0 = s.players.A.zones.hand.length;
+    roll();
+    if (s.players.A.zones.hand.length !== h0 + 1) return 'un résultat 15 au d20 devait faire piocher une carte : main ' + h0 + ' → ' + s.players.A.zones.hand.length;
+    const kw = MT.Rules.kwOf(s, s.cards[fid]);
+    if (!kw.flying || !kw.menace) return 'vol et menace attendus après le déclenchement : ' + JSON.stringify(kw);
+    // d20 = 5 : la capacité booste encore Farideh mais ne fait pas piocher
+    H.nextTurn(s); Math.random = () => 4.5 / 20;
+    const h1 = s.players.A.zones.hand.length;
+    roll();
+    if (s.players.A.zones.hand.length !== h1) return 'un résultat 5 au d20 ne devait pas faire piocher : main ' + h1 + ' → ' + s.players.A.zones.hand.length;
+    return true;
+  } finally { Math.random = rnd0; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
