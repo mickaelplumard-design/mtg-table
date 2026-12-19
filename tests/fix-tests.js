@@ -37678,5 +37678,57 @@ t('Power Surge : dégâts égaux aux terrains non engagés du joueur au début d
   return true;
 });
 
+// Lot 761. Torrent Elemental : « {3}{B/G}{B/G} : Put Torrent Elemental from exile onto the battlefield tapped.
+// Activate only as a sorcery. » Le script Forge (ActivationZone$ Exile, Origin$ Exile) était refusé par fgWhy (r13) :
+// la capacité restait en « ✋ à faire à la main » et la carte ne pouvait jamais revenir de l'exil. Le moteur
+// marque maintenant la zone d'activation de la capacité (ActivationZone$ Exile), l'accepte dans activateCheck
+// (comme le cimetière et la zone de commandement) et déplace la carte elle-même de l'exil au champ de bataille.
+t('Torrent Elemental : capacité activable depuis l’exil (revient sur le champ de bataille engagée)', () => {
+  const TE_FORGE = [
+    'Name:Torrent Elemental',
+    'K:Flying',
+    'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigTap | TriggerDescription$ Whenever CARDNAME attacks, tap all creatures defending player controls.',
+    'SVar:TrigTap:DB$ TapAll | ValidCards$ Creature.ControlledBy TriggeredDefendingPlayer',
+    'A:AB$ ChangeZone | Cost$ 3 BG BG | ActivationZone$ Exile | Origin$ Exile | Destination$ Battlefield | Tapped$ True | SorcerySpeed$ True | SpellDescription$ Put CARDNAME from exile onto the battlefield tapped. Activate only as a sorcery.',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    'test:torrent': { key: 'test:torrent', name: 'Torrent Elemental', type: 'Creature — Elemental', cost: '{4}{U}', cmc: 5, power: '4', toughness: '5',
+      text: 'Flying\nWhenever Torrent Elemental attacks, tap all creatures defending player controls.\n{3}{B/G}{B/G}: Put Torrent Elemental from exile onto the battlefield tapped. Activate only as a sorcery.',
+      forge: TE_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'test:torrent');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 90, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', 'test:torrent', 'exile');
+  const acts = MT.Rules.info(db2, s.cards[id]).acts || [];
+  const idx = acts.findIndex((a) => /from exile onto the battlefield tapped/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité introuvable dans acts : ' + JSON.stringify(acts.map((a) => a.effect));
+  if (acts[idx].zone !== 'exile') return 'zone d’activation non reconnue : ' + acts[idx].zone;
+  if (MT.Rules.activateCheck(s, 'A', id, idx).ok) return 'activation acceptée sans mana';
+  if (!/indisponible|pas assez|mana/i.test(MT.Rules.activateCheck(s, 'A', id, idx).why || '')) return 'refus inattendu : ' + MT.Rules.activateCheck(s, 'A', id, idx).why;
+  for (const land of ['Island', 'Island', 'Island', 'Swamp', 'Forest']) {
+    const m = H.add(s, 'A', k(land), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: m });
+  }
+  const chk = MT.Rules.activateCheck(s, 'A', id, idx);
+  if (!chk.ok) return 'activation refusée avec 5 terrains : ' + chk.why;
+  // « Activate only as a sorcery » : refusée pendant le combat
+  const sC = H.game(db2); sC.phase = 'game'; sC.turn = { pid: 'A', n: 90, step: 'combat' }; sC.prio = { pid: 'A', passed: [] };
+  const idC = H.add(sC, 'A', 'test:torrent', 'exile');
+  for (const land of ['Island', 'Island', 'Island', 'Swamp', 'Forest']) { const m = H.add(sC, 'A', k(land), 'battlefield'); sC.cards[m].tapped = true; sC.players.A.pool = { U: 3, B: 1, G: 1 }; }
+  const chkC = MT.Rules.activateCheck(sC, 'A', idC, idx);
+  if (chkC.ok) return 'activation acceptée pendant le combat (capacité de rituel)';
+  H.act(s, 'A', { type: 'activate', id, idx });
+  if (!s.stack.some((x) => x.kind === 'ability' && x.srcId === id)) return 'capacité non empilée';
+  if (!s.players.A.zones.exile.includes(id)) return 'la carte a quitté l’exil avant la résolution';
+  H.resolve(s);
+  if (s.players.A.zones.exile.includes(id)) return 'la carte est restée en exil';
+  if (!s.players.A.zones.battlefield.includes(id)) return 'la carte n’est pas revenue sur le champ de bataille — ' + JSON.stringify(H.log(s, 3));
+  if (!s.cards[id].tapped) return 'la carte devait arriver engagée';
+  if (s.cards[id].ctrl !== 'A') return 'contrôleur = ' + s.cards[id].ctrl;
+  if (MT.Rules.activateCheck(s, 'A', id, idx).ok) return 'la capacité restée active hors de l’exil';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

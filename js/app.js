@@ -7149,6 +7149,10 @@
       if (!/\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return;
       const lbl = `⚡ ${ab.cost} : ${ab.effect}`.replace(/CARDNAME/g, '~'); items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
     });
+    if (loc.zone === 'exile' && d && c.owner === PID) R().info(DB, c).acts.forEach((ab, idx) => { // capacité activée depuis l'exil (ActivationZone$ Exile)
+      if (ab.zone !== 'exile') return;
+      const lbl = `⚡ ${ab.cost} : ${ab.effect}`.replace(/CARDNAME/g, '~'); items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
+    });
     if (loc.zone === 'hand' && d) R().info(DB, c).acts.forEach((ab, idx) => {
       // « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your hand » (Emrakul, the Exigent Doom)
       if (!/discard CARDNAME/i.test(ab.cost) && !/exile CARDNAME from your hand/i.test(ab.cost)) return;

@@ -1014,6 +1014,7 @@
         if (r.length && r[0][1] >= 0.75 && (r.length < 2 || r[1][1] < r[0][1] - 0.1) && !acts.some((o) => o !== a && o.fgx === 'A#' + r[0][0])) k = r[0][0]; }
       if (k < 0) { const ks = sc.abil.map((p, j) => (p.AB && !/^Mana$/.test(p.AB) && p.SpellDescription && ds(p).some((x) => x.length > 8 && e2.startsWith(x)) ? j : -1)).filter((j) => j >= 0); if (ks.length === 1) k = ks[0]; }
       if (k >= 0) { a.fgx = 'A#' + k; // « Exhaust$ True » (Bitter Work) : une seule activation par tour, comme « Activate only once each turn »
+        if (sc.abil[k].ActivationZone) a.zone = String(sc.abil[k].ActivationZone).toLowerCase(); // « ActivationZone$ Exile » (Torrent Elemental) : capacité activable depuis l'exil
         if (sc.abil[k].Exhaust === 'True') a.onceTurn = true;
         if (sc.abil[k].PlayerTurn === 'True') a.myTurn = true;
         const en = String(sc.abil[k].Cost || '').match(/(?:^|\s)PayEnergy<(\d+)>(?:\s|$)/);
@@ -8893,7 +8894,8 @@
           || (p.Origin === 'Exile' && p.Destination === 'Graveyard' && /ExiledWithSource/.test(p.ChangeType || '')); // Currency Converter : carte exilée avec la source → cimetière
         const selfGy = api === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && ((p.ActivationZone === 'Graveyard' && /Return CARDNAME/i.test(p.SpellDescription || '')) || (!p.ChangeType && (sc.trig || []).some((tp) => tp.Execute === ref && /(?:^|,)\s*Graveyard\s*(?:,|$)/.test(String(tp.TriggerZones || ''))))); // Razorlash Transmogrant (activée) ; Persistent Marshstalker, Nemesis Phoenix, Otharri (déclencheur depuis le cimetière) : la carte elle-même revient
         const selfCmd = api === 'ChangeZone' && p.Origin === 'Command' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Command' && /from the command zone/i.test(p.SpellDescription || ''); // Derevi : « {1}{G}{W}{U} : Put CARDNAME onto the battlefield from the command zone. »
-        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy && !selfCmd && !fgAnyGraveExile(p)) return 'r13';
+        const selfExile = api === 'ChangeZone' && p.Origin === 'Exile' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Exile' && /from exile/i.test(p.SpellDescription || ''); // Torrent Elemental : « {3}{B/G}{B/G} : Put CARDNAME from exile onto the battlefield tapped. »
+        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy && !selfCmd && !selfExile && !fgAnyGraveExile(p)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
         if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && String(p.Chooser || '') === 'Targeted' && (/^(Battlefield|Hand|Graveyard)$/.test(p.Destination || '') || (p.Destination === 'Library' && /^(0|-1)$/.test(String(p.LibraryPosition || '')))) && p.ChangeType) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || ''))) && !(api === 'ChangeZoneAll' && p.Origin === 'Graveyard' && /^(Player|Player\.Opponent|Player\.You|Opponent|TriggeredPlayer)$/.test(String(p.ValidTgts || '')) && /^(Library|Hand|Exile)$/.test(p.Destination || '')) && !(api === 'ChangeZoneAll' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && p.Destination === 'Exile')) return 'cible hors jeu ' + p.Origin;
       }
@@ -10849,6 +10851,8 @@
           // « Return CARDNAME from your graveyard to the battlefield » sans Defined$ (Persistent Marshstalker, Nemesis Phoenix,
           // Otharri) : la carte déplacée est la source elle-même, qui se trouve dans le cimetière.
           if (api === 'ChangeZone' && from === 'graveyard' && to === 'battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && me && zoneOf(s, me.id) === 'graveyard') p = Object.assign({}, p, { Defined: 'Self' });
+          // « Put CARDNAME from exile onto the battlefield tapped » (Torrent Elemental) : la carte déplacée est la source elle-même, en exil.
+          if (api === 'ChangeZone' && from === 'exile' && to === 'battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Exile' && me && zoneOf(s, me.id) === 'exile') p = Object.assign({}, p, { Defined: 'Self' });
           if (api === 'ChangeZone' && from === 'graveyard' && /IsRemembered/.test(p.ChangeType || '') && !/!IsRemembered/.test(p.ChangeType || '')) { // « Return a creature card put into a graveyard this way » (Danse Macabre) : choix parmi les cartes retenues (mais pas « !IsRemembered » : un AUTRE permanent, cf. Rise of the Witch-king)
             const n = p.ChangeNum ? amt('ChangeNum') : 1; const spec = fgNoRem(p.ChangeType);
             const ids = ((me && me.fgMem) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard' && fgValid(s, me, spec, { card: s.cards[id] }));
@@ -23699,7 +23703,9 @@
     const fromHand = zn === 'hand' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost) && c.owner === pid;
     // Capacité activée depuis la zone de commandement : « Put CARDNAME onto the battlefield from the command zone » (Derevi)
     const fromCmd = zn === 'command' && ab0 && c.owner === pid && /^Put CARDNAME onto the battlefield from the command zone\.?$/i.test(String(ab0.effect || '').trim());
-    if (!c || (!fromHand && !fromGy && !fromCmd && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
+    // Capacité activée depuis l'exil (Forge ActivationZone$ Exile) : « Put CARDNAME from exile onto the battlefield tapped » (Torrent Elemental)
+    const fromExile = zn === 'exile' && ab0 && c.owner === pid && ab0.zone === 'exile';
+    if (!c || (!fromHand && !fromGy && !fromCmd && !fromExile && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
     if (zn === 'battlefield' && ab0 && (/\bDiscard CARDNAME(?=$|,| from your hand)/i.test(ab0.cost) || /\bExile CARDNAME from your hand\b/i.test(ab0.cost))) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
     if (ab.craft && !opts.force) { const min = ab.craft.min || 4; const n = craftCands(s, pid, c, ab.craft).length;
