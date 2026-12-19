@@ -36580,5 +36580,46 @@ t("Kroxa, Titan of Death's Hunger : évasion, défausse et perte de 3 PV", () =>
   return true;
 });
 
+// Campagne 631 — Eivor, Wolf-Kissed : « Whenever CARDNAME deals combat damage to a player, you mill that many cards.
+// You may put a Saga card and/or a land card from among them onto the battlefield. » (filtre Forge
+// « EACH Saga.YouOwn+IsRemembered & Land.YouOwn+IsRemembered » : un exemplaire de chaque filtre, carte retenue)
+t("Eivor, Wolf-Kissed : meule N cartes et met une saga et/ou un terrain parmi elles", () => {
+  const key = k('Eivor, Wolf-Kissed');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const monter = (top) => {
+    const s = H.game(db);
+    const id = H.add(s, 'A', key, 'battlefield'); s.cards[id].sick = false;
+    const ids = {};
+    for (const nm of top) ids[nm] = H.add(s, 'A', k(nm), 'library');
+    for (let i = top.length; i < 7; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+    s.turn.pid = 'A'; s.turn.step = 'combat';
+    s.combat = { attackers: { [id]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+    MT.Rules._combatDamage(s, false);
+    return { s, ids };
+  };
+  // 1) saga + terrain parmi les cartes meulées → les deux arrivent sur le champ de bataille
+  const a = monter(["The Cruelty of Gix", 'Plains']);
+  H.multiValues = [a.ids["The Cruelty of Gix"], a.ids['Plains']];
+  H.resolve(a.s); H.multiValues = null;
+  if (H.zone(a.s, a.ids["The Cruelty of Gix"]) !== 'battlefield') return 'la saga devait arriver sur le champ de bataille : ' + H.zone(a.s, a.ids["The Cruelty of Gix"]);
+  if (H.zone(a.s, a.ids['Plains']) !== 'battlefield') return 'le terrain devait arriver sur le champ de bataille : ' + H.zone(a.s, a.ids['Plains']);
+  if (a.s.players.A.zones.graveyard.length !== 5) return '5 autres cartes meulées attendues au cimetière : ' + a.s.players.A.zones.graveyard.length;
+  // 2) ne choisir que la saga : le terrain reste au cimetière
+  const b = monter(["The Cruelty of Gix", 'Plains']);
+  H.multiValues = [b.ids["The Cruelty of Gix"]];
+  H.resolve(b.s); H.multiValues = null;
+  if (H.zone(b.s, b.ids["The Cruelty of Gix"]) !== 'battlefield') return 'saga choisie : devait arriver';
+  if (H.zone(b.s, b.ids['Plains']) !== 'graveyard') return 'terrain non choisi : devait rester au cimetière, zone ' + H.zone(b.s, b.ids['Plains']);
+  // 3) deux sagas choisies : une seule est mise sur le champ de bataille (un exemplaire par filtre)
+  const c = monter(["The Cruelty of Gix", "In the Darkness Bind Them", 'Plains']);
+  H.multiValues = [c.ids["The Cruelty of Gix"], c.ids["In the Darkness Bind Them"]];
+  H.resolve(c.s); H.multiValues = null;
+  const sagasBf = c.s.players.A.zones.battlefield.map((x) => c.s.cards[x]).filter((x) => x && x.id === c.ids["The Cruelty of Gix"] || x && x.id === c.ids["In the Darkness Bind Them"]).length;
+  if (sagasBf !== 1) return 'une seule saga devait arriver : ' + sagasBf;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -447,6 +447,7 @@
   // de cartes sur leur déclencheur Forge (All Will Be One, Auntie Ool…).
   const fgRealHead = (x) => String(x).replace(/\.inRealZoneBattlefield(?=\+)/g, '.');
   function fgKnown(spec) {
+    if (/^EACH\s+/i.test(String(spec).trim())) return String(spec).trim().replace(/^EACH\s+/i, '').split(' & ').every((x) => fgKnown(x.trim())); // « EACH A & B » : un exemplaire de chaque filtre
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
@@ -477,6 +478,7 @@
     } catch (e) { return ''; } finally { fgStkTyGuard = 0; }
   }
   function fgValid(s, src, spec, o, it0) {
+    if (/^EACH\s+/i.test(String(spec).trim())) return String(spec).trim().replace(/^EACH\s+/i, '').split(' & ').some((x) => fgValid(s, src, x.trim(), o, it0)); // « EACH A & B » : correspond à A ou B
     return String(fgReal(spec)).split(',').some((alt) => {
       const rawAlt = fgReal(alt).trim();
       const [ty, ...rest] = rawAlt.split('.');
@@ -10727,10 +10729,12 @@
             const zs = p.Origin.split(',').map((z) => z.trim().toLowerCase()); const n = p.ChangeNum ? amt('ChangeNum') : 1;
             const ids = [].concat(...zs.map((z) => s.players[ctrl].zones[z] || [])).filter((id) => s.cards[id] && fgValid(s, me, p.ChangeType, { card: s.cards[id] }));
             if (!ids.length || n <= 0) break;
-            const opM = { op: 'fgRemPick', n, to: p.Destination.toLowerCase(), tapped: p.Tapped === 'True', ctrl, zones: zs, mem: p.RememberChanged ? me.id : null, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null };
-            const itemsM = ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (${{ hand: 'main', graveyard: 'cimetière', battlefield: 'champ de bataille', command: 'zone de commandement', exile: 'exil', library: 'bibliothèque' }[zoneOf(s, id)]})`, sel: p.Mandatory === 'True' && n >= ids.length }));
-            if (p.Mandatory === 'True' && ids.length <= n) { answerMulti(s, { pid: ctrl, items: itemsM, op: opM }, ids); break; } // assez peu de cartes : toutes sont exilées d'office
-            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis jusqu’à ${n} carte(s) (${p.ChangeTypeDesc || p.ChangeType}).`, itemsM, opM, it.key);
+            const eachG = /^EACH\s+/i.test(String(p.ChangeType || '')) ? String(p.ChangeType).trim().replace(/^EACH\s+/i, '').split(' & ').map((f) => ids.filter((id) => fgValid(s, me, f.trim(), { card: s.cards[id] }))).filter((g) => g.length) : null;
+            const ne = eachG ? eachG.length : n;
+            const opM = { op: 'fgRemPick', n: ne, to: p.Destination.toLowerCase(), tapped: p.Tapped === 'True', ctrl, zones: zs, mem: p.RememberChanged ? me.id : null, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, each: eachG || null };
+            const itemsM = ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (${{ hand: 'main', graveyard: 'cimetière', battlefield: 'champ de bataille', command: 'zone de commandement', exile: 'exil', library: 'bibliothèque' }[zoneOf(s, id)]})`, sel: p.Mandatory === 'True' && ne >= ids.length }));
+            if (p.Mandatory === 'True' && ids.length <= ne) { answerMulti(s, { pid: ctrl, items: itemsM, op: opM }, ids); break; } // assez peu de cartes : toutes sont déplacées d'office
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis jusqu’à ${ne} carte(s) (${p.ChangeTypeDesc || p.ChangeType}).`, itemsM, opM, it.key);
             return;
           }
           // « look at defending player's hand. You may put a creature card from it onto the battlefield under
@@ -19909,7 +19913,9 @@
       return;
     }
     if (o.op === 'fgRemPick') { // cartes retenues (Danse Macabre) → champ de bataille / main
-      const got = values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n);
+      let got = values.filter((x) => ch.items.some((y) => y.v === x));
+      if (o.each) { const out = []; for (const grp of o.each) { const v = got.find((x) => grp.includes(x) && !out.includes(x)); if (v) out.push(v); } got = out; } // « EACH A & B » : au plus une carte par filtre
+      else got = got.slice(0, o.n);
       if (o.mem && s.cards[o.mem]) s.cards[o.mem].fgMem = (s.cards[o.mem].fgMem || []).concat(got);
       for (const v of got) {
         const c = s.cards[v]; if (!c || !(o.zones || ['graveyard']).includes(zoneOf(s, v))) continue;
