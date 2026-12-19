@@ -7597,7 +7597,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -7623,7 +7623,7 @@
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
-    ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
+    ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'SetPower', 'SetToughness', 'AddTypes'],
@@ -10324,7 +10324,9 @@
           if (p.RememberPut === 'True' || p.RememberCards === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id)); // Spectacular Showdown : goad des créatures marquées ; Aven Mimeomancer : RememberCards
           // La quantité est évaluée pour chaque destinataire avant la pose des marqueurs.
           const amounts = perDefined ? list.map((c) => fgAmount(s, it, sc, p.CounterNumPerDefined, Object.assign({}, ctx, { me: c, src: c }))) : null;
-          for (const [i, c] of list.entries()) { const nn = amounts ? amounts[i] : n; if (amounts && nn <= 0) continue; const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, nn); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(k)} sur §1.`, [me.key, c.key]); }
+          let putTotal = 0; // « RememberAmount$ True » : nombre total de marqueurs réellement posés (Count$RememberedNumber)
+          for (const [i, c] of list.entries()) { const nn = amounts ? amounts[i] : n; if (amounts && nn <= 0) continue; const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, nn); putTotal += got; L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(k)} sur §1.`, [me.key, c.key]); }
+          if (p.RememberAmount === 'True' && me) { me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: putTotal }); ctx.rememberedNumber = putTotal; }
           // CounterType2/CounterType3 : autres types de marqueurs posés sur les mêmes cartes (Kheru Goldkeeper :
           // deux +1/+1 ET un marqueur mot-clé « flying »).
           for (const suf of ['2', '3']) {
@@ -12347,13 +12349,18 @@
           const tx = String(p.TriggerDescription || p.SpellDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
           const memT = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean).map((c) => c.id) : [];
           const trigAmt = p.RememberSVarAmount ? fgAmount(s, it, sc, p.RememberSVarAmount, ctx) : null; // Count$TriggerRememberAmount sur la capacité réflexive
-          const itR = pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids, ctxPid: it.ctxPid });
-          L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
-          // 603.3b : une capacité réflexive à cible sans cible légale (Halo Forager payé pour un X sans carte de cette
-          // valeur au cimetière) ne va pas sur la pile — sinon la fenêtre de ciblage reste vide et la partie fige.
-          if (itR && nT > 0 && !p.RememberObjects && !p.ConditionDefined && !p.RememberSVarAmount && !(itR.targets || []).length) {
-            let nC = 1; try { nC = tgtCands(s, ctrl, itR.sid, 0).length; } catch (e) { nC = 1; }
-            if (!nC) { s.stack = s.stack.filter((x) => x !== itR); L(s, ctrl, `Capacité de §0 ignorée : aucune cible légale.`, [me.key], 'sys'); }
+          // « TriggerAmount$ Count$RememberedNumber » : nombre de capacités réflexives créées (1 le plus souvent ; 0 = aucune)
+          const taN = p.TriggerAmount != null ? Math.min(20, fgAmount(s, it, sc, p.TriggerAmount, ctx) || 0) : 1;
+          let itR = null;
+          for (let j = 0; j < taN; j++) {
+            itR = pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids, ctxPid: it.ctxPid });
+            L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
+            // 603.3b : une capacité réflexive à cible sans cible légale (Halo Forager payé pour un X sans carte de cette
+            // valeur au cimetière) ne va pas sur la pile — sinon la fenêtre de ciblage reste vide et la partie fige.
+            if (itR && nT > 0 && !p.RememberObjects && !p.ConditionDefined && !p.RememberSVarAmount && !(itR.targets || []).length) {
+              let nC = 1; try { nC = tgtCands(s, ctrl, itR.sid, 0).length; } catch (e) { nC = 1; }
+              if (!nC) { s.stack = s.stack.filter((x) => x !== itR); L(s, ctrl, `Capacité de §0 ignorée : aucune cible légale.`, [me.key], 'sys'); }
+            }
           }
           break;
         }

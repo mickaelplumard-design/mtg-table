@@ -37113,5 +37113,70 @@ t("Blue Mage's Cane : +0/+2 et Magicien, déclencheur à l'attaque qui exile et 
   return true;
 });
 
+// Campagne 631 — Lockjaw, Slobbering Teleporter : « At the beginning of combat on your turn, if you've cast a noncreature
+// spell this turn, put a +1/+1 counter on NICKNAME. When you do, NICKNAME and up to one other target creature you control
+// can't be blocked this turn. » — deux manques : PutCounter RememberAmount$ True (nombre de marqueurs retenu pour
+// Count$RememberedNumber) et ImmediateTrigger TriggerAmount$ Count$RememberedNumber (nombre de capacités réflexives).
+t("Lockjaw, Slobbering Teleporter : +1/+1 et imblocables au combat si un sort non-créature a été lancé", () => {
+  const KL = 'test:lockjaw';
+  const forge = 'Name:Lockjaw, Slobbering Teleporter\nK:Vigilance\n'
+    + 'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | CheckSVar$ X | Execute$ TrigPutCounter | TriggerDescription$ At the beginning of combat on your turn, if you\'ve cast a noncreature spell this turn, put a +1/+1 counter on NICKNAME. When you do, NICKNAME and up to one other target creature you control can\'t be blocked this turn.\n'
+    + 'SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1 | RememberAmount$ True | SubAbility$ DBImmediateTrig\n'
+    + 'SVar:DBImmediateTrig:DB$ ImmediateTrigger | Execute$ TrigEffect | TriggerAmount$ Count$RememberedNumber | SubAbility$ DBCleanup | TriggerDescription$ When you do, NICKNAME and up to one other target creature you control can\'t be blocked this turn.\n'
+    + 'SVar:TrigEffect:DB$ Effect | ValidTgts$ Creature.Other+YouCtrl | ValidTgtsDesc$ another creature you control | TargetMin$ 0 | TargetMax$ 1 | RememberObjects$ Self & Targeted | ExileOnMoved$ Battlefield | StaticAbilities$ Unblockable\n'
+    + 'SVar:Unblockable:Mode$ CantBlockBy | ValidAttacker$ Card.IsRemembered | Description$ This creature can\'t be blocked this turn.\n'
+    + 'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\n'
+    + 'SVar:X:Count$ThisTurnCast_Card.nonCreature+YouCtrl';
+  const fiche = {
+    key: KL, name: 'Lockjaw, Slobbering Teleporter', nameFr: null, img: null, type: 'Legendary Creature — Phyrexian Beast',
+    text: "Vigilance\nAt the beginning of combat on your turn, if you've cast a noncreature spell this turn, put a +1/+1 counter on Lockjaw. When you do, Lockjaw and up to one other target creature you control can't be blocked this turn.",
+    textFr: null, cost: '{2}{W}{B}', cmc: 4, power: '3', toughness: '4', layout: 'normal', forge,
+  };
+  const db2 = Object.assign({}, db, { [KL]: fiche, lk_art: { key: 'lk_art', name: 'Test Relic', type: 'Artifact', cmc: 1, cost: '{1}', text: '' } });
+  const cov = MT.Rules.coverage(db2, KL);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2);
+    const lj = H.add(s, 'A', KL, 'battlefield');
+    const ally = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.turn = { pid: 'A', n: 7, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    return { s, lj, ally, foe };
+  };
+  // a) sans sort non-créature ce tour-ci : aucun déclencheur
+  { const a = setup(); MT.Rules.fire(a.s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    if ((a.s.stack || []).length) return 'déclencheur sans sort non-créature : ' + JSON.stringify((a.s.stack || []).map((x) => x.text || x.fgRef)); }
+  // b) un artefact lancé ce tour-ci : +1/+1 sur Lockjaw puis capacité réflexive (Lockjaw et l'allié imblocables)
+  const b = setup();
+  const rel = H.add(b.s, 'A', 'lk_art', 'hand');
+  H.act(b.s, 'A', { type: 'cast', id: rel, free: true });
+  H.resolve(b.s);
+  if (!b.s.players.A.zones.battlefield.includes(rel)) return 'l’artefact n’est pas arrivé en jeu';
+  MT.Rules.fire(b.s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if (!(b.s.stack || []).some((x) => x.trig && (x.fgRef === 'TrigPutCounter' || (x.key === KL && /put a \+1\/\+1 counter/i.test(String(x.text || '')))))) return 'aucun déclencheur de début de combat : ' + JSON.stringify((b.s.stack || []).map((x) => x.text || x.fgRef));
+  let sawReflex = false, tgtOk = false;
+  for (let i = 0; i < 60 && (b.s.stack || []).length; i++) {
+    const it = b.s.stack[b.s.stack.length - 1];
+    if (it && it.fgRef === 'TrigEffect' && !(it.targets || []).length) {
+      sawReflex = true;
+      const cands = MT.Rules.tgtCands(b.s, 'A', it.sid, 0) || [];
+      tgtOk = cands.some((x) => x.id === b.ally) && !cands.some((x) => x.id === b.lj) && !cands.some((x) => x.id === b.foe);
+      H.act(b.s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b.ally }] });
+      continue;
+    }
+    const ch = (b.s.choices || [])[0];
+    if (ch) { H.answer(b.s); continue; }
+    MT.Rules.action(b.s, (b.s.prio && b.s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!sawReflex) return 'aucune capacité réflexive « quand vous faites ainsi »';
+  if (!tgtOk) return 'cibles proposées fausses : il faut l’allié, pas Lockjaw ni l’adversaire';
+  if (!((b.s.cards[b.lj].counters || {})['+1/+1'])) return 'aucun marqueur +1/+1 sur Lockjaw';
+  if (!MT.Rules.kwOf(b.s, b.s.cards[b.lj]).unblockable) return 'Lockjaw devrait être imblocable';
+  if (!MT.Rules.kwOf(b.s, b.s.cards[b.ally]).unblockable) return 'l’allié choisi devrait être imblocable';
+  if (MT.Rules.kwOf(b.s, b.s.cards[b.foe]).unblockable) return 'l’adversaire ne devait pas devenir imblocable';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
