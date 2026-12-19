@@ -36946,5 +36946,47 @@ t("Bamboozling Beeble : le joueur ciblé lance un dé de plus et son contrôleur
   return true;
 });
 
+// Campagne 631 — Bridge from Below : « Whenever a nontoken creature is put into your graveyard from the battlefield,
+// if CARDNAME is in your graveyard, create a 2/2 black Zombie creature token. » / « When a creature is put into an
+// opponent's graveyard from the battlefield, if CARDNAME is in your graveyard, exile CARDNAME. » — un
+// ChangeZone depuis le cimetière sans Defined$ (déclencheur TriggerZones$ Graveyard) était refusé par fgWhy (r13) :
+// la carte se contentait du texte et basculait en « ✋ À faire à la main » au lieu de s'exiler elle-même.
+t("Bridge from Below : déclencheur depuis le cimetière — jeton Zombie puis exil de la carte elle-même", () => {
+  const KB = 'test:bridge-from-below';
+  const fiche = {
+    key: KB, name: 'Bridge from Below', nameFr: null, img: null, type: 'Enchantment',
+    text: "Whenever a nontoken creature is put into your graveyard from the battlefield, if CARDNAME is in your graveyard, create a 2/2 black Zombie creature token.\nWhen a creature is put into an opponent's graveyard from the battlefield, if CARDNAME is in your graveyard, exile CARDNAME.",
+    textFr: null, cost: '{B}{B}{B}', cmc: 3, power: null, toughness: null, layout: 'normal',
+    forge: "Name:Bridge from Below\nManaCost:B B B\nTypes:Enchantment\nA:SP$ PermanentNoncreature | Cost$ B B B | AILogic$ Never\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.!token+YouOwn | Execute$ TrigToken | IsPresent$ Card.StrictlySelf | PresentZone$ Graveyard | TriggerZones$ Graveyard | TriggerDescription$ Whenever a nontoken creature is put into your graveyard from the battlefield, if CARDNAME is in your graveyard, create a 2/2 black Zombie creature token.\nSVar:TrigToken:DB$ Token | TokenScript$ b_2_2_zombie | TokenOwner$ You\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.OppOwn | Execute$ TrigChange | IsPresent$ Card.StrictlySelf | PresentZone$ Graveyard | TriggerZones$ Graveyard | TriggerDescription$ When a creature is put into an opponent's graveyard from the battlefield, if CARDNAME is in your graveyard, exile CARDNAME.\nSVar:TrigChange:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile",
+  };
+  const db2 = Object.assign({}, db, { [KB]: fiche });
+  const cov = MT.Rules.coverage(db2, KB);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const step = (s) => { for (let i = 0; i < 30 && (s.stack.length || (s.choices || []).length); i++) { if ((s.choices || []).length) H.answer(s); else H.act(s, s.prio.pid, { type: 'pass' }); } };
+  const s = H.game(db2);
+  H.add(s, 'A', KB, 'graveyard');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[ours], 'A', s.cards[ours], 5, false); MT.Rules.sba(s); step(s);
+  const zombies = bfCardsOf(s, 'A').filter((c) => c.token && /Zombie/.test((s.db[c.key] || {}).type || ''));
+  if (zombies.length !== 1) return 'jeton Zombie attendu après la mort de notre créature : ' + zombies.length;
+  if (!/^✋/.test(String(s.log[s.log.length - 1].msg || '')) && s.log.some((l) => /✋ À faire à la main/.test(String(l.msg || '')))) return 'effet resté à la main';
+  MT.Rules.dealDamage(s, s.cards[theirs], 'B', s.cards[theirs], 5, false); MT.Rules.sba(s); step(s);
+  const exiled = Object.values(s.cards).some((c) => c && c.key === KB && (s.players.A.zones.exile || []).includes(c.id));
+  if (!exiled) return 'Bridge from Below non exilé après la mort d\'une créature adverse';
+  if ((s.players.A.zones.graveyard || []).some((id) => s.cards[id].key === KB)) return 'Bridge from Below encore au cimetière';
+  // Condition « if CARDNAME is in your graveyard » : hors du cimetière, aucun déclenchement
+  const s2 = H.game(db2);
+  const hand = H.add(s2, 'A', KB, 'hand');
+  const ours2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[ours2], 'A', s2.cards[ours2], 5, false); MT.Rules.sba(s2); step(s2);
+  if (bfCardsOf(s2, 'A').some((c) => c.token)) return 'jeton créé alors que Bridge from Below est en main';
+  const theirs2 = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[theirs2], 'B', s2.cards[theirs2], 5, false); MT.Rules.sba(s2); step(s2);
+  if (!(s2.players.A.zones.hand || []).includes(hand)) return 'la carte en main a bougé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -7702,7 +7702,7 @@
     if (/^A#\d+$/.test(ref)) return sc.abil[+ref.slice(2)] || null;
     const p = sc.svar[ref] ? fgParams(sc.svar[ref]) : null;
     // Sans cible ni filtre, ce retour désigne la source dont la présence est exigée par le déclencheur.
-    if (p && p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Hand'
+    if (p && p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && /^(?:Hand|Exile)$/.test(String(p.Destination || ''))
       && Object.keys(p).length === 3 && sc.trig.some((t) => t.Execute === ref && fgGySelfPresent(t))) p.Defined = 'Self';
     return p;
   }
