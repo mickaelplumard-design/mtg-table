@@ -7793,6 +7793,7 @@
     if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertyLostLifeThisTurn$/.test(base)) return true; // Teysa, Opulent Oligarch : « investigate for each opponent who lost life this turn »
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$LeftBattlefieldThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Kutzil's Flanker : créatures parties du champ de bataille ce tour-ci
+    { const m = base.match(/^Count\$LeftGraveyardThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Bonecache Overseer, Essence Anchor : cartes parties d'un cimetière ce tour-ci
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
     if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
     if (base === 'Count$TotalCommanderCastFromCommandZone') return true; // Thunderclap Drake, Fury Storm : « for each time you've cast your commander »
@@ -7824,7 +7825,8 @@
     if (/^TriggerObjectsAttackers\$(Greatest)?Card(Power|Toughness)$/.test(base)) return true; // Shriekwood Devourer : plus grande force (ou endurance) parmi les attaquantes du lot
     if (base === 'Count$TimesKicked') return true; // nombre de kicks (Comet Storm, Marshal's Anthem)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
-    if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|TriggerCountMax\$Result|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
+    if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|TriggerCountMax\$Result|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
+    { const m = base.match(/^PlayerCountPropertyYou\$SacrificedThisTurn(?: (.+))?$/); if (m) return !m[1] || fgKnown(m[1]); } // Bonecache Overseer (Food), Elanor Gardner, Dargo…
     if (base === 'SVar$CostCountersRemoved') return true; // marqueurs retirés pour payer le coût (Sage of Hours)
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -8056,6 +8058,9 @@
     // cartes et jetons partis du champ vers n'importe quelle zone, contrôleur figé au départ (owner neutre
     // pour que « YouCtrl » ne se rabatte pas sur le propriétaire hors du champ).
     else if ((mm = base.match(/^Count\$LeftBattlefieldThisTurn (.+)$/))) n = (s.leftBfT && s.turn && s.leftBfT.n === s.turn.n ? s.leftBfT.list : []).filter((e) => fgValid(s, me, mm[1], { card: { id: 'lbfT' + e.ctrl, key: e.key, ctrl: e.ctrl, owner: null, token: e.token } })).length;
+    // « cards that left your graveyard this turn » (Bonecache Overseer, Essence Anchor…) : cartes parties
+    // d'un cimetière ce tour-ci, propriétaire figé au départ (YouOwn / YouCtrl se lisent sur `owner`).
+    else if ((mm = base.match(/^Count\$LeftGraveyardThisTurn (.+)$/))) n = (s.leftGyT && s.turn && s.leftGyT.n === s.turn.n ? s.leftGyT.list : []).filter((e, i) => fgValid(s, me, mm[1], { card: { id: 'lgyT' + i, key: e.key, ctrl: null, owner: e.owner, token: e.token } })).length;
     else if ((mm = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/))) n = (me && s.players[me.ctrl] && s.players[me.ctrl].blessing) ? +mm[1] : +mm[2];
     else if ((mm = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/))) n = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= +mm[1]).length;
     else if (base === 'PlayerCountDefinedTriggeredPlayer$HasPropertyattackedYouTheirCurrentTurn') { // Faramir : le joueur du déclencheur différé (ctxPid) t'a-t-il attaqué ce tour ?
@@ -8129,7 +8134,13 @@
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
-    else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn') { const P = s.players[you]; n = P && s.turn && P.sacTn === s.turn.n ? P.sacN || 0 : 0; }
+    else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn' || (mm = base.match(/^PlayerCountPropertyYou\$SacrificedThisTurn (.+)$/))) {
+      // « you've sacrificed a Food this turn » (Bonecache Overseer, Elanor Gardner) : filtre sur les cartes
+      // sacrifiées ce tour-ci (clé + propriétaire + jeton figés par F:Sacrificed) ; sans filtre, simple compteur.
+      const P = s.players[you]; const okT = P && s.turn && P.sacTn === s.turn.n;
+      if (!mm) n = okT ? (P.sacL ? P.sacL.length : P.sacN || 0) : 0;
+      else n = ((okT && P.sacL) || []).filter((e, i) => fgValid(s, me, mm[1], { card: { id: 'sacT' + i, key: e.key, ctrl: you, owner: e.owner, token: e.token } })).length;
+    }
     else if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurn$/.test(base)) {
       // Tymna the Weaver : nombre de joueurs (adversaires par défaut) qui ont subi des blessures de combat ce tour-ci
       const grp = base.slice('PlayerCount'.length, base.indexOf('$'));
@@ -18665,7 +18676,9 @@
     if (ev === 'F:Sacrificed') { // force/valeur de la créature sacrifiée (SVar Sacrificed$CardPower) : mémorisée au passage
       if (ctx.card && ctx.card.key) { const d0 = s.db[ctx.card.key] || {}; const num = (v) => { const m = String(v == null ? '' : v).match(/-?\d+/); return m ? +m[0] : 0; };
         s.lastSac = { id: ctx.card.id, key: ctx.card.key, pid: ctx.pid, turn: s.turn ? s.turn.n : 0, pow: num((d0.power != null ? d0.power : pt(s, ctx.card).p)), tou: num((d0.toughness != null ? d0.toughness : pt(s, ctx.card).t)) }; }
-      const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++;
+      const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; P.sacL = []; } P.sacN++;
+        if (!P.sacL) P.sacL = [];
+        if (ctx.card) P.sacL.push({ key: ctx.card.key, owner: ctx.card.owner || ctx.pid, token: !!(ctx.card.token || ctx.card.isToken) }); // « a Food » (Bonecache Overseer, Elanor Gardner)
         if (!ctx.card || !(ctx.card.token || ctx.card.isToken)) { P.sacNTn = s.turn.n; P.sacNTN = (P.sacNTN || 0) + 1; } // Evendo : permanent non-jeton
         } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); fire(s, 'oppSacrifice', ctx); }
     if (ev === 'F:CounterAdded') fire(s, 'counterOnAny', ctx);
@@ -23359,7 +23372,16 @@
     if (!c || !ab || !ab.fgx) return true;
     const d = s.db[c.copyOf || c.key] || s.db[c.key]; if (!d) return true;
     const sc = fgScript(d, info(s.db, c).name); const nd = sc && fgNode(sc, ab.fgx);
-    if (!nd || (nd.IsPresent == null && nd.PresentCompare == null && nd.Condition == null)) return true;
+    if (!nd) return true;
+    const ndCond = nd.IsPresent != null || nd.PresentCompare != null || nd.Condition != null;
+    const ndSVar = nd.CheckSVar != null || nd.SVarCompare != null;
+    if (!ndCond && !ndSVar) return true;
+    // « Activate only if … » déjà relu par un gestionnaire texte (Raid, PermTypes, Threshold…, loyauté de Jace,
+    // jeton créé, créatures mortes, Boast) : ne pas réévaluer le CheckSVar Forge par-dessus — il porte la même
+    // condition, avec des Count$ encore incomplets (AttackersDeclared, $CardTypesPermanent…), et bloquerait à tort.
+    const txtCond = !!ab.actIf || /loyalty counters among/i.test(String(ab.effect || '')) || /creatures died this turn/i.test(String(ab.effect || ''))
+      || /created a token this turn/i.test(String(ab.effect || '')) || /^Boast\b/i.test(String(ab.cost || ''));
+    if (ndSVar && !ndCond && txtCond) return true;
     try { return !!fgCond(s, c, sc, nd, { ctrl: pid }, { me: c, src: c, lki: [] }); } catch (e) { return true; }
   }
   // Coût d'activation Forge « ExileFromGrave<X/…> » (Araumi of the Dead Tide : X = nombre d'adversaires ;

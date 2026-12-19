@@ -36621,5 +36621,70 @@ t("Eivor, Wolf-Kissed : meule N cartes et met une saga et/ou un terrain parmi el
   return true;
 });
 
+// Campagne 631 — Bonecache Overseer : « {T}, Pay 1 life: Draw a card. Activate only if three or more cards
+// left your graveyard this turn or if you've sacrificed a Food this turn. » (SVar X = Count$LeftGraveyardThisTurn
+// Card.YouOwn/Plus.Y et Y = PlayerCountPropertyYou$SacrificedThisTurn Food/Times.3, condition CheckSVar de l'AB$)
+t('Bonecache Overseer : activation conditionnée à 3 cartes sorties du cimetière ou un Food sacrifié', () => {
+  const K = 'test:bonecache-overseer';
+  const fiche = {
+    key: K, name: 'Bonecache Overseer', nameFr: null, img: null, type: 'Creature — Squirrel Warlock',
+    text: "{T}, Pay 1 life: Draw a card. Activate only if three or more cards left your graveyard this turn or if you've sacrificed a Food this turn.",
+    cost: '{B}', cmc: 1, power: '1', toughness: '1', layout: 'normal', faces: null,
+    forge: "Name:Bonecache Overseer\nA:AB$ Draw | Cost$ T PayLife<1> | CheckSVar$ X | SVarCompare$ GE3 | SpellDescription$ Draw a card. Activate only if three or more cards left your graveyard this turn or if you've sacrificed a Food this turn.\nSVar:X:Count$LeftGraveyardThisTurn Card.YouOwn/Plus.Y\nSVar:Y:PlayerCountPropertyYou$SacrificedThisTurn Food/Times.3",
+  };
+  const db2 = Object.assign({}, db); db2[K] = fiche;
+  const cov = MT.Rules.coverage(db2, K);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) rien n'est sorti du cimetière : activation refusée
+  let s = H.game(db2);
+  let bone = H.add(s, 'A', K, 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.prio = { pid: 'A', passed: [] };
+  const c0 = MT.Rules.activateCheck(s, 'A', bone, 0, {});
+  if (c0.ok) return 'activation acceptée sans condition remplie';
+  // 2) deux cartes sortent du cimetière : toujours refusée
+  const gs = ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'].map((n) => H.add(s, 'A', k(n), 'graveyard'));
+  for (let i = 0; i < 2; i++) {
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: K, srcId: bone, targets: [{ id: gs[i] }] }, 'Exile target card from a graveyard.', s.cards[bone]);
+    const ch = (s.choices || [])[0];
+    if (!ch) return 'fenêtre d’exil absente';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [gs[i]] });
+  }
+  if (H.zone(s, gs[0]) !== 'exile' || H.zone(s, gs[1]) !== 'exile') return 'les deux cartes devaient être exilées';
+  if (MT.Rules.activateCheck(s, 'A', bone, 0, {}).ok) return 'activation acceptée avec seulement 2 cartes sorties du cimetière';
+  // 3) la troisième carte sort : activation permise, pioche + 1 PV perdu
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: K, srcId: bone, targets: [{ id: gs[2] }] }, 'Exile target card from a graveyard.', s.cards[bone]);
+  const ch3 = (s.choices || [])[0];
+  if (!ch3) return 'fenêtre d’exil absente (3e carte)';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch3.cid, values: [gs[2]] });
+  if (!MT.Rules.activateCheck(s, 'A', bone, 0, {}).ok) return 'activation refusée avec 3 cartes sorties du cimetière';
+  s.prio = { pid: 'A', passed: [] };
+  const h0 = s.players.A.zones.hand.length, l0 = s.players.A.life;
+  H.act(s, 'A', { type: 'activate', id: bone, idx: 0 });
+  if (!(s.stack || []).some((x) => x.srcId === bone)) return 'la capacité n’est pas allée sur la pile';
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== h0 + 1) return 'la pioche n’a pas eu lieu (main ' + h0 + '→' + s.players.A.zones.hand.length + ')';
+  if (s.players.A.life !== l0 - 1) return 'le coût de 1 PV n’a pas été payé (vie ' + l0 + '→' + s.players.A.life + ')';
+  // 4) autre voie : un Food sacrifié ce tour-ci ouvre l'activation (Bushy Bodyguard + jeton Food)
+  const foodT = { key: 'food631', name: 'Food', type: 'Token Artifact — Food', text: '{2}, {T}, Sacrifice this artifact: You gain 3 life.' };
+  const bbus = {
+    key: 'bbus631', name: 'Bushy Bodyguard', type: 'Creature — Squirrel Warrior', power: '2', toughness: '2', cost: '{1}{G}', cmc: 2,
+    text: 'When this creature enters, you may forage. If you do, put two +1/+1 counters on it. (To forage, exile three cards from your graveyard or sacrifice a Food.)',
+    forge: 'Name:Bushy Bodyguard\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounter | OptionalDecider$ You | TriggerDescription$ When CARDNAME enters, you may forage. If you do, put two +1/+1 counters on it.\nSVar:TrigPutCounter:AB$ PutCounter | Cost$ Forage | CounterType$ P1P1 | CounterNum$ 2',
+  };
+  const db3 = Object.assign({}, db2, { food631: foodT, bbus631: bbus });
+  s = H.game(db3);
+  const food = H.add(s, 'A', 'food631', 'battlefield');
+  bone = H.add(s, 'A', K, 'battlefield');
+  const bb = H.add(s, 'A', 'bbus631', 'hand');
+  if (MT.Rules.activateCheck(s, 'A', bone, 0, {}).ok) return 'activation acceptée avant le sacrifice du Food';
+  H.act(s, 'A', { type: 'cast', id: bb, free: true });
+  H.resolve(s);
+  if (H.zone(s, food) !== 'graveyard') return 'le Food devait être sacrifié (zone ' + H.zone(s, food) + ')';
+  if (!MT.Rules.activateCheck(s, 'A', bone, 0, {}).ok) return 'activation refusée alors qu’un Food a été sacrifié ce tour-ci';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

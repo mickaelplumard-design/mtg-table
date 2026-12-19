@@ -264,6 +264,12 @@
       if (!s.leftBfT || s.leftBfT.n !== s.turn.n) s.leftBfT = { n: s.turn.n, list: [] };
       s.leftBfT.list.push({ key: c.key, ctrl: c.ctrl, token: !!c.token });
     }
+    // « cards that left your graveyard this turn » (Bonecache Overseer, Essence Anchor…) : une carte
+    // qui quitte un cimetière (vers n'importe quelle zone), avec son propriétaire figé au départ.
+    if (from.zone === 'graveyard' && to.zone !== 'graveyard' && s.turn) {
+      if (!s.leftGyT || s.leftGyT.n !== s.turn.n) s.leftGyT = { n: s.turn.n, list: [] };
+      s.leftGyT.list.push({ key: c.key, owner: c.owner, token: !!c.token });
+    }
     // « You descended this turn » (700.12) : une carte de PERMANENT mise dans le cimetière de son propriétaire
     if (to.zone === 'graveyard' && s.turn && !c.token && s.players[c.owner] && /\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(String((s.db[c.key] || {}).type || ''))) s.players[c.owner].descT = s.turn.n;
     if (from.zone === 'battlefield' && to.zone === 'battlefield') c.sick = true;
