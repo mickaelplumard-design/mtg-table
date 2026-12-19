@@ -37566,5 +37566,65 @@ t('Robaran Mercenaries : recopie les capacités activées de tes créatures lég
   return true;
 });
 
+// Lot 759. Unidentified Hovership : « When this Vehicle leaves the battlefield, the exiled card's owner
+// manifests dread. » — le déclencheur Forge porte DefinedPlayer$ Player.HasCardsInExile_Card.ExiledWithSource_GE1 :
+// c'est le PROPRIÉTAIRE de la carte exilée par la source (ici Bob) qui manifeste l'effroi, pas le contrôleur
+// de la capacité (Micka). Avant : ✋ « À faire à la main » et rien ne se passait.
+t('Unidentified Hovership : le propriétaire de la carte exilée manifeste l\'effroi quand le véhicule quitte le champ', () => {
+  const HOV_FORGE = [
+    'Name:Unidentified Hovership',
+    'K:Flying',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChangeZone | TriggerDescription$ When CARDNAME enters, exile up to one target creature with toughness 5 or less.',
+    'SVar:TrigChangeZone:DB$ ChangeZone | TargetMin$ 0 | TargetMax$ 1 | ValidTgts$ Creature.toughnessLE5 | TgtPrompt$ Select target creature with toughness 5 or less. | Origin$ Battlefield | Destination$ Exile',
+    'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigDread | TriggerDescription$ When CARDNAME leaves the battlefield, the exiled card\'s owner manifests dread.',
+    'SVar:TrigDread:DB$ ManifestDread | DefinedPlayer$ Player.HasCardsInExile_Card.ExiledWithSource_GE1',
+    'K:Crew:1',
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    'test:hovership': { key: 'test:hovership', name: 'Unidentified Hovership', type: 'Artifact — Vehicle', cost: '{1}{W}{W}', cmc: 3, power: '2', toughness: '2',
+      text: 'Flying\nWhen this Vehicle enters, exile up to one target creature with toughness 5 or less.\nWhen this Vehicle leaves the battlefield, the exiled card\'s owner manifests dread.\nCrew 1', forge: HOV_FORGE },
+    'test:brise': { key: 'test:brise', name: 'Brise-test', type: 'Instant', cost: '{1}{R}', cmc: 2, text: 'Destroy target artifact.', forge: '' },
+  });
+  const cov = MT.Rules.coverage(db2, 'test:hovership');
+  if ((cov.manual || []).length || (cov.other || []).length) return 'encore bloquée : ' + JSON.stringify([].concat(cov.manual || [], cov.other || []));
+  const s = H.game(db2);
+  H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Island'), 'battlefield');
+  const hov = H.add(s, 'A', 'test:hovership', 'hand');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const mount = H.add(s, 'B', k('Mountain'), 'library');
+  const forest = H.add(s, 'B', k('Forest'), 'library');
+  const runStack = (targetId) => { // passe jusqu'à pile vide, en ciblant targetId quand la capacité le demande
+    for (let i = 0; i < 60; i++) {
+      if ((s.choices || []).length || !s.stack.length) break;
+      const top = s.stack[s.stack.length - 1];
+      if (top.needT && targetId) { H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: targetId }] }); continue; }
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  // 1) le véhicule arrive, exil son déclencheur la Hill Giant de Bob
+  H.act(s, 'A', { type: 'cast', id: hov, free: true });
+  runStack(giant);
+  if (H.zone(s, giant) !== 'exile') return 'la Hill Giant devait être exilée (zone : ' + H.zone(s, giant) + ')';
+  if (s.cards[giant].exBy !== hov) return 'exBy = ' + s.cards[giant].exBy + ' (le véhicule ' + hov + ' attendu)';
+  // 2) le véhicule est détruit : son départ fait « manifester l'effroi » par le propriétaire de la carte exilée
+  const brise = H.add(s, 'A', 'test:brise', 'hand');
+  H.act(s, 'A', { type: 'cast', id: brise, free: true });
+  runStack(hov);
+  if (H.zone(s, hov) !== 'graveyard') return 'le véhicule devait être détruit (zone : ' + H.zone(s, hov) + ')';
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question de manifestation (effroi) posée';
+  if (ch.pid !== 'B') return 'question d’effroi posée à ' + ch.pid + ' (Bob attendu : propriétaire de la carte exilée)';
+  H.pickValue = null;
+  H.resolve(s);
+  const bfB = s.players.B.zones.battlefield.map((id) => s.cards[id]);
+  const man = bfB.find((c) => c.id === bear);
+  if (!man || !man.manifested || !man.faceDown) return 'la Grizzly Bears devait être manifestée face cachée chez Bob';
+  if (H.zone(s, mount) !== 'graveyard') return 'l’autre carte (Mountain) devait aller au cimetière (zone : ' + H.zone(s, mount) + ')';
+  if (H.zone(s, forest) !== 'library') return 'la Forest devait rester en bibliothèque';
+  if (H.zone(s, giant) !== 'exile') return 'la Hill Giant devait rester en exil';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
