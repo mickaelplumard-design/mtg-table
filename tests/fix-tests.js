@@ -36769,5 +36769,63 @@ t('Reed Richards, Smartest Man : la 1re pioche hors étape de pioche devient 4, 
   return true;
 });
 
+// Tajuru Paragon : types ajoutés (Cleric, Rogue, Warrior, Wizard) et filtre Forge
+// « Creature.sharesCreatureTypeWith Self » de son déclencheur kické
+t('Tajuru Paragon : kicker → révèle 6 cartes, une carte partageant un type (dont les types ajoutés) va en main, le reste au-dessous', () => {
+  const K2 = 'test:tajuru-paragon';
+  const fiche = {
+    key: K2, name: 'Tajuru Paragon', nameFr: 'Parangon de Tajuru', img: null, type: 'Creature — Elf',
+    text: 'Tajuru Paragon is also a Cleric, Rogue, Warrior, and Wizard.\nKicker {3}\nWhen this creature enters, if it was kicked, reveal the top six cards of your library. You may put a card that shares a creature type with it from among them into your hand. Put the rest on the bottom of your library in a random order.',
+    textFr: null, cost: '{1}{G}', cmc: 2, power: '3', toughness: '2', layout: 'normal', faces: null,
+    forge: 'Name:Tajuru Paragon\nS:Mode$ Continuous | Affected$ Card.Self | CharacteristicDefining$ True | AddType$ Cleric & Rogue & Warrior & Wizard | Description$ CARDNAME is also a Cleric, Rogue, Warrior, and Wizard.\nK:Kicker:3\nT:Mode$ ChangesZone | ValidCard$ Card.Self+kicked | Origin$ Any | Destination$ Battlefield | Execute$ TrigDig | TriggerDescription$ When CARDNAME enters, if it was kicked, reveal the top six cards of your library. You may put a card that shares a creature type with it from among them into your hand. Put the rest on the bottom of your library in a random order.\nSVar:TrigDig:DB$ Dig | DigNum$ 6 | Reveal$ True | ChangeNum$ 1 | Optional$ True | ChangeValid$ Creature.sharesCreatureTypeWith Self | DestinationZone$ Hand | DestinationZone2$ Library | LibraryPosition$ -1 | RestRandomOrder$ True',
+  };
+  const db2 = Object.assign({}, db, { [K2]: fiche });
+  const cov = MT.Rules.coverage(db2, K2);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const setup = (kicked) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.lands(s, 'A', k('Forest'), 6);
+    const par = H.add(s, 'A', K2, 'hand');
+    const cards = [
+      H.add(s, 'A', k('Grizzly Bears'), 'library'),        // Ours : ne partage aucun type
+      H.add(s, 'A', k('Abzan Battle Priest'), 'library'),  // Humain Clerc : partage « Cleric » (type ajouté)
+      H.add(s, 'A', k('Hill Giant'), 'library'),
+      H.add(s, 'A', k('Grizzly Bears'), 'library'),
+      H.add(s, 'A', k('Grizzly Bears'), 'library'),
+      H.add(s, 'A', k('Grizzly Bears'), 'library'),
+      H.add(s, 'A', k('Island'), 'library'),               // 7e et 8e sous les six révélées
+      H.add(s, 'A', k('Island'), 'library'),
+    ];
+    s.players.A.zones.library = cards.slice();
+    H.act(s, 'A', { type: 'cast', id: par, kick: kicked ? 1 : undefined });
+    H.resolve(s);
+    return { s, par, priest: cards[1], bear: cards[0], filler: cards[6], rest: [cards[0], cards[2], cards[3], cards[4], cards[5]] };
+  };
+  // Non kické : pas de déclencheur, aucune fouille, rien n'est pris
+  const u = setup(false);
+  if (u.s.players.A.searching) return 'sans kicker, aucune fouille ne doit s’ouvrir';
+  if (!u.s.players.A.zones.library.includes(u.priest)) return 'sans kicker, le clerc doit rester dans la bibliothèque';
+  if (H.zone(u.s, u.par) !== 'battlefield') return 'le parangon n’est pas arrivé sur le champ de bataille';
+  // Kické : types ajoutés + filtre du Dig
+  const g = setup(true);
+  const c = g.s.cards[g.par];
+  if (!MT.Rules.isType(g.s, c, 'Elf') || !MT.Rules.isType(g.s, c, 'Wizard') || !MT.Rules.isType(g.s, c, 'Cleric') || !MT.Rules.isType(g.s, c, 'Rogue') || !MT.Rules.isType(g.s, c, 'Warrior'))
+    return 'types du parangon incorrects : ' + MT.Rules.cardTypes(g.s, c);
+  const pa = g.s.players.A;
+  if (!pa.search || !pa.searching) return 'aucune fenêtre de fouille après le déclencheur kické';
+  if (pa.search.fg !== 'Creature.sharesCreatureTypeWith Self') return 'filtre Forge non porté : ' + pa.search.fg;
+  H.act(g.s, 'A', { type: 'searchPick', id: g.bear });
+  if (!pa.zones.library.includes(g.bear) || !pa.searching) return 'un ours ne devait pas être accepté';
+  H.act(g.s, 'A', { type: 'searchPick', id: g.priest });
+  if (!pa.zones.hand.includes(g.priest)) return 'le clerc devait aller en main';
+  if (pa.searching) return 'la fenêtre de fouille devait se refermer';
+  const lib = pa.zones.library;
+  if (lib.length !== 7) return 'bibliothèque = ' + lib.length + ' (7 attendues : 2 du dessous + 5 au-dessous)';
+  if (lib[0] !== g.filler) return 'les cartes sous les six révélées devaient remonter en tête de bibliothèque';
+  if (!g.rest.every((id) => lib.slice(2).includes(id))) return 'les 5 autres cartes doivent être au-dessous de la bibliothèque';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
