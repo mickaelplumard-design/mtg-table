@@ -6056,6 +6056,25 @@
     const m = c && c.key && info(s.db, c).text.match(/^(?:Multikicker|Kicker|Offspring|Squad) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
     return m ? m[1] : null;
   }
+  // Victime N (casualty, 702.153) : mot-clé imprimé (« Casualty 1 ») ou accordé à un sort par une statique Forge
+  // de champ de bataille (Ashad : « The first nonlegendary artifact spell you cast each turn has casualty 2 »,
+  // Anhelo, Silverquill the Disputant → s:Mode$ Continuous | AffectedZone$ Stack | AddKeyword$ Casualty:N).
+  function casualtyOf(s, pid, c) {
+    let n = 0;
+    if (c && c.key) {
+      try { const m = String(info(s.db, c).text || '').match(/^Casualty (\d+)\b/m); if (m) n = +m[1]; } catch (e) {}
+      if (!n) for (const t of (c.zKw || [])) { const m = /^Casualty (\d+)\b/.exec(String(t || '').trim()); if (m) n = Math.max(n, +m[1]); }
+      if (!n) for (const t of stkKwOf(s, pid, c)) { const m = /^Casualty (\d+)\b/.exec(String(t || '').trim()); if (m) n = Math.max(n, +m[1]); }
+      if (!n) for (const o of bfCards(s)) for (const st of (info(s.db, o).statics || [])) {
+        const p = st && st.fg; if (st.scope !== 'fgzkw' || !p || !/Casualty:/.test(String(p.AddKeyword || ''))) continue;
+        const spec = zkwSpec(p.Affected || 'Card.YouCtrl', 'hand'); if (!spec) continue;
+        if (!fgValid(s, o, spec, { card: Object.assign({}, c, { ctrl: pid, castFrom: (c.castFrom || 'hand') }) })) continue;
+        try { if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue; } catch (e) { continue; }
+        for (const k of String(p.AddKeyword).split(' & ')) { const m = /^Casualty:(\d+)$/.exec(k.trim()); if (m) n = Math.max(n, +m[1]); }
+      }
+    }
+    return n;
+  }
   function replicateAsk(s, pid, id, opts, costs, start) {
     for (let j = start; j < costs.length; j++) {
       const count = opts.replicate[j] || 0, next = costs.map((_, k) => (opts.replicate[k] || 0) + (k === j ? 1 : 0));
@@ -6107,6 +6126,19 @@
             ['Sans escouade'].concat(Array.from({ length: maxSq }, (_, k) => `Escouade ×${k + 1} (+${sqCost})`)));
           return null;
         }
+      }
+    }
+    // Victime (casualty) : coût additionnel facultatif décidé au lancement. S'il est payé, le sort est copié.
+    if (chk.ok && !opts.free && !opts.copy && !opts.casualtyDone && c && c.key && !c.faceDown) {
+      const casN = casualtyOf(s, pid, c);
+      const casC = casN > 0 ? bfCards(s).filter((o) => o.ctrl === pid && isCreature(s.db, o) && pt(s, o).p >= casN) : [];
+      if (casC.length) {
+        addPick(s, pid, `Victime ${casN} — ${St().cardName(s, c)} : sacrifier une créature de force ${casN} ou plus pour copier le sort ?`,
+          ['none'].concat(casC.map((o) => o.id)),
+          { op: 'casualtyCast', id, opts, n: casN },
+          c.key, 0,
+          ['Non (lancer sans victimer)'].concat(casC.map((o) => `${St().cardName(s, o)} (${pt(s, o).p}/${pt(s, o).t})`)));
+        return null;
       }
     }
     // Compter le sort après le choix de ses coûts, pas à l'ouverture du dialogue de duplication.
@@ -6184,6 +6216,19 @@
     if (item && opts.targets && opts.targets.length) item.taxTgtPaid = true; // taxe ciblée déjà comptée par castCheck (cibles fournies)
     if (item && treSpent) item.treSpent = true;
     if (item) item.paySnap = paySnapS;
+    // Victime payée : la créature est sacrifiée (coût payé au lancement) et le sort est copié (702.153a) ;
+    // la copie d'un sort de permanent devient un jeton à la résolution.
+    if (item && opts.casualty) {
+      const sacV = s.cards[opts.casualty.id];
+      if (sacV && zoneOf(s, sacV.id) === 'battlefield') {
+        St().moveCard(s, sacV.owner, sacV.id, { zone: 'graveyard' }, true);
+        L(s, pid, `${pn(s, pid)} sacrifie §0 (victime ${opts.casualty.n}).`, [sacV.key]);
+        fire(s, 'F:Sacrificed', { pid, card: sacV });
+        item.casualty = true;
+        const cpV = copySpell(s, pid, item, 1);
+        if (cpV && cpV.length) L(s, pid, `Victime : le sort est copié.`, [c.key], 'trigger');
+      }
+    }
     // Mercurial Spelldancer : « when you next cast an instant or sorcery spell this turn, copy that spell »
     if (item && s.players[pid] && s.players[pid].copyNextIS === s.turn.n && /\b(instant|sorcery)\b/i.test(String((s.db[c.key] || {}).type || ''))) {
       s.players[pid].copyNextIS = null;
@@ -20960,6 +21005,14 @@
       if (keep && s.cards[keep] && (ch.options || []).includes(keep)) { manifest(s, ch.pid, keep, src2);
         for (const other of ch.options || []) if (other !== keep && s.cards[other]) St().moveCard(s, ch.pid, other, { zone: 'graveyard' }, true); }
     }
+    if (o.op === 'casualtyCast') { // Victime : le sacrifice est payé au lancement (dans cast), puis le sort est copié
+      if (!(ch.options || []).includes(String(value))) return false;
+      s.choices = s.choices.filter((x) => x !== ch);
+      const sacC = value !== 'none' ? s.cards[value] : null;
+      const paidCas = sacC && zoneOf(s, sacC.id) === 'battlefield' ? { id: sacC.id, n: o.n } : null;
+      cast(s, ch.pid, o.id, Object.assign({}, o.opts, { casualtyDone: true, casualty: paidCas }));
+      return true;
+    }
     if (o.op === 'sacLandCast') { // terrain sacrifié comme coût supplémentaire
       const ld = s.cards[value] || s.cards[String(value || '')];
       if (ld && /\bLand\b/i.test(info(s.db, ld).type || '')) {
@@ -22005,6 +22058,7 @@
   const fgMc = (x) => String(x).trim().split(/\s+/).map((y) => '{' + y + '}').join('');
   function zkwTxt(k) {
     const [n, a, b] = String(k).trim().split(':');
+    if (n === 'Casualty' && /^\d+$/.test(a || '') && b == null) return 'Casualty ' + a;
     if (/^(Convoke|Improvise|Cascade|Storm|Split second|Retrace|Delve|Deathtouch|Lifelink|Demonstrate)$/.test(n) && a == null) return n;
     if (n === 'Affinity' && /^[A-Z][a-z]+$/.test(a || '') && b == null) return 'Affinity for ' + a.toLowerCase() + 's';
     if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }

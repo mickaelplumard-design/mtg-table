@@ -34993,5 +34993,115 @@ t('Arm-Mounted Anchor : pioche 2 puis défausse 2 cartes sauf une carte Pirate (
   return true;
 });
 
+// Lot 714 : Victime (casualty, 702.153) — coût additionnel facultatif au lancement : sacrifier une créature de
+// force N ou plus ; le sort est alors copié (et la copie d'un sort de permanent devient un jeton). Mot-clé
+// imprimé, ou accordé par une statique Forge de champ de bataille (Ashad, Silverquill the Disputant).
+const CAS_DRAW_714 = {
+  key: 'casDraw714', name: 'Sonde cruelle', nameFr: null, img: '', type: 'Sorcery',
+  text: 'Casualty 1\nDraw a card.', cost: '{1}', cmc: 1, power: null, toughness: null, layout: 'normal',
+  forge: 'Name:Cruel Probe\nManaCost:1\nTypes:Sorcery\nK:Casualty:1\nA:SP$ Draw | NumCards$ 1 | SpellDescription$ Draw a card.',
+};
+const CAS_PLAIN_714 = {
+  key: 'casPlain714', name: 'Sonde simple', nameFr: null, img: '', type: 'Sorcery',
+  text: 'Draw a card.', cost: '{1}', cmc: 1, power: null, toughness: null, layout: 'normal',
+  forge: 'Name:Plain Probe\nManaCost:1\nTypes:Sorcery\nA:SP$ Draw | NumCards$ 1 | SpellDescription$ Draw a card.',
+};
+const ASHAD_714 = {
+  key: 'ashad714', name: 'Ashad, the Lone Cyberman', nameFr: null, img: '', type: 'Legendary Artifact Creature — Cyberman',
+  text: 'The first nonlegendary artifact spell you cast each turn has casualty 2.\nWhenever you sacrifice another creature, put a +1/+1 counter on CARDNAME.',
+  cost: '{1}{U}{B}{R}', cmc: 4, power: '3', toughness: '3', layout: 'normal',
+  forge: "Name:Ashad, the Lone Cyberman\nS:Mode$ Continuous | Affected$ Card.Artifact+nonLegendary+YouCtrl | AffectedZone$ Stack | CheckSVar$ X | SVarCompare$ EQ0 | AddKeyword$ Casualty:2 | Description$ The first nonlegendary artifact spell you cast each turn has casualty 2. (As you cast it, you may sacrifice a creature with power 2 or greater. When you do, copy it. A copy of an artifact spell becomes a token.)\nSVar:X:Count$ThisTurnCast_Artifact.nonLegendary+YouCtrl\nT:Mode$ Sacrificed | ValidCard$ Creature.Other | ValidPlayer$ You | Execute$ TrigPutCounter | TriggerZones$ Battlefield | TriggerDescription$ Whenever you sacrifice another creature, put a +1/+1 counter on CARDNAME.\nSVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1",
+};
+const SILV_714 = {
+  key: 'silv714', name: 'Silverquill, the Disputant', nameFr: null, img: '', type: 'Legendary Creature — Elder Dragon',
+  text: 'Flying, vigilance\nEach instant and sorcery spell you cast has casualty 1.',
+  cost: '{2}{W}{B}', cmc: 4, power: '4', toughness: '4', layout: 'normal',
+  forge: "Name:Silverquill, the Disputant\nK:Flying\nK:Vigilance\nS:Mode$ Continuous | Affected$ Instant.wasCastByYou,Sorcery.wasCastByYou | AffectedZone$ Stack | AddKeyword$ Casualty:1 | Description$ Each instant and sorcery spell you cast has casualty 1. (As you cast that spell, you may sacrifice a creature with power 1 or greater. When you do, copy the spell and you may choose new targets for the copy.)",
+};
+
+t('Lot 714 : Victime (casualty) — sort imprimé copié si la créature est sacrifiée (coût additionnel facultatif)', () => {
+  const db2 = Object.assign({}, db, { casDraw714: CAS_DRAW_714 });
+  const mk = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 14, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.add(s, 'A', k('Grizzly Bears'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const sp = H.add(s, 'A', 'casDraw714', 'hand');
+    s.players.A.pool = { C: 1 };
+    return { s, bear, sp };
+  };
+  // 1) Sacrifie la créature : le sort est copié, les deux résolutions se résolvent (2 pioches).
+  const a = mk();
+  H.act(a.s, 'A', { type: 'cast', id: a.sp });
+  const ch = (a.s.choices || []).find((q) => q.op && q.op.op === 'casualtyCast');
+  if (!ch) return 'la victime 1 n’est pas proposée au lancement';
+  if (!(ch.options || []).includes(a.bear)) return 'la créature de force suffisante n’est pas proposée';
+  H.act(a.s, 'A', { type: 'choose', cid: ch.cid, value: a.bear });
+  if (H.zone(a.s, a.bear) !== 'graveyard') return 'la créature sacrifiée n’est pas au cimetière';
+  if ((a.s.stack || []).length !== 2) return 'le sort devait être copié sur la pile (pile = ' + (a.s.stack || []).length + ')';
+  H.resolve(a.s);
+  if ((a.s.players.A.zones.hand || []).length !== 2) return 'deux résolutions attendaient 2 pioches (main = ' + (a.s.players.A.zones.hand || []).length + ')';
+  if (H.zone(a.s, a.sp) !== 'graveyard') return 'le sort original devrait être au cimetière';
+  // 2) Refuse : pas de copie, pas de sacrifice.
+  const b = mk();
+  H.act(b.s, 'A', { type: 'cast', id: b.sp });
+  const ch2 = (b.s.choices || []).find((q) => q.op && q.op.op === 'casualtyCast');
+  if (!ch2) return 'la victime 1 devrait être proposée';
+  H.act(b.s, 'A', { type: 'choose', cid: ch2.cid, value: 'none' });
+  if (H.zone(b.s, b.bear) !== 'battlefield') return 'sans victime, la créature ne doit pas être sacrifiée';
+  if ((b.s.stack || []).length !== 1) return 'sans victime, le sort ne doit pas être copié';
+  H.resolve(b.s);
+  if ((b.s.players.A.zones.hand || []).length !== 1) return 'sans victime, 1 seule pioche attendue (main = ' + (b.s.players.A.zones.hand || []).length + ')';
+  return true;
+});
+
+t('Lot 714 : Ashad, the Lone Cyberman — le premier sort d’artefact non légendaire a victimer 2 (copie → jeton)', () => {
+  const db2 = Object.assign({}, db, { ashad714: ASHAD_714 });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 15, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ash = H.add(s, 'A', 'ashad714', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // 2/2
+  const sol1 = H.add(s, 'A', k('Sol Ring'), 'hand'); const sol2 = H.add(s, 'A', k('Sol Ring'), 'hand');
+  s.players.A.pool = { C: 6 };
+  H.act(s, 'A', { type: 'cast', id: sol1 });
+  const ch = (s.choices || []).find((q) => q.op && q.op.op === 'casualtyCast');
+  if (!ch) return 'victime 2 non proposée pour le premier artefact';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, value: bear });
+  if (H.zone(s, bear) !== 'graveyard') return 'la créature 2/2 n’a pas été sacrifiée';
+  if ((s.stack || []).filter((it) => it.kind === 'spell').length !== 2) return 'le sort d’artefact devait être copié (sorts sur la pile = ' + (s.stack || []).filter((it) => it.kind === 'spell').length + ')';
+  H.resolve(s);
+  if (((s.cards[ash].counters || {})['+1/+1'] || 0) !== 1) return 'le déclencheur « Whenever you sacrifice another creature » n’a pas posé de marqueur +1/+1';
+  const bf = (s.players.A.zones.battlefield || []).map((x) => s.cards[x]).filter(Boolean);
+  const sols = bf.filter((c) => s.db[c.key] && /^Sol Ring/.test(s.db[c.key].name || ''));
+  const toks = sols.filter((c) => c.token);
+  if (sols.length !== 2 || toks.length !== 1) return 'Sol Ring original + un jeton attendus (trouvés ' + sols.length + ', jetons ' + toks.length + ')';
+  // Deuxième sort d'artefact du même tour : la limite « the first … each turn » ne l'accorde plus.
+  s.players.A.pool = { C: 3 };
+  H.act(s, 'A', { type: 'cast', id: sol2 });
+  if ((s.choices || []).some((q) => q.op && q.op.op === 'casualtyCast')) return 'victime proposée pour le deuxième sort d’artefact du tour';
+  return true;
+});
+
+t('Lot 714 : Silverquill, the Disputant — chaque éphémère/rituel lancé a victimer 1 (statique sur les sorts lancés)', () => {
+  const db2 = Object.assign({}, db, { silv714: SILV_714, casPlain714: CAS_PLAIN_714 });
+  const mk = (withSilv) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 16, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (withSilv) H.add(s, 'A', 'silv714', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const sp = H.add(s, 'A', 'casPlain714', 'hand');
+    s.players.A.pool = { C: 1 };
+    return { s, bear, sp };
+  };
+  const a = mk(true);
+  H.act(a.s, 'A', { type: 'cast', id: a.sp });
+  const ch = (a.s.choices || []).find((q) => q.op && q.op.op === 'casualtyCast');
+  if (!ch) return 'victime 1 non accordée par Silverquill au rituel lancé';
+  H.act(a.s, 'A', { type: 'choose', cid: ch.cid, value: 'none' });
+  H.resolve(a.s);
+  if ((a.s.players.A.zones.hand || []).length !== 1) return 'sans victime, 1 pioche attendue';
+  const b = mk(false);
+  H.act(b.s, 'A', { type: 'cast', id: b.sp });
+  return (b.s.choices || []).some((q) => q.op && q.op.op === 'casualtyCast') ? 'victime proposée sans Silverquill' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
