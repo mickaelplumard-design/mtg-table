@@ -38448,5 +38448,54 @@ SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True`;
   return true;
 });
 
+// Loki, Lord of Misrule : « {U}, {T} : Choose target creature you control. Each creature you control other than
+// the chosen creature becomes a copy of that creature until end of turn, except it isn't legendary. »
+// (Forge : Clone Defined$ Targeted + CloneTarget$ Valid Creature.YouCtrl+NotDefinedTargeted, sans Choices$)
+for (const withForge of [false, true]) t(`Loki, Lord of Misrule : chaque autre créature devient une copie de la cible (${withForge ? 'Forge' : 'Oracle'})`, () => {
+  const name = 'Loki, Lord of Misrule';
+  const text = "{U}, {T}: Choose target creature you control. Each creature you control other than the chosen creature becomes a copy of that creature until end of turn, except it isn't legendary. Activate only as a sorcery.";
+  const forge = `Name:${name}\nA:AB$ Clone | Cost$ U T | Defined$ Targeted | CloneTarget$ Valid Creature.YouCtrl+NotDefinedTargeted | Duration$ UntilEndOfTurn | ValidTgts$ Creature.YouCtrl | ValidTgtsDesc$ creature you control | NonLegendary$ True | SorcerySpeed$ True | SpellDescription$ Choose target creature you control. Each creature you control other than the chosen creature becomes a copy of that creature until end of turn, except it isn't legendary. Activate only as a sorcery.`;
+  const mkGame = () => {
+    const s = H.game({ ...db, loki: { name, text, forge: withForge ? forge : '', type: 'Legendary Creature — God Sorcerer Villain', cost: '{3}{U}', power: '3', toughness: '4' } });
+    const loki = H.add(s, 'A', 'loki', 'battlefield');
+    const big = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const ally = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.players.A.pool = { W: 0, U: 1, B: 0, R: 0, G: 0, C: 0 };
+    return { s, loki, big, ally, foe };
+  };
+  // 1) la cible (Hill Giant 3/3) est le modèle ; Loki et l'autre créature alliée deviennent 3/3
+  const g = mkGame();
+  if (withForge && MT.Rules._fg.fgWhy(MT.Rules._fg.fgScript(g.s.db.loki, name), 'A#0')) return 'le script Forge de Loki doit être accepté : ' + MT.Rules._fg.fgWhy(MT.Rules._fg.fgScript(g.s.db.loki, name), 'A#0');
+  MT.Rules.action(g.s, 'A', { type: 'activate', id: g.loki, idx: 0 });
+  const it = g.s.stack[g.s.stack.length - 1];
+  if (!it) return 'la capacité activée ne va pas sur la pile';
+  MT.Rules.action(g.s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: g.big }] });
+  H.resolve(g.s, 3);
+  const hill = k('Hill Giant');
+  if (g.s.cards[g.loki].copyOf !== hill) return 'Loki n’est pas une copie de la cible (' + g.s.cards[g.loki].copyOf + ')';
+  if (g.s.cards[g.ally].copyOf !== hill) return 'la créature alliée n’est pas une copie de la cible (' + g.s.cards[g.ally].copyOf + ')';
+  if (g.s.cards[g.big].copyOf) return 'la cible ne doit pas devenir une copie d’elle-même';
+  if (g.s.cards[g.foe].copyOf) return 'la créature adverse a été transformée à tort';
+  const v = MT.Rules.pt(g.s, g.s.cards[g.loki]);
+  if (v.p !== 3 || v.t !== 3) return 'la copie est ' + v.p + '/' + v.t + ' (3/3 attendu)';
+  if (g.s.log.some((e) => /✋/.test(e.msg))) return 'la résolution ne doit demander aucune action manuelle';
+  // 2) jusqu'à la fin du tour : au tour suivant, la copie est dissoute
+  H.nextTurn(g.s);
+  if (g.s.cards[g.loki].copyOf || g.s.cards[g.ally].copyOf) return 'la copie doit expirer à la fin du tour';
+  if (MT.Rules.pt(g.s, g.s.cards[g.loki]).t !== 4) return 'Loki doit retrouver son endurance d’origine (4)';
+  // 3) cible = Loki lui-même : les copies héritent de « Légendaire » mais ne sont PAS légendaires (règle des légendes)
+  const g2 = mkGame();
+  MT.Rules.action(g2.s, 'A', { type: 'activate', id: g2.loki, idx: 0 });
+  const it2 = g2.s.stack[g2.s.stack.length - 1];
+  MT.Rules.action(g2.s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: g2.loki }] });
+  H.resolve(g2.s, 3);
+  if (g2.s.cards[g2.ally].copyOf !== 'loki') return 'avec Loki pour cible, l’allié doit être une copie de Loki (' + g2.s.cards[g2.ally].copyOf + ')';
+  if (/Legendary/i.test(String(MT.Rules.info(g2.s.db, g2.s.cards[g2.ally]).type || ''))) return 'la copie ne doit pas être légendaire';
+  MT.Rules.sba(g2.s);
+  if (!g2.s.players.A.zones.battlefield.includes(g2.loki) || !g2.s.players.A.zones.battlefield.includes(g2.ally)) return 'la règle des légendes ne doit pas tuer la copie non légendaire';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

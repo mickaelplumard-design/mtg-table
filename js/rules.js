@@ -3799,6 +3799,15 @@
       && !Object.keys(p).some((k) => !['DB', 'Duration', 'CloneTarget', 'Defined'].includes(k));
   }
   function fgAttachClone(p) { return fgExiledAttachClone(p) || fgChosenAttachClone(p); }
+  // « Choose target creature you control. Each creature you control other than the chosen creature becomes a copy
+  // of that creature until end of turn, except it isn't legendary. » (Loki, Lord of Misrule ; Hall of Mirrors) :
+  // CloneTarget$ Valid … SANS Choices$ — la cible est le modèle, tout le lot indiqué (hors cible) devient sa copie.
+  function fgBatchClone(p) {
+    return !!p && (p.DB || p.SP || p.AB) === 'Clone' && !p.Choices && String(p.Defined || '') === 'Targeted'
+      && /^Valid\b/i.test(String(p.CloneTarget || '')) && !!p.ValidTgts
+      && (!p.Duration || /^(UntilEndOfTurn|UntilYourNextTurn)$/.test(String(p.Duration)))
+      && fgKnown(String(p.CloneTarget).replace(/^Valid\s+/i, ''));
+  }
   // « you may have CARDNAME become a copy of a creature card exiled with it until end of turn » (Lazav, Wearer of Faces) :
   // Clone sur la source elle-même depuis les cartes qu'elle a exilées (Choices$ Creature.ExiledWithSource, ChoiceZone$ Exile).
   function fgSelfExiledClone(p) {
@@ -9073,7 +9082,7 @@
         if (!tp.Execute || !fgTOk(sc, tp0)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && !fgAttachClone(p) && !fgSelfExiledClone(p) && (p.ChoiceZone === 'Exile' || !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && !fgBatchClone(p) && !fgAttachClone(p) && !fgSelfExiledClone(p) && (p.ChoiceZone === 'Exile' || !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && !(((/^A#/.test(ref)) || ((sc.trig || []).some((t) => /this ability/i.test(t.TriggerDescription || '')))) && (p.ValidTgts || p.Defined)))))) return 'clone';
@@ -11844,6 +11853,23 @@
               c2.copyTy = sup.join(' ') + (sub.length ? ' — ' + sub.join(' ') : '');
             } else if (at.length) c2.copyTypes = at.join(' ');
           };
+          // CloneTarget$ « Valid … » SANS Choices$ (Loki, Lord of Misrule ; Hall of Mirrors) : la cible choisie
+          // (Defined$ Targeted, ValidTgts) est le modèle ; chaque autre permanent du lot indiqué devient sa copie.
+          if (fgBatchClone(p)) {
+            const clSpec = String(fgReal(p.CloneTarget)).replace(/^Valid\s+/i, '');
+            const model = tg.map((t) => t && cardOf(t.id)).filter((x) => x && onBf(x))[0]
+              || ((it.targets || []).map((t) => t && cardOf(t.id)).filter((x) => x && onBf(x))[0]);
+            if (!model) break;
+            const mk2 = model.copyOf || model.key; let n2 = 0;
+            for (const c2 of bfCards(s)) {
+              if (!c2 || c2.id === model.id || !onBf(c2)) continue;
+              if (!fgValid(s, me, clSpec, { card: c2 })) continue;
+              c2.copyOf = mk2; c2.cloneEot = p.Duration === 'UntilEndOfTurn'; cDur(c2); cTyp(c2);
+              if (p.NonLegendary === 'True') c2.nonLeg = true; n2++;
+            }
+            L(s, ctrl, n2 ? `${pn(s, ctrl)} : ${n2} créature(s) deviennent une copie de §0 jusqu'à la fin du tour.` : `Aucune autre créature à transformer en copie de §0.`, [model.key], n2 ? undefined : 'sys');
+            break;
+          }
           // Choices$ + CloneTarget$ « Valid … » : le joueur choisit un modèle, et TOUT le lot indiqué devient sa copie
           // (Brudiclad : « tu peux choisir un jeton que tu contrôles ; chaque autre jeton devient une copie de celui-ci »,
           // Sakashima's Will : idem pour les créatures, jusqu'à la fin du tour).
@@ -18296,6 +18322,18 @@
       [/^it's a Borg artifact creature and loses all other creature types\.\)$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || tCard(); if (c) c.anim = { type: 'Artifact Creature — Borg', p: 0, t: 0 }; }],
       // ===== Campagne 631 : lot 9 =====
       [/^choose a creature you control$/i, () => {}],
+      // « Each creature you control other than the chosen creature becomes a copy of that creature until end of
+      // turn, except it isn't legendary. » (Loki, Lord of Misrule) : la cible choisie au lancement est le modèle.
+      [/^each (?:other )?creature you control(?: other than the chosen creature)? becomes a copy of (?:that creature|it) until end of turn, except it isn['’]t legendary$/i, () => {
+        const model = tCard(); if (!model) return false;
+        const mk = model.copyOf || model.key; let n = 0;
+        for (const c2 of bfCards(s)) {
+          if (!c2 || c2.ctrl !== ctrl || c2.id === model.id) continue;
+          c2.copyOf = mk; c2.cloneEot = true; c2.nonLeg = true; n++;
+        }
+        L(s, ctrl, n ? `${pn(s, ctrl)} : ${n} créature(s) deviennent une copie de §0 jusqu'à la fin du tour.` : `Aucune autre créature à transformer en copie de §0.`, [model.key], n ? undefined : 'sys');
+        return true;
+      }],
       [/^add$/i, () => {}],
       [/^each player who searched a library this way shuffles$/i, () => {}],
       [/^exile those tokens at the beginning of the next end step$/i, () => { const ids = (lastTok && lastTok.length) ? lastTok : (it.lastMoved || []); for (const id of ids) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: it.key }); }],
@@ -18662,6 +18700,9 @@
             cl = mw[2]; }
         }
         if (src && /^choose target creature you control\.?$/i.test(cl) && /\bfight\b/i.test(String(info(s.db, src).text || ''))) cl = 'choose a creature you control';
+        // « Choose target creature you control. Each creature you control other than the chosen creature becomes a copy
+        // of that creature … » (Loki, Lord of Misrule) : la cible est déjà choisie au lancement, la phrase n'annonce rien.
+        if (src && /^choose target creature you control\.?$/i.test(cl) && /each (?:other )?creature you control(?: other than the chosen creature)? becomes a copy of (?:that creature|it) until end of turn/i.test(String(info(s.db, src).text || ''))) cl = 'choose a creature you control';
         cl = cl.replace(/^([A-Z])(?=[a-z])/, (x) => x.toLowerCase()); // « Each player… » → comparaisons en minuscules
         if (lastTok && lastTok.length && /^it gains /.test(cl)) cl = cl.replace(/^it gains /, 'that token gains '); // « It gains haste » après une mise en jeu
         if (/^target /i.test(cl) && prevVerb) cl = prevVerb + ' ' + cl; // « Destroy target artifact and target enchantment »
