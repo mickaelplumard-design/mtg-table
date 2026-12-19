@@ -1033,6 +1033,12 @@
       && only(['ValidTarget', 'ValidSource', 'ReplaceWith', 'DamageTarget', 'Description', 'ActiveZones'])
       && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === 'EffectSource' && /^(?:Card)?$/.test(String(b0.VarType || ''))
       && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType', 'SubAbility'].includes(k))) return { k: 'dmgSrcNext' };
+    // « All damage that would be dealt to target creature this turn is dealt to you instead » (Sivvi's Valor) :
+    // cible mémorisée par l'effet (RememberObjects$ Targeted), blessures redirigées vers le contrôleur de l'effet.
+    if (p.Event === 'DamageDone' && /^(?:Creature|Card|Permanent)\.IsRemembered$/.test(String(p.ValidTarget || '')) && p.DamageTarget === 'You'
+      && only(['ValidTarget', 'ReplaceWith', 'DamageTarget', 'Description'])
+      && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === 'You' && b0.VarType === 'Player'
+      && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType'].includes(k))) return { k: 'dmgToYou' };
     // Prévention avec effet supplémentaire : la meule a lieu même si les blessures sont imblocables par une prévention (615.12).
     if (p.Event === 'DamageDone' && p.ValidTarget === 'You' && p.PreventionEffect === 'True' && p.AlwaysReplace === 'True'
       && only(['ValidTarget', 'PreventionEffect', 'AlwaysReplace']) && b0 && b0.DB === 'Mill' && b0.Defined === 'ReplacedTarget'
@@ -7001,6 +7007,13 @@
         s.fgEmb = (s.fgEmb || []).filter((x) => x !== o.id); // le bouclier est consommé
         L(s, o.ctrl, `🛡 Les blessures de §0 contre §1 sont infligées à §2 à la place.`, [src.key, s.cards[tgt.id].key, to.key]);
         return dealDamage(s, src, srcCtrl, { id: to.id }, n, combat);
+      }
+      // « All damage that would be dealt to target creature this turn is dealt to you instead » (Sivvi's Valor) :
+      // la cible mémorisée par l'effet voit ses blessures redirigées vers le contrôleur de l'effet.
+      for (const [o, p, r] of fgRepls(s, 'dmgToYou')) {
+        if (!(o.fgMem || []).includes(tgt.id) || !s.players[o.ctrl]) continue;
+        L(s, o.ctrl, `🛡 Les blessures infligées à §0 seront infligées à ${pn(s, o.ctrl)} à la place.`, [s.cards[tgt.id].key]);
+        return dealDamage(s, src, srcCtrl, { pid: o.ctrl, redir: true }, n, combat);
       }
     }
     if (!tgt.redir && src) { // 614.9 : redirection (une fois par événement)

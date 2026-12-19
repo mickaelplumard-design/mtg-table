@@ -35332,5 +35332,47 @@ t('Lot 718 : Panther Habit — blessures de la créature équipée prévenues et
   return true;
 });
 
+// Lot 719 : Sivvi's Valor — « All damage that would be dealt to target creature this turn is dealt to you instead. »
+// Remplacement Forge porté par l'effet (R:Event$ DamageDone | ValidTarget$ Card.IsRemembered | ReplaceWith$ SelflessDmg
+// | DamageTarget$ You) : ReplaceEffect VarValue$ You / VarType$ Player redirige vers le contrôleur de l'effet ;
+// le moteur ne connaissait que la variante « DamageTarget$ Self / Enchanted / Equipped ».
+const SIVVIS_VALOR_719 = {
+  key: 'sivvisvalor719', name: "Sivvi's Valor", nameFr: '', img: '',
+  type: 'Instant',
+  text: "If you control a Plains, you may tap an untapped creature you control rather than pay this spell's mana cost.\nAll damage that would be dealt to target creature this turn is dealt to you instead.",
+  cost: '{2}{W}', cmc: 3, layout: 'normal',
+  forge: "Name:Sivvi's Valor\nS:Mode$ AlternativeCost | ValidSA$ Spell.Self | EffectZone$ All | Cost$ tapXType<1/Creature/creature> | IsPresent$ Plains.YouCtrl | Description$ If you control a Plains, you may tap an untapped creature you control rather than pay this spell's mana cost.\nA:SP$ Effect | ValidTgts$ Creature | TgtPrompt$ Select target creature to redirect damage from | ReplacementEffects$ SelflessDamage | ForgetOnMoved$ Battlefield | RememberObjects$ Targeted | StackDescription$ All damage that would be dealt to {c:Targeted} this turn is dealt to {p:You} instead. | SpellDescription$ All damage that would be dealt to target creature this turn is dealt to you instead.\nSVar:SelflessDamage:Event$ DamageDone | ValidTarget$ Card.IsRemembered | ReplaceWith$ SelflessDmg | DamageTarget$ You | Description$ All damage that would be dealt to target creature this turn is dealt to you instead.\nSVar:SelflessDmg:DB$ ReplaceEffect | VarName$ Affected | VarValue$ You | VarType$ Player",
+};
+
+t("Lot 719 : Sivvi's Valor — les blessures visant la créature ciblée sont infligées au contrôleur du sort", () => {
+  const db2 = Object.assign({}, db, { sivvisvalor719: SIVVIS_VALOR_719 });
+  const cov = MT.Rules.coverage(db2, 'sivvisvalor719');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return "Sivvi's Valor encore bloquée : " + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const spell = H.add(s, 'A', 'sivvisvalor719', 'hand');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const autre = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const lifeA = s.players.A.life;
+  H.act(s, 'A', { type: 'cast', id: spell, free: true, targets: [{ id: ours }] });
+  const itS = s.stack[0];
+  if (!itS) return "le sort n'est pas allé sur la pile";
+  H.act(s, 'A', { type: 'setTargets', sid: itS.sid, targets: [{ id: ours }] });
+  H.resolve(s);
+  MT.Rules.sba(s);
+  if (!s.players.A.zones.graveyard.includes(spell)) return "le sort n'a pas été résolu";
+  MT.Rules.dealDamage(s, s.cards[foe], 'B', s.cards[ours], 3, false);
+  MT.Rules.sba(s);
+  if (s.players.A.zones.graveyard.includes(ours)) return 'la créature ciblée est morte : les blessures n’ont pas été redirigées';
+  if (lifeA - s.players.A.life !== 3) return 'PV perdus = ' + (lifeA - s.players.A.life) + ' (3 attendus)';
+  MT.Rules.dealDamage(s, s.cards[foe], 'B', s.cards[autre], 3, false);
+  MT.Rules.sba(s);
+  if (!s.players.A.zones.graveyard.includes(autre)) return 'la créature non ciblée aurait dû mourir (aucune redirection)';
+  if (s.players.A.life !== lifeA - 3) return 'la seconde créature était aussi redirigée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
