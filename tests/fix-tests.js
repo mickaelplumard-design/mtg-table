@@ -36880,5 +36880,71 @@ t("Azor's Gateway // Sanctum of the Sun : 5 valeurs de mana exilées → +5 PV, 
   return true;
 });
 
+// Campagne 631 — Bamboozling Beeble : « {1}, {T}: The next time target player would roll one or more dice this turn,
+// instead they roll that many dice plus one and you choose one of those rolls to ignore. » — remplacement RollDice
+// à usage unique porté par un effet (Player.IsRemembered), le contrôleur de l'effet choisit le résultat à ignorer.
+t("Bamboozling Beeble : le joueur ciblé lance un dé de plus et son contrôleur choisit le résultat à ignorer", () => {
+  const KB = 'test:bamboozling-beeble';
+  const KB2 = 'test:roll-die-2';
+  const fiche = {
+    key: KB, name: 'Bamboozling Beeble', nameFr: null, img: null, type: 'Creature — Beeble',
+    text: "Protection from Robots\n{1}, {T}: The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.",
+    textFr: null, cost: '{U}', cmc: 1, power: '1', toughness: '1', layout: 'normal',
+    forge: "Name:Bamboozling Beeble\nK:Protection:Robot\nA:AB$ Effect | Cost$ 1 T | ValidTgts$ Player | ReplacementEffects$ RigRoll | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.\nSVar:RigRoll:Event$ RollDice | ValidPlayer$ Player.IsRemembered | ReplaceWith$ PlusRoll | Description$ The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.\nSVar:PlusRoll:DB$ ReplaceEffect | VarName$ Number | VarValue$ ReplaceCount$Number/Plus.1 | SubAbility$ IgnoreRoll\nSVar:IgnoreRoll:DB$ ReplaceEffect | VarName$ IgnoreChosen | VarType$ Map | VarKey$ You | VarValue$ 1 | SubAbility$ DBExileEffect\nSVar:DBExileEffect:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile",
+  };
+  const die = {
+    key: KB2, name: 'Test des 2 dés', nameFr: null, img: null, type: 'Artifact', text: '{T}: Roll two d6. Gain that much life.',
+    textFr: null, cost: '{0}', cmc: 0, power: null, toughness: null, layout: 'normal',
+    forge: 'Name:Test des 2 dés\nA:AB$ RollDice | Cost$ T | Sides$ 6 | Amount$ 2 | ResultSVar$ Result | SubAbility$ DBGain | SpellDescription$ Roll two d6. Gain that much life.\nSVar:DBGain:DB$ GainLife | LifeAmount$ Result',
+  };
+  const db2 = Object.assign({}, db, { [KB]: fiche, [KB2]: die });
+  const cov = MT.Rules.coverage(db2, KB);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const bee = H.add(s, 'A', KB, 'battlefield');
+  const land = H.lands(s, 'A', k('Island'), 1)[0];
+  const acts = MT.Rules.info(s.db, s.cards[bee]).acts || [];
+  const idx = acts.findIndex((a) => !a.mana && a.fgx);
+  if (idx < 0) return 'activation absente : ' + JSON.stringify(acts.map((a) => ({ mana: a.mana, fgx: !!a.fgx })));
+  H.act(s, 'A', { type: 'tapMana', id: land });
+  H.act(s, 'A', { type: 'activate', id: bee, idx });
+  const it = (s.stack || [])[0];
+  if (!it) return 'aucun objet de pile après activation';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s, 80);
+  const embs = (s.fgEmb || []).map((id) => s.cards[id]).filter((e) => e && e.fgRepl && e.fgRepl.length);
+  if (embs.length !== 1) return 'effet de remplacement non posé : ' + embs.length;
+  if (!(embs[0].fgMemP || []).includes('B')) return 'joueur ciblé non mémorisé : ' + JSON.stringify(embs[0].fgMemP);
+  const d = H.add(s, 'B', KB2, 'battlefield');
+  const acts2 = MT.Rules.info(s.db, s.cards[d]).acts || [];
+  const i2 = acts2.findIndex((a) => !a.mana && a.fgx);
+  if (i2 < 0) return 'capacité du dé absente';
+  // 2 dés + 1 dé en plus : 1, 4, 6 ; A ignore le 1 → B gagne 4 + 6 = 10 PV
+  const rnd0 = Math.random;
+  let seq = [0.0, 0.5, 0.9];
+  Math.random = () => (seq.length ? seq.shift() : 0.1);
+  H.pickValue = '0';
+  try {
+    s.prio = { pid: 'B', passed: [] };
+    H.act(s, 'B', { type: 'activate', id: d, idx: i2 });
+    H.resolve(s, 80);
+  } finally { Math.random = rnd0; H.pickValue = null; }
+  if (s.players.B.life !== 30) return 'vie de B après choix = ' + s.players.B.life + ' (30 attendue : 4 + 6)';
+  const left = (s.fgEmb || []).map((id) => s.cards[id]).filter((e) => e && e.fgRepl && e.fgRepl.length);
+  if (left.length !== 0) return 'remplacement encore présent après usage : ' + left.length;
+  // Deuxième lancer : plus de remplacement, 2 dés = 1 + 1 = 2 PV
+  seq = [0.0, 0.0];
+  Math.random = () => (seq.length ? seq.shift() : 0.1);
+  try {
+    s.cards[d].tapped = false;
+    s.prio = { pid: 'B', passed: [] };
+    H.act(s, 'B', { type: 'activate', id: d, idx: i2 });
+    H.resolve(s, 80);
+  } finally { Math.random = rnd0; }
+  if (s.players.B.life !== 32) return 'vie de B au 2e lancer = ' + s.players.B.life + ' (32 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1155,6 +1155,14 @@
     if (p.Event === 'BeginPhase' && p.Phase === 'Draw' && p.Skip === 'True' && only(['ValidPlayer', 'Phase', 'Skip']) && /^(You|Opponent|Player)$/.test(p.ValidPlayer || '')) return { k: 'skipph' };
     // « If you would roll a die, roll an additional die and ignore the lowest » (Barbarian Class)
     if (p.Event === 'RollDice' && only(['ValidPlayer']) && p.ValidPlayer === 'You' && body && body.DB === 'ReplaceEffect' && body.VarName === 'Number' && /Plus\.1$/.test(body.VarValue || '') && body.SubAbility === 'IgnoreLowest') return { k: 'roll' };
+    // « The next time target player would roll one or more dice this turn, instead they roll that many dice plus one
+    // and you choose one of those rolls to ignore » (Bamboozling Beeble) : remplacement à usage unique porté par
+    // un effet, la cible mémorisée (Player.IsRemembered) désigne le lanceur ; la chaîne IgnoreChosen demande le choix.
+    if (p.Event === 'RollDice' && only(['ValidPlayer']) && /^(?:You|Player|Opponent|Player\.Opponent|Player\.IsRemembered)$/.test(p.ValidPlayer || 'You')
+      && body && body.DB === 'ReplaceEffect' && body.VarName === 'Number' && /Plus\.1$/.test(String(sc.svar[body.VarValue] || body.VarValue || ''))) {
+      const b1 = sc.svar[body.SubAbility] ? fgParams(sc.svar[body.SubAbility]) : null;
+      if (b1 && b1.DB === 'ReplaceEffect' && b1.VarName === 'IgnoreChosen' && /^1$/.test(String(b1.VarValue || ''))) return { k: 'roll', choose: true };
+    }
     // « If you would copy a spell, copy it an additional time » (Twinning Staff)
     if (p.Event === 'CopySpell' && only(['ValidPlayer', 'ValidSpell']) && p.ValidPlayer === 'You' && /^(Spell)?$/.test(p.ValidSpell || '') && body && body.DB === 'ReplaceEffect' && (/Plus\.1$/.test(body.VarValue || '') || /Plus\.1$/.test(sc.svar[body.VarValue] || '')) && !body.SubAbility) return { k: 'copy' };
     // « If an opponent would mill one or more cards, they mill twice that many / that many plus four » (Bruvac, The Water Crystal)
@@ -11718,10 +11726,26 @@
             it.lastRoll = mine ? mine.r : (res[0] ? res[0].r : 0);
             break;
           }
-          const sides = +(p.Sides || 6), k = p.Amount ? Math.max(0, amt('Amount')) : 1; const rolls = []; for (let j = 0; j < k; j++) rolls.push(1 + Math.floor(Math.random() * sides));
-          const exD = fgRepls(s, 'roll').filter(([o]) => o.ctrl === ctrl).length; // dé(s) en plus, on ignore le(s) plus faible(s)
-          if (exD) { for (let j = 0; j < exD; j++) rolls.push(1 + Math.floor(Math.random() * sides)); rolls.sort((a, b) => b - a); const ig = rolls.splice(k); L(s, ctrl, `🎲 Dé(s) en plus : ${ig.join(', ')} ignoré(s) (le plus faible).`, []); }
+          const sides = +(p.Sides || 6), k = p.Amount ? Math.max(0, amt('Amount')) : 1; let rolls = []; for (let j = 0; j < k; j++) rolls.push(1 + Math.floor(Math.random() * sides));
+          // Remplacements du lancer : « you » (statique, ctrl du lanceur) ou joueur mémorisé par un effet (Bamboozling Beeble)
+          const rollRs = fgRepls(s, 'roll').filter(([o, p2]) => {
+            const vp = String((p2 && p2.ValidPlayer) || 'You');
+            if (vp === 'Player.IsRemembered') return (o.fgMemP || []).includes(ctrl);
+            return o.ctrl === ctrl;
+          });
+          const lowR = rollRs.filter(([, , r]) => !r.choose), chR = rollRs.filter(([, , r]) => r.choose);
+          if (lowR.length) { for (let j = 0; j < lowR.length; j++) rolls.push(1 + Math.floor(Math.random() * sides)); rolls.sort((a, b) => b - a); const ig = rolls.splice(k); L(s, ctrl, `🎲 Dé(s) en plus : ${ig.join(', ')} ignoré(s) (le plus faible).`, []); }
           const md = p.Modifier ? amt('Modifier') : 0;
+          if (chR.length) { // « … roll that many dice plus one. You choose one of those rolls to ignore. » (Bamboozling Beeble)
+            for (let j = 0; j < chR.length; j++) rolls.push(1 + Math.floor(Math.random() * sides));
+            const em = chR[0][0]; s.fgEmb = (s.fgEmb || []).filter((x) => x !== em.id); // remplacement à usage unique
+            L(s, ctrl, `🎲 Dé(s) en plus : ${rolls.join(', ')}. ${pn(s, em.ctrl)} en ignore un.`, [em.key]);
+            if (!it.dry) {
+              addPick(s, em.ctrl, `🎲 ${pn(s, ctrl)} a lancé ${rolls.join(', ')} : quel résultat ignores-tu ?`, rolls.map((r, j) => String(j)),
+                { op: 'rollIgnore', rolls, pid: ctrl, fg: true, it, p, md, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, em.key, 0, rolls.map((r, j) => `Ignorer ${r} (dé ${j + 1})`));
+              return;
+            }
+          }
           if (dieModCan(s, ctrl)) { dieModAsk(s, ctrl, rolls, sides, { fg: true, it, p, md, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, me.key); return; }
           rollFinFg(s, it, sc, p, ctrl, rolls, md, me, ctx);
           break;
@@ -21176,6 +21200,11 @@
         if (o.first == null) { pickB(value); const ids = s.players[o.gy].zones.graveyard.slice(); return addPick(s, ch.pid, `Entretien cumulatif : deuxième carte du cimetière de ${pn(s, o.gy)}`, ids, Object.assign({}, o, { first: value }), c.key, 0, ids.map((x) => St().cardName(s, s.cards[x]))), true; }
         pickB(value); cuStep(s, ch.pid, c, sp, o.left - 1); return true; }
       cuUnit(s, ch.pid, c, sp, value); cuStep(s, ch.pid, c, sp, o.left - 1); return true; }
+    if (o.op === 'rollIgnore') { const v = String(value); if (!(ch.options || []).includes(v)) return false; const j0 = Number(v); const rest = o.rolls.filter((_, j) => j !== j0);
+      L(s, ch.pid, `🎲 ${pn(s, ch.pid)} ignore le résultat ${o.rolls[j0]} (reste ${rest.join(' + ')}).`, [], 'roll');
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it);
+      if (me && fe) rollFinFg(s, o.it, fe.sc, o.p, o.pid, rest, o.md || 0, me, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }, true);
+      return true; }
     if (o.op === 'dieMod') { const v = String(value); if (!(ch.options || []).includes(v)) return false; const rolls = o.rolls.slice(); const P = s.players[ch.pid];
       if (v !== 'none' && P) { const [j, d] = v.split(':').map(Number); P.dieModT = s.turn.n; loseLife(s, ch.pid, 1); paidLife(s, ch.pid, 1); rolls[j] += d; L(s, ch.pid, `🎲 ${pn(s, ch.pid)} paie 1 PV : le résultat devient ${rolls[j]}.`, [], 'roll'); }
       const th = o.then || {};
