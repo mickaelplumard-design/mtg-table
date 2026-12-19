@@ -3792,6 +3792,13 @@
       && !Object.keys(p).some((k) => !['DB', 'Duration', 'CloneTarget', 'Defined'].includes(k));
   }
   function fgAttachClone(p) { return fgExiledAttachClone(p) || fgChosenAttachClone(p); }
+  // « you may have CARDNAME become a copy of a creature card exiled with it until end of turn » (Lazav, Wearer of Faces) :
+  // Clone sur la source elle-même depuis les cartes qu'elle a exilées (Choices$ Creature.ExiledWithSource, ChoiceZone$ Exile).
+  function fgSelfExiledClone(p) {
+    return !!p && p.DB === 'Clone' && p.Duration === 'UntilEndOfTurn' && p.ChoiceZone === 'Exile'
+      && p.Choices === 'Creature.ExiledWithSource'
+      && !Object.keys(p).some((k) => !['DB', 'Duration', 'ChoiceZone', 'Choices', 'ChoiceTitle', 'Optional'].includes(k));
+  }
   function attachedCloneValid(s, host, o) {
     const src = s.cards[o.src];
     return !!src && src.attachedTo === host.id && src.attachRev === o.rev && src.bfEntry === o.entry
@@ -9043,7 +9050,7 @@
         if (!tp.Execute || !fgTOk(sc, tp0)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && !fgAttachClone(p) && (p.ChoiceZone === 'Exile' || !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && !fgAttachClone(p) && !fgSelfExiledClone(p) && (p.ChoiceZone === 'Exile' || !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && !(((/^A#/.test(ref)) || ((sc.trig || []).some((t) => /this ability/i.test(t.TriggerDescription || '')))) && (p.ValidTgts || p.Defined)))))) return 'clone';
@@ -9447,7 +9454,10 @@
       // « you may pay {X}. When you do, … » (Halo Forager, Wildborn Preserver) : le montant X se choisit dans la
       // question de coût (0 = ne rien payer), pas par une question oui/non générique en plus.
       const fgXOpt = fgApi(p) === 'ImmediateTrigger' && /^X$/.test(String(p.Cost || '')) && !p.XColor;
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgCopyOpt && !fgXOpt) {
+      // « you may have CARDNAME become a copy of a creature card exiled with it » (Lazav) : sans créature exilée avec
+      // la source, il n'y a rien à copier — pas de question « le faire ? ».
+      const fgSelfCloneNoTgt = fgSelfExiledClone(p) && !s.order.some((q2) => (((s.players[q2] || {}).zones || {}).exile || []).some((id) => { const cc = s.cards[id]; return !!(cc && cc.exBy === me.id && fgValid(s, me, 'Creature.ExiledWithSource', { card: cc })); }));
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -9514,6 +9524,7 @@
           : /^Discard<\d+\/Hand>$/.test(String(p.Cost || '')) ? `${St().cardName(s, me)} : défausser toute sa main ?`
           : p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Hand' && p.Defined === 'Self'
             ? `${St().cardName(s, me)} : reprendre cette carte en main ?`
+          : fgSelfExiledClone(p) ? `${St().cardName(s, me)} : devenir une copie d'une carte de créature exilée avec lui ?`
           : verb && thing ? `Voulez-vous ${verb} ${thing} ?`
           : `${St().cardName(s, me)} : « ${frSentence(s, me && me.key, it.text || '') || String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
         addAsk(s, (it.fgOptPid && s.players[it.fgOptPid] ? it.fgOptPid : ctrl), q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
@@ -11762,7 +11773,21 @@
           s.fgEmb = (s.fgEmb || []).concat(id);
           break;
         }
-        case 'Clone': { // « CARDNAME becomes a copy of target … (until end of turn) »
+        case 'Clone': { // « CARDNAME devient une copie de target … (until end of turn) »
+          if (fgSelfExiledClone(p)) { // Lazav, Wearer of Faces : la source devient une copie d'une créature qu'elle a exilée
+            const me2 = cardOf(me.id); if (!onBf(me2)) break;
+            const pool = s.order.flatMap((q2) => ((s.players[q2] || {}).zones?.exile || [])).map(cardOf)
+              .filter((m) => m && fgValid(s, me, 'Creature.ExiledWithSource', { card: m }));
+            if (!pool.length) break;
+            const mk = (mid) => {
+              const m2 = cardOf(mid), c2 = cardOf(me.id); if (!m2 || !c2) return;
+              c2.copyOf = m2.key; c2.cloneEot = true;
+              L(s, ctrl, `§0 devient une copie de §1 jusqu'à la fin du tour.`, [me.key, m2.key]);
+            };
+            if (pool.length === 1) mk(pool[0].id);
+            else addPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte exilée à copier', pool.map((m) => m.id), { op: 'fgExiledClone', srcId: me.id }, me.key, null, pool.map((m) => St().cardName(s, m)));
+            break;
+          }
           if (fgExiledAttachClone(p)) {
             const host = cardOf(it.ctxOtherId), src = cardOf(me.id);
             if (!host || !src || !it.ctxAttach) break;
@@ -13857,7 +13882,7 @@
         if (!ids.length) { L(s, ctrl, 'Aucune carte dans les cimetières.', []); return true; }
         const n = m[2] ? N(m[2].trim(), it) : 1;
         addMulti(s, ctrl, `Exile ${n > 1 ? 'jusqu’à ' + n + ' carte(s)' : 'une carte'} d’un cimetière.`,
-          ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner || ctrl)}`, sel: true })), { op: 'gyExile', max: n, link: src ? src.id : null }, it.key);
+          ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner || ctrl)}`, sel: true })), { op: 'gyExile', max: n, link: src ? src.id : null, resume: true }, it.key);
       }],
       // Cimetière : « Return target Dragon creature card from your graveyard to your hand » (choix dans une fenêtre filtrée)
       [/^(?:return|put) (?!all )(up to (?:one|two|three|\d+) )?(?:another )?(?:target )?(?:a |an |one |two |three )?((?:[a-z-]+ )*?cards?(?: with [^,]+?)?|[a-z ]+? card or [a-z ]+? card) from (?:your|a) graveyard (?:to|onto) (your hand|the battlefield(?: tapped)?)(?: under your control)?$/, (m) => {
@@ -20043,8 +20068,9 @@
       for (const id of ids) { const cc = s.cards[id]; if (!cc) continue;
         if (/^Creature/i.test(String((s.db[cc.key] || {}).type || '')) || /\bCreature\b/.test(String((s.db[cc.key] || {}).type || ''))) crea = true;
         St().moveCard(s, cc.owner, id, { zone: 'exile' }, true);
+        if (o.link && s.cards[o.link] && /ExiledWithSource/.test(String((s.db[s.cards[o.link].key] || {}).forge || ''))) cc.exBy = o.link;
         L(s, ch.pid, '🪦 §0 est exilé(e) d’un cimetière.', [cc.key]); n++; }
-      if (o.link && s.cards[o.link] && n) { const ls = s.cards[o.link]; ls.linkedExile = (ls.linkedExile || []).concat(ids); }
+      if (o.link && s.cards[o.link] && n && !/ExiledWithSource/.test(String((s.db[s.cards[o.link].key] || {}).forge || ''))) { const ls = s.cards[o.link]; ls.linkedExile = (ls.linkedExile || []).concat(ids); }
       if (!n) L(s, ch.pid, 'Aucune carte exilée.', [], 'sys');
       if (o.kaya) { if (crea) { gainLife(s, ch.pid, 2); L(s, ch.pid, `💚 ${pn(s, ch.pid)} gagne 2 PV (une carte de créature exilée).`, [], 'life'); }
         else L(s, ch.pid, 'Aucune carte de créature exilée : pas de gain de vie.', []); }
@@ -21283,6 +21309,13 @@
       return true;
     }
     if (o.op === 'fgAttachedClone') { attachedClone(s, ch.pid, o, value); return true; }
+    if (o.op === 'fgExiledClone') { // Lazav, Wearer of Faces : copie de la créature exilée choisie
+      const m2 = s.cards[value], src = s.cards[o.srcId];
+      if (!m2 || !src || zoneOf(s, src.id) !== 'battlefield' || zoneOf(s, m2.id) !== 'exile' || m2.exBy !== src.id) return false;
+      src.copyOf = m2.key; src.cloneEot = true;
+      L(s, ch.pid, `§0 devient une copie de §1 jusqu'à la fin du tour.`, [src.key, m2.key]);
+      return true;
+    }
     if (o.op === 'fgAttach') { // aura arrivée sur le champ de bataille : choix de ce qu'elle enchante
       const c = s.cards[o.card], h = s.cards[value];
       if (!c || !h || zoneOf(s, h.id) !== 'battlefield') return false;

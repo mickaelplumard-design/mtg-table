@@ -38196,5 +38196,85 @@ t("The Infamous Cruelclaw : le sort exilé se lance gratuitement en défaussant 
   return true;
 });
 
+// Lot 771 : Lazav, Wearer of Faces — « Whenever you sacrifice a Clue, you may have CARDNAME become a copy
+// of a creature card exiled with it until end of turn » (Clone | Choices$ Creature.ExiledWithSource | ChoiceZone$ Exile).
+t("Lazav, Wearer of Faces : attaque → exil lié + indice, puis copie de la créature exilée choisie jusqu'à la fin du tour", () => {
+  const FC = "Name:Lazav, Wearer of Faces\nManaCost:1 U B\nTypes:Legendary Creature — Shapeshifter Detective\nPT:2/2\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ Whenever CARDNAME attacks, exile target card from a graveyard, then investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nSVar:TrigExile:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | ValidTgts$ Card | SubAbility$ DBInvestigate\nSVar:DBInvestigate:DB$ Investigate\nT:Mode$ Sacrificed | ValidPlayer$ You | ValidCard$ Clue.YouCtrl | Execute$ TrigClone | TriggerZones$ Battlefield | TriggerDescription$ Whenever you sacrifice a Clue, you may have NICKNAME become a copy of a creature card exiled with it until end of turn.\nSVar:TrigClone:DB$ Clone | Choices$ Creature.ExiledWithSource | ChoiceZone$ Exile | Optional$ True | Duration$ UntilEndOfTurn";
+  const text = "Whenever this creature attacks, exile target card from a graveyard, then investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you sacrifice a Clue, you may have this creature become a copy of a creature card exiled with it until end of turn.";
+  const dbL = Object.assign({}, db, { lazav771: { key: 'lazav771', name: 'Lazav, Wearer of Faces', type: 'Legendary Creature — Shapeshifter Detective', cost: '{1}{U}{B}', cmc: 3, power: '2', toughness: '2', text, forge: FC } });
+  const cov = MT.Rules.coverage(dbL, 'lazav771');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture non vide : ' + JSON.stringify(gaps);
+  const miseEnPlace = () => {
+    const s = H.game(dbL); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.stack = []; s.choices = []; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {} };
+    const laz = H.add(s, 'A', 'lazav771', 'battlefield');
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+    return { s, laz };
+  };
+  const attaquerEtExiler = (s, laz, cible) => {
+    MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[laz], pid: 'A' });
+    const it = s.stack[s.stack.length - 1];
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: cible }] });
+    H.resolve(s, 30);
+  };
+  const sacrifierIndice = (s) => {
+    const clue = s.players.A.zones.battlefield.find((id) => /clue/i.test(s.cards[id].key || ''));
+    if (!clue) return null;
+    for (let i = 0; i < 2; i++) { const l = H.add(s, 'A', k('Forest'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+    H.resolve(s, 20);
+    MT.Rules.action(s, 'A', { type: 'activate', id: clue, idx: 0 });
+    return clue;
+  };
+  // 1) attaque : exil lié à Lazav (exBy, pas linkedExile) + jeton Indice ; sacrifice → choix parmi 2 créatures → copie jusqu'à la fin du tour
+  {
+    const { s, laz } = miseEnPlace();
+    const ours = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+    attaquerEtExiler(s, laz, ours);
+    if (MT.State._.locate(s, ours).zone !== 'exile') return 'la carte du cimetière n’est pas exilée (zone ' + MT.State._.locate(s, ours).zone + ')';
+    if (s.cards[ours].exBy !== laz) return 'la carte exilée n’est pas liée à Lazav (exBy=' + s.cards[ours].exBy + ')';
+    if (s.cards[laz].linkedExile) return 'l’exil ne doit pas être lié au départ de Lazav (linkedExile posé)';
+    if (!s.players.A.zones.battlefield.some((id) => /clue/i.test(s.cards[id].key || ''))) return 'aucun jeton Indice créé';
+    const giant = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+    attaquerEtExiler(s, laz, giant);
+    if (s.cards[giant].exBy !== laz) return 'la 2ᵉ carte exilée n’est pas liée à Lazav';
+    const nbIndices = s.players.A.zones.battlefield.filter((id) => /clue/i.test(s.cards[id].key || '')).length;
+    const clue = sacrifierIndice(s);
+    if (!clue) return 'jeton Indice introuvable';
+    const pv0 = H.pickValue; H.pickValue = giant;
+    H.yes = true; H.resolve(s, 40);
+    H.pickValue = pv0;
+    if (s.players.A.zones.battlefield.filter((id) => /clue/i.test((s.cards[id] || {}).key || '')).length !== nbIndices - 1) return 'le jeton Indice n’a pas été sacrifié';
+    if (s.cards[laz].copyOf !== k('Hill Giant')) return 'Lazav ne copie pas la créature choisie (copyOf=' + s.cards[laz].copyOf + ')';
+    if (MT.Rules.info(s.db, s.cards[laz]).name !== 'Hill Giant') return 'nom copié = ' + MT.Rules.info(s.db, s.cards[laz]).name;
+    if (!s.cards[laz].cloneEot) return 'la copie doit durer jusqu’à la fin du tour';
+    H.nextTurn(s);
+    if (s.cards[laz].copyOf || MT.Rules.info(s.db, s.cards[laz]).name !== 'Lazav, Wearer of Faces') return 'la copie aurait dû expirer à la fin du tour';
+  }
+  // 2) refus : aucune copie
+  {
+    const { s, laz } = miseEnPlace();
+    const ours = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+    attaquerEtExiler(s, laz, ours);
+    sacrifierIndice(s);
+    H.yes = false; H.resolve(s, 40); H.yes = true;
+    if (s.cards[laz].copyOf) return 'refus : Lazav ne devait pas devenir une copie';
+    if (s.cards[laz].cloneEot) return 'refus : cloneEot posé à tort';
+  }
+  // 3) aucune créature exilée avec lui (une carte de terrain seulement) : pas de question, pas de copie
+  {
+    const { s, laz } = miseEnPlace();
+    const land = H.add(s, 'B', k('Forest'), 'graveyard');
+    attaquerEtExiler(s, laz, land);
+    if (s.cards[land].exBy !== laz) return 'le terrain exilé n’est pas lié à Lazav';
+    const clue = sacrifierIndice(s);
+    const avCh = (s.choices || []).length;
+    H.yes = true; H.resolve(s, 30);
+    if (avCh) return 'une question a été posée alors qu’aucune créature n’est exilée avec Lazav';
+    if (s.choices && s.choices.length) return 'question restée en attente : ' + JSON.stringify(s.choices.map((c) => c.q));
+    if (s.cards[laz].copyOf) return 'sans créature exilée, Lazav ne devait pas devenir une copie';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
