@@ -7640,7 +7640,7 @@
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
-    TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
+    TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
   const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
@@ -9258,18 +9258,25 @@
 
   // « Time travel » (Doctor Who) : pour chaque carte suspendue qu'on possède et chaque permanent qu'on contrôle
   // portant un marqueur temps, on peut ajouter ou retirer un marqueur temps. Une question par objet, puis la suite.
-  function fgTimeTravel(s, it, srcId, ids, rest, lki, ti) {
-    const me = s.cards[srcId]; const left = (ids || []).slice();
-    while (left.length) {
-      const c = s.cards[left.shift()]; if (!c) continue;
+  function fgTimeTravel(s, it, srcId, ids, rest, lki, ti, turnsLeft) {
+    const me = s.cards[srcId]; const queue = (ids || []).slice(); const left = turnsLeft || 0;
+    while (queue.length) {
+      const c = s.cards[queue.shift()]; if (!c) continue;
       const susp = c.suspended && zoneOf(s, c.id) === 'exile';
       if (!susp && zoneOf(s, c.id) !== 'battlefield') continue;
       const cur = ((c.counters || {}).time) || 0;
       if (!susp && cur <= 0) continue;
       addPick(s, it.ctrl, `${St().cardName(s, me)} : voyage dans le temps — ${St().cardName(s, c)} (${cur} marqueur(s) temps)`, ['+time', '-time', 'none'],
-        { op: 'fgTimeTravel', id: c.id, srcId, it, rest: rest || null, lki: lki || [], ti: ti || 0, ids: left }, me ? me.key : it.key, 0,
+        { op: 'fgTimeTravel', id: c.id, srcId, it, rest: rest || null, lki: lki || [], ti: ti || 0, ids: queue, left }, me ? me.key : it.key, 0,
         ['Ajouter un marqueur temps', 'Retirer un marqueur temps', 'Ne rien faire']);
       return;
+    }
+    // « Time travel three times » (The Tenth Doctor) : on recommence l'annonce de chaque objet pour chaque voyage restant.
+    if (left > 0) {
+      const nxt = [];
+      for (const c of bfCards(s)) if (c.ctrl === it.ctrl && (((c.counters || {}).time) || 0) > 0) nxt.push(c.id);
+      for (const id of (s.players[it.ctrl].zones.exile || [])) { const c = s.cards[id]; if (c && c.suspended && c.owner === it.ctrl) nxt.push(id); }
+      if (nxt.length) { fgTimeTravel(s, it, srcId, nxt, rest, lki, ti, left - 1); return; }
     }
     const fe = me && fgEntry(s, it);
     if (rest && fe) forgeRun(s, it, fe.sc, rest, { me, src: me, lki: lki || [], ti: ti || 0 });
@@ -12907,11 +12914,13 @@
           break; }
         case 'Explore': for (const c of cards('Self').filter(onBf)) explore(s, c.ctrl, c); break;
         case 'TimeTravel': { // « time travel » : cartes suspendues possédées + permanents contrôlés à marqueur temps
+          const reps = p.Amount != null ? Math.max(0, amt('Amount')) : 1;
+          if (reps <= 0) break;
           const ids = [];
           for (const c of bfCards(s)) if (c.ctrl === ctrl && (((c.counters || {}).time) || 0) > 0) ids.push(c.id);
           for (const id of (s.players[ctrl].zones.exile || [])) { const c = s.cards[id]; if (c && c.suspended && c.owner === ctrl) ids.push(id); }
           if (!ids.length) break;
-          fgTimeTravel(s, it, me.id, ids, p.SubAbility || null, ctx.lki, ctx.ti);
+          fgTimeTravel(s, it, me.id, ids, p.SubAbility || null, ctx.lki, ctx.ti, reps - 1);
           return; }
         case 'OpenAttraction': openAttraction(s, ctrl); break;
         case 'Connive': { // « Defined$ Targeted » (Kamiz) et pas seulement la source
@@ -21263,7 +21272,7 @@
           }
         }
       } else L(s, ch.pid, `§0 : voyage dans le temps — rien ne change pour §1.`, [ch.key, c.key]);
-      fgTimeTravel(s, o.it, o.srcId, o.ids || [], o.rest || null, o.lki || [], o.ti || 0);
+      fgTimeTravel(s, o.it, o.srcId, o.ids || [], o.rest || null, o.lki || [], o.ti || 0, o.left || 0);
       return true;
     }
     if (o.op === 'fgPick') { // ChooseColor / ChoosePlayer / ChooseNumber, puis suite de la chaîne Forge

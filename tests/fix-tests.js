@@ -37178,5 +37178,43 @@ t("Lockjaw, Slobbering Teleporter : +1/+1 et imblocables au combat si un sort no
   return true;
 });
 
+// Campagne 631 — The Tenth Doctor : « Time travel three times » (Amount$ 3) — trois annonces successives,
+// pas une seule : chaque voyage redemande pour chaque permanent à marqueur temps / carte suspendue.
+t("The Tenth Doctor : voyage dans le temps trois fois (Amount$ 3)", () => {
+  const TD = 'tenth_doctor_test';
+  const text = "Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it doesn't have suspend, it gains suspend.\nTimey-Wimey — {7}: Time travel three times. Activate only as a sorcery. (For each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter. Then do it two more times.)";
+  const forge = 'Name:The Tenth Doctor\n'
+    + 'T:Mode$ AttackersDeclared | AttackingPlayer$ You | Execute$ TrigExile | TriggerZones$ Battlefield | TriggerDescription$ Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it doesn\'t have suspend, it gains suspend.\n'
+    + 'SVar:TrigExile:DB$ DigUntil | Valid$ Card.nonLand | ValidDescription$ nonland | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | SubAbility$ DBPutCounter\n'
+    + 'SVar:DBPutCounter:DB$ PutCounter | Defined$ Remembered | CounterType$ TIME | CounterNum$ 3 | SubAbility$ GiveSuspend\n'
+    + 'SVar:GiveSuspend:DB$ Pump | Defined$ Remembered.withoutSuspend | KW$ Suspend | PumpZone$ Exile | Duration$ Permanent | SubAbility$ DBCleanup\n'
+    + 'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\n'
+    + 'A:AB$ TimeTravel | Cost$ 7 | PrecostDesc$ Timey-Wimey — | SorcerySpeed$ True | Amount$ 3 | SpellDescription$ Timey-Wimey — {7}: Time travel three times. (For each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter. Then do it two more times.)';
+  const fiche = {
+    key: TD, name: 'The Tenth Doctor', nameFr: null, img: null, type: 'Legendary Creature — Time Lord Doctor',
+    text, textFr: null, cost: '{3}{U}{R}', cmc: 5, power: '3', toughness: '5', layout: 'normal', forge,
+  };
+  const db2 = Object.assign({}, db, { [TD]: fiche });
+  const cov = MT.Rules.coverage(db2, TD);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const td = H.add(s, 'A', TD, 'battlefield');
+  s.cards[td].counters = { time: 1 };
+  for (const l of H.lands(s, 'A', k('Mountain'), 7)) H.act(s, 'A', { type: 'tapMana', id: l });
+  H.act(s, 'A', { type: 'activate', id: td, idx: 0 });
+  let asks = 0;
+  for (let i = 0; i < 60 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.op && ch.op.op === 'fgTimeTravel') asks++;
+      MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: '+time' });
+    } else MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (asks !== 3) return asks + ' question(s) de voyage dans le temps au lieu de 3';
+  if ((s.cards[td].counters || {}).time !== 4) return 'marqueurs temps = ' + JSON.stringify(s.cards[td].counters) + ' (4 attendus : 1 + 3)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
