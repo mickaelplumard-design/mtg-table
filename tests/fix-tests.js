@@ -35193,5 +35193,52 @@ t('Lot 715 : Curse of Echoes — chaque autre joueur PEUT copier, sa réponse es
   return true;
 });
 
+// Lot 716 : Myth Unbound — « Your commander costs {1} less to cast for each time it's been cast from the
+// command zone this game. » Le script Forge porte S:Mode$ ReduceCost | ValidCard$ Card.IsCommander+YouOwn |
+// Amount$ AffectedX, avec SVar:AffectedX:Count$CommanderCastFromCommandZone. Cette quantité n'était pas
+// connue de fgAmountOk/fgAmount : la ligne statique restait hors couverture et aucune remise n'existait.
+const MYTH_716 = {
+  key: 'myth716', name: 'Myth Unbound', nameFr: null, img: '', type: 'Enchantment',
+  text: "Your commander costs {1} less to cast for each time it's been cast from the command zone this game.\nWhenever your commander is put into the command zone from anywhere, draw a card.",
+  cost: '{2}{W}', cmc: 3, power: null, toughness: null, layout: 'normal',
+  forge: "Name:Myth Unbound\nManaCost:2 W\nTypes:Enchantment\nS:Mode$ ReduceCost | ValidCard$ Card.IsCommander+YouOwn | Type$ Spell | Amount$ AffectedX | Description$ Your commander costs {1} less to cast for each time it's been cast from the command zone this game.\nT:Mode$ ChangesZone | ValidCard$ Card.IsCommander+YouOwn | Origin$ Any | Destination$ Command | Execute$ TrigDraw | TriggerZones$ Battlefield | TriggerDescription$ Whenever your commander is put into the command zone from anywhere, draw a card.\nSVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ 1\nSVar:AffectedX:Count$CommanderCastFromCommandZone",
+};
+
+t('Lot 716 : Myth Unbound — le commandant coûte {1} de moins par lancement depuis la zone de commandement', () => {
+  const db2 = Object.assign({}, db, { myth716: MYTH_716 });
+  const cov = MT.Rules.coverage(db2, 'myth716');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mk = (casts, pool, withMyth) => {
+    const s = H.game(db2);
+    if (withMyth) H.add(s, 'A', 'myth716', 'battlefield');
+    const cmd = H.add(s, 'A', k('Grizzly Bears'), 'command'); s.cards[cmd].isCmd = true; s.cards[cmd].casts = casts;
+    s.players.A.pool = Object.assign({}, pool);
+    return { s, cmd };
+  };
+  // 1 lancement déjà fait : taxe +2, remise −1 → {1}{G} + {2} − {1} = {2}{G} : 3 verts suffisent.
+  const a = mk(1, { G: 3 }, true);
+  const chk = MT.Rules.castCheck(a.s, 'A', a.cmd);
+  if (!chk.ok) return 'lancement refusé avec 3 manas et 1 lancement passé : ' + chk.why + ' (adj=' + chk.adj + ')';
+  if (!(chk.adj <= -1)) return 'aucune remise appliquée (adj=' + chk.adj + ', taxe=' + chk.tax + ')';
+  H.act(a.s, 'A', { type: 'cast', id: a.cmd });
+  if (!(a.s.stack || []).some((x) => x.cardId === a.cmd)) return 'le commandant n’est pas parti sur la pile';
+  // Sans Myth Unbound, mêmes 3 verts ne suffisent pas ({1}{G} + taxe {2} = {3}{G}, 4 manas).
+  const b = mk(1, { G: 3 }, false);
+  if (MT.Rules.castCheck(b.s, 'A', b.cmd).ok) return 'sans Myth Unbound, 3 manas devaient être insuffisants';
+  // 0 lancement passé : pas de remise, mais pas de taxe non plus : {1}{G} = 2 verts suffisent.
+  const c = mk(0, { G: 2 }, true);
+  const chkc = MT.Rules.castCheck(c.s, 'A', c.cmd);
+  if (!chkc.ok) return 'premier lancement refusé avec 2 manas : ' + chkc.why;
+  if (chkc.adj) return 'premier lancement : aucune remise attendue (adj=' + chkc.adj + ')';
+  // 2 lancements passés : taxe +4, remise −2 → {3}{G} : 4 verts suffisent, 3 non.
+  const d = mk(2, { G: 4 }, true);
+  const chkd = MT.Rules.castCheck(d.s, 'A', d.cmd);
+  if (!chkd.ok) return 'avec 2 lancements et 4 manas : refusé (' + chkd.why + ')';
+  const e = mk(2, { G: 3 }, true);
+  if (MT.Rules.castCheck(e.s, 'A', e.cmd).ok) return 'avec 2 lancements, 3 manas devaient être insuffisants';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

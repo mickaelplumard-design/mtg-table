@@ -7671,6 +7671,7 @@
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
     if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
     if (base === 'Count$TotalCommanderCastFromCommandZone') return true; // Thunderclap Drake, Fury Storm : « for each time you've cast your commander »
+    if (base === 'Count$CommanderCastFromCommandZone') return true; // Myth Unbound : « for each time it's been cast from the command zone » (le commandant en cours de lancement)
     if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') return true; // Rose : « for each opponent you attacked »
     if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisCombat') return true; // Apothecary White : « for each player being attacked »
     if (base === 'PlayerCountPropertyYou$AttractionsVisitedThisTurn') return true; // Soul Swindler, Squirrel Squatters
@@ -7886,6 +7887,8 @@
     // « copy it for each time you've cast your commander from the command zone this game » (Thunderclap Drake, Fury Storm) :
     // c.casts est posé à chaque lancement depuis la zone de commandement (castCheck/cast) et reste sur l'instance de carte.
     else if (base === 'Count$TotalCommanderCastFromCommandZone') n = Object.keys(s.cards).reduce((a, id) => { const c = s.cards[id]; return a + (c && c.isCmd && !c.token && c.owner === you ? (c.casts || 0) : 0); }, 0);
+    // « for each time IT's been cast from the command zone » (Myth Unbound) : le commandant en cours de lancement
+    else if (base === 'Count$CommanderCastFromCommandZone') { const t = (ctx && ctx.castCard) || (it && it.srcId && s.cards[it.srcId]) || me; n = (t && t.casts) || 0; }
     else if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') n = oppAttacked(s, you); // Rose : « for each opponent you attacked »
     else if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisCombat') n = oppAttackedCombat(s, you); // Apothecary White
     else if (base === 'PlayerCountPropertyYou$AttractionsVisitedThisTurn') { const P = s.players[you]; n = (P && s.turn && P.attTn === s.turn.n) ? P.attV || 0 : 0; } // attractions visitées ce tour
