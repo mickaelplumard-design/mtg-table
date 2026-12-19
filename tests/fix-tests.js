@@ -35562,5 +35562,70 @@ t("Intégration Friday : Norn's Annex — {W} pour la 1re attaquante puis 2 PV p
   return true;
 });
 
+
+// The Necrobloom : « Land cards in your graveyard have dredge 2 » — statique Forge fgzkw (AffectedZone$ Graveyard,
+// Affected$ Land.YouOwn, AddKeyword$ Dredge:2) : le mot-clé doit être accordé aux terrains du cimetière seulement.
+t('The Necrobloom : dredge 2 accordé aux terrains du cimetière (pas aux créatures), offert à la pioche', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('The Necrobloom'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+  s.turn.pid = 'A'; s.turn.step = 'draw';
+  MT.Rules.sba(s);
+  const rm = MT.Rules.info(s.db, s.cards[land]).rmods.find((x) => x.k === 'dredge');
+  const rmBear = MT.Rules.info(s.db, s.cards[bear]).rmods.find((x) => x.k === 'dredge');
+  if (!rm || rm.n !== 2) return 'dredge non accordé au terrain : ' + JSON.stringify(rm);
+  if (rmBear) return 'dredge accordé à tort à une créature';
+  const gy0 = s.players.A.zones.graveyard.length;
+  const hand0 = s.players.A.zones.hand.length;
+  MT.State._.draw(s, 'A', 1);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question Dredge posée';
+  if ((ch.options || []).includes(bear)) return 'la créature est proposée pour Dredge';
+  MT.Rules._answerPick(s, ch, land);
+  if (!s.players.A.zones.hand.includes(land)) return 'le terrain n’est pas revenu en main';
+  if (MT.State._.locate(s, land).zone !== 'hand') return 'zone du terrain : ' + MT.State._.locate(s, land).zone;
+  if (s.players.A.zones.graveyard.length !== gy0 - 1 + 2) return 'cimetière = ' + s.players.A.zones.graveyard.length + ' (' + (gy0 + 1) + ' attendu)';
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'main = ' + s.players.A.zones.hand.length + ' (' + (hand0 + 1) + ' attendue)';
+  // négatif : sans The Necrobloom, le terrain au cimetière n'a pas dredge → la pioche est normale
+  const s2 = H.game(db);
+  const l2 = H.add(s2, 'A', k('Forest'), 'graveyard');
+  for (let i = 0; i < 5; i++) H.add(s2, 'A', k('Island'), 'library');
+  s2.turn.pid = 'A'; s2.turn.step = 'draw';
+  MT.Rules.sba(s2);
+  if (MT.Rules.info(s2.db, s2.cards[l2]).rmods.some((x) => x.k === 'dredge')) return 'dredge accordé sans la source';
+  MT.State._.draw(s2, 'A', 1);
+  if ((s2.choices || []).length) return 'question Dredge posée sans la source';
+  if (s2.players.A.zones.hand.length !== 1) return 'pioche normale : main = ' + s2.players.A.zones.hand.length + ' (1 attendue)';
+  return true;
+});
+
+
+// Sonde indépendante d'intégration : The Necrobloom — deux terrains du cimetière reçoivent Dredge 2, la créature non ; choisir un terrain meule 2 cartes.
+t("Intégration Friday : The Necrobloom — dredge 2 sur deux terrains et meule de 2 cartes", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('The Necrobloom'), 'battlefield');
+  const f = H.add(s, 'A', k('Forest'), 'graveyard');
+  const sw = H.add(s, 'A', k('Swamp'), 'graveyard');
+  const cr = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Island'), 'library');
+  s.turn.pid = 'A'; s.turn.step = 'draw';
+  MT.Rules.sba(s);
+  for (const id of [f, sw]) {
+    const r = MT.Rules.info(s.db, s.cards[id]).rmods.find((x) => x.k === 'dredge');
+    if (!r || r.n !== 2) return 'dredge 2 attendu sur le terrain, obtenu ' + JSON.stringify(r);
+  }
+  if (MT.Rules.info(s.db, s.cards[cr]).rmods.some((x) => x.k === 'dredge')) return 'dredge accordé à la créature';
+  MT.State._.draw(s, 'A', 1);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question Dredge';
+  if (!(ch.options || []).includes(sw)) return 'le second terrain n’est pas proposé';
+  MT.Rules._answerPick(s, ch, sw);
+  if (MT.State._.locate(s, sw).zone !== 'hand') return 'le terrain choisi n’est pas en main';
+  if (s.players.A.zones.graveyard.length !== 4) return 'cimetière attendu à 4 (2 terrains + créature + 2 meulés), obtenu ' + s.players.A.zones.graveyard.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

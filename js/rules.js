@@ -22157,6 +22157,7 @@
     if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }
     if (n === 'Unearth' && /^[0-9WUBRGCX ]+$/.test(a || '') && b == null) return 'Unearth ' + fgMc(a); // Solemn Doomguide
     if (n === 'Ninjutsu' && a && /^[0-9WUBRGCX ]+$/.test(a) && b == null) return 'Ninjutsu ' + fgMc(a); // Satoru Umezawa
+    if (n === 'Dredge' && /^\d+$/.test(a || '') && b == null) return 'Dredge ' + a; // The Necrobloom : terrains du cimetière
     if (n === 'Encore') { // Sliver Gravemother : Encore:X:XAlternative$ Number$ConvertedManaCost → coût = valeur de mana
       const dyn = String(b || '');
       if (/ConvertedManaCost/.test(dyn) || /^(X|ConvertedManaCost)$/.test(a || '')) return 'Encore {%MV}';
