@@ -36193,5 +36193,47 @@ t('Colonel Autumn : exploit accordé aux autres légendaires + déclencheur F:Ex
   return true;
 });
 
+// Campagne 631 — Pandemonium : « Whenever a creature enters, that creature's controller may have it deal damage equal
+// to its power to any target of their choice. » Le script Forge (TargetingPlayer$ TriggeredCardController,
+// OptionalDecider$ TriggeredCardController, DamageSource$ TriggeredCard) était refusé sur TargetingPlayer, donc le
+// déclencheur ne faisait rien : la cible et le « may » appartiennent au contrôleur de la créature entrante.
+t('Pandemonium : le contrôleur de la créature entrante choisit la cible et le « may », blessures = sa force', () => {
+  const cov = MT.Rules.coverage(db, k('Pandemonium'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) créature de B entrante : c'est B qui répond au « may » et choisit la cible ; 2 blessures à A
+  {
+    const s = H.game(db);
+    H.add(s, 'A', k('Pandemonium'), 'battlefield');
+    const gb = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    MT.State._.moveCard(s, 'B', gb, { zone: 'battlefield', pid: 'B' }, true);
+    const it = s.stack.find((x) => x.key === k('Pandemonium'));
+    if (!it) return 'aucun déclencheur sur la pile';
+    if (it.retarget !== 'B') return 'cible choisie par ' + it.retarget + ' au lieu du contrôleur de la créature (B)';
+    MT.Rules.action(s, 'B', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'A' }] });
+    for (let i = 0; i < 12 && !(s.choices || []).length && s.stack.length; i++) {
+      const p = (s.prio && s.prio.pid) || 'A';
+      MT.Rules.action(s, p, { type: 'pass' });
+    }
+    const ask = (s.choices || [])[0];
+    if (!ask || ask.kind !== 'ask' || ask.pid !== 'B') return 'question « may » posée au mauvais joueur : ' + JSON.stringify(ask && { kind: ask.kind, pid: ask.pid });
+    H.resolve(s);
+    if (s.players.A.life !== 18) return 'A devrait avoir 18 PV (2 blessures) : ' + s.players.A.life;
+  }
+  // 2) refus du « may » par le contrôleur de la créature : aucune blessure
+  {
+    const s = H.game(db);
+    H.add(s, 'A', k('Pandemonium'), 'battlefield');
+    const gb = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    MT.State._.moveCard(s, 'B', gb, { zone: 'battlefield', pid: 'B' }, true);
+    const it = s.stack.find((x) => x.key === k('Pandemonium'));
+    MT.Rules.action(s, 'B', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'A' }] });
+    H.yes = false;
+    try { H.resolve(s); } finally { H.yes = true; }
+    if (s.players.A.life !== 20) return 'refus : A devrait rester à 20 PV : ' + s.players.A.life;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

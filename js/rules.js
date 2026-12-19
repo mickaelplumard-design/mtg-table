@@ -8694,9 +8694,10 @@
       // le reste est compris joue donc normalement (Vilespawn Spider, Pharika, Anikthea…).
       const aiHint = (k) => /^AI[A-Z]/.test(k);
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k) && !aiHint(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k) && !aiHint(k));
-      // TargetingPlayer : seule la cible choisie par l'adversaire (Karplusan Minotaur) est exécutée ; les
-      // autres formes (TriggeredPlayer…) restent bloquées plutôt que comptées à moitié.
-      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent)$/.test(String(p.TargetingPlayer)))) return 'param ' + api + '.TargetingPlayer';
+      // TargetingPlayer : la cible choisie par l'adversaire (Karplusan Minotaur) ou par le contrôleur de la
+      // carte déclencheuse (Pandemonium : « that creature's controller may have it deal damage … ») est
+      // exécutée ; les autres formes (TriggeredPlayer…) restent bloquées plutôt que comptées à moitié.
+      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent|TriggeredCardController)$/.test(String(p.TargetingPlayer)))) return 'param ' + api + '.TargetingPlayer';
       if (api === 'PumpAll' && (p.SharedKeywordsZone != null || p.SharedRestrictions != null)
         && (p.SharedKeywordsZone !== 'Graveyard' || p.SharedRestrictions !== 'Creature.YouCtrl'
           || !p.KW || !p.KW.split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) return 'param PumpAll.SharedKeywordsZone';
@@ -9301,7 +9302,7 @@
             ? `${St().cardName(s, me)} : reprendre cette carte en main ?`
           : verb && thing ? `Voulez-vous ${verb} ${thing} ?`
           : `${St().cardName(s, me)} : « ${frSentence(s, me && me.key, it.text || '') || String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
-        addAsk(s, ctrl, q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
+        addAsk(s, (it.fgOptPid && s.players[it.fgOptPid] ? it.fgOptPid : ctrl), q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
         return;
       }
       if (subCtr) {
@@ -9926,6 +9927,9 @@
           const from = p.DamageSource && p.DamageSource === 'DelayTriggerRemembered' && it && (it.fgMemTrig || []).length
             ? (cardOf(it.fgMemTrig[it.fgMemTrig.length - 1]) || (defd(p.DamageSource)[0] || {}).card)
             : p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
+          // « that creature's controller may have it deal damage … » (Pandemonium) : la blessure vient de la
+          // créature déclencheuse, son contrôleur est donc celui de cette créature (pas celui de l'enchantement).
+          const dCtrl = (p.TargetingPlayer === 'TriggeredCardController' && from && from.ctrl != null && s.players[from.ctrl]) ? from.ctrl : ctrl;
           // « deals N damage divided as you choose among one, two, or three targets » (Inferno Titan)
           if (p.DividedAsYouChoose) {
             const list = objs('Self');
@@ -9938,7 +9942,7 @@
           let excessD = 0; // « ExcessSVar$ X » : blessures en trop infligées de cette façon
           for (const o of objs('Self')) {
             if (o.card && s.cards[o.card.id]) s.cards[o.card.id].lastExcess = 0;
-            const dg = (dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0); dealt += dg;
+            const dg = (dealDamage(s, from, dCtrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0); dealt += dg;
             if (o.card && s.cards[o.card.id]) excessD += s.cards[o.card.id].lastExcess || 0;
             // « If a permanent dealt damage this way would die this turn, exile it instead » (Chandra, Spikefield Hazard)
             if (dg > 0 && p.ReplaceDyingDefined && o.card && s.cards[o.card.id] && zoneOf(s, o.card.id) === 'battlefield') o.card.dieExileT = s.turn ? s.turn.n : -1;
@@ -9946,7 +9950,7 @@
               if (o.pid) it.fgMemP = (it.fgMemP || []).concat(o.pid);
               else if (o.card && s.cards[o.card.id]) it.fgMemP = (it.fgMemP || []).concat(s.cards[o.card.id].ctrl);
             }
-            L(s, ctrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [(from && from.key) || me.key] : [(from && from.key) || me.key, o.card.key]); }
+            L(s, dCtrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [(from && from.key) || me.key] : [(from && from.key) || me.key, o.card.key]); }
           if (p.RememberAmount === 'True') me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: dealt });
           if (p.ExcessSVar) me.fgSv = Object.assign({}, me.fgSv, { [p.ExcessSVar]: excessD });
           break;
@@ -18712,11 +18716,12 @@
       // « draw a card, then discard a card. Then … target opponent loses the game », Mirrodin Besieged) —
       // en règle 603.3d les cibles se choisissent quand la capacité est mise sur la pile, donc on suit
       // SubAbility jusqu'au premier nœud qui en décrit.
-      let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false;
+      let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false; let tgtTCC = false;
       if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false, anyAll = true, anyN = 0, sumT = 0, firstV = true, firstAnyTO = false;
         while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') { imm = true; if (!nd.ValidTgts) break; } // capacité réflexive : sa cible (celle du nœud Execute) se choisit au déclenchement immédiat, pas ici — sauf si le nœud porte lui-même ValidTgts (Behemoth of Vault 0)
           if (/^(Opponent|Player\.Opponent)$/.test(String(nd.TargetingPlayer || '').trim())) tgtOpp = true;
+          else if (/^TriggeredCardController$/.test(String(nd.TargetingPlayer || '').trim())) tgtTCC = true; // la cible est choisie par le contrôleur de la carte déclencheuse (Pandemonium)
           // « flip a coin. When you win/lose the flip, … » : les branches Win/Lose sont des déclencheurs immédiats (ImmediateTrigger) — leurs cibles se choisissent à leur mise sur la pile, pas au déclenchement du FlipCoin.
           if (fgApi(nd) === 'FlipCoin' && ['WinSubAbility', 'LoseSubAbility'].some((sx) => { const nb = nd[sx] && fgNode(sc2, nd[sx]); return nb && fgApi(nb) === 'ImmediateTrigger'; })) imm = true;
           if (nd.ValidTgts) {
@@ -18778,6 +18783,12 @@
       // la cible se choisit côté adversaire — on réutilise le mécanisme de « nouvelles cibles » (retarget)
       // pour que la fenêtre s'ouvre chez lui et que l'action setTargets vienne de son pid.
       if (item && tgtOpp) { const chooser = living(s).find((q) => q !== c.ctrl); if (chooser) item.retarget = chooser; }
+      // « that creature's controller may have it deal damage … » (Pandemonium) : le contrôleur de la carte
+      // entrante choisit la cible ET répond au « may » (OptionalDecider$ TriggeredCardController).
+      if (item && (tgtTCC || String((t.fg || {}).OptionalDecider || '') === 'TriggeredCardController') && ctx.card) {
+        const qTCC = (s.cards[ctx.card.id] || ctx.card).ctrl;
+        if (qTCC && s.players[qTCC]) { item.fgOptPid = qTCC; if (tgtTCC) item.retarget = qTCC; }
+      }
       // « it deals 4 damage to target opponent chosen at random » (Knight Rampager) : la cible se tire au hasard
       // à la mise sur la pile (TargetsAtRandom$ True) — aucune question au joueur.
       if (item && item.needT && t.fg && t.fg.Execute) { try {
