@@ -2547,6 +2547,9 @@
       const actDef = /only the player (?:CARDNAME|this creature|~) is attacking may activate this ability/i.test(effect);
       const actPh = actDef && /only during the declare attackers step/i.test(effect);
       const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy;
+      // 702.193 « Power-up — {coût} » : capacité activable une seule fois par permanent et remisée par la
+      // valeur de mana si le permanent est arrivé ce tour-ci (même règle que PowerUp$ True de Forge).
+      const powerUpTxt = /^Power-up\b/i.test(cost);
       const myTurn = /Activate only during your turn/i.test(effect);
       const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect) || /^Exhaust\b/i.test(cost); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen) ; « Exhaust — {4}: … » (Bitter Work)
       const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
@@ -2578,7 +2581,7 @@
       const en = cost.match(/(?:^|,\s*)(?:pay\s+)?(?:(\d+|[a-z]+(?:-[a-z]+)?)\s+)?((?:\{E\})+)(?=\s*(?:,|$))/i);
       const enWords = en && en[1] ? en[1].toLowerCase().split('-') : [];
       const payEnergy = en ? (enWords.length ? enWords.reduce((sum, w) => sum + (ENERGY_NUM[w] ?? +w), 0) : en[2].length / 3) : undefined;
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, exhaust: /^Exhaust\b/i.test(cost),
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, exhaust: /^Exhaust\b/i.test(cost), powerUp: powerUpTxt || undefined,
         // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
         // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
         cost, effect, tap: /\{T\}/.test(cost), mana: !(loy && WALKER_MANA_PER_WALKER.test(effect)) && /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
@@ -2979,6 +2982,8 @@
         out.push({ scope: 'att', p: +m[1], t: +m[2], kw: [], grantTxt: m[3], addType: m[4] }); // Black Mage's Rod (Job select)
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'you', notOwned: true, p: +m[1], t: +m[2], kw: [m[3].toLowerCase(), m[4].toLowerCase()] }); // Don Andres
+      } else if (/^Each power-up ability of permanents you control can be activated an additional time\.?$/i.test(l)) {
+        out.push({ scope: 'you', pwMore: 1, p: 0, t: 0, kw: [] }); // Wonder Man, Hollywood Hero (702.193c)
       } else if (/^If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/i.test(l)) {
         out.push({ scope: 'self', faceUpDouble: true }); // Panoptic Projektor (appliqué dans le chemin de retournement)
       } else if ((m = l.match(/^(?:CARDNAME|this creature) has ([a-z]+) as long as it entered this turn\.?$/i))) {
@@ -24849,7 +24854,13 @@
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
     // Power-up (702.193a) : capacité activable « only once » — une seule fois par permanent (jamais réarmée),
     // le compteur repart si la carte quitte le champ de bataille et y revient (nouvel objet, bfVisit).
-    if (!opts.force && ab.powerUp && c.pwUsed && c.pwUsed.visit === (c.bfVisit || 0)) return { ok: false, why: '§0 ne peut être activée qu’une seule fois.' };
+    // 702.193c : « Each power-up ability of permanents you control can be activated an additional time »
+    // (Wonder Man, Hollywood Hero) — statique pwMore lue sur les permanents que tu contrôles.
+    if (!opts.force && ab.powerUp && c.pwUsed && c.pwUsed.visit === (c.bfVisit || 0)) {
+      let pwMax = 1;
+      for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.pwMore) pwMax += st.pwMore;
+      if ((c.pwUsed.n || 1) >= pwMax) return { ok: false, why: pwMax > 1 ? `§0 a déjà été activée ${pwMax} fois (maximum).` : '§0 ne peut être activée qu’une seule fois.' };
+    }
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
     if (zn === 'battlefield' && (c.detained || (c.tapped && c.noActWhileTapped) || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana, loyalty: ab.loyalty !== undefined || !!ab.loyX }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
     { const cc0 = ctrCostOf(ab.cost); // « retirez un marqueur -1/-1 de CARDNAME » (coût)
@@ -25481,7 +25492,7 @@
         if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }
         // « Activate only once each turn » : marquer l'activation (lu par activateCheck)
         if (ab.onceTurn) { c.actOnce = c.actOnce || {}; c.actOnce[a.idx] = t.n; }
-        if (ab.powerUp) c.pwUsed = { idx: a.idx, visit: c.bfVisit || 0 }; // 702.193a : une seule activation par permanent
+        if (ab.powerUp) { const pv = c.bfVisit || 0; c.pwUsed = { idx: a.idx, visit: pv, n: (c.pwUsed && c.pwUsed.visit === pv ? (c.pwUsed.n || 1) : 0) + 1 }; } // 702.193a/c : une activation par permanent, +1 par statique pwMore
         const fromHand = zoneOf(s, a.id) === 'hand';
         if (!fromHand && ab.payLife && (fgStat(s, 'CantPayLife', { pid }) || fgStat(s, 'CantChangeLife', { pid }))) { warn(s, pid, `Tu ne peux pas payer de points de vie (effet de carte).`, [c.key]); return true; }
         if (!fromHand && ab.payLife && p.life < ab.payLife) { warn(s, pid, `Il faut au moins ${ab.payLife} PV pour activer §0.`, [c.key]); return true; }

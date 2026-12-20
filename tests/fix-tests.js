@@ -40634,5 +40634,67 @@ const C820PANT = {"key":"pantpu","name":"Black Panther, Most Dangerous","nameFr"
   });
 }
 
+{
+// Lot 821 — Wonder Man, Hollywood Hero : « Each power-up ability of permanents you control can be activated an additional time. »
+const C821WM = {"key":"wmanhh","name":"Wonder Man, Hollywood Hero","nameFr":"Wonder Man, héros d'Hollywood","type":"Legendary Creature — Human Performer Hero","typeFr":null,"cost":"{3}{R}{R}","cmc":5,"power":"4","toughness":"4","loyalty":null,"layout":"normal","text":"Flying\nEach power-up ability of permanents you control can be activated an additional time.\nPower-up — {5}{R}{R}: Put two +1/+1 counters on Wonder Man. (Activate each power-up ability only . . . once? Reduce the cost by his mana cost if he entered this turn.)","textFr":"Vol\nChaque capacité de pouvoir des permanents que vous contrôlez peut être activée une fois supplémentaire.\nPouvoir - {5}{R}{R} : Mettez deux marqueurs +1/+1 sur Wonder Man.","forge":null};
+const C821PANTER = {"key":"pantpu821","name":"Black Panther, Most Dangerous","nameFr":"Panthère Noire, le plus dangereux","type":"Legendary Creature — Human Hero","typeFr":null,"cost":"{4}{W}{W}","cmc":6,"power":"5","toughness":"5","loyalty":null,"layout":"normal","text":"Power-up — {5}{W}{W}: Put two +1/+1 counters on Black Panther. Other creatures you control get +2/+2 until end of turn. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)","textFr":null,"forge":null};
+  const mk821 = () => {
+    const db2 = Object.assign({}, db, { wmanhh: C821WM, pantpu821: C821PANTER });
+    const s = H.game(db2); s.phase = 'game'; s.stack = []; s.choices = [];
+    s.players.A.zones.battlefield = []; s.players.A.zones.hand = [];
+    s.players.B.zones.battlefield = []; s.players.B.zones.hand = [];
+    for (const [n, c] of [['Mountain', 30], ['Plains', 12]]) H.lands(s, 'A', k(n), c);
+    for (const [n, c] of [['Plains', 20]]) H.lands(s, 'B', k(n), c);
+    return { db2, s };
+  };
+  t('Wonder Man, Hollywood Hero : power-up activable une fois de plus par statique (pwMore)', () => {
+    const { db2, s } = mk821();
+    const cov = MT.Rules.coverage(db2, 'wmanhh');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    const w = H.add(s, 'A', 'wmanhh', 'battlefield');
+    const p = H.add(s, 'A', 'pantpu821', 'battlefield');
+    MT.Rules.sba(s);
+    // arrivées avant ce tour : pas de remise par la valeur de mana ({5}{R}{R} = 7 manas)
+    s.cards[w].enteredN = s.turn.n - 1; s.cards[p].enteredN = s.turn.n - 1;
+    // 1) Wonder Man : 1re activation OK (7 terrains), 2e OK (encore 7 terrains), 3e refusée
+    const c1 = MT.Rules.activateCheck(s, 'A', w, 0);
+    if (!c1.ok) return 'Wonder Man devrait pouvoir activer son power-up : ' + c1.why;
+    if (!c1.plan || c1.plan.taps.length !== 7) return 'coût {5}{R}{R} = 7 manas attendus, ' + (c1.plan && c1.plan.taps.length) + ' engagés';
+    H.act(s, 'A', { type: 'activate', id: w, idx: 0 });
+    if (s.stack.length !== 1) return 'la 1re activation n’a pas posé d’objet sur la pile (journal : ' + JSON.stringify(H.log(s, 3)) + ')';
+    H.resolve(s);
+    if ((s.cards[w].counters['+1/+1'] || 0) !== 2) return 'Wonder Man devrait avoir 2 marqueurs +1/+1 (' + JSON.stringify(s.cards[w].counters) + ')';
+    const c2 = MT.Rules.activateCheck(s, 'A', w, 0);
+    if (!c2.ok) return 'la 2e activation (une fois supplémentaire) doit être acceptée : ' + c2.why;
+    H.act(s, 'A', { type: 'activate', id: w, idx: 0 });
+    if (s.stack.length !== 1) return 'la 2e activation n’a pas posé d’objet sur la pile (journal : ' + JSON.stringify(H.log(s, 3)) + ')';
+    H.resolve(s);
+    if ((s.cards[w].counters['+1/+1'] || 0) !== 4) return 'Wonder Man devrait avoir 4 marqueurs +1/+1 (' + JSON.stringify(s.cards[w].counters) + ')';
+    const c3 = MT.Rules.activateCheck(s, 'A', w, 0);
+    if (c3.ok) return 'la 3e activation du power-up doit être refusée (une seule fois de plus)';
+    // 2) une autre créature que vous contrôlez en profite aussi : Panther 2 fois, puis refus
+    H.act(s, 'A', { type: 'activate', id: p, idx: 0 }); H.resolve(s);
+    if ((s.cards[p].counters['+1/+1'] || 0) !== 2) return 'Panther devrait avoir 2 marqueurs +1/+1 (' + JSON.stringify(s.cards[p].counters) + ')';
+    const p2 = MT.Rules.activateCheck(s, 'A', p, 0);
+    if (!p2.ok) return 'Panther doit pouvoir activer son power-up une 2e fois (Wonder Man en jeu) : ' + p2.why;
+    H.act(s, 'A', { type: 'activate', id: p, idx: 0 }); H.resolve(s);
+    if ((s.cards[p].counters['+1/+1'] || 0) !== 4) return 'Panther devrait avoir 4 marqueurs +1/+1 (' + JSON.stringify(s.cards[p].counters) + ')';
+    const p3 = MT.Rules.activateCheck(s, 'A', p, 0);
+    if (p3.ok) return 'la 3e activation de Panther doit être refusée';
+    // 3) sans Wonder Man, Panther n’a plus qu’une activation (joueur B, sans statique pwMore)
+    const pe = H.add(s, 'B', 'pantpu821', 'battlefield');
+    MT.Rules.sba(s);
+    s.cards[pe].enteredN = s.turn.n - 1;
+    s.turn.pid = 'B'; s.prio = { pid: 'B', passed: [] };
+    H.act(s, 'B', { type: 'activate', id: pe, idx: 0 }); H.resolve(s);
+    if ((s.cards[pe].counters['+1/+1'] || 0) !== 2) return 'Panther (B) devrait avoir 2 marqueurs +1/+1 (' + JSON.stringify(s.cards[pe].counters) + ')';
+    const b2 = MT.Rules.activateCheck(s, 'B', pe, 0);
+    if (b2.ok) return 'sans Wonder Man dans son camp, Panther (B) ne doit pouvoir être activée qu’une seule fois';
+    if (s.log.some((e) => /✋/.test(e.msg))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 8));
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
