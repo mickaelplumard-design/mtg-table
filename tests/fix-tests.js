@@ -38989,5 +38989,60 @@ t('Zoyowa Lava-Tongue : après être descendu, chaque adversaire peut payer ; se
   return true;
 });
 
+// Demonic Covenant : « At the beginning of your end step, create a 5/5 black Demon creature token with
+// flying, then mill two cards. If two cards that share all their card types were milled this way,
+// sacrifice CARDNAME. » (Forge : Mill RememberMilled + SVar Remembered$Valid
+// Card.sharesAllCardTypesWithOther Remembered, puis Sacrifice conditionnel) et « Whenever one or more
+// Demons you control attack a player, you draw a card and lose 1 life. »
+t('Demonic Covenant : jeton Démon 5/5 vol, meule 2, sacrifice si les deux cartes meulées partagent tous leurs types', () => {
+  const FD = "Name:Demonic Covenant\nTypes:Kindred Enchantment Demon\nManaCost:4 B B\nT:Mode$ AttackersDeclaredOneTarget | AttackedTarget$ Player | ValidAttackers$ Creature.Demon+YouCtrl | TriggerZones$ Battlefield | Execute$ TrigDrawAndDamage | TriggerDescription$ Whenever one or more Demons you control attack a player, you draw a card and lose 1 life.\nSVar:TrigDrawAndDamage:DB$ Draw | SubAbility$ DBLoseLife\nSVar:DBLoseLife:DB$ LoseLife | LifeAmount$ 1\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigCreateAndMill | TriggerDescription$ At the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards. If two cards that share all their card types were milled this way, sacrifice CARDNAME.\nSVar:TrigCreateAndMill:DB$ Token | TokenScript$ b_5_5_demon_flying | TokenOwner$ You | SubAbility$ DBMill\nSVar:DBMill:DB$ Mill | NumCards$ 2 | RememberMilled$ True | ShowMilledCards$ True | SubAbility$ DBSacrifice\nSVar:DBSacrifice:DB$ Sacrifice | SacValid$ Self | ShowSacrificedCards$ True | ConditionCheckSVar$ MilledSharesAllTypes | ConditionSVarCompare$ GE2 | SubAbility$ DBCleanup\nSVar:MilledSharesAllTypes:Remembered$Valid Card.sharesAllCardTypesWithOther Remembered\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True";
+  const db2 = Object.assign({}, db, {
+    dco: { key: 'dco', name: 'Demonic Covenant', type: 'Kindred Enchantment — Demon', cost: '{4}{B}{B}', cmc: 6,
+      text: "Whenever one or more Demons you control attack a player, you draw a card and lose 1 life.\nAt the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards. If two cards that share all their card types were milled this way, sacrifice this enchantment.", forge: FD },
+  });
+  const cov = MT.Rules.coverage(db2, 'dco');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1. deux créatures meulées (mêmes types de carte) : le Contrat est sacrifié
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  const covId = H.add(s, 'A', 'dco', 'battlefield');
+  const m1 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const m2 = H.add(s, 'A', k('Hill Giant'), 'library');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 1) return 'jetons créés = ' + toks.length + ' (1 attendu)';
+  const tk = toks[0], td = s.db[tk.key] || {};
+  if (!MT.Rules.isType(s, tk, 'Demon')) return 'le jeton n’est pas un Démon : ' + td.type;
+  if (td.colors !== 'B') return 'le jeton n’est pas noir : ' + td.colors;
+  const tp = MT.Rules.pt(s, tk);
+  if (tp.p !== 5 || tp.t !== 5) return 'jeton ' + tp.p + '/' + tp.t + ' (5/5 attendu)';
+  if (!MT.Rules.kwOf(s, tk).flying) return 'le jeton n’a pas le vol';
+  if (!s.players.A.zones.graveyard.includes(m1) || !s.players.A.zones.graveyard.includes(m2)) return 'les deux cartes ne sont pas meulées';
+  if (H.zone(s, covId) !== 'graveyard') return 'deux créatures meulées : sacrifice attendu, zone = ' + H.zone(s, covId) + ' | ' + JSON.stringify(H.log(s, 4));
+  // 2. une créature et un terrain : types différents → le Contrat reste sur le champ
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 4, step: 'end' }; s2.prio = { pid: 'A', passed: [] };
+  const cov2 = H.add(s2, 'A', 'dco', 'battlefield');
+  H.add(s2, 'A', k('Grizzly Bears'), 'library');
+  const land = H.add(s2, 'A', k('Island'), 'library');
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s2);
+  if (!s2.players.A.zones.graveyard.includes(land)) return 'la carte du dessus n’est pas meulée';
+  if (H.zone(s2, cov2) !== 'battlefield') return 'types différents : le Contrat ne devait pas être sacrifié | ' + JSON.stringify(H.log(s2, 4));
+  // 3. un Démon attaque un joueur : pioche 1 carte et perd 1 PV
+  const s3 = H.game(db2); s3.phase = 'game'; s3.turn = { pid: 'A', n: 4, step: 'main1' }; s3.prio = { pid: 'A', passed: [] };
+  H.add(s3, 'A', 'dco', 'battlefield');
+  const dem = H.add(s3, 'A', k('Archfiend of Despair'), 'battlefield');
+  H.add(s3, 'A', k('Island'), 'library');
+  const h0 = s3.players.A.zones.hand.length, l0 = s3.players.A.life;
+  s3.turn.step = 'attackers'; s3.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s3, 'A', { type: 'attack', id: dem, def: 'B' });
+  H.act(s3, 'A', { type: 'confirmAttack' });
+  H.resolve(s3);
+  if (s3.players.A.zones.hand.length !== h0 + 1) return 'attaque d’un Démon : pioche = ' + (s3.players.A.zones.hand.length - h0) + ' (1 attendue)';
+  if (s3.players.A.life !== l0 - 1) return 'attaque d’un Démon : vie = ' + s3.players.A.life + ' (' + (l0 - 1) + ' attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
