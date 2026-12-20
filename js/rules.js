@@ -7971,7 +7971,7 @@
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers'],
-    DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
+    DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
@@ -13649,6 +13649,16 @@
         case 'Scry': case 'Surveil': case 'Investigate': {
           const n = api === 'Scry' ? amt('ScryNum') : amt(api === 'Surveil' ? 'Amount' : 'Num');
           if (api === 'Investigate' && n <= 0) break; // rien à enquêter
+          if (api === 'Surveil' && p.RememberKept === 'True') { // « surveillez N » : le joueur choisit ce qui va au cimetière, le reste est retenu (Remembered$Amount)
+            const libS = s.players[ctrl].zones.library;
+            const topS = libS.slice(0, Math.max(0, n));
+            fire(s, 'F:Surveil', { pid: ctrl, scryN: topS.length, card: me });
+            if (!topS.length) { me.fgMem = []; if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti }); break; }
+            const itemsS = topS.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false }));
+            if (fgWait(s, [ctrl], (q2, then) => addMulti(s, q2, `Surveillez ${topS.length} : choisissez les cartes à mettre au cimetière (les autres restent au-dessus de votre bibliothèque)`, itemsS.map((x) => Object.assign({}, x)), { op: 'surveilPick', then: then || null, srcId: me.id }, me.key),
+              { it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti, mem: true })) return;
+            break;
+          }
           if (api !== 'Investigate' && p.Defined) { // « Defined$ TriggeredOpponentVotedSame & You » (Model of Unity) : chaque joueur désigné scry / surveille
             const qs = defd(p.Defined).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q, i, a) => q && s.players[q] && !s.players[q].lost && a.indexOf(q) === i);
             for (const q of qs) applyEffects(s, Object.assign({}, it, { ctrl: q, targets: [] }), `${api} ${n}.`, me);
@@ -20685,6 +20695,18 @@
       return;
     }
     const o = ch.op || {};
+    if (o.op === 'surveilPick') { // Surveil RememberKept : cartes choisies au cimetière, les autres gardées au-dessus et retenues (Remembered$Amount)
+      const meS = s.cards[o.srcId];
+      const lib = s.players[ch.pid].zones.library;
+      const topS = ch.items.map((x) => x.v).filter((id) => lib.includes(id));
+      const chosen = new Set((Array.isArray(values) ? values : []).filter((id) => topS.includes(id)));
+      for (const id of topS) if (chosen.has(id)) St().moveCard(s, ch.pid, id, { zone: 'graveyard' }, true);
+      const kept = topS.filter((id) => !chosen.has(id));
+      if (meS) meS.fgMem = kept.slice();
+      L(s, ch.pid, `${pn(s, ch.pid)} surveille : ${chosen.size} carte(s) au cimetière, ${kept.length} gardée(s) au-dessus de la bibliothèque.`, [], 'sys');
+      if (o.then && o.then.op === 'fgRest') fgDone(s, o.then.g, []);
+      return;
+    }
     if (o.op === 'fgUnlessSac') { // « sacrifiez N permanents » avec N > 1 (Archifielleux de rancune) : tout ou rien
       const me0 = s.cards[o.srcId];
       const allowed = new Set((ch.items || []).map((x) => x.v));

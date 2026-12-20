@@ -40359,5 +40359,62 @@ t("Gisa's Favorite Shovel : le défenseur sacrifie une créature de son choix, p
   return true;
 });
 
+// Lot 816 — Starving Revenant : « When CARDNAME enters, surveil 2. Then for each card you put on top of your
+// library, you draw a card and you lose 3 life. » — Surveil RememberKept (choix des cartes au cimetière, les
+// autres gardées au-dessus et comptées par Remembered$Amount).
+t("Starving Revenant : surveil 2 — chaque carte gardée au-dessus fait piocher 1 et perdre 3 PV", () => {
+  const key = 'test:starving-revenant';
+  const text = "When Starving Revenant enters, surveil 2. Then for each card you put on top of your library, you draw a card and you lose 3 life.\nDescend 8 — Whenever you draw a card, if there are eight or more permanent cards in your graveyard, target opponent loses 1 life and you gain 1 life.";
+  const forge = `Name:Starving Revenant
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigSurveil | TriggerDescription$ When CARDNAME enters, surveil 2. Then for each card you put on top of your library, you draw a card and you lose 3 life.
+SVar:TrigSurveil:DB$ Surveil | Amount$ 2 | RememberKept$ True | SubAbility$ DBDraw
+SVar:DBDraw:DB$ Draw | NumCards$ X | SubAbility$ DBLoseLife
+SVar:DBLoseLife:DB$ LoseLife | LifeAmount$ Y | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:X:Remembered$Amount
+SVar:Y:SVar$X/Times.3
+T:Mode$ Drawn | ValidCard$ Card.YouCtrl | CheckSVar$ Z | SVarCompare$ GE8 | TriggerZones$ Battlefield | Execute$ TrigDrain | TriggerDescription$ Descend 8 — Whenever you draw a card, if there are eight or more permanent cards in your graveyard, target opponent loses 1 life and you gain 1 life.
+SVar:TrigDrain:DB$ LoseLife | ValidTgts$ Opponent | LifeAmount$ 1 | SubAbility$ DBGainLife
+SVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 1
+SVar:Z:Count$ValidGraveyard Permanent.YouOwn`;
+  const fiche = { key, name: 'Starving Revenant', nameFr: null, type: 'Creature — Zombie Knight', cost: '{2}{B}{B}', cmc: 4, power: 3, toughness: 3, text, textFr: null, img: '', forge };
+  const db2 = Object.assign({}, db, { [key]: fiche });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mv = H.multiValues;
+  try {
+    // 1) Une carte au cimetière, une gardée au-dessus : on pioche la gardée et on perd 3 PV.
+    let s = H.game(db2);
+    const a1 = H.add(s, 'A', k('Llanowar Elves'), 'library');
+    const a2 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const a3 = H.add(s, 'A', k('Hill Giant'), 'library');
+    const me = H.add(s, 'A', key, 'hand');
+    H.multiValues = [a1];
+    H.act(s, 'A', { type: 'cast', id: me, free: true });
+    H.resolve(s);
+    if (H.zone(s, a1) !== 'graveyard') return 'a1 doit aller au cimetière (' + H.zone(s, a1) + ')';
+    if (!s.players.A.zones.hand.includes(a2)) return 'a2 (gardée) doit être piochée';
+    if (s.players.A.life !== 17) return 'A doit perdre 3 PV (vie ' + s.players.A.life + ')';
+    if (s.players.A.zones.library[0] !== a3) return 'a3 doit rester en bibliothèque';
+    if (s.log.some((e) => /✋/.test(e.msg))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 8));
+    if ((s.choices || []).length) return 'choix restant en attente';
+    // 2) Les deux cartes au cimetière : aucune gardée, aucune pioche, aucun PV perdu.
+    s = H.game(db2);
+    const b1 = H.add(s, 'A', k('Llanowar Elves'), 'library');
+    const b2 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const b3 = H.add(s, 'A', k('Hill Giant'), 'library');
+    const me2 = H.add(s, 'A', key, 'hand');
+    H.multiValues = [b1, b2];
+    H.act(s, 'A', { type: 'cast', id: me2, free: true });
+    H.resolve(s);
+    if (H.zone(s, b1) !== 'graveyard' || H.zone(s, b2) !== 'graveyard') return 'b1 et b2 doivent aller au cimetière';
+    if (s.players.A.life !== 20) return 'aucune perte de PV attendue (vie ' + s.players.A.life + ')';
+    if (s.players.A.zones.hand.includes(b1) || s.players.A.zones.hand.includes(b2)) return 'aucune pioche attendue';
+    if (s.players.A.zones.library[0] !== b3) return 'b3 doit rester en bibliothèque';
+    return true;
+  } finally { H.multiValues = mv; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
