@@ -40416,5 +40416,60 @@ SVar:Z:Count$ValidGraveyard Permanent.YouOwn`;
   } finally { H.multiValues = mv; }
 });
 
+// Lot 817 — Omenpath Journey : « When this enchantment enters, search your library for up to five land cards
+// that have different names, exile them, then shuffle. / At the beginning of your end step, choose a card at
+// random exiled with this enchantment and put it onto the battlefield tapped. » — DifferentNames$ True
+// (noms différents dans la recherche, exil avec la source) et ChangeZone AtRandom depuis l'exil.
+t("Omenpath Journey : 5 terrains aux noms différents exilés avec la source, puis un au hasard revient engagé à la fin du tour", () => {
+  const key = 'test:omenpath-journey';
+  const text = "When this enchantment enters, search your library for up to five land cards that have different names, exile them, then shuffle.\nAt the beginning of your end step, choose a card at random exiled with this enchantment and put it onto the battlefield tapped.";
+  const forge = `Name:Omenpath Journey
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigSearch | TriggerDescription$ When CARDNAME enters, search your library for up to five land cards that have different names, exile them, then shuffle.
+SVar:TrigSearch:DB$ ChangeZone | ChangeType$ Land.YouOwn | DifferentNames$ True | ChangeNum$ 5 | Origin$ Library | Destination$ Exile
+T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigChangeBattlefield | TriggerDescription$ At the beginning of your end step, choose a card at random exiled with CARDNAME and put it onto the battlefield tapped.
+SVar:TrigChangeBattlefield:DB$ ChangeZone | Hidden$ True | Origin$ Exile | Destination$ Battlefield | Tapped$ True | AtRandom$ True | ChangeType$ Card.ExiledWithSource`;
+  const fiche = { key, name: 'Omenpath Journey', nameFr: null, type: 'Enchantment', cost: '{3}{G}', cmc: 4, text, textFr: null, img: '', forge };
+  const db2 = Object.assign({}, db, { [key]: fiche });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const f1 = H.add(s, 'A', k('Forest'), 'library');
+  const f2 = H.add(s, 'A', k('Forest'), 'library');
+  const isl = H.add(s, 'A', k('Island'), 'library');
+  const mtn = H.add(s, 'A', k('Mountain'), 'library');
+  const pln = H.add(s, 'A', k('Plains'), 'library');
+  const swp = H.add(s, 'A', k('Swamp'), 'library');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const me = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: me, free: true });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp || !s.players.A.searching) return 'aucune fenêtre de recherche';
+  if (!/noms différents/.test(sp.label || '')) return 'libellé sans « noms différents » : ' + sp.label;
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: f1 });
+  if (H.zone(s, f1) !== 'exile') return 'f1 doit être exilé (' + H.zone(s, f1) + ')';
+  if (s.cards[f1].exBy !== me) return 'f1 doit être exilé AVEC la source (exBy=' + s.cards[f1].exBy + ')';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: f2 });
+  if (H.zone(s, f2) !== 'library') return 'un second Forest ne doit pas être accepté (' + H.zone(s, f2) + ')';
+  if ((sp.picked || 0) !== 1) return 'compteur de cartes prises = ' + sp.picked + ' (1 attendu)';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: bears });
+  if (H.zone(s, bears) !== 'library') return 'Grizzly Bears n’est pas un terrain (' + H.zone(s, bears) + ')';
+  for (const id of [isl, mtn, pln, swp]) MT.Rules.action(s, 'A', { type: 'searchPick', id });
+  if (s.players.A.searching) return 'la fenêtre de recherche devait se fermer (5 cartes)';
+  const exiled = s.players.A.zones.exile.filter((id) => s.cards[id].exBy === me);
+  if (exiled.length !== 5) return 'cartes exilées avec la source = ' + exiled.length + ' (5 attendues)';
+  // fin de tour : une carte exilée au hasard arrive sur le champ de bataille, engagée
+  MT.Rules.enter(s, 'end');
+  H.resolve(s);
+  const bf = s.players.A.zones.battlefield.filter((id) => exiled.includes(id));
+  if (bf.length !== 1) return 'fin de tour : ' + bf.length + ' carte(s) revenue(s) (1 attendue)';
+  if (!s.cards[bf[0]].tapped) return 'la carte revenue doit être engagée';
+  if (s.players.A.zones.exile.filter((id) => s.cards[id].exBy === me).length !== 4) return 'il doit rester 4 cartes en exil';
+  if (s.log.some((e) => /✋/.test(e.msg))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 8));
+  if ((s.choices || []).length) return 'choix restant en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

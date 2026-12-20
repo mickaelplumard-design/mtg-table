@@ -7957,7 +7957,7 @@
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DifferentNames', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed', 'ShowSacrificedCards'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber', 'UnlessType'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted', 'ClearNamedCard'],
@@ -9286,6 +9286,7 @@
         // Recherche (zone cachée) : seulement bibliothèque → main / champ de bataille / cimetière, avec ChangeType
         const hid = (p.Origin === 'Library' && (p.Destination !== 'Library' || p.RememberChanged)) || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.RememberChanged) || (p.Origin === 'Hand' && p.Destination === 'Battlefield') || (p.Origin === 'Graveyard' && /^(Hand|Battlefield)$/.test(p.Destination)) || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '-1') || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '0')
           || (p.AtRandom === 'True' && p.Origin === 'Graveyard') // cimetière → exil AU HASARD : le joueur ne choisit pas (Arcane Bombardment)
+          || (p.AtRandom === 'True' && p.Origin === 'Exile' && p.Destination === 'Battlefield') // Omenpath Journey : « choose a card at random exiled with CARDNAME and put it onto the battlefield tapped »
           || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && p.GainControl === 'True') // « any number of land cards that player owns from exile » (Oblivion Sower) : Forge les déplace toutes
           || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && /IsRemembered/.test(p.ChangeType || '')) // Xenagos, the Reveler : « any number of creature and/or land cards from among them » (exilés puis retenus)
           || (p.Origin === 'Graveyard' && p.Destination === 'Exile' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer || '')) && (!p.Chooser || p.Chooser === 'ChosenPlayer') && p.ChangeType) // « that player exiles an instant or sorcery card from their graveyard » (Wildfire Devils) : le joueur choisi choisit dans SON cimetière
@@ -9648,6 +9649,7 @@
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
         || /^Count\$TimesKicked/.test(fe.sc.svar[spec.TargetMax] || '')
+        || (fgApi(spec) === 'ChangeZone' && spec.DifferentNames === 'True') // Omenpath Journey : « land cards that have different names » — le texte Oracle ignore la contrainte, seul le script l'a
         || /^PlayerCountPropertywithAtLeast1MoreLandsThanYou/.test(fe.sc.svar[spec.ChangeNum] || '')
         // « you may pay {X}. When you do, you may cast … » (Halo Forager) : le texte générique paie {X} puis jette
         // la phrase de lancement ; seul le script Forge porte la contrainte de valeur de mana X et l'exil.
@@ -11381,7 +11383,8 @@
           // aucune question ne doit être posée au joueur. On tire parmi les cartes valides de la zone d'origine
           // du joueur défini, on déplace, on retient (RememberChanged), et la chaîne Forge continue normalement.
           if (api === 'ChangeZone' && p.AtRandom === 'True' && from && to) {
-            const who = p.DefinedPlayer === 'Opponent' ? s.order.filter((q) => q !== ctrl) : p.DefinedPlayer === 'Player' ? s.order.slice() : [ctrl];
+            const exWith = from === 'exile' && /ExiledWithSource/.test(String(p.ChangeType || '')); // cartes exilées avec la source : l'exil est rangé par propriétaire, on balaie tous les joueurs
+            const who = exWith ? s.order.slice() : p.DefinedPlayer === 'Opponent' ? s.order.filter((q) => q !== ctrl) : p.DefinedPlayer === 'Player' ? s.order.slice() : [ctrl];
             const n = p.ChangeNum ? Math.max(1, amt('ChangeNum')) : 1;
             let pool = [].concat(...who.map((q) => (s.players[q] ? s.players[q].zones[from] || [] : [])))
               .filter((id) => s.cards[id] && fgValid(s, me, p.ChangeType || 'Card', { card: s.cards[id] }));
@@ -11534,11 +11537,11 @@
             { const ns = noSearchFor(s, ctrl, it.ctrl);
               if (ns) { L(s, ctrl, `${pn(s, ctrl)} ne peut pas chercher dans sa bibliothèque : un adversaire contrôle §0.`, [ns.key], 'sys'); continue; } }
             const mark = to === 'library' && p.RememberChanged; // carte trouvée laissée en place mais retenue (« search … Put both cards onto the battlefield »)
-            const dest = mark ? 'mark' : to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : 'hand';
+            const dest = mark ? 'mark' : to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : to === 'exile' ? 'exile' : 'hand';
             pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: ctrl });
-            pl.search = { attachTo: attTo, n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: p.Mandatory !== 'True' };
+            pl.search = { attachTo: attTo, n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: p.Mandatory !== 'True', dn: p.DifferentNames === 'True', srcId: me.id };
             applySearchLimit(s, pl.search, ctrl);
-            pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
+            pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'}${p.DifferentNames === 'True' ? ' aux noms différents' : ''} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : dest === 'exile' ? 'en exil' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
             if (mark) Object.assign(pl.search, { reveal: true, mem: me.id, fgThen: { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, label: `une carte « ${p.ChangeTypeDesc || p.ChangeType} »` });
             else if (p.SubAbility && !p.DefinedPlayer) Object.assign(pl.search, { fgThen: { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti } }); // la suite (ex. Maze's End : « If you control ten or more Gates…, you win ») attend la carte trouvée
             L(s, ctrl, `🔎 ${pn(s, ctrl)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys'); if (mark || pl.search.fgThen) return; }
@@ -19583,6 +19586,7 @@
     const LQ = sp.libPid && s.players[sp.libPid] ? sp.libPid : pid; // bibliothèque d'un autre joueur (Gonti)
     if (!loc || loc.pid !== LQ || loc.zone !== (sp.zone || 'library')) return;
     if (sp.dp && (sp.powP || []).includes(pt(s, c).p)) { warn(s, pid, `Les cartes choisies doivent avoir des forces différentes (force ${pt(s, c).p} déjà choisie).`); return; }
+    if (sp.dn && (sp.dnNames || []).includes(String(St().cardName(s, c)).toLowerCase())) { warn(s, pid, `Les cartes choisies doivent avoir des noms différents (${St().cardName(s, c)} déjà choisie).`); return; } // Omenpath Journey : « land cards that have different names »
     if (sp.top && !sp.top.includes(id)) { if (sp.limit) warn(s, pid, `Recherche limitée aux ${sp.limit} premières cartes : ${St().cardName(s, c)} n'est pas accessible.`); return; }
     if (!matchSearch(s, c, sp)) { warn(s, pid, `Cette carte ne correspond pas à la recherche (${sp.label}).`); return; }
     { // Opposition Agent : la carte trouvée est exilée, et son contrôleur peut la jouer
@@ -19600,7 +19604,7 @@
     }
     let dest = sp.dests[Math.min(sp.picked, sp.dests.length - 1)];
     if (sp.putPickedTo && dest === 'hand') dest = 'bf';
-    sp.picked++; if (sp.dp) sp.powP = (sp.powP || []).concat(pt(s, c).p); if (!s.lastSearch || s.lastSearch.key !== sp.key) s.lastSearch = { key: sp.key, pid, ids: [] }; s.lastSearch.ids.push(id);
+    sp.picked++; if (sp.dp) sp.powP = (sp.powP || []).concat(pt(s, c).p); if (sp.dn) sp.dnNames = (sp.dnNames || []).concat(String(St().cardName(s, c)).toLowerCase()); if (!s.lastSearch || s.lastSearch.key !== sp.key) s.lastSearch = { key: sp.key, pid, ids: [] }; s.lastSearch.ids.push(id);
     if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key], 'reveal');
     if (sp.loseMV && dest !== 'fb') { const mv = (s.db[c.key] || {}).cmc || 0; loseLife(s, pid, mv); L(s, pid, pn(s, pid) + ' perd ' + mv + ' PV (valeur de mana de §0).', [c.key], 'life'); }
     if (dest === 'fb') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne flashback jusqu'à la fin du tour (affichée à côté de la main).`, [c.key]); }
