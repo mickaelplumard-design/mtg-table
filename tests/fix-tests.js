@@ -40929,5 +40929,53 @@ t("Fortune Teller's Talent : niveau 2 joue le dessus après un sort, niveau 3 re
   return true;
 });
 
+// Elrond of the White Council : vote secret (Secretly$ True, EachVote$ True) — chaque vote pour communauté fait
+// choisir au votant une créature qu'il contrôle, vous en prenez le contrôle et elles ne peuvent plus attaquer leur
+// propriétaire (statique CantAttack Target$ Player.CardOwner d'une carte animée) ; chaque vote aide pose un +1/+1.
+t("Elrond of the White Council : vote secret, contrôle des créatures choisies, ne peut plus attaquer son propriétaire", () => {
+  const dbE = Object.assign({}, db, {
+    elrond827: { key: 'elrond827', name: 'Elrond of the White Council', type: 'Legendary Creature — Elf Noble', cmc: 5, cost: '{3}{G}{U}', power: '3', toughness: '3',
+      text: 'Secret council — When Elrond of the White Council enters, each player secretly votes for fellowship or aid, then those votes are revealed. For each fellowship vote, the voter chooses a creature they control. You gain control of each creature chosen this way, and they gain "This creature can\'t attack its owner." Then for each aid vote, put a +1/+1 counter on each creature you control.',
+      forge: "Name:Elrond of the White Council\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigVote | TriggerDescription$ Secret council — When CARDNAME enters, each player secretly votes for fellowship or aid, then those votes are revealed. For each fellowship vote, the voter chooses a creature they control. You gain control of each creature chosen this way, and they gain \"This creature can't attack its owner.\" Then for each aid vote, put a +1/+1 counter on each creature you control.\nSVar:TrigVote:DB$ Vote | Defined$ Player | Secretly$ True | Choices$ Fellowship,AidPlus | EachVote$ True | SubAbility$ DBGainControl\nSVar:Fellowship:DB$ ChooseCard | Defined$ Remembered | Amount$ 1 | Choices$ Creature.RememberedPlayerCtrl | ChoiceTitle$ Choose a creature you control | ImprintChosen$ True | Mandatory$ True | SpellDescription$ Fellowship\nSVar:AidPlus:DB$ StoreSVar | SVar$ Aid | Type$ CountSVar | Expression$ Aid/Plus.1 | SpellDescription$ Aid\nSVar:DBGainControl:DB$ GainControl | Defined$ Imprinted | NewController$ You | SubAbility$ DBAnimate\nSVar:DBAnimate:DB$ Animate | Defined$ Imprinted | staticAbilities$ CantAttackOwner | Duration$ Permanent | SubAbility$ DBPutCounter\nSVar:CantAttackOwner:Mode$ CantAttack | ValidCard$ Card.Self | Target$ Player.CardOwner | Description$ This creature can't attack its owner.\nSVar:DBPutCounter:DB$ PutCounterAll | ValidCards$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ Aid | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearImprinted$ True | ClearChosenCard$ True | SubAbility$ DBClearSVar\nSVar:DBClearSVar:DB$ StoreSVar | SVar$ Aid | Type$ Number | Expression$ 0\nSVar:Aid:Number$0" },
+    bear827: { key: 'bear827', name: 'Ours factice', type: 'Creature — Bear', cmc: 2, cost: '{1}{G}', power: '2', toughness: '2', text: '' },
+  });
+  const s = H.game3(dbE); s.phase = 'game';
+  s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  for (const q of ['A', 'B', 'C']) s.players[q].deck = s.players[q].deck || {};
+  const a1 = H.add(s, 'A', 'bear827', 'battlefield');
+  const b1 = H.add(s, 'B', 'bear827', 'battlefield');
+  const b2 = H.add(s, 'B', 'bear827', 'battlefield');
+  const elrond = H.add(s, 'A', 'elrond827', 'hand');
+  H.act(s, 'A', { type: 'cast', id: elrond, free: true });
+  const wants = { A: 'Fellowship', B: 'Fellowship', C: 'AidPlus' }; // A et B votent communauté, C vote aide
+  for (let i = 0; i < 20; i++) {
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      if (ch.kind === 'pick' && (ch.options || []).includes('Fellowship')) MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: wants[ch.pid] });
+      else if (ch.kind === 'multi') { H.multiValues = ch.pid === 'A' ? [a1] : [b1]; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: H.multiValues }); H.multiValues = null; }
+      else if (ch.kind === 'pick') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: (ch.options || [])[0] });
+      else if (ch.kind === 'ask') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: true });
+      else break;
+      continue;
+    }
+    if (H.zone(s, elrond) === 'battlefield' && !(s.stack || []).length) break;
+    for (const q of ['A', 'B', 'C']) MT.Rules.action(s, q, { type: 'pass' });
+  }
+  if (H.zone(s, elrond) !== 'battlefield') return 'Elrond doit arriver sur le champ de bataille (' + H.zone(s, elrond) + ')';
+  if (s.cards[b1].ctrl !== 'A') return 'le vote communauté de Bob doit donner à A le contrôle de sa créature (ctrl = ' + s.cards[b1].ctrl + ')';
+  if (s.cards[b2].ctrl !== 'B') return 'la créature non choisie de Bob reste à Bob';
+  if (!s.cards[b1].anim || !s.cards[b1].anim.stModes || !s.cards[b1].anim.stModes.some((x) => x.mode === 'CantAttack')) return 'la créature acquise doit avoir la statique « ne peut pas attaquer son propriétaire »';
+  const ctr = (id) => (s.cards[id].counters || {})['+1/+1'] || 0;
+  if (ctr(a1) !== 1 || ctr(b1) !== 1 || ctr(elrond) !== 1) return 'le vote aide doit poser un +1/+1 sur chaque créature contrôlée (' + ctr(a1) + ',' + ctr(b1) + ',' + ctr(elrond) + ')';
+  if (ctr(b2) !== 0) return 'aucune créature non contrôlée ne doit recevoir de marqueur';
+  s.combat = { attackers: {}, pw: {}, declared: false };
+  s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(s, 'A', { type: 'attack', id: b1, def: 'B' });
+  if (s.combat.attackers[b1]) return 'la créature ne doit pas pouvoir attaquer son propriétaire';
+  MT.Rules.action(s, 'A', { type: 'attack', id: b1, def: 'C' });
+  if (!s.combat.attackers[b1]) return 'la créature doit pouvoir attaquer un autre joueur';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

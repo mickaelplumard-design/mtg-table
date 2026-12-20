@@ -433,6 +433,15 @@
         out.push({ mode: 'MustAttack', p, sc });
         continue;
       }
+      // Mode$ CantAttack sur la carte animée avec direction (« This creature can't attack its owner. », Elrond)
+      if (p.Mode === 'CantAttack' && p.Target) {
+        const okC = ['Mode', 'ValidCard', 'ValidCreature', 'Target', 'Description'];
+        if (!Object.keys(p).every((k) => okC.includes(k))) return null;
+        if (!/^(Self|Card\.Self|Card|Creature)$/.test(String(p.ValidCard || p.ValidCreature || 'Card.Self').trim())) return null;
+        if (!String(p.Target).split(',').map((x) => x.trim()).every((x) => /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner)$/.test(x))) return null;
+        out.push({ mode: 'CantAttack', p, sc });
+        continue;
+      }
       // Mode$ Continuous avec SetPower/SetToughness (Svogthos : « power and toughness are each equal to
       // the number of creature cards in your graveyard ») : F/E dynamiques évaluées à la demande par pt().
       if (p.Mode === 'Continuous' && (p.SetPower != null || p.SetToughness != null)) {
@@ -3677,6 +3686,7 @@
     if (mode === 'CantSacrifice' && o2.card && (s.fgEff || []).some((e) => e.k === 'cantSac' && (e.ids || []).includes(o2.card.id))) return o2.card; // « it can't be sacrificed this turn » (Slicer)
     if (o2.card && o2.card.anim && o2.card.anim.stModes) for (const sm of o2.card.anim.stModes) {
       if (sm.mode !== mode) continue;
+      if (mode === 'CantAttack' && sm.p.Target) continue; // direction (« ne peut pas attaquer son propriétaire ») : lue au combat par fgAtkForbid
       if (!fgValid(s, o2.card, sm.p.ValidCreature || sm.p.ValidCard || 'Card', { card: o2.card })) continue;
       if (!fgCond(s, o2.card, sm.sc || {}, sm.p, { ctrl: o2.card.ctrl }, { me: o2.card, src: o2.card, lki: [] })) continue;
       return o2.card;
@@ -3824,8 +3834,8 @@
   function fgAtkForbid(s, c) {
     const out = [];
     const ownP = c ? c.owner : null; // propriétaire de l'attaquant (« CardOwner »)
-    for (const [o, p] of fgStatsAll(s, 'CantAttack')) {
-      if (!p.Target || !fgValid(s, o, p.ValidCard || 'Creature', { card: c })) continue;
+    const addFor = (o, p) => {
+      if (!p.Target || !fgValid(s, o, p.ValidCard || 'Creature', { card: c })) return;
       for (const tg of String(p.Target).split(',').map((x) => x.trim())) {
         if (tg === 'You') out.push({ src: o, pid: o.ctrl, pw: false });
         else if (tg === 'Planeswalker.YouCtrl') out.push({ src: o, pid: o.ctrl, pw: true });
@@ -3833,7 +3843,10 @@
         else if (tg === 'Planeswalker.ControlledBy Player.CardOwner' && ownP) out.push({ src: o, pid: ownP, pw: true });
         else if (tg === 'Player.attackedBySourceThisTurn' && c && s.turn && c.atkOn && c.atkOn.n === s.turn.n) for (const q of Object.keys(c.atkOn.q || {})) out.push({ src: o, pid: q, pw: false }); // Bloodthirster, Port Razer : ne peut réattaquer un joueur déjà attaqué ce tour
       }
-    }
+    };
+    for (const [o, p] of fgStatsAll(s, 'CantAttack')) addFor(o, p);
+    // « they gain "This creature can't attack its owner." » (Animate | staticAbilities$ CantAttackOwner, Elrond)
+    if (c && c.anim && c.anim.stModes) for (const sm of c.anim.stModes) if (sm.mode === 'CantAttack' && sm.p.Target) addFor(c, sm.p);
     return out;
   }
   const fgForPid = (s, mode, pid) => fgStatsAll(s, mode).filter(([o, p]) => fgValid(s, o, p.ValidPlayer || 'You', { pid }));
@@ -5098,9 +5111,21 @@
     const me = s.cards[v.srcId]; const fe = me && fgEntry(s, v.it);
     const cnt = {}; for (const [, x] of v.votes) cnt[x] = (cnt[x] || 0) + 1; const max = Math.max(0, ...Object.values(cnt)); const win = v.opts.filter((x) => max > 0 && cnt[x] === max);
     L(s, v.it.ctrl, `🗳 Résultat du vote : ${win.map((x) => v.labels[v.opts.indexOf(x)]).join(', ')} (${max} voix).`, [], 'sys');
+    if (v.secret) L(s, v.it.ctrl, `🗳 Votes révélés : ${v.votes.map(([q, x]) => pn(s, q) + ' → ' + v.labels[v.opts.indexOf(x)]).join(', ')}.`, [], 'sys');
     fire(s, 'F:Vote', { pid: v.it.ctrl, votes: v.votes.slice() });
     if (!fe) return; const cx = { me, src: me, lki: v.lki || [], ti: v.ti || 0 };
-    if (v.num) { for (const x of v.opts) if (cnt[x]) { me.fgSv = Object.assign({}, me.fgSv, { VoteNum: cnt[x] }); forgeRun(s, v.it, fe.sc, x, cx); } } // « for each death vote … for each taxes vote »
+    if (v.each) { // EachVote : chaque voix exécute l'option votée, le votant étant « Remembered » ; la suite attend les choix (ChooseCard)
+      s.fgGrp = s.fgGrp || {};
+      const gid = 'v' + (s.fgGid = (s.fgGid || 0) + 1);
+      const gg = { left: 0, it: v.it, ref: v.rest || null, srcId: v.srcId, lki: v.lki || [], ti: v.ti || 0 };
+      s.fgGrp[gid] = gg;
+      for (const [q, x] of v.votes) forgeRun(s, v.it, fe.sc, x, Object.assign({}, cx, { remP: q, voteGrp: gid }));
+      if (gg.left > 0) return;
+      delete s.fgGrp[gid];
+      if (v.rest) forgeRun(s, v.it, fe.sc, v.rest, Object.assign({}, cx, { ok: false, opt: false }));
+      return;
+    }
+    else if (v.num) { for (const x of v.opts) if (cnt[x]) { me.fgSv = Object.assign({}, me.fgSv, { VoteNum: cnt[x] }); forgeRun(s, v.it, fe.sc, x, cx); } } // « for each death vote … for each taxes vote »
     else if (v.cards) { me.fgMem = win.slice(); if (v.sub) forgeRun(s, v.it, fe.sc, v.sub, cx); }
     else if (win.length > 1 && v.tied) forgeRun(s, v.it, fe.sc, v.tied, cx);
     else for (const x of win) forgeRun(s, v.it, fe.sc, x, cx);
@@ -8049,7 +8074,7 @@
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
-    DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
+    DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum', 'Secretly', 'EachVote', 'Defined'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
@@ -8229,6 +8254,7 @@
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || base === 'Count$TriggerRememberAmount' || base === 'Count$YourSpeed' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
+    { const m = base.match(/^Count\$([A-Za-z]\w*)$/); if (m && sc.svar && sc.svar[m[1]] != null && sc.svar[m[1]] !== base && (d || 0) < 4) return fgAmountOk(sc, m[1], (d || 0) + 1); } // « Count$Aid » : SVar nommé (StoreSVar CountSVar, Elrond)
     if (base === 'Count$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn' || base === 'Count$TriggerRememberAmount') return true;
     { const m = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/); if (m) return fgKnown(m[3]); } // Iridescent Hornbeetle
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
@@ -8415,6 +8441,10 @@
       n = tc && cols.length ? cols.filter((q) => permColors(s, tc).includes(q)).length : 0;
     }
     else if (base === 'Count$xPaid') n = it.x || 0;
+    else if ((mm = base.match(/^Count\$([A-Za-z]\w*)$/)) && sc.svar[mm[1]] != null && sc.svar[mm[1]] !== base) { // « Count$Aid » : SVar de compteur nommé (StoreSVar CountSVar, Elrond)
+      const me9 = ctx && (ctx.me || ctx.src); const c9 = me9 && (s.cards[me9.id] || me9);
+      const sv9 = c9 && ((c9.fgSv && c9.fgSv[mm[1]] != null) ? c9.fgSv[mm[1]] : (c9.fgLastSv && c9.fgLastSv[mm[1]]));
+      n = sv9 != null ? sv9 : fgAmount(s, it, sc, mm[1], ctx); }
     else if (base === 'SVar$CostCountersRemoved') n = (it && it.costCtrRemoved) || 0; // Coût « SubCounter<All/…> »
     else if (base === 'Count$TimesKicked') { // nombre de fois où le sort a été kické (« +1 cible par kick », Comet Storm)
       const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null);
@@ -9442,7 +9472,7 @@
       if (api === 'CopySpellAbility' && p.Controller && !/^(You|TriggeredActivator|NonTriggeredCardController)$/.test(p.Controller)) return 'copie contrôleur';
       if (api === 'CopySpellAbility' && ((p.SetPower != null && !fgAmountOk(sc, p.SetPower)) || (p.SetToughness != null && !fgAmountOk(sc, p.SetToughness)) || (p.AddTypes && !/^[A-Za-zÀ-ÿ' -]+( & [A-Za-zÀ-ÿ' -]+)*$/.test(String(p.AddTypes))))) return 'copie modifiée';
       if (api === 'CopySpellAbility' && p.CopyForEachCanTarget != null && !fgKnown(p.CopyForEachCanTarget)) return 'copie filtre ' + p.CopyForEachCanTarget;
-      if (api === 'StoreSVar' && !(p.Type === 'Number' ? /^-?\d+$/.test(p.Expression) : p.Type === 'Count' ? fgBaseOk(sc, 'Count$' + p.Expression, 0) : p.Type === 'Calculate' && fgAmountOk(sc, p.Expression))) return 'svar ' + p.Type;
+      if (api === 'StoreSVar' && !(p.Type === 'Number' ? /^-?\d+$/.test(p.Expression) : p.Type === 'Count' ? fgBaseOk(sc, 'Count$' + p.Expression, 0) : p.Type === 'CountSVar' ? fgAmountOk(Object.assign({}, sc, { svar: Object.assign({}, sc.svar, { fgStore: 'Count$' + p.Expression }) }), 'fgStore') : p.Type === 'Calculate' && fgAmountOk(sc, p.Expression))) return 'svar ' + p.Type;
       if (api === 'Repeat' && !fgAmountOk(sc, p.RepeatCount)) return 'qte ' + p.RepeatCount;
       if (api === 'EachDamage' && ((p.DefinedDamagers && !(/^Valid /.test(p.DefinedDamagers) ? fgKnown(p.DefinedDamagers.slice(6)) : FG_DEF.test(p.DefinedDamagers))) || (p.ValidCards && !fgKnown(p.ValidCards)))) return 'blessures ' + p.DefinedDamagers;
       if (api === 'Cloak' && p.Choices && !fgKnown(p.Choices)) return 'voiler ' + p.Choices;
@@ -13184,7 +13214,7 @@
           }
           const zns = String(p.ChoiceZone || 'Battlefield').split(',').map((z) => ZN[z.trim()]).filter(Boolean);
           const zn = zns[0] || ZN[p.ChoiceZone || 'Battlefield'];
-          const remChooser = /^(?:Player\.IsRemembered|RememberedPlayer)$/.test(String(p.Defined || '')) ? (ctx.remP != null ? ctx.remP : ((it.fgMemP || [])[0] || null)) : null;
+          const remChooser = /^(?:Player\.IsRemembered|RememberedPlayer)$/.test(String(p.Defined || '')) ? (ctx.remP != null ? ctx.remP : ((it.fgMemP || [])[0] || null)) : (/^Remembered$/.test(String(p.Defined || '')) && ctx.remP != null ? ctx.remP : null); // « Defined$ Remembered » : le joueur retenu (votant, Elrond)
           const who0 = remChooser != null ? remChooser : /Triggered(Player|Activator|Target)/.test(String(p.Defined || '')) ? (it.ctxPid || (players('You')[0] || ctrl)) : (players('You')[0] || ctrl);
           const chooser = p.Defined ? who0 : (players('You')[0] || ctrl);
           // « DefinedCards$ TriggeredCards.Artifact,Creature » (Spirit of Resilience) : le choix porte sur les
@@ -13225,7 +13255,8 @@
           const chItems = cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' && !p.DefinedCards ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n }));
           if (p.Optional === 'True') chItems.push({ v: 'none', label: 'Non' });
           addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, chItems,
-            { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, imp: p.ImprintChosen === 'True', rev: p.Reveal === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null }, it.key);
+            { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, imp: p.ImprintChosen === 'True', rev: p.Reveal === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null, g: ctx.voteGrp || null }, it.key);
+          if (ctx.voteGrp && s.fgGrp && s.fgGrp[ctx.voteGrp]) s.fgGrp[ctx.voteGrp].left++; // vote à vote multiple : la suite attend la réponse
           return;
         }
         case 'Reveal': {
@@ -13669,7 +13700,7 @@
           const opts = p.Choices ? String(p.Choices).split(',').map((x) => x.trim()) : bfCards(s).filter((c) => fgValid(s, me, p.VoteCard, { card: c })).map((c) => c.id);
           if (!opts.length || !voters.length) break;
           const labels = p.Choices ? opts.map((x) => String((fgNode(sc, x) || {}).SpellDescription || x).replace(/CARDNAME/g, '~')) : opts.map((id) => St().cardName(s, s.cards[id]));
-          voteNext(s, { voters, i: 0, votes: [], opts, labels, cards: !p.Choices, sub: p.VoteSubAbility || null, tied: p.VoteTiedAbility || null, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, msg: p.VoteMessage || '', num: p.StoreVoteNum === 'True' });
+          voteNext(s, { voters, i: 0, votes: [], opts, labels, cards: !p.Choices, sub: p.VoteSubAbility || null, tied: p.VoteTiedAbility || null, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, msg: p.VoteMessage || '', num: p.StoreVoteNum === 'True', secret: p.Secretly === 'True', each: p.EachVote === 'True' });
           return; }
         case 'DamageResolve': break; // les blessures sont infligées tout de suite (pas de carte de blessures différées)
         case 'RingTemptsYou': { const q = ctrl; const P = s.players[q]; P.ring = Math.min(4, (P.ring || 0) + 1); P.ringN = (P.ringN || 0) + 1;
@@ -22444,7 +22475,7 @@
     if (o.op === 'giftTo') { const q = value; if (!s.players[q]) return false; giftRun(s, o, q); return true; }
     if (o.op === 'demoOpp') { const it = s.stack.find((x) => x.sid === o.sid); if (it && s.players[value]) copySpell(s, value, it, 1); return true; }
     if (o.op === 'fgVote') { const v = o.v; const val = v.opts.find((x) => String(x) === String(value)); if (val == null) return false;
-      v.votes.push([ch.pid, val]); L(s, ch.pid, `🗳 ${pn(s, ch.pid)} vote pour « ${v.labels[v.opts.indexOf(val)]} ».`, [], 'sys'); voteAfter(s, v, ch.pid); return true; }
+      v.votes.push([ch.pid, val]); L(s, ch.pid, v.secret ? `🗳 ${pn(s, ch.pid)} vote en secret.` : `🗳 ${pn(s, ch.pid)} vote pour « ${v.labels[v.opts.indexOf(val)]} ».`, [], 'sys'); voteAfter(s, v, ch.pid); return true; }
     if (o.op === 'cuStep') { const c = s.cards[o.id]; if (!c || !(ch.options || []).includes(String(value))) return false; const sp = o.sp;
       if (sp.unit === 'gy2') {
         if (o.gy === null) { const q = String(value); const ids = s.players[q].zones.graveyard.slice(); return addPick(s, ch.pid, `Entretien cumulatif : première carte du cimetière de ${pn(s, q)} à mettre au-dessous de sa bibliothèque`, ids, Object.assign({}, o, { gy: q, first: null }), c.key, 0, ids.map((x) => St().cardName(s, s.cards[x]))), true; }
@@ -25766,7 +25797,8 @@
           const fbid = fgAtkForbid(s, c).find((x) => x.pw
             ? !!(pwO && pwO.ctrl === x.pid && zoneOf(s, pwO.id) === 'battlefield')
             : (!pwId && a.def === x.pid));
-          if (fbid) { warn(s, pid, pwId ? '§0 ne peut pas attaquer §1 (§2).' : `§0 ne peut pas attaquer ${pn(s, a.def)} (§1).`,
+          if (fbid) { if (!pwId && fbid.src && fbid.src.id === c.id && a.def === c.owner) { warn(s, pid, '§0 ne peut pas attaquer son propriétaire.', [c.key]); return true; }
+            warn(s, pid, pwId ? '§0 ne peut pas attaquer §1 (§2).' : `§0 ne peut pas attaquer ${pn(s, a.def)} (§1).`,
             pwId ? [c.key, pwO.key, fbid.src.key] : [c.key, fbid.src.key]); return true; }
         }
         // Forge CantAttack avec UnlessDefender$ (Vantress Gargoyle) : « ne peut pas attaquer sauf si le défenseur … »
