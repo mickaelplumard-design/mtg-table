@@ -21875,8 +21875,8 @@ t('Feline Sovereign : cible chez le joueur blessé seulement, puis destruction',
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
-// Bitter Work : l'Exhaust (une seule activation par tour) et « Earthbend 4 » (terrain → créature 0/0 avec 4 marqueurs)
-t('Bitter Work : Exhaust — Earthbend 4 (terrain créature 0/0 + 4 marqueurs), une seule activation par tour', () => {
+// Bitter Work : l'Exhaust (une seule activation par carte) et « Earthbend 4 » (terrain → créature 0/0 avec 4 marqueurs)
+t('Bitter Work : Exhaust — Earthbend 4 (terrain créature 0/0 + 4 marqueurs), une seule activation (Exhaust)', () => {
   const s = H.game(db);
   const bw = H.add(s, 'A', k('Bitter Work'), 'battlefield');
   const lands = H.lands(s, 'A', k('Forest'), 5);
@@ -21895,7 +21895,7 @@ t('Bitter Work : Exhaust — Earthbend 4 (terrain créature 0/0 + 4 marqueurs), 
   if (!MT.Rules.kwOf(s, c).haste) return 'la créature n’a pas la célérité';
   const again = MT.Rules.activateCheck(s, 'A', bw, 0, {});
   if (again.ok) return 'la capacité doit être refusée après une activation (Exhaust)';
-  if (!/une fois par tour/.test(again.why || '')) return 'refus inattendu : ' + again.why;
+  if (!/une seule fois/.test(again.why || '')) return 'refus inattendu : ' + again.why;
   const cov = MT.Rules.coverage(db, k('Bitter Work'));
   const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
@@ -39668,7 +39668,7 @@ t('Line Cutter : à l’arrivée, « roll to visit your Attractions » (6 pioche
   return true;
 });
 
-t('Redshift, Rocketeer Chief : capacité Exhaust « n’importe quel nombre de permanents de la main sur le champ de bataille », une seule activation par tour', () => {
+t('Redshift, Rocketeer Chief : capacité Exhaust « n’importe quel nombre de permanents de la main sur le champ de bataille », une seule activation', () => {
   const forge = "Name:Redshift, Rocketeer Chief\nManaCost:3 R G\nTypes:Legendary Creature — Kavu Sorcerer\nPT:3/4\nK:Vigilance\nA:AB$ Mana | Cost$ T | Produced$ Any | Amount$ X | RestrictValid$ Activated | SpellDescription$ Add X mana of any one color, where X is NICKNAME's power. Spend this mana only to activate abilities.\nA:AB$ ChangeZone | Cost$ 10 R G | Origin$ Hand | Destination$ Battlefield | ChangeType$ Permanent | ChangeNum$ Y | Exhaust$ True | SpellDescription$ Put any number of permanent cards from your hand onto the battlefield. (Activate each exhaust ability only once.)\nSVar:X:Count$CardPower\nSVar:Y:Count$ValidHand Permanent.YouOwn";
   const text = "Vigilance\n{T}: Add X mana of any one color, where X is Redshift, Rocketeer Chief's power. Spend this mana only to activate abilities.\n{10}{R}{G}: Put any number of permanent cards from your hand onto the battlefield. (Activate each exhaust ability only once.)";
   const fixture = (key, name, type, cmc, p, t2, tx) => ({ key, name, type, cost: '', cmc, power: p, toughness: t2, text: tx || '' });
@@ -39694,7 +39694,7 @@ t('Redshift, Rocketeer Chief : capacité Exhaust « n’importe quel nombre de p
   const acts = MT.Rules.info(s.db, s.cards[red]).acts || [];
   const idx = acts.findIndex((x) => /\{10\}/.test(String(x.cost || '')));
   if (idx < 0) return 'capacité Exhaust absente de info().acts : ' + JSON.stringify(acts.map((x) => x.cost));
-  if (!acts[idx].onceTurn) return 'la capacité Exhaust doit être marquée onceTurn (une fois par tour)';
+  if (!acts[idx].exhaust) return 'la capacité Exhaust doit être marquée exhaust (une seule fois par carte)';
   const tapAll = () => { for (const id of s.players.A.zones.battlefield.filter((x) => s.cards[x].key.startsWith('red-land-'))) H.act(s, 'A', { type: 'tapMana', id }); };
   tapAll();
   H.act(s, 'A', { type: 'activate', id: red, idx });
@@ -39709,11 +39709,11 @@ t('Redshift, Rocketeer Chief : capacité Exhaust « n’importe quel nombre de p
   const before = s.stack.length;
   H.act(s, 'A', { type: 'activate', id: red, idx });
   if (s.stack.length !== before) return 'une capacité Exhaust ne doit pas s’activer deux fois dans le même tour';
-  if (!s.log.some((x) => /une fois par tour/.test(x.msg))) return 'refus silencieux : aucun message « une fois par tour »';
+  if (!s.log.some((x) => /une seule fois/.test(x.msg))) return 'refus silencieux : aucun message « une seule fois »';
   H.nextTurn(s); H.nextTurn(s);
   tapAll();
   H.act(s, 'A', { type: 'activate', id: red, idx });
-  if (s.stack.length !== before + 1) return 'la capacité Exhaust doit redevenir activable au tour suivant';
+  if (s.stack.length !== before) return 'la capacité Exhaust ne doit pas se réactiver au tour suivant (une seule fois par carte)';
   return true;
 });
 
@@ -41313,6 +41313,72 @@ t('Songcrafter Mage : une carte du cimetière gagne harmonisation (coût = coût
   if (H.zone(s, opt) !== 'exile') return 'après harmonisation, la carte devrait être exilée : ' + H.zone(s, opt);
   if (s.players.A.zones.hand.length !== h0 + 1) return 'Opt ne s’est pas résolu (main ' + s.players.A.zones.hand.length + ' au lieu de ' + (h0 + 1) + ')';
   if ((s.choices || []).length) return 'question laissée en attente';
+  return true;
+});
+
+// Lot 835 : Elvish Refueler — « During your turn, as long as you haven't activated an exhaust ability
+// this turn, you may activate exhaust abilities as though they haven't been activated. » L'Exhaust est
+// une seule fois par objet (jamais réarmé au tour suivant) ; la statique autorise à réactiver une
+// capacité Exhaust déjà utilisée pendant son tour, tant qu'aucune capacité Exhaust n'a été activée ce tour-ci.
+const REFUELER_FORGE = "Name:Elvish Refueler\nManaCost:2 G\nTypes:Creature — Elf Druid\nPT:2/3\n" +
+  "S:Mode$ Activations | ValidSA$ Activated.Exhaust | ValidPlayer$ You | MinLimit$ -1 | PlayerTurn$ You | CheckSVar$ X | SVarCompare$ LT1 | Description$ During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they haven't been activated.\n" +
+  "SVar:X:Count$ThisTurnActivated_Activated.Exhaust+YouCtrl\n" +
+  "A:AB$ PutCounter | Cost$ 1 G | CounterType$ P1P1 | CounterNum$ 1 | Exhaust$ True | SpellDescription$ Put a +1/+1 counter on this creature.";
+const REFUELER_TEXT = "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they haven't been activated.\n" +
+  "Exhaust — {1}{G}: Put a +1/+1 counter on this creature. (Activate each exhaust ability only once.)";
+const EXH_ONLY_FORGE = "Name:Exhaust Only\nTypes:Creature — Test\nPT:1/1\n" +
+  "A:AB$ PutCounter | Cost$ 1 G | CounterType$ P1P1 | CounterNum$ 1 | Exhaust$ True | SpellDescription$ Put a +1/+1 counter on this creature. (Activate each exhaust ability only once.)";
+const EXH_ONLY_TEXT = "Exhaust — {1}{G}: Put a +1/+1 counter on this creature. (Activate each exhaust ability only once.)";
+const REFUELER_DB = {
+  'test:refueler': { key: 'test:refueler', name: 'Elvish Refueler', type: 'Creature — Elf Druid', cost: '{2}{G}', cmc: 3, power: '2', toughness: '3', text: REFUELER_TEXT, forge: REFUELER_FORGE },
+  'test:exh-only': { key: 'test:exh-only', name: 'Exhaust Only', type: 'Creature — Test', cost: '{1}', cmc: 1, power: '1', toughness: '1', text: EXH_ONLY_TEXT, forge: EXH_ONLY_FORGE },
+};
+t('Elvish Refueler : Exhaust réactivable une fois par tour avec la statique, refusée sans elle', () => {
+  const db2 = Object.assign({}, db, REFUELER_DB);
+  const cov = MT.Rules.coverage(db2, 'test:refueler');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const idxOf = (s, id) => { const acts = MT.Rules.info(s.db, s.cards[id]).acts || []; return acts.findIndex((x) => /\+1\/\+1 counter/i.test(String(x.effect || ''))); };
+  const tap2 = (s, lands) => { let n = 0; for (const l of lands) { if (n >= 2) break; if (!s.cards[l].tapped) { H.act(s, 'A', { type: 'tapMana', id: l }); n++; } } };
+  // (1) sans la statique : une seule activation, jamais réarmée au tour suivant
+  {
+    const s = H.game(db2);
+    const c = H.add(s, 'A', 'test:exh-only', 'battlefield');
+    const lands = H.lands(s, 'A', k('Forest'), 2);
+    s.prio = { pid: 'A', passed: [] };
+    const idx = idxOf(s, c);
+    if (idx < 0) return 'capacité Exhaust absente de info().acts';
+    tap2(s, lands);
+    H.act(s, 'A', { type: 'activate', id: c, idx }); H.resolve(s, 30);
+    if (((s.cards[c].counters || {})['+1/+1'] || 0) !== 1) return 'première activation sans effet';
+    H.nextTurn(s); H.nextTurn(s);
+    s.prio = { pid: 'A', passed: [] };
+    tap2(s, lands);
+    const chk = MT.Rules.activateCheck(s, 'A', c, idx, {});
+    if (chk.ok) return 'Exhaust doit être activée une seule fois par carte (pas de réarmement au tour suivant)';
+  }
+  // (2) avec Elvish Refueler : réactivation pendant son tour, une fois par tour
+  {
+    const s = H.game(db2);
+    const ref2 = H.add(s, 'A', 'test:refueler', 'battlefield');
+    const lands = H.lands(s, 'A', k('Forest'), 4);
+    s.prio = { pid: 'A', passed: [] };
+    const idx = idxOf(s, ref2);
+    if (idx < 0) return 'capacité Exhaust de Elvish Refueler absente';
+    tap2(s, lands);
+    H.act(s, 'A', { type: 'activate', id: ref2, idx }); H.resolve(s, 30);
+    if (((s.cards[ref2].counters || {})['+1/+1'] || 0) !== 1) return 'premier marqueur absent';
+    if (MT.Rules.activateCheck(s, 'A', ref2, idx, {}).ok) return 'même tour : une deuxième activation Exhaust doit être refusée';
+    H.nextTurn(s); H.nextTurn(s); // retour au tour de A
+    s.prio = { pid: 'A', passed: [] };
+    tap2(s, lands);
+    const chk = MT.Rules.activateCheck(s, 'A', ref2, idx, {});
+    if (!chk.ok) return 'avec Elvish Refueler, la capacité Exhaust doit être réactivable à son tour : ' + chk.why;
+    H.act(s, 'A', { type: 'activate', id: ref2, idx }); H.resolve(s, 30);
+    if (((s.cards[ref2].counters || {})['+1/+1'] || 0) !== 2) return 'réactivation avec Refueler : marqueurs = ' + ((s.cards[ref2].counters || {})['+1/+1'] || 0);
+    const again = MT.Rules.activateCheck(s, 'A', ref2, idx, {});
+    if (again.ok) return 'une fois une capacité Exhaust activée ce tour, Refueler ne doit pas en permettre une autre';
+  }
   return true;
 });
 

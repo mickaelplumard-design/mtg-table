@@ -1123,7 +1123,7 @@
       if (k < 0) { const ks = sc.abil.map((p, j) => (p.AB && !/^Mana$/.test(p.AB) && p.SpellDescription && ds(p).some((x) => x.length > 8 && e2.startsWith(x)) ? j : -1)).filter((j) => j >= 0); if (ks.length === 1) k = ks[0]; }
       if (k >= 0) { a.fgx = 'A#' + k; // « Exhaust$ True » (Bitter Work) : une seule activation par tour, comme « Activate only once each turn »
         if (sc.abil[k].ActivationZone) a.zone = String(sc.abil[k].ActivationZone).toLowerCase(); // « ActivationZone$ Exile » (Torrent Elemental) : capacité activable depuis l'exil
-        if (sc.abil[k].Exhaust === 'True') { a.onceTurn = true; a.exhaust = true; }
+        if (sc.abil[k].Exhaust === 'True') a.exhaust = true; // 702.177 : une seule activation par objet (jamais réarmée), lire plus bas
         // « Power-up$ True » (702.193) : capacité activable une seule fois (jamais réarmée), et son coût est
         // réduit par la valeur de mana du permanent s'il est arrivé ce tour-ci (activateCheck).
         if (sc.abil[k].PowerUp === 'True') a.powerUp = true;
@@ -2595,7 +2595,7 @@
       // valeur de mana si le permanent est arrivé ce tour-ci (même règle que PowerUp$ True de Forge).
       const powerUpTxt = /^Power-up\b/i.test(cost);
       const myTurn = /Activate only during your turn/i.test(effect);
-      const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect) || /^Exhaust\b/i.test(cost); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen) ; « Exhaust — {4}: … » (Bitter Work)
+      const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen) ; l'Exhaust (« Exhaust — {4}: … », Bitter Work) est une seule fois par carte, suivi par ab.exhaust
       const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
       const raidN = (effect.match(/Activate only if you attacked with (two|three|four|five|six|\d+) or more creatures this turn/i) || [])[1]; // Minas Tirith, Frostcliff Siege
       const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent'
@@ -2863,6 +2863,11 @@
       if (/^(?:CARDNAME|this spell) can['’]t be copied$/i.test(l)) { out.push({ scope: 'self', noCopy: true, p: 0, t: 0, kw: [] }); continue; } // textes sans script Forge (Display of Power…)
       // « Chaos Control — Each spell you cast has split second if mana from an artifact was spent to cast it. »
       // (Shadow the Hedgehog, sans script Forge) : lu par splitSec sur le sort au lancement (item.artSpent).
+      // « During your turn, as long as you haven't activated an exhaust ability this turn, you may activate
+      // exhaust abilities as though they haven't been activated. » (Elvish Refueler ; statique Forge
+      // Mode$ Activations, non lue par forgeStatics) : une capacité Exhaust déjà utilisée redevient
+      // activable pendant ton tour, tant qu'aucune capacité Exhaust n'a été activée ce tour-ci.
+      if (/^During your turn, as long as you haven['’]t activated an exhaust ability this turn, you may activate exhaust abilities as though they haven['’]t been activated$/i.test(l)) { out.push({ scope: 'you', exhPermit: true, p: 0, t: 0, kw: [] }); continue; }
       if (/^(?:[A-Z][\w' -]{2,30} — )?Each spell you cast has split second if mana from an artifact was spent to cast it$/i.test(l)) { out.push({ scope: 'all', splitArt: true, p: 0, t: 0, kw: [] }); continue; }
       // « You may spend blue mana as though it were mana of any color to pay the activation costs of CARDNAME's
       // abilities » (Quicksilver Elemental, sans script Forge) : le mana de cette couleur paie n'importe quel
@@ -25041,6 +25046,15 @@
       if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler (${n} disponible(s)).` }; }
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
+    // Exhaust (702.177) : une seule activation par objet — jamais réarmée, le compteur repart si la carte
+    // quitte le champ de bataille et y revient (nouvel objet, bfVisit). Exception : « During your turn, as
+    // long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as
+    // though they haven't been activated » (Elvish Refueler, statique exhPermit) — une réactivation par tour.
+    if (!opts.force && ab.exhaust && c.exhUsed && c.exhUsed[idx] === (c.bfVisit || 0)) {
+      const permit = bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.exhPermit));
+      const acted = !!(t && t.exhPid && t.exhPid[pid]);
+      if (!(permit && t && t.pid === pid && !acted)) return { ok: false, why: '§0 ne peut être activée qu’une seule fois (épuisement).' };
+    }
     // Power-up (702.193a) : capacité activable « only once » — une seule fois par permanent (jamais réarmée),
     // le compteur repart si la carte quitte le champ de bataille et y revient (nouvel objet, bfVisit).
     // 702.193c : « Each power-up ability of permanents you control can be activated an additional time »
@@ -25682,6 +25696,9 @@
         if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }
         // « Activate only once each turn » : marquer l'activation (lu par activateCheck)
         if (ab.onceTurn) { c.actOnce = c.actOnce || {}; c.actOnce[a.idx] = t.n; }
+        // Exhaust : une seule activation par objet (jamais réarmée), et le tour retient qu'une capacité
+        // Exhaust a été activée par ce joueur (condition de la statique exhPermit d'Elvish Refueler).
+        if (ab.exhaust) { c.exhUsed = c.exhUsed || {}; c.exhUsed[a.idx] = c.bfVisit || 0; t.exhPid = t.exhPid || {}; t.exhPid[pid] = true; }
         if (ab.powerUp) { const pv = c.bfVisit || 0; c.pwUsed = { idx: a.idx, visit: pv, n: (c.pwUsed && c.pwUsed.visit === pv ? (c.pwUsed.n || 1) : 0) + 1 }; } // 702.193a/c : une activation par permanent, +1 par statique pwMore
         const fromHand = zoneOf(s, a.id) === 'hand';
         if (!fromHand && ab.payLife && (fgStat(s, 'CantPayLife', { pid }) || fgStat(s, 'CantChangeLife', { pid }))) { warn(s, pid, `Tu ne peux pas payer de points de vie (effet de carte).`, [c.key]); return true; }
