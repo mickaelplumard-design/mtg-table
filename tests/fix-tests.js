@@ -39311,5 +39311,54 @@ t('Mysterio, Master of Illusion : un jeton Illusion Villain par Villain non-jeto
   return true;
 });
 
+// Out of Time : « When this enchantment enters, untap all creatures, then those creatures phase out until this
+// enchantment leaves the battlefield. Put a time counter on this enchantment for each creature that phased out this way. »
+t('Out of Time : dégage toutes les créatures, les met hors phase jusqu’à son départ, un marqueur temps par créature', () => {
+  const s = H.game(db);
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const a2 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  s.cards[a1].tapped = true; s.cards[b1].tapped = true;
+  const oot = H.add(s, 'A', k('Out of Time'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: oot, free: true });
+  H.resolve(s);
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋) : ' + JSON.stringify(H.log(s, 5));
+  if (!s.cards[oot] || (MT.State._.locate(s, oot) || {}).zone !== 'battlefield') return 'Out of Time n’est pas arrivé sur le champ de bataille (zone = ' + ((MT.State._.locate(s, oot) || {}).zone) + ')';
+  for (const id of [a1, b1, a2]) {
+    if (s.cards[id].tapped) return 'créature encore engagée après « untap all creatures »';
+    if (!s.cards[id].phased) return 'créature non mise hors phase : ' + s.db[s.cards[id].key].name;
+  }
+  const ctrs = (s.cards[oot].counters || {}).time || 0;
+  if (ctrs !== 3) return '3 marqueurs temps attendus (une par créature mise hors phase), obtenu ' + ctrs;
+  // Out of Time quitte le champ de bataille : les créatures reviennent en phase
+  MT.State._.moveCard(s, 'A', oot, { zone: 'graveyard' }, false);
+  MT.Rules.sba(s);
+  for (const id of [a1, b1, a2]) if (s.cards[id].phased) return 'créature toujours hors phase après le départ d’Out of Time : ' + s.db[s.cards[id].key].name;
+  // Un permanent qui ne peut pas être mis hors phase n'est pas compté
+  const s2 = H.game(db);
+  const b2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const oot2 = H.add(s2, 'A', k('Out of Time'), 'hand');
+  s2.cards[b2].cantPhaseOut = { entry: s2.cards[b2].bfEntry || 0 };
+  H.act(s2, 'A', { type: 'cast', id: oot2, free: true });
+  H.resolve(s2);
+  if (s2.cards[b2].phased) return 'une créature « can’t phase out » ne doit pas être mise hors phase';
+  if (((s2.cards[oot2].counters || {}).time || 0) !== 0) return 'aucun marqueur temps attendu quand personne n’est mis hors phase';
+  // Vanishing (sans nombre = 0) : au début de l'entretien un marqueur temps part, au dernier la carte est sacrifiée
+  const s3 = H.game(db);
+  const c3 = H.add(s3, 'A', k('Grizzly Bears'), 'battlefield');
+  const o3 = H.add(s3, 'A', k('Out of Time'), 'hand');
+  H.act(s3, 'A', { type: 'cast', id: o3, free: true });
+  H.resolve(s3);
+  if (((s3.cards[o3].counters || {}).time || 0) !== 1) return 'un marqueur temps attendu sur Out of Time : ' + JSON.stringify(s3.cards[o3].counters);
+  s3.turn = { pid: 'A', n: 2, step: 'upkeep' }; s3.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s3, 'upkeep', {}); MT.Rules._fg.fire(s3, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s3);
+  if ((MT.State._.locate(s3, o3) || {}).zone !== 'graveyard') return 'Out of Time doit être sacrifié quand le dernier marqueur temps part (zone = ' + ((MT.State._.locate(s3, o3) || {}).zone) + ')';
+  MT.Rules.sba(s3);
+  if (s3.cards[c3].phased) return 'la créature doit revenir en phase au départ d’Out of Time';
+  if (s3.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée pendant l’entretien (✋) : ' + JSON.stringify(H.log(s3, 5));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

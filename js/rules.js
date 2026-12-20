@@ -174,9 +174,9 @@
       { const cn = line.match(/^When the ([a-z]+|\d+)(?:st|nd|rd|th)? ([a-z]+) counters? (?:is|are) put on (?:CARDNAME|this [a-z]+),?\s*([\s\S]+)$/i);
         if (cn) { out.push({ ev: 'ctrNth', f: {}, cond: 'When the ' + cn[1] + ' ' + cn[2] + ' counter is put on CARDNAME', eff: cn[3].trim(), text: line, nth: { word: cn[1].toLowerCase(), ctr: cn[2].toLowerCase() } }); continue; } }
       const kx = kwRules(line); if (kx) { for (const l2 of kx) out.push(...parseTriggers(l2).map((o) => Object.assign(o, { text: line }))); continue; }
-      const kt = line.match(/^(Annihilator|Mobilize|Vanishing|Fading) (\d+)(?: \(|$)/);
+      const kt = line.match(/^(Annihilator|Mobilize) (\d+)(?: \(|$)/) || line.match(/^(Vanishing|Fading)(?: (\d+))?(?: \(|$)/);
       if (kt) {
-        const n = kt[2], atk = { ev: 'attacks', f: {}, cond: 'Whenever CARDNAME attacks', text: line };
+        const n = kt[2] || '0', atk = { ev: 'attacks', f: {}, cond: 'Whenever CARDNAME attacks', text: line };
         if (kt[1] === 'Annihilator') out.push(Object.assign(atk, { eff: `Defending player sacrifices ${n} permanents.` }));
         else if (kt[1] === 'Mobilize') out.push(Object.assign(atk, { eff: `Create ${n} 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.` }));
         else if (kt[1] === 'Fading') { // 702.32 : compteurs « fade », sacrifice si on ne peut pas en retirer un
@@ -3088,7 +3088,7 @@
       // lus ailleurs : kickerCost / onEnter
       if (/^(Multikicker|Offspring) \{|^CARDNAME enters(?: the battlefield)? with an? [a-z+\/1-]+ counter on it for each time it was kicked/i.test(l)) out.push({ k: 'noop' });
       // Mots-clés lus comme déclencheurs (parseTriggers)
-      if (/^(Annihilator|Mobilize|Vanishing|Fading) \d+(?: \(|$)/.test(l) || kwRules(l)) out.push({ k: 'kwTrig' });
+      if (/^(?:(?:Annihilator|Mobilize) \d+|(?:Vanishing|Fading)(?: \d+)?)(?: \(|$)/.test(l) || kwRules(l)) out.push({ k: 'kwTrig' });
       if (/^Outlast \{/.test(l)) out.push({ k: 'noop' }); // lu par parseActs
       if (/^Transfigure \{/.test(l)) out.push({ k: 'noop' }); // lu par parseActs (702.71)
       if (/^If you control a commander, you may cast CARDNAME without paying its mana cost/i.test(l)) out.push({ k: 'freeCmd' });
@@ -14515,6 +14515,35 @@
         c.phased = true; c.phaseHold = sr.id;
         if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
         L(s, ctrl, `§0 est hors phase tant que §1 reste en jeu.`, [c.key, sr.key]);
+      }],
+      // Out of Time : « untap all creatures, then those creatures phase out until CARDNAME leaves the battlefield.
+      // Put a time counter on CARDNAME for each creature that phased out this way. »
+      [/^untap all creatures$/, () => {
+        const list = bfCards(s).filter((o) => isCreature(s.db, o));
+        let n = 0;
+        for (const o of list) if (o.tapped) { o.tapped = false; n++; }
+        it.thoseIds = list.map((o) => o.id);
+        L(s, ctrl, `${n} créature(s) dégagée(s)${n < list.length ? ` (${list.length - n} déjà dégagée(s))` : ''}.`, [], n ? 'effect' : 'sys');
+      }],
+      [/^those creatures phase out until (?:cardname|this \w+) leaves the battlefield$/, () => {
+        const sr = self() || (src && s.cards[src.id]); if (!sr) return false;
+        const ids = it.thoseIds && it.thoseIds.length ? it.thoseIds : bfCards(s).filter((o) => isCreature(s.db, o)).map((o) => o.id);
+        let n = 0;
+        for (const id of ids) {
+          const c = s.cards[id]; if (!c || zoneOf(s, id) !== 'battlefield' || !isCreature(s.db, c)) continue;
+          if (noPhase(c)) continue;
+          c.phased = true; c.phaseHold = sr.id; n++;
+          if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
+        }
+        it.phasedN = n;
+        L(s, ctrl, `${n} créature(s) sont hors phase tant que §0 reste en jeu.`, [sr.key], 'sys');
+      }],
+      [/^put (?:a|one) time counter on (?:cardname|this \w+) for each creature that phased out this way$/, () => {
+        const me = self() || (src && s.cards[src.id]) || (it.srcId && s.cards[it.srcId]); if (!me) return false;
+        const n = it.phasedN || 0;
+        if (!n) return true;
+        const got = addCtr(s, me, 'time', n);
+        L(s, ctrl, `§0 reçoit ${got} marqueur(s) temps.`, [me.key]);
       }],
       // Ingenious Prodigy : « if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it. If you do, draw a card. »
       [/^if (?:cardname|this creature) has one or more \+1\/\+1 counters on it, (?:you may )?remove a \+1\/\+1 counter from it$/, () => {
