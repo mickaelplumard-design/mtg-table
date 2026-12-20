@@ -38792,5 +38792,52 @@ t("Temporal Extortion : la moitié des PV (arrondie au supérieur), payée par l
   return true;
 });
 
+// Lot 784. Laboratory Drudge : « At the beginning of each end step, draw a card if you've cast a spell from a
+// graveyard or activated an ability of a card in a graveyard this turn. » — script Forge :
+// SVar:NumCast:Count$ThisTurnCast_Card.YouCtrl+wasCastFromGraveyard/Plus.NumAct
+// SVar:NumAct:Count$ThisTurnActivated_Activated.YouCtrl+inZoneGraveyard
+t('Laboratory Drudge : pioche en fin de tour après un sort lancé du cimetière ou une capacité activée depuis le cimetière', () => {
+  const DRUDGE_FORGE = "Name:Laboratory Drudge\nManaCost:3 B\nTypes:Artifact Creature Clown Horror\nPT:3/4\nT:Mode$ Phase | Phase$ End of Turn | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ At the beginning of each end step, draw a card if you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn.\nSVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ 1 | ConditionCheckSVar$ NumCast\nSVar:NumCast:Count$ThisTurnCast_Card.YouCtrl+wasCastFromGraveyard/Plus.NumAct\nSVar:NumAct:Count$ThisTurnActivated_Activated.YouCtrl+inZoneGraveyard";
+  const DRUDGE = { key: 'labDrudge784', name: 'Laboratory Drudge', nameFr: null, type: 'Artifact Creature — Clown Horror', cost: '{3}{B}', cmc: 4, power: '3', toughness: '4',
+    text: "At the beginning of each end step, draw a card if you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn.",
+    textFr: null, img: '', forge: DRUDGE_FORGE };
+  const db2 = Object.assign({}, db, { labDrudge784: DRUDGE });
+  const endStep = (s) => { s.turn.step = 'end'; s.prio = { pid: s.turn.pid, passed: [] }; MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: s.turn.pid }); H.resolve(s, 40); };
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game';
+    s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', 'labDrudge784', 'battlefield');
+    const top = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    return { s, top };
+  };
+  const noClaw = (s) => { const m = s.log.filter((e) => /✋/.test(e.msg)); return m.length ? '✋ inattendu : ' + m[0].msg.slice(0, 90) : null; };
+  // 1) rien depuis le cimetière ce tour → pas de pioche
+  { const { s, top } = setup(); endStep(s);
+    if (s.players.A.zones.hand.includes(top)) return 'a pioché sans sort ni capacité depuis le cimetière';
+    const bad = noClaw(s); if (bad) return bad; }
+  // 2) un sort lancé depuis le cimetière → pioche
+  { const { s, top } = setup();
+    const cre = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    s.cards[cre].mayPlay = { pid: 'A', until: null, n: 0, land: true };
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'cast', id: cre, free: true });
+    H.resolve(s);
+    if (H.zone(s, cre) !== 'battlefield') return 'témoin : la créature n’a pas été lancée depuis le cimetière';
+    endStep(s);
+    if (!s.players.A.zones.hand.includes(top)) return 'aucune pioche après un sort lancé depuis le cimetière';
+    const bad = noClaw(s); if (bad) return bad; }
+  // 3) une capacité activée depuis le cimetière (Champion sanguinolent) → pioche
+  { const { s, top } = setup();
+    s.players.A.pool = { B: 9, C: 9 };
+    s.players.A.atkTurn = s.turn.n;
+    const bs = H.add(s, 'A', k('Bloodsoaked Champion'), 'graveyard');
+    MT.Rules.action(s, 'A', { type: 'activate', id: bs, idx: 0 }, 'A'); H.resolve(s);
+    if (H.zone(s, bs) !== 'battlefield') return 'témoin : le Champion sanguinolent n’a pas quitté le cimetière';
+    endStep(s);
+    if (!s.players.A.zones.hand.includes(top)) return 'aucune pioche après une capacité activée depuis le cimetière';
+    const bad = noClaw(s); if (bad) return bad; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

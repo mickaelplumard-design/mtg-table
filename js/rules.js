@@ -641,7 +641,7 @@
         if (x === 'wasCast' || x === 'wasCastByYou') return (!!c.castFrom && (x === 'wasCast' || c.ctrl === src.ctrl)) || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
         if (x === 'prowled') return !!c.prowled;
         if (x === 'sneaked') return !!s.turn && c.sneakT === s.turn.n; // infiltré (Sneak) : le coût d'infiltration a été payé ce tour-ci
-        if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard|YourLibrary)$/))) { const z = m[1] === 'YourLibrary' ? 'library' : m[1].toLowerCase(); return c.castFrom === z || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === z); } // « Card.wasCastFromExile » (Passionate Archaeologist), wasCastFromYourLibrary (Fblthp, the Lost)
+        if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard|YourLibrary)$/))) { const z = m[1] === 'YourLibrary' ? 'library' : m[1].toLowerCase(); if (c.castFrom) return c.castFrom === z; return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === z); } // « Card.wasCastFromExile » (Passionate Archaeologist), wasCastFromYourLibrary (Fblthp, the Lost) — castFrom (connu, y compris la provenance enregistrée dans castsT.from) est définitif, sans repli sur la zone
         if (x === 'wasCastFromYourHandByYou') return !!c.castHand || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand' && it.ctrl === ((src && src.ctrl) || it.ctrl)); // Chainer, Dirgur Focusmage
         if (x === 'wasCastFromYourHand') return !!c.castHand || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand'); // Sunbird's Invocation : « Whenever you cast a spell from your hand »
         // « Spells you cast from your graveyard cost {1} less » (Gravebreaker Lamia) : au contrôle, la carte est
@@ -6618,7 +6618,7 @@
     // sorcery spell you've cast before it this turn »)
     if (!PC.castIS || PC.castIS.n !== s.turn.n) PC.castIS = { n: s.turn.n, k: 0 };
     if (/\b(Instant|Sorcery)\b/.test(String(i.type || ''))) PC.castIS.k++;
-    if (!s.castsT || s.castsT.n !== s.turn.n) s.castsT = { n: s.turn.n, ids: [] }; s.castsT.ids.push(c.id); (s.castsT.by = s.castsT.by || []).push(pid);
+    if (!s.castsT || s.castsT.n !== s.turn.n) s.castsT = { n: s.turn.n, ids: [], from: [] }; s.castsT.ids.push(c.id); (s.castsT.by = s.castsT.by || []).push(pid); (s.castsT.from = s.castsT.from || []).push((item && item.from) || '');
     // Effets Forge « the next … spell you cast this turn costs {X} less » (Kaza, Peerless Samurai) :
     // le sort lancé qui correspond au filtre consomme la réduction (ForgetOnCast).
     { const P2 = s.players[pid];
@@ -6654,7 +6654,7 @@
         if (st.fg.CheckSVar || st.fg.Condition || st.fg.IsPresent) {
           const T0 = s.castsT; let swapped = false;
           if (st.fg.CheckSVar && T0 && T0.n === s.turn.n && T0.ids.length && T0.ids[T0.ids.length - 1] === c.id && /ThisTurnCast_/.test(String((st.sc || {}).svar[st.fg.CheckSVar] || ''))) {
-            s.castsT = { n: T0.n, ids: T0.ids.slice(0, -1), by: (T0.by || []).slice(0, -1) }; swapped = true;
+            s.castsT = { n: T0.n, ids: T0.ids.slice(0, -1), by: (T0.by || []).slice(0, -1), from: (T0.from || []).slice(0, -1) }; swapped = true;
           }
           let condOk = false;
           try { condOk = fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }, ''); } finally { if (swapped) s.castsT = T0; }
@@ -8038,6 +8038,7 @@
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
     if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') return true; // The Chain Veil : capacités de loyauté activées ce tour
+    if (base === 'Count$ThisTurnActivated_Activated.YouCtrl+inZoneGraveyard') return true; // Laboratory Drudge : capacités de cartes du cimetière activées ce tour
     if (base === 'Count$CardNumColors') return true; // Knight of New Alara : +1/+1 par couleur de la créature affectée
     if (base === 'Count$Domain') return true;
     if (base === 'Count$Party') return true; // Archpriest of Iona, Coveted Prize, Multiclass Baldric : créatures du groupe
@@ -8457,9 +8458,10 @@
       for (const c of bfCards(s)) if (c.ctrl === you) for (const sym of String(info(s.db, c).cost || '').matchAll(/\{([^}]+)\}/g)) if (cols.some((x) => sym[1].toUpperCase().includes(x))) n++;
       n += fgForPid(s, 'Devotion', you).length;
     }
-    else if ((mm = base.match(/^Count\$ThisTurnCast_(.+)$/))) n = ((s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) || []).map((x) => s.cards[x]).filter((c) => c && fgValid(s, me, mm[1], { card: c })).length;
+    else if ((mm = base.match(/^Count\$ThisTurnCast_(.+)$/))) { const TC = (s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) ? s.castsT : { ids: [], from: [] }; n = TC.ids.map((x, j) => { const c = s.cards[x]; if (!c) return false; const fr = (TC.from || [])[j]; return fgValid(s, me, mm[1], { card: fr ? Object.assign({}, c, { castFrom: fr }) : c }); }).filter(Boolean).length; }
     else if ((mm = base.match(/^Count\$CommittedCrimeThisTurn\.(\d+)\.(\d+)$/))) n = (pst(s, you).crime || 0) > 0 ? +mm[1] : +mm[2]; // Nimble Brigand, Oko the Ringleader
     else if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') { const P0 = s.players[you] || {}; n = (P0.loyActT && s.turn && P0.loyActT.n === s.turn.n) ? P0.loyActT.k : 0; } // The Chain Veil
+    else if (base === 'Count$ThisTurnActivated_Activated.YouCtrl+inZoneGraveyard') { const P0 = s.players[you] || {}; n = (P0.gyActT && s.turn && P0.gyActT.n === s.turn.n) ? P0.gyActT.k : 0; } // Laboratory Drudge
     else if (base === 'Count$Domain') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Land')).map((c) => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter((b) => isType(s.db, c, b))))).size;
     else if (base === 'Count$Party') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Creature')).map((c) => ['Cleric', 'Rogue', 'Warrior', 'Wizard'].filter((t0) => isType(s.db, c, t0))))).size; // groupe complet = 4 rôles distincts
     else if (base === 'TriggerCountMax$Result') n = it.dmgMax != null ? it.dmgMax : (it.dmg || 0); // plus grand résultat parmi les dés du déclencheur (Farideh)
@@ -24686,6 +24688,9 @@
         }
         const chk = activateCheck(s, pid, a.id, a.idx, a);
         if (!chk.ok) { warn(s, pid, chk.why, [c.key]); return true; }
+        // « activated an ability of a card in a graveyard this turn » (Laboratory Drudge) : la carte est
+        // dans un cimetière au moment de l'activation (elle peut en sortir ensuite, le fait reste acquis)
+        if (zoneOf(s, a.id) === 'graveyard' && s.turn) { const P1 = s.players[pid]; if (P1) P1.gyActT = (P1.gyActT && P1.gyActT.n === s.turn.n) ? { n: s.turn.n, k: P1.gyActT.k + 1 } : { n: s.turn.n, k: 1 }; }
         // Coût Forge « ExileFromGrave<X/…> » (Araumi of the Dead Tide : exiler autant de cartes que d'adversaires) :
         // les cartes sont choisies AVANT le paiement du mana ; l'action repart ensuite avec gyCostDone.
         if (!a.gyCostDone) {
