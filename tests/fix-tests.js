@@ -40190,5 +40190,46 @@ t("Mathise, Surge Channeler : la table de d20 du déclencheur s'applique (et la 
   return true;
 });
 
+// Goblin Morningstar : « When this Equipment enters, roll a d20. » suivi de « 1—9 | … » / « 10—20 | … ».
+// Le déclencheur est décrit par Forge (TrigRollDice + ResultSubAbilities) : forgeTriggers remplaçait l'effet sans
+// rattacher les lignes de table, que la couverture comptait alors comme deux capacités séparées (carte « bloquée »).
+t("Goblin Morningstar : la table de d20 du déclencheur Forge est rattachée et s'applique (jeton, puis attachement)", () => {
+  const key = 'x:goblin-morningstar';
+  const forge = ['Name:Goblin Morningstar',
+    'S:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 1 | AddKeyword$ Trample | Description$ Equipped creature gets +1/+0 and has trample.',
+    'K:Equip:1 R',
+    'T:Mode$ ChangesZone | ValidCard$ Card.Self | Destination$ Battlefield | Execute$ TrigRollDice | TriggerDescription$ When CARDNAME enters, ABILITY',
+    'SVar:TrigRollDice:DB$ RollDice | Sides$ 20 | ResultSubAbilities$ 1-9:DBToken,10-20:DBTokenAttach | SpellDescription$ roll a d20.',
+    'SVar:DBToken:DB$ Token | TokenScript$ r_1_1_goblin | TokenOwner$ You | SpellDescription$ 1—9 VERT Create a 1/1 red Goblin creature token.',
+    'SVar:DBTokenAttach:DB$ Token | TokenScript$ r_1_1_goblin | TokenOwner$ You | RememberTokens$ True | SubAbility$ DBAttach | SpellDescription$ 10—20 VERT Create a 1/1 red Goblin creature token, then attach CARDNAME to it.',
+    'SVar:DBAttach:DB$ Attach | Defined$ Remembered | SubAbility$ DBCleanup',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True'].join('\n');
+  const fiche = { name: 'Goblin Morningstar', type: 'Artifact — Equipment', cost: '{1}{R}', cmc: 2,
+    text: "Equipped creature gets +1/+0 and has trample.\nEquip {1}{R}\nWhen this Equipment enters, roll a d20.\n1—9 | Create a 1/1 red Goblin creature token.\n10—20 | Create a 1/1 red Goblin creature token, then attach this Equipment to it.",
+    forge };
+  const db2 = { ...db, [key]: fiche };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const run = (roll) => {
+    const s = H.game(db2);
+    H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const id = H.add(s, 'A', key, 'hand');
+    const rnd = Math.random; Math.random = () => roll;
+    try { H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s); } finally { Math.random = rnd; }
+    const toks = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c.token);
+    return { s, id, toks };
+  };
+  // 1-9 (d20 = 2) : un jeton Goblin, l'équipement reste libre
+  const a = run(0.05);
+  if (a.toks.length !== 1 || !/Goblin/.test((db2[a.toks[0].key] || (a.s.db[a.toks[0].key] || {})).name || a.toks[0].name || '')) return '1-9 : un jeton Goblin attendu (jetons ' + a.toks.length + ')';
+  if (a.s.cards[a.id].attachedTo) return '1-9 : l’équipement ne doit pas s’attacher';
+  // 10-20 (d20 = 15) : un jeton Goblin, l'équipement s'attache à lui
+  const b = run(0.70);
+  if (b.toks.length !== 1) return '10-20 : un jeton Goblin attendu (jetons ' + b.toks.length + ')';
+  if (b.s.cards[b.id].attachedTo !== b.toks[0].id) return '10-20 : l’équipement doit s’attacher au jeton';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

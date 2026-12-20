@@ -1044,6 +1044,14 @@
       used.add(p);
       out.push({ ev: 'F:' + p.Mode, fg: p, f: {}, cond: String(p.TriggerDescription).split(',')[0], eff: hitLine, text: hitLine, fgx: p.Execute, fgOpt: !!p.OptionalDecider, fgDesc: p.TriggerDescription });
     }
+    // Table de dé : « When CARDNAME enters, roll a d20. » suivi des lignes « 1—9 | … », « 10—20 | … »
+    // (Goblin Morningstar). Quand le déclencheur est décrit par Forge, l'effet arrive sans les lignes :
+    // les rattacher comme le fait parseTriggers, sinon la couverture les compte comme des capacités à part.
+    for (const t of out) {
+      if (!t.eff || !/roll (?:a|one) d\d+\.?$/i.test(String(t.eff).trim())) continue;
+      const rows = lines2(text).filter((x) => /^\d+\s*(?:[—–-]\s*\d+\s*)?\|/.test(String(x).trim()));
+      if (rows.length && !rows.every((r) => String(t.eff).includes(r))) t.eff = String(t.eff).trim() + '\n' + rows.join('\n');
+    }
     return trig.filter((t) => !replaced.has(t.text)).concat(out);
   }
   // Capacités activées : la ligne « A:AB$ … | SpellDescription$ … » qui correspond à l'effet (entrée « A#n »)
