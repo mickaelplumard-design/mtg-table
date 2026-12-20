@@ -40063,5 +40063,44 @@ t('Crashing Wave : maîtrise de l’eau X, engagement ciblé puis répartition s
   return true;
 });
 
+t('Dargo, the Shipwrecker : sacrifices facultatifs choisis et réduction du mana réellement payé', () => {
+  const dargo = { name: 'Dargo, the Shipwrecker', type: 'Legendary Creature — Giant Pirate', cost: '{6}{R}', cmc: 7, power: '7', toughness: '5',
+    text: "As an additional cost to cast this spell, you may sacrifice any number of artifacts and/or creatures. This spell costs {2} less to cast for each permanent sacrificed this way and {2} less to cast for each other artifact or creature you've sacrificed this turn.\nTrample\nPartner",
+    forge: 'Name:Dargo, the Shipwrecker\nA:SP$ PermanentCreature | Cost$ 6 R Sac<X/Artifact;Creature/any number of artifacts and/or creatures> | AILogic$ SacToReduceCost | AdditionalDesc$ This spell costs {2} less to cast for each permanent sacrificed this way and {2} less to cast for each other artifact or creature you\'ve sacrificed this turn.\nS:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ Y | EffectZone$ All | Relative$ True\nS:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ Z | EffectZone$ All\nSVar:X:Count$xPaid\nSVar:Y:SVar$X/Times.2\nSVar:Z:PlayerCountPropertyYou$SacrificedThisTurn Artifact,Creature/Times.2\nK:Trample\nK:Partner' };
+  const mana = (name, type, text) => ({ name, type, text, cost: '{1}', power: '1', toughness: '1' });
+  for (const command of [false, true]) {
+    const s = H.game({ ...db, dargo: { ...dargo, forge: command ? dargo.forge : '' }, both: mana('Témoin double', 'Artifact Creature', 'Sacrifice this creature: You gain 1 life.'),
+      red: mana('Témoin rouge', 'Creature', '{T}: Add {R}.'), fodder: mana('Témoin artefact', 'Artifact', ''),
+      wrong: mana('Témoin enchantement', 'Enchantment', 'Sacrifice this enchantment: You gain 1 life.'),
+      petal: mana('Lotus Petal', 'Artifact', '{T}, Sacrifice this artifact: Add one mana of any color.') });
+    s.turn = { pid: 'A', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    for (const p of Object.values(s.players)) p.zones.battlefield = [];
+    const add = (key, pid = 'A') => H.add(s, pid, key, 'battlefield');
+    const both = add('both'), wrong = add('wrong'), wrongLive = add('wrong'), foe = add('fodder', 'B');
+    for (const id of [both, wrong]) { H.act(s, 'A', {type:'activate', id, idx:0}); H.resolve(s); }
+    if (![both, wrong].every((id) => s.players.A.zones.graveyard.includes(id))) return 'les deux sacrifices antérieurs doivent avoir eu lieu';
+    const red = add('red'), fodder = add('fodder'), petal = add('petal'); s.cards[red].sick = false;
+    const id = H.add(s, 'A', 'dargo', command ? 'command' : 'hand');
+    if (command) { s.cards[id].isCmd = true; s.cards[id].casts = 1; }
+    if (MT.Rules.castCheck(s, 'A', id, {castSac: [red, fodder, petal], paySrc: [petal]}).ok) return 'un artefact ne peut pas être sacrifié deux fois pour payer le même sort';
+    H.act(s, 'A', {type:'cast', id, paySrc: [red]});
+    let ch = (s.choices || []).find((v) => v.kind === 'multi');
+    if (!ch || s.stack.length) return 'le choix des sacrifices doit être proposé avant paiement même quand le coût imprimé est impayable';
+    if ([foe, wrongLive].some((id) => ch.items.some((x) => x.v === id))) return 'un permanent adverse ou du mauvais type est proposé';
+    H.act(s, 'A', {type:'choose', cid:ch.cid, values:['__cancel']});
+    if (s.choices.length || s.stack.length || s.cards[red].tapped) return 'annuler doit fermer le choix sans payer';
+    H.act(s, 'A', {type:'cast', id, paySrc: [red]});
+    ch = s.choices[0];
+    H.act(s, 'A', {type:'choose', cid:ch.cid, values:command ? [red, fodder] : [red]});
+    if (s.stack.length || !s.players.A.zones.battlefield.includes(red) || s.cards[red].tapped || !s.choices.includes(ch)) return 'un paiement insuffisant a été accepté ou a engagé/sacrifié une carte';
+    H.act(s, 'A', {type:'choose', cid:ch.cid, values:command ? [red, fodder, petal] : [red, fodder]});
+    if (!s.stack.some((it) => it.cardId === id) || !s.players.A.zones.graveyard.includes(red) || !s.players.A.zones.graveyard.includes(fodder)) return 'le sort et les sacrifices choisis doivent être payés, y compris avec le mana de la créature sacrifiée';
+    if (s.players.A.zones.graveyard.includes(petal) !== command) return 'le pétale non choisi ne doit pas servir au paiement';
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(id) || s.log.some((x) => x.msg.includes('✋'))) return 'le permanent doit se résoudre sans intervention manuelle';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

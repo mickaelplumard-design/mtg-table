@@ -3142,6 +3142,7 @@
       if ((m = l.match(/^(Persist|Undying)(?: \(|$)/i))) out.push({ k: m[1].toLowerCase() });
       if ((m = l.match(/^([A-Za-z ]*?)spells you control can't be countered/i))) out.push({ k: 'noCounter', f: m[1].trim() });
       if ((m = l.match(/^As an additional cost to cast CARDNAME, (pay X life|pay (\d+) life|sacrifice (an?|one|two) ([a-z ]+?)|discard (an?|one|two) ([a-z ]*?)cards?|exile ([a-z ]+?) from your graveyard)$/i))) out.push({ k: 'addCost', txt: m[1] });
+      if (CAST_SAC_REDUCE.test(l)) out.push({ k: 'castSacReduce' });
       // « As an additional cost to cast CARDNAME, behold an Elf and exile it » (Champions of the Perfect)
       if ((m = l.match(/^As an additional cost to cast CARDNAME, (behold .+ and exile it)$/i))) out.push({ k: 'addCost', txt: m[1], behold: true });
       // « Once during each of your turns, you may cast a creature spell from your graveyard » (Karador, Lurrus, Kess, Muldrotha…)
@@ -4587,7 +4588,7 @@
       if (canTapForMana(s, c)) { const snow = isType(s.db, c, 'Snow'); manaUnits(s, c).forEach((o) => units.push({ src: id, o, snow })); continue; }
       // Source à capacité de mana auto-sacrificielle (Trésor, Lotus Petal…) : elle paie aussi, et le plan
       // retient qu'il faut la sacrifier (plan.sacs) — sinon elle ne servait qu'à l'activation manuelle.
-      const su = sacManaUnits(s, c); if (su) { const snow = isType(s.db, c, 'Snow'); su.forEach((o) => units.push({ src: id, o, sac: 1, snow })); }
+      const su = !opt?.castSac?.includes(id) && sacManaUnits(s, c); if (su) { const snow = isType(s.db, c, 'Snow'); su.forEach((o) => units.push({ src: id, o, sac: 1, snow })); }
     }
     // Permission de paiement : le type réellement produit/dépensé ne change pas (Convergence, Solarisation).
     const anyType = !!(opt && opt.spendAnyType);
@@ -5978,6 +5979,8 @@
     if (r.ok) { r.half = half; if (sp.adventure && sp.half === 1) { if (sp.veng) r.flashback = true; else r.adventure = true; } }
     return r;
   }
+  const CAST_SAC_REDUCE = /^As an additional cost to cast (?:this spell|CARDNAME), you may sacrifice any number of artifacts and\/or creatures\. (?:This spell|CARDNAME) costs \{(\d+)\} less to cast for each permanent sacrificed this way and \{(\d+)\} less to cast for each other artifact or creature you['’]ve sacrificed this turn\.?$/im;
+  const sacReduceType = (type) => /\b(?:Artifact|Creature)\b/.test(String(type || '').split(/[—–]/)[0]);
   const WATERBEND_X = /^As an additional cost to cast (?:this spell|CARDNAME), waterbend \{X\}\./im;
   const TAP_UP_TO_X = /\btap up to X target creatures?\b/i;
   function waterbendPlan(s, pid, cost, x, extra, payEx, opt, n) {
@@ -6147,6 +6150,13 @@
       if (land && (s.players[pid].landsPlayed || 0) >= rm.lands) return { ok: false, why: rm.lands > 1 ? `Tu as déjà joué tes ${rm.lands} terrains ce tour-ci.` : 'Tu as déjà joué un terrain ce tour-ci.' };
     } else if (loc.zone === 'graveyard' && fb && !land && !way) flashback = true;
     if (land) return { ok: true, land: true, via, way };
+    const sr = !opts.copy && !opts.manual && !(way && way.hAlt?.morph) && i.text.match(CAST_SAC_REDUCE);
+    const sacOptions = sr ? bfCards(s).filter((o) => o.ctrl === pid && sacReduceType(info(s.db, o).type)
+      && !fgStat(s, 'CantSacrifice', { card: o, cost: true })).map((o) => o.id) : [];
+    const sacChosen = sr && opts.castSac != null ? opts.castSac : null;
+    if (sacChosen != null && (!Array.isArray(sacChosen) || new Set(sacChosen).size !== sacChosen.length
+        || sacChosen.some((id) => !sacOptions.includes(id)))) return { ok: false, why: 'Choix de sacrifices invalide.' };
+    const castSac = { sacOptions, sacChosen };
     const replCosts = opts.replicate != null ? replicateCosts(s, pid, c, way) : [];
     if (opts.replicate != null && (!Array.isArray(opts.replicate) || opts.replicate.length > replCosts.length ||
         opts.replicate.some((n) => !Number.isInteger(n) || n < 0 || n > 1000))) return { ok: false, why: 'Coût de duplication invalide.' };
@@ -6155,10 +6165,11 @@
     const wbN = wbX ? opts.x || 0 : 0;
     const replExtra = (opts.replicate || []).map((n, j) => replCosts[j].repeat(n)).join('') + (wbN ? `{${wbN}}` : '');
     const freeCast = (r) => {
+      if (sr) Object.assign(r, castSac);
       if (sfFlash && sfFlash.spec) r.flashTgt = sfFlash.spec;
       if (!replExtra) return Object.assign(r, { replCosts });
       const only = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
-      const { plan, waterbend } = waterbendPlan(s, pid, replExtra, opts.x || 0, 0, only && ((id) => only.has(id)), { spellCard: c, restrictedOk: c.owner !== pid }, wbN);
+      const { plan, waterbend } = waterbendPlan(s, pid, replExtra, opts.x || 0, 0, only && ((id) => only.has(id)), { spellCard: c, restrictedOk: c.owner !== pid, castSac: sacChosen }, wbN);
       return plan.ok && s.players[pid].life >= (r.lifeMV || 0) + (plan.life || 0)
         ? Object.assign(r, { plan, waterbend, replCosts }) : { ok: false, why: `Pas assez de ressources pour les coûts supplémentaires (${replExtra}).` };
     };
@@ -6170,6 +6181,12 @@
     if (loc.zone === 'hand' && i.rmods.some((m) => m.k === 'freeCmd') && bfCards(s).some((o) => o.ctrl === pid && o.isCmd)) return freeCast({ ok: true, plan: null, tax: 0, via: '(tu contrôles un commandant)', flashback, freeBy: true });
     const tax = loc.zone === 'command' ? 2 * (c.casts || 0) : 0;
     let adj = 0; const adjTxt = []; let colorCut = null;
+    if (sr) {
+      const P = s.players[pid];
+      const prev = s.turn && P.sacTn === s.turn.n ? (P.sacL || []).filter((e) => sacReduceType(e.type || s.db[e.key]?.type)).length : 0;
+      const rebate = prev * +sr[2] + (sacChosen || []).length * +sr[1];
+      if (rebate) { adj -= rebate; adjTxt.push('−' + rebate); }
+    }
     const fgOk = (m) => (!m.fg || fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c })) && fgRc(m);
     const PC0 = s.players[pid]; const firstSp = !(PC0.castT && s.turn && PC0.castT.n === s.turn.n && PC0.castT.k > 0);
     function fgRc(m) { const o = s.cards[m.srcId]; if (!m.fp || !o) return true;
@@ -6328,11 +6345,20 @@
       for (const col of 'WUBRG') { const n0 = String(cost); const nx = n0.replace('{' + col + '}', ''); if (nx !== n0) cost = nx; }
     }
     // Mana « restreint » (Vermine voleuse) : autorisé seulement si le sort n'appartient pas au lanceur
-    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid), spellCard: c, spendAnyType };
+    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid), spellCard: c, spendAnyType, castSac: sacChosen };
     // Paiement manuel : le joueur a choisi les sources à engager (les autres ne servent pas à ce sort)
     const payOnly = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
     const payEx = payOnly ? ((id) => payOnly.has(id) && (!mResOk || mResOk(id))) : (mResOk || undefined);
     let { plan, waterbend } = waterbendPlan(s, pid, cost, opts.x || 0, tax + adj + red, payEx, castOpt, wbN);
+    // Pour l’aperçu seulement, chercher un paiement qui laisse assez de permanents à sacrifier.
+    // Une source qui se sacrifie pour du mana ne peut pas aussi payer le coût supplémentaire.
+    if (!plan.ok && sr && !sacChosen) for (let n = sacOptions.length; n > 0;) {
+      const trial = planPay(s, pid, cost, opts.x || 0, tax + adj + red - n * +sr[1], payEx, castOpt);
+      if (!trial.ok) break;
+      const remaining = sacOptions.length - trial.sacs.filter((id) => sacOptions.includes(id)).length;
+      if (remaining >= n) { plan = trial; break; }
+      n = remaining;
+    }
     // « You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast »
     // (Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation) : coût alternatif employé
     // quand le coût imprimé n'est pas payable.
@@ -6370,7 +6396,7 @@
       for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j), { spendAnyType }); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
     }
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.`, cost, adj, tax };
-    return { ok: true, plan, tax, via, flashback, adj, way, convoke, waterbend, delve, replCosts, flashTgt: sfFlash && sfFlash.spec ? sfFlash.spec : undefined };
+    return { ok: true, plan, tax, via, flashback, adj, way, convoke, waterbend, delve, replCosts, ...(sr ? castSac : {}), flashTgt: sfFlash && sfFlash.spec ? sfFlash.spec : undefined };
   }
 
   // Cascade / découverte : exiler du dessus jusqu'à une carte non-terrain de valeur ≤ max, la lancer gratuitement (sinon en main pour découverte),
@@ -6448,6 +6474,12 @@
     if (askReplicate) opts = Object.assign({}, opts, { replicate: [] });
     let chk = castCheck(s, pid, id, opts);
     const c = s.cards[id];
+    if (chk.ok && chk.sacOptions?.length && chk.sacChosen == null) {
+      addMulti(s, pid, `${St().cardName(s, c)} : quels artefacts ou créatures sacrifier pour lancer ce sort ?`,
+        chk.sacOptions.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false }))
+          .concat({ v: '__cancel', label: 'Annuler le lancement (sélectionner seul)', sel: false }), { op: 'castSacReduce', id, opts }, c.key);
+      return null;
+    }
     if (chk.ok && opts.x == null && !opts.manual && c && WATERBEND_X.test(info(s.db, c).text)) {
       addPick(s, pid, `Maîtrise de l’eau — ${St().cardName(s, c)} : saisis la valeur de X (0 est permis).`, ['0', 'Annuler'], { op: 'waterbendCastX', id, opts }, c.key, 0);
       return null;
@@ -6576,6 +6608,12 @@
     if (item && opts.targets && opts.targets.length) item.taxTgtPaid = true; // taxe ciblée déjà comptée par castCheck (cibles fournies)
     if (item && treSpent) item.treSpent = true;
     if (item) item.paySnap = paySnapS;
+    for (const id of chk.sacChosen || []) {
+      const o = s.cards[id];
+      St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
+      L(s, pid, `${pn(s, pid)} sacrifie §0 pour lancer §1.`, [o.key, c.key]);
+      fire(s, 'F:Sacrificed', { pid, card: o });
+    }
     // Victime payée : la créature est sacrifiée (coût payé au lancement) et le sort est copié (702.153a) ;
     // la copie d'un sort de permanent devient un jeton à la résolution.
     if (item && opts.casualty) {
@@ -19628,7 +19666,7 @@
         s.lastSac = { id: ctx.card.id, key: ctx.card.key, pid: ctx.pid, turn: s.turn ? s.turn.n : 0, pow: num((d0.power != null ? d0.power : pt(s, ctx.card).p)), tou: num((d0.toughness != null ? d0.toughness : pt(s, ctx.card).t)) }; }
       const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; P.sacL = []; } P.sacN++;
         if (!P.sacL) P.sacL = [];
-        if (ctx.card) P.sacL.push({ key: ctx.card.key, owner: ctx.card.owner || ctx.pid, token: !!(ctx.card.token || ctx.card.isToken) }); // « a Food » (Bonecache Overseer, Elanor Gardner)
+        if (ctx.card) P.sacL.push({ key: ctx.card.key, owner: ctx.card.owner || ctx.pid, token: !!(ctx.card.token || ctx.card.isToken), type: ctx.card.lastBfType }); // dernière information connue au sacrifice
         if (!ctx.card || !(ctx.card.token || ctx.card.isToken)) { P.sacNTn = s.turn.n; P.sacNTN = (P.sacNTN || 0) + 1; } // Evendo : permanent non-jeton
         } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); fire(s, 'oppSacrifice', ctx); }
     if (ev === 'F:CounterAdded') fire(s, 'counterOnAny', ctx);
@@ -20502,6 +20540,16 @@
     L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (§0).`, [key], 'sys');
   }
   function answerMulti(s, ch, values) {
+    if (ch.op?.op === 'castSacReduce') {
+      const selected = values.filter((v) => v !== '__cancel');
+      if (!selected.length && values.includes('__cancel')) return;
+      const { id, opts } = ch.op;
+      const next = { ...opts, castSac: selected };
+      const chk = castCheck(s, ch.pid, id, next);
+      if (!chk.ok) { s.choices.unshift(ch); warn(s, ch.pid, chk.why, [ch.key]); return; }
+      cast(s, ch.pid, id, next);
+      return;
+    }
     if (ch.op?.op === 'surveilDoorWin') {
       const chosen = new Set(values || []);
       const lib = s.players[ch.pid].zones.library;

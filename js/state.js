@@ -219,6 +219,9 @@
       return;
     }
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
+    if (from.zone === 'battlefield' && to.zone !== 'battlefield' && s.phase === 'game' && MT.Rules) {
+      c.lastBfType = MT.Rules.info(s.db, c).type;
+    }
     const death = s.phase === 'game' && from.zone === 'battlefield' && to.zone === 'graveyard' && MT.Rules
       ? MT.Rules.attachmentDeathContext(s, id) : null;
     // Une copie n'existe que sur le champ de bataille : en sortant, la carte reprend son identité (706.9c)
