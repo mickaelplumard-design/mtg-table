@@ -3063,6 +3063,8 @@
       if (/^You may play lands from your graveyard/i.test(l)) out.push({ k: 'gyLands' });
       if (/You may play lands from the top of your library/i.test(l)) out.push({ k: 'topLands' });
       if (/You may play the top card of your library/i.test(l)) out.push({ k: 'topAll' });
+      // Fortune Teller's Talent (niveau 2) : « As long as you've cast a spell this turn, you may play cards from the top of your library. »
+      if ((m = l.match(/^(?:As long as you['’]ve cast a spell this turn, )?you may play cards from the top of your library/i))) out.push({ k: 'topAll', castThisTurn: /cast a spell this turn/i.test(l) });
       if ((m = l.match(/You may cast ([a-z ]*?)spells from the top of your library/i))) out.push({ k: 'topSpells', f: m[1].trim() });
       if (/You may look at the top card of your library any time/i.test(l)) out.push({ k: 'lookTop' });
       if (/^Play with the top card of your library revealed/i.test(l)) out.push({ k: 'revealTop' });
@@ -3073,6 +3075,9 @@
       if ((m = l.match(/(?:^|, )(other )?([a-z ]*?)spells ((?:you cast |of the chosen type )*)cost \{(\d+)\} less to cast/i)))
         out.push({ k: 'reduce', n: +m[4], f: m[2].trim(), other: !!m[1], chosen: /chosen/i.test(m[3] || ''), all: !/you cast/i.test(l), emin: /command zone/i.test(l),
           per: /for each 1 life your opponents have lost this turn/i.test(l) ? 'oppLostLife' : null }); // Rakdos, Lord of Riots
+      // « Spells you cast from anywhere other than your hand cost {2} less to cast » (Fortune Teller's Talent, niveau 3) :
+      // la remise ne vaut que si la carte n'est pas lancée depuis la main (loc.zone ≠ 'hand').
+      if ((m = l.match(/^Spells you cast from (?:anywhere other than|outside) your hand cost \{(\d+)\} less to cast/i))) out.push({ k: 'reduce', n: +m[1], f: '', notHand: true });
       if ((m = l.match(/^([a-z ]*?)spells (your opponents cast )?cost \{(\d+)\} more to cast/i))) out.push({ k: 'tax', n: +m[3], f: m[1].trim(), opp: !!m[2] });
       if (/^You may cast CARDNAME from your graveyard/i.test(l)) out.push({ k: 'selfGy' });
       if (/^You may choose not to untap CARDNAME during your untap step\.?$/i.test(l)) out.push({ k: 'optUntap' }); // 502.4
@@ -4259,7 +4264,7 @@
           case 'flash': if (mine) r.flash.push(m.f); else used = false; break;
           case 'nomax': if (mine || (m.who === 'Player') || (m.who === 'Opponent' && !mine)) r.nomax = true; else used = false; break;
           case 'maxhand': if (m.who === 'Opponent') { if (mine) used = false; else r.maxHand = Math.max(0, r.maxHand + m.n); } else if (mine) r.maxHand = Math.max(0, m.n); else used = false; break;
-          case 'gyLands': case 'topLands': case 'topAll': case 'lookTop': case 'revealTop': if (mine) r[m.k] = true; else used = false; break;
+          case 'gyLands': case 'topLands': case 'topAll': case 'lookTop': case 'revealTop': if (mine && !(m.castThisTurn && !(s.castsT && s.turn && s.castsT.n === s.turn.n && (s.castsT.by || []).includes(pid)))) r[m.k] = true; else used = false; break;
           case 'topSpells': if (mine) r.topSpells.push(m.f); else used = false; break;
           case 'fgTop': if (mine) r.fgTop.push(Object.assign({ srcId: c.id }, m)); else used = false; break;
           case 'fgEscape': if (mine) (r.fgEscape = r.fgEscape || []).push(Object.assign({ srcId: c.id }, m)); else used = false; break;
@@ -6270,7 +6275,7 @@
       if (!host || !/EnchantedBy$/.test(m.vt)) return false;
       const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       return tgs.length ? tgs.some((t) => t.id === host.id) : true; };
-    for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f) && fgOk(m) && tgtOk(m)) {
+    for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && !(m.notHand && loc.zone === 'hand') && matchF(s, c, m.f) && fgOk(m) && tgtOk(m)) {
       if (m.colors) { (colorCut = colorCut || []).push(...m.colors); continue; } // réduction de mana coloré (Edgewalker : « {W}{B} de moins »)
       const kk = m.per === 'oppLostLife' ? living(s).reduce((a, q) => a + (q === pid ? 0 : (pst(s, q).lost || 0)), 0) : 1;
       const nn = m.sharedExileTypes ? sharedExileTypeCount(s, s.cards[m.srcId], i.type) : m.n * kk;

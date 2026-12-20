@@ -40892,5 +40892,42 @@ t('Shadow the Hedgehog : split second si le mana d’un artefact a payé le sort
   return true;
 });
 
+t("Fortune Teller's Talent : niveau 2 joue le dessus après un sort, niveau 3 remise hors main", () => {
+  const dbF = Object.assign({}, db, {
+    ftt826: { key: 'ftt826', name: "Fortune Teller's Talent", type: 'Enchantment — Class', cmc: 1, cost: '{U}',
+      text: "(Gain the next level as a sorcery to add its ability.)\nYou may look at the top card of your library any time.\n{2}{U}: Level 2\nAs long as you've cast a spell this turn, you may play cards from the top of your library.\n{2}{U}: Level 3\nSpells you cast from anywhere other than your hand cost {2} less to cast." },
+    opt826: { key: 'opt826', name: 'Prophétie factice', type: 'Instant', cmc: 2, cost: '{1}{R}', text: 'Piochez une carte.' },
+    fb826: { key: 'fb826', name: 'Éclair à rappel', type: 'Instant', cmc: 3, cost: '{2}{R}', text: 'Éclair à rappel inflige 3 blessures à n’importe quelle cible.\nFlashback {4}{R}' },
+    bear826: { key: 'bear826', name: 'Ours factice', type: 'Creature — Bear', cmc: 2, cost: '{1}{G}', power: '2', toughness: '2', text: '' },
+  });
+  const R = MT.Rules;
+  const s = H.game(dbF);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const ftt = H.add(s, 'A', 'ftt826', 'battlefield');
+  s.cards[ftt].level = 2;
+  const topBear = H.add(s, 'A', 'bear826', 'library');
+  s.players.A.zones.library.unshift(s.players.A.zones.library.pop()); // la carte ajoutée passe au-dessus
+  H.lands(s, 'A', k('Mountain'), 2); H.lands(s, 'A', k('Forest'), 2);
+  if (R.castCheck(s, 'A', topBear, {}).ok) return 'sans sort lancé ce tour, le dessus ne doit pas être jouable';
+  const inst = H.add(s, 'A', 'opt826', 'hand');
+  H.act(s, 'A', { type: 'cast', id: inst }); H.resolve(s);
+  if (H.zone(s, inst) !== 'graveyard') return 'le sort de la main doit se résoudre (' + H.zone(s, inst) + ')';
+  const chkTop = R.castCheck(s, 'A', topBear, {});
+  if (!chkTop.ok) return 'après un sort lancé ce tour, la carte du dessus doit être jouable : ' + chkTop.why;
+  // niveau 3 : flashback {4}{R} (5 manas) depuis le cimetière, 3 montagnes → 3 manas grâce à la remise {2}
+  s.cards[ftt].level = 3;
+  const gyInst = H.add(s, 'A', 'fb826', 'graveyard');
+  H.lands(s, 'A', k('Mountain'), 1);
+  for (const id of s.players.A.zones.battlefield || []) { const o = s.cards[id]; if (o && o.ctrl === 'A') o.tapped = false; }
+  const chkGy = R.castCheck(s, 'A', gyInst, {});
+  if (!chkGy.ok) return 'le sort au cimetière doit être lançable (flashback, remise de 2) : ' + chkGy.why;
+  if (chkGy.adj !== -2) return 'la remise hors main doit être de 2 (adj = ' + chkGy.adj + ')';
+  const handInst = H.add(s, 'A', 'fb826', 'hand');
+  const chkHand = R.castCheck(s, 'A', handInst, { force: true });
+  if (chkHand.adj !== 0) return 'un sort de la main ne doit pas bénéficier de la remise (adj = ' + chkHand.adj + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
