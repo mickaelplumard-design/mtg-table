@@ -674,10 +674,12 @@
         // « unblocked » (Throatseeker, Evil Boros Charm…) : attaquante et aucune créature ne la bloque
         if (x === 'unblocked') return !!(s.combat && s.combat.attackers && s.combat.attackers[c.id]) && !(s.combat.blockers && s.combat.blockers[c.id]);
         // « Creature.attackingYou » (Trouble in Pairs) : la créature attaque le CONTRÔLEUR de la source
-        // (le joueur, ou un planeswalker qu'il contrôle).
-        if (x === 'attackingYou') { const C = s.combat || {};
-          if ((C.attackers || {})[c.id] === (src && src.ctrl)) return true;
-          const pw = (C.pw || {})[c.id]; return !!(pw && s.cards[pw] && s.cards[pw].ctrl === (src && src.ctrl)); }
+        // (le joueur, ou un planeswalker qu'il contrôle). Pour une condition d'activation (actPid), « you »
+        // est le joueur qui active (« IsPresent$ Card.Self+attackingYou » de Capricopian : seule la cible
+        // attaquée peut activer).
+        if (x === 'attackingYou') { const C = s.combat || {}; const you0 = (o && o.actPid != null) ? o.actPid : (src && src.ctrl);
+          if ((C.attackers || {})[c.id] === you0) return true;
+          const pw = (C.pw || {})[c.id]; return !!(pw && s.cards[pw] && s.cards[pw].ctrl === you0); }
         // « Creature.attacking Opponent » (Martial Impetus, Oviya) : la créature attaque un adversaire du contrôleur de la source
         if (x === 'attacking Opponent') { const C = s.combat || {}; const ctrl = src && src.ctrl;
           const dp = (C.attackers || {})[c.id]; if (dp != null && s.players[dp] && dp !== ctrl) return true;
@@ -1043,7 +1045,7 @@
       const own = (x) => x.replace(/\binto (?:its owner s|your|their) graveyard\b/g, 'into graveyard');
       const e2 = own(e);
       // la description commence parfois par le coût (« +1: … ») : on compare avec et sans
-      const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => own(fgNorm(durN(x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, ''))));
+      const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => own(fgNorm(durN(x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '').replace(/\s*Only the player [^.]*may activate this ability[^.]*\./gi, ''))));
       let k = sc.abil.findIndex((p) => p.AB && p.SpellDescription && ds(p).some((x) => x === e2));
       // description partielle (la suite est dans les sous-capacités) : début du texte, sans ambiguïté
       // texte reformulé (« you draw a card and lose 1 life » / « … and you lose 1 life ») : le plus proche, sans ambiguïté
@@ -1055,6 +1057,10 @@
         if (sc.abil[k].ActivationZone) a.zone = String(sc.abil[k].ActivationZone).toLowerCase(); // « ActivationZone$ Exile » (Torrent Elemental) : capacité activable depuis l'exil
         if (sc.abil[k].Exhaust === 'True') a.onceTurn = true;
         if (sc.abil[k].PlayerTurn === 'True') a.myTurn = true;
+        // « Activator$ Player » = n'importe quel joueur peut l'activer (Capricopian, Armageddon Clock, Xantcha) ;
+        // « ActivationPhases$ Declare Attackers » = fenêtre d'activation (étape de déclaration des attaquantes).
+        if (sc.abil[k].Activator === 'Player') a.anyPlayer = true;
+        if (sc.abil[k].ActivationPhases) a.actPhases = String(sc.abil[k].ActivationPhases).split(',').map((x) => x.trim().replace(/\s+/g, '')).join(',');
         const en = String(sc.abil[k].Cost || '').match(/(?:^|\s)PayEnergy<(\d+)>(?:\s|$)/);
         if (en) a.payEnergy = +en[1]; }
     }
@@ -2193,7 +2199,7 @@
         if (!cmp(items.filter((x) => fgValid(s, c, pres, x)).length, k('Compare'))) return false;
       } else {
         const pool = zone === 'battlefield' ? bfCards(s) : [].concat(...s.order.map((q) => (s.players[q].zones[zone] || []).map((id) => s.cards[id]))).filter(Boolean);
-        if (!cmp(pool.filter((x) => fgValid(s, c, pres, { card: x, trigId: tgid })).length, pre ? k('Compare') : p.PresentCompare)) return false;
+        if (!cmp(pool.filter((x) => fgValid(s, c, pres, { card: x, trigId: tgid, actPid: ctx && ctx.actPid })).length, pre ? k('Compare') : p.PresentCompare)) return false;
       }
       }
     }
@@ -2471,6 +2477,10 @@
       if (!(cost.includes('{') || loy || /^(sacrifice|discard|pay|remove|exile|tap|return|put)/i.test(cost))) continue;
       let effect = m[2].trim();
       const anyP = /any player may activate this ability/i.test(effect); // « Any player may activate this ability. »
+      // « Only the player CARDNAME is attacking may activate this ability and only during the declare attackers step. »
+      // (Capricopian) : seule la cible attaquée peut activer, et seulement à la déclaration des attaquantes.
+      const actDef = /only the player (?:CARDNAME|this creature|~) is attacking may activate this ability/i.test(effect);
+      const actPh = actDef && /only during the declare attackers step/i.test(effect);
       const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy;
       const myTurn = /Activate only during your turn/i.test(effect);
       const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect) || /^Exhaust\b/i.test(cost); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen) ; « Exhaust — {4}: … » (Bitter Work)
@@ -2499,10 +2509,11 @@
       effect = effect.replace(/\s*Activate only if you['’]ve paid or lost (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
       if (anyP) effect = effect.replace(/\s*Any player may activate this ability[^.]*\.?/gi, '').trim();
+      if (actDef) effect = effect.replace(/\s*Only the player (?:CARDNAME|this creature|~) is attacking may activate this ability(?: and only during the declare attackers step)?\.?/gi, '').trim();
       const en = cost.match(/(?:^|,\s*)(?:pay\s+)?(?:(\d+|[a-z]+(?:-[a-z]+)?)\s+)?((?:\{E\})+)(?=\s*(?:,|$))/i);
       const enWords = en && en[1] ? en[1].toLowerCase().split('-') : [];
       const payEnergy = en ? (enWords.length ? enWords.reduce((sum, w) => sum + (ENERGY_NUM[w] ?? +w), 0) : en[2].length / 3) : undefined;
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
         // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
         // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
         cost, effect, tap: /\{T\}/.test(cost), mana: !(loy && WALKER_MANA_PER_WALKER.test(effect)) && /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
@@ -7783,7 +7794,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -10197,8 +10208,11 @@
         }
         return out.filter((o) => o.pid ? s.players[o.pid] : o.card || o.sid);
       };
-      // Condition de l'effet (« If you control … », « if it's a Vampire ») : sinon on passe à la suite de la chaîne
-      if (!fgCond(s, me, sc, p, it, ctx, '') || !fgCond(s, me, sc, p, it, ctx, 'Condition', (d) => defd(d))) continue;
+      // Condition de l'effet (« If you control … », « if it's a Vampire ») : sinon on passe à la suite de la chaîne.
+      // Pour une capacité ACTIVÉE, « you » = le joueur qui active (it.ctrl) : « IsPresent$ Card.Self+attackingYou »
+      // (Capricopian) n'est vraie que pour la cible attaquée.
+      const condCtx = it.kind === 'ability' && it.ctrl ? Object.assign({}, ctx, { actPid: it.ctrl }) : ctx;
+      if (!fgCond(s, me, sc, p, it, condCtx, '') || !fgCond(s, me, sc, p, it, condCtx, 'Condition', (d) => defd(d))) continue;
       // « … unless its controller pays {N} / 3 life » : le joueur choisit ; s'il paie, l'effet de ce nœud n'a pas lieu
       if (p.UnlessCost != null && ctx.unl !== name) {
         // « … unless they tap that permanent » (Charismatic Conqueror) : le payeur ENGAGE un permanent du filtre
@@ -13275,7 +13289,7 @@
             L(s, ctrl, `🌬 §1 est maîtrisé(e) par l'air depuis la pile : exilé(e), son propriétaire peut le/la lancer pour {2}.`, [cc.key]);
           }
           if (k) fire(s, 'F:ElementalBend', { pid: ctrl }); break; }
-        case 'ChangeCombatants': { const c = cards('Targeted').find((x) => onBf(x) && s.combat && s.combat.attackers[x.id]); if (!c) break; // Misleading Signpost
+        case 'ChangeCombatants': { const c = (p.Defined ? cards(p.Defined) : cards('Targeted')).find((x) => onBf(x) && s.combat && s.combat.attackers[x.id]); if (!c) break; // Misleading Signpost, Capricopian
           const opts = [], labels = []; for (const q of living(s)) if (q !== c.ctrl) { opts.push(q); labels.push(pn(s, q)); for (const w of bfCards(s)) if (w.ctrl === q && isType(s.db, w, 'Planeswalker')) { opts.push(w.id); labels.push(St().cardName(s, w)); } }
           addPick(s, ctrl, `${St().cardName(s, me)} : qui ${St().cardName(s, c)} attaque-t-elle ?`, opts, { op: 'fgPick', what: 'reatk', id: c.id, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, labels);
           return; }
@@ -18562,6 +18576,15 @@
       [/^you may choose new targets for that spell or ability$/i, () => {}],
       [/^you choose one result$/i, () => {}],
       [/^return up to two creature cards put into graveyards this way to the battlefield under your control$/i, () => { const ids = Object.values(s.cards).filter((c) => c && isCreature(s.db, c) && zoneOf(s, c.id) === 'graveyard').slice(0, 2); for (const c of ids) St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true); }],
+      // « … then you may reselect which player CARDNAME is attacking » (Capricopian) : même menu que le chemin
+      // Forge (ChangeCombatants → addPick op fgPick what reatk, la réponse vit dans answerPick).
+      [/^reselect which player (?:CARDNAME|this creature|this permanent) is attacking\.?$/i, () => {
+        const c = (it.srcId && s.cards[it.srcId]) || null;
+        if (!c || !s.combat || !s.combat.attackers || !s.combat.attackers[c.id]) return;
+        const opts = [], labels = []; for (const q of living(s)) if (q !== c.ctrl) { opts.push(q); labels.push(pn(s, q)); }
+        if (!opts.length) return;
+        addPick(s, it.ctrl, `${St().cardName(s, c)} : qui ${St().cardName(s, c)} attaque-t-elle ?`, opts, { op: 'fgPick', what: 'reatk', id: c.id, it, srcId: c.id }, it.key, 0, labels);
+      }],
       [/^1[^0-9]+14\s*\|\s*Choose any number of creatures\.\s*·\s*15[^0-9]+20\s*\|\s*You choose which creatures block this turn and how those creatures block\.?$/i, () => {}],
     ];
     const compiled = P.map(([re, fn]) => [new RegExp(re.source.replace(/NW/g, NW), 'i'), fn]);
@@ -21885,7 +21908,7 @@
         if (fe && st.unchosen) { me.fgMem = ch2.slice(); forgeRun(s, o.it, fe.sc, st.unchosen, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
         me.fgMem = []; }
       if (o.what === 'pilesep') { if (!s.players[value]) return false; o.st.sep = value; pilesNext(s, o.st); return true; }
-      if (o.what === 'reatk') { const cb = s.combat; if (cb && cb.attackers[o.id]) { if (s.players[value]) { cb.attackers[o.id] = value; delete cb.pw[o.id]; } else if (s.cards[value]) { cb.attackers[o.id] = s.cards[value].ctrl; cb.pw[o.id] = value; } L(s, ch.pid, `§1 attaque maintenant ${s.players[value] ? pn(s, value) : St().cardName(s, s.cards[value])} (§0).`, [ch.key, s.cards[o.id].key]); } }
+      if (o.what === 'reatk') { if (!(ch.options || []).includes(String(value))) return false; const cb = s.combat; if (cb && cb.attackers[o.id]) { if (s.players[value]) { cb.attackers[o.id] = value; delete cb.pw[o.id]; } else if (s.cards[value]) { cb.attackers[o.id] = s.cards[value].ctrl; cb.pw[o.id] = value; } L(s, ch.pid, `§1 attaque maintenant ${s.players[value] ? pn(s, value) : St().cardName(s, s.cards[value])} (§0).`, [ch.key, s.cards[o.id].key]); } }
       if (o.what === 'blight') { const c = s.cards[value]; if (!c || zoneOf(s, value) !== 'battlefield' || c.ctrl !== ch.pid) return false; const got = addCtr(s, c, '-1/-1', o.n); L(s, ch.pid, `${pn(s, ch.pid)} : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [ch.key, c.key]); }
       if (o.what === 'ctrlist') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return false; const kk = FG_CTR[String(value)] || String(value).toLowerCase(); const got = addCtr(s, c, kk, o.n || 1); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [ch.key, c.key]); }
       if (o.what === 'existctr') { const kk = String(value); if (!kk) return false;
@@ -24101,7 +24124,7 @@
     const txtCond = !!ab.actIf || /loyalty counters among/i.test(String(ab.effect || '')) || /creatures died this turn/i.test(String(ab.effect || ''))
       || /created a token this turn/i.test(String(ab.effect || '')) || /^Boast\b/i.test(String(ab.cost || ''));
     if (ndSVar && !ndCond && txtCond) return true;
-    try { return !!fgCond(s, c, sc, nd, { ctrl: pid }, { me: c, src: c, lki: [] }); } catch (e) { return true; }
+    try { return !!fgCond(s, c, sc, nd, { ctrl: pid }, { me: c, src: c, lki: [], actPid: pid }); } catch (e) { return true; }
   }
   // Coût d'activation Forge « ExileFromGrave<X/…> » (Araumi of the Dead Tide : X = nombre d'adversaires ;
   // Painbringer, Winter Cursed Rider…). Renvoie { n, flt } quand le nombre est fixé (chiffre, PlayerCountOpponents$Amount,
@@ -24204,9 +24227,18 @@
     const fromCmd = zn === 'command' && ab0 && c.owner === pid && /^Put CARDNAME onto the battlefield from the command zone\.?$/i.test(String(ab0.effect || '').trim());
     // Capacité activée depuis l'exil (Forge ActivationZone$ Exile) : « Put CARDNAME from exile onto the battlefield tapped » (Torrent Elemental)
     const fromExile = zn === 'exile' && ab0 && c.owner === pid && ab0.zone === 'exile';
-    if (!c || (!fromHand && !fromGy && !fromCmd && !fromExile && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
+    if (!c || (!fromHand && !fromGy && !fromCmd && !fromExile && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && (ab0.anyPlayer || ab0.actDef) && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
     if (zn === 'battlefield' && ab0 && (/\bDiscard CARDNAME(?=$|,| from your hand)/i.test(ab0.cost) || /\bExile CARDNAME from your hand\b/i.test(ab0.cost))) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
+    // « Only the player CARDNAME is attacking may activate this ability and only during the declare attackers step »
+    // (Capricopian) : seul le joueur attaqué active, et seulement à l'étape de déclaration des attaquantes.
+    if (!opts.force && ab.actDef && !(s.combat && s.combat.attackers && s.combat.attackers[id] === pid))
+      return { ok: false, why: 'Seul le joueur que §0 attaque peut activer cette capacité.' };
+    if (!opts.force && ab.actPhases && !fgPhaseActive(s, ab.actPhases)) {
+      const LBL = { Upkeep: 'ton étape d’entretien', Draw: 'ton étape de pioche', Main1: 'ta phase principale', Main2: 'ta seconde phase principale', BeginCombat: 'le début du combat', DeclareAttackers: 'l’étape de déclaration des attaquantes', DeclareBlockers: 'l’étape de déclaration des bloqueurs', FirstStrikeCombatDamage: 'l’étape des blessures de combat (initiative)', CombatDamage: 'l’étape des blessures de combat', EndCombat: 'la fin du combat', End: 'ton étape de fin', Cleanup: 'l’étape de nettoyage' };
+      const lbl = String(ab.actPhases).split(',').map((x) => LBL[x.trim()]).filter(Boolean)[0] || 'la phase indiquée';
+      return { ok: false, why: `§0 ne peut être activée que pendant ${lbl}.` };
+    }
     if (ab.craft && !opts.force) { const min = ab.craft.min || 4; const n = craftCands(s, pid, c, ab.craft).length;
       if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler (${n} disponible(s)).` }; }
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité

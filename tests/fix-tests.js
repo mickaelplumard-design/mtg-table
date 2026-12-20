@@ -39112,5 +39112,52 @@ t('Lazav, Familiar Stranger : crime → marqueur, exil d’une carte d’un cime
   } finally { H.yes = oldYes; H.pickValue = oldPick; }
 });
 
+// Capricopian : « {2}: Put a +1/+1 counter on this creature, then you may reselect which player this creature
+// is attacking. Only the player this creature is attacking may activate this ability and only during the
+// declare attackers step. » (Forge : Activator$ Player, IsPresent$ Card.Self+attackingYou,
+// ActivationPhases$ Declare Attackers, SubAbility ChangeCombatants Defined$ Self.)
+t('Capricopian : seule la cible attaquée active, à la déclaration des attaquantes ; marqueur et réattaque', () => {
+  const FC = "Name:Capricopian\nK:etbCounter:P1P1:X\nSVar:X:Count$xPaid\nA:AB$ PutCounter | Cost$ 2 | Activator$ Player | IsPresent$ Card.Self+attackingYou | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1 | SubAbility$ DBReselect | ActivationPhases$ Declare Attackers | AILogic$ AlwaysWithNoTgt | SpellDescription$ Put a +1/+1 counter on CARDNAME, then you may reselect which player CARDNAME is attacking. Only the player CARDNAME is attacking may activate this ability and only during the declare attackers step. (It can't attack its controller.)\nSVar:DBReselect:DB$ ChangeCombatants | Defined$ Self | AILogic$ WeakestOppExceptCtrl | Attacking$ Player.OpponentOf CardController";
+  const CAPT = "This creature enters with X +1/+1 counters on it.\n{2}: Put a +1/+1 counter on this creature, then you may reselect which player this creature is attacking. Only the player this creature is attacking may activate this ability and only during the declare attackers step. (It can't attack its controller.)";
+  const capData = (forge) => ({ key: 'capric', name: 'Capricopian', type: 'Creature — Goat Hydra', cost: '{X}{G}', cmc: 1, power: '0', toughness: '0', text: CAPT, forge });
+  const setup = (forge) => {
+    const dbC = Object.assign({}, db, { capric: capData(forge) });
+    const s = H.game3(dbC); s.turn = { pid: 'A', n: 4, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+    const id = H.add(s, 'A', 'capric', 'battlefield');
+    s.cards[id].counters = { '+1/+1': 1 };
+    const l1 = H.add(s, 'B', k('Island'), 'battlefield'), l2 = H.add(s, 'B', k('Island'), 'battlefield');
+    H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.combat = { attackers: { [id]: 'B' }, pw: {}, blockers: {}, dmg: {} };
+    const acts = MT.Rules.info(s.db, s.cards[id]).acts || [];
+    const idx = acts.findIndex((a) => a.actDef || a.anyPlayer);
+    return { s, id, l1, l2, idx, acts };
+  };
+  for (const forge of [FC, null]) {
+    const lbl = forge ? 'Forge' : 'texte seul';
+    const { s, id, l1, l2, idx } = setup(forge);
+    if (idx < 0) return lbl + ' : capacité {2} absente';
+    if (!MT.Rules.activateCheck(s, 'B', id, idx, {}).ok) return lbl + ' : le joueur attaqué (B) devrait pouvoir activer → ' + JSON.stringify(MT.Rules.activateCheck(s, 'B', id, idx, {}));
+    if (MT.Rules.activateCheck(s, 'A', id, idx, {}).ok) return lbl + ' : le contrôleur (A) ne doit pas pouvoir activer sa créature';
+    if (MT.Rules.activateCheck(s, 'C', id, idx, {}).ok) return lbl + ' : un joueur non attaqué (C) ne doit pas pouvoir activer';
+    const step0 = s.turn.step; s.turn.step = 'main1';
+    const hors = MT.Rules.activateCheck(s, 'B', id, idx, {});
+    s.turn.step = step0;
+    if (hors.ok || !/attaquantes/i.test(hors.why || '')) return lbl + ' : hors déclaration des attaquantes, refus attendu → ' + JSON.stringify(hors);
+    H.act(s, 'B', { type: 'tapMana', id: l1 }); H.act(s, 'B', { type: 'tapMana', id: l2 });
+    if (!MT.Rules.action(s, 'B', { type: 'activate', id, idx })) return lbl + ' : activation refusée par le moteur';
+    for (let i = 0; i < 6 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+    if ((s.cards[id].counters || {})['+1/+1'] !== 2) return lbl + ' : marqueur +1/+1 posé = ' + JSON.stringify(s.cards[id].counters);
+    const ch = (s.choices || [])[0];
+    if (!ch) return lbl + ' : aucune question « quel joueur attaque-t-elle ? » | ' + JSON.stringify(H.log(s, 5));
+    const ops = (ch.options || []).map(String);
+    if (!ops.includes('C') || !ops.includes('B') || ops.includes('A')) return lbl + ' : options de réattaque = ' + JSON.stringify(ops);
+    MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: 'C' });
+    if ((s.choices || []).length) return lbl + ' : la question n’a pas été consommée';
+    if (s.combat.attackers[id] !== 'C') return lbl + ' : Capricopian attaque toujours ' + JSON.stringify(s.combat.attackers);
+    if (s.log.some((x) => /✋/.test(x.msg))) return lbl + ' : intervention manuelle signalée (✋)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
