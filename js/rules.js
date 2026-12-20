@@ -1996,9 +1996,10 @@
       const abCost = (c) => { let mana = ''; const oth = []; let mm;
         const loyOnly = String(c || '').trim().match(/^(SubCounter|AddCounter)<(\d+)\/(LOYALTY)>$/i);
         if (loyOnly) return (loyOnly[1].toLowerCase() === 'subcounter' ? '−' : '+') + loyOnly[2]; // capacité de loyauté accordée (Liliana's Talent)
-        for (const t of String(c || '').trim().split(/\s+/).filter(Boolean)) {
+        for (const t of (String(c || '').trim().match(/Sac<[^>]+>|PayLife<[^>]+>|\S+/g) || [])) {
           if (t === 'T') mana += '{T}';
           else if (/^[WUBRGC]$/.test(t) || /^\d+$/.test(t)) mana += '{' + t + '}';
+          else if ((mm = t.match(/^Sac<1\/OriginalHost\/([^>]+)>$/i))) oth.push('Sacrifice ' + mm[1].trim()); // « Sacrifice CARDNAME » = la carte source (équipement), pas l'hôte
           else if ((mm = t.match(/^Sac<1\/([A-Za-z]+)>$/))) oth.push('Sacrifice a ' + mm[1].toLowerCase());
           else if ((mm = t.match(/^PayLife<(\d+)>$/i))) oth.push('Pay ' + mm[1] + ' life');
           else return null; }
@@ -2493,6 +2494,10 @@
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
         sacSelf: /sacrifice (?:CARDNAME|it|this (?:creature|artifact|enchantment|land|permanent|planeswalker))\b/i.test(cost),
+        // Coût « Sacrifice <nom> » : la capacité accordée par un équipement/aura sacrifie SA carte source (Citizen's Crowbar)
+        sacName: (() => { const mm = cost.match(/(?:^|[ ,])sacrifice +([^,:]+?)(?= *,|$)/i); if (!mm) return undefined; const nm1 = mm[1].trim();
+          if (!nm1 || /^(?:CARDNAME|it|~|X|this |a |an |another |one |two |three |four |five |six |[0-9]+ )/i.test(nm1)) return undefined;
+          if (/(?:named|from|of your choice|at random)/i.test(nm1)) return undefined; return nm1; })(),
         // coût « … and exile it » / « Exile CARDNAME » : la carte s'exile elle-même pour payer (Trenzalore, Plaza of Heroes…)
         exileSelf: /\bexile (?:it|CARDNAME|this (?:creature|artifact|enchantment|land|permanent|planeswalker))\b/i.test(cost) && !/from your (?:hand|graveyard)/i.test(cost),
         payLife: +((cost.match(/pay (\d+) life/i) || [])[1] || 0), payEnergy,
@@ -24102,6 +24107,13 @@
       if (cc0 && !cc0.all && !opts.force && ((c.counters || {})[cc0.k] || 0) < cc0.n)
         return { ok: false, why: `Il faut ${cc0.n} marqueur(s) ${CTRL(cc0.k)} sur §0 pour cette capacité.` }; }
     if (ab.sacSelf && fgStat(s, 'CantSacrifice', { card: c, cost: true })) return { ok: false, why: '§0 ne peut pas être sacrifié(e).' };
+    if (ab.sacName) { // coût « Sacrifice <nom> » d'une capacité accordée (Citizen's Crowbar) : la carte source doit être là
+      const lcN = String(ab.sacName).toLowerCase();
+      const candN = bfCards(s).filter((o) => o.ctrl === pid && String(info(s.db, o).name || '').toLowerCase() === lcN);
+      const srcN = candN.find((o) => o.attachedTo === c.id) || candN[0];
+      if (!srcN) return { ok: false, why: `Il faut ${ab.sacName} sur le champ de bataille pour payer ce coût.` };
+      if (fgStat(s, 'CantSacrifice', { card: srcN, cost: true })) return { ok: false, why: `${ab.sacName} ne peut pas être sacrifié(e).` };
+    }
     // « Unattach an Equipment from CARDNAME » : il faut un équipement attaché
     // (opts.x != null : le coût a déjà été payé — l'aptitude repart après le choix de l'équipement à détacher)
     if (/unattach an equipment/i.test(ab.cost || '') && opts.x == null && !bfCards(s).some((o) => o.attachedTo === id && /\bEquipment\b/.test(info(s.db, o).type || '')))
@@ -24868,6 +24880,13 @@
         if (abItem && costCtrRemoved) abItem.costCtrRemoved = costCtrRemoved; // SVar$CostCountersRemoved (Sage of Hours)
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
+        if (ab.sacName) { // sacrifie la carte source désignée par le coût (« Sacrifice Citizen's Crowbar »)
+          const lcN = String(ab.sacName).toLowerCase();
+          const candN = bfCards(s).filter((o) => o.ctrl === pid && String(info(s.db, o).name || '').toLowerCase() === lcN);
+          const srcN = candN.find((o) => o.attachedTo === c.id) || candN[0];
+          if (srcN) { if (abItem) abItem.sacIds = (abItem.sacIds || []).concat(srcN.id);
+            St().moveCard(s, pid, srcN.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: srcN }); }
+        }
         if (ab.exileSelf) { St().moveCard(s, pid, c.id, { zone: 'exile' }, true); }
         if (/\bexile (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost) && zoneOf(s, c.id) === 'graveyard') St().moveCard(s, pid, c.id, { zone: 'exile' });
         fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item: abItem });

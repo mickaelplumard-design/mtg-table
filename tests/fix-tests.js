@@ -38646,5 +38646,39 @@ t('Sentinel Tower : 1 + les éphémères/rituels déjà lancés ce tour, cible �
   return true;
 });
 
+
+// Lot 780. Citizen's Crowbar : « Equipped creature gets +1/+1 and has "{W}, {T}, Sacrifice CARDNAME: Destroy target
+// artifact or enchantment." » Le script Forge porte le coût en Sac<1/OriginalHost/Citizen's Crowbar> : abCost ne
+// reconnaissait que Sac<1/Type> (et découpait « Citizen's Crowbar » à l'espace), donc la capacité accordée n'était
+// jamais posée et la carte restait bloquée. Le coût « Sacrifice <nom> » sacrifice bien l'ÉQUIPEMENT source (pas la
+// créature équipée), et la capacité détruit l'artefact ou l'enchantement ciblé.
+t("Citizen's Crowbar : capacité accordée qui sacrifie l'équipement et détruit un artefact", () => {
+  const FC = "Name:Citizen's Crowbar\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When CARDNAME enters, create a 1/1 green and white Citizen creature token, then attach CARDNAME to it.\nSVar:TrigToken:DB$ Token | TokenScript$ gw_1_1_citizen | RememberTokens$ True | SubAbility$ DBAttach\nSVar:DBAttach:DB$ Attach | Defined$ Remembered | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 1 | AddToughness$ 1 | AddAbility$ ABDestroy | Description$ Equipped creature gets +1/+1 and has \"{W}, {T}, Sacrifice CARDNAME: Destroy target artifact or enchantment.\"\nSVar:ABDestroy:AB$ Destroy | Cost$ W T Sac<1/OriginalHost/Citizen's Crowbar> | ValidTgts$ Artifact,Enchantment | TgtPrompt$ Select target artifact or enchantment | SpellDescription$ Destroy target artifact or enchantment.\nK:Equip:2";
+  const db2 = Object.assign({}, db, { crow: { key: 'crow', name: "Citizen's Crowbar", type: 'Artifact — Equipment', cost: '{1}', cmc: 1,
+    text: "When Citizen's Crowbar enters, create a 1/1 green and white Citizen creature token, then attach Citizen's Crowbar to it.\nEquipped creature gets +1/+1 and has \"{W}, {T}, Sacrifice Citizen's Crowbar: Destroy target artifact or enchantment.\"\nEquip {2}", forge: FC } });
+  const s = H.game(db2);
+  const crow = H.add(s, 'A', 'crow', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  s.cards[crow].attachedTo = bear;
+  MT.Rules.sba(s);
+  const acts = MT.Rules.info(s.db, s.cards[bear]).acts;
+  const idx = acts.findIndex((a) => /Sacrifice Citizen's Crowbar/i.test(a.cost || ''));
+  if (idx < 0) return 'capacité accordée absente : ' + JSON.stringify(acts.map((a) => a.cost));
+  // +1/+1 accordé à la créature équipée
+  const pt = MT.Rules.pt(s, s.cards[bear]);
+  if (pt.p !== 3 || pt.t !== 3) return `créature équipée ${pt.p}/${pt.t} (3/3 attendu)`;
+  s.players.A.pool = { W: 1 };
+  H.act(s, 'A', { type: 'activate', id: bear, idx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'ability') return 'la capacité accordée n’est pas allée sur la pile';
+  if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }] });
+  H.resolve(s);
+  if ((s.players.A.zones.graveyard || []).indexOf(crow) < 0) return "Citizen's Crowbar doit être sacrifié (coût)";
+  if ((s.players.A.zones.battlefield || []).indexOf(bear) < 0) return 'la créature équipée ne doit PAS être sacrifiée';
+  if ((s.players.B.zones.graveyard || []).indexOf(ring) < 0) return 'Sol Ring (artefact ciblé) doit être détruit';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
