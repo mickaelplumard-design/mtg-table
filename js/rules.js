@@ -1769,7 +1769,7 @@
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
         FlipCoinMod: { Result: /^(True|False)$/, CheckSVar: /./ },
-        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(?:\d+|X|(?:\d+|2[WUBRG]|[WUBRG]P|[WUBRG]{1,2}|C)(?:\s+(?:\d+|2[WUBRG]|[WUBRG]P|[WUBRG]{1,2}|C))*)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->Any(?:Color|Type)$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
+        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(?:\d+|X|(?:\d+|2[WUBRG]|[WUBRG]P|[WUBRG]{1,2}|C)(?:\s+(?:\d+|2[WUBRG]|[WUBRG]P|[WUBRG]{1,2}|C))*)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^(?:AnyType|White|Blue|Black|Red|Green|W|U|B|R|G|Colorless|C)->Any(?:Color|Type)$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
         CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
         CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn))*$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
@@ -2569,6 +2569,15 @@
     };
     for (const c of bfCards(s)) {
       const sts = (info(s.db, c).statics || []).filter((x) => x.gainActs);
+      // Capacités activées gagnées par un effet (« CARDNAME gains all activated abilities of target creature
+      // until end of turn » — Quicksilver Elemental, Havengul Lich) : la liste vit sur l'hôte jusqu'à la fin du tour.
+      for (const ge of (c.gainActsEff || [])) {
+        if (ge.until === 'turn' && (!s.turn || ge.n !== s.turn.n)) continue;
+        for (const oid of (ge.ids || [])) {
+          const o = s.cards[oid]; if (!o || zoneOf(s, oid) !== 'battlefield') continue;
+          (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
+        }
+      }
       if (!sts.length) continue;
       const nm = info(s.db, c).name;
       for (const st of sts) {
@@ -2709,6 +2718,12 @@
         out.push({ scope: 'self', perOppHalfLife: true, p: 0, t: 0, kw: [m[1].toLowerCase()] }); continue;
       }
       if (/^(?:CARDNAME|this spell) can['’]t be copied$/i.test(l)) { out.push({ scope: 'self', noCopy: true, p: 0, t: 0, kw: [] }); continue; } // textes sans script Forge (Display of Power…)
+      // « You may spend blue mana as though it were mana of any color to pay the activation costs of CARDNAME's
+      // abilities » (Quicksilver Elemental, sans script Forge) : le mana de cette couleur paie n'importe quel
+      // symbole des capacités activées de la carte (convCost + fgConvCols).
+      if ((m = l.match(/^You may spend (white|blue|black|red|green) mana as though it were mana of any (?:color|type) to pay the activation costs of CARDNAME['’]s abilities$/i))) {
+        out.push({ scope: 'self', manaConvTxt: ({ White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' })[m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()] || m[1][0].toUpperCase(), p: 0, t: 0, kw: [] }); continue;
+      }
       if (/^As (?:CARDNAME|this Aura) is turned face up, you may attach it to a creature$/i.test(l)) { out.push({ scope: 'flipAttach' }); continue; } // Gift of Doom
       if (/^During your turn, each creature assigns combat damage equal to its toughness rather than its power$/i.test(l)) { out.push({ scope: 'all', duringTurn: true, p: 0, t: 0, kw: ['toughDmg'] }); continue; } // Baldin, Century Herdmaster
       if ((m = l.match(/^Each creature you control(?: with (\w+))? assigns combat damage equal to its toughness rather than its power( and can attack as though it didn't have \w+)?$/i))) {
@@ -3709,6 +3724,34 @@
     && (!p.ValidSA || p.ValidSA === sa))
     || (!!c && c.ctrl === pid && sa === 'Activated' && (info(s.db, c).statics || []).some((st) => st.gainConv)); // « …ses capacités : tu peux payer le mana comme si c'était du mana de n'importe quelle couleur » (Drana and Linvala)
   const spellManaAnyType = (s, pid, c) => fgConv(s, pid, c, 'Spell', 'AnyType->AnyType');
+  // Conversion limitée à une couleur (« ManaConvert | ManaConversion$ Blue->AnyColor », Quicksilver Elemental) :
+  // renvoie les couleurs dont les symboles de coût peuvent être payés avec n'importe quel mana ('*' = toutes), ou null.
+  const fgConvCols = (s, pid, c, sa) => {
+    let out = null;
+    for (const [o, p] of fgStatsAll(s, 'ManaConvert')) {
+      const conv = String(p.ManaConversion || 'AnyType->AnyColor');
+      if (!/->Any(?:Color|Type)$/.test(conv)) continue;
+      if (!fgValid(s, o, p.ValidPlayer || 'Player', { pid })) continue;
+      if (p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c, spellCtrl: sa === 'Spell' ? pid : null })) continue;
+      if (p.ValidSA && !String(p.ValidSA).split(',').map((x) => x.trim()).includes(sa)) continue;
+      if (/^AnyType->/.test(conv)) return '*';
+      const m = /^(White|Blue|Black|Red|Green|W|U|B|R|G|Colorless|C)->/.exec(conv);
+      if (m) out = (out || '') + ({ White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' }[m[1]] || m[1]);
+    }
+    // Texte seul (sans script Forge) : « You may spend blue mana as though it were mana of any color to pay
+    // the activation costs of CARDNAME's abilities » (Quicksilver Elemental) → statique manaConvTxt de parseStatics.
+    if (c && sa === 'Activated' && c.ctrl === pid) for (const st of (info(s.db, c).statics || [])) if (st.manaConvTxt) out = (out || '') + st.manaConvTxt;
+    return out;
+  };
+  // Coût réécrit pour la conversion : '*' = tous les symboles colorés en générique (« mana of any type ») ;
+  // une couleur ('U' : « tu peux dépenser du mana bleu comme s'il était de n'importe quelle couleur ») transforme
+  // chaque symbole coloré {B} en hybride {B/U} — planPay choisit alors la source réellement disponible.
+  const convCost = (cost, cols) => {
+    if (!cols) return String(cost);
+    if (cols === '*') return String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
+    if (cols.length !== 1) return String(cost);
+    return String(cost).replace(/\{([WUBRG])\}/gi, (m0, x) => x.toUpperCase() === cols ? m0 : `{${x}/${cols}}`);
+  };
   function fgNoCast(s, pid, c) {
     // La source de l'interdiction est un permanent du champ de bataille… ou la carte elle-même :
     // « You can't cast CARDNAME unless … » (Rakdos, Lord of Riots) s'applique depuis la main.
@@ -6163,6 +6206,7 @@
     // « mana of any type can be spent » : les symboles de couleur se paient avec n'importe quel mana.
     const spendAnyType = !land && spellManaAnyType(s, pid, c);
     if (!spendAnyType && ((way && way.anyMana) || fgConv(s, pid, c, 'Spell'))) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
+    else if (!spendAnyType) cost = convCost(cost, fgConvCols(s, pid, c, 'Spell')); // « tu peux dépenser du mana bleu comme s'il était de n'importe quelle couleur » (Quicksilver Elemental)
     // « Spend only mana produced by creatures to cast this spell. » (Myr Superion) : restriction portée par la
     // fiche elle-même — statique Forge fgmres (S:Mode$ ManaRestriction) ou ancienne forme du nœud de sort
     // (A:SP$ … | ManaRestriction$ …). Un ManaRestriction d'une capacité ACTIVÉE (« … to activate this ability »,
@@ -7731,7 +7775,7 @@
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'SubsForEach', 'NoteDoubles'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -8606,6 +8650,7 @@
     }
     const dur = p.Duration || ''; if (!(dur in FG_EDUR)) return 'durée ' + dur;
     if (p.RememberObjects && !String(p.RememberObjects).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberObjects;
+    if (p.RememberLKI && !String(p.RememberLKI).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberLKI;
     const names = String(p.StaticAbilities || '').split(',').map((x) => x.trim()).filter(Boolean); const out = [];
     for (const n of String(p.Triggers || '').split(',').map((x) => x.trim()).filter(Boolean)) {
       if (!sc.svar[n]) return 'déclencheur ' + n; const tp = fgParams(sc.svar[n]);
@@ -8792,6 +8837,14 @@
         && fgKnown(st.Affected || 'Card.YouCtrl') && String(st.AddKeyword).split(' & ').every((k) => zkwTxt(k.trim()))
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone']))
         out.push({ k: 'stkKw', st, forget: p.ForgetOnCast || null });
+      // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental,
+      // Havengul Lich) : statique Continuous portée par l'effet sur sa propre source ; les capacités activées
+      // de la carte retenue sont recopiées sur l'hôte par fgGainActs (champ gainActsEff) tant que dure l'effet.
+      else if (st.Mode === 'Continuous' && (p.RememberObjects || p.RememberLKI) && st.GainsAbilitiesOfDefined === 'RememberedLKI'
+        && /^(?:(?:Card|Creature|Permanent)\.)?EffectSource$/.test(String(st.Affected || st.AffectedDefined || ''))
+        && (!p.RememberLKI || p.RememberLKI === 'Targeted' || p.RememberObjects)
+        && only(st, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOfDefined', 'Description', 'Secondary']))
+        out.push({ k: 'gainActsMem', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -12166,9 +12219,17 @@
           const ef = fgEff(sc, p); if (typeof ef === 'string') break;
           const du = FG_EDUR[p.Duration || '']; const n0 = s.turn ? s.turn.n : 0;
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
-          const rem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean) : [];
+          const rem = (p.RememberObjects ? defd(p.RememberObjects) : p.RememberLKI ? defd(p.RememberLKI) : []).map((o) => o.card).filter(Boolean);
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour", nextUpkeep: "jusqu'à son prochain entretien" };
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, impHost: impHost0, kws: kws0 } of ef) { const st = st0 || { tp };
+            if (k === 'gainActsMem') { // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental)
+              const host = s.cards[me.id] || me; const ids = rem.map((c) => c.id);
+              if (host && ids.length && onBf(host)) {
+                host.gainActsEff = (host.gainActsEff || []).concat({ ids, n: n0, until });
+                L(s, ctrl, `§0 gagne les capacités activées de §1${until === 'turn' ? " jusqu'à la fin du tour" : ''}.`, [host.key, rem[0].key], 'sys');
+              }
+              continue;
+            }
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const af = String(st.Affected || ''); const cr = /^Creature/.test(af); const perm = /Permanent/.test(af); // « Permanent » : terrains et sorts de permanent (Wrenn and Realmbreaker)
               if (du === null) { P2.gyCastPerm = { f: cr ? 'creature' : perm ? 'permanent' : '', land: perm || /Land/.test(af) }; // emblème permanent : survit au tour
                 const id = 'c' + s.nextId++; s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgCont: [st], fgTrig: [], counters: {}, mods: [], kwTemp: {} }; s.fgEmb = (s.fgEmb || []).concat(id); } // emblème affiché (pastille) et conservé
@@ -15712,6 +15773,15 @@
       }],
       [/^(target creature|CARDNAME)(?: with [a-z0-9 ]+?)? can't be blocked this turn$/, (m) => { const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false; c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; }],
       // « Until end of turn, target creature with defender gains haste, can attack as though it didn't have defender, and assigns combat damage equal to its toughness… »
+      // Quicksilver Elemental : « CARDNAME gains all activated abilities of target creature until end of turn » — à
+      // placer AVANT le motif générique « gains … until end of turn » (qui avalait la phrase en grantKw muet).
+      [/^(?:target creature|CARDNAME) gains all activated abilities of target creature until end of turn$/i, () => {
+        if (it.dry) return;
+        const host = self(); const tg = tCard();
+        if (!host || !tg || host.id === tg.id) return false;
+        host.gainActsEff = (host.gainActsEff || []).concat({ ids: [tg.id], n: s.turn ? s.turn.n : 0, until: 'turn' });
+        L(s, ctrl, `§0 gagne les capacités activées de §1 jusqu'à la fin du tour.`, [host.key, tg.key], 'sys');
+      }],
       [/^(?:until end of turn, )?(target creature|CARDNAME)(?: with [a-z]+| you control)? ((?:gets [+-]\d+\/[+-]\d+|gains [a-z ]+?|can attack (?:this turn )?as though it didn't have defender|assigns combat damage equal to its toughness rather than its power)(?:,? (?:and )?(?:gets [+-]\d+\/[+-]\d+|gains [a-z ]+?|can attack (?:this turn )?as though it didn't have defender|assigns combat damage equal to its toughness rather than its power))*)(?: until end of turn| this turn)?$/, (m) => {
         const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false;
         if (/^target creature you control/i.test(m[0]) && c.ctrl !== ctrl) return false; c.kwTemp = c.kwTemp || {};
@@ -24161,7 +24231,7 @@
       if (zr) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(zr, Math.max(0, g0 - 1)); }
     }
     if (manaPart && !opts.free) {
-      plan = planPay(s, pid, fgConv(s, pid, c, 'Activated') ? manaPart.replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}') : manaPart, opts.x || 0, -red, ab.tap ? c.id : null);
+      plan = planPay(s, pid, fgConv(s, pid, c, 'Activated') ? manaPart.replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}') : convCost(manaPart, fgConvCols(s, pid, c, 'Activated')), opts.x || 0, -red, ab.tap ? c.id : null);
       if (!plan.ok) return { ok: false, why: `Pas assez de mana pour activer §0 (coût ${manaPart}).` };
     }
     return { ok: true, plan, loyD, ab, freeEquip };

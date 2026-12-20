@@ -38497,5 +38497,56 @@ for (const withForge of [false, true]) t(`Loki, Lord of Misrule : chaque autre c
   return true;
 });
 
+// Quicksilver Elemental : « {U} : CARDNAME gains all activated abilities of target creature until end of turn. »
+// et « You may spend blue mana as though it were mana of any color to pay the activation costs of CARDNAME's
+// abilities. » (Forge : AB$ Effect + RememberLKI, S:Mode$ ManaConvert ManaConversion$ Blue->AnyColor)
+for (const withForge of [false, true]) t(`Quicksilver Elemental : capacités activées recopiées, payables avec du mana bleu (${withForge ? 'Forge' : 'Oracle'})`, () => {
+  const key = k('Quicksilver Elemental');
+  const db2 = { ...db }; db2[key] = { ...db[key] }; if (!withForge) delete db2[key].forge;
+  const mk = (islands) => {
+    const s = H.game(db2);
+    const qs = H.add(s, 'A', key, 'battlefield');
+    const konrad = H.add(s, 'A', k('Syr Konrad, the Grim'), 'battlefield');
+    for (let i = 0; i < islands; i++) H.add(s, 'A', k('Island'), 'battlefield');
+    H.add(s, 'A', k('Grizzly Bears'), 'library');
+    H.add(s, 'B', k('Grizzly Bears'), 'library');
+    return { s, qs, konrad };
+  };
+  // 1) la capacité {U} cible Syr Konrad : Quicksilver gagne « {1}{B} : Each player mills a card »
+  const g = mk(3);
+  if (!MT.Rules.action(g.s, 'A', { type: 'activate', id: g.qs, idx: 0 })) return 'l’activation de {U} doit être acceptée';
+  const it = g.s.stack[g.s.stack.length - 1];
+  if (!it) return 'la capacité activée ne va pas sur la pile';
+  MT.Rules.action(g.s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: g.konrad }] });
+  H.resolve(g.s, 4);
+  const acts = MT.Rules.info(g.s.db, g.s.cards[g.qs]).acts || [];
+  if (!acts.some((a) => String(a.cost || '').replace(/\s/g, '') === '{1}{B}')) return 'la capacité {1}{B} de Syr Konrad doit être recopiée (' + acts.map((a) => a.cost).join(', ') + ')';
+  // 2) activée avec du mana bleu seulement : les 2 derniers Îles paient {1}{B} (mana bleu = n'importe quelle couleur)
+  const idxGain = acts.findIndex((a) => String(a.cost || '').replace(/\s/g, '') === '{1}{B}');
+  if (!MT.Rules.action(g.s, 'A', { type: 'activate', id: g.qs, idx: idxGain })) return 'l’activation de la capacité recopiée doit être payable avec du mana bleu';
+  H.resolve(g.s, 4);
+  if (!g.s.log.some((e) => /meule/.test(e.msg))) return 'la capacité recopiée doit se résoudre (meule)';
+  const gy = (pid) => (g.s.players[pid].zones.graveyard || []).filter((id) => g.s.cards[id] && g.s.cards[id].key === k('Grizzly Bears')).length;
+  if (gy('A') !== 1 || gy('B') !== 1) return 'chaque joueur devait meuler 1 carte (' + gy('A') + '/' + gy('B') + ')';
+  // 3) à la fin du tour, les capacités recopiées disparaissent
+  H.nextTurn(g.s); MT.Rules.sba(g.s);
+  const after = (MT.Rules.info(g.s.db, g.s.cards[g.qs]).acts || []).map((a) => String(a.cost || '').replace(/\s/g, ''));
+  if (after.includes('{1}{B}')) return 'la capacité recopiée doit expirer à la fin du tour (' + after.join(', ') + ')';
+  // 4) refus : avec 2 Îles, il ne reste qu'un mana après {U} — {1}{B} n'est pas payable
+  const g2 = mk(2);
+  MT.Rules.action(g2.s, 'A', { type: 'activate', id: g2.qs, idx: 0 });
+  const it2 = g2.s.stack[g2.s.stack.length - 1];
+  MT.Rules.action(g2.s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: g2.konrad }] });
+  H.resolve(g2.s, 4);
+  const acts2 = MT.Rules.info(g2.s.db, g2.s.cards[g2.qs]).acts || [];
+  const idx2 = acts2.findIndex((a) => String(a.cost || '').replace(/\s/g, '') === '{1}{B}');
+  if (idx2 < 0) return 'capacité {1}{B} attendue après la copie';
+  const nLog = g2.s.log.length, nStack = g2.s.stack.length;
+  MT.Rules.action(g2.s, 'A', { type: 'activate', id: g2.qs, idx: idx2 });
+  if (g2.s.stack.length !== nStack) return 'faute de mana, l’activation doit être refusée';
+  if (!g2.s.log.slice(nLog).some((e) => /Pas assez de mana/.test(e.msg))) return 'faute de mana, le refus doit être journalisé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
