@@ -39044,5 +39044,73 @@ t('Demonic Covenant : jeton Démon 5/5 vol, meule 2, sacrifice si les deux carte
   return true;
 });
 
+// Lazav, Familiar Stranger : « Whenever you commit a crime, put a +1/+1 counter on Lazav. Then you may exile
+// a card from a graveyard. If a creature card was exiled this way, you may have Lazav become a copy of that
+// card until end of turn. This ability triggers only once each turn. » (Forge : CommitCrime + ChangeZone
+// facultatif Hidden RememberChanged → Clone Defined$ Remembered.Creature, une seule fois par tour.)
+t('Lazav, Familiar Stranger : crime → marqueur, exil d’une carte d’un cimetière, copie de la créature exilée', () => {
+  const FL = "Name:Lazav, Familiar Stranger\nT:Mode$ CommitCrime | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | ActivationLimit$ 1 | TriggerDescription$ Whenever you commit a crime, put a +1/+1 counter on CARDNAME. Then you may exile a card from a graveyard. If a creature card was exiled this way, you may have NICKNAME become a copy of that card until end of turn. This ability triggers only once each turn. (Targeting opponents, anything they control, and/or cards in their graveyards is a crime.)\nSVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1 | SubAbility$ DBExile\nSVar:DBExile:DB$ ChangeZone | ChangeType$ Card | Origin$ Graveyard | Optional$ True | Hidden$ True | Destination$ Exile | RememberChanged$ True | SubAbility$ DBCopy\nSVar:DBCopy:DB$ Clone | Defined$ Remembered.Creature | CloneTarget$ Self | Optional$ True | Duration$ UntilEndOfTurn | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True";
+  const dbL = Object.assign({}, db, {
+    lazavFS: { key: 'lazavFS', name: 'Lazav, Familiar Stranger', type: 'Legendary Creature — Shapeshifter Rogue', cost: '{2}{U}{B}', cmc: 4, power: '2', toughness: '3',
+      text: "Whenever you commit a crime, put a +1/+1 counter on Lazav, Familiar Stranger. Then you may exile a card from a graveyard. If a creature card was exiled this way, you may have Lazav, Familiar Stranger become a copy of that card until end of turn. This ability triggers only once each turn. (Targeting opponents, anything they control, and/or cards in their graveyards is a crime.)", forge: FL },
+  });
+  const oldYes = H.yes, oldPick = H.pickValue;
+  try {
+    // 1) délit (Bolt sur B) : marqueur, exil de la créature du cimetière ADVERSE, copie jusqu'à la fin du tour
+    const s = H.game(dbL); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const laz = H.add(s, 'A', 'lazavFS', 'battlefield');
+    const giant = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+    H.pickValue = giant;
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+    if (!s.stack.length) return 'le sort ne part pas sur la pile';
+    if (s.stack[s.stack.length - 1].kind === 'spell' && s.stack[s.stack.length - 1].nT) H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ pid: 'B' }] });
+    if (!s.stack.some((x) => x.kind === 'trigger') && !s.stack.some((x) => x.trig)) return 'le déclencheur « commit a crime » ne s’est pas levé | ' + JSON.stringify(s.stack.map((x) => x.kind + ':' + x.key));
+    H.resolve(s);
+    H.pickValue = null;
+    if ((s.cards[laz].counters || {})['+1/+1'] !== 1) return 'marqueur +1/+1 sur Lazav = ' + JSON.stringify(s.cards[laz].counters);
+    if (H.zone(s, giant) !== 'exile') return 'la créature du cimetière adverse n’est pas exilée (zone = ' + H.zone(s, giant) + ') | ' + JSON.stringify(H.log(s, 6));
+    if (s.cards[laz].copyOf !== s.cards[giant].key) return 'Lazav ne devient pas une copie de la créature exilée (copyOf = ' + s.cards[laz].copyOf + ')';
+    if (!s.cards[laz].cloneEot) return 'la copie ne devrait durer que jusqu’à la fin du tour';
+    if (MT.Rules.info(s.db, s.cards[laz]).name !== 'Hill Giant') return 'nom de la copie = ' + MT.Rules.info(s.db, s.cards[laz]).name;
+    // une seule fois par tour : un second délit du même tour ne redéclenche pas
+    const bolt2 = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: bolt2, free: true });
+    if (s.stack[s.stack.length - 1] && s.stack[s.stack.length - 1].nT) H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ pid: 'B' }] });
+    if (s.stack.some((x) => x.kind === 'trigger' || x.trig)) return 'le déclencheur s’est levé deux fois dans le même tour';
+    H.resolve(s);
+    if ((s.cards[laz].counters || {})['+1/+1'] !== 1) return 'second délit : marqueur posé à tort (' + JSON.stringify(s.cards[laz].counters) + ')';
+    // la copie expire à la fin du tour
+    H.nextTurn(s);
+    if (s.cards[laz] && s.cards[laz].copyOf) return 'la copie aurait dû expirer à la fin du tour';
+    // 2) carte non-créature exilée (un terrain) : pas de question de copie, aucune copie
+    const s2 = H.game(dbL); s2.phase = 'game'; s2.turn = { pid: 'A', n: 4, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+    const laz2 = H.add(s2, 'A', 'lazavFS', 'battlefield');
+    const island = H.add(s2, 'B', k('Island'), 'graveyard');
+    H.pickValue = island;
+    const bolt3 = H.add(s2, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s2, 'A', { type: 'cast', id: bolt3, free: true });
+    if (s2.stack.length && s2.stack[s2.stack.length - 1].nT) H.act(s2, 'A', { type: 'setTargets', sid: s2.stack[s2.stack.length - 1].sid, targets: [{ pid: 'B' }] });
+    H.resolve(s2);
+    H.pickValue = null;
+    if (H.zone(s2, island) !== 'exile') return 'le terrain du cimetière n’est pas exilé | ' + JSON.stringify(H.log(s2, 6));
+    if (s2.cards[laz2].copyOf) return 'un terrain exilé ne doit pas donner de copie (copyOf = ' + s2.cards[laz2].copyOf + ')';
+    if (s2.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋)';
+    // 3) refus de l’exil : rien d’exilé, pas de copie, le marqueur reste
+    const s3 = H.game(dbL); s3.phase = 'game'; s3.turn = { pid: 'A', n: 4, step: 'main1' }; s3.prio = { pid: 'A', passed: [] };
+    const laz3 = H.add(s3, 'A', 'lazavFS', 'battlefield');
+    const bear = H.add(s3, 'B', k('Grizzly Bears'), 'graveyard');
+    H.yes = false;
+    const bolt4 = H.add(s3, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s3, 'A', { type: 'cast', id: bolt4, free: true });
+    if (s3.stack.length && s3.stack[s3.stack.length - 1].nT) H.act(s3, 'A', { type: 'setTargets', sid: s3.stack[s3.stack.length - 1].sid, targets: [{ pid: 'B' }] });
+    H.resolve(s3);
+    if (H.zone(s3, bear) !== 'graveyard') return 'refus de l’exil : la carte aurait dû rester au cimetière';
+    if (s3.cards[laz3].copyOf) return 'refus de l’exil : aucune copie attendue';
+    if ((s3.cards[laz3].counters || {})['+1/+1'] !== 1) return 'refus de l’exil : le marqueur +1/+1 reste dû (' + JSON.stringify(s3.cards[laz3].counters) + ')';
+    return true;
+  } finally { H.yes = oldYes; H.pickValue = oldPick; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

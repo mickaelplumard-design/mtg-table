@@ -8947,18 +8947,23 @@
     const d = src ? String(src.TriggerDescription || src.Description || '') : '';
     return /\bmay\b/i.test(d);
   };
-  // Choix non ciblé et obligatoire d'une carte dans n'importe quel cimetière (pas une fouille).
+  // Choix non ciblé d'une carte dans n'importe quel cimetière (pas une fouille).
+  // Forme facultative de Lazav, Familiar Stranger : « you may exile a card from a graveyard » — la carte
+  // exilée est retenue (RememberChanged) et la sous-capacité (copie conditionnelle) attend le choix.
   function fgAnyGraveExile(p) {
-    return p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Exile'
-      && p.ChangeType === 'Card' && p.ChangeNum === '1' && p.Hidden === 'True' && p.Mandatory === 'True'
-      && Object.keys(p).every((k) => ['DB', 'Origin', 'Destination', 'ChangeType', 'ChangeNum', 'Hidden', 'Mandatory', 'SelectPrompt', 'AILogic', 'SpellDescription', 'StackDescription'].includes(k));
+    if (!(p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Exile'
+      && p.ChangeType === 'Card' && p.Hidden === 'True')) return false;
+    const keys = ['DB', 'Origin', 'Destination', 'ChangeType', 'ChangeNum', 'Hidden', 'Mandatory', 'SelectPrompt', 'AILogic', 'SpellDescription', 'StackDescription'];
+    if (p.Mandatory === 'True' && p.ChangeNum === '1' && Object.keys(p).every((k) => keys.includes(k))) return true;
+    return p.Optional === 'True' && p.RememberChanged === 'True' && !!p.SubAbility && (p.ChangeNum == null || p.ChangeNum === '1')
+      && Object.keys(p).every((k) => keys.includes(k) || k === 'Optional' || k === 'RememberChanged' || k === 'SubAbility');
   }
-  function chooseGraveExile(s, it, srcId) {
+  function chooseGraveExile(s, it, srcId, p, ctx) {
     const ids = s.order.flatMap((q) => s.players[q].zones.graveyard).filter((id) => s.cards[id]);
     if (!ids.length) return;
     const src = s.cards[srcId];
     addPick(s, it.ctrl, 'Exile une carte d’un cimetière.', ids,
-      { op: 'anyGraveExile', srcId, entry: it.srcBfEntry ?? (src && (src.bfEntry || 0)) }, it.key, 0,
+      { op: 'anyGraveExile', srcId, entry: it.srcBfEntry ?? (src && (src.bfEntry || 0)), mem: !!(p && p.RememberChanged === 'True'), sub: (p && p.SubAbility) || null, it, lki: (ctx && ctx.lki) || [], ti: (ctx && ctx.ti) || 0 }, it.key, 0,
       ids.map((id) => `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner)}`));
   }
   function sharedExileTypeCount(s, src, type) {
@@ -9617,7 +9622,14 @@
       // « you may have CARDNAME become a copy of a creature card exiled with it » (Lazav) : sans créature exilée avec
       // la source, il n'y a rien à copier — pas de question « le faire ? ».
       const fgSelfCloneNoTgt = fgSelfExiledClone(p) && !s.order.some((q2) => (((s.players[q2] || {}).zones || {}).exile || []).some((id) => { const cc = s.cards[id]; return !!(cc && cc.exBy === me.id && fgValid(s, me, 'Creature.ExiledWithSource', { card: cc })); }));
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt) {
+      // « If a creature card was exiled this way, you may have CARDNAME become a copy of that card » (Lazav,
+      // Familiar Stranger) : sans carte de créature retenue par le nœud précédent, il n'y a rien à copier.
+      const fgRemCloneNoTgt = (() => {
+        if (!(p.DB === 'Clone' && p.CloneTarget === 'Self')) return false;
+        const m = /^Remembered\.(.+)$/.exec(String(p.Defined || '')); if (!m) return false;
+        return !(me.fgMem || []).some((id) => { const cc = cardOf(id); return !!cc && fgValid(s, me, m[1], { card: cc }); });
+      })();
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -10831,7 +10843,7 @@
           }
           break;
         case 'ChangeZone': case 'ChangeZoneAll': {
-          if (api === 'ChangeZone' && fgAnyGraveExile(p)) { chooseGraveExile(s, it, me.id); break; }
+          if (api === 'ChangeZone' && fgAnyGraveExile(p)) { chooseGraveExile(s, it, me.id, p, ctx); break; }
           if (p.Unimprint === 'True' && me) me.fgImp = []; // Duplicant : oublie les cartes empreintes précédentes
           const from = ZN[p.Origin];
           let to = ZN[p.Destination];
@@ -20888,7 +20900,9 @@
       St().moveCard(s, c.owner, value, { zone: 'exile' }, true);
       if (zoneOf(s, value) === 'exile') {
         c.gyExileLink = o.srcId ? { srcId: o.srcId, entry: o.entry } : null;
+        if (o.mem && s.cards[o.srcId]) s.cards[o.srcId].fgMem = (s.cards[o.srcId].fgMem || []).concat(value);
         L(s, ch.pid, `${pn(s, ch.pid)} exile §0 d’un cimetière.`, [c.key]);
+        if (o.sub) { const me = s.cards[o.srcId]; const fe = fgEntry(s, o.it); if (me && fe) forgeRun(s, o.it, fe.sc, o.sub, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
       }
       return true;
     }
