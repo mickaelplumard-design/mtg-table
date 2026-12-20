@@ -3151,6 +3151,13 @@
       if (/^cardname attacks each combat if able, can't be sacrificed, and can't attack its owner/i.test(l)) { // Alexios
         out.push({ k: 'mustAttack' }); out.push({ k: 'cantSac' }); out.push({ k: 'noAtkOwner' });
       }
+      // « After you roll a die, you may pay N life / remove a +1/+1 counter from CARDNAME. If you do, increase or decrease the result by 1. »
+      // (Night Shift of the Living Dead, Xenosquirrels) : le coût est lu dans le texte, la question est posée après chaque lancer.
+      if ((m = l.match(/^After you roll a die, you may (.+?)\. If you do, increase or decrease the result by 1(?:\. Do this only once each turn)?$/i))) {
+        const once = /Do this only once each turn/i.test(l), pay = m[1];
+        if ((m = pay.match(/^pay (\d+) life$/i))) out.push({ k: 'dieMod', cost: 'life', n: +m[1], once });
+        else if ((m = pay.match(/^remove (a|an|one|\d+) ([+-]\d+\/[+-]\d+|[a-z]+) counters? from (?:CARDNAME|this permanent|this creature|it)$/i))) out.push({ k: 'dieMod', cost: 'ctr', ctr: m[2], n: /^\d+$/.test(m[1]) ? +m[1] : 1, once });
+      }
       if ((m = l.match(/^activate only if (\w+) or more creatures died this turn\.?$/i))) out.push({ k: 'needsDeaths', n: ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[m[1].toLowerCase()] || +m[1] || 1 }); // Lagomos
       if (/if damage would be dealt to cardname, prevent that damage and an opponent of your choice gains control of it/i.test(l)) out.push({ k: 'dmgCtrl' }); // Khârn, The Betrayer
       else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
@@ -22513,7 +22520,12 @@
       if (me && fe) rollFinFg(s, o.it, fe.sc, o.p, o.pid, rest, o.md || 0, me, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }, true);
       return true; }
     if (o.op === 'dieMod') { const v = String(value); if (!(ch.options || []).includes(v)) return false; const rolls = o.rolls.slice(); const P = s.players[ch.pid];
-      if (v !== 'none' && P) { const [j, d] = v.split(':').map(Number); P.dieModT = s.turn.n; loseLife(s, ch.pid, 1); paidLife(s, ch.pid, 1); rolls[j] += d; L(s, ch.pid, `🎲 ${pn(s, ch.pid)} paie 1 PV : le résultat devient ${rolls[j]}.`, [], 'roll'); }
+      if (v !== 'none' && P) { const [si, j, d] = v.split(':').map(Number); const src = (o.srcs || [])[si]; const sc2 = src && s.cards[src.id]; const r = src && src.r; const n = (src && src.n) || 1;
+        if (sc2 && r) { let ok = true;
+          if (r.cost === 'life') { if ((P.life || 0) < n) ok = false; else { loseLife(s, ch.pid, n); paidLife(s, ch.pid, n); } }
+          else if (r.cost === 'ctr') { if ((((sc2.counters || {})[r.ctr]) || 0) < n) ok = false; else { addCtr(s, sc2, r.ctr, -n); L(s, ch.pid, `${pn(s, ch.pid)} retire ${n} marqueur${n > 1 ? 's' : ''} ${r.ctr} de §0.`, [sc2.key]); } }
+          if (ok) { if (r.once) P.dieModT = s.turn.n; rolls[j] += d;
+            L(s, ch.pid, `🎲 ${pn(s, ch.pid)} ${r.cost === 'life' ? `paie ${n} PV` : `retire ${n} marqueur${n > 1 ? 's' : ''} ${r.ctr} de ${St().cardName(s, sc2)}`} : le résultat devient ${rolls[j]}.`, [], 'roll'); } } }
       const th = o.then || {};
       if (th.fg) { const me = s.cards[th.srcId]; const fe = me && fgEntry(s, th.it); if (me && fe) rollFinFg(s, th.it, fe.sc, th.p, ch.pid, rolls, th.md || 0, me, { me, src: me, lki: th.lki || [], ti: th.ti || 0 }, true); return true; }
       const r = rolls[0]; fire(s, 'F:RolledDie', { pid: ch.pid, dmg: r }); fire(s, 'F:RolledDieOnce', { pid: ch.pid, dmg: r, dmgMax: r });
@@ -23631,11 +23643,26 @@
       if (hit || els) forgeRun(s, it, sc, hit || els, Object.assign({}, ctx, { ok: false }));
     }
     if (resume && p.SubAbility) forgeRun(s, it, sc, p.SubAbility, Object.assign({}, ctx, { ok: false })); } // reprise après le choix : la suite de la chaîne
-  function dieModCan(s, pid) { const P = s.players[pid]; return !!(P && s.turn && P.dieModT !== s.turn.n && P.life >= 1 && P.zones.battlefield.some((id) => s.cards[id] && /^After you roll a die, you may pay 1 life/m.test(info(s.db, s.cards[id]).text))); }
-  // Le joueur choisit : payer 1 PV pour +1 ou −1 sur un dé, ou rien ; o.then = suite (Forge ou texte Oracle)
-  function dieModAsk(s, pid, rolls, sides, then, key) { const opts = ['none'], labs = ['Ne rien payer'];
-    rolls.forEach((r, j) => { const w = rolls.length > 1 ? ` (dé ${j + 1})` : ''; if (r < sides) { opts.push(j + ':1'); labs.push(`Payer 1 PV : ${r} → ${r + 1}${w}`); } if (r > 1) { opts.push(j + ':-1'); labs.push(`Payer 1 PV : ${r} → ${r - 1}${w}`); } });
-    addPick(s, pid, `🎲 Résultat : ${rolls.join(', ')}. Payer 1 PV pour l'augmenter ou le diminuer de 1 ?`, opts, { op: 'dieMod', rolls, sides, then }, key || null, 0, labs); }
+  // « After you roll a die, you may … If you do, increase or decrease the result by 1 » : sources et coûts utilisables
+  // (Night Shift of the Living Dead : 1 PV, une fois par tour ; Xenosquirrels : un marqueur +1/+1 du permanent)
+  function dieModSrcs(s, pid) { const P = s.players[pid]; if (!P || !s.turn || !P.zones) return [];
+    const out2 = [];
+    for (const id of P.zones.battlefield) { const c = s.cards[id]; if (!c) continue;
+      let rm = []; try { rm = (info(s.db, c).rmods || []).filter((r) => r.k === 'dieMod'); } catch (e) { rm = []; }
+      for (const r of rm) { const n = r.n || 1;
+        if (r.once && P.dieModT === s.turn.n) continue;
+        if (r.cost === 'life' && (P.life || 0) < n) continue;
+        if (r.cost === 'ctr' && (((c.counters || {})[r.ctr] || 0) < n)) continue;
+        out2.push({ id, r, n });
+      }
+    }
+    return out2; }
+  function dieModCan(s, pid) { return dieModSrcs(s, pid).length > 0; }
+  // Le joueur choisit : payer le coût pour +1 ou −1 sur un dé, ou rien ; o.then = suite (Forge ou texte Oracle)
+  function dieModAsk(s, pid, rolls, sides, then, key) { const srcs = dieModSrcs(s, pid); const opts = ['none'], labs = ['Ne rien payer'];
+    const payTxt = (x) => x.r.cost === 'life' ? `Payer ${x.n} PV` : `Retirer ${x.n} marqueur${x.n > 1 ? 's' : ''} ${x.r.ctr} de ${St().cardName(s, s.cards[x.id])}`;
+    srcs.forEach((x, si) => { rolls.forEach((r, j) => { const w = (rolls.length > 1 ? ` (dé ${j + 1})` : '') + (srcs.length > 1 ? ` [${St().cardName(s, s.cards[x.id])}]` : ''); if (r < sides) { opts.push(si + ':' + j + ':1'); labs.push(`${payTxt(x)} : ${r} → ${r + 1}${w}`); } if (r > 1) { opts.push(si + ':' + j + ':-1'); labs.push(`${payTxt(x)} : ${r} → ${r - 1}${w}`); } }); });
+    addPick(s, pid, `🎲 Résultat : ${rolls.join(', ')}. Modifier un résultat de 1 ?`, opts, { op: 'dieMod', rolls, sides, then, srcs: srcs.map((x) => ({ id: x.id, r: x.r, n: x.n })) }, key || null, 0, labs); }
   // Coût d'entretien cumulatif → description de paiement (mana, PV, sacrifice, défausse, unités à choisir une à une)
   function cuSpec(cost) { const c = String(cost).trim().replace(/\.$/, ''); let m;
     if (/^(\{[^}]+\})+$/.test(c)) return { mana: c };

@@ -41099,5 +41099,73 @@ t('Parker Luck : deux joueurs ciblés révèlent, perdent la vie de la carte de 
   return true;
 });
 
+// Lot 831. Xenosquirrels : « After you roll a die, you may remove a +1/+1 counter from this creature.
+// If you do, increase or decrease the result by 1. » La modification du dé ne connaissait que le coût
+// « you may pay 1 life » (Night Shift of the Living Dead) écrit en dur : la ligne restait en « other »
+// et le marqueur n'était jamais retiré. Le coût est maintenant lu dans le texte (rmod dieMod).
+t("Xenosquirrels : retirer un marqueur +1/+1 après un jet de dé augmente le résultat de 1", () => {
+  const XK = k('Xenosquirrels');
+  const s = H.game(db);
+  const x = H.add(s, 'A', XK, 'battlefield'); MT.Rules.onMove(s, s.cards[x], 'hand', 'battlefield'); MT.Rules.sba(s);
+  const ctr = () => ((s.cards[x].counters || {})['+1/+1'] || 0);
+  if (ctr() !== 2) return 'entrée avec deux marqueurs +1/+1 attendue : ' + JSON.stringify(s.cards[x].counters);
+  const cov = MT.Rules.coverage(db, XK);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const mr = Math.random; Math.random = () => 0.5; // d6 → 4
+  try {
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: XK, targets: [] }, 'Roll a d6.', s.cards[x]);
+    const ch = (s.choices || [])[0];
+    if (!ch) return 'question « modifier le résultat ? » attendue';
+    if (!(ch.options || []).includes('0:0:1')) return 'option +1 absente : ' + JSON.stringify(ch.options) + ' ' + JSON.stringify(ch.labels);
+    H.pickValue = '0:0:1'; H.resolve(s, 5); H.pickValue = null;
+  } finally { Math.random = mr; H.pickValue = null; }
+  if (ctr() !== 1) return 'un marqueur +1/+1 doit être retiré : ' + ctr();
+  const lg = (s.log || []).map((e) => String(e.msg || e)).join('\n');
+  if (!/devient 5/.test(lg)) return 'le résultat du dé doit devenir 5 : ' + lg.slice(-220);
+  if ((s.choices || []).length) return 'la question doit être consommée';
+  return true;
+});
+
+// Même mécanique par le chemin Forge (RollDice d'un sort) : un sort jeté en jeu passe par là.
+t("Xenosquirrels : le dé d'un sort Forge (RollDice) propose lui aussi le marqueur retiré", () => {
+  const XK = k('Xenosquirrels');
+  const forgeRD = "Name:Roll Test\nTypes:Sorcery\nManaCost:1\nA:SP$ RollDice | Sides$ 6 | SpellDescription$ Roll a d6.";
+  const db2 = Object.assign({}, db, {
+    rd831: { key: 'rd831', name: 'Roll Test', type: 'Sorcery', cost: '{1}', cmc: 1, text: 'Roll a d6.', forge: forgeRD },
+  });
+  const s = H.game(db2);
+  const x = H.add(s, 'A', XK, 'battlefield'); MT.Rules.onMove(s, s.cards[x], 'hand', 'battlefield'); MT.Rules.sba(s);
+  const rd = H.add(s, 'A', 'rd831', 'hand');
+  const mr = Math.random; Math.random = () => 0.5;
+  try {
+    H.act(s, 'A', { type: 'cast', id: rd, free: true });
+    H.pickValue = '0:0:1'; H.resolve(s, 8); H.pickValue = null;
+  } finally { Math.random = mr; H.pickValue = null; }
+  if (((s.cards[x].counters || {})['+1/+1'] || 0) !== 1) return 'un marqueur +1/+1 doit être retiré : ' + JSON.stringify(s.cards[x].counters);
+  const lg = (s.log || []).map((e) => String(e.msg || e)).join('\n');
+  if (!/devient 5/.test(lg)) return 'le résultat du dé doit devenir 5 : ' + lg.slice(-220);
+  return true;
+});
+
+// Non-régression : Night Shift of the Living Dead (coût « pay 1 life », une fois par tour) passe par le même rmod.
+t("Night Shift of the Living Dead : payer 1 PV pour changer le dé, une seule fois par tour", () => {
+  const NK = k('Night Shift of the Living Dead');
+  const s = H.game(db);
+  const nk = H.add(s, 'A', NK, 'battlefield');
+  const mr = Math.random; Math.random = () => 0.5;
+  try {
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: NK, targets: [] }, 'Roll a d6.', s.cards[nk]);
+    const ch = (s.choices || [])[0];
+    if (!ch || !(ch.options || []).includes('0:0:1')) return 'question de modification du dé absente : ' + JSON.stringify(ch && ch.options);
+    H.pickValue = '0:0:1'; H.resolve(s, 5); H.pickValue = null;
+    if (s.players.A.life !== 19) return 'A doit payer 1 PV : ' + s.players.A.life;
+    if ((s.choices || []).length) return 'la question doit être consommée';
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: NK, targets: [] }, 'Roll a d6.', s.cards[nk]);
+    if ((s.choices || []).length) return 'la modification ne doit plus être proposée ce tour-ci : ' + JSON.stringify(s.choices[0].options);
+  } finally { Math.random = mr; H.pickValue = null; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
