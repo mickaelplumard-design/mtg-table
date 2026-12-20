@@ -1899,6 +1899,10 @@
         && String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k));
       // « This spell can't be copied » (CantBeCopied, EffectZone$ Stack) : lu par copySpell
       const cbc = (p) => p.Mode === 'CantBeCopied' && only(p, ['Mode', 'ValidCard', 'EffectZone', 'Description', 'Condition']) && /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '').trim()) && /^(?:Stack|Battlefield)?$/.test(String(p.EffectZone || '')) && (!p.Condition || p.Condition === 'PlayerTurn');
+      // « S:Mode$ Continuous | Affected$ Player | DeclaresBlockers$ AttackingPlayer » (Invasion Plans) :
+      // l'attaquant déclare les bloqueurs du défenseur (lu à l'étape 'blockers', chooserOf).
+      const dcl = (p) => p.Mode === 'Continuous' && /^Player$/.test(String(p.Affected || '')) && p.DeclaresBlockers === 'AttackingPlayer'
+        && only(p, ['Mode', 'Affected', 'DeclaresBlockers', 'Description', 'Secondary', 'EffectZone']) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « S:Mode$ Continuous | Affected$ Player | AddKeyword$ UntapAdjust:Creature:1 » (Stoic Angel) :
       // une seule créature se dégage par étape de dégagement (lu dans l'étape 'untap').
       // « … UntapAdjust:Permanent:2 | IsPresent$ Card.Self+untapped » (Static Orb) : deux permanents au plus
@@ -1909,7 +1913,7 @@
         if (m[1] === 'Creature' && p.IsPresent != null) return null;
         return { kind: m[1], n: +m[2], needUntapped: /\+untapped$/.test(String(p.IsPresent || '')) }; };
       if (mine.length && mine.every(untAdj)) { out.lines.push(l); for (const p of mine) { const u = untAdj(p); out.statics.push(u.kind === 'Creature' ? { scope: 'player', fg: p, sc, untapOneCreature: u.n, p: 0, t: 0, kw: [] } : { scope: 'player', fg: p, sc, untapMaxPerm: u.n, needsUntapped: u.needUntapped, p: 0, t: 0, kw: [] }); } continue; }
-      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : null);
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : dcl(p) ? 'fg:DeclaresBlockers' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
           let fgActs0 = null;
@@ -23972,6 +23976,13 @@
           if (ch && ch !== d) return ch;
           for (const q of living(s)) { const dc = s.players[q] && s.players[q].declBlk;
             if (dc && q !== d && s.turn && dc.n === s.turn.n && !s.players[q].lost) return q; }
+          // Invasion Plans (« The attacking player chooses how each creature blocks each combat ») : statique
+          // permanente DeclaresBlockers$ AttackingPlayer → le contrôleur d'une attaquante sur ce défenseur déclare.
+          if (fgStatsAll(s, 'DeclaresBlockers').some(([o, f]) => f.DeclaresBlockers === 'AttackingPlayer')) {
+            const aId = Object.keys(s.combat.attackers).find((x) => s.combat.attackers[x] === d && s.cards[x] && s.cards[x].ctrl !== d);
+            const q = aId && s.cards[aId].ctrl;
+            if (q && s.players[q] && !s.players[q].lost) return q;
+          }
           return d;
         };
         s.combat.decl = {}; for (const d of defs) s.combat.decl[d] = chooserOf(d);

@@ -40102,5 +40102,51 @@ t('Dargo, the Shipwrecker : sacrifices facultatifs choisis et réduction du mana
   return true;
 });
 
+// Invasion Plans : « All creatures block each combat if able. The attacking player chooses how each creature
+// blocks each combat. » Statiques Forge MustBlock (toutes les créatures) et Continuous DeclaresBlockers$ AttackingPlayer :
+// c'est le contrôleur de l'attaquante qui déclare les bloqueurs du défenseur (chooserOf de l'étape 'blockers').
+t("Invasion Plans : l’attaquant déclare les bloqueurs du défenseur", () => {
+  const key = 'invasionPlans';
+  const fiche = { name: 'Invasion Plans', type: 'Enchantment', cost: '{2}{W}', cmc: 3,
+    text: "All creatures block each combat if able.\nThe attacking player chooses how each creature blocks each combat.",
+    forge: 'Name:Invasion Plans\nS:Mode$ MustBlock | ValidCreature$ Creature | Description$ All creatures block each combat if able.\nS:Mode$ Continuous | Affected$ Player | DeclaresBlockers$ AttackingPlayer | Description$ The attacking player chooses how each creature blocks each combat.\nSVar:NonStackingEffect:True' };
+  const db2 = { ...db, [key]: fiche };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const prep = (withCard) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 91, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    if (withCard) H.add(s, 'A', key, 'battlefield');
+    const atk = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const blk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s);
+    MT.Rules.enter(s, 'blockers');
+    return { s, atk, blk };
+  };
+  // Sans Invasion Plans : le défenseur B déclare (et peut ne pas bloquer).
+  const o = prep(false);
+  if (o.s.combat.decl.B !== 'B') return 'sans la carte, decl.B = ' + JSON.stringify(o.s.combat.decl);
+  if (!(o.s.combat.pending || []).includes('B')) return 'sans la carte, B devrait être sollicité : ' + JSON.stringify(o.s.combat.pending);
+  // Avec Invasion Plans : c'est A (l'attaquant) qui déclare les bloqueurs de B, et B ne peut plus.
+  const a = prep(true);
+  if (a.s.combat.decl.B !== 'A') return 'decl.B = ' + JSON.stringify(a.s.combat.decl) + ' (A attendu)';
+  if (!(a.s.combat.pending || []).includes('A')) return 'pending = ' + JSON.stringify(a.s.combat.pending) + ' (A attendu)';
+  if ((a.s.combat.pending || []).includes('B')) return 'le défenseur est encore invité à déclarer ses bloqueurs';
+  H.act(a.s, 'B', { type: 'block', id: a.blk, att: a.atk });
+  if (a.s.combat.blockers[a.blk]) return 'B a pu bloquer alors que la déclaration lui a été retirée';
+  // « All creatures block each combat if able » : confirmer sans bloquer est refusé.
+  H.act(a.s, 'A', { type: 'confirmBlock' });
+  if (!(a.s.combat.pending || []).includes('A')) return 'le refus de bloquer a été accepté malgré MustBlock';
+  H.act(a.s, 'A', { type: 'block', id: a.blk, att: a.atk });
+  if (a.s.combat.blockers[a.blk] !== a.atk) return 'le blocage n’a pas été enregistré — ' + ((a.s.lastWarn || {}).msg || '?');
+  H.act(a.s, 'A', { type: 'confirmBlock' });
+  if (!a.s.combat.blocked || !a.s.combat.blocked[a.atk]) return 'attaquant bloqué non enregistré : ' + JSON.stringify(a.s.combat.blocked);
+  if ((a.s.combat.pending || []).length) return 'la déclaration n’est pas refermée : ' + JSON.stringify(a.s.combat.pending);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
