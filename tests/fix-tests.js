@@ -40529,5 +40529,53 @@ SVar:X:Count$LifeYouGainedThisTurn`;
   } finally { H.multiValues = mv; }
 });
 
+{
+const C819DEIF = {"key":"deif","name":"Deification","nameFr":"Déification","type":"Enchantment","typeFr":"Enchantement","cost":"{1}{W}","cmc":2,"power":null,"toughness":null,"loyalty":null,"layout":"normal","text":"As this enchantment enters, choose a planeswalker type.\nPlaneswalkers you control of the chosen type have hexproof.\nAs long as you control a creature, if damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters on it being removed, instead all but one of those counters are removed.","textFr":"Au moment où cet enchantement arrive sur le champ de bataille, choisissez un type de planeswalker.\nLes planeswalkers du type choisi que vous contrôlez ont la défense talismanique.\nTant que vous contrôlez une créature, si des blessures infligées à un planeswalker du type choisi que vous contrôlez devaient retirer tous ses marqueurs loyauté, tous sauf un de ces marqueurs sont retirés à la place.","forge":"Name:Deification\nK:ETBReplacement:Other:ChooseCT\nSVar:ChooseCT:DB$ ChooseType | Type$ Planeswalker | SpellDescription$ As CARDNAME enters, choose a planeswalker type.\nS:Mode$ Continuous | Affected$ Planeswalker.YouCtrl+ChosenType | AddKeyword$ Hexproof | Description$ Planeswalkers you control of the chosen type have hexproof.\nR:Event$ RemoveCounter | ActiveZones$ Battlefield | IsPresent$ Creature.YouCtrl | ValidCard$ Planeswalker.YouCtrl+ChosenType | Result$ LT1 | ValidCounterType$ LOYALTY | IsDamage$ True | ReplaceWith$ ReduceLoss | Description$ As long as you control a creature, if damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters being removed, instead remove all but one of those counters instead.\nSVar:ReduceLoss:DB$ ReplaceEffect | VarName$ Result | VarValue$ 1"};
+const C819PWJ = {"key":"pwj","name":"Jace, test","nameFr":"Jace, test","type":"Legendary Planeswalker — Jace","typeFr":"Planeswalker légendaire — Jace","cost":"{2}{U}{U}","cmc":4,"power":null,"toughness":null,"loyalty":"4","layout":"normal","text":"+1 : Piochez une carte.","textFr":"+1 : Piochez une carte.","forge":""};
+const C819PWC = {"key":"pwc","name":"Chandra, test","nameFr":"Chandra, test","type":"Legendary Planeswalker — Chandra","typeFr":"Planeswalker légendaire — Chandra","cost":"{2}{R}{R}","cmc":4,"power":null,"toughness":null,"loyalty":"4","layout":"normal","text":"+1 : Ajoutez {R}{R}.","textFr":"+1 : Ajoutez {R}{R}.","forge":""};
+  t('Deification : type de planeswalker choisi à l’arrivée, hexproof du type choisi et 1 marqueur loyauté conservé', () => {
+    const db2 = Object.assign({}, db, { deif: C819DEIF, pwj: C819PWJ, pwc: C819PWC });
+    const cov = MT.Rules.coverage(db2, 'deif');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    // 1) choix du type de planeswalker à l'arrivée (script Forge ChooseType)
+    const st = H.game(db2); st.phase = 'game'; st.stack = []; st.choices = [];
+    const id = H.add(st, 'A', 'deif', 'hand');
+    MT.Rules.onMove(st, st.cards[id], 'hand', 'battlefield'); MT.Rules.sba(st);
+    const ch = (st.choices || []).find((c) => c.op && c.op.op === 'fgType');
+    if (!ch) return 'aucune question de type de planeswalker posée (' + JSON.stringify((st.choices || []).map((c) => c.op && c.op.op)) + ')';
+    if (!ch.options.includes('Jace')) return 'Jace absent des options proposées';
+    MT.Rules.action(st, 'A', { type: 'choose', cid: ch.cid, value: 'Jace' });
+    if (st.cards[id].chosenType !== 'Jace') return 'type choisi non mémorisé : ' + st.cards[id].chosenType;
+    // 2) hexproof du type choisi et remplacement de la perte de loyauté
+    const s = H.game(db2);
+    const deif = H.add(s, 'A', 'deif', 'battlefield'); s.cards[deif].chosenType = 'Jace';
+    const jace = H.add(s, 'A', 'pwj', 'battlefield'); s.cards[jace].counters = { 'loyauté': 4 };
+    const chandra = H.add(s, 'A', 'pwc', 'battlefield'); s.cards[chandra].counters = { 'loyauté': 4 };
+    const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    MT.Rules.sba(s);
+    if (!MT.Rules.kwOf(s, s.cards[jace]).hexproof) return 'Jace du type choisi n’a pas la défense talismanique';
+    if (MT.Rules.kwOf(s, s.cards[chandra]).hexproof) return 'Chandra (autre type) a reçu la défense talismanique';
+    // sans créature contrôlée : tous les marqueurs de loyauté sont retirés
+    MT.Rules.dealDamage(s, s.cards[bearB], 'B', { id: jace }, 4, false);
+    if ((s.cards[jace].counters['loyauté'] || 0) !== 0) return 'sans créature vous contrôlant, la loyauté devrait tomber à 0 (' + s.cards[jace].counters['loyauté'] + ')';
+    // avec une créature contrôlée : il en reste 1
+    s.cards[jace].counters['loyauté'] = 4;
+    H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); MT.Rules.sba(s);
+    MT.Rules.dealDamage(s, s.cards[bearB], 'B', { id: jace }, 4, false);
+    if ((s.cards[jace].counters['loyauté'] || 0) !== 1) return 'avec une créature, il devrait rester 1 marqueur loyauté (' + s.cards[jace].counters['loyauté'] + ')';
+    // blessures partielles : pas de remplacement (4 → 2)
+    s.cards[jace].counters['loyauté'] = 4;
+    MT.Rules.dealDamage(s, s.cards[bearB], 'B', { id: jace }, 2, false);
+    if ((s.cards[jace].counters['loyauté'] || 0) !== 2) return '2 blessures sur 4 marqueurs → 2 attendu (' + s.cards[jace].counters['loyauté'] + ')';
+    // autre type de planeswalker : ses marqueurs partent tous
+    s.cards[chandra].counters['loyauté'] = 4;
+    MT.Rules.dealDamage(s, s.cards[bearB], 'B', { id: chandra }, 4, false);
+    if ((s.cards[chandra].counters['loyauté'] || 0) !== 0) return 'Chandra (type non choisi) devrait tomber à 0 (' + s.cards[chandra].counters['loyauté'] + ')';
+    if (s.log.some((e) => /✋/.test(e.msg))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 8));
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

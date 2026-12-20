@@ -1244,6 +1244,13 @@
     if (p.Event === 'Proliferate' && only(['ValidPlayer']) && p.ValidPlayer === 'You' && body && body.DB === 'ReplaceEffect' && body.VarName === 'Num' && /\/Twice$/.test(body.VarValue || '') && !body.SubAbility) return { k: 'prolif' };
     // « Stun counters can't be removed from permanents your opponents control » (Fear of Sleep Paralysis)
     if (p.Event === 'RemoveCounter' && p.Layer === 'CantHappen' && !p.ReplaceWith && only(['ValidCard', 'ValidCounterType', 'Layer']) && okSpec(p.ValidCard) && /^[A-Z0-9]+$/.test(p.ValidCounterType || '')) return { k: 'rmctr' };
+    // « As long as you control a creature, if damage dealt to a planeswalker you control of the chosen type
+    //   would result in all loyalty counters on it being removed, instead all but one of those counters are removed. » (Deification)
+    if (p.Event === 'RemoveCounter' && p.Result === 'LT1' && p.IsDamage === 'True' && p.ValidCounterType === 'LOYALTY' && !p.Layer
+      && only(['ValidCard', 'IsPresent', 'Result', 'ValidCounterType', 'IsDamage']) && okSpec(p.ValidCard) && okSpec(p.IsPresent)
+      && body && body.DB === 'ReplaceEffect' && body.VarName === 'Result' && /^\d+$/.test(String(sc.svar[body.VarValue] || body.VarValue || ''))
+      && Object.keys(body).every((k) => ['DB', 'VarName', 'VarValue'].includes(k)))
+      return { k: 'loyKeep', n: +(sc.svar[body.VarValue] || body.VarValue) };
     // « If you tap a permanent for mana, it produces twice / three times as much » (Mana Reflection, Nyxbloom Ancient)
     if (p.Event === 'ProduceMana' && only(['ValidActivator', 'ValidCard']) && p.ValidActivator === 'You' && okSpec(p.ValidCard) && body && body.DB === 'ReplaceMana' && /^\d+$/.test(body.ReplaceAmount || '') && Object.keys(body).every((k) => ['DB', 'ReplaceAmount'].includes(k))) return { k: 'prodmana', n: +body.ReplaceAmount };
     // « If a creature you control would explore, instead it explores, then it explores again » (Topography Tracker)
@@ -1460,6 +1467,8 @@
     // damage, prevent that damage and remove a +1/+1 counter from it. » — Unbreathing Horde).
     const dCan = (x) => strip(x).replace(/\bcounters it\b/g, 'counters from it')
       .replace(/\bdamage would be dealt to (cardname|it)\b/g, '$1 would be dealt damage')
+      .replace(/\binstead remove all but one of those counters instead\b/g, 'instead all but one of those counters are removed')
+      .replace(/\ball loyalty counters on it being removed\b/g, 'all loyalty counters being removed')
       .replace(/\bfrom (?:it|cardname)\b$/g, '').replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim();
     const dSame = (a, b) => { const sa = dCan(a), sb = dCan(b); return sa === sb || sa.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ') === sb.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a '); };
     // Capacité déclenchée accordée par une statique Forge (AddTrigger$ <SVar>) : lue même quand aucune ligne
@@ -7580,7 +7589,12 @@
       if (isCreature(s.db, c)) { const left = Math.max(0, pt(s, c).t - (c.damage || 0)); excess = n - (kw.deathtouch ? Math.min(1, left) : left); } // blessures en trop (ExcessDamage)
       c.lastExcess = excess > 0 ? excess : 0; // « ExcessSVar$ X » (DealDamage) : relu par la suite de la chaîne Forge
       if (isType(s.db, c, 'Planeswalker') && !isCreature(s.db, c)) {
-        c.counters['loyauté'] = Math.max(0, (c.counters['loyauté'] || 0) - n);
+        let rem = (c.counters['loyauté'] || 0) - n;
+        if (rem < 1) for (const [o, q, r] of fgRepls(s, 'loyKeep')) { // Deification : il reste N marqueur(s) loyauté au lieu de tous
+          if (!fgValid(s, o, q.ValidCard, { card: c }) || !fgReplCond(s, o, q)) continue;
+          rem = r.n; L(s, c.ctrl, `§0 garde ${r.n} marqueur(s) loyauté au lieu de les perdre tous (§1).`, [c.key, o.key], 'sys'); break;
+        }
+        c.counters['loyauté'] = Math.max(0, rem);
       } else if (kw.infect || kw.wither || (src && fgStat(s, 'WitherDamage', { card: src }))) {
         if (!fgStat(s, 'CantPutCounter', { card: c }) && !fgStat(s, 'CantPutCounter', { card: c, ctr: 'M1M1' })) c.counters['-1/-1'] = (c.counters['-1/-1'] || 0) + n;
       } else {
@@ -9411,7 +9425,7 @@
         if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount) && !fgAmountOk(sc, p.Amount))) return 'dé';
         for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const m = e.match(/^(?:\d+(?:-\d+)?|Else):(\w+)$/); if (!m) return 'dé résultat'; const w = fgWhy(sc, m[1]); if (w) return 'dé: ' + w; }
       }
-      if (api === 'ChooseType' && (!/^(Creature|Card)$/.test(p.Type) || (p.Defined && p.Defined !== 'You') || (p.InvalidTypes && !/^[A-Za-z][A-Za-z' -]*(,[A-Za-z][A-Za-z' -]*)*$/.test(p.InvalidTypes)))) return 'type ' + p.Type;
+      if (api === 'ChooseType' && (!/^(Creature|Card|Planeswalker)$/.test(p.Type) || (p.Defined && p.Defined !== 'You') || (p.InvalidTypes && !/^[A-Za-z][A-Za-z' -]*(,[A-Za-z][A-Za-z' -]*)*$/.test(p.InvalidTypes)))) return 'type ' + p.Type;
       if (api === 'Effect') { const e = fgEff(sc, p); if (typeof e === 'string') return 'effet ' + e; }
       if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard|Hand|Exile)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All|Any)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
       // « tu peux la mettre sur le champ de bataille engagée » : l'engagement et l'invite ne sont écrits que vers
@@ -12385,6 +12399,23 @@
         case 'ChooseType': { // « Choose a creature type. … » : la suite de la chaîne attend le choix
           const invT = String(p.InvalidTypes || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
           const okT = (x) => !invT.includes(String(x).toLowerCase());
+          if (p.Type === 'Planeswalker') { // « As CARDNAME enters, choose a planeswalker type » (Deification, Leori)
+            const cnt = {};
+            for (const pid2 of Object.keys(s.cards || {})) {
+              const c2 = s.cards[pid2]; if (!c2 || !c2.key) continue;
+              const t2 = info(s.db, c2).type || ''; if (!/\bPlaneswalker\b/.test(t2)) continue;
+              const sub = (t2.split(/\s+[—-]\s+/)[1] || '');
+              for (const x of sub.split(/\s+/)) if (/^[A-Z][A-Za-z'-]+$/.test(x)) cnt[x] = (cnt[x] || 0) + 1;
+            }
+            const mine = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+            const common = ['Jace', 'Chandra', 'Liliana', 'Teferi', 'Nissa', 'Gideon', 'Ajani', 'Elspeth', 'Tamiyo', 'Sorin', 'Kaya',
+              'Vraska', 'Karn', 'Ugin', 'Garruk', 'Sarkhan', 'Nahiri', 'Saheeli', 'Kiora', 'Ral', 'Vivien', 'Ashiok', 'Huatli',
+              'Nixilis', 'Bolas', 'Kaito', 'Oko', 'Wrenn', 'Koth', 'Tezzeret'];
+            const allT = [...new Set([...mine, ...common])].filter(okT);
+            addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de planeswalker`, allT,
+              { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, null);
+            return;
+          }
           if (p.Type === 'Card') { // « As CARDNAME enters, choose a card type » (Serra's Emissary)
             const T = [['Artifact', 'artefact'], ['Battle', 'bataille'], ['Creature', 'créature'], ['Enchantment', 'enchantement'],
               ['Instant', 'éphémère'], ['Land', 'terrain'], ['Planeswalker', 'planeswalker'], ['Sorcery', 'rituel']].filter((x) => okT(x[0]));
