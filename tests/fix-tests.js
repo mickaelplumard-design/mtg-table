@@ -41031,5 +41031,44 @@ t("The Master, Gallifrey's End : exil, adversaire au plus haut total de vie, cho
   return true;
 });
 
+// Lot 829. Kang the Conqueror : « Flying / Power-up — {5}{U}{U}{U}: Put a +1/+1 counter on Kang. Take an extra turn
+// after this one. During that turn, power-up abilities can't be activated. »
+// PutCounter PowerUp$ True est accepté, AddTurn lit ExtraTurnDelayedTrigger / ExtraTurnDelayedTriggerExecute
+// (le tour supplémentaire porte le drapeau pwBan, lu par activateCheck pour toute capacité power-up).
+t("Kang the Conqueror : power-up, tour supplémentaire, power-up interdits pendant ce tour-là", () => {
+  const txK = "Flying\nPower-up — {5}{U}{U}{U}: Put a +1/+1 counter on Kang. Take an extra turn after this one. During that turn, power-up abilities can't be activated. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)";
+  const fgK = "Name:Kang the Conqueror\nK:Flying\nA:AB$ PutCounter | Cost$ 5 U U U | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1 | PowerUp$ True | SubAbility$ DBAddTurn | SpellDescription$ Put a +1/+1 counter on NICKNAME. Take an extra turn after this one. During that turn, power-up abilities can't be activated. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)\nSVar:DBAddTurn:DB$ AddTurn | NumTurns$ 1 | ExtraTurnDelayedTrigger$ DBDelTrig | ExtraTurnDelayedTriggerExecute$ TrigEffect\nSVar:DBDelTrig:ThisTurn$ True | Static$ True | Mode$ Phase | Phase$ Upkeep | TriggerDescription$ During that turn, power-up abilities can't be activated.\nSVar:TrigEffect:DB$ Effect | Defined$ You | StaticAbilities$ STCantPowerUp\nSVar:STCantPowerUp:Mode$ CantBeActivated | ValidCard$ Card | ValidSA$ Activated.PowerUp | Description$ Power-up abilities can't be activated.";
+  const db2 = Object.assign({}, db, {
+    kang829: { key: 'kang829', name: 'Kang the Conqueror', type: 'Legendary Creature — Human Villain', cost: '{2}{U}{U}', cmc: 4, power: '4', toughness: '5', text: txK, forge: fgK },
+    kang829b: { key: 'kang829b', name: 'Kang factice', type: 'Creature — Human Villain', cost: '{2}{U}{U}', cmc: 4, power: '4', toughness: '5', text: txK, forge: fgK.replace('Name:Kang the Conqueror', 'Name:Kang factice') },
+  });
+  const cov = MT.Rules.coverage(db2, 'kang829');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const kang = H.add(s, 'A', 'kang829', 'battlefield');
+  const kang2 = H.add(s, 'A', 'kang829b', 'battlefield');
+  H.lands(s, 'A', k('Island'), 8);
+  const acts = MT.Rules.info(s.db, s.cards[kang]).acts;
+  const idx = acts.findIndex((a) => a.powerUp);
+  if (idx < 0) return 'capacité power-up introuvable : ' + JSON.stringify(acts.map((a) => a.cost));
+  const ck0 = MT.Rules.activateCheck(s, 'A', kang, idx, {});
+  if (!ck0.ok) return 'la capacité power-up doit être activable : ' + ck0.why;
+  MT.Rules.action(s, 'A', { type: 'activate', id: kang, idx });
+  H.resolve(s);
+  if (((s.cards[kang].counters || {})['+1/+1'] || 0) !== 1) return 'un marqueur +1/+1 doit être posé sur Kang';
+  if (!(s.extraTurns || []).includes('A')) return 'A doit jouer un tour supplémentaire : ' + JSON.stringify(s.extraTurns);
+  H.nextTurn(s);
+  if (s.turn.pid !== 'A' || !s.turn.extra) return 'le tour supplémentaire doit commencer pour A (pid=' + s.turn.pid + ', extra=' + s.turn.extra + ')';
+  if (!s.turn.pwBan) return 'le tour supplémentaire doit porter l’interdiction des capacités power-up';
+  for (const id of s.players.A.zones.battlefield) if ((s.db[s.cards[id].key].type || '').includes('Land')) s.cards[id].tapped = false;
+  const ckBan = MT.Rules.activateCheck(s, 'A', kang2, idx, {});
+  if (ckBan.ok) return 'une capacité power-up ne doit pas être activable pendant ce tour supplémentaire';
+  if (!/power-up/.test(ckBan.why || '')) return 'le refus doit nommer l’interdiction power-up : ' + ckBan.why;
+  H.nextTurn(s);
+  if (s.turn.pid !== 'B' || s.turn.pwBan) return 'l’interdiction doit tomber à la fin du tour supplémentaire';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
