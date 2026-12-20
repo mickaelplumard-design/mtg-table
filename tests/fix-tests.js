@@ -39454,5 +39454,70 @@ t('Wernog, Rider’s Chaplain : enquête à l’arrivée et au départ, avec un 
   return true;
 });
 
+t('Cass, Hand of Vengeance : seuls les objets attachés à la mort sont proposés, et aucun choix n’est imposé', () => {
+  const key = 'test:cass';
+  const d = Object.assign({}, db, {
+    [key]: { name: 'Cass, Hand of Vengeance', type: 'Legendary Creature — Human Ranger', power: '4', toughness: '3', text: 'Vigilance\nWhenever Cass or another creature you control dies, if it was enchanted or equipped, return any number of Aura cards that were attached to it from your graveyard to the battlefield attached to target creature, then attach any number of Equipment that were attached to it to that creature.' },
+    'test:cassAura': { name: 'Aura témoin', type: 'Enchantment — Aura', text: 'Enchant creature' },
+    'test:cassEquipment': { name: 'Équipement témoin', type: 'Artifact — Equipment', text: 'Equip {1}' }
+  });
+  for (const self of [false, true]) {
+    const s = H.game(d); s.choices = []; s.stack = [];
+    const cass = H.add(s, 'A', key, 'battlefield');
+    const dead = self ? cass : H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const host = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const bare = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const aura = H.add(s, 'A', 'test:cassAura', 'battlefield');
+    const foreign = H.add(s, 'B', 'test:cassAura', 'battlefield');
+    const eq = H.add(s, 'B', 'test:cassEquipment', 'battlefield');
+    const other = H.add(s, 'A', 'test:cassEquipment', 'battlefield');
+    for (const id of [aura, foreign, eq]) s.cards[id].attachedTo = dead;
+    MT.State._.moveCard(s, 'A', bare, { zone: 'graveyard' }, true);
+    if (s.stack.length) return 'une créature sans attache a déclenché';
+    MT.State._.moveCard(s, 'A', dead, { zone: 'graveyard' }, true);
+    MT.Rules.sba(s);
+    const it = s.stack[0];
+    if (!it || s.stack.length !== 1 || !it.needT) return 'pas de déclencheur ciblé à la mort (source : ' + self + ') ' + JSON.stringify({stack:s.stack, triggers:MT.Rules.info(s.db,s.cards[cass]).trig, log:s.log.slice(-5)});
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: host }] });
+    for (let i = 0; i < 6 && s.stack.length && !s.choices.length; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const a = s.choices[0];
+    if (a?.kind !== 'multi' || a.items.map((x) => x.v).join() !== aura) return 'pas de choix d’aura limité au bon cimetière : ' + JSON.stringify({ a, zone: H.zone(s, aura), past: it.deathAttachments, log: s.log.slice(-5) });
+    H.act(s, 'A', { type: 'choose', cid: a.cid, values: self ? [] : [aura] });
+    const e = s.choices[0];
+    if (e?.kind !== 'multi' || e.items.map((x) => x.v).join() !== eq) return 'pas de choix de l’équipement précédemment attaché';
+    H.act(s, 'A', { type: 'choose', cid: e.cid, values: self ? [] : [eq] });
+    if (s.choices.length || H.zone(s, aura) !== (self ? 'graveyard' : 'battlefield') || H.zone(s, foreign) !== 'graveyard'
+      || (s.cards[aura].attachedTo === host) === self || (s.cards[eq].attachedTo === host) === self || s.cards[other].attachedTo
+      || s.cards[eq].ctrl !== 'B' || s.log.some((x) => /✋/.test(x.msg))) return 'destinations ou attaches incorrectes : ' + JSON.stringify({self, choices: s.choices, aura: H.zone(s,aura), foreign: H.zone(s,foreign), aHost:s.cards[aura].attachedTo, eHost:s.cards[eq].attachedTo, host, log:s.log.slice(-8)});
+  }
+  const sweep = H.game(d); sweep.choices = []; sweep.stack = [];
+  const cass = H.add(sweep, 'A', key, 'battlefield');
+  const ally = H.add(sweep, 'A', k('Grizzly Bears'), 'battlefield');
+  const stay = H.add(sweep, 'B', k('Grizzly Bears'), 'battlefield');
+  sweep.cards[stay].kwTemp = { indestructible: true };
+  for (const id of [cass, ally]) {
+    const gear = H.add(sweep, 'A', 'test:cassEquipment', 'battlefield');
+    sweep.cards[gear].attachedTo = id;
+  }
+  const wrath = H.add(sweep, 'A', k('Wrath of God'), 'hand');
+  H.act(sweep, 'A', { type: 'cast', id: wrath, free: true });
+  for (let i = 0; i < 6 && sweep.stack.some((o) => o.cardId === wrath) && !sweep.choices.length; i++) H.act(sweep, sweep.prio.pid, { type: 'pass' });
+  if (H.zone(sweep, cass) !== 'graveyard' || H.zone(sweep, ally) !== 'graveyard' || H.zone(sweep, stay) !== 'battlefield') return 'témoin Wrath of God non concluant ' + JSON.stringify({zones:[cass,ally,stay,wrath].map((id) => H.zone(sweep,id)), log:sweep.log.slice(-6)});
+  const hits = sweep.stack.filter((o) => o.key === key);
+  if (hits.length !== 2) return `destruction simultanée : ${hits.length} déclencheur(s), 2 attendus`;
+  for (const it of hits) H.act(sweep, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: stay }] });
+  const gearIds = sweep.players.A.zones.battlefield.filter((id) => sweep.cards[id].key === 'test:cassEquipment');
+  const chosen = new Set();
+  for (let n = 0; n < 2; n++) {
+    for (let i = 0; i < 6 && sweep.stack.length && !sweep.choices.length; i++) H.act(sweep, sweep.prio.pid, { type: 'pass' });
+    const ch = sweep.choices[0]; const id = ch?.items?.[0]?.v;
+    if (ch?.kind !== 'multi' || ch.items.length !== 1 || !gearIds.includes(id) || chosen.has(id)) return 'les deux morts ne proposent pas leurs propres équipements';
+    chosen.add(id);
+    H.act(sweep, 'A', { type: 'choose', cid: ch.cid, values: [id] });
+  }
+  if (gearIds.length !== 2 || !gearIds.every((id) => sweep.cards[id].attachedTo === stay) || sweep.log.some((x) => /✋/.test(x.msg))) return 'les deux équipements doivent finir sur la survivante';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

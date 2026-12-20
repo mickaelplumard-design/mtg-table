@@ -154,6 +154,7 @@
     if ((m = line.match(/^Poisonous (\d+)(?: \(|$)/))) return [`Whenever CARDNAME deals combat damage to a player, that player gets ${m[1]} poison counter${m[1] === '1' ? '' : 's'}.`]; // 702.70
     return null; }
   const SNOW_CAST_COUNTER = /^if \{S\} of any of that spell['’]s colors was spent to cast it, that creature enters with an additional \+1\/\+1 counter on it\.?$/i;
+  const REATTACH_DEATH = /^if it was enchanted or equipped, return any number of Aura cards that were attached to it from your graveyard to the battlefield attached to target creature, then attach any number of Equipment that were attached to it to that creature\.?$/i;
   function parseTriggers(text) {
     const out = [];
     for (let line of lines2(text)) {
@@ -255,6 +256,10 @@
       }
       if (/^whenever (a|one or more) lands? (you control )?enters?/.test(cond) || /^whenever a land enters the battlefield under your control/.test(cond)) evs.push('landfall');
       if (/^whenever (?:CARDNAME or )?another land (?:you control )?enters/.test(cond)) evs.push('landfall'); // Champ des morts
+      if (/^whenever cardname or another creature you control dies$/i.test(cond) && REATTACH_DEATH.test(eff)) {
+        out.push({ ev: 'attachmentDeath', f: {}, cond: m[1] + m[2], eff, text: line });
+        continue;
+      }
       if (/^whenever (a|an|another|one or more)( other)?( nontoken)? creatures?( you control)? dies?/.test(cond)) {
         evs.push('creatureDies'); f.another = /another|other/.test(cond); f.you = /you control/.test(cond); f.nontoken = /nontoken/.test(cond);
       }
@@ -7607,6 +7612,42 @@
     St().moveCard(s, actor, id, { zone: 'graveyard' }, true);
     L(s, actor, `§0 est détruit(e).`, [c.key]);
   }
+  // Les déclencheurs de départ regardent l'état d'avant un mouvement simultané (603.10a).
+  // L'instantané est local à l'instruction et ne change pas les zones ni les remplacements.
+  const attachmentDeathBatches = new WeakMap();
+  function attachmentDeathSnapshot(s) {
+    const bf = bfCards(s);
+    const sources = [];
+    for (const c of bf) {
+      if (c.faceDown || c.phased) continue;
+      const trigs = (c.fgTrig || info(s.db, c).trig).filter((t) => t.ev === 'attachmentDeath');
+      if (trigs.length) sources.push({ ...c, fgTrig: trigs });
+    }
+    if (!sources.length) return null;
+    const hosts = new Map();
+    for (const c of bf) {
+      if (!c.attachedTo) continue;
+      const aura = isType(s.db, c, 'Aura');
+      if (!aura && !isType(s.db, c, 'Equipment')) continue;
+      const host = s.cards[c.attachedTo];
+      if (!host) continue;
+      if (!hosts.has(host.id)) hosts.set(host.id, { sources, wasCreature: isCreature(s.db, host), pid: host.ctrl, attachments: [] });
+      hosts.get(host.id).attachments.push({ id: c.id, aura, visit: aura ? (c.gyVisit || 0) + 1 : (c.bfVisit || 0) });
+    }
+    return hosts;
+  }
+  function attachmentDeathContext(s, id) {
+    return (attachmentDeathBatches.has(s) ? attachmentDeathBatches.get(s) : attachmentDeathSnapshot(s))?.get(id);
+  }
+  function withAttachmentDeathBatch(s, fn) {
+    const prev = attachmentDeathBatches.get(s);
+    attachmentDeathBatches.set(s, attachmentDeathSnapshot(s));
+    try { return fn(); }
+    finally { if (prev === undefined) attachmentDeathBatches.delete(s); else attachmentDeathBatches.set(s, prev); }
+  }
+  function destroyAll(s, cards, actor) {
+    withAttachmentDeathBatch(s, () => { for (const c of cards) destroy(s, c.id, actor); });
+  }
   function tokenData(n, p, t, desc, extra) {
     const words = desc.replace(/\b(white|blue|black|red|green|colorless|legendary|and|artifact|enchantment)\b/gi, ' ').replace(/\s+/g, ' ').trim();
     const name = words ? words.replace(/\b\w/g, (m) => m.toUpperCase()) : 'Jeton';
@@ -10769,7 +10810,7 @@
           break;
         }
         case 'Destroy': { const seenC = new Set(); const dl = cards('Self').filter(onBf); for (const c of dl) { if (p.TargetsForEachPlayer === 'True') { if (seenC.has(c.ctrl)) continue; seenC.add(c.ctrl); } if (p.RememberLKI) c.lkiCtrl = c.ctrl; destroy(s, c.id, ctrl); if (p.RememberLKI || (p.RememberDestroyed && zoneOf(s, c.id) !== 'battlefield')) me.fgMem = (me.fgMem || []).concat([c.id]); } if (p.RememberTargets === 'True') me.fgMem = (p.ForgetOtherTargets === 'True' ? [] : me.fgMem || []).concat(dl.map((c) => c.id)); break; } // TargetsForEachPlayer : une cible par joueur ; RememberLKI / RememberDestroyed : la carte détruite reste mémorisée pour la suite (Noxious Gearhulk, Tuktuk Scrapper) ; RememberTargets : les cibles survivent en mémoire (Sorin, Lord of Innistrad : « Return each card put into a graveyard this way »)
-        case 'DestroyAll': { const l = all(p.ValidCards); for (const c of l) destroy(s, c.id, ctrl); if (p.RememberDestroyed) me.fgMem = (me.fgMem || []).concat(l.filter((c) => zoneOf(s, c.id) !== 'battlefield').map((c) => c.id)); break; }
+        case 'DestroyAll': { const l = all(p.ValidCards); destroyAll(s, l, ctrl); if (p.RememberDestroyed) me.fgMem = (me.fgMem || []).concat(l.filter((c) => zoneOf(s, c.id) !== 'battlefield').map((c) => c.id)); break; }
         case 'Untap':         if (p.UntapType) { // « untap a creature you control » : le joueur choisit (exactement N si UntapExactly)
           const n = p.Amount ? amt('Amount') : 1; const cands = all(p.UntapType).filter(onBf); if (!cands.length) break;
           addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${p.UntapExactly === 'True' ? n : 'jusqu’à ' + n} permanent(s) à dégager.`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (c.tapped ? ' (engagé)' : ''), sel: j < n && c.tapped })),
@@ -13720,12 +13761,40 @@
     // Chaque enquête est un événement distinct, notamment pour les remplacements de jetons.
     for (let i = 0; i <= op.yes.length; i++) makeTokens(s, op.ctrl, clue, 1);
   }
+  function deathAttachmentChoices(s, pid, o, aura) {
+    const host = s.cards[o.host];
+    if (!host || host.phased || zoneOf(s, host.id) !== 'battlefield' || (host.bfVisit || 0) !== o.visit) return [];
+    return o.attachments.filter((a) => {
+      const card = s.cards[a.id];
+      if (!card || card === host || card.phased || protects(s, host, card)) return false;
+      if (!aura) return !a.aura && zoneOf(s, card.id) === 'battlefield' && (card.bfVisit || 0) === a.visit
+        && isType(s.db, card, 'Equipment') && !isCreature(s.db, card) && isCreature(s.db, host);
+      if (!a.aura || card.owner !== pid || zoneOf(s, card.id) !== 'graveyard' || (card.gyVisit || 0) !== a.visit || !isType(s.db, card, 'Aura')) return false;
+      const enchant = info(s.db, card).text.match(/^Enchant (.+?)\.?$/im);
+      if (!enchant) return false;
+      const filter = enchant[1], control = filter.match(/ (you control|an opponent controls)$/i);
+      if (control && ((host.ctrl === pid) !== /^you/i.test(control[1]))) return false;
+      return matchF(s, host, control ? filter.slice(0, -control[0].length) : filter);
+    }).map((a) => a.id);
+  }
+  function askDeathAttachments(s, pid, o, aura) {
+    const ids = deathAttachmentChoices(s, pid, o, aura);
+    if (ids.length) addMulti(s, pid, aura ? 'Quelles auras renvoyer attachées à la créature ciblée ?' : 'Quels équipements attacher à la créature ciblée ?',
+      ids.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })),
+      { ...o, op: 'deathAttachments', aura }, o.key);
+    else if (aura) askDeathAttachments(s, pid, o, false);
+  }
   function applyEffects(s, it, text, src) {
     if (/^each opponent may investigate\.\s+each opponent who doesn['’]t loses 1 life\.\s+you investigate x times, where x is one plus the number of opponents who investigated this way\.?$/i.test(String(text || '').trim())) {
       if (!it.dry) {
         const opps = living(s).filter((q) => q !== it.ctrl).sort((a, b) => apnapIndex(s, a) - apnapIndex(s, b));
         opponentInvestigateNext(s, { op: 'opponentInvestigate', ctrl: it.ctrl, key: it.key, opps, i: 0, yes: [] });
       }
+      return;
+    }
+    if (REATTACH_DEATH.test(String(text || '').trim())) {
+      const host = !it.dry && it.targets?.[0]?.id && s.cards[it.targets[0].id];
+      if (host) askDeathAttachments(s, it.ctrl, { host: host.id, visit: host.bfVisit || 0, attachments: it.deathAttachments || [], key: it.key }, true);
       return;
     }
     const drawDiscardCompare = String(text || '').trim().match(/^you and (?:the )?defending player each draw a card, then (?:each )?discard a card\.\s+put (\w+) \+1\/\+1 counters? on (?:cardname|this creature|this permanent) if you discarded the card with the (greatest|highest) mana value among those cards or tied for \2\.?$/i);
@@ -16588,7 +16657,7 @@
       [/^destroy target .+$/, () => { const c = tCard(); if (!c) return true; destroy(s, c.id, ctrl); }],
       [/^destroy all (creatures|artifacts|enchantments|lands|nonland permanents|permanents|planeswalkers)$/, (m) => {
         const T = { creatures: 'Creature', artifacts: 'Artifact', enchantments: 'Enchantment', lands: 'Land', planeswalkers: 'Planeswalker' }[m[1]];
-        for (const c of bfCards(s)) if (T ? isType(s.db, c, T) : m[1] === 'permanents' || !isType(s.db, c, 'Land')) destroy(s, c.id, ctrl);
+        destroyAll(s, bfCards(s).filter((c) => T ? isType(s.db, c, T) : m[1] === 'permanents' || !isType(s.db, c, 'Land')), ctrl);
       }],
       // Midnight Clock : « shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME. »
       [/^shuffle your (?:hand and graveyard|graveyard and hand) into your library$/, () => {
@@ -19453,6 +19522,7 @@
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
     const SELF = { etb: 1, dies: 1, selfLeaves: 1, selfFaceUp: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
+    if (ev === 'attachmentDeath') cands = ctx.death.sources;
     if (ev === 'cdmg' && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o) || o.attachedTo !== ctx.card.id) continue;
       if (info(s.db, o).trig.some((t) => t.ev === 'cdmg' && t.f && t.f.equipped)) cands = cands.concat([o]);
@@ -19585,6 +19655,7 @@
       }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
+        deathAttachments: ev === 'attachmentDeath' ? ctx.death.attachments : undefined,
         ctxDefPid: ev === 'F:Attacks' ? ctx.defPid : undefined,
         ctxAttach: ev === 'F:Attached' && ctx.card && ctx.other ? { rev: ctx.card.attachRev, entry: ctx.card.bfEntry, hostEntry: ctx.other.bfEntry || 0 } : undefined,
         gyVisit: (fgGySelfPresent(t.fg) || (t.f && t.f.visitReturn)) ? (c.gyVisit || 0) : undefined,
@@ -19695,6 +19766,7 @@
       case 'upkeep': case 'draw': case 'main1': case 'combat': case 'end':
         if (f.who === 'ench') return !!(c.enchPlayer && c.enchPlayer === act);
         return f.who === 'you' ? c.ctrl === act : f.who === 'opp' ? c.ctrl !== act : true;
+      case 'attachmentDeath': return c.id === ctx.card.id || (ctx.death.wasCreature && c.ctrl === ctx.death.pid);
       case 'creatureEtb': case 'creatureDies': {
         const o = ctx.card; if (!o || (!ctx.wasCreature && !f.anyType)) return false;
         if (f.equipped) return c.attachedTo === o.id; // Skullclamp : « Whenever equipped creature dies »
@@ -19820,7 +19892,7 @@
       fire(s, 'snowCreatureCast', { pid, card: c, item });
     }
   }
-  function onEnter(s, c, from, extraP1P1 = 0) {
+  function onEnter(s, c, from, extraP1P1 = 0, attachedTo = null) {
     c.bfEntry = (c.bfEntry || 0) + 1; // même ID de carte, nouvel objet pour les capacités liées
     // Stuffy Doll : « As CARDNAME enters, choose a player »
     // Pramikon, Sky Rampart : « As CARDNAME enters, choose left or right »
@@ -19846,7 +19918,8 @@
     }
     if (s.phase === 'game' && c.ctrl && (/^Exploit\b/m.test(info(s.db, c).text || '') || kwOf(s, c).exploit)) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'You may sacrifice a creature.', exploit: true, targets: [] }); L(s, c.ctrl, '⚡ Capacité déclenchée de §0 : « Exploiter »', [c.key], 'trigger'); }
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }) && fgReplCond(s, o, p));
-    c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
+    c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = attachedTo || (from === 'stack' ? c.attachedTo : null);
+    if (attachedTo) c.attachRev = (c.attachRev || 0) + 1;
     c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
     if (c.enterKw) { if (from === 'stack') c.permKw = Object.assign({}, c.permKw, c.enterKw); c.enterKw = null; } // octroi durable reçu comme sort (Animate Keywords$ Permanent)
     // Lancée par suspension : la créature a la célérité (702.62a)
@@ -20270,6 +20343,22 @@
     if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
   }
   function answerMulti(s, ch, values) {
+    if (ch.op?.op === 'deathAttachments') {
+      const o = ch.op, host = s.cards[o.host];
+      for (const id of new Set(values || [])) {
+        if (!deathAttachmentChoices(s, ch.pid, o, o.aura).includes(id)) continue;
+        const card = s.cards[id];
+        if (o.aura) {
+          St().moveCard(s, ch.pid, id, { zone: 'battlefield', pid: ch.pid, attachedTo: host.id }, true);
+          if (zoneOf(s, id) !== 'battlefield') continue;
+          fire(s, 'F:Attached', { card, other: host, pid: ch.pid });
+        } else reAttach(s, card, host);
+        St().fanAttached(s, host);
+        L(s, ch.pid, o.aura ? '§0 revient attachée à §1.' : '§0 est attaché à §1.', [card.key, host.key]);
+      }
+      if (o.aura) askDeathAttachments(s, ch.pid, o, false);
+      return;
+    }
     if (ch.op && ch.op.op === 'fgExileGraveN') { // cartes exilées du cimetière pour le coût « ExileFromGrave<N/Card> »
       const oG = ch.op; const me = s.cards[oG.srcId]; const fe = me && fgEntry(s, oG.it); if (!fe) return;
       const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; }))].slice(0, oG.n);
@@ -22897,7 +22986,7 @@
     makeTokens(s, c.ctrl, Object.assign({}, d, { key: 'tok:offspring:' + c.key, typeFr: null, faces: null, power: '1', toughness: '1' }), 1);
     L(s, c.ctrl, `Offspring : un jeton 1/1 copie de §0 arrive.`, [c.key]);
   }
-  function onMove(s, c, from, to) {
+  function onMove(s, c, from, to, attachedTo, death) {
     if (s.phase !== 'game') return;
     if (from !== to) delete c.noActWhileTapped;
     if (from !== to) c.zoneRev = (c.zoneRev || 0) + 1; // 400.7 : même id technique, nouvel objet
@@ -22910,7 +22999,7 @@
     if (to === 'battlefield' && from !== 'battlefield') {
       c.bfVisit = (c.bfVisit || 0) + 1; // 400.7 : de retour, le permanent n'est plus l'objet ciblé.
       c.enteredN = s.turn ? s.turn.n : 0; // « as long as it entered this turn » (Zurgo and Ojutai)
-      onEnter(s, c, from); impendingEnter(s, c); offspringToken(s, c);
+      onEnter(s, c, from, 0, attachedTo); impendingEnter(s, c); offspringToken(s, c);
       // « escapes with N +1/+1 counters on it » (Chainweb Aracnir)
       if (c.escCtr && c.escaped) { c.counters = Object.assign({}, c.counters, { '+1/+1': (c.counters['+1/+1'] || 0) + c.escCtr }); L(s, c.ctrl, `§0 arrive avec ${c.escCtr} marqueur(s) +1/+1 (évasion).`, [c.key]); c.escCtr = 0; }
     }
@@ -22975,6 +23064,7 @@
         }
         { const tn = s.turn ? s.turn.n : 0; if (!s.diedT || s.diedT.n !== tn) s.diedT = { n: tn, c: 0 }; s.diedT.c++; } // « five or more creatures died this turn » (Lagomos)
         fire(s, 'dies', { card: c }); fire(s, 'creatureDies', { card: c, wasCreature });
+        if (death) fire(s, 'attachmentDeath', { card: c, from, to, death });
         { const sf = String((s.db[c.key] || {}).text || '').match(/^Soulshift (\d+)/m); // 702.62 : un esprit revient en main
           if (sf) { const lim = +sf[1], me = s.players[c.owner];
             const cands = ((me && me.zones.graveyard) || []).filter((id) => { const o = s.cards[id], d = o && s.db[o.key]; return d && /Spirit/i.test(String(d.type || '')) && (d.cmc || 0) <= lim; });
@@ -23368,6 +23458,7 @@
       if (p.lifeLock && p.life !== p.lifeLock.life) { L(s, pid, `Les points de vie de ${pn(s, pid)} ne peuvent pas changer (${p.life} → ${p.lifeLock.life}).`, [], 'sys'); p.life = p.lifeLock.life; } }
     for (let guard = 0; guard < 20; guard++) {
       let changed = false;
+      withAttachmentDeathBatch(s, () => {
       const all = bfCards(s);
       for (const c of all) {
         if (zoneOf(s, c.id) !== 'battlefield') continue;
@@ -23394,6 +23485,7 @@
           }
         }
       }
+      });
       // Règle des légendes
       const leg = {};
       for (const c of bfCards(s)) if (/\bLegendary\b/.test(info(s.db, c).type)) (leg[c.ctrl + '|' + info(s.db, c).name] = leg[c.ctrl + '|' + info(s.db, c).name] || []).push(c);
@@ -24846,7 +24938,7 @@
           }
         }
         if (retApp) { it.tgtCtl = null; delete it.tgtOpp; }
-        if (it.optionalTargets || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim()) || TAP_LOCK_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(finalTg.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
+        if (it.optionalTargets || it.deathAttachments || ARTIFACT_ANIMATION_RE.test(String(it.text || '').trim()) || TAP_LOCK_RE.test(String(it.text || '').trim())) it.targetBfVisits = Object.fromEntries(finalTg.filter((x) => x.id && zoneOf(s, x.id) === 'battlefield').map((x) => [x.id, s.cards[x.id].bfVisit || 0]));
         { const card0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] ? s.cards[it.cardId] : null;
           const tt0 = card0 && info(s.db, card0).rmods.find((m) => m.k === 'tgtTax'); // « coûte {W}{U} de plus par cible au-delà de la première » (Forge RaiseCost Relative)
           const sc0 = !tt0 && card0 && info(s.db, card0).text.match(/^(?:Strive — )?(?:This spell|CARDNAME) costs ((?:\{[^}]+\})+)(?: more)? to cast for each target beyond the first/im);
@@ -25902,7 +25994,7 @@
       }
       return out;
     },
-    etbExileUnpaid,
+    etbExileUnpaid, attachmentDeathContext,
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, gyReplOpt, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf, goadsOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, castModeChoices, modeSpec, modeCost, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },

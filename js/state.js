@@ -219,6 +219,8 @@
       return;
     }
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
+    const death = s.phase === 'game' && from.zone === 'battlefield' && to.zone === 'graveyard' && MT.Rules
+      ? MT.Rules.attachmentDeathContext(s, id) : null;
     // Une copie n'existe que sur le champ de bataille : en sortant, la carte reprend son identité (706.9c)
     if (from.zone === 'battlefield' && to.zone !== 'battlefield' && c.copyOf) { delete c.copyOf; delete c.cloneEot; delete c.copyKeepTxt; delete c.copyTypes; delete c.copyName; delete c.copyTy; delete c.cloneDur; delete c.nonLeg; } // 706.9c : la copie n'existe que sur le champ (et l'aptitude gardée avec)
     if (from.zone === 'battlefield' && to.zone !== 'battlefield' && (c.etbTypes || c.colAdd)) { delete c.etbTypes; delete c.colAdd; } // types/couleurs gagnés à l'arrivée (Master Biomancer, Liliana)
@@ -253,7 +255,7 @@
         MT.Rules.gyReplSub(s, r); return;
       }
     }
-    const fireMove = () => { if (MT.Rules) MT.Rules.onMove(s, c, from.zone, to.zone); };
+    const fireMove = () => { if (MT.Rules) MT.Rules.onMove(s, c, from.zone, to.zone, to.attachedTo, death); };
     if (from.zone === 'battlefield' && to.zone === 'exile' && s.phase === 'game' && MT.Rules && MT.Rules.cantExile && MT.Rules.cantExile(s, c)) { log(s, actor, `§0 ne peut pas être exilé(e).`, [c.key]); return; }
     if (from.zone === 'battlefield' && s.turn && s.players[c.ctrl]) s.players[c.ctrl].revoltT = s.turn.n; // Révolte
     c.zT = s.turn ? s.turn.n : 0; c.zFrom = from.zone; c.exBy = to.zone === 'exile' ? s.resSrc || null : null; // « entered this turn from … », « exiled with »
