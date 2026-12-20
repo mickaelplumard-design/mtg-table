@@ -2819,6 +2819,9 @@
         out.push({ scope: 'self', perOppHalfLife: true, p: 0, t: 0, kw: [m[1].toLowerCase()] }); continue;
       }
       if (/^(?:CARDNAME|this spell) can['’]t be copied$/i.test(l)) { out.push({ scope: 'self', noCopy: true, p: 0, t: 0, kw: [] }); continue; } // textes sans script Forge (Display of Power…)
+      // « Chaos Control — Each spell you cast has split second if mana from an artifact was spent to cast it. »
+      // (Shadow the Hedgehog, sans script Forge) : lu par splitSec sur le sort au lancement (item.artSpent).
+      if (/^(?:[A-Z][\w' -]{2,30} — )?Each spell you cast has split second if mana from an artifact was spent to cast it$/i.test(l)) { out.push({ scope: 'all', splitArt: true, p: 0, t: 0, kw: [] }); continue; }
       // « You may spend blue mana as though it were mana of any color to pay the activation costs of CARDNAME's
       // abilities » (Quicksilver Elemental, sans script Forge) : le mana de cette couleur paie n'importe quel
       // symbole des capacités activées de la carte (convCost + fgConvCols).
@@ -6607,6 +6610,9 @@
     // À CALCULER AVANT execPay : le paiement sacrifie les sources et vide s.cards[id], donc après coup
     // s.cards[sid] est indéfini et le drapeau resterait toujours faux.
     const treSpent = !!(chk.plan && (chk.plan.sacs || []).some((sid) => s.cards[sid] && /Treasure/.test(String((s.db[s.cards[sid].key] || {}).type || ''))));
+    // « mana from an artifact was spent to cast it » (Shadow the Hedgehog) : même calcul avant execPay,
+    // sources engagées (artefacts au mana inclus) ou sacrifiées (Trésor) — lu par splitSec (statique splitArt).
+    const artSpent = !!(chk.plan && [...(chk.plan.taps || []), ...(chk.plan.sacs || [])].some((sid) => s.cards[sid] && isType(s.db, s.cards[sid], 'Artifact')));
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
     if (chk.way && chk.way.addLife) { const nl0 = chk.way.addLife; loseLife(s, pid, nl0); paidLife(s, pid, nl0); L(s, pid, `${pn(s, pid)} paie ${nl0} PV en plus du coût de folie de §0.`, [c.key], 'life'); } // Madness—{2}{B}, Pay 8 life
     if (chk.way && chk.way.life && chk.way.alt !== 'hand') { const nl0 = chk.way.life; loseLife(s, pid, nl0); paidLife(s, pid, nl0); L(s, pid, `${pn(s, pid)} paie ${nl0} PV pour lancer §0 ${chk.way.via}.`, [c.key], 'life'); } // Warp—{B}, Pay 2 life
@@ -6668,6 +6674,7 @@
     if (item && opts.copy) item.fgCopy = true; // copie lancée par un effet (Arcane Bombardment) : pas un sort LANCÉ (707.10)
     if (item && opts.targets && opts.targets.length) item.taxTgtPaid = true; // taxe ciblée déjà comptée par castCheck (cibles fournies)
     if (item && treSpent) item.treSpent = true;
+    if (item && artSpent) item.artSpent = true;
     if (item) item.paySnap = paySnapS;
     for (const id of chk.sacChosen || []) {
       const o = s.cards[id];
@@ -24558,7 +24565,7 @@
   }
   function canBlockAny(s, c, pid) { return c && c.key && c.ctrl === pid && isCreature(s.db, c) && !c.tapped && !kwOf(s, c).cantBlock && !c.detained && !fgStat(s, 'CantBlock', { card: c }); }
   // Ce bloqueur peut-il bloquer cet attaquant (vol / portée, imblocable) ?
-  const splitSec = (s) => (s.stack || []).some((x) => x.kind === 'spell' && x.cardId && s.cards[x.cardId] && kwOf(s, s.cards[x.cardId])['split second']); // 702.61
+  const splitSec = (s) => (s.stack || []).some((x) => x.kind === 'spell' && x.cardId && s.cards[x.cardId] && (kwOf(s, s.cards[x.cardId])['split second'] || (x.artSpent && bfCards(s).some((o) => o.ctrl === x.ctrl && info(s.db, o).statics.some((st) => st.splitArt))))); // 702.61
   function canBlockAtt(s, b, at) {
     const ak = kwOf(s, at), bk = kwOf(s, b); const art = () => isType(s.db, b, 'Artifact'), bc = () => permColors(s, b);
     if (b.unleash && (b.counters || {})['+1/+1']) return false; // 702.142 : tant qu'il a un marqueur +1/+1, il ne peut pas bloquer

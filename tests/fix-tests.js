@@ -40853,5 +40853,44 @@ const KAIN822 = {"key":"kain822","name":"Kain, Traitorous Dragoon","nameFr":"Ka�
   });
 }
 
+t('Shadow the Hedgehog : split second si le mana d’un artefact a payé le sort', () => {
+  const forge = "Name:Shadow the Hedgehog\nK:Haste\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self,Creature.Other+YouCtrl+withFlash,Creature.Other+YouCtrl+withHaste | Execute$ TrigDraw | TriggerDescription$ Whenever CARDNAME or another creature you control with flash or haste dies, draw a card.\nSVar:TrigDraw:DB$ Draw\nS:Mode$ Continuous | Affected$ Card.wasCastByYou+CastSa Spell.ManaFromArtifact | AffectedZone$ Stack | AddKeyword$ Split second | Description$ Chaos Control — Each spell you cast has split second if mana from an artifact was spent to cast it. (As long as it's on the stack, players can't cast spells or activate abilities that aren't mana abilities.)";
+  for (const withForge of [true, false]) {
+    const s = H.game({...db,
+      shadow826: { name: 'Shadow the Hedgehog', type: 'Legendary Creature — Hedgehog Mercenary', cost: '{2}{B}', power: '3', toughness: '3',
+        text: "Haste\nWhenever Shadow the Hedgehog or another creature you control with flash or haste dies, draw a card.\nChaos Control — Each spell you cast has split second if mana from an artifact was spent to cast it. (As long as it's on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+        forge: withForge ? forge : '' },
+      art826: { name: 'Sol factice', type: 'Artifact', cost: '{1}', text: '{T}: Add {C}.' },
+      ours826: { name: 'Ours factice', type: 'Creature — Bear', cost: '{1}{G}', power: '2', toughness: '2', text: '' },
+      bolt826: { name: 'Éclair factice', type: 'Instant', cost: '{R}', text: 'Éclair factice inflige 3 blessures à n’importe quelle cible.' },
+    });
+    const R = MT.Rules, tag = withForge ? 'Forge' : 'Oracle';
+    const sh = H.add(s, 'A', 'shadow826', 'battlefield');
+    const art = H.add(s, 'A', 'art826', 'battlefield');
+    H.lands(s, 'A', k('Forest'), 3);
+    const bear1 = H.add(s, 'A', 'ours826', 'hand');
+    const bear2 = H.add(s, 'A', 'ours826', 'hand');
+    const bolt = H.add(s, 'B', 'bolt826', 'hand');
+    H.lands(s, 'B', k('Mountain'), 1);
+    if (!R.info(s.db, s.cards[sh]).statics.some((st) => st.splitArt)) return 'la statique « split second si mana d’artefact » doit être reconnue (' + tag + ')';
+    H.act(s, 'A', { type: 'cast', id: bear1 });
+    if (!(s.stack || []).some((x) => x.cardId === bear1)) return 'l’ours doit être sur la pile (' + tag + ')';
+    if (!s.cards[art].tapped) return 'le mana de l’artefact doit avoir payé le sort (' + tag + ')';
+    s.prio = { pid: 'B', passed: [] };
+    const refus = R.castCheck(s, 'B', bolt, {});
+    if (refus.ok) return 'le sort payé par un artefact doit empêcher Bob de lancer un éclair (split second) (' + tag + ')';
+    if (!/split second/i.test(refus.why || '')) return 'le refus doit venir de « split second » : ' + refus.why + ' (' + tag + ')';
+    H.resolve(s);
+    if (H.zone(s, bear1) !== 'battlefield') return 'l’ours doit arriver après résolution (' + tag + ')';
+    s.prio = { pid: 'A', passed: [] }; s.turn.step = 'main1';
+    H.act(s, 'A', { type: 'cast', id: bear2 });
+    if (!(s.stack || []).some((x) => x.cardId === bear2)) return 'le second ours doit être sur la pile (' + tag + ')';
+    s.prio = { pid: 'B', passed: [] };
+    const ok2 = R.castCheck(s, 'B', bolt, {});
+    if (!ok2.ok) return 'sans mana d’artefact le sort ne doit pas avoir split second : ' + ok2.why + ' (' + tag + ')';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
