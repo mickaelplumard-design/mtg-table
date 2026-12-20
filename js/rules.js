@@ -232,6 +232,7 @@
       if (self && /leaves the battlefield/.test(cond) && !/until .* leaves/.test(cond)) evs.push('selfLeaves'); // Champions of the Perfect
       if (self && /deals combat damage to a player/.test(cond)) evs.push('cdmg');
       if (!self && /^whenever equipped creature deals combat damage to a player/.test(cond)) { evs.push('cdmg'); f.equipped = true; } // Orcrist, Vorpal Sword
+      if (!self && /^whenever equipped creature attacks\b/.test(cond)) { evs.push('allyAttacks'); f.equipped = true; } // Gisa's Favorite Shovel
       let w;
       if (self && (w = cond.match(/becomes the target of (a spell or ability|a spell|an ability)( an opponent controls)?/))) {
         evs.push('targeted'); f.spell = /spell/.test(w[1]); f.ability = /ability/.test(w[1]); f.opp = !!w[2];
@@ -14192,6 +14193,23 @@
     const reason = `effet de ${St().cardName(s, src || { key: it.key })}`;
     // Seize the Spotlight : chaque adversaire choisit gloire ou fortune (Forge : GenericChoice + Bookkeeping)
     if (/^each opponent chooses fame or fortune/i.test(String(text || ''))) { if (!it.dry) seizeSpotlight(s, it, src); return; }
+    // Gisa's Favorite Shovel : « defending player sacrifices a creature of their choice. If they do, you create a Walker token. »
+    // Le sacrifice appartient au défenseur (choix si plusieurs créatures) et le jeton ne vient que s'il a vraiment sacrifié.
+    { const st = String(text || '').trim().match(/^defending player sacrifices (a|an|one) (creature|permanent|artifact|enchantment|land|planeswalker)(?: of (?:their|his or her) choice)?\.\s+if they do, you create (?:a|an) (.+?) token\.?$/i);
+      if (st) {
+        const td = fgToken(st[3].trim().toLowerCase().replace(/\s+/g, '_'));
+        if (it.dry || td) {
+          if (!it.dry) {
+            const def = (it.ctxId && s.combat && s.combat.attackers && s.combat.attackers[it.ctxId])
+              || (it.ctxPid && it.ctxPid !== ctrl ? it.ctxPid : null) || living(s).find((q) => q !== ctrl);
+            if (def && s.players[def] && bfCards(s).some((o) => o.ctrl === def && matchF(s, o, st[2].toLowerCase()))) {
+              addChoice(s, def, 'sacrifice', 1, st[2].toLowerCase(), reason,
+                { op: 'cb', fn: (got) => { if ((got || []).length) makeTokens(s, ctrl, td, 1, false); } });
+            }
+          }
+          return;
+        }
+      } }
     // Master of Ceremonies : « each opponent chooses money, friends, or secrets » puis un effet par camp choisi
     { const mc = String(text || '').trim().match(/^each opponent chooses money, friends, or secrets\./i);
       if (mc && /create a Treasure token/i.test(text) && /Citizen/i.test(text) && /draw a card/i.test(text)) {
@@ -20036,6 +20054,7 @@
       }
       case 'allyAttacks': {
         const o = ctx.card; if (!o || o.ctrl !== c.ctrl) return false;
+        if (f.equipped) return o.id === c.attachedTo; // « Whenever equipped creature attacks » (Gisa's Favorite Shovel)
         if (f.another && o === c) return false;
         if (f.minPow && pt(s, o).p < f.minPow) return false;
         if (f.maxPow != null && pt(s, o).p > f.maxPow) return false;

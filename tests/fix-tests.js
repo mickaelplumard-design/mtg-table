@@ -40306,5 +40306,58 @@ t('Galadriel, Elven-Queen : vote dominion (Anneau + marqueur sur le porteur) / g
   return true;
 });
 
+// Lot 815 — Gisa's Favorite Shovel : « Whenever equipped creature attacks, defending player sacrifices a creature
+// of their choice. If they do, you create a Walker token. » (déclencheur « equipped creature attacks » + « If they do »)
+t("Gisa's Favorite Shovel : le défenseur sacrifie une créature de son choix, puis vous créez un jeton Walker", () => {
+  const key = 'test:gisa-shovel';
+  const text = "Equipped creature gets +2/+0 and has menace.\nWhenever equipped creature attacks, defending player sacrifices a creature of their choice. If they do, you create a Walker token.\nEquip {4}";
+  const fiche = { key, name: "Gisa's Favorite Shovel", nameFr: null, type: 'Legendary Artifact — Equipment', cost: '{1}{B}', cmc: 2, power: null, toughness: null, text, textFr: null, img: '', forge: '' };
+  const db2 = Object.assign({}, db, { [key]: fiche });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const run = (victimIndex) => {
+    const s = H.game(db2);
+    const atk = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+    const shovel = H.add(s, 'A', key, 'battlefield');
+    s.cards[shovel].attachedTo = atk;
+    const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const b2 = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+    s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: atk, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 10 && s.stack.length && !(s.choices || []).length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const ch = (s.choices || []).find((x) => x.kind === 'sacrifice' && x.pid === 'B');
+    if (!ch) return { err: 'aucun choix de sacrifice pour le défenseur', s };
+    const victim = [b1, b2][victimIndex];
+    H.act(s, 'B', { type: 'choose', cid: ch.cid, id: victim });
+    for (let i = 0; i < 10 && s.stack && s.stack.length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const toks = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c.token);
+    return { s, atk, b1, b2, victim, toks };
+  };
+  const a = run(1);
+  if (a.err) return a.err + ' : ' + JSON.stringify(H.log(a.s, 8));
+  if (!a.s.players.B.zones.graveyard.includes(a.victim)) return 'la créature choisie par le défenseur doit être sacrifiée';
+  const other = a.victim === a.b1 ? a.b2 : a.b1;
+  if (!a.s.players.B.zones.battlefield.includes(other)) return 'l’autre créature du défenseur doit rester en jeu';
+  if (a.toks.length !== 1) return 'un jeton Walker attendu (jetons ' + a.toks.length + ')';
+  const tk = a.toks[0]; const td = a.s.db[tk.key] || db2[tk.key] || {};
+  if (!/Walker/.test(td.name || '')) return 'le jeton doit s’appeler Walker (' + td.name + ')';
+  if (!/Zombie/.test(td.type || '')) return 'le jeton Walker doit être un Zombie (' + td.type + ')';
+  const pt = MT.Rules.pt(a.s, tk);
+  if (pt.p !== 2 || pt.t !== 2) return 'le jeton Walker doit être 2/2 (' + pt.p + '/' + pt.t + ')';
+  if (tk.ctrl !== 'A') return 'le jeton doit être créé sous le contrôle de l’attaquant';
+  if ((a.s.choices || []).length || a.s.log.some((e) => /✋/.test(e.msg))) return 'pas de ✋ ni de choix restant';
+  // Défenseur sans créature : pas de sacrifice, pas de jeton, aucune question.
+  const s0 = H.game(db2);
+  const atk0 = H.add(s0, 'A', k('Llanowar Elves'), 'battlefield');
+  const sh0 = H.add(s0, 'A', key, 'battlefield'); s0.cards[sh0].attachedTo = atk0;
+  s0.turn.step = 'attackers'; s0.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s0, 'A', { type: 'attack', id: atk0, def: 'B' }); H.act(s0, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 10 && s0.stack && s0.stack.length && s0.prio; i++) H.act(s0, s0.prio.pid, { type: 'pass' });
+  if ((s0.choices || []).length) return 'sans créature, aucune question attendue';
+  if (s0.players.A.zones.battlefield.map((x) => s0.cards[x]).some((c) => c.token)) return 'sans créature sacrifiée, aucun jeton attendu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
