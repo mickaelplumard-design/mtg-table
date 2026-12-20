@@ -39776,5 +39776,56 @@ t('Dyadrine, Synthesis Amalgam : retirer un +1/+1 de deux créatures → pioche 
   return true;
 });
 
+// Lot 804. Pit Automaton : « {2}, {T} : When you next activate an exhaust ability that isn't a mana
+// ability this turn, copy it. » Le script Forge porte Mode$ AbilityCast | ValidSA$ Activated.Exhaust+!ManaAbility :
+// cette combinaison n'était pas reconnue (paramètre ValidSA), donc la capacité partait en ✋.
+// Vérifié par l'effet : une capacité Exhaust activée est copiée (2 marqueurs +1/+1 totaux), une capacité
+// ordinaire ne l'est pas.
+t('Pit Automaton : la prochaine capacité Exhaust activée est copiée (AbilityCast + ValidSA Exhaust)', () => {
+  const forgePA = "Name:Pit Automaton\nManaCost:2\nTypes:Artifact Creature — Construct\nPT:0/4\nK:Defender\nA:AB$ Mana | Cost$ T | Produced$ C | Amount$ 2 | RestrictValid$ Activated | SpellDescription$ Add {C}{C}. Spend this mana only to activate abilities.\nA:AB$ DelayedTrigger | Cost$ 2 T | AILogic$ SpellCopy | Mode$ AbilityCast | ValidSA$ Activated.Exhaust+!ManaAbility | ValidActivatingPlayer$ You | ThisTurn$ True | Execute$ EffTrigCopy | SpellDescription$ When you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may choose new targets for the copy.\nSVar:EffTrigCopy:DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | MayChooseTarget$ True";
+  const textPA = "Defender\n{T}: Add {C}{C}. Spend this mana only to activate abilities.\n{2}, {T}: When you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may choose new targets for the copy.";
+  const forgeEx = "Name:Exhaust Test\nTypes:Creature — Test\nPT:1/1\nA:AB$ PutCounter | Cost$ T | CounterType$ P1P1 | CounterNum$ 1 | Exhaust$ True | SpellDescription$ Put a +1/+1 counter on this creature. (Activate each exhaust ability only once.)";
+  const textEx = "{T}: Put a +1/+1 counter on this creature. (Activate each exhaust ability only once.)";
+  const forgePlain = "Name:Plain Test\nTypes:Creature — Test\nPT:1/1\nA:AB$ PutCounter | Cost$ T | CounterType$ P1P1 | CounterNum$ 1 | SpellDescription$ Put a +1/+1 counter on this creature.";
+  const textPlain = "{T}: Put a +1/+1 counter on this creature.";
+  const fx = (key, name, type, p, t2, text, forge, cost) => ({ key, name, type, cost: cost || '', cmc: 1, power: p, toughness: t2, text, forge });
+  const db2 = Object.assign({}, db, {
+    'pa-test': fx('pa-test', 'Pit Automaton', 'Artifact Creature — Construct', '0', '4', textPA, forgePA, '{2}'),
+    'exh-test': fx('exh-test', 'Exhaust Test', 'Creature — Test', '1', '1', textEx, forgeEx),
+    'plain-test': fx('plain-test', 'Plain Test', 'Creature — Test', '1', '1', textPlain, forgePlain),
+    'pa-land': fx('pa-land', 'Terrain de test', 'Basic Land', '', '', '{T}: Add {C}.'),
+  });
+  const cov = MT.Rules.coverage(db2, 'pa-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const run = (which) => {
+    const s = H.game(db2);
+    const pa = H.add(s, 'A', 'pa-test', 'battlefield');
+    const tgt = H.add(s, 'A', which === 'exhaust' ? 'exh-test' : 'plain-test', 'battlefield');
+    H.add(s, 'A', 'pa-land', 'battlefield'); H.add(s, 'A', 'pa-land', 'battlefield');
+    s.prio = { pid: 'A', passed: [] };
+    for (const id of s.players.A.zones.battlefield.filter((x) => s.cards[x].key === 'pa-land')) H.act(s, 'A', { type: 'tapMana', id });
+    const actsPA = MT.Rules.info(s.db, s.cards[pa]).acts || [];
+    const idxPA = actsPA.findIndex((x) => /when you next/i.test(String(x.effect || '')));
+    if (idxPA < 0) return { err: 'capacité DelayedTrigger absente : ' + JSON.stringify(actsPA.map((x) => x.cost)) };
+    H.act(s, 'A', { type: 'activate', id: pa, idx: idxPA });
+    H.resolve(s, 30);
+    const actsT = MT.Rules.info(s.db, s.cards[tgt]).acts || [];
+    const idxT = actsT.findIndex((x) => /\+1\/\+1 counter/i.test(String(x.effect || '')));
+    if (idxT < 0) return { err: 'capacité absente : ' + JSON.stringify(actsT.map((x) => x.effect)) };
+    H.act(s, 'A', { type: 'activate', id: tgt, idx: idxT });
+    H.resolve(s, 40);
+    return { s, ctr: (s.cards[tgt].counters || {})['+1/+1'] || 0 };
+  };
+  const a = run('exhaust');
+  if (a.err) return a.err;
+  if (a.ctr !== 2) return 'la capacité Exhaust copiée doit poser deux marqueurs +1/+1 : ' + a.ctr;
+  if (a.s.log.some((x) => /✋/.test(x.msg))) return 'aucune action manuelle attendue : ' + a.s.log.filter((x) => /✋/.test(x.msg))[0].msg.slice(0, 90);
+  const b = run('plain');
+  if (b.err) return b.err;
+  if (b.ctr !== 1) return 'une capacité hors Exhaust ne doit pas être copiée : ' + b.ctr;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -953,7 +953,7 @@
       && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded' || (p.Mode === 'Attached' && fgChosenAttachClone(fgNode(sc, p.Execute)))) && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
-      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
+      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu|Exhaust))?(\+!?(?:ManaAbility|Exhaust))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
       && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'Alone'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
       && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
@@ -1063,7 +1063,7 @@
       if (k < 0) { const ks = sc.abil.map((p, j) => (p.AB && !/^Mana$/.test(p.AB) && p.SpellDescription && ds(p).some((x) => x.length > 8 && e2.startsWith(x)) ? j : -1)).filter((j) => j >= 0); if (ks.length === 1) k = ks[0]; }
       if (k >= 0) { a.fgx = 'A#' + k; // « Exhaust$ True » (Bitter Work) : une seule activation par tour, comme « Activate only once each turn »
         if (sc.abil[k].ActivationZone) a.zone = String(sc.abil[k].ActivationZone).toLowerCase(); // « ActivationZone$ Exile » (Torrent Elemental) : capacité activable depuis l'exil
-        if (sc.abil[k].Exhaust === 'True') a.onceTurn = true;
+        if (sc.abil[k].Exhaust === 'True') { a.onceTurn = true; a.exhaust = true; }
         if (sc.abil[k].PlayerTurn === 'True') a.myTurn = true;
         // « Activator$ Player » = n'importe quel joueur peut l'activer (Capricopian, Armageddon Clock, Xantcha) ;
         // « ActivationPhases$ Declare Attackers » = fenêtre d'activation (étape de déclaration des attaquantes).
@@ -2360,7 +2360,18 @@
         break;
       case 'Transformed': case 'Mutates': case 'BecomesCrewed': case 'BecomeMonstrous': r = vc('ValidCard', { card: o }); break;
       case 'SpellCastOrCopy': case 'SpellCopy': case 'AbilityCast': r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid })
-        && (p.ValidSA == null || String(p.ValidSA).split(',').every((x) => { const m = x.trim().match(/^(?:SpellAbility|Activated|Spell)(?:\.(!)?(ManaAbility|Ninjutsu|Loyalty))?$/); if (!m) return false;
+        && (p.ValidSA == null || String(p.ValidSA).split(',').every((x) => {
+          const tok = x.trim();
+          // « Activated.Exhaust+!ManaAbility » (Pit Automaton) : « la prochaine capacité Exhaust activée, hors mana »
+          if (/Exhaust/.test(tok)) return tok.split('+').every((part) => {
+            if (!part) return true;
+            if (/^!?ManaAbility$/.test(part)) return part[0] === '!' ? !ctx.mana : !!ctx.mana;
+            if (/^!?Exhaust$/.test(part)) return part[0] === '!' ? !ctx.exhaust : !!ctx.exhaust;
+            const m2 = part.match(/^(?:Activated|SpellAbility|Spell)(?:\.(!)?(Exhaust|ManaAbility))?$/); if (!m2) return false;
+            if (m2[2] === 'Exhaust') return m2[1] ? !ctx.exhaust : !!ctx.exhaust;
+            if (m2[2] === 'ManaAbility') return m2[1] ? !ctx.mana : !!ctx.mana;
+            return true; });
+          const m = tok.match(/^(?:SpellAbility|Activated|Spell)(?:\.(!)?(ManaAbility|Ninjutsu|Loyalty))?$/); if (!m) return false;
           if (m[2] === 'Ninjutsu') return m[1] ? !ctx.ninjutsu : !!ctx.ninjutsu;
           if (m[2] === 'ManaAbility') return !!m[1]; return true; })); break;
       case 'Countered': r = vc('ValidCard', { card: o }) && (p.ValidSA !== 'Spell' || !!ctx.spell) && (!/YouCtrl$/.test(p.ValidCause || '') || ctx.pid === c.ctrl) && (!/OppCtrl$/.test(p.ValidCause || '') || (ctx.pid != null && ctx.pid !== c.ctrl)); break;
@@ -2522,7 +2533,7 @@
       const en = cost.match(/(?:^|,\s*)(?:pay\s+)?(?:(\d+|[a-z]+(?:-[a-z]+)?)\s+)?((?:\{E\})+)(?=\s*(?:,|$))/i);
       const enWords = en && en[1] ? en[1].toLowerCase().split('-') : [];
       const payEnergy = en ? (enWords.length ? enWords.reduce((sum, w) => sum + (ENERGY_NUM[w] ?? +w), 0) : en[2].length / 3) : undefined;
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, exhaust: /^Exhaust\b/i.test(cost),
         // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
         // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
         cost, effect, tap: /\{T\}/.test(cost), mana: !(loy && WALKER_MANA_PER_WALKER.test(effect)) && /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
@@ -25277,7 +25288,7 @@
             const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, paySnap };
             L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
             addMulti(s, pid, `${St().cardName(s, c)} : choisis ${tn} ${tw}(s) dégagé(s) à engager (coût)`, cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })), { op: 'abTapN', n: tn, item }, c.key);
-            fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
+            fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item, exhaust: !!ab.exhaust, mana: !!ab.mana });
             return true;
           } }
         // Coût « Sacrifice a creature » (Greater Good, Ashnod's Altar…) : le joueur choisit, puis la capacité va sur la pile
@@ -25286,7 +25297,7 @@
           const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined };
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'sacrifice', N(sc[1].replace(/another/i, 'one'), {}), sc[2].toLowerCase(), `coût de ${St().cardName(s, c)}`, { op: 'abSac', item, self: /another/i.test(sc[1]) ? c.id : null });
-          fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
+          fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item, exhaust: !!ab.exhaust, mana: !!ab.mana });
           return true;
         }
         // Coût « Discard<N/Card> » (« {R}, {T}, Discard a card: … », Jaxis) : le joueur choisit la carte à défausser
@@ -25297,7 +25308,7 @@
           if (ab.sacSelf) item.sacIds = [c.id];
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'discard', dn, null, `coût de ${St().cardName(s, c)}`, { op: 'abDisc', item });
-          fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
+          fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item, exhaust: !!ab.exhaust, mana: !!ab.mana });
           return true;
         }
         // « Monstrosity N » (Death Kiss…) : posé à l'activation, une seule fois par permanent
@@ -25328,7 +25339,7 @@
         }
         if (ab.exileSelf) { St().moveCard(s, pid, c.id, { zone: 'exile' }, true); }
         if (/\bexile (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost) && zoneOf(s, c.id) === 'graveyard') St().moveCard(s, pid, c.id, { zone: 'exile' });
-        fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item: abItem });
+        fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item: abItem, exhaust: !!ab.exhaust, mana: !!ab.mana });
         if (s.prio) startPrio(s, pid);
         return true;
       }
