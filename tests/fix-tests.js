@@ -41278,5 +41278,43 @@ t("Territorial Hellkite : le défenseur attaqué est écarté au combat suivant,
   return true;
 });
 
+// Songcrafter Mage : « When this creature enters, target instant or sorcery card in your graveyard gains
+// harmonize until end of turn. Its harmonize cost is equal to its mana cost. » — l'octroi au cimetière
+// (comme le flashback de Sphinx of Forgotten Lore) puis le lancement depuis le cimetière, exilé à la fin.
+const SONGCRAFTER_FORGE = "Name:Songcrafter Mage\nK:Flash\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigFlashback | TriggerDescription$ When this creature enters, target instant or sorcery card in your graveyard gains harmonize until end of turn. Its harmonize cost is equal to its mana cost.\nSVar:TrigFlashback:DB$ Pump | ValidTgts$ Instant.YouCtrl,Sorcery.YouCtrl | TgtZone$ Graveyard | TgtPrompt$ Select target instant or sorcery card | KW$ Harmonize | PumpZone$ Graveyard | AILogic$ ReplaySpell";
+const SONGCRAFTER_DB = { key: 'test:songcrafter', name: 'Songcrafter Mage', type: 'Creature — Human Wizard', cost: '{2}{U}', cmc: 3, power: '2', toughness: '2',
+  text: "Flash\nWhen this creature enters, target instant or sorcery card in your graveyard gains harmonize until end of turn. Its harmonize cost is equal to its mana cost.", forge: SONGCRAFTER_FORGE };
+t('Songcrafter Mage : une carte du cimetière gagne harmonisation (coût = coût de mana) et se lance exilée', () => {
+  const db2 = Object.assign({}, db, { 'test:songcrafter': SONGCRAFTER_DB });
+  const cov = MT.Rules.coverage(db2, 'test:songcrafter');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'main1', phase: 'main' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Island'), 'library');
+  const mage = H.add(s, 'A', 'test:songcrafter', 'hand');
+  const opt = H.add(s, 'A', k('Opt'), 'graveyard');
+  H.act(s, 'A', { type: 'cast', id: mage, free: true });
+  H.resolve(s);
+  if (H.zone(s, mage) !== 'battlefield') return 'Songcrafter Mage non arrivé sur le champ de bataille';
+  if (!s.players.A.searching) return 'aucun choix de carte au cimetière';
+  H.act(s, 'A', { type: 'searchPick', id: opt });
+  const mp = s.cards[opt].mayPlay;
+  if (!mp || !mp.harmonize) return 'harmonisation non accordée : ' + JSON.stringify(mp);
+  if (mp.cost !== '{U}') return 'coût d’harmonisation = ' + mp.cost + ' ({U} attendu)';
+  if (s.log.some((e) => e.kind === 'manual')) return 'clause en « à faire à la main »';
+  if (MT.Rules.castCheck(s, 'A', opt).ok) return 'lançable depuis le cimetière sans mana';
+  const isl = H.add(s, 'A', k('Island'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: isl });
+  const chk = MT.Rules.castCheck(s, 'A', opt);
+  if (!chk.ok) return 'pas lançable depuis le cimetière : ' + chk.why;
+  const h0 = s.players.A.zones.hand.length;
+  H.act(s, 'A', { type: 'cast', id: opt });
+  H.resolve(s);
+  if (H.zone(s, opt) !== 'exile') return 'après harmonisation, la carte devrait être exilée : ' + H.zone(s, opt);
+  if (s.players.A.zones.hand.length !== h0 + 1) return 'Opt ne s’est pas résolu (main ' + s.players.A.zones.hand.length + ' au lieu de ' + (h0 + 1) + ')';
+  if ((s.choices || []).length) return 'question laissée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

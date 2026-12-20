@@ -5816,7 +5816,7 @@
         else out.push({ alt: 'selfGy', via: 'depuis son cimetière' });
       }
       const fb = rmk('flashback'); if (fb) out.push({ alt: 'flashback', via: 'avec flashback', cost: fb.cost, exileAfter: true });
-      if (mp0) out.push({ alt: 'may', via: mp0.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter || mp0.flashback, cost: mp0.cost, mayKey: mpMayKey });
+      if (mp0) out.push({ alt: 'may', via: mp0.harmonize ? 'avec harmonisation' : mp0.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter || mp0.flashback || mp0.harmonize, cost: mp0.cost, mayKey: mpMayKey });
       const es = rmk('escape'); if (es && p.zones.graveyard.length - 1 >= es.n) out.push({ alt: 'escape', via: 'avec évasion', cost: es.cost, exileN: es.n });
       // Évasion accordée (Underworld Breach : coût de mana de la carte + exiler N autres cartes)
       for (const m of rm.fgEscape || []) if (!land && fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c }) && p.zones.graveyard.length - 1 >= m.n) { out.push({ alt: 'escape', via: 'avec évasion', cost: spellCost(s, c), exileN: m.n }); break; }
@@ -17149,6 +17149,8 @@
       }],
       // « Target instant or sorcery card in your graveyard gains flashback until end of turn » (Mage de Snapcaster)
       [/^target ([a-z ]+?) card in your graveyard gains flashback until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'fb' }, it); }],
+      // Songcrafter Mage : « target instant or sorcery card in your graveyard gains harmonize until end of turn »
+      [/^target ([a-z ]+?) card in your graveyard gains harmonize until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'hz' }, it); }],
       [RETURN_STACK_SPELL, (m) => { const t = nextT(); if (t && t.sid) returnStackSpell(s, it, t.sid, !!m[1]); }],
       // « Return target spell or nonland permanent an opponent controls to its owner's hand » (Sink into Stupor,
       // Venser) : la cible peut être un SORT sur la pile (retiré de la pile, carte en main) ou un permanent.
@@ -17785,6 +17787,7 @@
         startZonePick(s, ctrl, { what: m[2] + ' card', n, dest: m[3] ? 'bft' : 'bf', zone: 'hand', optional: true }, it);
       }],
       [/^the flashback cost is equal to (?:its|that card['’]s|the card['’]s) mana cost$/, () => {}],
+      [/^(?:its|that card['’]s|the card['’]s) harmonize cost is equal to (?:its|that card['’]s|the card['’]s) mana cost$/, () => {}],
       // ----- Formulations fréquentes dans les decks EDHREC -----
       // Chemin vers l'exil, Trophée de l'assassin : « Its controller may search their library for a basic land card… »
       [/^(?:its controller|that player|they) may search (?:their|his or her) library for (.+)$/, (m) => {
@@ -19689,7 +19692,7 @@
     if (o.attachTo) p.search.attachTo = o.attachTo;                       // la carte choisie arrive attachée
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     if (o.srcId) p.search.srcId = o.srcId; // exilée AU NOM de cette source (« exiled with CARDNAME », empreinte)
-    const DFR = { ex: 'exilée', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', bottom: 'au-dessous de ta bibliothèque', fb: 'gagne flashback ce tour-ci', cast: 'lancée sans payer son coût' };
+    const DFR = { ex: 'exilée', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', bottom: 'au-dessous de ta bibliothèque', fb: 'gagne flashback ce tour-ci', hz: 'gagne harmonisation ce tour-ci', cast: 'lancée sans payer son coût' };
     p.search.label = `${p.search.n > 1 ? p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${spec.mv ? ` (valeur de mana ${spec.mv.op === 'less' ? '≤' : '≥'} ${spec.mv.n})` : ''} de ton cimetière → ${DFR[o.dest]}`;
     const ZN = p.search.zone === 'hand' ? 'ta main' : p.search.zone === 'exile' ? 'ton exil' : 'ton cimetière';
     p.search.label = p.search.label.replace('de ton cimetière', 'de ' + ZN);
@@ -19806,6 +19809,7 @@
     if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key], 'reveal');
     if (sp.loseMV && dest !== 'fb') { const mv = (s.db[c.key] || {}).cmc || 0; loseLife(s, pid, mv); L(s, pid, pn(s, pid) + ' perd ' + mv + ' PV (valeur de mana de §0).', [c.key], 'life'); }
     if (dest === 'fb') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne flashback jusqu'à la fin du tour (affichée à côté de la main).`, [c.key]); }
+    else if (dest === 'hz') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, harmonize: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne harmonisation jusqu'à la fin du tour (coût = son coût de mana).`, [c.key]); }
     else if (dest === 'cast') { p.search = null; p.searching = false; cast(s, pid, id, { free: true, force: true, byEffect: true }); return; }
     else if (dest === 'top' && sp.zone === 'hand') { St().moveCard(s, pid, id, { zone: 'library' }, true); L(s, pid, `${pn(s, pid)} met une carte de sa main sur le dessus de sa bibliothèque.`); }
     else if (dest === 'top') { s.players[LQ].zones.library.splice(loc.i, 1); sp.toTop.push(id); }
