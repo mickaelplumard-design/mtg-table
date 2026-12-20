@@ -40577,5 +40577,62 @@ const C819PWC = {"key":"pwc","name":"Chandra, test","nameFr":"Chandra, test","ty
   });
 }
 
+{
+const C820HULK = {"key":"hulkgg","name":"Hulk, Gamma Goliath","nameFr":"Hulk, Gamma Goliath","type":"Legendary Creature — Gamma Berserker Hero","typeFr":"Creature légendaire — Gamma Berserker Héros","cost":"{3}{R}{G}","cmc":5,"power":"6","toughness":"5","loyalty":null,"layout":"normal","text":"Reach, trample\nPower-up abilities of other creatures you control cost {3} less to activate.\nPower-up — {6}{R}{G}: Put five +1/+1 counters on Hulk. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)","textFr":"Portée, piétinement\nLes capacités Power-up des autres créatures que vous contrôlez coûtent {3} de moins à activer.\nPower-up — {6}{R}{G} : Mettez cinq marqueurs +1/+1 sur Hulk.","forge":"Name:Hulk, Gamma Goliath\nManaCost:3 R G\nTypes:Legendary Creature Gamma Berserker Hero\nPT:6/5\nK:Reach\nK:Trample\nS:Mode$ ReduceCost | ValidCard$ Creature.Other+YouCtrl | ValidSpell$ Activated.PowerUp | Amount$ 3 | AffectedZone$ Battlefield | Description$ Power-up abilities of other creatures you control cost {3} less to activate.\nA:AB$ PutCounter | Cost$ 6 R G | Defined$ Self | CounterType$ P1P1 | CounterNum$ 5 | PowerUp$ True | SpellDescription$ Put five +1/+1 counters on NICKNAME. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)"};
+const C820PANT = {"key":"pantpu","name":"Black Panther, Most Dangerous","nameFr":"Panthère Noire, le plus dangereux","type":"Legendary Creature — Human Hero","typeFr":"Creature légendaire — Héros humain","cost":"{4}{W}{W}","cmc":6,"power":"5","toughness":"5","loyalty":null,"layout":"normal","text":"Power-up — {5}{W}{W}: Put two +1/+1 counters on Black Panther. Other creatures you control get +2/+2 until end of turn. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)","textFr":"Power-up — {5}{W}{W} : Mettez deux marqueurs +1/+1 sur Panthère Noire. Les autres créatures que vous contrôlez gagnent +2/+2 jusqu'à la fin du tour.","forge":"Name:Black Panther, Most Dangerous\nManaCost:4 W W\nTypes:Legendary Creature Human Hero\nPT:5/5\nA:AB$ PutCounter | Cost$ 5 W W | Defined$ Self | CounterType$ P1P1 | CounterNum$ 2 | PowerUp$ True | SubAbility$ DBPumpAll | SpellDescription$ Put two +1/+1 counters on NICKNAME. Other creatures you control get +2/+2 until end of turn. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)\nSVar:DBPumpAll:DB$ PumpAll | ValidCards$ Creature.StrictlyOther+YouCtrl | NumAtt$ +2 | NumDef$ +2"};
+  const mk = () => {
+    const db2 = Object.assign({}, db, { hulkgg: C820HULK, pantpu: C820PANT });
+    const s = H.game(db2); s.phase = 'game'; s.stack = []; s.choices = [];
+    s.players.A.zones.battlefield = []; s.players.A.zones.hand = [];
+    for (const [n, c] of [['Plains', 4], ['Island', 2], ['Swamp', 2], ['Mountain', 8], ['Forest', 6]]) H.lands(s, 'A', k(n), c);
+    return { db2, s };
+  };
+  t('Hulk, Gamma Goliath : power-up (une seule activation, remise de la valeur de mana) et −3 aux power-up des autres créatures', () => {
+    const { db2, s } = mk();
+    const cov = MT.Rules.coverage(db2, 'hulkgg');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    const h = H.add(s, 'A', 'hulkgg', 'battlefield');
+    const p = H.add(s, 'A', 'pantpu', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    MT.Rules.sba(s);
+    // les deux créatures sont arrivées ce tour-ci
+    s.cards[h].enteredN = s.turn.n; s.cards[p].enteredN = s.turn.n;
+    // 1) Hulk seul : power-up {6}{R}{G} réduit par sa valeur de mana {3}{R}{G} → {3} (3 terrains engagés)
+    const ch = MT.Rules.activateCheck(s, 'A', h, 0);
+    if (!ch.ok) return 'Hulk devrait pouvoir activer son power-up : ' + ch.why;
+    if (!ch.plan || ch.plan.taps.length !== 3) return 'coût power-up de Hulk (arrivé ce tour-ci) : 3 manas attendus, ' + (ch.plan && ch.plan.taps.length) + ' engagés';
+    // 2) Panther (entré ce tour-ci, Hulk en jeu) : {5}{W}{W} − {4}{W}{W} − {3} → {0} (aucun terrain)
+    const cp = MT.Rules.activateCheck(s, 'A', p, 0);
+    if (!cp.ok) return 'Panther devrait pouvoir activer son power-up : ' + cp.why;
+    if (!cp.plan || cp.plan.taps.length !== 0) return 'Panther (entré ce tour-ci, Hulk −3) : coût {0} attendu, ' + (cp.plan && cp.plan.taps.length) + ' engagés';
+    // 3) activation réelle du power-up de Panther : 2 marqueurs, +2/+2 à l'ours, puis plus d'activation (only once)
+    H.act(s, 'A', { type: 'activate', id: p, idx: 0 });
+    if (s.stack.length !== 1) return 'l’activation du power-up n’a pas posé d’objet sur la pile (journal : ' + JSON.stringify(H.log(s, 3)) + ')';
+    H.resolve(s);
+    if ((s.cards[p].counters['+1/+1'] || 0) !== 2) return 'Panther devrait avoir 2 marqueurs +1/+1 (' + JSON.stringify(s.cards[p].counters) + ')';
+    if (MT.Rules.pt(s, s.cards[bear]).p !== 4) return 'les autres créatures devraient avoir +2/+2 (' + JSON.stringify(MT.Rules.pt(s, s.cards[bear])) + ')';
+    const again = MT.Rules.activateCheck(s, 'A', p, 0);
+    if (again.ok) return 'le power-up doit être refusé après une activation (only once)';
+    H.nextTurn(s);
+    s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] }; s.stack = [];
+    const again2 = MT.Rules.activateCheck(s, 'A', p, 0);
+    if (again2.ok) return 'le power-up ne doit pas redevenir activable au tour suivant (only once par permanent)';
+    // 4) Hulk est maintenant arrivé au tour précédent : plus de remise par sa valeur de mana ({6}{R}{G} = 8 manas)
+    const h2 = MT.Rules.activateCheck(s, 'A', h, 0);
+    if (!h2.ok) return 'Hulk (tour suivant) devrait pouvoir activer : ' + h2.why;
+    if (!h2.plan || h2.plan.taps.length !== 8) return 'Hulk arrivé au tour précédent : 8 manas attendus, ' + (h2.plan && h2.plan.taps.length) + ' engagés';
+    const p1 = MT.Rules.activateCheck(s, 'A', p, 0, { force: true });
+    if (!p1.ok) return 'check de coût forcé de Panther : ' + p1.why;
+    // 5) Panther arrivé au tour précédent, Hulk −3 : {5}{W}{W} − {3} = {2}{W}{W} (4 manas)
+    s.cards[p].enteredN = s.turn.n - 1; s.cards[h].enteredN = s.turn.n - 1;
+    const p2 = MT.Rules.activateCheck(s, 'A', p, 0, { force: true });
+    if (!p2.ok) return 'Panther (arrivé avant, Hulk −3) : ' + p2.why;
+    if (!p2.plan || p2.plan.taps.length !== 4) return 'Panther (arrivé avant, Hulk −3) : 4 manas attendus, ' + (p2.plan && p2.plan.taps.length) + ' engagés';
+    if (s.log.some((e) => /✋/.test(e.msg))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 8));
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

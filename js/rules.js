@@ -1081,6 +1081,9 @@
       if (k >= 0) { a.fgx = 'A#' + k; // « Exhaust$ True » (Bitter Work) : une seule activation par tour, comme « Activate only once each turn »
         if (sc.abil[k].ActivationZone) a.zone = String(sc.abil[k].ActivationZone).toLowerCase(); // « ActivationZone$ Exile » (Torrent Elemental) : capacité activable depuis l'exil
         if (sc.abil[k].Exhaust === 'True') { a.onceTurn = true; a.exhaust = true; }
+        // « Power-up$ True » (702.193) : capacité activable une seule fois (jamais réarmée), et son coût est
+        // réduit par la valeur de mana du permanent s'il est arrivé ce tour-ci (activateCheck).
+        if (sc.abil[k].PowerUp === 'True') a.powerUp = true;
         if (sc.abil[k].PlayerTurn === 'True') a.myTurn = true;
         // « Activator$ Player » = n'importe quel joueur peut l'activer (Capricopian, Armageddon Clock, Xantcha) ;
         // « ActivationPhases$ Declare Attackers » = fenêtre d'activation (étape de déclaration des attaquantes).
@@ -1664,6 +1667,18 @@
       if (mine.length && mine.every(costEq)) {
         out.lines.push(l);
         for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, equipLess: +(p.Amount || 1), p: 0, t: 0, kw: [] });
+        continue;
+      }
+      // « Power-up abilities of other creatures you control cost {3} less to activate » (Hulk, Gamma Goliath) :
+      // S:Mode$ ReduceCost | ValidCard$ Creature.Other+YouCtrl | ValidSpell$ Activated.PowerUp | Amount$ 3
+      // réduction lue par activateCheck (statique pwLess), appliquée aux capacités power-up des autres créatures.
+      const costPw = (p) => p.Mode === 'ReduceCost' && /^Activated\.PowerUp$/.test(p.ValidSpell || '')
+        && /^(?:Creature|Permanent)\.Other\+YouCtrl$/.test(String(p.ValidCard || ''))
+        && only(p, ['Mode', 'ValidCard', 'ValidSpell', 'Amount', 'Description', 'AffectedZone', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'])
+        && costC(p) && /^\d+$/.test(p.Amount || '1') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      if (mine.length && mine.every(costPw)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, pwLess: +(p.Amount || 1), p: 0, t: 0, kw: [] });
         continue;
       }
       // « Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate » (Carth the Lion) :
@@ -24832,6 +24847,9 @@
       if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler (${n} disponible(s)).` }; }
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
+    // Power-up (702.193a) : capacité activable « only once » — une seule fois par permanent (jamais réarmée),
+    // le compteur repart si la carte quitte le champ de bataille et y revient (nouvel objet, bfVisit).
+    if (!opts.force && ab.powerUp && c.pwUsed && c.pwUsed.visit === (c.bfVisit || 0)) return { ok: false, why: '§0 ne peut être activée qu’une seule fois.' };
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
     if (zn === 'battlefield' && (c.detained || (c.tapped && c.noActWhileTapped) || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana, loyalty: ab.loyalty !== undefined || !!ab.loyX }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
     { const cc0 = ctrCostOf(ab.cost); // « retirez un marqueur -1/-1 de CARDNAME » (coût)
@@ -24941,6 +24959,22 @@
     if (ab.payEnergy != null && (!Number.isFinite(ab.payEnergy) || ((s.players[pid].pc || {}).energy || 0) < ab.payEnergy))
       return { ok: false, why: Number.isFinite(ab.payEnergy) ? `Il faut au moins ${ab.payEnergy} énergie pour activer §0.` : 'Coût en énergie non reconnu.' };
     let manaPart = (ab.cost.match(/\{[^}]+\}/g) || []).filter((x) => x !== '{T}' && x !== '{Q}' && !(ab.payEnergy != null && /^\{E\}$/i.test(x))).join('');
+    // Power-up (702.193a/b) : « Si ce permanent est arrivé ce tour-ci, le coût de la capacité est réduit par sa
+    // valeur de mana » — le générique du coût du permanent réduit le générique ; un symbole coloré retire le même
+    // symbole du coût, et le surplus retombe sur le générique.
+    let pwGen = 0;
+    if (ab.powerUp && s.turn && c.enteredN === s.turn.n) {
+      const syms = (String((s.db[c.key] || {}).cost || '').match(/\{[^}]+\}/g) || []);
+      if (syms.length && syms.every((x) => /^\{(?:\d+|[WUBRG]|C)\}$/.test(x))) {
+        let mp = manaPart;
+        for (const sym of syms) {
+          if (/^\{\d+\}$/.test(sym)) { pwGen += +sym.slice(1, -1); continue; }
+          const i0 = mp.indexOf(sym);
+          if (i0 >= 0) mp = mp.slice(0, i0) + mp.slice(i0 + sym.length); else pwGen += 1;
+        }
+        manaPart = mp;
+      }
+    }
     // « Equipment you control have equip {0} as long as you control three or more artifacts » (Puresteel Paladin)
     let freeEquip = false; let eqLess = 0;
     if (ab.equip) {
@@ -24976,6 +25010,19 @@
         if (Math.max(0, ...nb) >= ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[String(rc[2]).toLowerCase()] || +rc[2] || 4)) red += Math.min(+rc[1], parseCost(manaPart || '').generic || 0); } } // Razorlash Transmogrant
     // Strong Back : le générique d'une capacité d'équipement peut descendre à {0} (aucun plancher sur un équipement).
     if (eqLess) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(eqLess, g0); }
+    // Power-up : remise de la valeur de mana (702.193b) puis « Power-up abilities of other creatures you control
+    // cost {N} less to activate » (Hulk, Gamma Goliath — statique pwLess, plancher {0}).
+    if (pwGen) red += pwGen;
+    if (ab.powerUp && isCreature(s.db, c) && c.ctrl === pid) {
+      let pwL = 0;
+      for (const o of bfCards(s)) if (o.ctrl === pid && o.id !== c.id) for (const st of info(s.db, o).statics) {
+        if (!st.pwLess) continue;
+        if (st.fg && !fgValid(s, o, st.fg.ValidCard, { card: c })) continue;
+        if (st.fg && !fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        pwL += st.pwLess;
+      }
+      if (pwL) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(pwL, g0); }
+    }
     // « Activated abilities of creatures you control cost {N} less to activate » (Training Grounds) ;
     // « … of artifacts you control » (Forensic Gadgeteer, actReduceF). Le générique ne descend pas sous 1
     // (« This effect can't reduce the mana in that cost to less than one mana »).
@@ -25434,6 +25481,7 @@
         if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }
         // « Activate only once each turn » : marquer l'activation (lu par activateCheck)
         if (ab.onceTurn) { c.actOnce = c.actOnce || {}; c.actOnce[a.idx] = t.n; }
+        if (ab.powerUp) c.pwUsed = { idx: a.idx, visit: c.bfVisit || 0 }; // 702.193a : une seule activation par permanent
         const fromHand = zoneOf(s, a.id) === 'hand';
         if (!fromHand && ab.payLife && (fgStat(s, 'CantPayLife', { pid }) || fgStat(s, 'CantChangeLife', { pid }))) { warn(s, pid, `Tu ne peux pas payer de points de vie (effet de carte).`, [c.key]); return true; }
         if (!fromHand && ab.payLife && p.life < ab.payLife) { warn(s, pid, `Il faut au moins ${ab.payLife} PV pour activer §0.`, [c.key]); return true; }
