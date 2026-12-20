@@ -7845,7 +7845,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -10172,6 +10172,9 @@
             case 'ExiledWith': case 'ExiledWithSource': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
             // « RememberObjects$ ExiledCards » (Conspiracy Theorist) : les cartes exilées par le coût ExileFromGrave
             case 'ExiledCards': (me.fgExCards || []).forEach((id2) => { const c2 = cardOf(id2); if (c2) add({ card: c2 }); }); break;
+            // « Defined$ Exiled » (Osgir, Dollhouse of Horrors, Curie) : la/les carte(s) exilée(s) par le coût
+            // ExileFromGrave / Exile de la capacité activée — ids portés par l'objet de pile (it.exIds)
+            case 'Exiled': for (const id2 of (it.exIds || [])) { const c2 = cardOf(id2) || s.cards[id2]; if (c2) add({ card: c2 }); } break;
             // « Defined$ Imprinted » (Mimic Vat, Soul Foundry, Semblance Anvil, Fishing Gear) : les cartes
             // empreintes sur la source par « ChangeZone | Imprint$ True ». Forge les garde jusqu'à
             // « Cleanup | ClearImprinted$ True » et elles peuvent avoir changé de zone (Fishing Gear les met
@@ -20216,7 +20219,7 @@
       const keysE = ids.map((id) => s.cards[id].key);
       for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner || ch.pid, id, { zone: 'exile' }, true); }
       L(s, ch.pid, `${pn(s, ch.pid)} exile ${ids.length} carte(s) de son cimetière (coût) : ${ids.map((_, j) => '§' + j).join(', ')}.`, keysE);
-      action(s, ch.pid, { type: 'activate', id: oE.id, idx: oE.idx, x: oE.x, gyCostDone: true });
+      action(s, ch.pid, { type: 'activate', id: oE.id, idx: oE.idx, x: oE.x, gyCostDone: true, exIds: ids });
       return;
     }
     if (ch.op && ch.op.op === 'abTapN') { // coût « engager N permanents dégagés » d'une capacité activée (Eladamri, Clock of Omens)
@@ -24164,7 +24167,7 @@
       const egX = fgActExileGy(s, s.cards[id], abX, pid, opts && opts.x != null ? opts.x : null);
       if (egX && !(opts && (opts.force || opts.gyCostDone))) {
         const g0 = ((s.players[pid] || {}).zones || {}).graveyard || [];
-        const have = g0.filter((gid) => gid !== id && s.cards[gid] && zoneOf(s, gid) === 'graveyard' && fgValid(s, { ctrl: pid, key: s.cards[id].key, id }, egX.flt, { card: s.cards[gid] })).length;
+        const have = g0.filter((gid) => gid !== id && s.cards[gid] && zoneOf(s, gid) === 'graveyard' && fgValid(s, { ctrl: pid, key: s.cards[id].key, id }, egX.flt, { card: s.cards[gid], x: opts && opts.x != null ? opts.x : undefined })).length;
         if (have < egX.n) return { ok: false, why: `§0 demande d'exiler ${egX.n} carte(s) de ton cimetière (coût) : ${have} disponible(s).` };
       }
     }
@@ -24790,6 +24793,7 @@
       case 'activate': {
         const c = s.cards[a.id]; if (!c) return true;
         const ab = info(s.db, c).acts[a.idx]; if (!ab) return true;
+        let costExIds = (a.gyCostDone && a.exIds) ? a.exIds.slice() : null; // cartes exilées comme coût (Defined$ Exiled)
         // « Spend only black mana on X » (Crypt Rats) : X ne peut venir que du mana de cette couleur
         { const mm = String(info(s.db, c).text || '').match(/spend only (\w+) mana on x\b/i);
           if (mm) { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[mm[1].toLowerCase()];
@@ -24809,7 +24813,7 @@
         if (!a.gyCostDone) {
           const eg = fgActExileGy(s, c, ab, pid, a.x != null ? a.x : null);
           if (eg) {
-            const gys = (((s.players[pid] || {}).zones || {}).graveyard || []).filter((gid) => gid !== c.id && s.cards[gid] && zoneOf(s, gid) === 'graveyard' && fgValid(s, { ctrl: pid, key: c.key, id: c.id }, eg.flt, { card: s.cards[gid] }));
+            const gys = (((s.players[pid] || {}).zones || {}).graveyard || []).filter((gid) => gid !== c.id && s.cards[gid] && zoneOf(s, gid) === 'graveyard' && fgValid(s, { ctrl: pid, key: c.key, id: c.id }, eg.flt, { card: s.cards[gid], x: a.x != null ? a.x : undefined }));
             if (gys.length < eg.n) { warn(s, pid, `Il faut exiler ${eg.n} carte(s) de ton cimetière pour activer §0.`, [c.key]); return true; }
             if (gys.length > eg.n) {
               addMulti(s, pid, `${St().cardName(s, c)} : choisis ${eg.n} carte(s) de ton cimetière à exiler (coût)`,
@@ -24820,6 +24824,7 @@
             const keysE = gys.map((gid) => s.cards[gid].key);
             for (const gid of gys) { const cc = s.cards[gid]; St().moveCard(s, cc.owner || pid, gid, { zone: 'exile' }, true); }
             L(s, pid, `${pn(s, pid)} exile ${gys.length} carte(s) de son cimetière (coût) : ${gys.map((_, j) => '§' + j).join(', ')}.`, keysE);
+            costExIds = gys.slice();
             a.gyCostDone = true;
           }
         }
@@ -25027,6 +25032,7 @@
         }
         const optionalTargets = nT > 0 && /^[^.]*\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) target\b/i.test(ab.effect) && (ab.effect.match(/\btarget\b/gi) || []).length === 1;
         const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, tgtOpp: tgtOppN || undefined, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX });
+        if (abItem && costExIds) abItem.exIds = costExIds; // Defined$ Exiled (Osgir, Dollhouse of Horrors)
         if (abItem) abItem.paySnap = paySnap;
         if (abItem && costCtrRemoved) abItem.costCtrRemoved = costCtrRemoved; // SVar$CostCountersRemoved (Sage of Hours)
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');

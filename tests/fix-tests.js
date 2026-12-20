@@ -39192,5 +39192,36 @@ t('Thraben Doomsayer : Heure fatidique (+2/+2 aux autres créatures à 5 PV ou m
   return true;
 });
 
+// Osgir, the Reconstructor : « {X}, {T}, Exile an artifact card with mana value X from your graveyard:
+// Create two tokens that are copies of the exiled card. » (Forge : ExileFromGrave<1/Artifact.cmcEQX> + Defined$ Exiled).
+t('Osgir, the Reconstructor : exiler un artefact de valeur X (coût) puis créer deux jetons copies', () => {
+  const OG = "Name:Osgir, the Reconstructor\nK:Vigilance\nA:AB$ Pump | Cost$ 1 Sac<1/Artifact> | NumAtt$ +2 | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature you control | SpellDescription$ Target creature you control gets +2/+0 until end of turn.\nA:AB$ CopyPermanent | Cost$ X T ExileFromGrave<1/Artifact.cmcEQX/artifact card with mana value X> | Defined$ Exiled | NumCopies$ 2 | SorcerySpeed$ True | StackDescription$ SpellDescription | SpellDescription$ Create two tokens that are copies of the exiled card. Activate only as a sorcery.\nSVar:X:Count$xPaid";
+  const OT = "Vigilance\n{1}, Sacrifice an artifact: Target creature you control gets +2/+0 until end of turn.\n{X}, {T}, Exile an artifact card with mana value X from your graveyard: Create two tokens that are copies of the exiled card. Activate only as a sorcery.";
+  const dbO = Object.assign({}, db, { osgir: { key: 'osgir', name: 'Osgir, the Reconstructor', type: 'Legendary Creature — Giant Artificer', cost: '{2}{R}{W}', cmc: 4, power: '4', toughness: '4', text: OT, forge: OG } });
+  const s = H.game(dbO);
+  const os = H.add(s, 'A', 'osgir', 'battlefield');
+  const signet = k('Arcane Signet'); // valeur de mana 2
+  const artId = H.add(s, 'A', signet, 'graveyard');
+  const l1 = H.add(s, 'A', k('Island'), 'battlefield'), l2 = H.add(s, 'A', k('Island'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: l1 }); H.act(s, 'A', { type: 'tapMana', id: l2 });
+  const acts = MT.Rules.info(dbO, s.cards[os]).acts;
+  const idx = acts.findIndex((a) => /\{X\}/.test(a.cost || '') && /exile/i.test(a.cost || ''));
+  if (idx < 0) return 'capacité {X} absente : ' + JSON.stringify(acts.map((a) => a.cost));
+  // Mauvais X : l'artefact au cimetière a une valeur de mana de 2, pas 1 → refus au coût
+  const bad = MT.Rules.activateCheck(s, 'A', os, idx, { x: 1 });
+  if (bad.ok) return 'X = 1 ne doit pas pouvoir exiler un artefact de valeur 2';
+  if (!MT.Rules.activateCheck(s, 'A', os, idx, { x: 2 }).ok) return 'X = 2 devrait être payable : ' + JSON.stringify(MT.Rules.activateCheck(s, 'A', os, idx, { x: 2 }));
+  MT.Rules.action(s, 'A', { type: 'activate', id: os, idx, x: 2 });
+  if (s.players.A.zones.graveyard.includes(artId)) return 'l’artefact n’a pas été exilé comme coût';
+  if (!s.players.A.zones.exile.includes(artId)) return 'l’artefact exilé n’est pas dans l’exil';
+  if (!s.cards[os].tapped) return 'Osgir n’a pas été engagé (coût {T})';
+  for (let i = 0; i < 10 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+  if (s.stack.length) return 'la capacité n’a pas résolu';
+  const tokCopies = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && String((s.db[c.key] || {}).name || '') === 'Arcane Signet');
+  if (tokCopies.length !== 2) return '2 jetons copies attendus, obtenus ' + tokCopies.length + ' | ' + JSON.stringify(s.log.slice(-3));
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
