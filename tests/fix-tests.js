@@ -39633,5 +39633,40 @@ t('Golden Argosy : pilote exilé à l’attaque, renvoyé engagé à la fin du t
   return true;
 });
 
+t('Line Cutter : à l’arrivée, « roll to visit your Attractions » (6 pioche, 1 ne fait rien)', () => {
+  const text = "When this creature enters, roll to visit your Attractions.";
+  const forge = "Name:Line Cutter\nT:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigRollDice | TriggerDescription$ When CARDNAME enters the battlefield, roll to visit your Attractions.\nSVar:TrigRollDice:DB$ RollDice | Sides$ 6 | ToVisitYourAttractions$ True";
+  const fx = { key: 'linecutter-test', name: 'Line Cutter', type: 'Creature — Human Rogue Guest', cost: '{2}{B}', cmc: 3, power: '2', toughness: '2', text, forge };
+  const db2 = Object.assign({}, db, { 'linecutter-test': fx });
+  const cov = MT.Rules.coverage(db2, 'linecutter-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const run = (rndVal) => {
+    const s = H.game(db2);
+    s.players.A.attr = ['Information Booth']; // paquet forcé : une seule carte, ouverture déterministe
+    const me = H.add(s, 'A', k('Deadbeat Attendant'), 'battlefield');
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Open an Attraction.', s.cards[me]);
+    const booth = bfCardsOf(s, 'A').filter((c) => MT.Rules.isType(s, c, 'Attraction'));
+    if (booth.length !== 1) return { err: 'attraction en jeu = ' + booth.length + ' (1 attendue)' };
+    for (const n of ['Island', 'Island', 'Island']) H.add(s, 'A', n, 'library');
+    const lc = H.add(s, 'A', 'linecutter-test', 'hand');
+    const rnd = Math.random;
+    Math.random = () => rndVal;
+    try { H.act(s, 'A', { type: 'cast', id: lc, free: true }); H.resolve(s); } finally { Math.random = rnd; }
+    if (H.zone(s, lc) !== 'battlefield') return { err: 'Line Cutter n’est pas arrivé en jeu : ' + H.zone(s, lc) };
+    if (s.log.some((x) => /✋/.test(x.msg))) return { err: 'le scénario ne doit demander aucune action manuelle' };
+    return { hand: s.players.A.zones.hand.length, attV: s.players.A.attV || 0 };
+  };
+  const a = run(0.99); // d6 = 6, un des feux d’Information Booth → visite et pioche
+  if (a.err) return a.err;
+  if (a.hand !== 1) return 'pioches sur un 6 = ' + a.hand + ' (1 attendue)';
+  if (a.attV !== 1) return 'attractions visitées sur un 6 = ' + a.attV + ' (1)';
+  const b = run(0); // d6 = 1 : aucun feu → rien
+  if (b.err) return b.err;
+  if (b.hand !== 0) return 'pioches sur un 1 = ' + b.hand + ' (0 attendue)';
+  if (b.attV !== 0) return 'attractions visitées sur un 1 = ' + b.attV + ' (0)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
