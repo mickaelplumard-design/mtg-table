@@ -159,6 +159,8 @@
     const out = [];
     for (let line of lines2(text)) {
       line = line.replace(/^[A-Z][\w' -]{2,30} — /, '');
+      const door = line.match(/^(When you unlock this door),\s*(.+)$/i);
+      if (door) { out.push({ ev: 'F:UnlockDoor', f: {}, cond: door[1], eff: door[2], text: line }); continue; }
       // Auras de mana : « Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana
       // of the chosen color. » (Utopia Sprawl, Shimmerwilds Growth) — le mana lui-même est ajouté par manaUnits.
       if (/^Whenever enchanted .+ is tapped for mana, its controller adds /i.test(line)) { out.push({ ev: 'manaTap', f: {}, cond: line.split(',')[0], eff: '', text: line }); continue; }
@@ -13785,6 +13787,19 @@
     else if (aura) askDeathAttachments(s, pid, o, false);
   }
   function applyEffects(s, it, text, src) {
+    const doorWin = String(text || '').trim().match(/^surveil (\d+)\.\s+you win the game if there are (\w+) or more different names among unlocked doors of rooms you control\.?$/i);
+    if (doorWin) {
+      if (!it.dry) {
+        const pid = it.ctrl;
+        const n = +doorWin[1] + fgForPid(s, 'SurveilNum', pid).reduce((a, [, q]) => a + +q.Num, 0);
+        const top = s.players[pid].zones.library.slice(0, n);
+        const op = { op: 'surveilDoorWin', min: N(doorWin[2], it), n: top.length };
+        if (top.length) addMulti(s, pid, 'Surveillez : choisissez les cartes à mettre au cimetière (les autres restent au-dessus).',
+          top.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]) })), op, it.key);
+        else finishSurveilDoorWin(s, pid, [], op, it.key);
+      }
+      return;
+    }
     if (/^each opponent may investigate\.\s+each opponent who doesn['’]t loses 1 life\.\s+you investigate x times, where x is one plus the number of opponents who investigated this way\.?$/i.test(String(text || '').trim())) {
       if (!it.dry) {
         const opps = living(s).filter((q) => q !== it.ctrl).sort((a, b) => apnapIndex(s, a) - apnapIndex(s, b));
@@ -19208,6 +19223,7 @@
     else dests = ['hand'];
     p.searching = true; p.peek = []; fire(s, 'F:SearchedLibrary', { pid });
     p.search = { n, filter, name, mv, dests, picked: 0, reveal: /reveal/i.test(rest) || dests[0] !== 'hand', key: it.key, toTop: [], optional: /^you may/i.test(sent) || /up to/i.test(body) };
+    if (/^Room$/i.test(filter) && /^ that doesn['’]t have the same name as a Room you control\b/i.test(rest)) p.search.distinctRoomNamesOf = pid;
     applySearchLimit(s, p.search, pid);
     // Opposition Agent : sa capacité s'active, c'est son contrôleur qui mène la recherche
     { const oa = oaCtrl(s); if (oa && oa !== pid) { p.search.oaLog = true; L(s, oa, `L'Opposition Agent de ${pn(s, oa)} s'active : ${pn(s, oa)} contrôle la recherche de ${pn(s, pid)}.`, [], 'sys'); } }
@@ -19220,6 +19236,10 @@
     if (spec.dp && (spec.powP || []).length && (spec.powP || []).includes(pt(s, c).p)) return false; // forces différentes : force déjà prise
     if (spec.fg) return fgValid(s, spec.fgSrc, spec.fg, { card: c, trigId: spec.fgSrc && spec.fgSrc.trigId }); // recherche d'un script Forge (« Land.Basic »)
     const d = s.db[c.key] || {};
+    if (spec.distinctRoomNamesOf) {
+      const used = unlockedRoomNames(s, spec.distinctRoomNamesOf);
+      if ((d.faces || []).some((f) => used.has(f.name))) return false;
+    }
     if (spec.name && !new RegExp('^' + spec.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(d.name || '')) return false;
     const f = String(spec.filter || '').replace(/\b(a|an)\b/gi, '').trim();
     if (f && !matchF(s, c, f)) return false;
@@ -19762,6 +19782,11 @@
     const f = t.f || {}; const act = s.turn.pid;
     if (t.fg) return fgMatch(s, c, t, ctx);
     switch (t.ev) {
+      case 'F:UnlockDoor': {
+        if (ctx.card?.id !== c.id || ctx.pid !== c.ctrl || !c.doors?.[ctx.door]) return false;
+        const face = (txtDb(s.db, c)?.faces || [])[ctx.door];
+        return !!face && lines2(clean(face.text, face.name)).includes(t.text);
+      }
       case 'F:RolledDie': return !!f.visitReturn && ctx.visit === true && ctx.dmg === f.visitReturn && ctx.pid === c.owner && zoneOf(s, c.id) === 'graveyard';
       case 'upkeep': case 'draw': case 'main1': case 'combat': case 'end':
         if (f.who === 'ench') return !!(c.enchPlayer && c.enchPlayer === act);
@@ -20342,7 +20367,30 @@
     fire(s, 'F:Forage', { pid });
     if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
   }
+  function unlockedRoomNames(s, pid) {
+    const names = new Set();
+    for (const c of bfCards(s)) {
+      if (c.ctrl !== pid || !c.doors || !isType(s.db, c, 'Room')) continue;
+      for (const [i, face] of (txtDb(s.db, c)?.faces || []).entries()) if (c.doors[i] && face.name) names.add(face.name);
+    }
+    return names;
+  }
+  function finishSurveilDoorWin(s, pid, ids, op, key) {
+    for (const id of ids) St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
+    L(s, pid, `${pn(s, pid)} surveille et met ${ids.length} carte(s) au cimetière.`, [], 'sys');
+    fire(s, 'F:Surveil', { pid, scryN: op.n });
+    if (unlockedRoomNames(s, pid).size < op.min) return;
+    if (cantWin(s, pid) || (s.noWinT && s.noWinT === s.turn?.n) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return;
+    for (const q of living(s)) if (q !== pid) s.players[q].lost = true;
+    L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (§0).`, [key], 'sys');
+  }
   function answerMulti(s, ch, values) {
+    if (ch.op?.op === 'surveilDoorWin') {
+      const chosen = new Set(values || []);
+      const lib = s.players[ch.pid].zones.library;
+      finishSurveilDoorWin(s, ch.pid, ch.items.map((x) => x.v).filter((id) => chosen.has(id) && lib.includes(id)), ch.op, ch.key);
+      return;
+    }
     if (ch.op?.op === 'deathAttachments') {
       const o = ch.op, host = s.cards[o.host];
       for (const id of new Set(values || [])) {
@@ -24726,6 +24774,7 @@
         if (oa && oa === pid) { const q = Object.keys(s.players).find((x) => x !== oa && s.players[x] && s.players[x].searching && s.players[x].search); if (q) who = q; }
         const p2 = s.players[who]; if (!p2 || !p2.searching) return true;
         const sp2 = p2.search;
+        if (sp2?.distinctRoomNamesOf) { finishSearch(s, who); return true; }
         p2.searching = false; p2.search = null; p2.peek = [];
         L(s, who, `${pn(s, who)} ne trouve rien et arrête de chercher.`, [], 'sys');
         if (sp2 && sp2.fgThen && sp2.fgThen.ref) { const me2 = s.cards[sp2.fgThen.srcId || sp2.mem]; const fe = fgEntry(s, sp2.fgThen.it); if (me2 && fe) forgeRun(s, sp2.fgThen.it, fe.sc, sp2.fgThen.ref, { me: me2, src: me2, lki: sp2.fgThen.lki || [], ti: sp2.fgThen.ti || 0 }); }

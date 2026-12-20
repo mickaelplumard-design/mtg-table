@@ -39519,5 +39519,55 @@ t('Cass, Hand of Vengeance : seuls les objets attachés à la mort sont proposé
   return true;
 });
 
+t('Promising Stairs : surveiller avant de gagner avec huit noms de portes déverrouillées distincts', () => {
+  const key = 'test:promisingStairs', type = 'Enchantment — Room';
+  const text = 'At the beginning of your upkeep, surveil 1. You win the game if there are eight or more different names among unlocked doors of Rooms you control.';
+  const forge = `Name:Central Elevator\nAlternateMode:Split\nALTERNATE\nName:Promising Stairs\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigSurveil | TriggerDescription$ ${text}\nSVar:TrigSurveil:DB$ Surveil | SubAbility$ DBWin\nSVar:DBWin:DB$ WinsGame | Defined$ You | ConditionCheckSVar$ RoomsUnlocked | ConditionSVarCompare$ GE8\nSVar:RoomsUnlocked:Count$DistinctUnlockedDoors`;
+  const room = (a, b, text = '') => ({ name: a + ' // ' + b, type: type + ' // ' + type, layout: 'split', text: '//\n' + text, faces: [{ name: a, type, text: '' }, { name: b, type, text }] });
+  for (const script of [null, forge]) for (const enough of [true, false]) {
+    const db2 = { ...db, [key]: { ...room('Central Elevator', 'Promising Stairs', text), forge: script } };
+    for (let n = 0; n < 4; n++) db2['test:stairsRoom' + n] = room('Hall ' + n, 'Annex ' + n);
+    const s = H.game(db2);
+    const put = (pid, k, doors) => { const id = H.add(s, pid, k, 'battlefield'); s.cards[id].doors = doors; return id; };
+    put('A', key, [false, true]);
+    for (let n = 0; n < 3; n++) put('A', 'test:stairsRoom' + n, [true, true]);
+    put('A', 'test:stairsRoom0', [true, true]); // doublon, sans nouveaux noms
+    put('B', 'test:stairsRoom3', [true, true]);
+    put('A', 'test:stairsRoom3', [enough, false]); // sept ou huit noms, jamais neuf
+    const top = s.players.A.zones.library[0] || H.add(s, 'A', k('Island'), 'library');
+    MT.Rules._fg.enter(s, 'upkeep');
+    for (let i = 0; i < 6 && s.stack.length && !s.choices?.length; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const ch = s.choices?.[0];
+    if (ch?.kind !== 'multi' || ch.items.length !== 1 || ch.items[0].v !== top) return (script ? 'Forge' : 'Oracle') + ' : aucune décision de surveil pour la carte du dessus';
+    if (s.winner || s.players.B.lost) return 'la victoire ne doit pas précéder le choix de surveil';
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, values: enough ? [top] : [] });
+    MT.Rules.sba(s);
+    if (!enough && H.zone(s, top) !== 'library') return 'surveil doit permettre de garder la carte';
+    if (enough && H.zone(s, top) !== 'graveyard') return 'surveil doit permettre de mettre la carte au cimetière';
+    if (s.choices.length || (s.winner === 'A') !== enough || s.log.some((x) => /À faire à la main/.test(x.msg))) return `victoire après surveil (${script ? 'avec Forge' : 'Oracle'}, seuil ${enough}, gagnant ${s.winner}, perdu ${s.players.B.lost}) : ${JSON.stringify(s.log.slice(-5).map((x) => x.msg))}`;
+  }
+  return true;
+});
+
+t('Central Elevator : la recherche exclut chaque nom de porte déjà déverrouillée', () => {
+  const key = 'test:centralElevator', type = 'Enchantment — Room';
+  const text = "When you unlock this door, search your library for a Room card that doesn't have the same name as a Room you control, reveal it, put it into your hand, then shuffle.";
+  const room = (a, b, text = '') => ({ name: a + ' // ' + b, type: type + ' // ' + type, layout: 'split', text: text + '\n//', faces: [{ name: a, type, text }, { name: b, type, text: '' }] });
+  const forge = `Name:Central Elevator\nT:Mode$ UnlockDoor | ValidPlayer$ You | ValidCard$ Card.Self | ThisDoor$ True | Execute$ TrigSearch | TriggerDescription$ ${text}\nSVar:TrigSearch:DB$ ChangeZone | ChangeType$ Room.doesNotShareNameWith Room.YouCtrl | ChangeNum$ 1 | Origin$ Library | Destination$ Hand\nAlternateMode:Split\nALTERNATE\nName:Promising Stairs`;
+  const db2 = { ...db, [key]: { ...room('Central Elevator', 'Promising Stairs', text), forge },
+    'test:sharedOpen': room('Central Elevator', 'Vault'), 'test:sharedLocked': room('Promising Stairs', 'Gallery') };
+  const s = H.game(db2);
+  const ce = H.add(s, 'A', key, 'hand');
+  const invalid = H.add(s, 'A', 'test:sharedOpen', 'library');
+  const valid = H.add(s, 'A', 'test:sharedLocked', 'library');
+  H.act(s, 'A', { type: 'cast', id: ce, half: 0, free: true });
+  for (let i = 0; i < 10 && s.stack.length && !s.players.A.search; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  if (!s.players.A.search) return 'la porte doit ouvrir une recherche';
+  H.act(s, 'A', { type: 'searchPick', id: invalid });
+  if (!s.players.A.search || H.zone(s, invalid) !== 'library') return 'un nom de porte déjà ouvert a été accepté';
+  H.act(s, 'A', { type: 'searchPick', id: valid });
+  return H.zone(s, valid) === 'hand' && !s.players.A.search ? true : 'un nom de porte verrouillée ne doit pas interdire la carte';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
