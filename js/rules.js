@@ -195,7 +195,14 @@
       const m = line.match(/^(When|Whenever|At)\b([^,]*?),\s*([\s\S]+)$/i);
       if (!m) continue;
       let cond = (m[1] + m[2]).toLowerCase().replace(/cardname/g, 'CARDNAME');
-      const eff = m[3];
+      let eff = m[3];
+      // Table de dé : « roll a d20. » suivi des lignes de résultat « 1-9 | … », « 10-19 | … », « 20 | … »
+      // (Mathise, Surge Channeler). Ces lignes appartiennent à l'effet du déclencheur (la résolution lit
+      // le résultat sur it.lastRoll) ; sans ce rattachement le dé se lançait et rien ne s'appliquait.
+      if (/roll (?:a|one) d\d+\.?$/i.test(eff.trim())) {
+        const rows = lines2(text).filter((x) => /^\d+\s*(?:[—–-]\s*\d+\s*)?\|/.test(String(x).trim()));
+        if (rows.length) eff = eff.trim() + '\n' + rows.join('\n');
+      }
       const visitReturn = /^if you roll a ([1-6]), (you may return (?:CARDNAME|this card) from your graveyard to the battlefield\.?$)/i.exec(eff);
       if (cond === 'whenever you roll to visit your attractions' && visitReturn) {
         out.push({ ev: 'F:RolledDie', f: { visitReturn: +visitReturn[1] }, cond, eff: visitReturn[2], text: line });
@@ -273,7 +280,8 @@
       } else if (/^whenever you attack\b/.test(cond)) evs.push('youAttack');
       if (/^whenever (?:a|an|another) creature an opponent controls attacks?\s*$/.test(cond)) { evs.push('attacks'); f.oppCtl = true; } // Kazuul
       if (/^whenever enchanted player is attacked$/.test(cond)) { evs.push('attackedP'); f.enchPlayer = true; } // Curse of Opulence
-      if ((w = cond.match(/^whenever you cast (?:(?:a|an|your first|your second|your) )?(.*?)spell/))) { evs.push(w[1].trim() === 'creature' && SNOW_CAST_COUNTER.test(eff) ? 'snowCreatureCast' : 'cast'); f.filter = w[1].trim(); }
+      if ((w = cond.match(/^whenever you cast (?:(?:a|an|your first|your second|your) )?(.*?)spell/))) { evs.push(w[1].trim() === 'creature' && SNOW_CAST_COUNTER.test(eff) ? 'snowCreatureCast' : 'cast'); f.filter = w[1].trim(); // « with mana value N or greater / or less » : la condition porte sur la valeur de mana du sort lancé (Mathise)
+        const mvC = cond.match(/^whenever you cast .*?spell with mana value (\d+) or (greater|more|less)\b/); if (mvC) f.mvCmp = { n: +mvC[1], ge: mvC[2] !== 'less' }; }
       if (/^whenever an opponent casts/.test(cond)) evs.push('oppcast');
       if (/^whenever an opponent draws (a|one or more) cards?/.test(cond)) evs.push('oppdraw');
       else if (/^whenever (a|each) player draws (a|one or more) cards?/.test(cond)) evs.push('anydraw');
@@ -20014,6 +20022,12 @@
       case 'snowCreatureCast': return ctx.pid === c.ctrl;
       case 'cast': {
         if (ctx.pid !== c.ctrl) return false;
+        if (f.mvCmp) { // valeur de mana du sort lancé (« with mana value 3 or greater »)
+          const itm = ctx.item; const cc = itm && itm.cardId ? s.cards[itm.cardId] : null;
+          const mv = cc ? mvOf(s, cc) : (itm && itm.key && s.db[itm.key] ? (+s.db[itm.key].cmc || 0) : null);
+          if (mv == null) return false;
+          if (f.mvCmp.ge ? mv < f.mvCmp.n : mv > f.mvCmp.n) return false;
+        }
         let fl = f.filter || '';
         if (/^another\b/.test(fl)) { if (ctx.item && ctx.item.cardId === c.id) return false; fl = fl.replace(/^another\s*/, ''); }
         // Filtre de type de créature / de couleur (« Vampire spell », « red spell »…)
@@ -26082,6 +26096,9 @@
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
       if (trigLines.has(l)) continue; // déclencheur reconnu, y compris « To solve — … » (affaires)
+      // Ligne de table de dé rattachée à l'effet d'un déclencheur reconnu (« roll a d20. » + « 1-9 | … ») :
+      // elle est déjà couverte par dry(t.eff), ce n'est pas une capacité séparée.
+      if (i.trig.some((t) => t.eff && String(t.eff).includes(l))) continue;
       const l2 = l.replace(/^(?:\.{1,3}\s*)?(?:(?:∞|☾|☀|✶|⟳)\s*—\s*|[A-Z][\w' -]{2,30} — )/, ''); // « . . . Catch — … » (Captain America), « ∞ — … » (The Soul Stone)
       // « When this Class becomes level N, … » : poussé dynamiquement à la montée de niveau (motif « level N »), pas dans i.trig
       const lc = l2.match(/^When this Class becomes level \d+, (.+)$/i);

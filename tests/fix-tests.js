@@ -40148,5 +40148,47 @@ t("Invasion Plans : l’attaquant déclare les bloqueurs du défenseur", () => {
   return true;
 });
 
+// Mathise, Surge Channeler : « Whenever you cast an instant or sorcery spell with mana value 3 or greater,
+// roll a d20. » puis les lignes de résultat « 1-9 | … », « 10-19 | … », « 20 | … ». Ces lignes ne sont pas des
+// capacités séparées : elles appartiennent à l'effet du déclencheur (le résultat est lu sur it.lastRoll).
+// Sans ce rattachement, le dé se lançait et rien ne s'appliquait.
+t("Mathise, Surge Channeler : la table de d20 du déclencheur s'applique (et la valeur de mana 3+ est testée)", () => {
+  const key = 'x:mathise';
+  const fiche = { name: 'Mathise, Surge Channeler', type: 'Legendary Creature — Human Elf Shaman Sorcerer', cost: '{2}{U}', cmc: 3, power: '1', toughness: '1',
+    text: "Whenever you cast an instant or sorcery spell with mana value 3 or greater, roll a d20.\n1-9 | Each player draws a card.\n10-19 | You draw a card.\n20 | Copy that spell. You may choose new targets for the copy." };
+  const db2 = { ...db, [key]: fiche };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2);
+    for (const pid of ['A', 'B']) { H.add(s, pid, k('Grizzly Bears'), 'library'); H.add(s, pid, k('Grizzly Bears'), 'library'); }
+    H.add(s, 'A', key, 'battlefield');
+    const sp = H.add(s, 'A', k('Spit Flame'), 'hand');
+    return { s, sp };
+  };
+  const run = (roll, id) => {
+    const o = setup();
+    const rnd = Math.random; Math.random = () => roll;
+    try { H.act(o.s, 'A', { type: 'cast', id: id || o.sp, free: true }); H.resolve(o.s); } finally { Math.random = rnd; }
+    return o;
+  };
+  // 1-9 (d20 = 2) : chaque joueur pioche une carte
+  const a = run(0.05);
+  if (a.s.players.A.zones.hand.length !== 1 || a.s.players.B.zones.hand.length !== 1) return '1-9 : chaque joueur doit piocher (A ' + a.s.players.A.zones.hand.length + ', B ' + a.s.players.B.zones.hand.length + ')';
+  // 10-19 (d20 = 12) : toi seul pioches
+  const b = run(0.55);
+  if (b.s.players.A.zones.hand.length !== 1 || b.s.players.B.zones.hand.length !== 0) return '10-19 : seul A pioche (' + b.s.players.A.zones.hand.length + '/' + b.s.players.B.zones.hand.length + ')';
+  // 20 : le sort est copié
+  const c = run(0.99);
+  if (!H.log(c.s, 20).some((x) => /copie Spit Flame/i.test(x))) return '20 : la copie du sort n’a pas été créée';
+  // Valeur de mana : un instant de valeur 1 ne déclenche pas la capacité
+  const d = setup();
+  const bolt = H.add(d.s, 'A', k('Lightning Bolt'), 'hand');
+  const dd = run(0.99, bolt);
+  if (H.log(dd.s, 20).some((x) => /Mathise/.test(x))) return 'un sort de valeur de mana 1 ne doit pas déclencher la capacité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
