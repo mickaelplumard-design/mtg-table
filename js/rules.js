@@ -7853,7 +7853,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -8283,10 +8283,10 @@
     else if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) { const t2 = base.split('.')[1]; const cc0 = (me && s.cards[me.id] ? s.cards[me.id] : me) || {};
       // « CardCounters.ALL » (Twenty-Toed Toad) : total de TOUS les marqueurs de la carte
       if (/^ALL$/i.test(t2)) n = Object.values(cc0.counters || {}).reduce((a, x) => a + (+x || 0), 0);
-      else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (cc0.counters && (cc0.counters[key2] || 0)) || 0; } }
+      else { const key2 = FG_CTR[t2.toUpperCase()] || t2.toLowerCase(); n = (cc0.counters && (cc0.counters[key2] || 0)) || 0; } }
     else if ((mm = base.match(/^Remembered\$CardCounters\.([A-Za-z0-9]+)$/))) { const rc = ctx.atk ? (s.cards[ctx.atk.id] || ctx.atk) : null; const t2 = mm[1]; // Nils : marqueurs de la créature attaquante retenue
       if (/^ALL$/i.test(t2)) n = Object.values((rc && rc.counters) || {}).reduce((a, x) => a + (+x || 0), 0);
-      else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
+      else { const key2 = FG_CTR[t2.toUpperCase()] || t2.toLowerCase(); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
     else if ((mm = base.match(/^TriggeredTarget\$(?:Counters\.([A-Za-z0-9]+))$/))) {
       // Marqueurs d'un joueur cible du déclencheur (Whispering Specter : marqueurs poison du joueur blessé)
       const P = it.ctxPid != null ? s.players[it.ctxPid] : null;
@@ -8932,6 +8932,10 @@
         && only(st, ['Mode', 'ValidCard', 'Caster', 'Description'])) out.push({ k: 'noCastOpp', st });
       // « For each planeswalker you control, you may activate one of its loyalty abilities once this turn » (The Chain Veil)
       else if (st.Mode === 'NumLoyaltyAct' && /^(?:1|True)$/.test(st.Additional || '') && only(st, ['Mode', 'ValidCard', 'Additional', 'Description'])) out.push({ k: 'loyX', st });
+      // « You may activate CARDNAME's loyalty ability two more times this turn » (Comet, Stellar Pup) :
+      // statique portée par l'Effet, réservée à la source (ValidCard$ Card.EffectSource, OnlySourceAbs$ True).
+      else if (st.Mode === 'NumLoyaltyAct' && /^Card\.EffectSource$/i.test(String(st.ValidCard || '')) && /^\d+$/.test(String(st.Additional || '')) && st.OnlySourceAbs === 'True'
+        && only(st, ['Mode', 'ValidCard', 'Additional', 'OnlySourceAbs', 'Description'])) out.push({ k: 'loyN', st });
       // « Until your next turn, those creatures can't block. » (Taunt from the Rampart) : mot-clé caché Forge
       // (AddHiddenKeyword$ CARDNAME can't block.) accordé aux cartes mémorisées par l'effet.
       else if (st.Mode === 'Continuous' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '')
@@ -10477,6 +10481,19 @@
             const total = p.NumDmg && p.NumDmg !== 'DividedAsYouChoose' ? n : Math.max(n, +(p.DividedAsYouChoose) || 0);
             if (ids.length && total > 0) divideAsk(s, ctrl, total, ids, from && from.id ? from.id : me && me.id);
             break;
+          }
+          // « Comet deals damage equal to … to a creature or player » (Comet, Stellar Pup) :
+          // CardChoices$ Creature | PlayerChoices$ Player — ni ValidTgts ni Defined : la cible est CHOISIE
+          // à la résolution (la valeur de la question est l'id de la carte ou « p:<joueur> »).
+          if (!p.Defined && !p.ValidTgts && (p.CardChoices || p.PlayerChoices) && !it.fgDmgPicked) {
+            const ids = [], labs = [];
+            if (p.CardChoices) for (const c0 of all(p.CardChoices)) { if (!c0 || !c0.id) continue; ids.push(c0.id); labs.push(St().cardName(s, c0)); }
+            if (p.PlayerChoices) for (const q of (s.order || [])) { if (!s.players[q] || s.players[q].lost) continue; if (!fgValid(s, allSrc, p.PlayerChoices, { pid: q })) continue; ids.push('p:' + q); labs.push(pn(s, q) + ' (joueur)'); }
+            if (!it.dry && ids.length) {
+              addPick(s, ctrl, `${St().cardName(s, me)} : ${n} blessure(s) à ${p.CardChoices && p.PlayerChoices ? 'une créature ou un joueur' : p.CardChoices ? 'une créature' : 'un joueur'}`, ids,
+                { op: 'fgDmgPick', it, srcId: me.id, ref: name, n, fromId: from && from.id ? from.id : null, dCtrl, lki: ctx.lki || [], ti: ctx.ti || 0, rest: p.SubAbility || null }, me.key, 0, labs);
+              return;
+            }
           }
           let dealt = 0; // « RememberAmount$ True » : total réellement infligé (Count$RememberedNumber)
           let excessD = 0; // « ExcessSVar$ X » : blessures en trop infligées de cette façon
@@ -12567,6 +12584,12 @@
               const nn0 = s.turn ? s.turn.n : 0; const P = s.players[ctrl];
               if (P) { P.loyExtra = P.loyExtra && P.loyExtra.n === nn0 ? { n: nn0, k: P.loyExtra.k + 1 } : { n: nn0, k: 1 }; }
               L(s, ctrl, `${pn(s, ctrl)} peut activer une capacité de loyauté supplémentaire de chaque planeswalker qu'il contrôle ce tour-ci (§0).`, [me.key]);
+            }
+            if (k === 'loyN') { // Comet, Stellar Pup : N activations de loyauté de plus pour la SOURCE de l'effet, ce tour-ci
+              const nn0 = s.turn ? s.turn.n : 0; const extraN = Math.max(1, parseInt(st.Additional, 10) || 1);
+              const src0 = (rem[0] && (s.cards[rem[0].id] || rem[0])) || s.cards[me.id] || null;
+              if (src0 && src0.id) { src0.loyMoreT = src0.loyMoreT && src0.loyMoreT.n === nn0 ? { n: nn0, k: src0.loyMoreT.k + extraN } : { n: nn0, k: extraN };
+                L(s, ctrl, `${pn(s, ctrl)} peut activer la capacité de loyauté de §0 ${src0.loyMoreT.k} fois de plus ce tour-ci.`, [src0.key || me.key]); }
             }
             if (k === 'unb') for (const c of rem.filter(onBf)) { c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; L(s, ctrl, `§1 ne peut pas être bloqué(e) ce tour-ci (§0).`, [me.key, c.key]); }
             if (k === 'kwMem') for (const c of rem.filter(onBf)) { // « Until your next turn, those creatures can't block » (Taunt from the Rampart)
@@ -22144,6 +22167,23 @@
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); return true; }
     if (o.op === 'fgSrc') { const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!me || !s.cards[value]) return false; me.chosenCards = [value];
       L(s, ch.pid, `${pn(s, ch.pid)} choisit la source §0.`, [s.cards[value].key]); if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); return true; }
+    if (o.op === 'fgDmgPick') { // DealDamage | CardChoices$ … | PlayerChoices$ … : cible choisie À LA RÉSOLUTION (Comet, Stellar Pup)
+      const v = String(value); if (!(ch.options || []).includes(v)) return false;
+      const me = s.cards[o.srcId]; if (!me) return false;
+      const fe = fgEntry(s, o.it);
+      const from = (o.fromId && s.cards[o.fromId]) || me;
+      if (v.startsWith('p:')) {
+        const q = v.slice(2); if (!s.players[q] || s.players[q].lost) return true;
+        dealDamage(s, from, o.dCtrl || ch.pid, { pid: q }, o.n);
+        L(s, ch.pid, `§0 inflige ${o.n} blessure(s) à ${pn(s, q)}.`, [from.key || me.key]);
+      } else {
+        const c0 = s.cards[v]; if (!c0 || zoneOf(s, c0.id) !== 'battlefield') return true;
+        dealDamage(s, from, o.dCtrl || ch.pid, { id: c0.id }, o.n);
+        L(s, ch.pid, `§0 inflige ${o.n} blessure(s) à §1.`, [from.key || me.key, c0.key]);
+      }
+      if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
     if (o.op === 'fgCtl') { // GainControl avec sa propre cible (Stiltzkin), puis suite de la chaîne
       const me = s.cards[o.srcId]; const card = s.cards[value]; const fe = me && fgEntry(s, o.it);
       if (!card || !s.players[o.to] || zoneOf(s, value) !== 'battlefield') return false;
@@ -24628,7 +24668,7 @@
       if (ab.actIf && ab.actIf !== 'EnergyPaid' && ab.actIf !== 'ControlOne' && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).', Blessing: 'Il faut la bénédiction de la cité pour activer cette capacité.' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n) {
         const P0 = s.players[pid] || {};
-        const extra = (P0.loyExtra && P0.loyExtra.n === t.n ? P0.loyExtra.k : 0) + (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 1 : 0);
+        const extra = (P0.loyExtra && P0.loyExtra.n === t.n ? P0.loyExtra.k : 0) + (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 1 : 0) + (c.loyMoreT && c.loyMoreT.n === t.n ? c.loyMoreT.k : 0);
         if ((c.loyN || 1) >= 1 + extra) return { ok: false, why: 'Une seule capacité de loyauté par tour et par planeswalker.' };
       }
     }

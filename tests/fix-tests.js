@@ -39906,5 +39906,61 @@ t("Rune-Tail, Kitsune Ascendant : à 30 PV la carte se retourne (face Rune-Tail'
   return true;
 });
 
+// Lot 807. Comet, Stellar Pup : capacité de loyauté 0 « Roll a six-sided die » et ses quatre branches.
+// Deux manques : (1) DealDamage | CardChoices$ Creature | PlayerChoices$ Player — ni ValidTgts ni Defined, la cible
+// des blessures est CHOISIE À LA RÉSOLUTION (blessures = nombre de marqueurs loyauté) ; (2) la statique temporaire
+// NumLoyaltyAct | Additional$ 2 | OnlySourceAbs$ True (Effet) qui autorise DEUX activations de loyauté de plus pour
+// la source ce tour-ci. Éprouvé sur les dés : 5 blesse et [−2] ; 6 donne [+1] puis deux activations ; la 4ᵉ est refusée.
+t('Comet, Stellar Pup : dé de loyauté — 5 blesse (cible choisie), 6 donne deux activations de plus et [−2], la 4ᵉ est refusée', () => {
+  const forgeC = "Name:Comet, Stellar Pup\nA:AB$ RollDice | Cost$ AddCounter<0/LOYALTY> | Planeswalker$ True | ResultSubAbilities$ 1-2:Token,3:Unearth,4-5:Damage,6:CometGo | SpellDescription$ Roll a six-sided die.\nSVar:Token:DB$ PutCounter | CounterType$ LOYALTY | CounterNum$ 2 | SubAbility$ DBToken | SpellDescription$ 1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens. They gain haste until end of turn.\nSVar:DBToken:DB$ Token | TokenAmount$ 2 | TokenScript$ g_1_1_squirrel | PumpKeywords$ Haste | PumpDuration$ EOT\nSVar:Unearth:DB$ RemoveCounter | CounterType$ LOYALTY | CounterNum$ 1 | SubAbility$ DBChangeZone | SpellDescription$ 3 — [-1], then return a card with mana value 2 or less from your graveyard to your hand.\nSVar:DBChangeZone:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | Mandatory$ True | ChangeType$ Card.YouOwn+cmcLE2 | ChangeTypeDesc$ Choose a card with mana value 2 or less | Hidden$ True\nSVar:Damage:DB$ DealDamage | NumDmg$ X | CardChoices$ Creature | PlayerChoices$ Player | SubAbility$ DBRemoveCounters | SpellDescription$ 4 or 5 — CARDNAME deals damage equal to the number of loyalty counters on him to a creature or player, then [-2].\nSVar:X:Count$CardCounters.LOYALTY\nSVar:DBRemoveCounters:DB$ RemoveCounter | CounterType$ LOYALTY | CounterNum$ 2 | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:CometGo:DB$ PutCounter | CounterType$ LOYALTY | SubAbility$ DBEffect | SpellDescription$ 6 — [+1], and you may activate CARDNAME's loyalty ability two more times this turn.\nSVar:DBEffect:DB$ Effect | StaticAbilities$ LoyaltyAbs | RememberObjects$ Self | ExileOnMoved$ Battlefield\nSVar:LoyaltyAbs:Mode$ NumLoyaltyAct | ValidCard$ Card.EffectSource | Additional$ 2 | OnlySourceAbs$ True | Description$ You may activate EFFECTSOURCE's loyalty ability two more times this turn.";
+  const txtC = "0: Roll a six-sided die.\n1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens. They gain haste until end of turn.\n3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.\n4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].\n6 — [+1], and you may activate Comet's loyalty ability two more times this turn.";
+  const db2 = Object.assign({}, db, { comet: { key: 'comet', name: 'Comet, Stellar Pup', type: 'Legendary Planeswalker — Comet', cost: '{2}{R}{W}', cmc: 4, loyalty: '5', text: txtC, forge: forgeC } });
+  const cov = MT.Rules.coverage(db2, 'comet');
+  const gaps2 = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps2.length) return 'couverture incomplète : ' + JSON.stringify(gaps2);
+  const rnd0 = Math.random;
+  const mk = (roll) => { Math.random = () => (roll - 0.5) / 6; const s = H.game(db2); const id = H.add(s, 'A', 'comet', 'battlefield'); s.cards[id].counters = { 'loyauté': 5 }; s.prio = { pid: 'A', passed: [] }; return [s, id]; };
+  try {
+    // 4 ou 5 : 5 blessures (= loyauté) au joueur B choisi à la résolution, puis [−2]
+    let [s, id] = mk(5);
+    H.act(s, 'A', { type: 'activate', id, idx: 0 });
+    if (!s.stack.length) return 'loyauté 0 : la capacité n’est pas allée sur la pile';
+    H.pickValue = 'p:B'; H.resolve(s); H.pickValue = null;
+    if (s.players.B.life !== 15) return 'B devrait prendre 5 blessures (15 PV), il a ' + s.players.B.life + ' — ' + JSON.stringify(H.log(s, 5));
+    if ((s.cards[id].counters['loyauté'] || 0) !== 3) return 'loyauté après [−2] : ' + s.cards[id].counters['loyauté'] + ' (3 attendu)';
+    if (MT.Rules.activateCheck(s, 'A', s.cards[id], 0).ok) return 'une seconde activation de loyauté sans effet de loyauté doit être refusée';
+    // 6 : [+1] (5→6) et DEUX activations de plus ; puis 5 → 6 blessures à une créature choisie, [−2] ; puis 3 → carte CMC 2 du cimetière
+    [s, id] = mk(6);
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    H.act(s, 'A', { type: 'activate', id, idx: 0 });
+    H.pickValue = null; H.resolve(s);
+    if ((s.cards[id].counters['loyauté'] || 0) !== 6) return 'loyauté après [+1] : ' + s.cards[id].counters['loyauté'] + ' (6 attendu)';
+    Math.random = () => (5 - 0.5) / 6; // dé 5
+    H.act(s, 'A', { type: 'activate', id, idx: 0 });
+    if (!s.stack.length) return 'le 6 devrait permettre une 2ᵉ activation de loyauté';
+    const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    H.pickValue = foe; H.resolve(s); H.pickValue = null; MT.Rules.sba(s);
+    if (s.players.B.zones.battlefield.includes(foe)) return 'Hill Giant devrait recevoir 6 blessures (et mourir)';
+    if ((s.cards[id].counters['loyauté'] || 0) !== 4) return 'loyauté après 6 blessures puis [−2] : ' + s.cards[id].counters['loyauté'] + ' (4 attendu)';
+    Math.random = () => (3 - 0.5) / 6; // dé 3
+    H.act(s, 'A', { type: 'activate', id, idx: 0 });
+    if (!s.stack.length) return 'le 6 devrait permettre une 3ᵉ activation de loyauté';
+    H.pickValue = null; H.resolve(s);
+    if (s.players.A.searching) { MT.Rules.action(s, 'A', { type: 'searchPick', id: bear }); if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' }); }
+    if (!s.players.A.zones.hand.includes(bear)) return 'la carte CMC ≤ 2 du cimetière devrait revenir en main — ' + JSON.stringify(H.log(s, 6));
+    if ((s.cards[id].counters['loyauté'] || 0) !== 3) return 'loyauté après [−1] : ' + s.cards[id].counters['loyauté'] + ' (3 attendu)';
+    if (MT.Rules.activateCheck(s, 'A', s.cards[id], 0).ok) return 'la 4ᵉ activation de loyauté du tour doit être refusée (2 de plus seulement)';
+    // 1 ou 2 : [+2] (5→7) et deux jetons Squirrel 1/1 verts avec célérité
+    [s, id] = mk(1);
+    H.act(s, 'A', { type: 'activate', id, idx: 0 });
+    H.pickValue = null; H.resolve(s);
+    if ((s.cards[id].counters['loyauté'] || 0) !== 7) return 'loyauté après [+2] : ' + s.cards[id].counters['loyauté'] + ' (7 attendu)';
+    const sq = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c.token && /Squirrel/i.test((s.db[c.key] || {}).type || ''));
+    if (sq.length !== 2) return 'deux jetons Squirrel attendus, obtenu ' + sq.length + ' — ' + JSON.stringify(H.log(s, 6));
+    if (!MT.Rules.kwOf(s, sq[0]).haste) return 'les jetons Squirrel devraient avoir la célérité';
+    return true;
+  } finally { Math.random = rnd0; H.pickValue = null; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
