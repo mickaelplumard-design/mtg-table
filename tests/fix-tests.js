@@ -38680,5 +38680,47 @@ t("Citizen's Crowbar : capacité accordée qui sacrifie l'équipement et détrui
   return true;
 });
 
+// Lot 781. Vivien on the Hunt : « Mill five cards, then put any number of creature cards milled this way
+// into your hand ». Le script Forge porte ChangeNum$ Z (SVar Z: Remembered$Valid Creature) avec le paramètre
+// descriptif ChangeNumDesc$ any number of, inconnu de la liste ChangeZone : le nœud partait en « ✋ À faire à
+// la main » et la capacité ne faisait rien du tout (aucun choix, main inchangée). Vérifié par l'effet : seules
+// les créatures meulées sont proposées, celle choisie revient en main, l'autre reste au cimetière.
+t('Vivien on the Hunt : +1 meule 5 cartes puis renvoie n\'importe quel nombre de créatures meulées en main', () => {
+  const FV = "Name:Vivien on the Hunt\nA:AB$ Sacrifice | Cost$ AddCounter<2/LOYALTY> | Planeswalker$ True | Optional$ True | SacValid$ Creature | RememberSacrificed$ True | SubAbility$ DBChangeZone | SpellDescription$ You may sacrifice a creature. If you do, search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put it onto the battlefield, then shuffle.\nSVar:DBChangeZone:DB$ ChangeZone | ConditionDefined$ Remembered | ConditionPresent$ Card | Origin$ Library | Destination$ Battlefield | ChangeType$ Creature.cmcEQX | ChangeTypeDesc$ creature card with mana value equal to 1 plus the sacrificed creature's mana value | ChangeNum$ 1 | SubAbility$ DBCleanup\nSVar:X:Remembered$CardManaCost/Plus.1\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nA:AB$ Mill | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | Defined$ You | NumCards$ 5 | RememberMilled$ True | SubAbility$ DBChangeZone2 | SpellDescription$ Mill five cards, then put any number of creature cards milled this way into your hand.\nSVar:DBChangeZone2:DB$ ChangeZone | Origin$ Graveyard,Exile | Destination$ Hand | Hidden$ True | ChangeType$ Creature.IsRemembered | ChangeTypeDesc$ creature cards milled this way | ChangeNum$ Z | ChangeNumDesc$ any number of | SelectPrompt$ Select any number of creature cards milled this way | SubAbility$ DBCleanup\nSVar:Z:Remembered$Valid Creature\nA:AB$ Token | Cost$ SubCounter<1/LOYALTY> | Planeswalker$ True | TokenScript$ g_4_4_rhino_warrior | SpellDescription$ Create a 4/4 green Rhino Warrior creature token.";
+  const db2 = Object.assign({}, db, {
+    viv: { key: 'viv', name: 'Vivien on the Hunt', type: 'Legendary Planeswalker — Vivien', cost: '{4}{G}{G}', cmc: 6, loyalty: '5',
+      text: "You may sacrifice a creature. If you do, search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put it onto the battlefield, then shuffle.\n+1: Mill five cards, then put any number of creature cards milled this way into your hand.\n−1: Create a 4/4 green Rhino Warrior creature token.", forge: FV },
+  });
+  const s = H.game(db2);
+  const viv = H.add(s, 'A', 'viv', 'battlefield');
+  s.cards[viv].counters['loyauté'] = 4;
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const island1 = H.add(s, 'A', k('Island'), 'library');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'library');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'library');
+  const island2 = H.add(s, 'A', k('Island'), 'library');
+  s.players.A.zones.library = [ours, island1, bolt, giant, island2];
+  s.prio = { pid: 'A', passed: [] };
+  const acts = MT.Rules.info(s.db, s.cards[viv]).acts || [];
+  const idx = acts.findIndex((a) => a.loyalty === 1 && /Mill/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité +1 « meule puis renvoie les créatures » absente : ' + acts.map((a) => a.loyalty + ':' + String(a.effect || '').slice(0, 30)).join(' | ');
+  H.act(s, 'A', { type: 'activate', id: viv, idx });
+  if (!s.stack.length) return 'la capacité +1 n’est pas allée sur la pile';
+  // passe la pile : la meule se résout et doit ouvrir le choix des créatures meulées
+  for (let i = 0; i < 10 && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucun choix ne propose les créatures meulées : ' + (s.log.filter((e) => /✋/.test(e.msg))[0] || {}).msg;
+  const vals = (ch.items || []).map((x) => x.v);
+  if (vals.length !== 2 || !vals.includes(ours) || !vals.includes(giant)) return 'seules les 2 créatures meulées doivent être proposées : ' + JSON.stringify(vals.length);
+  if (vals.includes(island1) || vals.includes(bolt)) return 'un terrain ou un éphémère meulé ne doit pas être proposé';
+  H.multiValues = [ours];
+  H.resolve(s);
+  H.multiValues = null;
+  if ((s.players.A.zones.hand || []).indexOf(ours) < 0) return 'la créature choisie doit revenir en main';
+  if ((s.players.A.zones.graveyard || []).indexOf(giant) < 0) return 'la créature non choisie doit rester au cimetière';
+  if (s.log.some((e) => /✋/.test(e.msg))) return 'aucune action manuelle attendue : ' + s.log.filter((e) => /✋/.test(e.msg))[0].msg.slice(0, 80);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
