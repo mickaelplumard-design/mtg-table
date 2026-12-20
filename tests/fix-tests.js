@@ -39827,5 +39827,42 @@ t('Pit Automaton : la prochaine capacité Exhaust activée est copiée (AbilityC
   return true;
 });
 
+// Lot 805. Rangers' Refueler : « {4} : This Vehicle becomes an artifact creature. Put a +1/+1 counter on it. »
+// est une capacité Exhaust (Exhaust$ True porté par le nœud Animate) : ce paramètre n'était pas reconnu
+// (param Animate.Exhaust), donc la capacité partait en ✋. Vérifié par l'effet : le Véhicule devient
+// créature-artefact avec son marqueur, et le déclencheur « whenever you activate an exhaust ability, draw a card »
+// fait piocher.
+t("Rangers' Refueler : la capacité Exhaust Animate devient créature-artefact et son déclencheur pioche", () => {
+  const forgeRR = "Name:Rangers' Refueler\nManaCost:4\nTypes:Artifact — Vehicle\nPT:3/5\nK:Crew:2\nT:Mode$ AbilityCast | ValidActivatingPlayer$ You | ValidSA$ Activated.Exhaust | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ Whenever you activate an exhaust ability, draw a card.\nSVar:TrigDraw:DB$ Draw\nA:AB$ Animate | Cost$ 4 | Defined$ Self | Types$ Artifact,Creature | Exhaust$ True | Duration$ Permanent | SubAbility$ DBPutCounter | SpellDescription$ This Vehicle becomes an artifact creature. Put a +1/+1 counter on it. (Activate each exhaust ability only once.)\nSVar:DBPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1";
+  const textRR = "Whenever you activate an exhaust ability, draw a card.\n{4}: This Vehicle becomes an artifact creature. Put a +1/+1 counter on it. (Activate each exhaust ability only once.)\nCrew 2";
+  const fx1 = (key, name, type, p, t2, text, forge, cost) => ({ key, name, type, cost: cost || '', cmc: 4, power: p, toughness: t2, text, forge });
+  const db2 = Object.assign({}, db, {
+    'rr-test': fx1('rr-test', "Rangers' Refueler", 'Artifact — Vehicle', '3', '5', textRR, forgeRR, '{4}'),
+    'rr-land': fx1('rr-land', 'Terrain de test', 'Basic Land', '', '', '{T}: Add {C}.'),
+  });
+  const cov = MT.Rules.coverage(db2, 'rr-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const rr = H.add(s, 'A', 'rr-test', 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', 'rr-land', 'battlefield');
+  H.add(s, 'A', 'rr-land', 'library'); H.add(s, 'A', 'rr-land', 'library');
+  s.prio = { pid: 'A', passed: [] };
+  for (const id of s.players.A.zones.battlefield.filter((x) => s.cards[x].key === 'rr-land')) H.act(s, 'A', { type: 'tapMana', id });
+  const hand0 = s.players.A.zones.hand.length;
+  const acts = MT.Rules.info(s.db, s.cards[rr]).acts || [];
+  const idx = acts.findIndex((x) => /artifact creature/i.test(String(x.effect || '')));
+  if (idx < 0) return 'capacité Animate absente : ' + JSON.stringify(acts.map((x) => x.effect));
+  H.act(s, 'A', { type: 'activate', id: rr, idx });
+  H.resolve(s, 40);
+  const c = s.cards[rr];
+  if (!MT.Rules.isType(s, c, 'Creature')) return 'le Véhicule doit devenir une créature';
+  if (!MT.Rules.isType(s, c, 'Artifact')) return 'il reste un artefact';
+  if (((c.counters || {})['+1/+1'] || 0) !== 1) return 'un marqueur +1/+1 attendu : ' + JSON.stringify(c.counters);
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'le déclencheur AbilityCast Exhaust doit piocher : ' + (s.players.A.zones.hand.length - hand0);
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'aucune action manuelle attendue : ' + s.log.filter((x) => /✋/.test(x.msg))[0].msg.slice(0, 90);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
