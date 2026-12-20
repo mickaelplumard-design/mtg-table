@@ -40471,5 +40471,63 @@ SVar:TrigChangeBattlefield:DB$ ChangeZone | Hidden$ True | Origin$ Exile | Desti
   return true;
 });
 
+// Lot 818 — Enlightened Confidant : « At the beginning of your end step, if you gained life this turn, surveil 1.
+// If you put a card with mana value less than or equal to the amount of life you gained this turn into your
+// graveyard this way, put that card into your hand. » — Surveil RememberMoved (cartes mises au cimetière retenues)
+// et ChangeZoneAll depuis le cimetière sur Card.cmcLEX+IsRemembered.
+t("Enlightened Confidant : surveil 1, la carte au cimetière de valeur de mana ≤ aux PV gagnés revient en main", () => {
+  const key = 'test:enlightened-confidant';
+  const text = "Lifelink\nAt the beginning of your end step, if you gained life this turn, surveil 1. If you put a card with mana value less than or equal to the amount of life you gained this turn into your graveyard this way, put that card into your hand.";
+  const forge = `Name:Enlightened Confidant
+K:Lifelink
+T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | CheckSVar$ X | Execute$ TrigSurveil | TriggerDescription$ At the beginning of your end step, if you gained life this turn, surveil 1. If you put a card with mana value less than or equal to the amount of life you gained this turn into your graveyard this way, put that card into your hand.
+SVar:TrigSurveil:DB$ Surveil | Amount$ 1 | RememberMoved$ True | SubAbility$ DBChangeZoneAll
+SVar:DBChangeZoneAll:DB$ ChangeZoneAll | Origin$ Graveyard | Destination$ Hand | ChangeType$ Card.cmcLEX+IsRemembered | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:X:Count$LifeYouGainedThisTurn`;
+  const fiche = { key, name: 'Enlightened Confidant', nameFr: null, type: 'Creature — Kor Cleric', cost: '{1}{W}', cmc: 2, power: 2, toughness: 1, text, textFr: null, img: '', forge };
+  const db2 = Object.assign({}, db, { [key]: fiche });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mv = H.multiValues;
+  try {
+    // 1) 3 PV gagnés, carte de valeur de mana 2 au cimetière → elle revient en main.
+    let s = H.game(db2);
+    const a1 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const a2 = H.add(s, 'A', k('Hill Giant'), 'library');
+    const me = H.add(s, 'A', key, 'battlefield');
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'You gain 3 life.', s.cards[me]);
+    if (s.players.A.life !== 23) return 'A doit gagner 3 PV (vie ' + s.players.A.life + ')';
+    H.multiValues = [a1];
+    MT.Rules.enter(s, 'end');
+    H.resolve(s);
+    if (H.zone(s, a1) !== 'hand') return 'la carte envoyée au cimetière par le surveil doit revenir en main (' + H.zone(s, a1) + ')';
+    if (s.players.A.zones.library[0] !== a2) return 'a2 doit rester au-dessus de la bibliothèque';
+    if (s.log.some((e) => /✋/.test(e.msg))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 8));
+    if ((s.choices || []).length) return 'choix restant en attente';
+    // 2) 1 PV gagné, carte de valeur de mana 4 au cimetière → elle reste au cimetière.
+    s = H.game(db2);
+    const b1 = H.add(s, 'A', k('Hill Giant'), 'library');
+    const b2 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const me2 = H.add(s, 'A', key, 'battlefield');
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'You gain 1 life.', s.cards[me2]);
+    H.multiValues = [b1];
+    MT.Rules.enter(s, 'end');
+    H.resolve(s);
+    if (H.zone(s, b1) !== 'graveyard') return 'valeur de mana 4 > 1 PV gagné : la carte doit rester au cimetière (' + H.zone(s, b1) + ')';
+    if (s.players.A.zones.library[0] !== b2) return 'b2 doit rester au-dessus de la bibliothèque';
+    // 3) Aucun PV gagné ce tour : le déclencheur ne se produit pas.
+    s = H.game(db2);
+    const c1 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const me3 = H.add(s, 'A', key, 'battlefield');
+    H.multiValues = [c1];
+    MT.Rules.enter(s, 'end');
+    H.resolve(s);
+    if (H.zone(s, c1) !== 'library' || (s.choices || []).length) return 'sans PV gagné, aucun surveil ni choix attendu';
+    return true;
+  } finally { H.multiValues = mv; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
