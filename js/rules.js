@@ -9266,7 +9266,7 @@
         || !prev || fgApi(prev) !== 'Dig' || prev.Defined !== 'You' || prev.ChangeNum !== 'All' || prev.DestinationZone !== 'Exile' || prev.RememberChanged !== 'True')) return 'param Play.WithTotalCMC';
       // Coût alternatif de jeu : seule la forme PayEnergy<X> est appliquée (Amped Raptor : énergie = valeur de mana)
       if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); const pdc0 = /^Discard<1\/Card>$/.test(String(p.PlayCost).trim()); if (!pc && !pdc0 && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if (pc && !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
-      if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
+      if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'Flip' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
       if (api === 'AddPhase' && !((p.ExtraPhase === 'Upkeep' && !p.FollowedBy && !p.AfterPhase && !p.ConditionPhases && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases)) || (p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
@@ -13134,6 +13134,10 @@
           addMulti(s, ctrl, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un permanent face cachée'}${p.Optional === 'True' ? ' (facultatif)' : ''}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: 'Carte face cachée n°' + (j + 1), sel: p.Optional !== 'True' && !j })),
             { op: 'fgCard', n: 1, up: true, mand: p.Optional !== 'True', mem: false, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
           return;
+        }
+        case 'SetState': if (p.Mode === 'Flip') { // 701.27 : cartes à retourner (Kamigawa) — on montre l'autre face, sans « transforme » (701.28)
+          for (const c of cards('Self').filter(onBf)) { c.back = !c.back; L(s, ctrl, `§0 est retournée (${c.back ? 'face verso' : 'face recto'}).`, [c.key]); }
+          break;
         }
         for (const c of cards('Self').filter(onBf).filter((c) => !fgStat(s, 'CantTransform', { card: c }))) { c.back = !c.back; L(s, ctrl, `§1 se transforme (§0).`, [me.key, c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); } break;
         case 'GenericChoice': {

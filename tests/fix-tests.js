@@ -39864,5 +39864,47 @@ t("Rangers' Refueler : la capacité Exhaust Animate devient créature-artefact e
   return true;
 });
 
+// Lot 806. Rune-Tail, Kitsune Ascendant // Rune-Tail's Essence : « When you have 30 or more life, flip CARDNAME. »
+// Le script Forge porte SetState | Mode$ Flip : ce mode n'était pas accepté par fgWhy (« état Flip »), donc le
+// déclencheur d'état partait en ✋. Vérifié par l'effet : à 30 PV la carte montre sa face verso (Rune-Tail's Essence)
+// et la prévention « creatures you control » protège les créatures du joueur sans toucher celles de l'adversaire.
+t("Rune-Tail, Kitsune Ascendant : à 30 PV la carte se retourne (face Rune-Tail's Essence) et protège les créatures alliées", () => {
+  const forgeRT = "Name:Rune-Tail, Kitsune Ascendant\nManaCost:2 W\nTypes:Legendary Creature — Fox Monk\nPT:2/2\nT:Mode$ Always | LifeTotal$ You | LifeAmount$ GE30 | TriggerZones$ Battlefield | Execute$ TrigFlip | TriggerDescription$ When you have 30 or more life, flip CARDNAME.\nSVar:TrigFlip:DB$ SetState | Defined$ Self | Mode$ Flip\nAlternateMode:Flip\nALTERNATE\nName:Rune-Tail's Essence\nTypes:Legendary Enchantment\nR:Event$ DamageDone | Prevent$ True | ValidTarget$ Creature.YouCtrl | Description$ Prevent all damage that would be dealt to creatures you control.";
+  const textRT = "When you have 30 or more life, flip Rune-Tail.";
+  const db2 = Object.assign({}, db, {
+    'rt-flip': { key: 'rt-flip', name: "Rune-Tail, Kitsune Ascendant // Rune-Tail's Essence", type: 'Legendary Creature — Fox Monk // Legendary Enchantment', cost: '{2}{W}', cmc: 3, power: '2', toughness: '2', text: textRT, layout: 'flip', forge: forgeRT,
+      faces: [{ name: 'Rune-Tail, Kitsune Ascendant', type: 'Legendary Creature — Fox Monk', cost: '{2}{W}', text: textRT, power: '2', toughness: '2' },
+              { name: "Rune-Tail's Essence", type: 'Legendary Enchantment', cost: '', text: 'Prevent all damage that would be dealt to creatures you control.' }] },
+  });
+  const cov = MT.Rules.coverage(db2, 'rt-flip');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  // 29 PV : le déclencheur d'état ne se déclenche pas
+  let s = H.game(db2);
+  let id = H.add(s, 'A', 'rt-flip', 'battlefield');
+  s.players.A.life = 29;
+  MT.Rules.sba(s); H.resolve(s, 20);
+  if (s.cards[id].back) return 'à 29 PV la carte ne doit pas se retourner';
+  // 30 PV : retournement (face Rune-Tail's Essence)
+  s = H.game(db2);
+  id = H.add(s, 'A', 'rt-flip', 'battlefield');
+  s.players.A.life = 30;
+  MT.Rules.sba(s); H.resolve(s, 20);
+  if (!s.cards[id].back) return 'à 30 PV la carte doit se retourner : ' + JSON.stringify(H.log(s, 4));
+  const nm = MT.Rules.info(s.db, s.cards[id]).name || '';
+  if (!/Essence/.test(nm)) return 'face verso attendue (Rune-Tail\'s Essence), obtenu : ' + nm;
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'aucune action manuelle attendue : ' + s.log.filter((x) => /✋/.test(x.msg))[0].msg.slice(0, 90);
+  // Face verso : « Prevent all damage that would be dealt to creatures you control. »
+  const mine = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const foe = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const src = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[mine], 3, false);
+  MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[foe], 3, false);
+  MT.Rules.sba(s);
+  if (!s.players.A.zones.battlefield.includes(mine)) return 'ma créature doit être protégée par Rune-Tail\'s Essence';
+  if (s.players.B.zones.battlefield.includes(foe)) return 'la créature adverse doit subir les 3 blessures (et mourir)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
