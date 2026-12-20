@@ -1297,10 +1297,10 @@
     if (p.Event === 'CreateToken' && p.Optional === 'True' && p.ValidPlayer === 'You' && p.Layer === 'Copy'
       && only(['CheckSVar', 'SVarCompare', 'ValidPlayer', 'PlayerTurn', 'Optional', 'Layer']) && p.CheckSVar
       && /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.SVarCompare || '') && /^(True|False)?$/.test(p.PlayerTurn || '')
-      && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceToken' && body.ValidChoices === 'Creature.Other' && body.TokenScript === 'Chosen'
+      && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceToken' && /^(?:Creature[.]Other|Card[.]EnchantedBy)$/.test(String(body.ValidChoices || '')) && body.TokenScript === 'Chosen'
       && Object.keys(body).every((k) => ['DB', 'Type', 'ValidChoices', 'TokenScript'].includes(k))
       && fgAmountOk(sc, p.CheckSVar))
-      return { k: 'tokCopy', cond: { sc, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, PlayerTurn: p.PlayerTurn || undefined } };
+      return { k: 'tokCopy', ench: body.ValidChoices === 'Card.EnchantedBy', cond: { sc, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, PlayerTurn: p.PlayerTurn || undefined } };
     if (p.Event === 'CreateToken' && only(['ValidToken']) && okSpec(p.ValidToken)) r = body ? (body.DB === 'ReplaceToken' && body.Type === 'Amount' && (!body.Amount || val(body.Amount)) ? (body.Amount ? val(body.Amount) : { mult: 2 }) : null) : FG_RNAME[p.ReplaceWith];
     else if (p.Event === 'AddCounter' && only(['ValidCard', 'ValidObject', 'ValidCounterType', 'ValidSource', 'ValidPlayer']) && okSpec(p.ValidCard) && okSpec(p.ValidObject) && /^(You|Opponent)?$/.test(p.ValidSource || '') && /^(You|Opponent|Player)?$/.test(p.ValidPlayer || '') && /^[A-Z0-9]*$/.test(p.ValidCounterType || ''))
       r = body ? (body.DB === 'ReplaceCounter' && (!body.ValidSource || body.ValidSource === p.ValidSource) && Object.keys(body).every((k) => ['DB', 'ValidCounterType', 'ValidSource', 'ChooseCounter', 'Amount', 'SpellDescription', 'Description', 'StackDescription'].includes(k)) ? val(body.Amount) : null) : FG_RNAME[p.ReplaceWith];
@@ -7635,13 +7635,24 @@
       && (!r.cond || fgCond(s, o, r.cond.sc, r.cond, {}, { me: o, src: o, lki: [] }))) : null;
     if (copyR) {
       const [o0, p0, r0] = copyR;
-      const cands = bfCards(s).filter((c) => c.id !== o0.id && isCreature(s.db, c));
-      if (cands.length) {
-        addPick(s, pid, `${St().cardName(s, o0)} : remplacer ces jetons par des copies d'une créature ?`,
-          ['none'].concat(cands.map((c) => c.id)),
-          { op: 'tokCopy', srcId: o0.id, dkey: data.key, n, tapped: !!tapped, noEach: !!noEach, rd: (rdone || []).concat(o0.id) }, o0.key, 0,
-          ['Créer les jetons normalement'].concat(cands.map((c) => St().cardName(s, c))));
-        return;
+      if (r0.ench) { // Moonlit Meditation : copies du permanent enchanté (artefact ou créature)
+        const host = o0.attachedTo && s.cards[o0.attachedTo];
+        if (host && host.id !== o0.id && zoneOf(s, host.id) === 'battlefield') {
+          addPick(s, pid, `${St().cardName(s, o0)} : remplacer ces jetons par des copies de ${St().cardName(s, host)} ?`,
+            ['none', host.id],
+            { op: 'tokCopy', ench: true, srcId: o0.id, dkey: data.key, n, tapped: !!tapped, noEach: !!noEach, rd: (rdone || []).concat(o0.id) }, o0.key, 0,
+            ['Créer les jetons normalement', St().cardName(s, host)]);
+          return;
+        }
+      } else {
+        const cands = bfCards(s).filter((c) => c.id !== o0.id && isCreature(s.db, c));
+        if (cands.length) {
+          addPick(s, pid, `${St().cardName(s, o0)} : remplacer ces jetons par des copies d'une créature ?`,
+            ['none'].concat(cands.map((c) => c.id)),
+            { op: 'tokCopy', srcId: o0.id, dkey: data.key, n, tapped: !!tapped, noEach: !!noEach, rd: (rdone || []).concat(o0.id) }, o0.key, 0,
+            ['Créer les jetons normalement'].concat(cands.map((c) => St().cardName(s, c))));
+          return;
+        }
       }
     }
     // « you may instead create that many … or … » (Jinnie Fay) : remplacement facultatif choisi par le joueur
@@ -21676,7 +21687,7 @@
       const v = String(value);
       if (v === 'none') { makeTokens(s, ch.pid, s.db[o.dkey], o.n, o.tapped, o.noEach, o.rd); return true; }
       const c0 = s.cards[v];
-      if (!c0 || zoneOf(s, v) !== 'battlefield' || !isCreature(s.db, c0) || v === o.srcId) return false;
+      if (!c0 || zoneOf(s, v) !== 'battlefield' || (!o.ench && !isCreature(s.db, c0)) || v === o.srcId) return false;
       const ids = copyToken(s, ch.pid, c0, o.n, '', null, o.rd);
       L(s, ch.pid, `${pn(s, ch.pid)} crée ${(ids && ids.length) || o.n} jeton(s) copie(s) de §0.`, [c0.key]);
       return true;
