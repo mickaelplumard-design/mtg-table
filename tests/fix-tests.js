@@ -39360,5 +39360,67 @@ t('Out of Time : dégage toutes les créatures, les met hors phase jusqu’à so
   return true;
 });
 
+// Mister Negative : « When Mister Negative enters, you may exchange life totals with target opponent. If you lost
+// life this way, draw that many cards. » (Forge : ExchangeLife | RememberOwnLoss$ True → Draw | NumCards$ X,
+// X = Count$RememberedNumber)
+t('Mister Negative : échange les points de vie avec l’adversaire ciblé et pioche la différence perdue', () => {
+  const s = H.game(db);
+  s.players.A.life = 20; s.players.B.life = 7;
+  for (let i = 0; i < 20; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const mn = H.add(s, 'A', k('Mister Negative'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: mn, free: true });
+  for (let i = 0; i < 20; i++) {
+    if ((s.stack || []).some((x) => x.trig && x.srcId === mn)) break;
+    if ((s.choices || []).length) H.answer(s);
+    else MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  const it = (s.stack || []).find((x) => x.trig && x.srcId === mn);
+  if (!it) return 'le déclencheur n’est pas sur la pile : ' + JSON.stringify(H.log(s, 6));
+  if (!it.needT) return 'la capacité n’attend pas de cible';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋) : ' + JSON.stringify(H.log(s, 5));
+  if (s.players.A.life !== 7 || s.players.B.life !== 20) return 'échange attendu (A 7, B 20), obtenu A ' + s.players.A.life + ', B ' + s.players.B.life;
+  if (s.players.A.zones.hand.length !== 13) return '13 cartes piochées attendues (la perte), obtenu ' + s.players.A.zones.hand.length;
+  // Refus : rien n’est échangé, aucune carte piochée
+  const s2 = H.game(db);
+  s2.players.A.life = 20; s2.players.B.life = 7;
+  for (let i = 0; i < 20; i++) H.add(s2, 'A', k('Grizzly Bears'), 'library');
+  const mn2 = H.add(s2, 'A', k('Mister Negative'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: mn2, free: true });
+  for (let i = 0; i < 20; i++) {
+    if ((s2.stack || []).some((x) => x.trig && x.srcId === mn2)) break;
+    if ((s2.choices || []).length) H.answer(s2);
+    else MT.Rules.action(s2, (s2.prio && s2.prio.pid) || 'A', { type: 'pass' });
+  }
+  const it2 = (s2.stack || []).find((x) => x.trig && x.srcId === mn2);
+  if (!it2) return 'déclencheur absent (refus)';
+  MT.Rules.action(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ pid: 'B' }] });
+  H.yes = false;
+  H.resolve(s2);
+  H.yes = true;
+  if (s2.players.A.life !== 20 || s2.players.B.life !== 7) return 'refuser ne doit pas échanger : A ' + s2.players.A.life + ', B ' + s2.players.B.life;
+  if (s2.players.A.zones.hand.length) return 'refuser ne doit pas piocher : ' + s2.players.A.zones.hand.length + ' carte(s) en main';
+  // Contrôleur moins bien loti : il gagne des PV, ne perd rien, ne pioche pas
+  const s3 = H.game(db);
+  s3.players.A.life = 6; s3.players.B.life = 15;
+  for (let i = 0; i < 20; i++) H.add(s3, 'A', k('Grizzly Bears'), 'library');
+  const mn3 = H.add(s3, 'A', k('Mister Negative'), 'hand');
+  H.act(s3, 'A', { type: 'cast', id: mn3, free: true });
+  for (let i = 0; i < 20; i++) {
+    if ((s3.stack || []).some((x) => x.trig && x.srcId === mn3)) break;
+    if ((s3.choices || []).length) H.answer(s3);
+    else MT.Rules.action(s3, (s3.prio && s3.prio.pid) || 'A', { type: 'pass' });
+  }
+  const it3 = (s3.stack || []).find((x) => x.trig && x.srcId === mn3);
+  if (!it3) return 'déclencheur absent (gain)';
+  MT.Rules.action(s3, 'A', { type: 'setTargets', sid: it3.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s3);
+  if (s3.players.A.life !== 15 || s3.players.B.life !== 6) return 'échange attendu (A 15, B 6), obtenu A ' + s3.players.A.life + ', B ' + s3.players.B.life;
+  if (s3.players.A.zones.hand.length !== 0) return 'aucune carte ne doit être piochée quand on gagne des PV : ' + s3.players.A.zones.hand.length;
+  if (s3.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋) dans le 3e essai : ' + JSON.stringify(H.log(s3, 5));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -7824,7 +7824,7 @@
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
-    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
+    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
@@ -12667,6 +12667,19 @@
         }
         case 'Shuffle': for (const q of players('You')) { St().shuffleLib(s, q); L(s, q, `${pn(s, q)} mélange sa bibliothèque (§0).`, [me.key]); } break;
         case 'LosesGame': for (const q of players('You')) { if (fgRepls(s, 'loss').some(([o, rp, r]) => !r.life && fgValid(s, o, rp.ValidPlayer, { pid: q }))) { L(s, q, `${pn(s, q)} ne peut pas perdre la partie.`, [me.key], 'sys'); continue; } s.players[q].lost = true; L(s, q, `☠ ${pn(s, q)} perd la partie (§0).`, [me.key], 'sys'); } break;
+        // « exchange life totals with target opponent » (Mister Negative) — RememberOwnLoss$ True retient la perte
+        // du contrôleur dans l'échange (Count$RememberedNumber) : « If you lost life this way, draw that many cards. »
+        case 'ExchangeLife': {
+          const qX = players('Targeted').filter((x) => x && s.players[x] && x !== ctrl)[0];
+          if (!qX || !s.players[ctrl]) break;
+          const P0 = s.players[ctrl], P1 = s.players[qX];
+          if (P0.lifeLock || P1.lifeLock) { L(s, ctrl, `${pn(s, ctrl)} ne peut pas échanger ses points de vie avec ${pn(s, qX)} : un total de vie ne peut pas changer.`, [me.key], 'sys'); break; }
+          const a = P0.life, b = P1.life;
+          P0.life = b; P1.life = a;
+          if (p.RememberOwnLoss === 'True') { const loss = Math.max(0, a - b); ctx.rememberedNumber = loss; if (me) me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: loss }); }
+          L(s, ctrl, `${pn(s, ctrl)} échange ses points de vie avec ${pn(s, qX)} : ${pn(s, ctrl)} ${b} PV, ${pn(s, qX)} ${a} PV.`, [me.key], 'life');
+          break;
+        }
         case 'SetLife': for (const q of players(p.Defined || 'You')) { const n = amt('LifeAmount'); s.players[q].life = n; L(s, q, `${pn(s, q)} a maintenant ${n} PV (§0).`, [me.key], 'life'); } break;
         case 'ExchangeTextBox': { const cs = cards('Targeted').filter(onBf); if (cs.length !== 2) break; const [a, b] = cs; const ka = a.txtKey || a.copyOf || a.key, kb = b.txtKey || b.copyOf || b.key;
           a.txtKey = kb; b.txtKey = ka; if (p.Duration === 'AsLongAsInPlay') { a.txtBy = me.id; b.txtBy = me.id; } else { a.txtBy = null; b.txtBy = null; }
