@@ -39602,5 +39602,36 @@ t('Ochre Jelly : jeton copie à la fin du tour avec la moitié des marqueurs +1/
   return true;
 });
 
+t('Golden Argosy : pilote exilé à l’attaque, renvoyé engagé à la fin du tour', () => {
+  const text = "Whenever Golden Argosy attacks, exile each creature that crewed it this turn. Return them to the battlefield tapped under their owner's control at the beginning of the next end step.\nCrew 1 (Tap any number of creatures you control with total power 1 or more: This Vehicle becomes an artifact creature until end of turn.)";
+  const forge = "Name:Golden Argosy\nT:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigFlicker | TriggerDescription$ Whenever CARDNAME attacks, exile each creature that crewed it this turn. Return them to the battlefield tapped under their owner's control at the beginning of the next end step.\nSVar:TrigFlicker:DB$ ChangeZoneAll | ChangeType$ Creature.CrewedThisTurn | Origin$ Battlefield | Destination$ Exile | RememberLKI$ True | SubAbility$ DelTrig\nSVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ End of Turn | Execute$ TrigReturn | RememberObjects$ RememberedLKI | SubAbility$ DBCleanup | TriggerDescription$ Return them to the battlefield tapped under their owner's control at the beginning of the next end step.\nSVar:TrigReturn:DB$ ChangeZone | Origin$ Exile | Destination$ Battlefield | Defined$ DelayTriggerRemembered | Tapped$ True\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nK:Crew:1";
+  const fx = { key: 'argosy-test', name: 'Golden Argosy', type: 'Legendary Artifact — Vehicle', cost: '{4}', cmc: 4, power: '3', toughness: '6', text, forge };
+  const db2 = Object.assign({}, db, { 'argosy-test': fx });
+  const cov = MT.Rules.coverage(db2, 'argosy-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const v = H.add(s, 'A', 'argosy-test', 'battlefield');
+  const crewer = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bystander = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const foe = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  MT.Rules.sba(s);
+  MT.Rules.action(s, 'A', { type: 'special', id: v, kind: 'crew', x: 0 });
+  if (!s.cards[v].crewed) return 'le véhicule doit être piloté';
+  if (!s.cards[crewer].tapped || s.cards[bystander].tapped) return 'seule la créature qui a piloté doit être engagée';
+  s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: v, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (H.zone(s, crewer) !== 'exile') return 'la créature qui a piloté doit être exilée : ' + JSON.stringify({ zone: H.zone(s, crewer), log: H.log(s, 12) });
+  if (H.zone(s, bystander) !== 'battlefield' || H.zone(s, foe) !== 'battlefield' || H.zone(s, v) !== 'battlefield') return 'seule la créature ayant piloté doit être exilée';
+  MT.Rules.enter(s, 'end'); H.resolve(s);
+  if (H.zone(s, crewer) !== 'battlefield') return 'la créature doit revenir à la fin du tour : ' + JSON.stringify(H.log(s, 12));
+  if (!s.cards[crewer].tapped) return 'la créature doit revenir engagée';
+  if (s.cards[crewer].ctrl !== 'A' || s.cards[crewer].owner !== 'A') return 'la créature doit revenir sous le contrôle de son propriétaire';
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'le scénario ne doit demander aucune action manuelle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
