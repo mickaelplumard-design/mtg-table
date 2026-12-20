@@ -41382,5 +41382,85 @@ t('Elvish Refueler : Exhaust réactivable une fois par tour avec la statique, re
   return true;
 });
 
+// Exterminator Magmarch : « Whenever you cast an instant or sorcery spell that targets only a single nonland
+// permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could
+// target, choose one of those permanents. Copy that spell. The copy targets the chosen permanent. »
+const MAG_FORGE = "Name:Exterminator Magmarch\n" +
+  "T:Mode$ SpellCast | ValidCard$ Instant,Sorcery | Execute$ TrigCopy | ValidActivatingPlayer$ You | IsSingleTarget$ True | TriggerZones$ Battlefield | TargetsValid$ Permanent.nonLand+OppCtrl+inZoneBattlefield | CanTargetOtherCondition$ Permanent.nonLand+OppCtrl+!ControlledBy TargetedController | TriggerDescription$ Whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. Copy that spell. The copy targets the chosen permanent.\n" +
+  "SVar:TrigCopy:DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Controller$ You | CopyForEachCanTarget$ Permanent.nonLand+OppCtrl+!ControlledBy TriggeredSpellAbilityTargetsOrController | ChooseOnlyOne$ True\n" +
+  "A:AB$ Regenerate | Cost$ 1 B | SpellDescription$ Regenerate CARDNAME.";
+const MAG_TEXT = "Whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. Copy that spell. The copy targets the chosen permanent.\n{1}{B}: Regenerate this creature.";
+const MAG_DB = { 'test:mag': { key: 'test:mag', name: 'Exterminator Magmarch', type: 'Artifact Creature — Phyrexian Construct', cost: '{2}{B}{R}', cmc: 4, power: '5', toughness: '3', text: MAG_TEXT, forge: MAG_FORGE } };
+t('Exterminator Magmarch : copie le sort sur le permanent choisi chez un autre adversaire', () => {
+  const db2 = Object.assign({}, db, MAG_DB);
+  const cov = MT.Rules.coverage(db2, 'test:mag');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  // (1) 3 joueurs : B (ciblé) et C (autre adversaire) — le joueur choisit le permanent de C que la copie cible
+  {
+    const s = H.game3(db2);
+    H.add(s, 'A', 'test:mag', 'battlefield');
+    const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const giant = H.add(s, 'C', k('Hill Giant'), 'battlefield');
+    const myr = H.add(s, 'C', k('Myr Superion'), 'battlefield');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+    const sp = (s.stack || []).find((x) => x.kind === 'spell' && x.cardId === bolt);
+    if (!sp) return 'Lightning Bolt n’a pas été lancé';
+    H.act(s, 'A', { type: 'setTargets', sid: sp.sid, targets: [{ id: bears }] });
+    if (!(s.stack || []).some((x) => x.trig && x.key === 'test:mag')) return 'le déclencheur n’a pas été posé';
+    H.pickValue = myr; // choix explicite : le Myr Superion (5/6) encaisse les 3 blessures sans mourir
+    H.resolve(s);
+    H.pickValue = null;
+    if (!s.cards[myr] || (s.cards[myr].damage || 0) !== 3) return 'la copie devait cibler le permanent choisi (Myr Superion 3 blessures), obtenu ' + (s.cards[myr] ? (s.cards[myr].damage || 0) : 'mort');
+    if (!s.cards[giant] || (s.cards[giant].damage || 0) !== 0) return 'l’autre créature de C ne devait pas être ciblée';
+    if (s.players.B.zones.battlefield.includes(bears)) return 'la Grizzly Bears ciblée par le sort original devait mourir';
+  }
+  // (2) 2 joueurs : pas d'« autre adversaire » → aucun déclencheur, le sort se résout normalement
+  {
+    const s = H.game(db2);
+    H.add(s, 'A', 'test:mag', 'battlefield');
+    const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const myr = H.add(s, 'B', k('Myr Superion'), 'battlefield');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+    const sp = (s.stack || []).find((x) => x.kind === 'spell' && x.cardId === bolt);
+    if (!sp) return 'Lightning Bolt n’a pas été lancé (2 joueurs)';
+    H.act(s, 'A', { type: 'setTargets', sid: sp.sid, targets: [{ id: bears }] });
+    if ((s.stack || []).some((x) => x.trig && x.key === 'test:mag')) return 'sans autre adversaire, le déclencheur ne devait pas se déclencher';
+    H.resolve(s);
+    if (!s.cards[myr] || (s.cards[myr].damage || 0) !== 0) return 'le Myr Superion du même adversaire ne devait pas être copié';
+    if (s.players.B.zones.battlefield.includes(bears)) return 'la Grizzly Bears devait mourir du sort original';
+  }
+  return true;
+});
+
+// Skulking Killer : « target creature an opponent controls gets -2/-2 until end of turn if that opponent
+// controls no other creatures. » — condition portée par Count$Valid Creature.ControlledBy TargetedController
+// (prop ajoutée avec le lot Exterminator Magmarch) : le propriétaire de la cible est celui de la capacité en cours.
+const SKULK_DB = { 'test:skulk': { key: 'test:skulk', name: 'Skulking Killer', type: 'Creature — Vampire Assassin', cost: '{3}{B}', cmc: 4, power: '4', toughness: '2', text: 'When this creature enters, target creature an opponent controls gets -2/-2 until end of turn if that opponent controls no other creatures.', forge: "Name:Skulking Killer\nT:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigPump | TriggerDescription$ When CARDNAME enters, target creature an opponent controls gets -2/-2 until end of turn if that opponent controls no other creatures.\nSVar:TrigPump:DB$ Pump | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | NumAtt$ -2 | NumDef$ -2 | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ1\nSVar:X:Count$Valid Creature.ControlledBy TargetedController" } };
+t('Skulking Killer : -2/-2 seulement si l’adversaire ciblé ne contrôle aucune autre créature', () => {
+  const db2 = Object.assign({}, db, SKULK_DB);
+  const cast = (two) => {
+    const s = H.game(db2);
+    const sk = H.add(s, 'A', 'test:skulk', 'hand');
+    const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    if (two) H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    H.act(s, 'A', { type: 'cast', id: sk, free: true });
+    for (let i = 0; i < 6 && !(s.stack || []).some((x) => x.needT); i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const it = (s.stack || []).find((x) => x.needT);
+    if (!it) return null;
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+    for (let i = 0; i < 6 && (s.stack || []).length; i++) { if ((s.choices || []).length) H.answer(s); else H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+    return { alive: s.players.B.zones.battlefield.includes(bears), pt: s.cards[bears] ? MT.Rules.pt(s, s.cards[bears]) : null };
+  };
+  const un = cast(false);
+  if (!un) return 'le déclencheur n’a pas demandé de cible';
+  if (un.alive) return 'seule créature de l’adversaire : la Grizzly Bears devait mourir (2/2 → 0/0)';
+  const deux = cast(true);
+  if (!deux || !deux.alive || !deux.pt || deux.pt.p !== 2 || deux.pt.t !== 2) return 'l’adversaire contrôle une autre créature : la Grizzly Bears devait rester 2/2, obtenu ' + JSON.stringify(deux);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
