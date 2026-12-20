@@ -1405,7 +1405,7 @@
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && (p.Affected === 'You' || safe(p.Affected)) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
       && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^(Ward:X|Annihilator:X|Read ahead)$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Protection:Card\.ChosenColor(?::.*)?$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
-      && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
+      && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     // « This Spacecraft » (vaisseau) doit se lire comme CARDNAME : fgNorm ne connaît que les types génériques,
     // et une Description Forge peut réunir plusieurs capacités séparées par « ,,, » (paliers Station).
@@ -1441,7 +1441,7 @@
     // de texte n'atteint la boucle ci-dessous (palier Station « STATION 1+ … » dont la ligne commence par « At »).
     const grantT0 = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && Object.keys(p).every((k) => ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'].includes(k))
       && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
-      && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+      && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)))) return null;
       const trs = []; for (const n of String(p.AddTrigger).split(' & ')) { const v = sc.svar[n.trim()]; const tp = v && fgParams(v); if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) return null;
         trs.push({ ev: 'F:' + (tp.Mode === 'SpellCast' && tp.TargetsValid ? 'SpellCastT' : tp.Mode), fg: tp, f: {}, cond: '', eff: tp.TriggerDescription || n, text: tp.TriggerDescription || n, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription }); }
@@ -1546,7 +1546,7 @@
       const linkedTypeCost = (p) => p.Mode === 'ReduceCost' && p.Amount === 'AffectedX'
         && sc.svar.AffectedX === 'Count$TypesSharedWith ValidExile Card.ExiledWithSource';
       const cmpV = (v) => v == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(v) && (/^\d+$/.test(v.slice(2)) || fgAmountOk(sc, v.slice(2))));
-      const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmpV(p.SVarCompare) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
+      const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmpV(p.SVarCompare) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
       const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell', 'Color', 'IgnoreGeneric'].includes(k))
         && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && (p.Color == null || /^[WUBRG ]+$/.test(String(p.Color))) && (p.IgnoreGeneric == null || p.IgnoreGeneric === 'True') && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player|Player\.Opponent)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         // « … that target enchanted creature » (Strong Back) : la cible de la réduction est la créature enchantée
@@ -1713,7 +1713,7 @@
       // Secondary$ True : statique jumelée à une autre sur la même ligne (Cryptic Coat : +1/+0 et imblocable) ;
       // CheckSVar : condition de tour (Sword Coast Serpent : noncreature lancé ce tour, Nimble Brigand : crime commis).
       const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'ValidDefender', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Condition', 'CheckSVar', 'SVarCompare', 'Secondary']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
-        && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.ValidDefender || fgKnown(p.ValidDefender)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.ValidDefender || fgKnown(p.ValidDefender)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
         && (!p.CheckSVar || amtOk(p.CheckSVar)) && (p.SVarCompare == null || /^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare)) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « Creatures you control have "{T}: Add one mana of any color." » (AddAbility de mana)
       const prodCols = (pr) => (pr === 'Any' ? ['W', 'U', 'B', 'R', 'G']
@@ -1730,7 +1730,7 @@
         && String(p.Affected).split(',').every((a) => /TopLibrary/.test(a)) && fgKnown(topF(p.Affected));
       // « If a triggered ability of a permanent you control triggers, it triggers an additional time » (Panharmonicon)
       const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'ValidSource', 'ValidTarget', 'CombatDamage', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone', 'Secondary', 'ValidZone', 'Condition']) && fgKnown(p.ValidCard || 'X')
-        && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') // « As long as you have an enduring story, … » (Bifur, Melodic Rider)
+        && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '') // « As long as you have an enduring story, … » (Bifur, Melodic Rider)
         && (!p.ValidZone || String(p.ValidZone).split(',').every((x) => /^(Battlefield|Stack|Command|Graveyard)$/.test(x.trim()))) // Echoes of Eternity : « colorless spell … or another colorless permanent »
         && (!p.ValidCause || fgKnown(p.ValidCause)) && (!p.ValidSource || fgKnown(p.ValidSource)) && (!p.ValidTarget || fgKnown(p.ValidTarget)) && /^(True|False)?$/.test(p.CombatDamage || '')
         && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
@@ -1751,7 +1751,7 @@
         const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
         return hp && (ok(hp) || may(hp)) ? hp : null; };
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
-      const tyOk = (p, stk) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor || p.AddAllCreatureTypes === 'True') && (stk ? /^(Battlefield|Stack)(,(Battlefield|Stack))*$/.test(p.AffectedZone || '') : /^(All|Battlefield)?$/.test(p.AffectedZone || '')) && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'AddAllCreatureTypes', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+      const tyOk = (p, stk) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor || p.AddAllCreatureTypes === 'True') && (stk ? /^(Battlefield|Stack)(,(Battlefield|Stack))*$/.test(p.AffectedZone || '') : /^(All|Battlefield)?$/.test(p.AffectedZone || '')) && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'AddAllCreatureTypes', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && (!p.AffectedDefined || /^(Self|Card\.Self)$/i.test(String(p.AffectedDefined).trim())) && (!p.AddAbility || String(p.AddAbility).split(' & ').every((n) => { const a = fgParams(sc.svar[String(n).trim()] || ''); return a && a.AB && a.SpellDescription; })) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (p.SetColor && p.EffectZone === 'All'))
         && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || x.trim() === 'AllBasicLandType' || x.trim() === 'AllNonBasicLandType' || /^[A-Z][a-z]+$/.test(x.trim())) && /^(True)?$/.test(p.AddAllCreatureTypes || '') && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType))
         && /^(True)?$/.test(p.RemoveCardTypes || '') && /^(True)?$/.test(p.RemoveCreatureTypes || '') && /^(True)?$/.test(p.RemoveAllAbilities || '') && (/^(\d+)?$/.test(p.SetPower || '') || fgAmountOk(sc, p.SetPower)) && (/^(\d+)?$/.test(p.SetToughness || '') || fgAmountOk(sc, p.SetToughness))
@@ -2049,7 +2049,7 @@
       } continue; }
       const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'AddType', 'SetPower', 'SetToughness', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'])
         && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
-        && safeT(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && safeT(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
         && (p.AddType == null || String(p.AddType).split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || /^[A-Z][a-z]+$/.test(x.trim())))
         && (p.SetPower == null || /^\d+$/.test(p.SetPower) || fgAmountOk(sc, p.SetPower)) && (p.SetToughness == null || /^\d+$/.test(p.SetToughness) || fgAmountOk(sc, p.SetToughness))
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && cmp2(p.PresentCompare))) return null;
@@ -2116,7 +2116,7 @@
         && (!p.AffectedDefined || /^(Self|Card\.Self)$/i.test(String(p.AffectedDefined).trim()))
         && p.IsPresent && safe(p.IsPresent) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare))
         && (p.PresentZone == null || p.PresentZone === 'Battlefield') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-        && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
         && String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k));
       if (mine.length && mine.every(cdaKw)) {
         out.lines.push(l);
@@ -2166,6 +2166,7 @@
     if (k === 'Threshold') return P.zones.graveyard.length >= 7;
     if (k === 'Hellbent') return P.zones.hand.length === 0;
     if (k === 'MaxSpeed') return (P.speed || 0) >= 4;
+    if (k === 'FatefulHour') return (P.life || 0) <= 5; // « Heure fatidique » : 5 PV ou moins (Thraben Doomsayer)
     if (k === 'Blessing') return !!P.blessing;
     if (k === 'Metalcraft') return P.zones.battlefield.filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Artifact')).length >= 3;
     if (k === 'Delirium') { const ty = new Set(); for (const id of P.zones.graveyard) { const c = s.cards[id]; if (c) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (isType(s.db, c, x)) ty.add(x); } return ty.size >= 4; }
@@ -2179,7 +2180,7 @@
     if (!pre && p.Condition === 'Blessing' && !(s.players[c.ctrl] || {}).blessing) return false;
     if (!pre && p.Condition === 'Monarch' && s.monarch !== c.ctrl) return false; // « As long as you're the monarch, … » (Dawnglade Regent)
     if (!pre && p.Condition === 'ExtraTurn' && !(s.turn && s.turn.extra)) return false; // « can't attack during extra turns » (Medomai the Ageless)
-    if (!pre && p.Condition && /^(Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)$/.test(p.Condition) && !fgCondKw(s, c.ctrl, p.Condition)) return false;
+    if (!pre && p.Condition && /^(Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)$/.test(p.Condition) && !fgCondKw(s, c.ctrl, p.Condition)) return false;
     const amount = (v) => fgAmount(s, it || {}, sc, v, ctx || { me: c, src: c, lki: [] });
     const cmp = (n, op) => { const m = String(op || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/); if (!m) return true; return fgCmp(n, m[1], /^\d+$/.test(m[2]) ? +m[2] : amount(m[2])); };
     const pres = pre ? k('Present') : p.IsPresent;
@@ -2800,6 +2801,10 @@
       }
       if ((m = l.match(/^Face-down creatures get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'all', p: +m[1], t: +m[2], kw: [], faceDownOnly: true }); // Ixidor, Reality Sculptor
+        continue;
+      }
+      if ((m = l.match(/^Fateful hour — As long as you have (\d+) or less life, (Other )?creatures you control get ([+-]\d+)\/([+-]\d+)$/i))) {
+        out.push({ scope: 'you', other: !!m[2], maxLife: +m[1], p: +m[3], t: +m[4], kw: [] }); // sans script Forge (Thraben Doomsayer)
         continue;
       }
       if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
@@ -3462,6 +3467,7 @@
         if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
         if (ok && st.condAttacking) ok = !!(s.combat && s.combat.attackers && s.combat.attackers[c.id] != null); // The Masamune
         if (ok && st.minLife != null) ok = ((s.players[c.ctrl] || {}).life || 0) >= st.minLife; // « As long as you have 30 or more life » (Caduceus)
+        if (ok && st.maxLife != null) ok = ((s.players[c.ctrl] || {}).life || 0) <= st.maxLife; // « Heure fatidique — tant que vous avez N PV ou moins »
         if (ok && st.notOwned) ok = c.owner !== c.ctrl; // « Each creature you control but don't own » (Don Andres)
         if (ok && st.faceDownOnly) ok = !!c.faceDown; // « Face-down creatures get +1/+1 » (Ixidor)
         if (ok && st.condBlocking) { // « as long as it's blocking or blocked by … » (Sting)

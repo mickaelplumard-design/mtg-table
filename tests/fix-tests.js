@@ -39159,5 +39159,38 @@ t('Capricopian : seule la cible attaquée active, à la déclaration des attaqua
   return true;
 });
 
+// Thraben Doomsayer : « Heure fatidique — Tant que vous avez 5 points de vie ou moins, les autres créatures
+// que vous contrôlez gagnent +2/+2. » (Forge : S:Mode$ Continuous | Condition$ FatefulHour.)
+t('Thraben Doomsayer : Heure fatidique (+2/+2 aux autres créatures à 5 PV ou moins), avec et sans Forge', () => {
+  const FT = "Name:Thraben Doomsayer\nA:AB$ Token | Cost$ T | TokenScript$ w_1_1_human | TokenOwner$ You | SpellDescription$ Create a 1/1 white Human creature token.\nS:Mode$ Continuous | Affected$ Creature.YouCtrl+Other | AddPower$ 2 | AddToughness$ 2 | Condition$ FatefulHour | Description$ Fateful hour — As long as you have 5 or less life, other creatures you control get +2/+2.";
+  const TT = "{T}: Create a 1/1 white Human creature token.\nFateful hour — As long as you have 5 or less life, other creatures you control get +2/+2.";
+  for (const forge of [FT, null]) {
+    const lbl = forge ? 'Forge' : 'texte seul';
+    const dbT = Object.assign({}, db, { thrab: { key: 'thrab', name: 'Thraben Doomsayer', type: 'Creature — Human Cleric', cost: '{1}{W}{W}', cmc: 3, power: '2', toughness: '2', text: TT, forge } });
+    const s = H.game(dbT);
+    const td = H.add(s, 'A', 'thrab', 'battlefield');
+    const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.players.A.life = 20;
+    let pt0 = MT.Rules.pt(s, s.cards[ours]);
+    if (pt0.p !== 2 || pt0.t !== 2) return lbl + ' : 20 PV → la créature alliée ne doit pas être boostée (' + pt0.p + '/' + pt0.t + ')';
+    s.players.A.life = 6;
+    pt0 = MT.Rules.pt(s, s.cards[ours]);
+    if (pt0.p !== 2 || pt0.t !== 2) return lbl + ' : 6 PV → pas d’heure fatidique (' + pt0.p + '/' + pt0.t + ')';
+    s.players.A.life = 5;
+    pt0 = MT.Rules.pt(s, s.cards[ours]);
+    if (pt0.p !== 4 || pt0.t !== 4) return lbl + ' : 5 PV → autre créature alliée 4/4 attendue (' + pt0.p + '/' + pt0.t + ')';
+    const own = MT.Rules.pt(s, s.cards[td]);
+    if (own.p !== 2 || own.t !== 2) return lbl + ' : Thraben Doomsayer ne se booste pas lui-même (' + own.p + '/' + own.t + ')';
+    const foe = MT.Rules.pt(s, s.cards[theirs]);
+    if (foe.p !== 2 || foe.t !== 2) return lbl + ' : la créature adverse ne doit pas être boostée (' + foe.p + '/' + foe.t + ')';
+    s.players.A.life = 4;
+    pt0 = MT.Rules.pt(s, s.cards[ours]);
+    if (pt0.p !== 4 || pt0.t !== 4) return lbl + ' : 4 PV → 4/4 attendu (' + pt0.p + '/' + pt0.t + ')';
+    if (s.log.some((x) => /✋/.test(x.msg))) return lbl + ' : intervention manuelle signalée (✋)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
