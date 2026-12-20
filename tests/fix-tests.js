@@ -40977,5 +40977,59 @@ t("Elrond of the White Council : vote secret, contrôle des créatures choisies,
   return true;
 });
 
+// Lot 828. The Master, Gallifrey's End : « Whenever a nontoken artifact creature you control dies, you may exile it.
+// If you do, choose an opponent with the most life among your opponents. That player faces a villainous choice —
+// They lose 4 life, or you create a token that's a copy of that card. »
+// Filtre de joueur Forge « Player.Opponent+lifeEQX » (X = Count$OppGreatestLifeTotal) et CopyPermanent Defined$ Remembered.
+t("The Master, Gallifrey's End : exil, adversaire au plus haut total de vie, choix crapuleux (perte de 4 PV ou copie)", () => {
+  const fgM = "Name:The Master, Gallifrey's End\nT:Mode$ ChangesZone | ValidCard$ Creature.Artifact+!token+YouCtrl | Origin$ Battlefield | Destination$ Graveyard | OptionalDecider$ You | Execute$ TrigExile | TriggerZones$ Battlefield | TriggerDescription$ Make Them Pay — Whenever a nontoken artifact creature you control dies, you may exile it. If you do, choose an opponent with the most life among your opponents. That player faces a villainous choice — They lose 4 life, or you create a token that's a copy of that card.\nSVar:TrigExile:DB$ ChangeZone | RememberChanged$ True | Origin$ Graveyard | Destination$ Exile | Defined$ TriggeredNewCardLKICopy | SubAbility$ DBChoosePlayer\nSVar:DBChoosePlayer:DB$ ChoosePlayer | Defined$ You | Choices$ Player.Opponent+lifeEQX | SubAbility$ DBChoice\nSVar:X:Count$OppGreatestLifeTotal\nSVar:DBChoice:DB$ VillainousChoice | Defined$ ChosenPlayer | Choices$ DBLoseLife,DBCopy | SubAbility$ DBCleanup\nSVar:DBLoseLife:DB$ LoseLife | LifeAmount$ 4 | Defined$ Player.IsRemembered | SpellDescription$ Opponent loses 4 life.\nSVar:DBCopy:DB$ CopyPermanent | Defined$ Remembered | SubAbility$ DBCleanup | SpellDescription$ You create a token that's a copy of the exiled card.\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True";
+  const txM = "Make Them Pay — Whenever a nontoken artifact creature you control dies, you may exile it. If you do, choose an opponent with the most life among your opponents. That player faces a villainous choice — They lose 4 life, or you create a token that's a copy of that card.";
+  const db2 = Object.assign({}, db, {
+    master828: { key: 'master828', name: "The Master, Gallifrey's End", type: 'Legendary Creature — Time Lord Rogue', cost: '{2}{B}{R}', cmc: 4, power: '4', toughness: '3', text: txM, forge: fgM },
+  });
+  const cov = MT.Rules.coverage(db2, 'master828');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const run = (lifeB, lifeC, choice, answerExile) => {
+    const s = H.game3(db2); s.phase = 'game';
+    s.turn = { pid: 'A', n: 5, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+    const master = H.add(s, 'A', 'master828', 'battlefield');
+    const art = H.add(s, 'A', k('Ornithopter'), 'battlefield');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+    s.players.A.life = 40; s.players.B.life = lifeB; s.players.C.life = lifeC;
+    MT.Rules.dealDamage(s, s.cards[master], 'A', s.cards[art], 2, false);
+    MT.Rules.sba(s);
+    const picks = []; const offered = [];
+    H.yes = answerExile !== false;
+    for (let i = 0; i < 30 && (s.stack.length || (s.choices || []).length); i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.kind === 'pick' && /choix crapuleux/.test(ch.q)) { picks.push(ch.pid); MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: choice }); }
+        else if (ch.kind === 'pick' && /choisis un joueur/.test(ch.q)) { offered.push((ch.options || []).join(',')); MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: (ch.options || [])[0] }); }
+        else H.answer(s);
+      } else MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    }
+    H.yes = true;
+    const logs = H.log(s, 40).join(' / ');
+    if (/✋|À faire à la main/.test(logs)) throw new Error('ligne manuelle : ' + logs.slice(0, 200));
+    const names = (z) => s.players.A.zones[z].map((id) => s.db[s.cards[id].key].name);
+    return { s, picks, offered, exile: names('exile'), grave: names('graveyard'), bf: s.players.A.zones.battlefield.filter((id) => id !== master).map((id) => s.db[s.cards[id].key].name), life: [s.players.A.life, s.players.B.life, s.players.C.life] };
+  };
+  const a = run(30, 20, 'DBLoseLife');
+  if (a.offered.join() !== 'B') return 'seul Bob (30 PV) doit être proposé comme adversaire au plus haut total de vie : ' + JSON.stringify(a.offered);
+  if (a.picks.join() !== 'B') return 'le choix crapuleux doit être posé à Bob : ' + JSON.stringify(a.picks);
+  if (a.life[1] !== 26 || a.life[2] !== 20) return 'Bob doit perdre 4 PV (30 → 26), Carla intacte : ' + JSON.stringify(a.life);
+  if (a.exile.join() !== 'Ornithopter' || a.grave.length) return 'la carte morte doit être exilée : ' + JSON.stringify(a.exile) + ' / ' + JSON.stringify(a.grave);
+  if (a.bf.length) return 'aucun jeton dans la branche perte de vie : ' + JSON.stringify(a.bf);
+  const b = run(30, 20, 'DBCopy');
+  if (b.life[1] !== 30) return 'la copie ne fait pas perdre de PV : ' + JSON.stringify(b.life);
+  if (b.bf.join() !== 'Ornithopter') return 'un jeton copie d’Ornithopter doit arriver sur le champ de bataille : ' + JSON.stringify(b.bf);
+  const c = run(30, 30, 'DBLoseLife');
+  if (c.offered.join() !== 'B,C') return 'à égalité, les deux adversaires au plus haut total de vie sont proposés : ' + JSON.stringify(c.offered);
+  const d = run(30, 20, 'DBLoseLife', false);
+  if (d.grave.join() !== 'Ornithopter' || d.picks.length || d.life[1] !== 30) return 'refuser d’exiler laisse la carte au cimetière, sans choix : ' + JSON.stringify({ g: d.grave, p: d.picks, l: d.life });
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

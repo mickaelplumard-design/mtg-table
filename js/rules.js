@@ -483,7 +483,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -562,6 +562,23 @@
         }
         // « Player.withMostLife » (The Black Gate) : le joueur au plus haut total de vie (à égalité compris)
         if (props.includes('withMostLife')) { const ls = living(s).map((q) => (s.players[q] ? s.players[q].life : -Infinity)); return !!s.players[o.pid] && s.players[o.pid].life >= Math.max(...ls); }
+        // « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) : total de vie comparé à X
+        // (X = SVar:X du script de la source, ici Count$OppGreatestLifeTotal).
+        { const lf = props.map((x) => /^life(GE|LE|EQ|GT|LT)(X|[0-9]+)$/.exec(x)).find(Boolean);
+          if (lf) {
+            const P = s.players[o.pid]; if (!P) return false;
+            let num = null;
+            if (lf[2] === 'X') {
+              if (o.x != null) num = +o.x;
+              else {
+                const d0 = src && s.db[src.key] ? s.db[src.key] : null;
+                const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
+                if (sc0 && sc0.svar && sc0.svar.X != null) { try { num = fgAmount(s, Object.assign({ ctrl: src.ctrl, src }, it0 ? { fgMemTrig: it0.fgMemTrig, x: it0.x } : {}), sc0, 'X', { me: src, src, lki: [] }); } catch (e) { num = null; } }
+                if (num == null) num = 0;
+              }
+            } else num = +lf[2];
+            if (!fgCmp(P.life || 0, lf[1], num)) return false;
+          } }
         // « Player.Condition Counters.RAD » (Nightkin Ambusher) : le joueur a au moins un marqueur du type nommé
         const cndC = props.find((x) => /^Condition Counters\./.test(x));
         if (cndC) {
@@ -601,7 +618,7 @@
           if (props.includes('TriggeredActivator') || props.includes('TriggeredPlayer')) { if (actP == null || o.pid !== actP) return false; }
           if (props.includes('!TriggeredActivator') || props.includes('!TriggeredPlayer')) { if (actP != null && o.pid === actP) return false; }
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -12132,6 +12149,9 @@
           // Defined$ DelayTriggerRemembered(LKI) : la carte retenue par le déclencheur différé (Ochre Jelly : la
           // créature morte, copiée à la fin du tour) — retenue dans fgMem de la pseudo-carte, pas dans it.ctxId.
           const delRem = !!p.Defined && /^DelayTriggerRemembered(LKI)?$/.test(String(p.Defined).trim());
+          // Defined$ Remembered (The Master, Gallifrey's End) : les cartes retenues par l'effet — la carte
+          // exilée peut être copiée depuis l'exil ; defd('Remembered') rendrait le joueur si ctx.remP est posé.
+          const remCards = !!p.Defined && /^Remembered(Card|LKI)?$/.test(String(p.Defined).trim()) ? (me.fgMem || []).map((id) => cardOf(id) || s.cards[id]).filter(Boolean) : null;
           // Defined$ autre que Self (« Enchanted », Springheart Nantuko) : le script désigne la carte à copier
           const defOth = !!p.Defined && !fromTrig && !delRem && !isTrigs && !/^Self$/i.test(p.Defined);
           const trigBatch = isTrigs ? defd('TriggeredCards').map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield') : null;
@@ -12226,7 +12246,7 @@
           const tgtGy = /Graveyard/.test(String(p.TgtZone || ''));
           const tgtCopy = (!p.Defined && !chSel && p.ValidTgts && (it.targets || []).length)
             ? (it.targets || []).map((t) => t && t.id && s.cards[t.id]).filter((x) => x && (onBf(x) || (tgtGy && zoneOf(s, x.id) === 'graveyard'))) : null;
-          const copyPool = tgtCopy && tgtCopy.length ? tgtCopy : (isTrigs ? trigBatch : defPool ? defPool : spellTgts ? spellTgts : fromTrig ? [trigCard].filter(Boolean) : delRem ? defd(p.Defined).map((o) => o.card).filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')));
+          const copyPool = tgtCopy && tgtCopy.length ? tgtCopy : (isTrigs ? trigBatch : defPool ? defPool : spellTgts ? spellTgts : fromTrig ? [trigCard].filter(Boolean) : delRem ? defd(p.Defined).map((o) => o.card).filter(Boolean) : remCards ? remCards : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')));
           for (const c of copyPool) copyOne(c);
           break;
         }
@@ -13101,7 +13121,8 @@
           return;
         }
         case 'ChoosePlayer': {
-          const cands = living(s).filter((q) => !p.Choices || fgValid(s, me, p.Choices, { pid: q })); if (!cands.length) break;
+          const xLf = p.Choices && /lifeEQX\b/.test(p.Choices) ? fgAmount(s, it, sc, 'X', ctx) : undefined; // « Player.Opponent+lifeEQX » (The Master, Gallifrey's End)
+          const cands = living(s).filter((q) => !p.Choices || fgValid(s, me, p.Choices, { pid: q, x: xLf })); if (!cands.length) break;
           const chooser = players('You')[0] || ctrl;
           // « ChoosePlayer | … | Random$ True » (Maddening Hex) : tirage au hasard, sans question
           if (p.Random === 'True') {
