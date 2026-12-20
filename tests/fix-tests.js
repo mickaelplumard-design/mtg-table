@@ -38839,5 +38839,46 @@ t('Laboratory Drudge : pioche en fin de tour après un sort lancé du cimetière
   return true;
 });
 
+// Lot 785 — Model of Unity (vote) : « List$ OppVotedSame » (condition du déclencheur votée),
+// « Defined$ TriggeredOpponentVotedSame & You » (chacun scry), Optional$ True, ScryNum$ 2.
+{
+  const UNITY_FORGE785 = "Name:Model of Unity\nT:Mode$ Vote | TriggerZones$ Battlefield | Execute$ TrigScry | List$ OppVotedSame | TriggerDescription$ Whenever players finish voting, you and each opponent who voted for a choice you voted for may scry 2.\nSVar:TrigScry:DB$ Scry | Defined$ TriggeredOpponentVotedSame & You | ScryNum$ 2 | Optional$ True\nA:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.";
+  const UNITY785 = { key: 'testUnity785', name: 'Model of Unity', nameFr: null, type: 'Artifact', cost: '{3}', cmc: 3,
+    text: 'Whenever players finish voting, you and each opponent who voted for a choice you voted for may scry 2.\n{T}: Add one mana of any color.', textFr: null, img: '', forge: UNITY_FORGE785 };
+  const db2 = Object.assign({}, db, { testUnity785: UNITY785 });
+  const vote = (votes) => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', 'testUnity785', 'battlefield');
+    for (let i = 0; i < 4; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    const v = H.add(s, 'A', k('Plea for Power'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: v, free: true });
+    let g = 0;
+    while (g++ < 40) {
+      const ch = (s.choices || [])[0];
+      if (ch) {
+        if (ch.kind === 'pick' && ch.op && ch.op.op === 'fgVote') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: votes[ch.pid] });
+        else H.answer(s);
+        continue;
+      }
+      if (s.stack && s.stack.length) { MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' }); continue; }
+      break;
+    }
+    return s;
+  };
+  t('Model of Unity : même vote → le déclencheur scry 2 pour toi et l’adversaire qui a voté pareil', () => {
+    const cov = MT.Rules.coverage(db2, 'testUnity785');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+    const s = vote({ A: 'DBAddTurn', B: 'DBAddTurn' });
+    const logs = H.log(s, 30).join(' / ');
+    if (/✋|À faire à la main/.test(logs)) return 'ligne manuelle : ' + logs;
+    if ((s.players.A.peek || []).length !== 2 || (s.players.B.peek || []).length !== 2) return 'peek attendu 2/2, obtenu ' + (s.players.A.peek || []).length + '/' + (s.players.B.peek || []).length;
+    const s2 = vote({ A: 'DBAddTurn', B: 'DBDrawThree' });
+    if ((s2.players.A.peek || []).length || (s2.players.B.peek || []).length) return 'vote différent : List$ OppVotedSame doit empêcher le déclencheur';
+    if (/Capacité déclenchée de Model of Unity/.test(H.log(s2, 30).join(' / '))) return 'vote différent : le déclencheur a tiré quand même';
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

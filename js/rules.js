@@ -2349,7 +2349,14 @@
       case 'FlippedCoin': r = vc('ValidPlayer', { pid: ctx.pid }) && (p.ValidResult == null || (p.ValidResult === 'Win' ? !!ctx.win : !ctx.win)); break;
       case 'DamageDealtOnce': r = vc('ValidSource', { card: o }) && (p.CombatDamage !== 'True' || !!ctx.combat) && (p.CombatDamage !== 'False' || !ctx.combat); break;
       case 'AbilityResolves': r = vc('ValidSource', { card: o }) && (!/LastChapter/.test(p.ValidSpellAbility || '') || !!ctx.last) && (!/^Triggered|^Ability/.test(p.ValidSpellAbility || 'Ability') || true); break;
-      case 'Vote': r = true; break;
+      case 'Vote': { // « List$ OppVotedSame » (Model of Unity) / « OppVotedDiff » (Grudge Keeper) : condition du déclenchement
+        const lst = String(p.List || '').split(',').map((x) => x.trim()).filter(Boolean);
+        if (!lst.length) { r = true; break; }
+        const vs = ctx.votes || []; const mine = new Set(vs.filter(([q]) => q === c.ctrl).map(([, x]) => x));
+        const same = (q) => q !== c.ctrl && vs.some(([q2, x]) => q2 === q && mine.has(x));
+        const diff = (q) => q !== c.ctrl && vs.some(([q2, x]) => q2 === q && !mine.has(x));
+        r = lst.some((x) => x === 'OppVotedSame' ? living(s).some(same) : x === 'OppVotedDiff' ? living(s).some(diff) : false);
+        break; }
       case 'UnlockDoor': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidCard', { card: o }) && (p.ThisDoor !== 'True' || (!!o && o.id === c.id && p.__door === ctx.door)); break;
       case 'FullyUnlock': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidCard', { card: o }); break;
       case 'DayTimeChanges': r = true; break;
@@ -7802,7 +7809,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -10094,6 +10101,7 @@
             case 'Player.EnchantedBy': { const en = me && (s.cards[me.id] || me); if (en && en.enchPlayer && s.players[en.enchPlayer]) add({ pid: en.enchPlayer }); break; }
             case 'TriggeredCardLKIController': add(tc ? { pid: tc.ctrl } : null); break; // Charismatic Conqueror : le contrôleur de la carte arrivée paie
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
+            case 'TriggeredOpponentVotedSame': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && mine.has(x))) add({ pid: q }); }); break; } // Model of Unity, Erestor of the Council
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'ReplacedCard': add(it.repId && s.cards[it.repId] ? { card: s.cards[it.repId] } : null); break;
             case 'ReplacedCardLKIController': add(it.repCtrl && s.players[it.repCtrl] ? { pid: it.repCtrl } : null); break; // Ugin's Nexus : le contrôleur de la carte remplacée (dernière info connue)
@@ -13303,6 +13311,11 @@
         case 'Scry': case 'Surveil': case 'Investigate': {
           const n = api === 'Scry' ? amt('ScryNum') : amt(api === 'Surveil' ? 'Amount' : 'Num');
           if (api === 'Investigate' && n <= 0) break; // rien à enquêter
+          if (api !== 'Investigate' && p.Defined) { // « Defined$ TriggeredOpponentVotedSame & You » (Model of Unity) : chaque joueur désigné scry / surveille
+            const qs = defd(p.Defined).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q, i, a) => q && s.players[q] && !s.players[q].lost && a.indexOf(q) === i);
+            for (const q of qs) applyEffects(s, Object.assign({}, it, { ctrl: q, targets: [] }), `${api} ${n}.`, me);
+            break;
+          }
           applyEffects(s, Object.assign({}, it, { targets: [] }), api === 'Investigate' ? Array(Math.max(0, n)).fill('Investigate.').join(' ') : `${api} ${n}.`, me);
           break;
         }
