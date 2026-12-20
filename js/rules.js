@@ -7868,7 +7868,7 @@
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
-    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
+    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
@@ -12677,6 +12677,17 @@
             ctx.rememberedNumber = 0;
             if (chooseCounterRemoval(s, ctrl, me.key, k, { it, srcId: me.id, rest: p.SubAbility, lki: ctx.lki, ti: ctx.ti })) return;
             break;
+          }
+          // « remove a +1/+1 counter from each of two creatures you control » (Dyadrine, Synthesis Amalgam) :
+          // Choices$ … | ChoiceNum$ N | RememberAmount$ True — tout ou rien, puis suite de la chaîne.
+          if (p.Choices && p.ChoiceNum) {
+            const need = amt('ChoiceNum') || 1;
+            const candsN = all(p.Choices).filter((c) => ((c.counters || {})[k] || 0) > 0 && !ctrLocked(s, c, k));
+            if (candsN.length < need) break;
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${need} permanents d'où retirer un marqueur ${CTRL(k)}.`,
+              candsN.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })),
+              { op: 'fgCtrRemoveN', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, k, n: need, mem: p.RememberAmount === 'True' }, me.key);
+            return;
           }
           // « Defined$ ReplacedTarget / Self » : on retire sur les permanents désignés (pas seulement la source)
           // « Remove any number of counters from among permanents » (Eventide's Shadow) : le joueur choisit
@@ -20503,6 +20514,26 @@
       for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner, cc.id, { zone: 'hand' }, true); }
       L(s, ch.pid, `${pn(s, ch.pid)} renvoie ${ids.map((_, j) => '§' + j).join(', ')} en main : l'effet est empêché.`, ids.map((id) => s.cards[id].key));
       return;
+    }
+    if (o.op === 'fgCtrRemoveN') { // retirer un marqueur de chacun de N permanents choisis (Dyadrine) : tout ou rien
+      const pid = ch.pid, k = o.k;
+      const allowed = new Set(ch.items.map((x) => x.v));
+      let ids = [...new Set(Array.isArray(values) ? values : [])].filter((id) => allowed.has(id));
+      ids = ids.filter((id) => { const c = s.cards[id]; return c && c.ctrl === pid && zoneOf(s, id) === 'battlefield' && ((c.counters || {})[k] || 0) > 0 && !ctrLocked(s, c, k); }).slice(0, o.n);
+      const me = s.cards[o.srcId];
+      let n = 0;
+      if (ids.length >= (o.n || 1)) {
+        for (const id of ids) {
+          const c = s.cards[id];
+          if (!--c.counters[k]) delete c.counters[k];
+          L(s, pid, `§0 : un marqueur ${CTRL(k)} retiré de §1.`, [ch.key, c.key]);
+          n++;
+        }
+      }
+      if (n && o.mem && me) me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: n });
+      const fe = o.rest && me && fgEntry(s, o.it);
+      if (fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0, rememberedNumber: n });
+      return true;
     }
     if (o.op === 'removeCounterEach') {
       const pid = ch.pid, { ctr, forge } = o;

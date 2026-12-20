@@ -39717,5 +39717,64 @@ t('Redshift, Rocketeer Chief : capacité Exhaust « n’importe quel nombre de p
   return true;
 });
 
+// Lot 803. Dyadrine, Synthesis Amalgam : « Whenever you attack, you may remove a +1/+1 counter from each of
+// two creatures you control. If you do, draw a card and create a 2/2 Robot ». Le script Forge porte
+// RemoveCounter | Choices$ … | ChoiceNum$ 2 | RememberAmount$ True : ChoiceNum manquait dans la liste des
+// paramètres connus de RemoveCounter, la capacité entière partait en ✋. Vérifié par l'effet : deux créatures
+// choisies perdent un marqueur, la pioche et le jeton arrivent ; un seul choix (ou un refus) ne fait rien.
+t('Dyadrine, Synthesis Amalgam : retirer un +1/+1 de deux créatures → pioche + jeton Robot, tout ou rien', () => {
+  const texte = "Whenever you attack, you may remove a +1/+1 counter from each of two creatures you control. If you do, draw a card and create a colorless 2/2 Robot artifact creature token.";
+  const forge = "Name:Dyadrine, Synthesis Amalgam\nK:Trample\nT:Mode$ AttackersDeclared | AttackingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigCounters | OptionalDecider$ You | TriggerDescription$ Whenever you attack, you may remove a +1/+1 counter from each of two creatures you control. If you do, draw a card and create a colorless 2/2 Robot artifact creature token.\nSVar:TrigCounters:DB$ RemoveCounter | CounterType$ P1P1 | Choices$ Creature.YouCtrl+counters_GE1_P1P1 | ChoiceNum$ 2 | RememberAmount$ True | SubAbility$ DBDraw\nSVar:DBDraw:DB$ Draw | ConditionCheckSVar$ Z | SubAbility$ DBToken\nSVar:DBToken:DB$ Token | ConditionCheckSVar$ Z | TokenScript$ c_2_2_a_robot | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:Z:Count$RememberedNumber";
+  const fx = { key: 'dyadrine-test', name: 'Dyadrine, Synthesis Amalgam', type: 'Legendary Artifact Creature — Construct', cost: '{3}{G}{W}', cmc: 5, power: '4', toughness: '4', text: texte, forge };
+  const db2 = Object.assign({}, db, { 'dyadrine-test': fx });
+  const cov = MT.Rules.coverage(db2, 'dyadrine-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const run = (n, reponse) => {
+    const s = H.game(db2);
+    const dy = H.add(s, 'A', 'dyadrine-test', 'battlefield');
+    const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const b3 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[dy].counters = { '+1/+1': 1 }; s.cards[b1].counters = { '+1/+1': 1 }; s.cards[b2].counters = { '+1/+1': 2 };
+    H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Island'), 'library');
+    const hand0 = s.players.A.zones.hand.length, tok0 = Object.keys(s.cards).length;
+    s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: dy, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 20 && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'ask') return { err: 'question « le faire ? » attendue : ' + JSON.stringify((s.choices || []).map((x) => x.kind)) + ' pile=' + JSON.stringify((s.stack || []).map((x) => x.text && String(x.text).slice(0, 60))) + ' log=' + JSON.stringify(H.log(s, 8)) };
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: reponse });
+    if (reponse) {
+      const ch2 = (s.choices || [])[0];
+      if (!ch2 || ch2.kind !== 'multi') return { err: 'choix des deux créatures attendu : ' + JSON.stringify((s.choices || []).map((x) => x.kind)) };
+      const vals = (ch2.items || []).map((x) => x.v);
+      if (vals.includes(b3)) return { err: 'une créature sans marqueur +1/+1 ne doit pas être proposée' };
+      if (!vals.includes(b1) || !vals.includes(b2) || !vals.includes(dy)) return { err: 'les créatures avec marqueur doivent être proposées : ' + JSON.stringify(vals) };
+      H.multiValues = [b1, b2].slice(0, n);
+      H.resolve(s);
+      H.multiValues = null;
+    } else H.resolve(s);
+    const toks = Object.keys(s.cards).slice(tok0).map((x) => s.cards[x]).filter((c) => c.token);
+    return { s, b1, b2, dy, hand0, toks, c1: (s.cards[b1].counters || {})['+1/+1'] || 0, c2: (s.cards[b2].counters || {})['+1/+1'] || 0 };
+  };
+  const a = run(2, true);
+  if (a.err) return a.err;
+  if (a.c1 !== 0 || a.c2 !== 1) return 'un marqueur doit être retiré de chacune des deux créatures : b1=' + a.c1 + ' b2=' + a.c2;
+  if (a.s.players.A.zones.hand.length !== a.hand0 + 1) return 'une carte doit être piochée : ' + (a.s.players.A.zones.hand.length - a.hand0);
+  if (a.toks.length !== 1) return 'un jeton Robot attendu : ' + a.toks.length;
+  if (a.s.log.some((x) => /✋/.test(x.msg))) return 'aucune action manuelle attendue : ' + a.s.log.filter((x) => /✋/.test(x.msg))[0].msg.slice(0, 90);
+  const b = run(1, true);
+  if (b.err) return b.err;
+  if (b.c1 !== 1 || b.c2 !== 2) return 'un seul choix ne doit rien retirer (tout ou rien) : b1=' + b.c1 + ' b2=' + b.c2;
+  if (b.s.players.A.zones.hand.length !== b.hand0) return 'aucune pioche sans les deux marqueurs retirés';
+  if (b.toks.length !== 0) return 'aucun jeton sans les deux marqueurs retirés : ' + b.toks.length;
+  const c = run(2, false);
+  if (c.err) return c.err;
+  if (c.c1 !== 1 || c.c2 !== 2 || c.s.players.A.zones.hand.length !== c.hand0 || c.toks.length !== 0) return 'un refus ne doit rien changer';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
