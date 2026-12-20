@@ -41167,5 +41167,53 @@ t("Night Shift of the Living Dead : payer 1 PV pour changer le dé, une seule fo
   return true;
 });
 
+// Lot 832. Grothama, All-Devouring : les autres créatures ont « Whenever this creature attacks, you may
+// have it fight Grothama » (statique Forge AddTrigger, Defined$ … & OriginalHost) ; à son départ du champ
+// de bataille, chaque joueur pioche autant de cartes que les blessures que Grothama a subies ce tour-ci
+// de sources qu'il contrôlait (SVar TriggeredCard$TotalDamageThisTurn Card.RememberedPlayerCtrl).
+const db832 = () => {
+  const tx = 'Other creatures have "Whenever this creature attacks, you may have it fight Grothama, All-Devouring."\nWhen Grothama leaves the battlefield, each player draws cards equal to the amount of damage dealt to Grothama this turn by sources they controlled.';
+  const fg = "Name:Grothama, All-Devouring\nS:Mode$ Continuous | Affected$ Creature.Other | AddTrigger$ GrothamaAttack | AddSVar$ HasAttackEffect | Description$ Other creatures have \"Whenever this creature attacks, you may have it fight CARDNAME.\"\nSVar:GrothamaAttack:Mode$ Attacks | ValidCard$ Card.Self | Execute$ GrothamaFight | OptionalDecider$ You | TriggerDescription$ Whenever this creature attacks, ABILITY.\nSVar:GrothamaFight:DB$ Fight | Defined$ TriggeredAttackerLKICopy & OriginalHost | AILogic$ Grothama | SpellDescription$ You may have it fight ORIGINALHOST.\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigRepeat | TriggerDescription$ When NICKNAME leaves the battlefield, each player draws cards equal to the amount of damage dealt to NICKNAME this turn by sources they controlled.\nSVar:TrigRepeat:DB$ RepeatEach | RepeatPlayers$ Player | RepeatSubAbility$ TrigDraw\nSVar:TrigDraw:DB$ Draw | Defined$ Remembered | NumCards$ X\nSVar:X:TriggeredCard$TotalDamageThisTurn Card.RememberedPlayerCtrl";
+  return Object.assign({}, db, {
+    gro832: { key: 'gro832', name: 'Grothama, All-Devouring', type: 'Legendary Creature — Wurm', cost: '{3}{G}{G}', cmc: 5, power: '10', toughness: '8', text: tx, forge: fg },
+  });
+};
+
+t("Grothama, All-Devouring : attaquer avec une autre créature la fait se battre contre lui", () => {
+  const db2 = db832(); const G = 'gro832';
+  const cov = MT.Rules.coverage(db2, G);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const gro = H.add(s, 'A', G, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s, 8);
+  MT.Rules.sba(s);
+  if (!s.cards[gro] || (s.cards[gro].damage || 0) !== 2) return 'Grothama doit subir 2 blessures du combat : ' + JSON.stringify(s.cards[gro] && s.cards[gro].damage);
+  if (s.players.A.zones.graveyard.indexOf(bear) < 0) return 'la créature 2/2 attaquante doit mourir (10 blessures de Grothama) : ' + JSON.stringify(s.players.A.zones.graveyard);
+  return true;
+});
+
+t("Grothama, All-Devouring : en quittant le champ de bataille, chaque joueur pioche selon ses blessures", () => {
+  const db2 = db832(); const G = 'gro832';
+  const s = H.game(db2); s.turn = { pid: 'A', n: 32, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const gro = H.add(s, 'A', G, 'battlefield');
+  const srcA = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const srcB = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Swamp'), 'library'); }
+  const hA = s.players.A.zones.hand.length, hB = s.players.B.zones.hand.length;
+  MT.Rules.dealDamage(s, s.cards[srcA], 'A', { id: gro }, 3, false);
+  MT.Rules.dealDamage(s, s.cards[srcB], 'B', { id: gro }, 2, false);
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[gro].key, targets: [{ id: gro }] }, 'Destroy target creature.', s.cards[gro]);
+  H.resolve(s, 8);
+  const dA = s.players.A.zones.hand.length - hA, dB = s.players.B.zones.hand.length - hB;
+  if (dA !== 3) return 'A doit piocher 3 cartes (3 blessures de ses sources) : ' + dA;
+  if (dB !== 2) return 'B doit piocher 2 cartes (2 blessures de ses sources) : ' + dB;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

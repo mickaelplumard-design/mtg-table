@@ -7698,7 +7698,7 @@
           return prev();
         }
         // Shelob : noter la source des blessures de ce tour (araignée ou non)
-        c.dmgBy = (c.dmgBy || []).concat([{ srcId: src ? src.id : null, ctrl: srcCtrl, spider: !!(src && /\bSpider\b/.test(info(s.db, src).type)), turn: s.turn ? s.turn.n : 0 }]);
+        c.dmgBy = (c.dmgBy || []).concat([{ srcId: src ? src.id : null, ctrl: srcCtrl, n, spider: !!(src && /\bSpider\b/.test(info(s.db, src).type)), turn: s.turn ? s.turn.n : 0 }]);
         c.damage = (c.damage || 0) + n;
         if (kw.deathtouch) c.dt = true;
       }
@@ -8108,6 +8108,7 @@
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
+    if (sx === 'OriginalHost') return true; // « Defined$ OriginalHost » (Grothama) : la carte qui a accordé le déclencheur
     const mTF = /^Targeted\.(.+)$/.exec(sx); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible, si c'est une créature
     if (mTF) return fgKnown(mTF[1]);
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -8338,6 +8339,7 @@
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (base === 'TriggeredPlayer$NumPowerSurgeLands') return true; // Power Surge : terrains non engagés du joueur actif au début du tour
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins
+    if (/^TriggeredCard\$TotalDamageThisTurn .+$/.test(base)) return fgKnown(base.replace(/^TriggeredCard\$TotalDamageThisTurn /, '')); // Grothama : blessures subies par la carte du déclencheur, par une source donnée
     if (base === 'TriggeredCard$CardSumPT') return true; // Wild Pair : force + endurance de la créature entrante
     if (/^Spawner>TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nine-Lives Familiar : « draw a card for each -1/-1 counter on it »
     if (/^Remembered\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nils : {X} = marqueurs de la créature attaquante retenue
@@ -8773,7 +8775,17 @@
       // connue (Dusk Urchins : « draw a card for each -1/-1 counter on it » — la carte est déjà au cimetière)
       const ck = base.match(/^TriggeredCard\$CardCounters\.([A-Za-z0-9]+)$/);
       const kk = ck ? ((typeof FG_CTR !== 'undefined' && FG_CTR[ck[1]]) || (/^M1M1$/i.test(ck[1]) ? '-1/-1' : /^P1P1$/i.test(ck[1]) ? '+1/+1' : ck[1].toLowerCase())) : null;
-      n = !c ? 0 : ck ? ((gone ? (c.lastCounters || {})[kk] : (c.counters || {})[kk]) || 0)
+      const td = base.match(/^TriggeredCard\$TotalDamageThisTurn (.+)$/); // Grothama : blessures subies ce tour par la carte du déclencheur, sources filtrées
+      if (td) {
+        const remP = ctx && ctx.remP != null ? ctx.remP : null; const fltD = td[1].trim();
+        n = !c ? 0 : (c.dmgBy || []).filter((e) => {
+          if (!s.turn || e.turn !== s.turn.n) return false;
+          if (/^(?:Card\.)?RememberedPlayerCtrl$/.test(fltD)) return remP != null && e.ctrl === remP;
+          const sc0 = e.srcId && s.cards[e.srcId];
+          return sc0 ? fgValid(s, me, fltD, { card: sc0, remP }) : false;
+        }).reduce((a, e) => a + (e.n || 0), 0);
+      }
+      else n = !c ? 0 : ck ? ((gone ? (c.lastCounters || {})[kk] : (c.counters || {})[kk]) || 0)
         : /Power$/.test(base) ? pt(s, c).p + adj : /Toughness$/.test(base) ? pt(s, c).t + adj : /SumPT$/.test(base) ? pt(s, c).p + pt(s, c).t + 2 * adj : ((s.db[c.key] || {}).cmc || 0);
     }
     else if ((mm = base.match(/^Count\$Devotion(?:Dual)?\.(\w+)(?:\.(\w+))?$/))) { // dévotion : symboles de mana des permanents contrôlés
@@ -10330,6 +10342,11 @@
                 cnt[q2] = (cnt[q2] || 0) + 1; }
               for (const q2 of Object.keys(cnt)) if (cnt[q2] >= need && s.players[q2]) add({ pid: q2 });
               continue; } }
+          if (d0 === 'OriginalHost') { // « Defined$ OriginalHost » (Grothama) : la carte qui a accordé le déclencheur (statique AddTrigger)
+            const key = it && it.fgSrcKey; const host = key && bfCards(s).find((x) => x.key === key || x.copyOf === key);
+            if (host) add({ card: host });
+            continue;
+          }
           { const mTCF = /^TriggeredCards(?:\.(.+))?$/.exec(d0); // « TriggeredCards.Artifact,Creature » (Spirit of Resilience) : le lot du déclencheur, filtré
             if (mTCF) {
               const batch = (it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids
