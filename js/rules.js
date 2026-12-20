@@ -8652,11 +8652,21 @@
     if (p.RememberObjects && !String(p.RememberObjects).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberObjects;
     if (p.RememberLKI && !String(p.RememberLKI).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberLKI;
     const names = String(p.StaticAbilities || '').split(',').map((x) => x.trim()).filter(Boolean); const out = [];
+    let forgetT = null; // « next spell … » consommé par un déclencheur statique qui retire l'effet (Saheeli, the Gifted)
     for (const n of String(p.Triggers || '').split(',').map((x) => x.trim()).filter(Boolean)) {
       if (!sc.svar[n]) return 'déclencheur ' + n; const tp = fgParams(sc.svar[n]);
       // Déclencheur statique d'un effet Forge (Static$ True sans TriggerDescription : nettoyage « quand la carte
       // retenue quitte le champ, exiler cet effet » — The Deck of Many Things) : résolu sans la pile.
       if (tp.Static === 'True' && !tp.TriggerDescription) {
+        // Cas de « The next spell you cast this turn has X » écrit avec un déclencheur qui retire l'effet du
+        // Command au prochain sort (S:Mode$ SpellCast | TriggerZones$ Command | Execute$ RemoveEffect →
+        // ChangeZone Origin$ Command | Destination$ Exile, sans Defined$ Self) : ce n'est pas un déclencheur à
+        // jouer, c'est la consommation de l'effet — équivalent Forge de ForgetOnCast$ (Saheeli, the Gifted).
+        const ex = tp.Execute && sc.svar[tp.Execute] ? fgParams(sc.svar[tp.Execute]) : null;
+        if (/^SpellCast$/.test(String(tp.Mode || '')) && ex && ex.DB === 'ChangeZone' && ex.Origin === 'Command'
+          && ex.Destination === 'Exile' && !ex.Defined && !ex.ValidTgts && !ex.ChangeType && !ex.Choices) {
+          forgetT = String(tp.ValidCard || 'Card.YouCtrl'); continue;
+        }
         const chk = Object.assign({}, tp); delete chk.Static;
         if (!fgTOk(sc, chk) || !tp.Execute) return 'déclencheur ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'déclencheur: ' + w;
@@ -8836,7 +8846,7 @@
       else if (st.Mode === 'Continuous' && st.AffectedZone === 'Stack' && st.AddKeyword && (!st.EffectZone || st.EffectZone === 'Battlefield')
         && fgKnown(st.Affected || 'Card.YouCtrl') && String(st.AddKeyword).split(' & ').every((k) => zkwTxt(k.trim()))
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone']))
-        out.push({ k: 'stkKw', st, forget: p.ForgetOnCast || null });
+        out.push({ k: 'stkKw', st, forget: p.ForgetOnCast || forgetT || null });
       // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental,
       // Havengul Lich) : statique Continuous portée par l'effet sur sa propre source ; les capacités activées
       // de la carte retenue sont recopiées sur l'hôte par fgGainActs (champ gainActsEff) tant que dure l'effet.

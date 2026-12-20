@@ -38548,5 +38548,52 @@ for (const withForge of [false, true]) t(`Quicksilver Elemental : capacités act
   return true;
 });
 
+// Lot 778. Saheeli, the Gifted : « +1 : Le prochain sort que tu lances ce tour-ci a affinité avec les artefacts ».
+// Le script Forge écrit cet effet avec un déclencheur statique qui retire l'effet du Command au prochain sort
+// (S:Mode$ SpellCast | TriggerZones$ Command | Execute$ RemoveEffect → ChangeZone Origin$ Command | Destination$ Exile),
+// et non avec ForgetOnCast$ : fgEff demandait fgWhy sur ce ChangeZone sans Defined$ (refus « r13 »), donc la capacité
+// tombait en « ✋ à faire à la main ». Le déclencheur est la consommation de l'effet (équivalent ForgetOnCast) :
+// l'affinité vaut pour le PREMIER sort seulement. Vérifié par l'effet réel : 3 artefacts + 1 terrain brun,
+// un sort à {4} passe pour {1} après la capacité, et le second sort à {4} ne passe plus.
+t('Saheeli, the Gifted : +1 affinité aux artefacts pour le prochain sort, consommée ensuite', () => {
+  const db2 = Object.assign({}, db, {
+    saheeli: { key: 'saheeli', name: 'Saheeli, the Gifted', type: 'Legendary Planeswalker — Saheeli', cmc: 4, cost: '{2}{U}{R}', loyalty: '3',
+      text: '+1: Create a 1/1 colorless Servo artifact creature token.\n+1: The next spell you cast this turn has affinity for artifacts.\n−7: For each artifact you control, create a token that\'s a copy of it. Those tokens gain haste. Exile those tokens at the beginning of the next end step.',
+      forge: 'Name:Saheeli, the Gifted\nA:AB$ Token | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | TokenScript$ c_1_1_a_servo | TokenOwner$ You | SpellDescription$ Create a 1/1 colorless Servo artifact creature token.\nA:AB$ Effect | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | StaticAbilities$ GrantAffinity | Triggers$ TrigCastSpell | SpellDescription$ The next spell you cast this turn has affinity for artifacts. (It costs {1} less to cast for each artifact you control as you cast it.)\nSVar:GrantAffinity:Mode$ Continuous | Affected$ Card.YouCtrl | AffectedZone$ Stack | AddKeyword$ Affinity:Artifact | Description$ The next spell you cast this turn has affinity for artifacts. (It costs {1} less to cast for each artifact you control as you cast it.)\nSVar:TrigCastSpell:Mode$ SpellCast | ValidActivatingPlayer$ You | TriggerZones$ Command | Execute$ RemoveEffect | Static$ True\nSVar:RemoveEffect:DB$ ChangeZone | Origin$ Command | Destination$ Exile\nA:AB$ CopyPermanent | Cost$ SubCounter<7/LOYALTY> | Planeswalker$ True | Ultimate$ True | Defined$ Valid Artifact.YouCtrl | PumpKeywords$ Haste | AtEOT$ Exile | AILogic$ DuplicatePerms | SpellDescription$ For each artifact you control, create a token that\'s a copy of it. Those tokens gain haste. Exile those tokens at the beginning of the next end step.' },
+    relique: { key: 'relique', name: 'Relique de test', type: 'Artifact', cmc: 0, cost: '', text: '' },
+    cabane: { key: 'cabane', name: 'Terrain de test', type: 'Basic Land', cmc: 0, cost: '', text: '{T}: Add {C}.' },
+    sort4: { key: 'sort4', name: 'Sort de test', type: 'Sorcery', cmc: 4, cost: '{4}', text: 'Draw a card.' },
+    sort4b: { key: 'sort4b', name: 'Autre sort de test', type: 'Sorcery', cmc: 4, cost: '{4}', text: 'Draw a card.' },
+  });
+  const s = H.game(db2);
+  const sah = H.add(s, 'A', 'saheeli', 'battlefield');
+  s.cards[sah].counters['loyauté'] = 3;
+  for (let j = 0; j < 3; j++) H.add(s, 'A', 'relique', 'battlefield');
+  H.add(s, 'A', 'cabane', 'battlefield');
+  const sp1 = H.add(s, 'A', 'sort4', 'hand');
+  const sp2 = H.add(s, 'A', 'sort4b', 'hand');
+  if (!(s.players.A.zones.library || []).length) s.players.A.zones.library = [H.add(s, 'A', 'relique', 'library'), H.add(s, 'A', 'relique', 'library')];
+  s.prio = { pid: 'A', passed: [] };
+  const acts = MT.Rules.info(s.db, s.cards[sah]).acts || [];
+  const idx = acts.findIndex((a) => a.loyalty === 1 && /affinity for artifacts/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité +1 « affinité aux artefacts » absente : ' + acts.map((a) => a.loyalty + ':' + (a.effect || '').slice(0, 40)).join(' | ');
+  const c0 = MT.Rules.castCheck(s, 'A', sp1);
+  if (c0.ok) return 'sans la capacité, un sort à {4} avec 1 mana ne doit pas être lançable';
+  H.act(s, 'A', { type: 'activate', id: sah, idx });
+  if (!s.stack.length) return 'la capacité +1 n’est pas allée sur la pile';
+  H.resolve(s);
+  const c1 = MT.Rules.castCheck(s, 'A', sp1);
+  if (!c1.ok) return 'après la capacité, le sort à {4} doit être lançable avec 3 artefacts : ' + c1.why;
+  if (c1.adj !== -3) return 'remise attendue −3, obtenu ' + c1.adj;
+  H.act(s, 'A', { type: 'cast', id: sp1 });
+  if (!s.stack.some((x) => x.cardId === sp1)) return 'le premier sort n’est pas parti sur la pile';
+  H.resolve(s);
+  s.prio = { pid: 'A', passed: [] };
+  const c2 = MT.Rules.castCheck(s, 'A', sp2);
+  if (c2.ok) return 'l’affinité devait être consommée par le premier sort : le second sort à {4} passe encore';
+  if ((s.players.A.stkKw || []).length) return 'l’entrée d’affinité devait être consommée au premier sort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
