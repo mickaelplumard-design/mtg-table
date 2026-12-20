@@ -38595,5 +38595,56 @@ t('Saheeli, the Gifted : +1 affinité aux artefacts pour le prochain sort, conso
   return true;
 });
 
+// Lot 779. Sentinel Tower : « Whenever an instant or sorcery spell is cast during your turn, CARDNAME deals damage
+// to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn. »
+// Le script Forge porte la quantité dans le SVar de déclencheur TriggerObjectsCurrentCastSpells$Valid Sorcery,Instant
+// (les sorts lancés ce tour-ci, celui en cours compris : d'où le « 1 plus » de la carte), refusé par fgBaseOk
+// (« qte ») : le déclencheur partait en « ✋ À faire à la main ». Vérifié par l'effet : 1, 2 puis 3 blessures aux
+// 1er, 2e et 3e éphémères/rituels, un sort de créature ne déclenche ni ne compte, et la cible « any target »
+// propose bien les joueurs (le texte parle du « spell » déclencheur, ce qui masquait les joueurs dans la fenêtre).
+t('Sentinel Tower : 1 + les éphémères/rituels déjà lancés ce tour, cible « any target » jouable', () => {
+  const db2 = Object.assign({}, db, {
+    stw: { key: 'stw', name: 'Sentinel Tower', type: 'Artifact', cost: '{4}', cmc: 4,
+      text: 'Whenever an instant or sorcery spell is cast during your turn, Sentinel Tower deals damage to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn.',
+      forge: 'Name:Sentinel Tower\nT:Mode$ SpellCast | ValidCard$ Instant,Sorcery | Execute$ TrigDmg | PlayerTurn$ True | TriggerZones$ Battlefield | TriggerDescription$ Whenever an instant or sorcery spell is cast during your turn, CARDNAME deals damage to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn.\nSVar:TrigDmg:DB$ DealDamage | ValidTgts$ Any | NumDmg$ X\nSVar:X:TriggerObjectsCurrentCastSpells$Valid Sorcery,Instant' },
+    st_s1: { key: 'st_s1', name: 'Test Rituel 1', type: 'Sorcery', cost: '{1}', cmc: 1, text: 'Draw a card.' },
+    st_s2: { key: 'st_s2', name: 'Test Éclair 2', type: 'Instant', cost: '{1}', cmc: 1, text: 'Draw a card.' },
+    st_s3: { key: 'st_s3', name: 'Test Rituel 3', type: 'Sorcery', cost: '{1}', cmc: 1, text: 'Draw a card.' },
+    st_crt: { key: 'st_crt', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const s = H.game(db2);
+  H.add(s, 'A', 'stw', 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', 'st_s1', 'library');
+  const sp = [H.add(s, 'A', 'st_s1', 'hand'), H.add(s, 'A', 'st_s2', 'hand'), H.add(s, 'A', 'st_s3', 'hand')];
+  const cre = H.add(s, 'A', 'st_crt', 'hand');
+  H.add(s, 'B', 'st_crt', 'battlefield');
+  const drain = () => { let g = 0;
+    while ((s.stack.length || (s.choices || []).length) && g++ < 60) {
+      if ((s.choices || []).length) { H.answer(s); continue; }
+      const it = s.stack[s.stack.length - 1];
+      if (it.nT && !(it.targets && it.targets.length)) {
+        const cands = MT.Rules.tgtCands(s, it.ctrl, it.sid, 0);
+        if (!cands.some((x) => x.pid === 'B')) throw new Error('cible « any target » : le joueur B manque (' + JSON.stringify(cands.map((x) => x.pid || x.id || x.sid)) + ')');
+        MT.Rules.action(s, it.ctrl, { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+      }
+      MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    } };
+  // un sort de créature ne déclenche pas et ne compte pas dans « les sorts lancés avant »
+  H.act(s, 'A', { type: 'cast', id: cre, free: true });
+  if (s.stack.some((x) => x.key === 'stw')) return 'un sort de créature ne doit pas déclencher Sentinel Tower';
+  drain();
+  if (s.players.B.life !== 20) return 'aucune blessure attendue après un sort de créature (vie B = ' + s.players.B.life + ')';
+  const life = [20, 19, 17, 14];
+  for (let i = 0; i < 3; i++) {
+    H.act(s, 'A', { type: 'cast', id: sp[i], free: true });
+    const trig = s.stack.find((x) => x.kind === 'ability' && x.key === 'stw');
+    if (!trig) return 'le déclencheur de Sentinel Tower manque au sort n°' + (i + 1);
+    drain();
+    if (s.players.B.life !== life[i + 1]) return 'sort n°' + (i + 1) + ' : vie B = ' + s.players.B.life + ' (' + life[i + 1] + ' attendu)';
+  }
+  if (s.log.some((e) => /✋/.test(e.msg))) return 'aucune action manuelle attendue : ' + s.log.filter((e) => /✋/.test(e.msg))[0].msg.slice(0, 80);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

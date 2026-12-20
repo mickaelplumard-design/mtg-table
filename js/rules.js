@@ -5479,7 +5479,7 @@
     // « except it has this ability » (Thespian's Stage) parle de la CAPACITÉ de la copie, pas d'une cible : on la retire du test
     // (« the target of … » n'est pas non plus un contresort, cf. Untimely Malfunction).
     const tgtTxt = String(txt).replace(/\bexcept (?:it|they) has? this ability\b/gi, ' ').replace(/\b(?:a |an |the )?target of\b[^.]*/gi, ' ');
-    const wantsSpell = stackOnly || changeTargetTxt || /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(tgtTxt);
+    const wantsSpell = (stackOnly || changeTargetTxt || /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(tgtTxt)) && !/\bany target\b/i.test(tgtTxt); // « any target » = créature, planeswalker, joueur ou bataille (règle 115.4), jamais un sort — même si la phrase parle du sort qui a déclenché (Sentinel Tower)
     // Texte qui nomme une capacité de la pile dans sa liste de cibles (« copy target instant spell, sorcery spell,
     // activated ability, or triggered ability », Return the Favor) : les capacités doivent être proposées avec les sorts.
     const wantsAbilTgt = /\btarget\b\s+(?:(?:instant or sorcery|instant|sorcery|activated or triggered|activated|triggered)\s+)?(?:spells?(?:,\s*(?:(?:instant or sorcery|instant|sorcery|activated or triggered|activated|triggered)\s+)?spells?)*,?\s*(?:or\s+)?(?:(?:activated or triggered|activated|triggered)\s+)?abilit(?:y|ies)|abilit(?:y|ies)|spell or ability)\b/i.test(tgtTxt);
@@ -8024,6 +8024,7 @@
     if (base === 'TriggeredDefendingPlayer$LifeTotal' || base === 'Count$OppGreatestLifeTotal') return true; // « aucun adversaire n'a plus de PV que ce joueur » (Guild Artisan et Backgrounds)
     if (base === 'TriggerObjectsAttackers$Amount') return true; // Rabble Rousing : « create that many » (attaquantes du lot de déclenchement)
     if (/^TriggerObjectsAttackers\$(Greatest)?Card(Power|Toughness)$/.test(base)) return true; // Shriekwood Devourer : plus grande force (ou endurance) parmi les attaquantes du lot
+    { const m = base.match(/^TriggerObjectsCurrentCastSpells\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Sentinel Tower, Thousand-Year Storm : sorts lancés ce tour-ci (celui en cours compris)
     if (base === 'Count$TimesKicked') return true; // nombre de kicks (Comet Storm, Marshal's Anthem)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|TriggerCountMax\$Result|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
@@ -8311,6 +8312,16 @@
     }
     else if (base === 'TriggerObjectsAttackers$Amount') // Rabble Rousing : nombre d'attaquantes du lot de déclenchement
       n = (it && it.ctxN != null) ? it.ctxN : (((it && it.ctxIds) || []).length);
+    else if ((mm = base.match(/^TriggerObjectsCurrentCastSpells\$Valid (.+)$/))) {
+      // « TriggeringObjects:CastSpells » de Forge : sorts lancés ce tour-ci correspondant au filtre, celui qui
+      // déclenche le trigger compris (il est sur la pile quand le déclencheur est posé). Sentinel Tower : le
+      // « 1 plus » de la carte est justement ce sort en cours ; Thousand-Year Storm retire le sien par Minus.1.
+      const T = (s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) ? s.castsT : null;
+      const src = (me && s.cards[me.id] ? s.cards[me.id] : me) || { ctrl: you };
+      n = T ? T.ids.filter((id, i) => { const c = s.cards[id];
+        return c && fgValid(s, src, mm[1].trim(), { card: c, spellCtrl: (T.by && T.by[i] != null) ? T.by[i] : c.ctrl });
+      }).length : 0;
+    }
     else if ((mm = base.match(/^TriggerObjectsAttackers\$(Greatest)?Card(Power|Toughness)$/))) {
       // Shriekwood Devourer : « la plus grande force parmi ces créatures » — créatures attaquantes du lot de déclenchement
       // (filtrées par le ValidAttackers$ du déclencheur), plus grande valeur si « Greatest », somme sinon.
