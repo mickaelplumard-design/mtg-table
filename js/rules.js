@@ -7828,7 +7828,7 @@
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
-    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
+    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
@@ -9026,6 +9026,9 @@
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
       const extra = FG_API[api]; if (!extra) return 'api ' + api;
+      // ChooseCard.DefinedCards : seule la forme « TriggeredCards[.filtre] » est résolue (Spirit of Resilience) ;
+      // les autres définitions restent refusées plutôt que comptées à moitié.
+      if (api === 'ChooseCard' && p.DefinedCards && !/^TriggeredCards(?:\.[A-Za-z0-9_+/.-]+(?:,[A-Za-z0-9_+/.-]+)*)?$/.test(String(p.DefinedCards).trim())) return 'param ChooseCard.DefinedCards';
       // RememberDrawn : « True » et « AllReplaced » retiennent les cartes réellement piochées (Communal Brewing, Cut a Deal).
       if (api === 'Draw' && p.RememberDrawn && !/^(True|AllReplaced)$/.test(p.RememberDrawn)) return 'param Draw.RememberDrawn';
       // Dig.SkipReorder : n'a de sens que quand le reste part au cimetière ou en exil (pas de réordonnancement
@@ -9630,6 +9633,8 @@
       // ChooseCard par joueur « each player may choose … » (Druid of Purification) : chaque joueur a son propre
       // choix avec « Non », pas une question oui/non posée au contrôleur avant.
       const fgChOpt = p.DB === 'ChooseCard' && p.Defined === 'Player' && p.Optional === 'True';
+      // ChooseCard sur DefinedCards avec Optional (Spirit of Resilience) : le choix propose lui-même « Non ».
+      const fgChDefOpt = p.DB === 'ChooseCard' && !!p.DefinedCards && p.Optional === 'True';
       // CopySpellAbility « each other player copies / may copy » (Hive Mind, Curse of Echoes) : chaque autre joueur
       // que le contrôleur du sort répond pour sa propre copie dans le cas du handler, pas une question au contrôleur.
       const fgCopyOpt = p.DB === 'CopySpellAbility' && (p.Optional === 'True' || p.Controller === 'NonTriggeredCardController');
@@ -9646,7 +9651,7 @@
         const m = /^Remembered\.(.+)$/.exec(String(p.Defined || '')); if (!m) return false;
         return !(me.fgMem || []).some((id) => { const cc = cardOf(id); return !!cc && fgValid(s, me, m[1], { card: cc }); });
       })();
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt) {
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgChDefOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -10046,6 +10051,14 @@
                 cnt[q2] = (cnt[q2] || 0) + 1; }
               for (const q2 of Object.keys(cnt)) if (cnt[q2] >= need && s.players[q2]) add({ pid: q2 });
               continue; } }
+          { const mTCF = /^TriggeredCards(?:\.(.+))?$/.exec(d0); // « TriggeredCards.Artifact,Creature » (Spirit of Resilience) : le lot du déclencheur, filtré
+            if (mTCF) {
+              const batch = (it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids
+                : (it.discGen != null && s.discAll && s.discAll.g === it.discGen) ? s.discAll.ids : [];
+              const vd = it.czGen != null ? it.czValid : it.discValid;
+              for (const id of batch) { const cc = cardOf(id) || s.cards[id]; if (cc && (!vd || fgValid(s, me, vd, { card: cc })) && (!mTCF[1] || fgValid(s, me, mTCF[1], { card: cc }))) add({ card: cc }); }
+              continue;
+            } }
           switch (d0.replace(/\.withoutSuspend$/i, '')) { // « Remembered.withoutSuspend » : propriété de filtre Forge (Taigam)
             case 'You': add({ pid: ctrl }); break;
             case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
@@ -12860,10 +12873,15 @@
           const remChooser = /^(?:Player\.IsRemembered|RememberedPlayer)$/.test(String(p.Defined || '')) ? (ctx.remP != null ? ctx.remP : ((it.fgMemP || [])[0] || null)) : null;
           const who0 = remChooser != null ? remChooser : /Triggered(Player|Activator|Target)/.test(String(p.Defined || '')) ? (it.ctxPid || (players('You')[0] || ctrl)) : (players('You')[0] || ctrl);
           const chooser = p.Defined ? who0 : (players('You')[0] || ctrl);
-          const pool = zn === 'battlefield' && zns.length < 2 ? bfCards(s) : [].concat(...zns.flatMap((z) => z === 'battlefield' ? bfCards(s)
+          // « DefinedCards$ TriggeredCards.Artifact,Creature » (Spirit of Resilience) : le choix porte sur les
+          // cartes du déclencheur groupé, pas sur le champ de bataille.
+          const dcPool = p.DefinedCards ? (() => { const out = []; const seen = new Set();
+            for (const o of defd(p.DefinedCards)) { const cc = o.card; if (cc && cc.id && !seen.has(cc.id)) { seen.add(cc.id); out.push(cc); } }
+            return out; })() : null;
+          const pool = dcPool || (zn === 'battlefield' && zns.length < 2 ? bfCards(s) : [].concat(...zns.flatMap((z) => z === 'battlefield' ? bfCards(s)
             : s.order.flatMap((q) => { const arr = s.players[q].zones[z] || [];
               // « la carte du dessus de ta bibliothèque » (Choices$ Card.TopLibrary+…) : seule la carte du sommet est proposée
-              return z === 'library' ? (/TopLibrary/.test(String(p.Choices || '')) ? arr.slice(0, 1) : arr) : arr; }))).map((id) => s.cards[id]);
+              return z === 'library' ? (/TopLibrary/.test(String(p.Choices || '')) ? arr.slice(0, 1) : arr) : arr; }))).map((id) => s.cards[id]));
           let cands = pool.filter((c) => c && fgValid(s, me, p.Choices || 'Card', { card: c, tp: it.ctxPid, remP: remChooser != null ? remChooser : ctx.remP }));
           { // « another attacking creature with lesser power » (Kamiz) : hors cible déjà désignée, force strictement inférieure
             const chs = String(p.Choices || '');
@@ -12890,7 +12908,9 @@
             if (taken.length) L(s, chooser || ctrl, `${pn(s, chooser || ctrl)} choisit §0 au hasard${zn === 'graveyard' ? ' dans son cimetière' : ''}.`, taken.map((id) => s.cards[id].key));
             break; // la suite (SubAbility) est lue par la boucle ; les conditions relisent chosenCards
           }
-          addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n })),
+          const chItems = cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' && !p.DefinedCards ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n }));
+          if (p.Optional === 'True') chItems.push({ v: 'none', label: 'Non' });
+          addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, chItems,
             { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, imp: p.ImprintChosen === 'True', rev: p.Reveal === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null }, it.key);
           return;
         }

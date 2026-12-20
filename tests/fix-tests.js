@@ -39223,5 +39223,51 @@ t('Osgir, the Reconstructor : exiler un artefact de valeur X (coût) puis créer
   return true;
 });
 
+// Spirit of Resilience : « Whenever one or more cards leave your graveyard, put a +1/+1 counter on this creature,
+// then you may have this creature become a copy of an artifact or creature card from among those cards until end of turn. »
+// (Forge : ChooseCard | DefinedCards$ TriggeredCards.Artifact,Creature, Optional$ True → Clone Defined$ ChosenCard)
+t('Spirit of Resilience : +1/+1 puis copie optionnelle d’une carte sortie du cimetière', () => {
+  const s = H.game(db);
+  const spirit = H.add(s, 'A', k('Spirit of Resilience'), 'battlefield');
+  const signet = H.add(s, 'A', k('Arcane Signet'), 'graveyard');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  const toChoice = () => { for (let i = 0; i < 30 && !(s.choices || []).length && (s.stack || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' }); };
+  // Un éphémère (ni artefact ni créature) sort du cimetière : marqueur, mais aucune copie possible
+  MT.State._.moveCard(s, 'A', bolt, { zone: 'exile' }, true);
+  toChoice();
+  if ((s.choices || []).length) return 'aucun choix attendu pour un éphémère : ' + JSON.stringify((s.choices[0].items || []).map((x) => x.label));
+  if (((s.cards[spirit].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur +1/+1 manquant après la sortie du cimetière (' + JSON.stringify(s.cards[spirit].counters) + ')';
+  if (s.cards[spirit].copyOf) return 'aucune copie ne doit être prise pour un éphémère';
+  // Un artefact sort du cimetière : il est proposé, la copie s'applique jusqu'à la fin du tour
+  MT.State._.moveCard(s, 'A', signet, { zone: 'exile' }, true);
+  toChoice();
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question de copie pour l’artefact (' + JSON.stringify(H.log(s, 4)) + ')';
+  const vals = (ch.items || []).map((x) => x.v);
+  if (!vals.includes(signet)) return 'l’artefact sorti du cimetière n’est pas proposé : ' + JSON.stringify((ch.items || []).map((x) => x.label));
+  if (!vals.includes('none')) return 'option « Non » absente du choix';
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [signet] });
+  if ((s.choices || []).length) return 'la question n’a pas été consommée';
+  if (s.cards[spirit].copyOf !== s.cards[signet].key) return 'la créature n’est pas devenue une copie de l’artefact (copyOf=' + s.cards[spirit].copyOf + ')';
+  if (!s.cards[spirit].cloneEot) return 'la copie doit durer jusqu’à la fin du tour';
+  if (((s.cards[spirit].counters || {})['+1/+1'] || 0) !== 2) return 'deuxième marqueur +1/+1 manquant (' + JSON.stringify(s.cards[spirit].counters) + ')';
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋)';
+  // Refus de la copie : le marqueur est posé, la créature reste elle-même
+  const s2 = H.game(db);
+  const sp2 = H.add(s2, 'A', k('Spirit of Resilience'), 'battlefield');
+  const bear = H.add(s2, 'A', k('Grizzly Bears'), 'graveyard');
+  const toChoice2 = () => { for (let i = 0; i < 30 && !(s2.choices || []).length && (s2.stack || []).length; i++) MT.Rules.action(s2, (s2.prio && s2.prio.pid) || s2.turn.pid, { type: 'pass' }); };
+  MT.State._.moveCard(s2, 'A', bear, { zone: 'exile' }, true);
+  toChoice2();
+  const ch2 = (s2.choices || [])[0];
+  if (!ch2) return 'aucune question pour la créature sortie du cimetière';
+  MT.Rules.action(s2, ch2.pid, { type: 'choose', cid: ch2.cid, values: ['none'] });
+  if ((s2.choices || []).length) return 'la question « Non » n’a pas été consommée';
+  if (s2.cards[sp2].copyOf) return 'refuser la copie ne doit pas transformer la créature';
+  if (((s2.cards[sp2].counters || {})['+1/+1'] || 0) !== 1) return 'le marqueur +1/+1 doit rester posé malgré le refus';
+  if (s2.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
