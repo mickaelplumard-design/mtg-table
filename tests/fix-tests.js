@@ -39668,5 +39668,54 @@ t('Line Cutter : à l’arrivée, « roll to visit your Attractions » (6 pioche
   return true;
 });
 
+t('Redshift, Rocketeer Chief : capacité Exhaust « n’importe quel nombre de permanents de la main sur le champ de bataille », une seule activation par tour', () => {
+  const forge = "Name:Redshift, Rocketeer Chief\nManaCost:3 R G\nTypes:Legendary Creature — Kavu Sorcerer\nPT:3/4\nK:Vigilance\nA:AB$ Mana | Cost$ T | Produced$ Any | Amount$ X | RestrictValid$ Activated | SpellDescription$ Add X mana of any one color, where X is NICKNAME's power. Spend this mana only to activate abilities.\nA:AB$ ChangeZone | Cost$ 10 R G | Origin$ Hand | Destination$ Battlefield | ChangeType$ Permanent | ChangeNum$ Y | Exhaust$ True | SpellDescription$ Put any number of permanent cards from your hand onto the battlefield. (Activate each exhaust ability only once.)\nSVar:X:Count$CardPower\nSVar:Y:Count$ValidHand Permanent.YouOwn";
+  const text = "Vigilance\n{T}: Add X mana of any one color, where X is Redshift, Rocketeer Chief's power. Spend this mana only to activate abilities.\n{10}{R}{G}: Put any number of permanent cards from your hand onto the battlefield. (Activate each exhaust ability only once.)";
+  const fixture = (key, name, type, cmc, p, t2, tx) => ({ key, name, type, cost: '', cmc, power: p, toughness: t2, text: tx || '' });
+  const db2 = Object.assign({}, db, {
+    'redshift-test': Object.assign(fixture('redshift-test', 'Redshift, Rocketeer Chief', 'Legendary Creature — Kavu Sorcerer', 5, '3', '4', text), { cost: '{3}{R}{G}', forge }),
+    'red-bear': fixture('red-bear', 'Ours de test', 'Creature — Bear', 2, '2', '2'),
+    'red-giant': fixture('red-giant', 'Géant de test', 'Creature — Giant', 3, '3', '3'),
+    'red-land-c': fixture('red-land-c', 'Terrain incolore', 'Basic Land', 0, '', '', '{T}: Add {C}.'),
+    'red-land-r': fixture('red-land-r', 'Terrain rouge', 'Basic Land', 0, '', '', '{T}: Add {R}.'),
+    'red-land-g': fixture('red-land-g', 'Terrain vert', 'Basic Land', 0, '', '', '{T}: Add {G}.'),
+  });
+  const cov = MT.Rules.coverage(db2, 'redshift-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const red = H.add(s, 'A', 'redshift-test', 'battlefield');
+  const a = H.add(s, 'A', 'red-bear', 'hand');
+  const b = H.add(s, 'A', 'red-giant', 'hand');
+  for (let i = 0; i < 10; i++) H.add(s, 'A', 'red-land-c', 'battlefield');
+  H.add(s, 'A', 'red-land-r', 'battlefield'); H.add(s, 'A', 'red-land-g', 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 3; i++) H.add(s, 'A', 'red-land-c', 'library');
+  const acts = MT.Rules.info(s.db, s.cards[red]).acts || [];
+  const idx = acts.findIndex((x) => /\{10\}/.test(String(x.cost || '')));
+  if (idx < 0) return 'capacité Exhaust absente de info().acts : ' + JSON.stringify(acts.map((x) => x.cost));
+  if (!acts[idx].onceTurn) return 'la capacité Exhaust doit être marquée onceTurn (une fois par tour)';
+  const tapAll = () => { for (const id of s.players.A.zones.battlefield.filter((x) => s.cards[x].key.startsWith('red-land-'))) H.act(s, 'A', { type: 'tapMana', id }); };
+  tapAll();
+  H.act(s, 'A', { type: 'activate', id: red, idx });
+  H.resolve(s, 30);
+  const sp = s.players.A.search;
+  if (!sp || sp.zone !== 'hand' || sp.n !== 2) return 'choix attendu dans la main pour jusqu’à 2 cartes : ' + JSON.stringify(sp && { zone: sp.zone, n: sp.n });
+  H.act(s, 'A', { type: 'searchPick', id: a });
+  if (H.zone(s, a) !== 'battlefield') return 'la carte choisie devrait être sur le champ de bataille, elle est en ' + H.zone(s, a);
+  H.act(s, 'A', { type: 'endLook' });
+  if (s.players.A.search) return 'le choix devrait être refermé après « Terminer »';
+  if (H.zone(s, b) !== 'hand') return 'la carte non choisie doit rester en main (en ' + H.zone(s, b) + ')';
+  const before = s.stack.length;
+  H.act(s, 'A', { type: 'activate', id: red, idx });
+  if (s.stack.length !== before) return 'une capacité Exhaust ne doit pas s’activer deux fois dans le même tour';
+  if (!s.log.some((x) => /une fois par tour/.test(x.msg))) return 'refus silencieux : aucun message « une fois par tour »';
+  H.nextTurn(s); H.nextTurn(s);
+  tapAll();
+  H.act(s, 'A', { type: 'activate', id: red, idx });
+  if (s.stack.length !== before + 1) return 'la capacité Exhaust doit redevenir activable au tour suivant';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
