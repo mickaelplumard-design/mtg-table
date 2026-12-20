@@ -7952,7 +7952,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -10803,6 +10803,23 @@
               return;
             }
             break;
+          }
+          // « PutCounter | Choices$ Card.IsRingbearer+YouCtrl | Mandatory$ True » (Galadriel) : les marqueurs
+          // vont aux cartes désignées par Choices$ — un seul candidat (porteur de l'Anneau) = pas de question.
+          if (p.Choices && p.ChoiceAmount == null && p.DividedAsYouChoose == null) {
+            const candsP = all(p.Choices);
+            if (!candsP.length) break;
+            const kqP = String(p.CounterType || 'P1P1').split(',')[0].trim(); const kcP = FG_CTR[kqP] || kqP.toLowerCase();
+            const cqP = p.CounterNum ? amt('CounterNum') : 1;
+            if (candsP.length === 1) {
+              if (p.RememberPut === 'True' || p.RememberCards === 'True') me.fgMem = (me.fgMem || []).concat(candsP.map((c) => c.id));
+              for (const c of candsP) { const got = addCtr(s, c, kcP, cqP); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kcP)} sur §1.`, [me.key, c.key]); }
+              break;
+            }
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis la carte qui reçoit ${cqP} ${CTRL(kcP)}.`,
+              candsP.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: j === 0 })),
+              { op: 'putCtrPick', n: 1, ctr: kcP, cnum: cqP, mand: p.Mandatory === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+            return;
           }
           // « PutCounter | Choices$ Soldier.YouCtrl | ChoiceAmount$ 2 | MinChoiceAmount$ 0 » (SOLDIER Military Program) :
           // le joueur choisit jusqu'à ChoiceAmount créatures parmi Choices$ (MinChoiceAmount$ 0 = facultatif).

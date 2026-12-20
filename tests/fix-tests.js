@@ -40231,5 +40231,80 @@ t("Goblin Morningstar : la table de d20 du déclencheur Forge est rattachée et 
   return true;
 });
 
+// Lot 814 — Galadriel, Elven-Queen : vote dominion/guidance, « Ring tempts you » puis +1/+1 sur le porteur
+// de l'Anneau (PutCounter | Choices$ Card.IsRingbearer+YouCtrl | Mandatory$ True), guidance ou égalité → pioche.
+t('Galadriel, Elven-Queen : vote dominion (Anneau + marqueur sur le porteur) / guidance ou égalité (pioche)', () => {
+  const key = 'test:galadriel';
+  const text = 'Will of the council — At the beginning of combat on your turn, if another Elf entered the battlefield under your control this turn, starting with you, each player votes for dominion or guidance. If dominion gets more votes, the Ring tempts you, then you put a +1/+1 counter on your Ring-bearer. If guidance gets more votes or the vote is tied, draw a card.';
+  const forge = ['Name:Galadriel, Elven-Queen',
+    'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | CheckSVar$ ElfEntered | TriggerZones$ Battlefield | Execute$ TrigVote | TriggerDescription$ ' + text,
+    'SVar:TrigVote:DB$ Vote | Defined$ Player | Choices$ DBTempt,DBDraw | VoteTiedAbility$ DBDraw',
+    'SVar:DBTempt:DB$ RingTemptsYou | SubAbility$ DBPutCounter | SpellDescription$ Dominion',
+    'SVar:DBPutCounter:DB$ PutCounter | Choices$ Card.IsRingbearer+YouCtrl | Mandatory$ True | CounterType$ P1P1 | CounterNum$ 1',
+    'SVar:DBDraw:DB$ Draw | SpellDescription$ Guidance',
+    'SVar:ElfEntered:Count$ThisTurnEntered_Battlefield_Creature.Elf+StrictlyOther+YouCtrl'].join('\n');
+  const fiche = { key, name: 'Galadriel, Elven-Queen', nameFr: null, type: 'Legendary Creature — Elf Noble', cost: '{2}{G}{U}', cmc: 4, power: '3', toughness: '4', text, textFr: null, img: '', forge };
+  const db2 = Object.assign({}, db, { [key]: fiche });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const run = (votes, elfEntered, rb) => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const elf = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+    if (elfEntered) s.cards[elf].zT = s.turn.n;
+    for (let i = 0; i < 5; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    const before = s.players.A.zones.hand.length;
+    MT.Rules._fg.enter(s, 'bcombat');
+    let g = 0;
+    while (g++ < 60) {
+      const ch = (s.choices || [])[0];
+      if (ch) {
+        if (ch.kind === 'pick' && ch.op && ch.op.op === 'fgVote') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: votes[ch.pid] });
+        else if (ch.kind === 'pick' && ch.op && ch.op.op === 'fgPick' && ch.op.what === 'ring') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: rb });
+        else H.answer(s);
+        continue;
+      }
+      if (s.stack && s.stack.length) { MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' }); continue; }
+      break;
+    }
+    return { s, elf, before };
+  };
+  // Dominion l'emporte : l'Anneau tente A et le marqueur va sur le porteur choisi (l'Elfe, pas Galadriel).
+  const s2 = H.game(db2); s2.turn = { pid: 'A', n: 3, step: 'bcombat' }; s2.prio = { pid: 'A', passed: [] };
+  const gal = H.add(s2, 'A', key, 'battlefield');
+  const elf2 = H.add(s2, 'A', k('Llanowar Elves'), 'battlefield'); s2.cards[elf2].zT = s2.turn.n;
+  for (let i = 0; i < 5; i++) { H.add(s2, 'A', k('Island'), 'library'); H.add(s2, 'B', k('Island'), 'library'); }
+  MT.Rules._fg.enter(s2, 'bcombat');
+  for (let g = 0; g < 60; g++) {
+    const ch = (s2.choices || [])[0];
+    if (ch) {
+      if (ch.kind === 'pick' && ch.op && ch.op.op === 'fgVote') MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, value: 'DBTempt' });
+      else if (ch.kind === 'pick' && ch.op && ch.op.op === 'fgPick' && ch.op.what === 'ring') MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, value: elf2 });
+      else H.answer(s2);
+      continue;
+    }
+    if (s2.stack && s2.stack.length) { MT.Rules.action(s2, s2.prio ? s2.prio.pid : 'A', { type: 'pass' }); continue; }
+    break;
+  }
+  if (s2.players.A.ring !== 1) return 'dominion : l’Anneau doit tenter (niveau ' + s2.players.A.ring + ')';
+  if (s2.players.A.ringB !== elf2) return 'dominion : le porteur choisi doit être l’Elfe (' + s2.players.A.ringB + ' vs ' + elf2 + ')';
+  if (((s2.cards[elf2].counters || {})['+1/+1'] || 0) !== 1) return 'dominion : 1 marqueur +1/+1 attendu sur le porteur';
+  if (((s2.cards[gal].counters || {})['+1/+1'] || 0) !== 0) return 'dominion : Galadriel ne doit pas recevoir le marqueur';
+  // Guidance l'emporte : pioche 1, pas de marqueur ni d'Anneau.
+  const g2 = run({ A: 'DBDraw', B: 'DBDraw' }, true, null);
+  if (g2.s.players.A.ring) return 'guidance : l’Anneau ne doit pas tenter';
+  if (g2.s.players.A.zones.hand.length !== g2.before + 1) return 'guidance : 1 carte piochée attendue';
+  if (((g2.s.cards[g2.elf].counters || {})['+1/+1'] || 0) !== 0) return 'guidance : aucun marqueur attendu';
+  // Égalité : la capacité de égalité pioche aussi.
+  const t2 = run({ A: 'DBTempt', B: 'DBDraw' }, true, null);
+  if (t2.s.players.A.ring) return 'égalité : l’Anneau ne doit pas tenter';
+  if (t2.s.players.A.zones.hand.length !== t2.before + 1) return 'égalité : 1 carte piochée attendue';
+  // Aucun autre Elfe entré ce tour : pas de déclencheur.
+  const n2 = run({ A: 'DBTempt', B: 'DBTempt' }, false, null);
+  if (n2.s.players.A.ring || n2.s.players.A.zones.hand.length !== n2.before) return 'sans autre Elfe entré : aucun déclencheur attendu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
