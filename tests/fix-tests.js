@@ -40803,5 +40803,55 @@ const KAIN822 = {"key":"kain822","name":"Kain, Traitorous Dragoon","nameFr":"Ka�
   });
 }
 
+{
+  const replacement = 'If a nontoken creature an opponent controls would die, exile that card with an ice counter on it instead.';
+  const permission = 'You may cast spells from among cards in exile your opponents own with ice counters on them, and you may spend mana from snow sources as though it were mana of any color to cast those spells.';
+  const forge = [
+    `R:Event$ Moved | ActiveZones$ Battlefield | Origin$ Battlefield | Destination$ Graveyard | ValidLKI$ Creature.!token+OppCtrl | ReplaceWith$ Exile | Description$ ${replacement}`,
+    'SVar:Exile:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | Defined$ ReplacedCard | WithCountersType$ ICE',
+    `S:Mode$ Continuous | Affected$ Card.OppOwn+counters_GE1_ICE+nonLand | AffectedZone$ Exile | MayPlay$ True | MayPlaySnowIgnoreColor$ True | Description$ ${permission}`,
+  ].join('\n');
+  for (const withForge of [true, false]) t(`Draugr Necromancer (${withForge ? 'Forge' : 'Oracle'}) : exil avec marqueur et lancement au mana neigeux`, () => {
+    for (const bank of [false, true]) {
+      const s = H.game({...db,
+        necro824: {name: 'Draugr Necromancer', type: 'Snow Creature — Zombie Cleric', cost: '{3}{B}', power: '4', toughness: '4', text: replacement + '\n' + permission, forge: withForge ? forge : ''},
+        ice824: {name: 'Témoin noir', type: 'Creature — Zombie', cost: '{B}', power: '2', toughness: '2', text: ''},
+        colorless824: {name: 'Témoin incolore', type: 'Creature — Eldrazi', cost: '{C}', power: '2', toughness: '2', text: ''},
+      });
+      const R = MT.Rules, move = MT.State._.moveCard;
+      const necro = H.add(s, 'A', 'necro824', 'battlefield');
+      if (withForge && !R.info(s.db, s.cards[necro]).statics.some((st) => st.scope === 'fgmay' && st.fg.MayPlaySnowIgnoreColor === 'True')) return 'la permission Forge doit être adoptée';
+      const victim = H.add(s, 'B', 'ice824', 'battlefield');
+      const plain = H.add(s, 'B', 'ice824', 'exile');
+      const own = H.add(s, 'A', 'ice824', 'exile'); s.cards[own].counters = {ice: 1};
+      const clr = H.add(s, 'B', 'colorless824', 'battlefield');
+      move(s, 'B', victim, {zone: 'graveyard'});
+      move(s, 'B', clr, {zone: 'graveyard'});
+      if (H.zone(s, victim) !== 'exile' || s.cards[victim].counters.ice !== 1) return 'la créature adverse doit être exilée avec un marqueur glace';
+      H.lands(s, 'A', k('Forest'), 1);
+      if (R.castCheck(s, 'A', victim, {}).ok) return 'le mana non neigeux ne doit pas payer {B}';
+      H.lands(s, 'A', k('Snow-Covered Forest'), 1);
+      const snow = s.players.A.zones.battlefield.at(-1);
+      if (bank) H.act(s, 'A', {type: 'tapMana', id: snow});
+      const check = R.castCheck(s, 'A', victim, {});
+      if (!check.ok) return 'le mana neigeux vert doit pouvoir payer {B} : ' + check.why;
+      for (const id of [plain, own, clr]) if (R.castCheck(s, 'A', id, {}).ok) return 'la permission ne couvre pas une carte sans glace, à soi ou un symbole {C} payé en vert';
+      const hand = H.add(s, 'A', 'ice824', 'hand');
+      if (R.castCheck(s, 'A', hand, {}).ok) return 'le mana neigeux vert ne paie pas {B} pour un sort ordinaire de la main';
+      H.act(s, 'A', {type: 'cast', id: victim});
+      const spell = s.stack.find((x) => x.cardId === victim);
+      if (!spell || spell.ctrl !== 'A' || !s.cards[snow].tapped || (s.players.A.pool.G || 0) !== 0) return 'le sort doit partir sous le bon contrôle et consommer le mana neigeux';
+      H.resolve(s);
+      if (H.zone(s, victim) !== 'battlefield' || s.cards[victim].ctrl !== 'A' || s.cards[victim].owner !== 'B' || s.cards[victim].counters.ice) return 'la créature doit arriver sous le bon contrôle, sans marqueur de son séjour en exil : ' + JSON.stringify([H.zone(s, victim), s.cards[victim]?.ctrl, s.cards[victim]?.owner, s.cards[victim]?.counters]);
+      s.players.A.pool.C = 1;
+      if (!R.castCheck(s, 'A', clr, {}).ok) return 'la carte marquée doit être lançable avec du vrai mana incolore';
+      move(s, 'A', necro, {zone: 'graveyard'});
+      if (R.castCheck(s, 'A', clr, {}).ok) return 'la permission disparaît avec sa source';
+      if (s.log.some((e) => /✋/.test(e.msg))) return 'effet laissé à faire à la main';
+    }
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

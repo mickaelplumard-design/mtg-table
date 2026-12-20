@@ -931,7 +931,7 @@
           const v = m[1] === 'cmc' ? ((s.db[c.key] || {}).cmc || 0) : m[1] === 'power' ? pv1.p : m[1] === 'toughness' ? pv1.t : pv1.p + pv1.t;
           return fgCmp(v, m[2], +m[3]);
         }
-        if ((m = x.match(/^counters_(GE|LE|EQ|GT|LT)(\d+)_([A-Z0-9]+)$/))) { const ctrs = (zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || c.counters || {}; return fgCmp(ctrs[FG_CTR[m[3]] || m[3].toLowerCase()] || 0, m[1], +m[2]); } // LKI après la mort (Ochre Jelly)
+        if ((m = x.match(/^counters_(GE|LE|EQ|GT|LT)(\d+)_([A-Z0-9]+)$/))) { const ctrs = (!o.liveCounters && zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || c.counters || {}; return fgCmp(ctrs[FG_CTR[m[3]] || m[3].toLowerCase()] || 0, m[1], +m[2]); } // LKI après la mort (Ochre Jelly), sauf pour un filtre sur la zone actuelle
         // « countersReceivedThisTurn_GE1_P1P1_You » (Kid Loki) / « …_Any_You » (La Forge) : marqueurs reçus ce
         // tour-ci par la carte, posés par le contrôleur de la statique (« You ») ou par n'importe qui.
         if ((m = x.match(/^countersReceivedThisTurn_(GE|LE|EQ|GT|LT)(\d+)_([A-Za-z0-9]+)(?:_(You|Opponent))?$/))) {
@@ -1488,7 +1488,7 @@
       const levelRow = l.match(/^LEVEL\s+(\d+)(?:\s*[-–]\s*(\d+)|\+)\s+[\d*]+\/[\d*]+\s+.*\{T\}: Add\b/i);
       if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || (!levelRow && /^[^:"]{1,90}:/.test(l))) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
-      if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && (String(p.Mode || '').split(',').some((m) => { m = m.trim(); return (m === 'CantAttack' || m === 'CantBlock') ? /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '')) : FG_PREFER.has(m); }) || (p.Mode === 'CantBeCast' && p.Phases)) && dSegs(p).some((x) => strip(x) === strip(l))) && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) continue;
+      if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && (String(p.Mode || '').split(',').some((m) => { m = m.trim(); return (m === 'CantAttack' || m === 'CantBlock') ? /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '')) : FG_PREFER.has(m); }) || (p.Mode === 'CantBeCast' && p.Phases) || p.MayPlaySnowIgnoreColor === 'True') && dSegs(p).some((x) => strip(x) === strip(l))) && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) continue;
       let mine = sc.stat.filter((p) => p.Description && dSegs(p).some((x) => strip(x) === strip(l))); const mineD = sc.stat.filter((p) => !p.Description && p.__desc && dSegs(p).some((x) => strip(x) === strip(l)));
       if (!mine.length && !mineD.length && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) {
         // Une ligne Oracle peut réunir PLUSIEURS statiques Forge écrites séparément (« Xantcha attacks each
@@ -1873,11 +1873,12 @@
         && only(p, ['Mode', 'Affected', 'RemoveKeyword', 'CantHaveKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'Secondary']) && safe(p.Affected) && safe(p.IsPresent) && cmp2(p.PresentCompare)
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '')
         && [p.RemoveKeyword, p.CantHaveKeyword].filter(Boolean).every((v) => String(v).split(' & ').every((k) => fgKwKey(k) || KW.includes(k.trim().toLowerCase())));
-      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayPlayDontGrantZonePermissions', 'MayPlayPlayer', 'MayPlayIgnoreColor', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
+      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayPlayDontGrantZonePermissions', 'MayPlayPlayer', 'MayPlayIgnoreColor', 'MayPlaySnowIgnoreColor', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
       const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(?:Graveyard|Exile|Library|Hand|Command)(?:,(?:Graveyard|Exile|Library|Hand|Command))*$/.test(p.AffectedZone || '')
         && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
         && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|0|[WUBRG](?: ?[WUBRG])*)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
         && /^(ActivePlayer|You)?$/.test(p.MayPlayPlayer || '') && /^(True)?$/.test(p.MayPlayIgnoreColor || '')
+        && (!p.MayPlaySnowIgnoreColor || (p.MayPlaySnowIgnoreColor === 'True' && p.MayPlay === 'True' && p.AffectedZone === 'Exile' && !p.MayPlayDontGrantZonePermissions))
         && (!p.ValidAfterStack || (/^Spell(\.[A-Za-z0-9+_]+)?$/.test(p.ValidAfterStack) && fgKnown('Card' + p.ValidAfterStack.replace(/^Spell/, '')))) && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar));
       const zkw = (p) => p.Mode === 'Continuous' && p.AddKeyword && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Condition', 'EffectZone', 'Description', 'CheckSVar', 'SVarCompare', '__desc']) && /^(Hand|Graveyard|Exile|Stack)$/.test(p.AffectedZone || '')
         && fgKnown(String(p.Affected || '').replace(/\+wasCastFrom(Hand|Exile|Graveyard)/g, '')) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield)?$/.test(p.EffectZone || '') && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar))
@@ -3144,6 +3145,8 @@
       // « If a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't
       // cycled, exile it instead » (Abandoned Sarcophagus) : remplacement appliqué par gyRepl
       if (/^if a card that has a cycling ability would be put into your graveyard from anywhere and it wasn['’]t cycled,? exile it instead/i.test(l)) out.push({ k: 'gyCycling' });
+      if ((m = l.match(/^if a nontoken creature an opponent controls would die, exile that card with an? ([a-z]+) counter on it instead\.?$/i))) out.push({ k: 'gyOppMarked', counter: m[1].toLowerCase() });
+      if ((m = l.match(/^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them, and you may spend mana from snow sources as though it were mana of any color to cast those spells\.?$/i))) out.push({ k: 'snowExile', counter: m[1].toLowerCase() });
       // « As CARDNAME enters, choose artifact, creature, enchantment, instant, or sorcery » (Cloud Key) : choix posé à l'arrivée
       if (/^as CARDNAME enters(?: the battlefield)?, choose (?:[A-Z][a-z]+,\s*)+[A-Z][a-z]+(?:,? or [A-Z][a-z]+)?\.?$/i.test(l)) out.push({ k: 'noop' });
       if (/^Start your engines!?/i.test(l)) out.push({ k: 'noop' }); // vitesse gérée par la statique (ligne 7853)
@@ -4643,7 +4646,7 @@
     }
     // Permission de paiement : le type réellement produit/dépensé ne change pas (Convergence, Solarisation).
     const anyType = !!(opt && opt.spendAnyType);
-    const matches = (sym, u) => anyType || u.o.some((col) => sym.o.includes(col));
+    const matches = (sym, u) => anyType || (opt?.spendSnowAsColor && u.snow && sym.o.some((col) => ALL5.includes(col))) || u.o.some((col) => sym.o.includes(col));
     const used = units.map(() => false);
     const assign = [];
     let life = 0, steps = 0;
@@ -5775,6 +5778,12 @@
       }
       if (c.plotted && c.owner === pid && s.turn && s.turn.n > c.plotted && my) out.push({ alt: 'plot', via: 'préparée (plot), sans payer son coût', free: true, sorcery: true });
       if (my && c.owner !== pid && rm.stash.some((k) => (c.counters || {})[k] > 0)) out.push({ alt: 'stash', via: 'depuis l’exil (marqueur)', anyMana: true, land });
+      if (!land && c.owner !== pid) for (const o of bfCards(s)) {
+        if (o.ctrl !== pid || o.faceDown) continue;
+        if (info(s.db, o).rmods.some((m) => m.k === 'snowExile' && (c.counters || {})[m.counter] > 0)) {
+          out.push({ alt: 'snowExile', via: `depuis l’exil (${St().cardName(s, o)})`, spendSnowAsColor: true, maySrc: o.id });
+        }
+      }
       // « you may play cards exiled with CARDNAME » (Evendo Brushrazer)
       for (const o of bfCards(s)) {
         if (o.ctrl !== pid || !(o.linkedExile || []).includes(c.id)) continue;
@@ -5800,7 +5809,7 @@
       // « During each player's turn, that player may play … » (Share the Spoils : MayPlayPlayer$ ActivePlayer)
       if (o.ctrl !== pid && !(fp.MayPlayPlayer === 'ActivePlayer' && my)) continue;
       if (fp.MayPlayDontGrantZonePermissions === 'True') continue; // permission de zone déjà accordée ailleurs (le gratuit est traité par fgMayFree)
-      if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
+      if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c, liveCounters: loc.zone === 'exile' }))) continue;
       if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
       if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
@@ -5808,7 +5817,7 @@
       const anyMana = fp.MayPlayIgnoreColor === 'True' || fp.MayPlayIgnoreType === 'True';
       // Créatures face cachée que je peux retourner face visible (mue / méga mue / déguisement)
       out.push({ raiseCtr: (function () { const mm = /RemoveAnyCounter<(\d+)\/Any\/Creature>/i.exec(String(fp.RaiseCost || '')); return mm ? +mm[1] : 0; })(),
-        raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', cost: altCostFg(fp.MayPlayAltManaCost), lifeMV: life, anyMana, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null, maySrc: o.id });
+        raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', cost: altCostFg(fp.MayPlayAltManaCost), lifeMV: life, anyMana, spendSnowAsColor: fp.MayPlaySnowIgnoreColor === 'True', anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null, maySrc: o.id });
     }
     return out;
   }
@@ -6396,7 +6405,7 @@
       for (const col of 'WUBRG') { const n0 = String(cost); const nx = n0.replace('{' + col + '}', ''); if (nx !== n0) cost = nx; }
     }
     // Mana « restreint » (Vermine voleuse) : autorisé seulement si le sort n'appartient pas au lanceur
-    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid), spellCard: c, spendAnyType, castSac: sacChosen };
+    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid), spellCard: c, spendAnyType, spendSnowAsColor: !!way?.spendSnowAsColor, castSac: sacChosen };
     // Paiement manuel : le joueur a choisi les sources à engager (les autres ne servent pas à ce sort)
     const payOnly = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
     const payEx = payOnly ? ((id) => payOnly.has(id) && (!mResOk || mResOk(id))) : (mResOk || undefined);
@@ -6444,7 +6453,7 @@
       const U = mine.filter(free).sort(byMana), W = wbd ? mine.filter((o) => !free(o) && (isCreature(s.db, o) || isType(s.db, o, 'Artifact'))).sort(byMana) : [];
       const cre = U.concat(W.slice(0, wbd ? oc.n : 0)).map((o) => o.id); // waterbend {N} : au plus N permanents de plus
       const gen = parseCost(cost).generic + (opts.x || 0) * parseCost(cost).x + tax + adj;
-      for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j), { spendAnyType }); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
+      for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j), { spendAnyType, spendSnowAsColor: castOpt.spendSnowAsColor }); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
     }
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.`, cost, adj, tax };
     return { ok: true, plan, tax, via, flashback, adj, way, convoke, waterbend, delve, replCosts, ...(sr ? castSac : {}), flashTgt: sfFlash && sfFlash.spec ? sfFlash.spec : undefined };
@@ -6613,6 +6622,7 @@
     const p = s.players[pid];
     s.players[loc.pid].zones[loc.zone].splice(loc.i, 1);
     if (loc.zone === 'exile' && c.gyExileLink) delete c.gyExileLink;
+    if (loc.zone === 'exile') c.counters = {}; // les marqueurs d’exil ne suivent pas la carte sur la pile (122.2)
     if (c.exileLook) delete c.exileLook;
     p.peek = p.peek.filter((x) => x !== id);
     if (loc.zone === 'command') c.casts = (c.casts || 0) + 1;
@@ -26350,6 +26360,13 @@
       if ((p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c })) || (p.ValidLKI && !fgValid(s, o, p.ValidLKI, { card: c }))) continue;
       if (r.cyc != null && !!c.cycled !== r.cyc) continue; // « Cycling$ False » : la carte n'a pas été recyclée (Abandoned Sarcophagus)
       return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, rem: r.rem, opt: r.opt || undefined, top: r.top || undefined, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repCtrl: c.ctrl, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
+    }
+    if (fromZone === 'battlefield' && !c.token && isCreature(s.db, c)) {
+      for (const o of bfCards(s)) {
+        if (o.ctrl === c.ctrl || o.faceDown) continue;
+        const m = info(s.db, o).rmods.find((x) => x.k === 'gyOppMarked');
+        if (m) return { src: o, zone: 'exile', ctr: m.counter };
+      }
     }
     // Texte Oracle seul (script Forge absent ou incomplet) : « If a card that has a cycling ability would be put
     // into your graveyard from anywhere and it wasn't cycled, exile it instead » (Abandoned Sarcophagus)
