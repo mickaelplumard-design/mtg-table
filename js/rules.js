@@ -483,7 +483,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -547,8 +547,13 @@
         // « Player.attackedYouTheirLastTurn » (Weathered Sentinels) : ce joueur a attaqué le contrôleur de la
         // source pendant SON dernier tour (marque posée au combat, effacée quand il commence un nouveau tour).
         if (props.includes('attackedYouTheirLastTurn')) return !!src && !!(s.players[o.pid] && s.players[o.pid].atkYou && s.players[o.pid].atkYou[src.ctrl]);
-        // « Player.IsRemembered » (Lightning, Army of One) : le joueur retenu par l'effet en cours
-        if (props.includes('IsRemembered')) return !!src && (src.fgMemP || []).includes(o.pid);
+        // « Player.IsRemembered » (Lightning, Army of One) / « Player.!IsRemembered » (Territorial Hellkite) :
+        // le joueur retenu par l'effet en cours — ou son contraire.
+        if (props.includes('IsRemembered') || props.includes('!IsRemembered')) {
+          const memP = !!(src && (src.fgMemP || []).includes(o.pid));
+          if (props.includes('IsRemembered') && !memP) return false;
+          if (props.includes('!IsRemembered') && memP) return false;
+        }
         // « Player.IsTriggerRemembered » (Plague Reaver, Faramir) : le joueur retenu par le déclencheur différé
         if (props.includes('IsTriggerRemembered')) return !!src && (src.fgMemP || []).includes(o.pid);
         // « Player.wasDealtCombatDamageThisTurnBySource » (Hope of Ghirapur) : ce joueur a subi des
@@ -618,7 +623,7 @@
           if (props.includes('TriggeredActivator') || props.includes('TriggeredPlayer')) { if (actP == null || o.pid !== actP) return false; }
           if (props.includes('!TriggeredActivator') || props.includes('!TriggeredPlayer')) { if (actP != null && o.pid === actP) return false; }
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -986,7 +991,7 @@
       && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmpOk(p.SVarCompare) && cmpOk(p.PresentCompare)
       && (p.PresentZone == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.PresentZone)) && (p.PresentDefined == null || p.PresentDefined === 'Self')
       && (p.CounterType == null || /^[A-Z0-9]+$/.test(p.CounterType)) && (p.Number == null || /^\d+$/.test(p.Number)) && (p.OneOff == null || p.OneOff === 'True')
-      && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded' || (p.Mode === 'Attached' && fgChosenAttachClone(fgNode(sc, p.Execute)))) && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
+      && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded' || !p.TriggerDescription || (p.Mode === 'Attached' && fgChosenAttachClone(fgNode(sc, p.Execute)))) && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
       && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu|Exhaust))?(\+!?(?:ManaAbility|Exhaust))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
@@ -1071,6 +1076,17 @@
       const hitLine = lines2(text).find((l) => fgNorm(stripName(l)) === d0); if (!hitLine) continue;
       used.add(p);
       out.push({ ev: 'F:' + p.Mode, fg: p, f: {}, cond: String(p.TriggerDescription).split(',')[0], eff: hitLine, text: hitLine, fgx: p.Execute, fgOpt: !!p.OptionalDecider, fgDesc: p.TriggerDescription });
+    }
+    // Déclencheur Forge caché (« Static$ True » sans TriggerDescription) : aide de mémoire ou de nettoyage,
+    // résolue sans la pile (Territorial Hellkite : « quand il attaque, retenir le défenseur », « fin du combat,
+    // oublier »). Sans ligne de texte, il ne remplace aucune lecture : on l'ajoute tel quel pour qu'il puisse
+    // se déclencher. Le déclencheur imprimé (avec TriggerDescription) garde la priorité, `used` évite le doublon.
+    for (const p of fts) {
+      if (p.Static !== 'True' || p.TriggerDescription || p.Mode === 'Attached' || used.has(p) || !p.Execute || !ok(p)) continue;
+      if (!fgChainOk(sc, p.Execute)) continue; // chaîne non exécutable (Bookkeeping.ForgetObjects…) : ne rien ajouter, comme avant
+      if (out.some((x) => x.fg === p) || trig.some((t) => t.fg === p)) continue;
+      used.add(p);
+      out.push({ ev: 'F:' + (p.Mode === 'SpellCast' && p.TargetsValid ? 'SpellCastT' : p.Mode), fg: p, f: {}, cond: '', eff: '', text: '', fgx: p.Execute, fgOpt: !!p.OptionalDecider, fgDesc: '', hidden: true });
     }
     // Table de dé : « When CARDNAME enters, roll a d20. » suivi des lignes « 1—9 | … », « 10—20 | … »
     // (Goblin Morningstar). Quand le déclencheur est décrit par Forge, l'effet arrive sans les lignes :
@@ -8067,7 +8083,7 @@
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed', 'ShowSacrificedCards'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber', 'UnlessType'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted', 'ClearNamedCard'],
-    Bookkeeping: ['ForgetImprinted', 'NoteCards'],
+    Bookkeeping: ['ForgetImprinted', 'NoteCards', 'RememberObjects'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'Attacking', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound', 'GainControl',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound', 'ForgetOtherRemembered', 'NoMoveRevealed'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
@@ -8084,7 +8100,7 @@
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
@@ -11197,11 +11213,24 @@
           if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
           if (p.ClearChosenColor === 'True') { const cc0 = cardOf(me.id) || me; cc0.chosenColor = null; cc0.chosenColors = null; } // Skrelv : la couleur choisie ne sert plus
           if (p.ClearNamedCard === 'True') { (cardOf(me.id) || me).namedCard = null; } // Sphinx Ambassador : le nom choisi ne sert plus
+          if (p.ClearChosenPlayer === 'True') { const cc1 = cardOf(me.id) || me; cc1.chosenPlayer = null; if (me.chosenPlayer !== undefined) me.chosenPlayer = null; it.chosenPlayer = null; } // Territorial Hellkite : plus de joueur choisi (tirage au hasard suivant)
           break;
         case 'Bookkeeping': // « ForgetImprinted$ TriggeredCard » : la carte empreinte a quitté l'exil
           if (p.ForgetImprinted && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.ForgetImprinted))) {
             const fi = ((cardOf(me.id) || me).fgImp || []).filter((id) => id !== it.ctxId);
             (cardOf(me.id) || me).fgImp = fi;
+          }
+          // « RememberObjects$ TriggeredDefendingPlayer » (Territorial Hellkite) : retenir le joueur défendu par
+          // l'attaquant déclencheur (ou une carte) pour la suite (« Player.Opponent+!IsRemembered »).
+          if (p.RememberObjects) {
+            for (const o of defd(p.RememberObjects)) {
+              if (o.pid && s.players[o.pid]) {
+                me.fgMemP = [...new Set([...(me.fgMemP || []), o.pid])];
+                it.fgMemP = it.fgMemP || []; if (!it.fgMemP.includes(o.pid)) it.fgMemP.push(o.pid);
+              } else if (o.card && o.card.id && s.cards[o.card.id]) {
+                me.fgMem = [...new Set([...(me.fgMem || []), o.card.id])];
+              }
+            }
           }
           break;
         case 'ChangeZone': case 'ChangeZoneAll': {
@@ -13148,7 +13177,11 @@
         }
         case 'ChoosePlayer': {
           const xLf = p.Choices && /lifeEQX\b/.test(p.Choices) ? fgAmount(s, it, sc, 'X', ctx) : undefined; // « Player.Opponent+lifeEQX » (The Master, Gallifrey's End)
-          const cands = living(s).filter((q) => !p.Choices || fgValid(s, me, p.Choices, { pid: q, x: xLf })); if (!cands.length) break;
+          const cands = living(s).filter((q) => !p.Choices || fgValid(s, me, p.Choices, { pid: q, x: xLf }));
+          // « CantChooseSubAbility$ DBTap » (Territorial Hellkite) : personne à choisir → l'échec s'applique.
+          if (!cands.length) { if (p.CantChooseSubAbility) p.SubAbility = p.CantChooseSubAbility; break; }
+          // « ChooseSubAbility » : suite propre à ChoosePlayer, enchaînée par la boucle de forgeRun (qui suit p.SubAbility).
+          if (!p.SubAbility && p.ChooseSubAbility) p.SubAbility = p.ChooseSubAbility;
           const chooser = players('You')[0] || ctrl;
           // « ChoosePlayer | … | Random$ True » (Maddening Hex) : tirage au hasard, sans question
           if (p.Random === 'True') {
@@ -20050,7 +20083,7 @@
       } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
-        runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, ctxCastSpent, produced: ctx.produced, fgForce: true }, t.eff, c);
+        runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, ctxCastSpent, produced: ctx.produced, fgForce: true, fgRef: t.fgx || null }, t.eff, c);
         continue;
       }
       // « Whenever you put one or more counters on another creature … » (CounterPlayerAddedAll) : l'objet du

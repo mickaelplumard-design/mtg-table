@@ -41215,5 +41215,68 @@ t("Grothama, All-Devouring : en quittant le champ de bataille, chaque joueur pio
   return true;
 });
 
+// Lot 833. Territorial Hellkite : au début du combat, tirage au hasard d'un adversaire qui n'a pas été attaqué
+// au dernier combat (ChoosePlayer | Random$ True | Choices$ Player.Opponent+!IsRemembered). Les deux déclencheurs
+// cachés du script Forge (Static$ True sans TriggerDescription) retiennent le défenseur (Bookkeeping
+// RememberObjects$ TriggeredDefendingPlayer) et oublient à la fin du combat suivant s'il n'a pas attaqué.
+const db833 = () => {
+  const tx = 'Flying, haste\nAt the beginning of combat on your turn, choose an opponent at random that this creature didn\'t attack during your last combat. This creature attacks that player this combat if able. If you can\'t choose an opponent this way, tap this creature.';
+  const fg = "Name:Territorial Hellkite\nK:Flying\nK:Haste\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ TrigChoose | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of combat on your turn, choose an opponent at random that CARDNAME didn't attack during your last combat. CARDNAME attacks that player this combat if able. If you can't choose an opponent this way, tap CARDNAME.\nSVar:TrigChoose:DB$ ChoosePlayer | Defined$ You | Choices$ Player.Opponent+!IsRemembered | Random$ True | ChooseSubAbility$ DBPump | CantChooseSubAbility$ DBTap\nSVar:DBPump:DB$ Effect | Defined$ Self | StaticAbilities$ AttackChosen | Duration$ UntilEndOfCombat\nSVar:AttackChosen:Mode$ MustAttack | ValidCreature$ Card.EffectSource | MustAttack$ ChosenPlayer | Description$ EFFECTSOURCE attacks that player this combat if able.\nSVar:DBTap:DB$ Tap | Defined$ Self | SubAbility$ DBCleanup\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigClearRem | Static$ True\nSVar:TrigClearRem:DB$ Cleanup | ClearRemembered$ True | SubAbility$ TrigRemember\nSVar:TrigRemember:DB$ Bookkeeping | RememberObjects$ TriggeredDefendingPlayer\nT:Mode$ Phase | Phase$ EndCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ DBCleanup | IsPresent$ Card.!attackedThisTurn+Self | Static$ True\nSVar:DBCleanup:DB$ Cleanup | ClearChosenPlayer$ True | ClearRemembered$ True";
+  return Object.assign({}, db, {
+    hk833: { key: 'hk833', name: 'Territorial Hellkite', type: 'Creature — Dragon', cost: '{2}{R}{R}', cmc: 4, power: '6', toughness: '5', text: tx, forge: fg },
+  });
+};
+const bcombat833 = (s, n) => { s.turn = { pid: 'A', n, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] }; const r0 = Math.random; Math.random = () => 0; try { MT.Rules._fg.enter(s, 'bcombat'); H.resolve(s); } finally { Math.random = r0; } };
+
+t("Territorial Hellkite : au début du combat, tire un adversaire au hasard et l'attaque si possible", () => {
+  const db2 = db833(); const G = 'hk833';
+  const cov = MT.Rules.coverage(db2, G);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db2); const h = H.add(s, 'A', G, 'battlefield');
+  bcombat833(s, 41);
+  const c = s.cards[h]; const chosen = c.chosenPlayer;
+  if (chosen !== 'B' && chosen !== 'C') return 'un adversaire doit être tiré au hasard : ' + chosen;
+  if (c.forceAtk !== 41 || c.forceAtkPid !== chosen) return 'il doit attaquer ce joueur ce combat : ' + JSON.stringify([c.forceAtk, c.forceAtkPid]);
+  const other = chosen === 'B' ? 'C' : 'B';
+  s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: h, def: other }); H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.combat.declared) return 'attaquer un autre joueur doit être refusé : ' + other;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: h, def: chosen }); H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s, 6);
+  if (!s.combat.declared || s.combat.attackers[h] !== chosen) return 'il doit attaquer le joueur tiré : ' + JSON.stringify(s.combat.attackers);
+  if (!(c.fgMemP || []).includes(chosen)) return 'le défenseur attaqué doit être retenu pour le combat suivant : ' + JSON.stringify(c.fgMemP);
+  return true;
+});
+
+t("Territorial Hellkite : le défenseur attaqué est écarté au combat suivant, sinon il s'engage", () => {
+  const db2 = db833(); const G = 'hk833';
+  const s = H.game3(db2); const h = H.add(s, 'A', G, 'battlefield');
+  const c = s.cards[h];
+  bcombat833(s, 41);
+  const first = c.chosenPlayer; const other = first === 'B' ? 'C' : 'B';
+  // il attaque le joueur tiré : le défenseur est retenu
+  s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: h, def: first }); H.act(s, 'A', { type: 'confirmAttack' }); H.resolve(s, 6);
+  if (!(c.fgMemP || []).includes(first)) return 'défenseur non retenu : ' + JSON.stringify(c.fgMemP);
+  // combat suivant : tirer parmi les adversaires qui n'ont pas été attaqués
+  bcombat833(s, 42);
+  if (c.chosenPlayer !== other) return 'le défenseur attaqué ne doit pas être retiré au sort : ' + c.chosenPlayer + ' (attendu ' + other + ')';
+  // plus aucun candidat : il s'engage au lieu d'attaquer
+  c.fgMemP = ['B', 'C']; c.tapped = false; c.forceAtkPid = null;
+  bcombat833(s, 43);
+  if (!c.tapped) return 'sans adversaire à tirer, la créature doit s\'engager';
+  if (c.forceAtkPid) return 'sans adversaire à tirer, aucune attaque ne doit être imposée : ' + c.forceAtkPid;
+  // fin du combat sans avoir attaqué : le joueur choisi et le souvenir sont oubliés
+  c.chosenPlayer = 'C'; c.fgMemP = ['B']; c.atkTurn = 42;
+  s.turn = { pid: 'A', n: 44, step: 'ecombat' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.enter(s, 'ecombat'); H.resolve(s, 4);
+  if (c.chosenPlayer || (c.fgMemP || []).length) return 'fin du combat sans attaque : joueur choisi et souvenir doivent être effacés : ' + JSON.stringify([c.chosenPlayer, c.fgMemP]);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
