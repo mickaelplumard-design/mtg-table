@@ -41070,5 +41070,34 @@ t("Kang the Conqueror : power-up, tour supplémentaire, power-up interdits penda
   return true;
 });
 
+// 830. Parker Luck : deux joueurs ciblés révèlent, perdent la vie de la carte de l'autre, mettent la carte en main
+t('Parker Luck : deux joueurs ciblés révèlent, perdent la vie de la carte de l’autre, mettent en main', () => {
+  const txP = "At the beginning of your end step, two target players each reveal the top card of their library. They each lose life equal to the mana value of the card revealed by the other player. Then they each put the card they revealed into their hand.";
+  const fgP = "Name:Parker Luck\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | Execute$ TrigReveal | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of your end step, two target players each reveal the top card of their library. They each lose life equal to the mana value of the card revealed by the other player. Then they each put the card they revealed into their hand.\nSVar:TrigReveal:DB$ PeekAndReveal | NoPeek$ True | ValidTgts$ Player | TgtPrompt$ Choose two target players | TargetMin$ 2 | TargetMax$ 2 | RememberRevealed$ True | SubAbility$ DBRepeatEach\nSVar:DBRepeatEach:DB$ RepeatEach | RepeatPlayers$ Targeted | RepeatSubAbility$ DBLoseLife | SubAbility$ DBChangeZoneAll\nSVar:DBLoseLife:DB$ LoseLife | Defined$ Player.IsRemembered | LifeAmount$ X\nSVar:DBChangeZoneAll:DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Library | Destination$ Hand | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:X:Count$ValidLibrary Card.IsRemembered+!RememberedPlayerOwn$CardManaCost";
+  const db2 = Object.assign({}, db, {
+    pk830: { key: 'pk830', name: 'Parker Luck', type: 'Enchantment', cost: '{2}{B}', cmc: 3, text: txP, forge: fgP },
+    cA830: { key: 'cA830', name: 'Carte A', type: 'Sorcery', cmc: 3, text: '' },
+    cB830: { key: 'cB830', name: 'Carte B', type: 'Sorcery', cmc: 1, text: '' },
+  });
+  const cov = MT.Rules.coverage(db2, 'pk830');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game';
+  H.add(s, 'A', 'pk830', 'battlefield');
+  const ca = H.add(s, 'A', 'cA830', 'library');
+  const cb = H.add(s, 'B', 'cB830', 'library');
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.needT);
+  if (!it || it.nT !== 2) return 'déclencheur à deux cibles attendu : ' + JSON.stringify((s.stack || []).map((x) => ({ needT: x.needT, nT: x.nT })));
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'A' }, { pid: 'B' }] }, 'A');
+  H.resolve(s);
+  if (s.players.A.life !== 19) return 'A doit perdre 1 PV (valeur de la carte révélée par B) : ' + s.players.A.life;
+  if (s.players.B.life !== 17) return 'B doit perdre 3 PV (valeur de la carte révélée par A) : ' + s.players.B.life;
+  if (!(s.players.A.zones.hand || []).includes(ca)) return 'A doit avoir sa carte en main';
+  if (!(s.players.B.zones.hand || []).includes(cb)) return 'B doit avoir sa carte en main';
+  if ((s.players.A.zones.library || []).length || (s.players.B.zones.library || []).length) return 'les bibliothèques doivent être vides';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

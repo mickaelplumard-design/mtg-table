@@ -9537,7 +9537,7 @@
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
-      if (api === 'RepeatEach') { const nmodes = [p.RepeatPlayers, p.RepeatCards, p.RepeatTypesFrom, p.DefinedCards].filter(Boolean).length; if (!p.RepeatSubAbility || nmodes !== 1) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|TargetedAndYou|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; if (p.DefinedCards && !String(p.DefinedCards).split(' & ').every((x) => /^(?:DirectRemembered|RememberedLKI?|Targeted)$/.test(x.trim()) || /^Remembered\.[A-Za-z0-9_+.-]+$/.test(x.trim()))) return 'repeat ' + p.DefinedCards; if (p.RepeatTypesFrom) { const m = /^Valid(Library|Graveyard|Hand|Exile|Battlefield|Permanent)\s+(.+)$/.exec(String(p.RepeatTypesFrom).trim()); if (!m || !fgKnown(m[2])) return 'filtre ' + p.RepeatTypesFrom; } const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
+      if (api === 'RepeatEach') { const nmodes = [p.RepeatPlayers, p.RepeatCards, p.RepeatTypesFrom, p.DefinedCards].filter(Boolean).length; if (!p.RepeatSubAbility || nmodes !== 1) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|TargetedAndYou|Targeted|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; if (p.DefinedCards && !String(p.DefinedCards).split(' & ').every((x) => /^(?:DirectRemembered|RememberedLKI?|Targeted)$/.test(x.trim()) || /^Remembered\.[A-Za-z0-9_+.-]+$/.test(x.trim()))) return 'repeat ' + p.DefinedCards; if (p.RepeatTypesFrom) { const m = /^Valid(Library|Graveyard|Hand|Exile|Battlefield|Permanent)\s+(.+)$/.exec(String(p.RepeatTypesFrom).trim()); if (!m || !fgKnown(m[2])) return 'filtre ' + p.RepeatTypesFrom; } const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.PumpDuration && p.PumpDuration !== 'EOT') || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
       // AddTriggers$ / AddSVars$ (Delina, Wild Mage) : le jeton copié reçoit un déclencheur du script
       if (api === 'CopyPermanent' && (p.AddTriggers || p.AddSVars)) {
@@ -12095,7 +12095,9 @@
         }
         case 'RepeatEach': { // « For each opponent, … » : la sous-capacité est jouée une fois par joueur (ou carte), « Remembered » = celui-ci
           if (p.ClearRememberedBeforeLoop === 'True') me.fgMem = [];
-          const each = p.RepeatPlayers ? defd(p.RepeatPlayers).filter((o) => o.pid).map((o) => ({ remP: o.pid })) : p.DefinedCards ? (() => {
+          const each = p.RepeatPlayers ? (/^Targeted$/i.test(String(p.RepeatPlayers).trim())
+            ? [...new Set((it.targets || []).map((t) => t && t.pid).filter((q) => q && s.players[q]))].map((q) => ({ remP: q })) // « RepeatPlayers$ Targeted » (Parker Luck) : les joueurs ciblés au déclenchement
+            : defd(p.RepeatPlayers).filter((o) => o.pid).map((o) => ({ remP: o.pid }))) : p.DefinedCards ? (() => {
             const spec = String(p.DefinedCards).trim();
             const rmL = /^Remembered\.(.+)$/.exec(spec);
             const poolD = rmL ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean).filter((c) => fgValid(s, me, rmL[1], { card: c }))
@@ -13574,7 +13576,8 @@
           break;
         }
         case 'PeekAndReveal': {
-          const qs = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : [players('You')[0] || ctrl];
+          const qs = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))]
+            : (p.ValidTgts && tg.length ? [...new Set(tg.map((t) => t && t.pid).filter((q) => q && s.players[q]))] : [players('You')[0] || ctrl]);
           const pileNode = p.SubAbility && fgNode(sc, p.SubAbility);
           const privatePeek = p.NoPeek === 'True' && p.NoReveal === 'True' && p.RememberPeeked === 'True'
             && pileNode && pileNode.DB === 'TwoPiles' && pileNode.Zone === 'Library' && pileNode.DefinedCards === 'Remembered';
