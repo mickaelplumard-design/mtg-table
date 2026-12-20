@@ -9110,12 +9110,16 @@
         // « UnlessCost$ ExileFromGrave<1/Card> » (Web of Inertia) : exiler une carte de son cimetière pour empêcher l'effet
         const ucEx = /^ExileFromGrave<(\d+)\/Card>$/.exec(uc);
         const ucExOk = !!ucEx && +ucEx[1] === 1;
+        // « UnlessCost$ LifeTotalHalfUp » (Temporal Extortion) : n'importe quel joueur peut payer la moitié de
+        // ses points de vie, arrondie au supérieur — coût de vie dynamique (UnlessPayer$ Player).
+        const ucHalf = /^LifeTotalHalfUp$/.test(uc);
         const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || ucExOk || /^Sac<\d+\/[^>]+>$/.test(uc) || ucSacOk || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || (!!ucM && fgAmountOk(sc, ucM[1])) || ucDmgOk || ucRetOk || (!!tapU && fgKnown(tapU[1]));
         const unlOk = ucM
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
             ? ((/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))))
               || (!p.UnlessResolveSubs && /^PayLife<\d+>$/.test(uc)) // « You may pay N life. If you do, … » (Gix) : payer les PV ouvre l'effet, sans sous-capacité à déclencher
+              || (ucHalf && /^Player$/.test(String(p.UnlessPayer || ''))) // Temporal Extortion : n'importe quel joueur peut payer la moitié de ses PV (arrondie au supérieur) pour contrer le sort
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc) && /^You$/.test(String(p.UnlessPayer || '')))) // « you may pay {X}. When you do, … » (Rose Room Treasurer)
             : (!p.UnlessResolveSubs && unlPayOk);
@@ -10160,9 +10164,24 @@
         const rt = /^Return<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0); // « … unless you return a creature to its owner's hand » (Quickling)
         const exG = /^ExileFromGrave<(\d+)\/Card>$/.exec(uc0); // « … unless they exile a card from their graveyard » (Web of Inertia)
         const mcU = fgMana(uc0); // « B » / « 3 » : coût de mana pur — ne pas passer par fgAmount (« B » n'est pas un montant)
-        const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : mcU ? 0 : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
-        const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const payersAll = (defd(p.UnlessPayer || 'TargetedController') || []).map((o) => o && o.pid).filter((q, i2, arr) => q && s.players[q] && arr.indexOf(q) === i2);
-        const cost = lc || dc || dy || rt || exG ? null : pe ? `${n} énergie` : (mcU || '{' + n + '}');
+        // « UnlessCost$ LifeTotalHalfUp » (Temporal Extortion) : n'importe quel joueur peut payer la moitié de
+        // ses points de vie, arrondie au supérieur — chaque joueur est interrogé dans l'ordre du tour (le
+        // joueur actif d'abord), le premier qui accepte paie (le montant se calcule sur SA réserve de PV).
+        const uh = /^LifeTotalHalfUp$/.test(uc0);
+        const payersAll = (defd(p.UnlessPayer || 'TargetedController') || []).map((o) => o && o.pid).filter((q, i2, arr) => q && s.players[q] && arr.indexOf(q) === i2);
+        let uhQ = [];
+        if (uh && payersAll.length > 1) {
+          const ordT0 = living(s); const ai0 = ordT0.indexOf(s.turn && s.turn.pid);
+          const tord = ai0 > 0 ? ordT0.slice(ai0).concat(ordT0.slice(0, ai0)) : ordT0;
+          const ix0 = (q) => { const j = tord.indexOf(q); return j < 0 ? 99 : j; };
+          payersAll.sort((a, b) => ix0(a) - ix0(b));
+          uhQ = payersAll.slice(1);
+        }
+        const payer = uh ? payersAll[0] : (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid;
+        const payLife = lc || uh; // coût « payer des PV » : chiffre fixe (PayLife<N>) ou moitié des PV du payeur
+        const n = uh ? Math.ceil(Math.max(0, payer && s.players[payer] ? s.players[payer].life : 0) / 2) : lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : mcU ? 0 : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
+        const cost = payLife || dc || dy || rt || exG ? null : pe ? `${n} énergie` : (mcU || '{' + n + '}');
+        if (uh && !payer) { L(s, ctrl, `Aucun joueur à interroger pour ${St().cardName(s, me)} : l’effet ne s’applique pas.`, [me.key], 'sys'); return; }
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
@@ -10171,7 +10190,7 @@
         const sacCand = (!lc && !dc && !pe && !dy && scx && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, scx[2], { card: cc })) : [];
         const retCand = (!lc && !dc && !pe && !dy && rt && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, rt[2], { card: cc, trigId: it.ctxId })) : [];
         const exCand = (!lc && !dc && !pe && !dy && !rt && exG && payer && s.players[payer]) ? s.players[payer].zones.graveyard.filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard') : [];
-        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= scxN : rt ? retCand.length >= +rt[1] : dy ? true : exG ? false : planPay(s, payer, cost, 0, 0).ok));
+        const canPay = !!(payer && s.players[payer] && (payLife ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= scxN : rt ? retCand.length >= +rt[1] : dy ? true : exG ? false : planPay(s, payer, cost, 0, 0).ok));
         if (exG && !lc && !dc && !pe && !dy && payer && s.players[payer]) { // « … unless they exile a card from their graveyard » (Web of Inertia)
           if (exCand.length) {
             addPick(s, payer, `Exiler une carte de votre cimetière pour empêcher l’effet de ${St().cardName(s, me)} ?`,
@@ -10227,17 +10246,19 @@
         }
         if (canPay) {
           const desc = String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
-          const swTxt = { CopyPermanent: 'créer un jeton copie', Token: 'créer un jeton', Draw: 'piocher une carte', PutCounter: 'poser un marqueur' }[api] || '';
+          const swTxt = { CopyPermanent: 'créer un jeton copie', Token: 'créer un jeton', Draw: 'piocher une carte', PutCounter: 'poser un marqueur', Counter: 'contrecarrer le sort' }[api] || '';
           addAsk(s, payer, sw
-            ? `${pn(s, payer)} : payer ${lc ? n + ' PV' : cost} pour ${swTxt || 'appliquer'} « ${desc} » ?`
+            ? (api === 'Counter'
+              ? `${pn(s, payer)} : payer ${payLife ? n + ' PV' : cost} pour contrecarrer ${St().cardName(s, me)} ?`
+              : `${pn(s, payer)} : payer ${payLife ? n + ' PV' : cost} pour ${swTxt || 'appliquer'} « ${desc} » ?`)
             : dy
               ? `${pn(s, payer)} : subir ${n} blessure(s) de ${St().cardName(s, me)} pour empêcher l’effet (« ${desc} ») ?`
-              : `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${desc} ») ?`,
-            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, dmg: dy ? n : 0, energy: pe ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw, swRes: p.UnlessResolveSubs || '' }, it.key);
+              : `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (payLife ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${desc} ») ?`,
+            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: payLife ? n : 0, disc: dc ? n : 0, dmg: dy ? n : 0, energy: pe ? n : 0, payer, q: uh ? uhQ : [], nT: p.ValidTgts ? 1 : 0, switched: sw, swRes: p.UnlessResolveSubs || '', swTxt }, it.key);
           return;
         }
         if (sw) { // pas de quoi payer : l'effet de ce nœud n'a pas lieu, la sous-capacité « WhenNotPaid » s'applique (pas « WhenPaid », Clackbridge Troll)
-          if (payer) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost} : pas d'effet.`, [], 'sys');
+          if (payer) L(s, payer, `${pn(s, payer)} ne peut pas payer ${payLife ? n + ' PV' : cost} : pas d'effet.`, [], 'sys');
           if (p.SubAbility && !/^WhenPaid$/.test(p.UnlessResolveSubs || '')) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
           return;
         }
@@ -22405,6 +22426,16 @@
       // et c'est le refus qui déclenche la sous-capacité (« If you didn't create a token this way, … »).
       if (o.switched) {
         L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.dmg ? o.dmg + ' blessure(s)' : o.cost}${paid ? ' : l’effet a lieu' : ' : pas d’effet'}.`, [ch.key], o.life || o.dmg ? 'life' : undefined);
+        // « n'importe quel joueur peut payer la moitié de ses PV » (Temporal Extortion) : après un refus, on
+        // interroge le joueur suivant dans l'ordre du tour — le premier qui paie déclenche l'effet du nœud.
+        if (!paid && o.q && o.q.length) {
+          const q2 = o.q[0], rest = o.q.slice(1);
+          const life2 = Math.ceil(Math.max(0, s.players[q2].life) / 2);
+          L(s, o.payer, `${pn(s, o.payer)} ne paie pas : on demande à ${pn(s, q2)}.`, [me.key], 'sys');
+          addAsk(s, q2, `${pn(s, q2)} : payer ${life2} PV pour ${o.swTxt === 'contrecarrer le sort' ? 'contrecarrer ' + St().cardName(s, me) : (o.swTxt || 'appliquer l’effet')} ?`,
+            { op: 'fgUnless', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, cost: null, life: life2, disc: 0, dmg: 0, energy: 0, payer: q2, q: rest, nT: 0, switched: true, swRes: o.swRes || '', swTxt: o.swTxt || '' }, ch.key);
+          return;
+        }
         if (/^WhenPaid$/.test(o.swRes || '')) { // Lightning Runner : la sous-capacité ne se résout que si le coût est payé
           if (paid) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.lki || [], unl: o.ref, ok: true });
           return;

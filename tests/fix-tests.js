@@ -38753,5 +38753,44 @@ t("Luck Bobblehead : X dés, Trésors pour les pairs, victoire si sept 6", () =>
   return true;
 });
 
+// Temporal Extortion : UnlessCost$ LifeTotalHalfUp + UnlessPayer$ Player — n'importe quel joueur peut payer la
+// moitié de ses points de vie (arrondie au supérieur) pour contrer le sort ; le montant suit la réserve du payeur.
+t("Temporal Extortion : la moitié des PV (arrondie au supérieur), payée par le premier joueur qui accepte", () => {
+  const key = k('Temporal Extortion');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) personne ne paie : le sort se résout (tour supplémentaire), aucune vie perdue
+  const s1 = H.game(db); s1.phase = 'game'; s1.turn = { pid: 'A', n: 9, step: 'main1' }; s1.prio = { pid: 'A', passed: [] };
+  s1.players.A.life = 20; s1.players.B.life = 20;
+  const id1 = H.add(s1, 'A', key, 'hand');
+  H.act(s1, 'A', { type: 'cast', id: id1, free: true });
+  H.yes = false;
+  try { H.resolve(s1); } finally { H.yes = true; }
+  if (s1.players.A.life !== 20 || s1.players.B.life !== 20) return 'refus des deux joueurs : aucune vie ne doit être payée (' + s1.players.A.life + '/' + s1.players.B.life + ')';
+  if (!(s1.extraTurns || []).includes('A')) return 'sort non contré : un tour supplémentaire attendu pour A — ' + JSON.stringify(s1.extraTurns || []);
+  if (s1.log.some((e) => /✋/.test(e.msg))) return 'aucun ✋ attendu : ' + s1.log.filter((e) => /✋/.test(e.msg))[0].msg.slice(0, 90);
+  // 2) le joueur actif (A) refuse, B paie la moitié de ses PV (21 → 11, arrondi au supérieur) : le sort est contré
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 10, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  s2.players.A.life = 20; s2.players.B.life = 21;
+  const id2 = H.add(s2, 'A', key, 'hand');
+  H.act(s2, 'A', { type: 'cast', id: id2, free: true });
+  for (let i = 0; i < 10 && !(s2.choices || []).length; i++) MT.Rules.action(s2, (s2.prio && s2.prio.pid) || 'A', { type: 'pass' });
+  const ch1 = (s2.choices || [])[0];
+  if (!ch1 || ch1.kind !== 'ask' || ch1.pid !== 'A') return 'la question doit d’abord être posée au joueur actif : ' + JSON.stringify(ch1 && { kind: ch1.kind, pid: ch1.pid });
+  if (!/10 PV/.test(String(ch1.q || ''))) return 'A (20 PV) doit se voir demander 10 PV : ' + ch1.q;
+  H.yes = false; try { H.answer(s2); } finally { H.yes = true; }
+  const ch2 = (s2.choices || [])[0];
+  if (!ch2 || ch2.kind !== 'ask' || ch2.pid !== 'B') return 'après le refus de A, la question doit passer à B : ' + JSON.stringify(ch2 && { kind: ch2.kind, pid: ch2.pid });
+  if (!/11 PV/.test(String(ch2.q || ''))) return 'B (21 PV) doit payer 11 PV (moitié arrondie au supérieur) : ' + ch2.q;
+  H.resolve(s2);
+  if (s2.players.B.life !== 10) return 'B doit payer 11 PV (21 → 10) : ' + s2.players.B.life;
+  if ((s2.extraTurns || []).length) return 'un sort contré ne doit pas donner de tour supplémentaire : ' + JSON.stringify(s2.extraTurns);
+  const gY = s2.players.A.zones.graveyard.filter((x) => s2.cards[x].key === key).length;
+  if (gY !== 1) return 'le sort contré doit finir au cimetière : ' + gY;
+  if (s2.log.some((e) => /✋/.test(e.msg))) return 'aucun ✋ attendu : ' + s2.log.filter((e) => /✋/.test(e.msg))[0].msg.slice(0, 90);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
