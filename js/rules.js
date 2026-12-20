@@ -920,7 +920,7 @@
           const v = m[1] === 'cmc' ? ((s.db[c.key] || {}).cmc || 0) : m[1] === 'power' ? pv1.p : m[1] === 'toughness' ? pv1.t : pv1.p + pv1.t;
           return fgCmp(v, m[2], +m[3]);
         }
-        if ((m = x.match(/^counters_(GE|LE|EQ|GT|LT)(\d+)_([A-Z0-9]+)$/))) return fgCmp((c.counters || {})[FG_CTR[m[3]] || m[3].toLowerCase()] || 0, m[1], +m[2]);
+        if ((m = x.match(/^counters_(GE|LE|EQ|GT|LT)(\d+)_([A-Z0-9]+)$/))) { const ctrs = (zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || c.counters || {}; return fgCmp(ctrs[FG_CTR[m[3]] || m[3].toLowerCase()] || 0, m[1], +m[2]); } // LKI après la mort (Ochre Jelly)
         // « countersReceivedThisTurn_GE1_P1P1_You » (Kid Loki) / « …_Any_You » (La Forge) : marqueurs reçus ce
         // tour-ci par la carte, posés par le contrôleur de la statique (« You ») ou par n'importe qui.
         if ((m = x.match(/^countersReceivedThisTurn_(GE|LE|EQ|GT|LT)(\d+)_([A-Za-z0-9]+)(?:_(You|Opponent))?$/))) {
@@ -7860,7 +7860,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles'],
@@ -7983,7 +7983,7 @@
   function pstAdd(s, q, k, v) { const T = pst(s, q); if (T.n != null) T[k] = (T[k] || 0) + (v == null ? 1 : v); }
   const FGX_PP = /^(LifeTotal|CardsInHand|CardsInLibrary|CardsInGraveyard|LifeLostThisTurn|LifeGainedThisTurn|CardsDiscardedThisTurn|SpellsCastThisTurn|Amount|StartingLife|PoisonCounters|NonCombatDamageDealtThisTurn|DamageThisTurn)$/;
   const FGX_CP = /^(Card(Power|Toughness|ManaCost)(LKI)?|CardCounters\.[A-Z0-9_]+|CardTypes|CardNumColors)$/;
-  const FGX_D = /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCard|TriggeredCardLKICopy|TriggeredSpellAbility|Targeted|TargetedPlayer|TargetedCard|Remembered|RememberedLKI|Enchanted|Equipped|Sacrificed|You|Self)$/;
+  const FGX_D = /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCard|TriggeredCardLKICopy|TriggerRemembered|TriggeredSpellAbility|Targeted|TargetedPlayer|TargetedCard|Remembered|RememberedLKI|Enchanted|Equipped|Sacrificed|You|Self)$/;
   function fgxOk(base) { let m;
     if ((m = base.match(/^(\w+)\$(\w+(?:\.[A-Z0-9_]+)?)$/)) && FGX_D.test(m[1]) && (FGX_PP.test(m[2]) || FGX_CP.test(m[2]))) return true;
     if ((m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|Remembered|RememberedOwner)\$(Highest|Lowest)?(\w+)$/)) && FGX_PP.test(m[3])) return true;
@@ -8000,7 +8000,7 @@
       return k === 'LifeTotal' ? P.life : k === 'CardsInHand' ? P.zones.hand.length : k === 'CardsInLibrary' ? P.zones.library.length : k === 'CardsInGraveyard' ? P.zones.graveyard.length
         : k === 'LifeLostThisTurn' ? T.lost || 0 : k === 'LifeGainedThisTurn' ? T.gained || 0 : k === 'CardsDiscardedThisTurn' ? T.disc || 0 : k === 'SpellsCastThisTurn' ? (P.castT && s.turn && P.castT.n === s.turn.n ? P.castT.k : 0)
         : k === 'StartingLife' ? s.startLife || 20 : k === 'PoisonCounters' ? P.poison || 0 : k === 'NonCombatDamageDealtThisTurn' ? T.nc || 0 : k === 'DamageThisTurn' ? T.dmg || 0 : 1; };
-    const cp = (c, k) => { if (!c) return 0; const mm = k.match(/^CardCounters\.(\w+)$/); if (mm) return (c.counters || c.lastCounters || {})[FG_CTR[mm[1]] || mm[1].toLowerCase()] || 0;
+    const cp = (c, k) => { if (!c) return 0; const mm = k.match(/^CardCounters\.(\w+)$/); if (mm) return ((zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || c.counters || c.lastCounters || {})[FG_CTR[mm[1]] || mm[1].toLowerCase()] || 0;
       if (k === 'CardTypes') return ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'].filter((x) => isType(s.db, c, x)).length;
       if (k === 'CardNumColors') return permColors(s, c).length;
       return /ManaCost/.test(k) ? (s.db[c.key] || {}).cmc || 0 : zoneOf(s, c.id) === 'battlefield' ? (/Power/.test(k) ? pt(s, c).p : pt(s, c).t) : num(/Power/.test(k) ? info(s.db, c).power : info(s.db, c).toughness) || 0; };
@@ -8009,6 +8009,8 @@
         case 'TriggeredTarget': case 'Spawner>TriggeredTarget': return it.ctxOtherId && C(it.ctxOtherId) ? [{ card: C(it.ctxOtherId) }] : it.ctxPid ? [{ pid: it.ctxPid }] : [];
         case 'TriggeredPlayer': case 'TriggeredActivator': return it.ctxPid ? [{ pid: it.ctxPid }] : [];
         case 'TriggeredCard': case 'TriggeredCardLKICopy': return it.ctxId && C(it.ctxId) ? [{ card: C(it.ctxId) }] : [];
+        // « TriggerRemembered$CardCounters.P1P1 » (Ochre Jelly) : la carte retenue par le déclencheur différé / immédiat
+        case 'TriggerRemembered': return (((it && it.fgMemTrig) || []).slice(-1).concat((me && me.fgMem) || [])).filter((id) => C(id)).map((id) => ({ card: C(id) }));
         case 'TriggeredSpellAbility': { const y = it.ctxSid && s.stack.find((z) => z.sid === it.ctxSid); return y && y.cardId && C(y.cardId) ? [{ card: C(y.cardId) }] : y ? [{ card: { key: y.key, id: null } }] : []; }
         case 'Targeted': return tg.map((x) => (x.pid ? { pid: x.pid } : x.id ? { card: C(x.id) } : null)).filter((o) => o && (o.pid || o.card));
         case 'TargetedPlayer': return tg.filter((x) => x.pid).map((x) => ({ pid: x.pid }));
@@ -11889,8 +11891,11 @@
           const isTrigs = !!p.Defined && /^TriggeredCards$/.test(String(p.Defined).trim());
           const fromTrig = !!p.Defined && /TriggeredCard/i.test(p.Defined) && !isTrigs;
           const trigCard = fromTrig ? ((it.ctxId && s.cards[it.ctxId]) || (lki && lki[0] && lki[0].id ? s.cards[lki[0].id] : null)) : null;
+          // Defined$ DelayTriggerRemembered(LKI) : la carte retenue par le déclencheur différé (Ochre Jelly : la
+          // créature morte, copiée à la fin du tour) — retenue dans fgMem de la pseudo-carte, pas dans it.ctxId.
+          const delRem = !!p.Defined && /^DelayTriggerRemembered(LKI)?$/.test(String(p.Defined).trim());
           // Defined$ autre que Self (« Enchanted », Springheart Nantuko) : le script désigne la carte à copier
-          const defOth = !!p.Defined && !fromTrig && !isTrigs && !/^Self$/i.test(p.Defined);
+          const defOth = !!p.Defined && !fromTrig && !delRem && !isTrigs && !/^Self$/i.test(p.Defined);
           const trigBatch = isTrigs ? defd('TriggeredCards').map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield') : null;
           // Defined$ Valid <filtre> : chaque permanent du champ qui correspond est copié une fois (Ocelot Pride :
           // « for each token you control that entered this turn, create a token that's a copy of it »).
@@ -11912,6 +11917,12 @@
             const before = new Set(Object.keys(s.cards));
             copyToken(s, q, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '', copyMods);
             const made = Object.keys(s.cards).filter((id) => !before.has(id));
+            // WithCountersType$ / WithCountersAmount$ : le jeton copié arrive avec des marqueurs (Ochre Jelly : la
+            // moitié des marqueurs +1/+1 de la créature morte, arrondie au bas)
+            if (p.WithCountersType) for (const id of made) for (const ck of fgCtrNames(p.WithCountersType)) {
+              const cn = p.WithCountersAmount ? amt('WithCountersAmount') : 1;
+              if (cn > 0) addCtr(s, s.cards[id], ck, cn);
+            }
             // TokenAttacking$ True : le jeton arrive engagé et attaquant, sur le même défenseur que la copie.
             // TokenAttacking$ TriggeredAttackedTarget (Echoing Assault) : il attaque le joueur attaqué
             // par le déclencheur (ctxTgt), celui qu'a désigné AttackedTarget$ Player.
@@ -11977,7 +11988,7 @@
           const tgtGy = /Graveyard/.test(String(p.TgtZone || ''));
           const tgtCopy = (!p.Defined && !chSel && p.ValidTgts && (it.targets || []).length)
             ? (it.targets || []).map((t) => t && t.id && s.cards[t.id]).filter((x) => x && (onBf(x) || (tgtGy && zoneOf(s, x.id) === 'graveyard'))) : null;
-          const copyPool = tgtCopy && tgtCopy.length ? tgtCopy : (isTrigs ? trigBatch : defPool ? defPool : spellTgts ? spellTgts : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')));
+          const copyPool = tgtCopy && tgtCopy.length ? tgtCopy : (isTrigs ? trigBatch : defPool ? defPool : spellTgts ? spellTgts : fromTrig ? [trigCard].filter(Boolean) : delRem ? defd(p.Defined).map((o) => o.card).filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')));
           for (const c of copyPool) copyOne(c);
           break;
         }

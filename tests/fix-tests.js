@@ -39569,5 +39569,38 @@ t('Central Elevator : la recherche exclut chaque nom de porte déjà déverrouil
   return H.zone(s, valid) === 'hand' && !s.players.A.search ? true : 'un nom de porte verrouillée ne doit pas interdire la carte';
 });
 
+t('Ochre Jelly : jeton copie à la fin du tour avec la moitié des marqueurs +1/+1', () => {
+  const fx = { key: 'ochre-jelly-test', name: 'Ochre Jelly', type: 'Creature — Ooze', cost: '{X}{G}', cmc: 1, power: '0', toughness: '0',
+    text: "Trample\nThis creature enters with X +1/+1 counters on it.\nSplit — When this creature dies, if it had two or more +1/+1 counters on it, create a token that's a copy of it at the beginning of the next end step. The token enters with half that many +1/+1 counters on it, rounded down.",
+    forge: "Name:Ochre Jelly\nK:Trample\nK:etbCounter:P1P1:X\nSVar:X:Count$xPaid\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self+counters_GE2_P1P1 | TriggerZones$ Battlefield | Execute$ TrigDelayTrigger | TriggerDescription$ Split — When CARDNAME dies, if it had two or more +1/+1 counters on it, create a token that's a copy of it at the beginning of the next end step. The token enters with half that many +1/+1 counters on it, rounded down.\nSVar:TrigDelayTrigger:DB$ DelayedTrigger | Mode$ Phase | Phase$ End of Turn | ValidPlayer$ Player | RememberObjects$ TriggeredCardLKICopy | Execute$ TrigCopy | TriggerDescription$ Create a token that's a copy of it at the beginning of the next end step. That token enters with half that many +1/+1 counters on it, rounded down.\nSVar:TrigCopy:DB$ CopyPermanent | Defined$ DelayTriggerRememberedLKI | WithCountersType$ P1P1 | WithCountersAmount$ Y\nSVar:Y:TriggerRemembered$CardCounters.P1P1/HalfDown" };
+  const db2 = Object.assign({}, db, { 'ochre-jelly-test': fx });
+  const cov = MT.Rules.coverage(db2, 'ochre-jelly-test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const run = (ctrs) => {
+    const s = H.game(db2); s.turn.pid = 'A';
+    const id = H.add(s, 'A', 'ochre-jelly-test', 'battlefield');
+    s.cards[id].counters = { '+1/+1': ctrs };
+    const src = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const tok0 = Object.keys(s.cards).length;
+    MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[id], 10, false); MT.Rules.sba(s);
+    H.resolve(s);
+    const dead = H.zone(s, id) === 'graveyard';
+    MT.Rules.enter(s, 'end'); H.resolve(s);
+    const made = Object.keys(s.cards).slice(tok0).map((x) => s.cards[x]).filter((c) => c.token && s.db[c.key] && /Ochre Jelly/.test(s.db[c.key].name || ''));
+    return { s, dead, made, log: s.log.slice(-6).map((x) => x.msg) };
+  };
+  const a = run(5);
+  if (!a.dead) return 'la Gelée doit mourir';
+  if (a.made.length !== 1) return 'jeton copie attendu à la fin du tour : ' + a.made.length + ' | ' + JSON.stringify(a.log);
+  const ca = a.made[0];
+  const n = (ca.counters || {})['+1/+1'] || 0;
+  if (n !== 2) return 'marqueurs du jeton = ' + n + ' (2 attendus, moitié de 5 arrondie au bas)';
+  if (H.zone(a.s, ca.id) !== 'battlefield') return 'le jeton doit être sur le champ de bataille';
+  const b = run(1);
+  if (b.made.length !== 0) return 'un seul marqueur : aucun jeton attendu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
