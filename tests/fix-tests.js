@@ -39422,5 +39422,37 @@ t('Mister Negative : échange les points de vie avec l’adversaire ciblé et pi
   return true;
 });
 
+t('Wernog, Rider’s Chaplain : enquête à l’arrivée et au départ, avec un choix par adversaire', () => {
+  const name = "Wernog, Rider's Chaplain";
+  const cards = { ...db, wernog796: { name, cost: '{W}{B}', cmc: 2, type: 'Legendary Creature — Human', power: '1', toughness: '2',
+    text: `When ${name} enters or leaves the battlefield, each opponent may investigate. Each opponent who doesn’t loses 1 life. You investigate X times, where X is one plus the number of opponents who investigated this way.\nPartner—Friends forever` } };
+  const s = H.game3(cards);
+  const clues = (p) => s.players[p].zones.battlefield.filter((id) => s.cards[id].key === 'tok:named:clue').length;
+  const life = (p) => s.players[p].life;
+  const respond = (p, answer) => {
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.pid !== p || ch.kind !== 'ask') return false;
+    H.act(s, p, { type: 'choose', cid: ch.cid, answer });
+    return true;
+  };
+  const untilChoice = () => {
+    for (let i = 0; i < 12 && s.stack.length && !(s.choices || []).length; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  };
+  const id = H.add(s, 'A', 'wernog796', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  untilChoice();
+  if (!respond('B', true)) return 'aucun choix d’enquête pour le premier adversaire à l’arrivée';
+  if (clues('A') || clues('B') || life('C') !== 20) return 'un effet a eu lieu avant le dernier choix';
+  if (!respond('C', false)) return 'aucun choix d’enquête pour le second adversaire';
+  if (clues('A') !== 2 || clues('B') !== 1 || clues('C') !== 0 || life('B') !== 20 || life('C') !== 19) return 'mauvaise répartition des indices ou pertes de vie à l’arrivée';
+  const w = s.players.A.zones.battlefield.find((id) => s.cards[id].key === 'wernog796');
+  MT.State._.moveCard(s, 'A', w, { zone: 'exile' }, true);
+  untilChoice();
+  if (!respond('B', false) || !respond('C', false)) return 'choix d’enquête absents au départ vers l’exil';
+  if (clues('A') !== 3 || clues('B') !== 1 || clues('C') !== 0 || life('B') !== 19 || life('C') !== 18) return 'mauvaise répartition des indices ou pertes de vie au départ';
+  if (s.choices.length || s.log.some((x) => x.kind === 'manual')) return 'choix restant ou intervention manuelle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

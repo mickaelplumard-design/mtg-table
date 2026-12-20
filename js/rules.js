@@ -13704,7 +13704,30 @@
     if (mine && discarded.every((x) => mine.mv >= x.mv) && src && zoneOf(s, src.id) === 'battlefield'
       && !src.phased && (src.bfEntry || 0) === st.srcBfEntry) addCtr(s, src, '+1/+1', st.n);
   }
+  function opponentInvestigateNext(s, op) {
+    const pid = op.opps[op.i];
+    if (pid) {
+      addAsk(s, pid, 'Veux-tu enquêter ? Sinon, tu perds 1 PV.', op, op.key);
+      return;
+    }
+    const clue = Object.assign({ key: 'tok:named:clue', power: null, toughness: null, img: null }, NAMED_TOKENS.clue);
+    // Tous les adversaires choisissent avant de passer aux conséquences (101.4).
+    for (const q of op.yes) makeTokens(s, q, clue, 1);
+    for (const q of op.opps) if (!op.yes.includes(q)) {
+      const n = loseLife(s, q, 1);
+      if (n) L(s, q, `${pn(s, q)} perd ${n} PV (§0).`, [op.key], 'life');
+    }
+    // Chaque enquête est un événement distinct, notamment pour les remplacements de jetons.
+    for (let i = 0; i <= op.yes.length; i++) makeTokens(s, op.ctrl, clue, 1);
+  }
   function applyEffects(s, it, text, src) {
+    if (/^each opponent may investigate\.\s+each opponent who doesn['’]t loses 1 life\.\s+you investigate x times, where x is one plus the number of opponents who investigated this way\.?$/i.test(String(text || '').trim())) {
+      if (!it.dry) {
+        const opps = living(s).filter((q) => q !== it.ctrl).sort((a, b) => apnapIndex(s, a) - apnapIndex(s, b));
+        opponentInvestigateNext(s, { op: 'opponentInvestigate', ctrl: it.ctrl, key: it.key, opps, i: 0, yes: [] });
+      }
+      return;
+    }
     const drawDiscardCompare = String(text || '').trim().match(/^you and (?:the )?defending player each draw a card, then (?:each )?discard a card\.\s+put (\w+) \+1\/\+1 counters? on (?:cardname|this creature|this permanent) if you discarded the card with the (greatest|highest) mana value among those cards or tied for \2\.?$/i);
     if (drawDiscardCompare) {
       if (!it.dry) {
@@ -22138,6 +22161,13 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'opponentInvestigate') {
+      const op = ch.op;
+      if (yes) op.yes.push(ch.pid);
+      op.i++;
+      opponentInvestigateNext(s, op);
+      return;
+    }
     if (ch.op && ch.op.op === 'fgREOpt') { // « chaque adversaire peut … » (RepeatOptionalForEachPlayer : Tempting Contract, Tempt with …)
       const it0 = ch.op.it; const st = it0 && it0.fgRE; if (!st) return true;
       const ent = st.each[st.i]; if (!ent) return true;
