@@ -40746,5 +40746,62 @@ const KAIN822 = {"key":"kain822","name":"Kain, Traitorous Dragoon","nameFr":"Ka�
   });
 }
 
+{
+  const text = "At the beginning of combat on each opponent's turn, separate all creatures that player controls into two piles. Only creatures in the pile of their choice can attack this turn.";
+  const forge = [
+    'Name:Fight or Flight', 'ManaCost:3 W', 'Types:Enchantment',
+    'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ Player.Opponent | Execute$ TrigTwoPile | TriggerZones$ Battlefield | TriggerDescription$ ' + text,
+    'SVar:TrigTwoPile:DB$ TwoPiles | Defined$ TriggeredPlayer | Chooser$ TriggeredPlayer | ValidCards$ Creature | Zone$ Battlefield | Separator$ You | ChosenPile$ DBEffect',
+    'SVar:DBEffect:DB$ Effect | RememberObjects$ Remembered | StaticAbilities$ STCantAttack',
+    'SVar:STCantAttack:Mode$ CantAttack | ValidCard$ Creature.!IsRemembered | Description$ Only creatures in the pile of their choice can attack this turn.'
+  ].join('\n');
+  for (const withForge of [true, false]) t(`Fight or Flight (${withForge ? 'script présent' : 'Oracle seul'}) : seul le tas choisi peut attaquer`, () => {
+    const s = H.game({...db, fof: { key: 'fof', name: 'Fight or Flight', type: 'Enchantment', text, forge: withForge ? forge : '' },
+      runner: { key: 'runner', name: 'Test Runner', type: 'Creature', text: 'Haste', power: '2', toughness: '2' }});
+    const R = MT.Rules, move = MT.State._.moveCard;
+    const source = H.add(s, 'A', 'fof', 'battlefield');
+    const a = H.add(s, 'B', 'runner', 'battlefield'), b = H.add(s, 'B', 'runner', 'battlefield');
+    const begin = (pid) => {
+      s.turn.pid = pid;
+      R.enter(s, 'bcombat');
+      for (let i = 0; i < 8 && s.stack?.length && !s.choices?.length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    };
+    begin('A');
+    if (s.choices?.length || s.stack?.length) return 'ne se déclenche pas pendant le tour de A';
+    begin('B');
+    let ch = s.choices?.[0];
+    if (ch?.pid !== 'A' || ch.kind !== 'multi' || ch.items.length !== 2 || !ch.items.some((x) => x.v === a) || !ch.items.some((x) => x.v === b))
+      return 'A doit répartir les deux créatures de B';
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [a] });
+    ch = s.choices[0];
+    if (ch?.pid !== 'B' || ch.kind !== 'pick') return 'B doit choisir son tas';
+    H.act(s, 'B', { type: 'choose', cid: ch.cid, value: '1' });
+    if (s.choices.length) return 'le choix doit se terminer';
+    move(s, 'A', source, { zone: 'graveyard' }, true);
+    const lateHand = H.add(s, 'B', 'runner', 'hand');
+    move(s, 'B', lateHand, { zone: 'battlefield', pid: 'B' }, true);
+    const late = s.players.B.zones.battlefield.find((id) => id !== a && id !== b && s.cards[id].key === 'runner');
+    if (!late || !R.canAttack(s, s.cards[a]) || R.canAttack(s, s.cards[b]) || R.canAttack(s, s.cards[late]))
+      return 'seul le tas choisi peut attaquer, même après le départ de la source ou une arrivée avec célérité';
+    s.turn.step = 'attackers'; s.combat = { attackers: {}, pw: {}, blockers: {} }; s.prio = null;
+    for (const id of [b, a]) H.act(s, 'B', { type: 'attack', id, def: 'A' });
+    if (s.combat.attackers[b] || s.combat.attackers[a] !== 'A') return 'la déclaration doit appliquer la restriction';
+    const second = H.add(s, 'A', 'fof', 'battlefield');
+    begin('B'); // combat supplémentaire, sans annuler la première restriction
+    ch = s.choices?.[0];
+    if (ch?.pid !== 'A' || ch.kind !== 'multi') return 'le combat supplémentaire doit redéclencher le choix';
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [b] });
+    ch = s.choices?.[0];
+    if (ch?.pid !== 'B' || ch.kind !== 'pick') return 'B doit choisir le nouveau tas';
+    H.act(s, 'B', { type: 'choose', cid: ch.cid, value: '1' });
+    if (R.canAttack(s, s.cards[a]) || R.canAttack(s, s.cards[b])) return 'les deux restrictions doivent se cumuler';
+    move(s, 'A', second, { zone: 'graveyard' }, true);
+    R.enter(s, 'main2');
+    const turn = s.turn.n;
+    if (H.nextTurn(s) === turn || !R.canAttack(s, s.cards[b])) return 'la restriction expire à la fin du tour';
+    return !s.log.some((e) => /✋/.test(e.msg)) || 'effet laissé à faire à la main';
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

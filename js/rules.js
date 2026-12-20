@@ -250,6 +250,7 @@
       if ((w = cond.match(/^at the beginning of (your|each|each player's|each opponent's|the) draw step/))) { evs.push('draw'); f.who = who(w[1]); }
       if (/^at the beginning of (your )?(precombat|first) main phase/.test(cond)) { evs.push('main1'); f.who = 'you'; }
       if (/^at the beginning of combat on your turn/.test(cond)) { evs.push('combat'); f.who = 'you'; }
+      else if (/^at the beginning of combat on each opponent['’]s turn$/.test(cond)) { evs.push('combat'); f.who = 'opp'; }
       else if (/^at the beginning of each combat/.test(cond)) { evs.push('combat'); f.who = 'any'; }
       if ((w = cond.match(/^at the beginning of (your|each|each player's|each opponent's|the) end step/))) { evs.push('end'); f.who = who(w[1]); }
       if (/^whenever (a|an|another|one or more)( other)?( nontoken)? creatures?( you control)? enters?/.test(cond) || /^whenever (a|another)( nontoken)? creature enters the battlefield under your control/.test(cond)) {
@@ -14032,6 +14033,18 @@
     else if (aura) askDeathAttachments(s, pid, o, false);
   }
   function applyEffects(s, it, text, src) {
+    // Garder les deux clauses ensemble : le joueur actif choisit après la répartition.
+    if (/^separate all creatures that player controls into two piles\.\s+only creatures in the pile of their choice can attack this turn\.?$/i.test(String(text || '').trim())) {
+      if (!it.dry) {
+        const pid = it.ctxPid || s.turn.pid;
+        const creatures = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c));
+        if (creatures.length) addMulti(s, it.ctrl, 'Sépare les créatures en deux tas : coche celles du premier tas.',
+          creatures.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })),
+          { op: 'attackPiles', pid, visits: Object.fromEntries(creatures.map((c) => [c.id, c.bfEntry || 0])) }, it.key);
+        else restrictAttackPile(s, pid, []);
+      }
+      return;
+    }
     const doorWin = String(text || '').trim().match(/^surveil (\d+)\.\s+you win the game if there are (\w+) or more different names among unlocked doors of rooms you control\.?$/i);
     if (doorWin) {
       if (!it.dry) {
@@ -20569,6 +20582,10 @@
     s.nextCid = (s.nextCid || 0) + 1;
     s.choices.push({ cid: 'h' + s.nextCid, pid, kind: 'multi', q, items, op, key, n: 1 });
   }
+  function restrictAttackPile(s, pid, entries) {
+    const piles = s.turn.attackPiles || (s.turn.attackPiles = []);
+    piles.push({ pid, allowed: Object.fromEntries(entries) });
+  }
   function chooseCounterRemoval(s, pid, key, ctr, forge) {
     const items = bfCards(s).filter((c) => c.ctrl === pid && (c.counters || {})[ctr] > 0 && !ctrLocked(s, c, ctr))
       .map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c) }));
@@ -21068,6 +21085,13 @@
     if (o.op === 'fgCloak') { const me = s.cards[o.srcId]; const id = values.find((x) => ch.items.some((y) => y.v === x)) || (ch.items[0] || {}).v; if (!me) return;
       if (id && s.cards[id]) { cloak(s, ch.pid, id, me); if (o.mem) me.fgMem = (me.fgMem || []).concat(id); }
       const fe = fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); return; }
+    if (o.op === 'attackPiles') {
+      const piles = [ch.items.filter((x) => values.includes(x.v)), ch.items.filter((x) => !values.includes(x.v))];
+      const labels = piles.map((p, i) => `Tas ${i + 1} : ${p.map((x) => x.label).join(', ') || '(vide)'}`);
+      addPick(s, o.pid, 'Seul le tas choisi pourra attaquer ce tour-ci.', ['1', '2'],
+        { op: 'attackPile', piles: piles.map((p) => p.map((x) => [x.v, o.visits[x.v]])) }, ch.key, 0, labels);
+      return;
+    }
     if (o.op === 'fgPiles') { const st = o.st; const me = s.cards[st.srcId]; if (!me) return; st.p1 = st.pool.filter((x) => values.includes(x)); st.p2 = st.pool.filter((x) => !values.includes(x));
       const nm = (l) => l.map((x) => St().cardName(s, s.cards[x])).join(', ') || '(vide)';
       L(s, ch.pid, `${pn(s, ch.pid)} sépare en deux tas : ${st.faceDown ? st.p1.length + ' carte(s) face cachée' : nm(st.p1)} / ${nm(st.p2)}.`, [], 'sys');
@@ -22466,6 +22490,12 @@
         }
       } else L(s, ch.pid, `§0 : voyage dans le temps — rien ne change pour §1.`, [ch.key, c.key]);
       fgTimeTravel(s, o.it, o.srcId, o.ids || [], o.rest || null, o.lki || [], o.ti || 0, o.left || 0);
+      return true;
+    }
+    if (o.op === 'attackPile') {
+      if (value !== '1' && value !== '2') return false;
+      restrictAttackPile(s, ch.pid, o.piles[+value - 1]);
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit le tas ${value} : seules ses créatures peuvent attaquer ce tour-ci (§0).`, [ch.key]);
       return true;
     }
     if (o.op === 'fgPick') { // ChooseColor / ChoosePlayer / ChooseNumber, puis suite de la chaîne Forge
@@ -24508,6 +24538,7 @@
   }
   function canAttack(s, c, atk) {
     if (!c || !c.key || !isCreature(s.db, c) || c.tapped) return false;
+    if (s.turn?.attackPiles?.some((p) => p.pid === c.ctrl && p.allowed[c.id] !== (c.bfEntry || 0))) return false;
     if (s.turn && s.turn.landsOnlyCombat && !isType(s.db, c, 'Land')) return false;
     const k = kwOf(s, c);
     if (k.defender && !k.attackDef && !fgStat(s, 'CanAttackDefender', { card: c })) return false;
