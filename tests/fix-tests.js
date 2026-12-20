@@ -40021,5 +40021,47 @@ t('Chandra, Heart of Fire : −9 exile les éphémères/rituels rouges (cimetiè
   } finally { Math.random = rnd0; H.multiValues = null; H.pickValue = null; }
 });
 
+t('Crashing Wave : maîtrise de l’eau X, engagement ciblé puis répartition sur les créatures adverses engagées', () => {
+  const wave = { name: 'Crashing Wave', type: 'Sorcery', cost: '{U}{U}', cmc: 2,
+    text: 'As an additional cost to cast this spell, waterbend {X}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)\nTap up to X target creatures, then distribute three stun counters among any number of tapped creatures your opponents control. (If a permanent with a stun counter would become untapped, remove one from it instead.)',
+    forge: 'Name:Crashing Wave\nS:Mode$ RaiseCost | ValidCard$ Card.Self | Activator$ You | Type$ Spell | Cost$ Waterbend<X> | EffectZone$ All | Description$ As an additional cost to cast this spell, waterbend {X}.\nA:SP$ Tap | TargetMin$ 0 | TargetMax$ X | TgtPrompt$ Select up to X target creatures to tap | ValidTgts$ Creature | SubAbility$ DBPutCounter\nSVar:DBPutCounter:DB$ PutCounter | Choices$ Creature.tapped+OppCtrl | ChoiceTitle$ Choose any number of tapped creatures your opponents control to distribute counters to | CounterType$ STUN | CounterNum$ 3 | ChoiceAmount$ 3 | DividedAsYouChoose$ 3\nSVar:X:Count$xPaid' };
+  for (const [forge, x, fizzle] of [[wave.forge, 2, false], ['', 0, false], ['', 1, true]]) {
+    const s = H.game({ ...db, crashingWave: { ...wave, forge } }); s.turn = { pid: 'A', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    for (const p of Object.values(s.players)) p.zones.battlefield = [];
+    H.lands(s, 'A', k('Island'), 2);
+    const own1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const own2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const aim = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const old = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[old].tapped = true;
+    const other = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[other].tapped = !x;
+    const id = H.add(s, 'A', 'crashingWave', 'hand');
+    if (MT.Rules.castCheck(s, 'A', id, { x: 3 }).ok) return 'X=3 est accepté sans ressources pour le coût supplémentaire';
+    H.act(s, 'A', { type: 'cast', id });
+    const ask = s.choices.find((ch) => ch.kind === 'pick');
+    if (!ask || s.stack.length || s.cards[own1].tapped) return 'X doit être demandé avant le paiement';
+    H.act(s, 'A', { type: 'choose', cid: ask.cid, value: '3' });
+    if (!s.choices.includes(ask) || s.stack.length) return 'le choix d’un X impayable ne doit pas consommer la question';
+    H.act(s, 'A', { type: 'choose', cid: ask.cid, value: String(x) });
+    const it = s.stack.find((o) => o.cardId === id);
+    if (!it || it.nT !== x || !!it.needT !== !!x) return 'X doit fixer le nombre maximal de cibles : ' + (it && it.nT);
+    if (x) {
+      if ([own1, own2].filter((c) => s.cards[c].tapped).length !== x) return 'le coût de maîtrise de l’eau n’a pas engagé le bon nombre de créatures';
+      H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: aim }, { id: aim }] });
+      if (!it.needT) return 'une même créature ne peut pas être ciblée deux fois';
+      H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: aim }] });
+      if (it.needT) return 'une seule cible doit rester possible pour X=2';
+      if (fizzle) s.cards[aim].kwTemp = { hexproof: true };
+    }
+    const b = x ? aim : other;
+    H.multiValues = [old, b]; H.pickValue = '1';
+    try { H.resolve(s); } finally { H.multiValues = null; H.pickValue = null; }
+    if (!!s.cards[aim].tapped !== (!!x && !fizzle)) return 'la créature n’a pas été engagée selon le choix de cibles';
+    const stun = (id) => (s.cards[id].counters || {}).stun || 0;
+    if (fizzle) { if (stun(old) || stun(aim)) return 'une cible devenue illégale ne doit permettre aucune répartition'; continue; }
+    if (stun(old) + stun(b) !== 3 || !stun(old) || !stun(b) || stun(own1) || stun(own2)) return 'les trois marqueurs doivent être répartis entre les deux adverses engagées';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
