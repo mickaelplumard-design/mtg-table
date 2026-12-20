@@ -39962,5 +39962,64 @@ t('Comet, Stellar Pup : dé de loyauté — 5 blesse (cible choisie), 6 donne de
   } finally { Math.random = rnd0; H.pickValue = null; }
 });
 
+// Lot 808. Chandra, Heart of Fire : statiques Forge numérotées « Play1 / Play2 » (sans SVar dans le script servi,
+// le filtre de deck.js/forge-base.js retire les lignes SVar:Play*) traitées comme « Play ». Sans cela l'ultimate
+// « −9 » partait en « ✋ À faire à la main » : la recherche cimetière + bibliothèque ne trouvait aucune carte.
+t('Chandra, Heart of Fire : −9 exile les éphémères/rituels rouges (cimetière + bibliothèque), mélange, permet de les lancer ce tour-ci et ajoute six {R}', () => {
+  const forgeC = "Name:Chandra, Heart of Fire\nA:AB$ Discard | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | Mode$ Hand | Defined$ You | SubAbility$ DBDig | StackDescription$ SpellDescription | SpellDescription$ Discard your hand, then exile the top three cards of your library. Until end of turn, you may play cards exiled this way.\nSVar:DBDig:DB$ Dig | DigNum$ 3 | ChangeNum$ All | ChangeValid$ Card | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | Name$ Chandra, Heart of Fire's Effect — +1 May Play | RememberObjects$ Remembered | StaticAbilities$ Play | SubAbility$ DBCleanup | ForgetOnMoved$ Exile\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nA:AB$ DealDamage | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | ValidTgts$ Any | NumDmg$ 2 | SpellDescription$ CARDNAME deals 2 damage to any target.\nA:AB$ ChangeZone | Cost$ SubCounter<9/LOYALTY> | Planeswalker$ True | Ultimate$ True | Origin$ Graveyard,Library | Destination$ Exile | ChangeType$ Instant.Red,Sorcery.Red | RememberChanged$ True | ChangeNum$ Z | SubAbility$ DBEffect2 | StackDescription$ SpellDescription | SpellDescription$ Search your graveyard and library for any number of red instant and/or sorcery cards, exile them, then shuffle. You may cast them this turn. Add six {R}.\nSVar:DBEffect2:DB$ Effect | Name$ Chandra, Heart of Fire's Effect — Ultimate May Cast | RememberObjects$ Remembered | StaticAbilities$ Play2 | SubAbility$ DBMana | ForgetOnMoved$ Exile\nSVar:DBMana:DB$ Mana | Produced$ R | Amount$ 6 | SubAbility$ DBCleanup | StackDescription$ None\nSVar:X:Count$ValidGraveyard Instant.Red+YouOwn,Sorcery.Red+YouOwn\nSVar:Y:Count$ValidLibrary Instant.Red+YouOwn,Sorcery.Red+YouOwn\nSVar:Z:SVar$X/Plus.Y";
+  const txtC = "+1: Discard your hand, then exile the top three cards of your library. Until end of turn, you may play cards exiled this way.\n+1: Chandra deals 2 damage to any target.\n−9: Search your graveyard and library for any number of red instant and/or sorcery cards, exile them, then shuffle. You may cast them this turn. Add six {R}.";
+  const dbC = Object.assign({}, db, { chandra: { key: 'chandra', name: 'Chandra, Heart of Fire', type: 'Legendary Planeswalker — Chandra', cost: '{3}{R}{R}', cmc: 5, loyalty: '5', text: txtC, forge: forgeC } });
+  const cov = MT.Rules.coverage(dbC, 'chandra');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(dbC);
+    const id = H.add(s, 'A', 'chandra', 'battlefield'); s.cards[id].counters = { 'loyauté': 9 };
+    const g1 = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+    const l1 = H.add(s, 'A', k('Lightning Bolt'), 'library');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    const blue = H.add(s, 'A', k('Counterspell'), 'library');
+    s.prio = { pid: 'A', passed: [] };
+    return [s, id, g1, l1, bear, blue];
+  };
+  const inZone = (s, pid, zone) => s.players[pid].zones[zone].map((x) => s.cards[x] && s.db[s.cards[x].key].name);
+  const rnd0 = Math.random;
+  try {
+    // tous les éphémères/rituels rouges choisis : cimetière + bibliothèque → exil, 6 {R}, permission de les lancer
+    let [s, id, g1, l1, bear, blue] = mk();
+    H.act(s, 'A', { type: 'activate', id, idx: 2 });
+    if (!s.stack.length) return 'l’ultimate −9 ne va pas sur la pile';
+    H.multiValues = [g1, l1]; H.resolve(s); H.multiValues = null;
+    const ex = inZone(s, 'A', 'exile');
+    if (ex.filter((n) => n === 'Lightning Bolt').length !== 2) return 'deux Lightning Bolt attendus en exil — ' + JSON.stringify(ex) + ' | ' + JSON.stringify(H.log(s, 8));
+    if (inZone(s, 'A', 'graveyard').includes('Grizzly Bears') === false) return 'la créature du cimetière ne doit pas être exilée';
+    if (!inZone(s, 'A', 'library').includes('Counterspell')) return 'l’éphémère bleu doit rester dans la bibliothèque';
+    if ((s.players.A.pool || {}).R !== 6) return 'six {R} attendus, réserve : ' + JSON.stringify(s.players.A.pool);
+    const exIds = s.players.A.zones.exile;
+    const may = exIds.filter((x) => s.cards[x].mayPlay && s.cards[x].mayPlay.until === 'turn');
+    if (may.length !== 2) return 'les deux cartes exilées doivent être jouables ce tour-ci — ' + JSON.stringify(exIds.map((x) => s.cards[x].mayPlay));
+    const chk = MT.Rules.castCheck(s, 'A', may[0]);
+    if (!chk.ok) return 'Lightning Bolt exilé devrait être lançable avec la réserve : ' + JSON.stringify(chk).slice(0, 200);
+    // « any number » : n'en exiler qu'un seul, l'autre reste dans la bibliothèque (qui est mélangée)
+    [s, id, g1, l1, bear, blue] = mk();
+    const libBefore = s.players.A.zones.library.slice();
+    H.act(s, 'A', { type: 'activate', id, idx: 2 });
+    H.multiValues = [g1]; H.resolve(s); H.multiValues = null;
+    const ex2 = inZone(s, 'A', 'exile');
+    if (ex2.length !== 1 || ex2[0] !== 'Lightning Bolt') return 'un seul éphémère choisi → un seul en exil — ' + JSON.stringify(ex2);
+    if (!inZone(s, 'A', 'library').includes('Lightning Bolt')) return 'le second Lightning Bolt non choisi doit rester dans la bibliothèque';
+    if (!inZone(s, 'A', 'library').includes('Counterspell')) return 'Counterspell doit rester dans la bibliothèque';
+    if (s.players.A.zones.library.length !== 2) return 'bibliothèque attendue à 2 cartes, ' + s.players.A.zones.library.length;
+    if (s.players.A.zones.library.every((x) => libBefore.includes(x))) return 'la recherche dans la bibliothèque doit la mélanger';
+    if ((s.players.A.pool || {}).R !== 6) return 'six {R} attendus même avec une seule carte choisie';
+    // la permission tombe à la fin du tour : la carte reste exilée mais n'est plus jouable
+    const exId = s.players.A.zones.exile[0];
+    H.nextTurn(s);
+    if (s.cards[exId].mayPlay && s.cards[exId].mayPlay.until) return 'la permission de jouer depuis l’exil doit expirer à la fin du tour';
+    if (MT.Rules.castCheck(s, 'A', exId).ok) return 'Lightning Bolt exilé ne doit plus être lançable au tour suivant (sans mana ni permission)';
+    return true;
+  } finally { Math.random = rnd0; H.multiValues = null; H.pickValue = null; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

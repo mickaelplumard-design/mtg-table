@@ -8829,7 +8829,10 @@
       // corpus l'utilisent) : « tu peux jouer les cartes mémorisées (ce tour-ci) ». Sans cette reconnaissance,
       // fgWhy refusait « effet statique Play » et la carte retombait sur la lecture du texte, clauses
       // conditionnelles comprises (Bonehoard Dracosaur : les deux jetons restaient « à faire à la main »).
-      if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null, impHost: p.ImprintOnHost === 'True' }); continue; }
+      // Forge numérote les statiques standard d'une même carte en plusieurs exemplaires : Play1, Play2… (le
+      // filtre de deck.js/forge-base.js retire les lignes SVar:Play* du script servi, donc « Play2 » arrive sans
+      // SVar) — même sens que « Play » (Chandra, Heart of Fire ; Ignite the Future ; Oracle's Vault).
+      if (!sc.svar[n] && /^Play\d*$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null, impHost: p.ImprintOnHost === 'True' }); continue; }
       // Ancien script d'Urabrask (sans SVar:PlayOpp) : même statique, jouée par le PROPRIÉTAIRE de la carte (MayPlayPlayer$ CardOwner).
       if (!sc.svar[n] && /^PlayOpp$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True', MayPlayPlayer: 'CardOwner' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
@@ -20911,6 +20914,9 @@
         else if (o.to === 'exile') { St().moveCard(s, o.ctrl, v, { zone: 'exile' }, true); L(s, o.ctrl, `§0 est exilé(e).`, [c.key]); }
         else { St().moveCard(s, o.ctrl, v, { zone: 'hand' }, true); L(s, o.ctrl, `§0 retourne dans la main de ${pn(s, c.owner)}.`, [c.key]); }
       }
+      // « … search your graveyard and library …, exile them, then shuffle » (Chandra, Heart of Fire) : changer de
+      // zone depuis la bibliothèque mélange celle-ci (Forge ChangeZone le fait par défaut, comme nos recherches).
+      if ((o.zones || []).includes('library') && o.to !== 'library') { St().shuffleLib(s, o.ctrl); L(s, o.ctrl, `${pn(s, o.ctrl)} mélange sa bibliothèque.`, [], 'sys'); }
       if (o.rest && o.it) { const me = s.cards[o.srcId]; const fe = fgEntry(s, o.it); if (me && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
       return;
     }
