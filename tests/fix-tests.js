@@ -40696,5 +40696,55 @@ const C821PANTER = {"key":"pantpu821","name":"Black Panther, Most Dangerous","na
   });
 }
 
+{
+// Lot 822 — Kain, Traitorous Dragoon : « that player gains control of Kain. If they do, you draw that many cards,
+// create that many tapped Treasure tokens, then lose that much life. » Le contrôle lu depuis NewController$ TriggeredTarget
+// était refusé par fgWhy (« contrôle ») : la cible déclenchée (le joueur blessé) donne le contrôle, et X = TriggerCount$DamageAmount.
+const KAIN822 = {"key":"kain822","name":"Kain, Traitorous Dragoon","nameFr":"Kaïn, chevalier dragon torturé","type":"Legendary Creature — Human Knight","typeFr":null,"cost":"{2}{B}","cmc":3,"power":"2","toughness":"4","loyalty":null,"layout":"normal",
+  "text":"Jump — During your turn, Kain has flying.\nWhenever Kain deals combat damage to a player, that player gains control of Kain. If they do, you draw that many cards, create that many tapped Treasure tokens, then lose that much life.",
+  "textFr":null,
+  "forge":["Name:Kain, Traitorous Dragoon",
+    "S:Mode$ Continuous | AffectedDefined$ Self | AddKeyword$ Flying | Condition$ PlayerTurn | Description$ Jump — During your turn, NICKNAME has flying.",
+    "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | TriggerZones$ Battlefield | Execute$ TrigControl | TriggerDescription$ Whenever Kain deals combat damage to a player, that player gains control of Kain. If they do, you draw that many cards, create that many tapped Treasure tokens, then lose that much life.",
+    "SVar:TrigControl:DB$ GainControl | Defined$ Self | NewController$ TriggeredTarget | RememberControlled$ True | SubAbility$ DBDraw",
+    "SVar:DBDraw:DB$ Draw | NumCards$ X | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ GE1 | SubAbility$ DBToken",
+    "SVar:DBToken:DB$ Token | TokenScript$ c_a_treasure_sac | TokenAmount$ X | TokenTapped$ True | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ GE1 | SubAbility$ DBLoseLife",
+    "SVar:DBLoseLife:DB$ LoseLife | Defined$ You | LifeAmount$ X | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ GE1 | SubAbility$ DBCleanup",
+    "SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True",
+    "SVar:X:TriggerCount$DamageAmount"].join('\n')};
+  t('Kain, Traitorous Dragoon : le joueur blessé gagne Kain, puis pioche, jetons Trésor engagés et perte de PV', () => {
+    const db2 = Object.assign({}, db, { kain822: KAIN822 });
+    const cov = MT.Rules.coverage(db2, 'kain822');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+    const s = H.game(db2); s.turn = { pid: 'A', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.players.A.zones.battlefield = []; s.players.A.zones.hand = [];
+    const kn = H.add(s, 'A', 'kain822', 'battlefield');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+    const hand0 = s.players.A.zones.hand.length;
+    MT.Rules.dealDamage(s, s.cards[kn], 'A', { pid: 'B' }, 2, true);
+    H.resolve(s);
+    if (s.cards[kn].ctrl !== 'B') return 'Kain doit passer sous le contrôle de B (contrôleur ' + s.cards[kn].ctrl + ')';
+    const pioche = s.players.A.zones.hand.length - hand0;
+    if (pioche !== 2) return 'A doit piocher 2 cartes (' + pioche + ' pioche(s))';
+    const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+    if (toks.length !== 2) return '2 jetons Trésor attendus (' + toks.length + ')';
+    if (!toks.every((c) => c.tapped)) return 'les jetons Trésor doivent arriver engagés';
+    if (s.players.A.life !== 18) return 'A doit perdre 2 PV (vie ' + s.players.A.life + ' au lieu de 18)';
+    if (s.players.B.life !== 18) return 'B doit avoir 18 PV (vie ' + s.players.B.life + ')';
+    if (s.log.some((e) => /✋/.test(e.msg))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 8));
+    // cas négatif : des blessures hors combat ne déclenchent rien
+    const s2 = H.game(db2); s2.turn = { pid: 'A', n: 10, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+    s2.players.A.zones.battlefield = []; s2.players.A.zones.hand = [];
+    const kn2 = H.add(s2, 'A', 'kain822', 'battlefield');
+    for (let i = 0; i < 5; i++) H.add(s2, 'A', k('Forest'), 'library');
+    MT.Rules.dealDamage(s2, s2.cards[kn2], 'A', { pid: 'B' }, 2, false);
+    H.resolve(s2);
+    if (s2.cards[kn2].ctrl !== 'A') return 'des blessures hors combat ne doivent pas changer le contrôle de Kain';
+    if (s2.players.A.zones.hand.length !== 0) return 'des blessures hors combat ne doivent pas faire piocher';
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
