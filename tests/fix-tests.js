@@ -38722,5 +38722,36 @@ t('Vivien on the Hunt : +1 meule 5 cartes puis renvoie n\'importe quel nombre de
   return true;
 });
 
+// Luck Bobblehead : RollDice MaxRollsResults (dés tombés sur la face maximale) + Count$Valid Card.Bobblehead
+t("Luck Bobblehead : X dés, Trésors pour les pairs, victoire si sept 6", () => {
+  const key = k('Luck Bobblehead');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mk = (n, odds) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 60 + n, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const bobs = []; for (let i = 0; i < n; i++) bobs.push(H.add(s, 'A', key, 'battlefield'));
+    for (const b of bobs) s.cards[b].summoned = 0;
+    const land = H.add(s, 'A', k('Forest'), 'battlefield');
+    H.act(s, 'A', { type: 'tapMana', id: land });
+    const old = Math.random; let i = 0; Math.random = () => odds[i++ % odds.length];
+    try { H.act(s, 'A', { type: 'activate', id: bobs[0], idx: 1 }); H.resolve(s); } finally { Math.random = old; }
+    return s;
+  };
+  // deux Bobbleheads → X = 2 : dés 2 et 4 (deux pairs) → 2 Trésors engagés, pas de victoire
+  const s1 = mk(2, [0.2, 0.6]);
+  const toks = bfCardsOf(s1, 'A').filter((c) => c.token);
+  if (toks.length !== 2) return 'X=2, deux pairs : ' + toks.length + ' jeton(s) (2 attendus)';
+  if (!toks.every((t) => t.tapped)) return 'les Trésors doivent arriver engagés';
+  if (!toks.every((t) => /Treasure/.test(String((s1.db[t.key] || {}).name || '')))) return 'jeton inattendu : ' + (s1.db[toks[0].key] || {}).name;
+  if (s1.players.B.lost) return 'victoire sans sept 6';
+  // sept Bobbleheads → X = 7 : six 6 et un 5 → MaxRolls = 6, pas de victoire ; sept 6 → victoire
+  const s2 = mk(7, [0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.75]);
+  if (s2.players.B.lost) return 'victoire avec seulement six 6 (MaxRolls=6)';
+  const s3 = mk(7, [0.99]);
+  if (!s3.players.B.lost) return 'pas de victoire avec sept 6 (MaxRolls=7)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
