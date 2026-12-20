@@ -8748,7 +8748,11 @@
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'déclencheur: ' + w;
         out.push({ k: 'trig', tp }); continue;
       }
-      if (!fgTOk(sc, tp) || !tp.Execute || !tp.TriggerDescription || !/^(?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*,/i.test(tp.TriggerDescription)) return 'déclencheur ' + tp.Mode;
+      // Déclencheur d'un effet Forge dont la description est une fin de phrase (« Exile those tokens when
+      // EFFECTSOURCE leaves the battlefield. », Mysterio) : elle ne commence pas par When, mais le Mode$
+      // ChangesZone et le ValidCard$ EffectSource portent bien le déclenchement.
+      const effSrcTr = /\bEffectSource\b/.test(String(tp.ValidCard || '')) && /\bwhen\b[^.,]*\bleaves the battlefield\b/i.test(String(tp.TriggerDescription || ''));
+      if (!fgTOk(sc, tp) || !tp.Execute || !tp.TriggerDescription || !(effSrcTr || /^(?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*,/i.test(tp.TriggerDescription))) return 'déclencheur ' + tp.Mode;
       if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'déclencheur: ' + w;
       out.push({ k: 'trig', tp });
     }

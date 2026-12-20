@@ -39269,5 +39269,47 @@ t('Spirit of Resilience : +1/+1 puis copie optionnelle d’une carte sortie du c
   return true;
 });
 
+// Mysterio, Master of Illusion : « When Mysterio enters, create a 3/3 blue Illusion Villain creature token for each
+// nontoken Villain you control. Exile those tokens when Mysterio leaves the battlefield. »
+// (Forge : Token | TokenAmount$ X | RememberTokens$ True → Effect | RememberObjects$ RememberedLKI | Triggers$ TrigExile,
+//  le déclencheur étant décrit par sa fin de phrase « Exile those tokens when EFFECTSOURCE leaves the battlefield. »)
+t('Mysterio, Master of Illusion : un jeton Illusion Villain par Villain non-jeton, exilés à son départ', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Ultimate Green Goblin'), 'battlefield');
+  H.add(s, 'A', k('Taskmaster, Mercenary Mimic'), 'battlefield');
+  const mys = H.add(s, 'A', k('Mysterio, Master of Illusion'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: mys, free: true });
+  H.resolve(s);
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋) : ' + JSON.stringify(H.log(s, 5));
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token);
+  if (toks.length !== 3) return '3 jetons attendus (Mysterio + 2 autres Villain), obtenus ' + toks.length;
+  for (const tk of toks) {
+    const d = s.db[tk.key] || {};
+    if (!/Illusion Villain/.test(d.type || '')) return 'type du jeton : ' + d.type;
+    const p = MT.Rules.pt(s, tk);
+    if (p.p !== 3 || p.t !== 3) return 'jeton ' + p.p + '/' + p.t + ' au lieu de 3/3';
+  }
+  const tokIds = toks.map((c) => c.id);
+  // Mysterio quitte le champ de bataille : les jetons créés par lui sont exilés (ils cessent d'exister)
+  MT.State._.moveCard(s, 'A', mys, { zone: 'graveyard' }, false);
+  for (let i = 0; i < 30 && (s.stack || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+  if (s.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle au départ (✋) : ' + JSON.stringify(H.log(s, 6));
+  const restants = bfCardsOf(s, 'A').filter((c) => tokIds.includes(c.id));
+  if (restants.length) return 'les jetons ne sont pas exilés au départ de Mysterio (' + restants.length + ' restant(s))';
+  if (toks.some((tk) => MT.State._.locate(s, tk.id))) return 'un jeton est resté dans une zone au lieu d’être exilé';
+  // Un jeton Villain déjà sur le champ de bataille ne compte pas (« nontoken Villain »)
+  const s2 = H.game(db);
+  const td = Object.assign({ key: 'tok:fg:u_3_3_illusion_villain' }, MT.FG_TOKENS.u_3_3_illusion_villain);
+  s2.db[td.key] = td; s2.dbRev = (s2.dbRev || 0) + 1;
+  H.add(s2, 'A', td.key, 'battlefield', { token: true });
+  const mys2 = H.add(s2, 'A', k('Mysterio, Master of Illusion'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: mys2, free: true });
+  H.resolve(s2);
+  if (s2.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle signalée (✋) dans le 2e essai : ' + JSON.stringify(H.log(s2, 5));
+  const toks2 = bfCardsOf(s2, 'A').filter((c) => c.token);
+  if (toks2.length !== 2) return '1 seul jeton attendu (Mysterio, le jeton Villain ne compte pas) : ' + toks2.length + ' au total';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
