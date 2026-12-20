@@ -38950,5 +38950,44 @@ t('Moonlit Meditation : jetons remplacés par des copies du permanent enchanté 
   } finally { H.pickValue = old; }
 });
 
+t('Zoyowa Lava-Tongue : après être descendu, chaque adversaire peut payer ; seul un refus prend 3 blessures', () => {
+  const key = 'test:zoyowa787';
+  const trigger = 'At the beginning of your end step, if you descended this turn, each opponent may discard a card or sacrifice a permanent. CARDNAME deals 3 damage to each opponent who didn’t.';
+  const d = Object.assign({}, db, { [key]: { name: 'Zoyowa Lava-Tongue', type: 'Legendary Creature — Goblin Warlock', power: '2', toughness: '2', cost: '{B}{R}', cmc: 2,
+    text: 'Deathtouch\n' + trigger.replace('CARDNAME', 'Zoyowa Lava-Tongue'), forge: [
+      'Name:Zoyowa Lava-Tongue', 'K:Deathtouch',
+      'T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You.descended | TriggerZones$ Battlefield | Execute$ Choice | TriggerDescription$ ' + trigger,
+      'SVar:Choice:DB$ GenericChoice | Choices$ PaySac,PayDiscard | TempRemember$ Chooser | Defined$ Opponent | AILogic$ PayUnlessCost | DamageMap$ True',
+      'SVar:PaySac:DB$ DealDamage | NumDmg$ 3 | Defined$ Remembered | UnlessCost$ Sac<1/Permanent> | UnlessPayer$ Remembered',
+      'SVar:PayDiscard:DB$ DealDamage | NumDmg$ 3 | Defined$ Remembered | UnlessCost$ Discard<1/Card> | UnlessPayer$ Remembered'
+    ].join('\n') } });
+  const start = () => { const s = H.game3(d); s.choices = []; H.add(s, 'A', key, 'battlefield'); return s; };
+  const end = (s) => { s.turn.step = 'end'; MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+    for (let i = 0; i < 12 && s.stack.length && !s.choices.length; i++) H.act(s, s.prio.pid, { type: 'pass' }); };
+  const no = start(); end(no); if (no.choices.length || no.stack.length) return 'déclenchement sans descente';
+  for (const [first, second] of [['sac', 'disc'], ['sac', 'none'], ['none', 'none']]) {
+    const s = start();
+    const forest = H.add(s, 'B', k('Forest'), 'battlefield');
+    const card = H.add(s, 'C', k('Island'), 'hand');
+    const cost = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    MT.State._.moveCard(s, 'A', cost, { zone: 'graveyard' }, true);
+    const life = Object.fromEntries(s.order.map((q) => [q, s.players[q].life]));
+    const pick = (pid, value) => {
+      const ch = s.choices[0]; if (!ch || ch.pid !== pid || !(ch.options || []).includes(value)) return false;
+      H.act(s, pid, { type: 'choose', cid: ch.cid, value }); return true;
+    };
+    end(s);
+    if (!pick('B', first) || first === 'sac' && !pick('B', forest)) return 'choix de B indisponible (dont le sacrifice du terrain)';
+    if (s.players.B.life !== life.B) return 'blessures infligées avant le choix de C';
+    if (!pick('C', second)) return 'C n’a pas son propre choix';
+    if (second === 'disc') { const ch = s.choices[0]; if (!ch || ch.kind !== 'discard' || ch.pid !== 'C') return 'pas de choix de défausse'; H.act(s, 'C', { type: 'choose', cid: ch.cid, id: card }); }
+    if (H.zone(s, forest) !== (first === 'sac' ? 'graveyard' : 'battlefield') || H.zone(s, card) !== (second === 'disc' ? 'graveyard' : 'hand')) return 'mauvais déplacement';
+    if (s.choices.length || s.players.A.life !== life.A || s.players.B.life !== life.B - (first === 'none' ? 3 : 0)
+      || s.players.C.life !== life.C - (second === 'none' ? 3 : 0)) return 'mauvaise répartition des blessures';
+    if (s.log.some((x) => /✋/.test(x.msg))) return 'intervention manuelle';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

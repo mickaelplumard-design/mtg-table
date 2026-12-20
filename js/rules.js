@@ -7804,7 +7804,7 @@
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
@@ -7893,6 +7893,20 @@
     if (p && p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && /^(?:Hand|Exile)$/.test(String(p.Destination || ''))
       && Object.keys(p).length === 3 && sc.trig.some((t) => t.Execute === ref && fgGySelfPresent(t))) p.Defined = 'Self';
     return p;
+  }
+  // Choix indépendant pour chaque adversaire, puis un seul lot de blessures pour les refus.
+  function fgPayChoice(sc, p) {
+    if (p.DamageMap !== 'True' || p.Defined !== 'Opponent' || p.TempRemember !== 'Chooser'
+      || !Object.keys(p).every((k) => ['DB', 'Choices', 'DamageMap', 'Defined', 'TempRemember', 'AILogic'].includes(k))) return null;
+    const nodes = String(p.Choices || '').split(',').map((r) => fgNode(sc, r.trim()));
+    if (nodes.length !== 2 || nodes.some((n) => !n || n.DB !== 'DealDamage' || n.Defined !== 'Remembered' || n.UnlessPayer !== 'Remembered'
+      || !Object.keys(n).every((k) => ['DB', 'NumDmg', 'Defined', 'UnlessCost', 'UnlessPayer', 'SpellDescription'].includes(k)))) return null;
+    const sac = nodes.find((n) => /^Sac<1\/Permanent(?:\.nonLand)?>$/.test(n.UnlessCost));
+    const disc = nodes.find((n) => n.UnlessCost === 'Discard<1/Card>');
+    if (!sac || !disc || sac.NumDmg !== disc.NumDmg) return null;
+    const n = sac.NumDmg;
+    if (!/^\d+$/.test(n || '') && sc.svar[n] !== 'Count$CardPower') return null;
+    return { onlyNonland: sac.UnlessCost === 'Sac<1/Permanent.nonLand>', n: /^\d+$/.test(n) ? +n : null };
   }
   // Quantité : nombre, X payé, puissance de la cible, compte de permanents… (null si non compris)
   const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|NMinus\.\d+|DivideEvenlyDown\.\d+|DivideEvenlyUp\.\d+|Twice|HalfUp|HalfDown|Negative|Abs|LimitMax\.\d+|LimitMin\.\d+)$/;
@@ -9175,6 +9189,7 @@
       if (api === 'Repeat' && !fgAmountOk(sc, p.RepeatCount)) return 'qte ' + p.RepeatCount;
       if (api === 'EachDamage' && ((p.DefinedDamagers && !(/^Valid /.test(p.DefinedDamagers) ? fgKnown(p.DefinedDamagers.slice(6)) : FG_DEF.test(p.DefinedDamagers))) || (p.ValidCards && !fgKnown(p.ValidCards)))) return 'blessures ' + p.DefinedDamagers;
       if (api === 'Cloak' && p.Choices && !fgKnown(p.Choices)) return 'voiler ' + p.Choices;
+      if (api === 'GenericChoice' && p.DamageMap != null && !fgPayChoice(sc, p)) return 'param GenericChoice.DamageMap';
       for (const r of api === 'GenericChoice' || api === 'VillainousChoice' ? String(p.Choices || '').split(',').map((x) => x.trim()) : api === 'Repeat' ? [p.RepeatSubAbility] : []) {
         if (!r || !sc.svar[r]) return 'r4'; if (FG_EFF_D > 3) return 'récursion';
         FG_EFF_D++; let w; try { w = fgWhy(sc, r); } finally { FG_EFF_D--; } if (w) return 'choix: ' + w;
@@ -12963,6 +12978,14 @@
         }
         for (const c of cards('Self').filter(onBf).filter((c) => !fgStat(s, 'CantTransform', { card: c }))) { c.back = !c.back; L(s, ctrl, `§1 se transforme (§0).`, [me.key, c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); } break;
         case 'GenericChoice': {
+          if (p.DamageMap === 'True') {
+            const pay = fgPayChoice(sc, p);
+            if (pay) {
+              const qs = opps.slice().sort((a, b) => apnapIndex(s, a) - apnapIndex(s, b));
+              osPayNext(s, it, { ...pay, qs, debt: qs.slice(), ctrl, key: me.key, srcId: me.id, srcLki: me });
+            }
+            return;
+          }
           const ch = String(p.Choices).split(',').map((x) => x.trim());
           const lab = (r) => { const nd = fgNode(sc, r) || {}; const uc1 = String(nd.UnlessCost || '');
             const p1 = /^PayLife<(\d+)>$/.exec(uc1); if (p1) return `Payer ${p1[1]} point(s) de vie`;
@@ -20677,22 +20700,25 @@
     }
     it.mog = null;
   }
-  // Osseous Sticktwister : « each opponent may sacrifice a nonland permanent of their choice or discard a card.
-  // Then this creature deals damage equal to its power to each opponent who didn't … this way. »
+  // « Each opponent may sacrifice a permanent or discard a card », puis les blessures aux seuls refus.
   // Une question par adversaire, en chaîne : celui qui paie (sacrifice ou défausse) sort de la dette ; les autres prennent les blessures.
+  function osSacCandidates(s, q, st) {
+    return bfCards(s).filter((c) => c.ctrl === q && (st.onlyNonland === false || !isType(s.db, c, 'Land')) && !fgStat(s, 'CantSacrifice', { card: c }));
+  }
+  const osSacLabel = (st) => st.onlyNonland === false ? 'un permanent' : 'un permanent non-terrain';
   function osPayNext(s, it, st) {
     while (st.qs && st.qs.length) {
       const q = st.qs.shift();
       if (!s.players[q] || s.players[q].lost) continue;
-      const sacs = bfCards(s).filter((c) => c && c.ctrl === q && !isType(s.db, c, 'Land'));
+      const sacs = osSacCandidates(s, q, st);
       const hand = (s.players[q].zones.hand || []).length;
       if (!sacs.length && !hand) continue; // ne peut rien payer : reste débiteur
       const nm = St().cardName(s, (st.srcId && s.cards[st.srcId]) || { key: st.key });
       const opts = [], labs = [];
-      if (sacs.length) { opts.push('sac'); labs.push('Sacrifier un permanent non-terrain'); }
+      if (sacs.length) { opts.push('sac'); labs.push('Sacrifier ' + osSacLabel(st)); }
       if (hand) { opts.push('disc'); labs.push('Défausser une carte'); }
       opts.push('none'); labs.push('Ne rien faire (subir les blessures)');
-      addPick(s, q, `${nm} : sacrifier un permanent non-terrain, défausser une carte, ou ne rien faire ?`, opts,
+      addPick(s, q, `${nm} : sacrifier ${osSacLabel(st)}, défausser une carte, ou ne rien faire ?`, opts,
         { op: 'osPay', it, st, q }, st.key, 0, labs);
       return;
     }
@@ -20700,11 +20726,14 @@
   }
   function osPayFinish(s, it, st) {
     if (st.done) return; st.done = true;
-    const src = (st.srcId && s.cards[st.srcId]) || null;
-    const n = src ? Math.max(0, pt(s, src).p) : 0;
+    const src = (st.srcId && s.cards[st.srcId]) || st.srcLki || null;
+    const n = st.n != null ? st.n : src ? Math.max(0, pt(s, src).p) : 0;
     for (const q of (st.debt || [])) {
       if (!s.players[q] || s.players[q].lost) continue;
-      if (n > 0) dealDamage(s, src || { key: st.key }, st.ctrl, { pid: q }, n);
+      if (n > 0) {
+        const dealt = dealDamage(s, src || { key: st.key }, st.ctrl, { pid: q }, n);
+        if (dealt > 0) L(s, st.ctrl, `§0 inflige ${dealt} blessure(s) à ${pn(s, q)}.`, [st.key]);
+      }
     }
   }
   // Charm Forge (SVar:DB$ Charm) : cibles des modes choisies à la résolution (Forge fait de même).
@@ -20759,10 +20788,10 @@
       if (!o.st || !ch.options.includes(value)) return false;
       const st = o.st;
       if (value === 'sac') {
-        const sacs = bfCards(s).filter((c) => c && c.ctrl === ch.pid && !isType(s.db, c, 'Land'));
+        const sacs = osSacCandidates(s, ch.pid, st);
         if (!sacs.length) { osPayNext(s, o.it, st); return true; }
         const nm = St().cardName(s, (st.srcId && s.cards[st.srcId]) || { key: st.key });
-        addPick(s, ch.pid, `${nm} : quel permanent non-terrain sacrifier ?`, sacs.map((c) => c.id),
+        addPick(s, ch.pid, `${nm} : quel permanent${st.onlyNonland === false ? '' : ' non-terrain'} sacrifier ?`, sacs.map((c) => c.id),
           { op: 'osSac', it: o.it, st }, st.key, 0, sacs.map((c) => St().cardName(s, c)));
         return true;
       }
@@ -20776,10 +20805,10 @@
     }
     if (o.op === 'osSac') {
       const st = o.st; const c = s.cards[value];
-      if (!st || !c || zoneOf(s, c.id) !== 'battlefield' || c.ctrl !== ch.pid) return false;
+      if (!st || !c || !ch.options.includes(value) || !osSacCandidates(s, ch.pid, st).some((o2) => o2.id === c.id)) return false;
       St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true);
       fire(s, 'F:Sacrificed', { pid: ch.pid, card: c });
-      L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (Osseous Sticktwister).`, [c.key]);
+      L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (effet de §1).`, [c.key, st.key]);
       st.debt = (st.debt || []).filter((x) => x !== ch.pid);
       osPayNext(s, o.it, st);
       return true;
