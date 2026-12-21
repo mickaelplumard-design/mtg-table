@@ -42768,5 +42768,56 @@ t('Naga Fleshcrafter : Renew depuis le cimetière, +1/+1 sur la cible et les aut
   if (vb.p !== 3 || vb.t !== 3) return 'la cible devrait être 3/3 : ' + vb.p + '/' + vb.t;
   return true;
 });
+// 1101. Nimble Trapfinder : le groupe complet (CheckSVar Count$Party) rend la créature imblocable si un autre
+// Clerc/Rouge/Guerrier/Sorcier est arrivé ce tour, et au début du combat fait accorder à tes créatures
+// « Whenever this creature deals combat damage to a player, draw a card » jusqu'à la fin du tour
+// (S:Mode$ CantBlockBy avec CheckSVar ; T:Phase BeginCombat Execute$ AnimateAll | Triggers$ …).
+t('Nimble Trapfinder : imblocable si un autre membre du groupe est arrivé ce tour ; déclencheur AnimateAll au combat', () => {
+  const dbN = Object.assign({}, db, {
+    nimble: { key: 'nimble', name: 'Nimble Trapfinder', type: 'Creature — Human Rogue', power: '2', toughness: '1', cost: '{1}{U}', cmc: 2,
+      text: "This creature can't be blocked if you had another Cleric, Rogue, Warrior, or Wizard enter the battlefield under your control this turn.\nAt the beginning of combat on your turn, if you have a full party, creatures you control gain \"Whenever this creature deals combat damage to a player, draw a card\" until end of turn.",
+      forge: "Name:Nimble Trapfinder\nS:Mode$ CantBlockBy | ValidAttacker$ Card.Self | CheckSVar$ JoinedParty | Description$ CARDNAME can't be blocked if you had another Cleric, Rogue, Warrior, or Wizard enter the battlefield under your control this turn.\nSVar:JoinedParty:Count$ThisTurnEntered_Battlefield_Cleric.YouCtrl+StrictlyOther,Rogue.YouCtrl+StrictlyOther,Warrior.YouCtrl+StrictlyOther,Wizard.YouCtrl+StrictlyOther\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | CheckSVar$ X | SVarCompare$ EQ4 | Execute$ TrigAnimateAll | TriggerDescription$ At the beginning of combat on your turn, if you have a full party, creatures you control gain \"Whenever this creature deals combat damage to a player, draw a card\" until end of turn.\nSVar:TrigAnimateAll:DB$ AnimateAll | ValidCards$ Creature.YouCtrl | Triggers$ TrigCDPlayer\nSVar:TrigCDPlayer:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigDraw | TriggerZones$ Battlefield | TriggerDescription$ Whenever this creature deals combat damage to a player, draw a card.\nSVar:TrigDraw:DB$ Draw\nSVar:X:Count$Party" },
+    cleric: { key: 'cleric', name: 'Test Clerc', type: 'Creature — Human Cleric', power: '1', toughness: '1', cost: '{W}', cmc: 1, text: '' },
+    warrior: { key: 'warrior', name: 'Test Guerrier', type: 'Creature — Human Warrior', power: '1', toughness: '1', cost: '{R}', cmc: 1, text: '' },
+    wizard: { key: 'wizard', name: 'Test Sorcier', type: 'Creature — Human Wizard', power: '1', toughness: '1', cost: '{U}', cmc: 1, text: '' },
+  });
+  const cov = MT.Rules.coverage(dbN, 'nimble');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // Clause 1 : imblocable seulement si un AUTRE membre du groupe est arrivé ce tour
+  const s = H.game(dbN);
+  const nimble = H.add(s, 'A', 'nimble', 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: { [nimble]: 'B' }, blockers: {}, pw: {} };
+  if (!MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[nimble])) return 'sans arrivée ce tour, Grizzly Bears devrait pouvoir bloquer';
+  s.cards[nimble].zT = s.turn.n; // lui-même arrivé ce tour ne compte pas (« another »)
+  if (!MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[nimble])) return 'Nimble Trapfinder se compte lui-même comme « autre »';
+  const cl = H.add(s, 'A', 'cleric', 'battlefield');
+  s.cards[cl].zT = s.turn.n;
+  if (MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[nimble])) return 'avec un autre Clerc arrivé ce tour, la créature devrait être imblocable';
+  // Clause 2 : déclencheur au début du combat avec groupe complet (Rouge + Clerc + Guerrier + Sorcier)
+  const s2 = H.game(dbN);
+  const n2 = H.add(s2, 'A', 'nimble', 'battlefield');
+  const c2 = H.add(s2, 'A', 'cleric', 'battlefield');
+  const w2 = H.add(s2, 'A', 'warrior', 'battlefield');
+  for (let i = 0; i < 5; i++) { H.add(s2, 'A', 'Island', 'library'); H.add(s2, 'B', 'Island', 'library'); }
+  s2.turn = { pid: 'A', n: 3, step: 'bcombat' }; s2.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if ((s2.stack || []).some((x) => x.trig && x.srcId === n2)) return 'avec 3 rôles seulement (pas de groupe complet), le déclencheur ne devrait pas partir';
+  H.resolve(s2);
+  const h0 = s2.players.A.zones.hand.length, l0 = s2.players.A.zones.library.length;
+  MT.Rules.dealDamage(s2, s2.cards[w2], 'A', { pid: 'B' }, 2, true); H.resolve(s2);
+  if (s2.players.A.zones.hand.length !== h0) return 'sans groupe complet, les blessures de combat font piocher à tort';
+  H.add(s2, 'A', 'wizard', 'battlefield'); // 4e rôle : groupe complet
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  const tr = (s2.stack || []).find((x) => x.trig && x.srcId === n2);
+  if (!tr) return 'déclencheur du début de combat absent avec un groupe complet : ' + JSON.stringify(H.log(s2, 6));
+  H.resolve(s2);
+  if (!(s2.cards[w2].fgTrig || []).length) return 'les créatures contrôlées n’ont pas reçu le déclencheur accordé (AnimateAll Triggers$)';
+  const h1 = s2.players.A.zones.hand.length, l1 = s2.players.A.zones.library.length;
+  MT.Rules.dealDamage(s2, s2.cards[w2], 'A', { pid: 'B' }, 2, true); H.resolve(s2);
+  if (s2.players.A.zones.hand.length !== h1 + 1 || s2.players.A.zones.library.length !== l1 - 1) return 'les blessures de combat n’ont pas fait piocher une carte : main ' + (s2.players.A.zones.hand.length - h1) + ', bibliothèque ' + (s2.players.A.zones.library.length - l1);
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
