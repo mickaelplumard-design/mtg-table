@@ -46916,5 +46916,83 @@ t('Gollum, Obsessed Stalker : blessures de combat du nommé puis perte de vie en
   return true;
 });
 
+// Friday — Gorbag of Minas Morgul : « Whenever a Goblin or Orc you control deals combat damage to a
+// player, you may sacrifice it. When you do, choose one — • Draw a card. • Create a Treasure token. »
+// Forge : ImmediateTrigger avec Cost$ Sac<1/Card.TriggeredSource/that creature> (filtre de carte source
+// inconnu jusqu'ici → tout le déclencheur retombait sur le texte et les puces ✋).
+t('Gorbag of Minas Morgul : sacrifice réflexif de la source (Gobelin/Orque) puis choix pioche ou Trésor', () => {
+  const kg = 'test:gorbag', cg = 'test:goblin', cb = 'test:orc';
+  const db2 = Object.assign({}, db);
+  db2[kg] = { key: kg, name: 'Gorbag of Minas Morgul', nameFr: 'Gorbag de Minas Morgul', type: 'Legendary Creature — Orc Soldier', cost: '{1}{B}', cmc: 2, power: '2', toughness: '2',
+    text: "Whenever a Goblin or Orc you control deals combat damage to a player, you may sacrifice it. When you do, choose one —\n• Draw a card.\n• Create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")", layout: 'normal', faces: null,
+    forge: 'Name:Gorbag of Minas Morgul\nT:Mode$ DamageDone | ValidSource$ Goblin.YouCtrl,Orc.YouCtrl | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigImmediateTrig | TriggerZones$ Battlefield | TriggerDescription$ Whenever a Goblin or Orc you control deals combat damage to a player, you may sacrifice it. When you do, ABILITY\nSVar:TrigImmediateTrig:AB$ ImmediateTrigger | Cost$ Sac<1/Card.TriggeredSource/that creature> | Execute$ TrigCharm | TriggerDescription$ When you do, ABILITY\nSVar:TrigCharm:DB$ Charm | Choices$ DBDraw,DBTreasure\nSVar:DBDraw:DB$ Draw | SpellDescription$ Draw a card.\nSVar:DBTreasure:DB$ Token | TokenScript$ c_a_treasure_sac | SpellDescription$ Create a Treasure token. (It\'s an artifact with "{T}, Sacrifice this token: Add one mana of any color.")' };
+  db2[cg] = { key: cg, name: 'Test Gobelin', type: 'Creature — Goblin', cost: '{R}', cmc: 1, power: '2', toughness: '2', text: '', layout: 'normal', faces: null, forge: '' };
+  db2[cb] = { key: cb, name: 'Test Guerrier', type: 'Creature — Human Soldier', cost: '{1}{R}', cmc: 2, power: '2', toughness: '2', text: '', layout: 'normal', faces: null, forge: '' };
+  const cov = MT.Rules.coverage(db2, kg);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const pass = (s) => MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game';
+    for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    const g = H.add(s, 'A', kg, 'battlefield');
+    const gob = H.add(s, 'A', cg, 'battlefield');
+    const hum = H.add(s, 'A', cb, 'battlefield');
+    return { s, g, gob, hum };
+  };
+  const toChoice = (s, op) => { for (let i = 0; i < 20; i++) { const c = (s.choices || [])[0]; if (c && (!op || (c.op && c.op.op === op))) return c; if (c) return c; pass(s); } return null; };
+  // 1) Un Gobelin inflige les blessures : on ne propose QUE lui au sacrifice, puis on pioche.
+  let { s, g, gob, hum } = setup();
+  const hand0 = s.players.A.zones.hand.length;
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[gob], pid: 'B', dmg: 2, combat: true });
+  let ch = toChoice(s, 'fgSacCost');
+  if (!ch || !ch.op || ch.op.op !== 'fgSacCost') return 'question de sacrifice absente : ' + JSON.stringify((s.choices || []).map((q) => q.op && q.op.op));
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: true });
+  ch = (s.choices || [])[0];
+  if (!ch || ch.kind !== 'pick') return 'choix du permanent à sacrifier absent : ' + JSON.stringify(ch && ch.kind);
+  if (ch.options.length !== 1 || ch.options[0] !== gob) return 'seul le Gobelin attaquant doit être proposé : ' + JSON.stringify(ch.options.map((x) => db2[s.cards[x].key].name)) + ' (Gorbag=' + g + ' humain=' + hum + ')';
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: gob });
+  if (H.zone(s, gob) !== 'graveyard') return 'le Gobelin source n’est pas sacrifié : ' + H.zone(s, gob);
+  if (H.zone(s, g) !== 'battlefield') return 'Gorbag a été sacrifié à tort';
+  const imm = (s.stack || []).find((x) => x.fgRef === 'TrigCharm' || /choose one/.test(String(x.text || '')));
+  if (!imm) return 'capacité réflexive absente de la pile : ' + H.log(s, 8);
+  if (/ABILITY/.test(String(imm.text || ''))) return 'texte de pile : placeholder ABILITY non développé : ' + imm.text;
+  ch = toChoice(s, 'fgMode');
+  if (!ch || !ch.op || ch.op.op !== 'fgMode') return 'choix du mode (pioche/Trésor) absent : ' + H.log(s, 10);
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: ch.options[0] });
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'la pioche n’a pas eu lieu : main ' + s.players.A.zones.hand.length + ' attendue ' + (hand0 + 1);
+  if (H.log(s, 40).some((l) => l.includes('✋'))) return 'ligne ✋ alors que la carte est gérée';
+  // 2) Gorbag (Orque) blesse lui-même : il est sacrifié et crée un Trésor.
+  ({ s, g, gob, hum } = setup());
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[g], pid: 'B', dmg: 2, combat: true });
+  ch = toChoice(s, 'fgSacCost');
+  if (!ch) return 'question de sacrifice absente (Orque)';
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: true });
+  ch = (s.choices || [])[0];
+  if (!ch || ch.kind !== 'pick' || ch.options.length !== 1 || ch.options[0] !== g) return 'seul Gorbag doit être proposé : ' + JSON.stringify(ch && ch.options);
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: g });
+  if (H.zone(s, g) !== 'graveyard') return 'Gorbag n’est pas sacrifié';
+  ch = toChoice(s, 'fgMode');
+  if (!ch) return 'choix du mode absent (Orque) : ' + H.log(s, 10);
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: ch.options[1] });
+  const tus = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /Treasure/.test((s.db[c.key] || {}).name || ''));
+  if (tus.length !== 1) return 'un jeton Trésor attendu : ' + tus.length;
+  // 3) Refus : rien n’est sacrifié, aucune réflexive, aucune pioche.
+  ({ s, g, gob, hum } = setup());
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[gob], pid: 'B', dmg: 2, combat: true });
+  ch = toChoice(s, 'fgSacCost');
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: false });
+  H.resolve(s); while ((s.stack || []).length) { pass(s); }
+  if (H.zone(s, gob) !== 'battlefield') return 'refus : le Gobelin a été sacrifié';
+  if ((s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /Treasure/.test((s.db[c.key] || {}).name || ''))).length) return 'refus : un Trésor a été créé';
+  if (H.zone(s, g) !== 'battlefield') return 'refus : Gorbag a quitté le champ de bataille';
+  // 4) Blessures d’un Humain non gobelin/orque : aucun déclencheur.
+  ({ s, g, gob, hum } = setup());
+  const before = (s.stack || []).length;
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[hum], pid: 'B', dmg: 2, combat: true });
+  if ((s.stack || []).length !== before || (s.choices || []).length) return 'déclencheur à tort pour un Humain';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
