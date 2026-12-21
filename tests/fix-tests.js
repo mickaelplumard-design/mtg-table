@@ -43350,5 +43350,84 @@ t("Vexing Shusher : la capacité {R/G} rend le sort ciblé incontrable, et la ca
   H.resolve(s3);
   return H.zone(s3, sh3) === 'battlefield' || 'Vexing Shusher a été contrecarré : ' + H.zone(s3, sh3);
 });
+// Widespread Thieving : Dissimulation liée à la source (exBy) puis « you may pay {W}{U}{B}{R}{G}. If you do, you may play the exiled card ».
+// Forge : K:Hideaway:5 ; T:Mode$ SpellCast ValidCard$ Card.MultiColor → Token (Treasure) + SubAbility Play
+// (UnlessCost$ W U B R G, UnlessSwitched$ True, Defined$ ExiledWith, WithoutManaCost$ True, Optional$ True).
+t('Widespread Thieving : Dissimulation liée à la source, paiement {W}{U}{B}{R}{G} et carte exilée jouée gratuitement', () => {
+  const key = 'test:thieving';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Widespread Thieving', nameFr: null, img: null, type: 'Enchantment',
+    text: 'Hideaway 5 (When this enchantment enters, look at the top five cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nWhenever you cast a multicolored spell, create a Treasure token. Then you may pay {W}{U}{B}{R}{G}. If you do, you may play the exiled card without paying its mana cost.',
+    cost: '{2}{R}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null,
+    forge: "Name:Widespread Thieving\nManaCost:{2}{R}\nTypes:Enchantment\nK:Hideaway:5\n" +
+      "T:Mode$ SpellCast | ValidCard$ Card.MultiColor | ValidActivatingPlayer$ You | Execute$ TrigToken | TriggerZones$ Battlefield | TriggerDescription$ Whenever you cast a multicolored spell, create a Treasure token. Then, you may pay {W}{U}{B}{R}{G}. If you do, you may play the exiled card without paying its mana cost.\n" +
+      "SVar:TrigToken:DB$ Token | TokenScript$ c_a_treasure_sac | SubAbility$ DBPlay\n" +
+      "SVar:DBPlay:DB$ Play | UnlessCost$ W U B R G | UnlessSwitched$ True | UnlessPayer$ You | Defined$ ExiledWith | Amount$ All | Controller$ You | WithoutManaCost$ True | Optional$ True",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const preparer = () => {
+    const s = H.game(db2); s.phase = 'game';
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Island'), 'library');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const th = H.add(s, 'A', key, 'hand');
+    for (const c of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.lands(s, 'A', k(c), 1);
+    H.act(s, 'A', { type: 'cast', id: th, free: true });
+    return { s, th, bear };
+  };
+  const drain = (s, picks) => {
+    for (let i = 0; i < 60; i++) {
+      const ps = s.players.A.search;
+      if (ps && s.players.A.peek) {
+        const top = ps.top || s.players.A.peek;
+        H.act(s, 'A', { type: 'searchPick', id: top.find((x) => picks.includes(x)) || top[0] });
+        continue;
+      }
+      if (!(s.stack || []).length && !(s.choices || []).length) break;
+      if ((s.choices || []).length) { H.answer(s); continue; }
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  // 1) Dissimulation : la carte exilée face cachée est liée à la source (exBy), ce dont « Defined$ ExiledWith » a besoin.
+  {
+    const { s, th, bear } = preparer();
+    drain(s, [bear]);
+    if (!s.cards[th].hideId) return 'aucune carte exilée par Dissimulation';
+    if (H.zone(s, bear) !== 'exile' || !s.cards[bear].faceDown) return 'la carte choisie doit être exilée face cachée';
+    if (s.cards[bear].exBy !== th) return 'la carte exilée doit être liée à la source (exBy) : ' + s.cards[bear].exBy;
+  }
+  // 2) Sort multicolore : Trésor, paiement des cinq manas (engagés), puis la carte exilée est jouée gratuitement.
+  {
+    const { s, bear } = preparer();
+    drain(s, [bear]);
+    const spc = H.add(s, 'A', k('Goblin Electromancer'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: spc, free: true });
+    const y0 = H.yes; H.yes = true;
+    drain(s, []);
+    H.yes = y0;
+    const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+    if (toks.length !== 1) return 'un jeton Trésor attendu : ' + toks.length;
+    if (H.zone(s, bear) !== 'battlefield') return 'la carte exilée doit être jouée gratuitement : ' + H.zone(s, bear);
+    if (s.cards[bear].ctrl !== 'A') return 'la carte jouée doit être sous le contrôle de A';
+    if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 3) Refuser le paiement : l'effet n'a pas lieu, la carte reste en exil et les terrains restent dégagés.
+  {
+    const { s, bear } = preparer();
+    drain(s, [bear]);
+    const spc = H.add(s, 'A', k('Goblin Electromancer'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: spc, free: true });
+    const y0 = H.yes; H.yes = false;
+    drain(s, []);
+    H.yes = y0;
+    if (H.zone(s, bear) !== 'exile') return 'sans payer {W}{U}{B}{R}{G}, la carte doit rester en exil : ' + H.zone(s, bear);
+    const tapped = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].some((c) => s.players.A.zones.battlefield.map((id) => s.cards[id]).some((x) => x.key === k(c) && x.tapped));
+    if (tapped) return 'sans paiement, aucun terrain ne doit être engagé';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
