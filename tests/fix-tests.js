@@ -47261,5 +47261,101 @@ t('Homing Sliver : slivercycling {3} accordé aux slivoïdes en main de chaque j
   return true;
 });
 
+// 1339. Friday — Hunted Wumpus, Charmed Griffin, Iwamori of the Open Fist : « each other player / each opponent
+// may put a [filtre] card from their hand onto the battlefield » (ChangeZone | Origin$ Hand | Destination$
+// Battlefield | DefinedPlayer$ Player.Other / Player.Opponent). Chaque joueur désigné choisit lui-même dans sa
+// main (ou renonce), l'un après l'autre ; le contrôleur n'est pas interrogé et le filtre ChangeType s'applique.
+const hwKey = 'x:hunted-wumpus', cgKey = 'x:charmed-griffin', iwKey = 'x:iwamori-of-the-open-fist';
+const putDb = Object.assign({}, db, {
+  [hwKey]: {
+    key: hwKey, name: 'Hunted Wumpus', nameFr: null, type: 'Creature — Beast', cost: '{3}{G}', cmc: 4, power: '6', toughness: '6',
+    text: 'When this creature enters, each other player may put a creature card from their hand onto the battlefield.', textFr: null, layout: 'normal', img: null,
+    forge: ['Name:Hunted Wumpus', 'ManaCost:3 G', 'Types:Creature Beast', 'PT:6/6',
+      'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, each other player may put a creature card from their hand onto the battlefield.',
+      'SVar:TrigChange:DB$ ChangeZone | Origin$ Hand | Destination$ Battlefield | ChangeType$ Creature | DefinedPlayer$ Player.Other | ChangeNum$ 1'].join('\n'),
+  },
+  [cgKey]: {
+    key: cgKey, name: 'Charmed Griffin', nameFr: null, type: 'Creature — Griffin', cost: '{3}{W}', cmc: 4, power: '3', toughness: '3',
+    text: 'Flying\nWhen this creature enters, each other player may put an artifact or enchantment card onto the battlefield from their hand.', textFr: null, layout: 'normal', img: null,
+    forge: ['Name:Charmed Griffin', 'ManaCost:3 W', 'Types:Creature Griffin', 'PT:3/3', 'K:Flying',
+      'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, each other player may put an artifact or enchantment card onto the battlefield from their hand.',
+      'SVar:TrigChange:DB$ ChangeZone | Origin$ Hand | Destination$ Battlefield | ChangeType$ Artifact,Enchantment | DefinedPlayer$ Player.Other | ChangeNum$ 1'].join('\n'),
+  },
+  [iwKey]: {
+    key: iwKey, name: 'Iwamori of the Open Fist', nameFr: null, type: 'Legendary Creature — Human Monk', cost: '{2}{G}{G}', cmc: 4, power: '5', toughness: '5',
+    text: 'Trample\nWhen Iwamori enters, each opponent may put a legendary creature card from their hand onto the battlefield.', textFr: null, layout: 'normal', img: null,
+    forge: ['Name:Iwamori of the Open Fist', 'ManaCost:2 G G', 'Types:Legendary Creature Human Monk', 'PT:5/5', 'K:Trample',
+      'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, each opponent may put a legendary creature card from their hand onto the battlefield.',
+      'SVar:TrigChange:DB$ ChangeZone | Origin$ Hand | Destination$ Battlefield | ChangeType$ Creature.Legendary | DefinedPlayer$ Player.Opponent | ChangeNum$ 1'].join('\n'),
+  },
+});
+
+t('Friday — Hunted Wumpus : chaque autre joueur choisit dans sa main, l’un après l’autre (ou renonce)', () => {
+  for (const kk of [hwKey, cgKey, iwKey]) {
+    const cov = MT.Rules.coverage(putDb, kk);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'couverture ' + putDb[kk].name + ' : ' + JSON.stringify(gaps);
+  }
+  // 1) 3 joueurs : B choisit sa créature, C renonce ; un terrain n'est jamais accepté par le filtre Creature
+  const s = H.game3(putDb);
+  const w = H.add(s, 'A', hwKey, 'hand');
+  const bBear = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  const bForest = H.add(s, 'B', k('Forest'), 'hand');
+  const cHand = H.add(s, 'C', k('Hill Giant'), 'hand');
+  MT.State._.moveCard(s, 'A', w, { zone: 'battlefield', pid: 'A' }, true);
+  if (!(s.stack || []).length) return 'aucun déclencheur pour l’arrivée de Hunted Wumpus';
+  H.resolve(s);
+  if (s.players.A.search) return 'le contrôleur ne devait pas être interrogé';
+  if (s.players.C.search) return 'C ne devait pas être interrogé avant B';
+  if (!s.players.B.search || s.players.B.search.zone !== 'hand') return 'fenêtre de main de B attendue';
+  H.act(s, 'B', { type: 'searchPick', id: bForest });
+  if (!s.players.B.search) return 'un terrain a été accepté par le filtre Creature';
+  H.act(s, 'B', { type: 'searchPick', id: bBear });
+  if (!s.players.B.zones.battlefield.includes(bBear)) return 'la créature de B n’est pas arrivée sur le champ de bataille';
+  if (s.cards[bBear].ctrl !== 'B') return 'la créature doit arriver sous le contrôle de B';
+  if (!s.players.C.search || s.players.C.search.zone !== 'hand') return 'fenêtre de C attendue après le choix de B';
+  if (s.players.C.zones.battlefield.includes(cHand)) return 'la créature de C est arrivée avant sa réponse';
+  H.act(s, 'C', { type: 'endLook' });
+  if (s.players.C.search) return 'fenêtre de C restée ouverte après refus';
+  if (!s.players.C.zones.hand.includes(cHand)) return 'C a renoncé : sa créature devait rester en main';
+  if ((s.stack || []).length) return 'la pile devait être vide après la résolution';
+  // 2) un joueur sans carte valide n'ouvre aucune fenêtre (seul un terrain en main pour C)
+  const s2 = H.game3(putDb);
+  const w2 = H.add(s2, 'A', hwKey, 'hand');
+  const b2 = H.add(s2, 'B', k('Grizzly Bears'), 'hand');
+  H.add(s2, 'C', k('Forest'), 'hand');
+  MT.State._.moveCard(s2, 'A', w2, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s2);
+  if (!s2.players.B.search) return 'B devait être interrogé';
+  H.act(s2, 'B', { type: 'searchPick', id: b2 });
+  if (s2.players.C.search) return 'C (sans créature) ne devait pas avoir de fenêtre';
+  if (!s2.players.B.zones.battlefield.includes(b2)) return 'la créature de B devait arriver';
+  // 3) Charmed Griffin (Artifact,Enchantment) : la créature de B est refusée, son artefact accepté
+  const s3 = H.game(putDb);
+  const g3 = H.add(s3, 'A', cgKey, 'hand');
+  const b3c = H.add(s3, 'B', k('Grizzly Bears'), 'hand');
+  const b3a = H.add(s3, 'B', k('Sol Ring'), 'hand');
+  MT.State._.moveCard(s3, 'A', g3, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s3);
+  if (!s3.players.B.search) return 'Charmed Griffin : fenêtre de B attendue';
+  H.act(s3, 'B', { type: 'searchPick', id: b3c });
+  if (!s3.players.B.search) return 'Charmed Griffin : une créature ne devait pas être acceptée';
+  H.act(s3, 'B', { type: 'searchPick', id: b3a });
+  if (!s3.players.B.zones.battlefield.includes(b3a)) return 'Charmed Griffin : l’artefact de B devait arriver';
+  // 4) Iwamori (Creature.Legendary) : une créature non légendaire est refusée, Brago (légendaire) arrive
+  const s4 = H.game(putDb);
+  const i4 = H.add(s4, 'A', iwKey, 'hand');
+  const b4n = H.add(s4, 'B', k('Grizzly Bears'), 'hand');
+  const b4l = H.add(s4, 'B', k('Brago, King Eternal'), 'hand');
+  MT.State._.moveCard(s4, 'A', i4, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s4);
+  if (!s4.players.B.search) return 'Iwamori : fenêtre de B attendue';
+  H.act(s4, 'B', { type: 'searchPick', id: b4n });
+  if (!s4.players.B.search) return 'Iwamori : une créature non légendaire ne devait pas être acceptée';
+  H.act(s4, 'B', { type: 'searchPick', id: b4l });
+  if (!s4.players.B.zones.battlefield.includes(b4l)) return 'Iwamori : la créature légendaire devait arriver';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
