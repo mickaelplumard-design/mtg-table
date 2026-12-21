@@ -41906,5 +41906,94 @@ t('Gollum, Scheming Guide : devinette fausse → pioche + imblocable, reste atta
   return true;
 });
 
+
+// Campagne 631 — Uldaros Theorix : « Flying. When Uldaros Theorix enters, if you cast him, exile up to one target
+// nonland card of each card type from your graveyard. Copy those cards. You may cast any number of spells with total
+// mana value 6 or less from among the copies without paying their mana costs. (Permanent spells cast this way become
+// tokens.) » — quatre ajouts Forge dans js/rules.js : chaîne de TargetOnly facultatifs (fgOptChain : une cible par
+// nœud, la fenêtre propose l'union des filtres et une carte ne sert qu'une fois), Defined$ Targeted qui voit TOUTES
+// les cibles de la chaîne (ctx.toChain, cibles rangées dans l'ordre des nœuds), Play | WithTotalCMC$ 6 depuis des
+// cartes retenues (IsRemembered, pool = me.fgMem) avec continuation de la chaîne après le choix (Cleanup), et
+// Play | CopyCard$ True qui lance une vraie copie (jeton pour un permanent, la carte physique reste en exil).
+const ULD_DB = {
+  uldT: { key: 'uldT', name: 'Uldaros Theorix', nameFr: null, img: null, type: 'Legendary Creature — Elder Sphinx',
+    text: "Flying\nWhen Uldaros Theorix enters, if you cast him, exile up to one target nonland card of each card type from your graveyard. Copy those cards. You may cast any number of spells with total mana value 6 or less from among the copies without paying their mana costs. (Permanent spells cast this way become tokens.)",
+    textFr: null, cost: '{3}{U}{B}{B}', cmc: 6, power: '5', toughness: '5', layout: 'normal',
+    forge: ['Name:Uldaros Theorix', 'K:Flying',
+      'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self+wasCastByYou | Execute$ TrigArtifact | TriggerDescription$ When CARDNAME enters, if you cast him, exile up to one target nonland card of each card type from your graveyard. Copy those cards. You may cast any number of spells with total mana value 6 or less from among the copies without paying their mana costs. (Permanent spells cast this way become tokens.)',
+      'SVar:TrigArtifact:DB$ TargetOnly | ValidTgts$ Artifact.nonLand+YouOwn | ValidTgtsDesc$ nonland artifact card in your graveyard | TargetMin$ 0 | TargetMax$ 1 | TgtZone$ Graveyard | SubAbility$ DBBattle',
+      'SVar:DBBattle:DB$ TargetOnly | ValidTgts$ Battle.nonLand+YouOwn | ValidTgtsDesc$ nonland battle card in your graveyard | TargetMin$ 0 | TargetMax$ 1 | TgtZone$ Graveyard | TargetUnique$ True | SubAbility$ DBCreature',
+      'SVar:DBCreature:DB$ TargetOnly | ValidTgts$ Creature.nonLand+YouOwn | ValidTgtsDesc$ nonland creature card in your graveyard | TargetMin$ 0 | TargetMax$ 1 | TgtZone$ Graveyard | TargetUnique$ True | SubAbility$ DBEnchantment',
+      'SVar:DBEnchantment:DB$ TargetOnly | ValidTgts$ Enchantment.nonLand+YouOwn | ValidTgtsDesc$ nonland enchantment card in your graveyard | TargetMin$ 0 | TargetMax$ 1 | TgtZone$ Graveyard | TargetUnique$ True | SubAbility$ DBInstant',
+      'SVar:DBInstant:DB$ TargetOnly | ValidTgts$ Instant.YouOwn | ValidTgtsDesc$ instant card in your graveyard | TargetMin$ 0 | TargetMax$ 1 | TgtZone$ Graveyard | TargetUnique$ True | SubAbility$ DBKindred',
+      'SVar:DBKindred:DB$ TargetOnly | ValidTgts$ Kindred.nonLand+YouOwn | ValidTgtsDesc$ nonland kindred card in your graveyard | TargetMin$ 0 | TargetMax$ 1 | TgtZone$ Graveyard | TargetUnique$ True | SubAbility$ DBPlaneswalker',
+      'SVar:DBPlaneswalker:DB$ TargetOnly | ValidTgts$ Planeswalker.nonLand+YouOwn | ValidTgtsDesc$ nonland planeswalker card in your graveyard | TargetMin$ 0 | TargetMax$ 1 | TgtZone$ Graveyard | TargetUnique$ True | SubAbility$ DBSorcery',
+      'SVar:DBSorcery:DB$ TargetOnly | ValidTgts$ Sorcery.YouOwn | ValidTgtsDesc$ sorcery card in your graveyard | TargetMin$ 0 | TargetMax$ 1 | TgtZone$ Graveyard | TargetUnique$ True | SubAbility$ DBExile',
+      'SVar:DBExile:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | Defined$ Targeted | RememberChanged$ True | SubAbility$ DBPlay',
+      'SVar:DBPlay:DB$ Play | Valid$ Card.nonLand+IsRemembered | ValidZone$ Exile | Amount$ All | WithoutManaCost$ True | ValidSA$ Spell | Optional$ True | CopyCard$ True | WithTotalCMC$ 6 | SubAbility$ DBCleanup',
+      'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True'].join('\n') },
+  uldDiv: { key: 'uldDiv', name: 'Divination', nameFr: null, img: null, type: 'Sorcery', text: 'Draw two cards.', textFr: null, cost: '{2}{U}', cmc: 3, power: null, toughness: null, layout: 'normal', forge: null },
+};
+t('Campagne 631 — Uldaros Theorix : exil par type du cimetière, copies lancées (total ≤ 6), permanents en jetons', () => {
+  const db2 = Object.assign({}, db, ULD_DB);
+  const s = H.game(db2); s.stack = []; s.choices = [];
+  const ul = H.add(s, 'A', 'uldT', 'hand');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const div = H.add(s, 'A', 'uldDiv', 'graveyard');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'graveyard');
+  const land = H.add(s, 'A', k('Island'), 'graveyard');
+  const foeBear = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  H.act(s, 'A', { type: 'cast', id: ul, free: true });
+  let it = null;
+  for (let i = 0; i < 20 && !it; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    it = (s.stack || []).find((x) => x.kind === 'ability' && x.trig && x.srcId === ul);
+  }
+  if (!it) return 'le déclencheur d’arrivée n’est pas allé sur la pile';
+  if (H.zone(s, ul) !== 'battlefield') return 'Uldaros devait être sur le champ de bataille : ' + H.zone(s, ul);
+  if (it.nT !== 8) return 'somme des maximums attendue (8 types) : ' + it.nT;
+  const c0 = (MT.Rules.tgtCands(s, 'A', it.sid, []) || []).map((x) => x.id);
+  for (const id of [ring, bear, div]) if (!c0.includes(id)) return 'l’union des types doit proposer la carte : ' + JSON.stringify(c0);
+  if (c0.includes(land)) return 'un terrain (nonLand) ne doit pas être proposé';
+  if (c0.includes(foeBear)) return 'une carte du cimetière adverse (YouOwn) ne doit pas être proposée';
+  const c1 = (MT.Rules.tgtCands(s, 'A', it.sid, [{ id: bear }]) || []).map((x) => x.id);
+  if (c1.includes(bear)) return 'une carte déjà choisie ne doit plus être proposée';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: div }, { id: ring }, { id: bear }] });
+  const tg = (it.targets || []).map((x) => x.id);
+  if (tg.length !== 3 || tg[0] !== ring || tg[1] !== bear || tg[2] !== div) return 'cibles rangées par type attendues (artefact, créature, sort) : ' + JSON.stringify(tg);
+  if (it.needT) return 'le ciblage devait être terminé';
+  let ch = null;
+  for (let i = 0; i < 30 && !ch; i++) {
+    ch = (s.choices || []).find((c) => c.kind === 'multi' && c.op && c.op.op === 'fgPlay');
+    if (ch) break;
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!ch) return 'le choix des sorts à lancer (budget 6) est absent : ' + JSON.stringify((s.choices || []).map((c) => c.kind + ':' + (c.op && c.op.op)));
+  const prop = ch.items.map((x) => x.v);
+  if (prop.length !== 3 || !prop.includes(ring) || !prop.includes(bear) || !prop.includes(div)) return 'les trois cartes exilées doivent être proposées : ' + JSON.stringify(prop);
+  for (const id of [ring, bear, div]) if (H.zone(s, id) !== 'exile') return 'la carte devait être exilée : ' + H.zone(s, id);
+  if ((s.cards[ul].fgMem || []).length !== 3) return 'les trois cartes devaient être retenues : ' + JSON.stringify(s.cards[ul].fgMem || []);
+  const hand0 = (s.players.A.zones.hand || []).length;
+  H.multiValues = [ring, bear, div];
+  H.answer(s);
+  H.multiValues = null;
+  for (let i = 0; i < 60 && (s.stack || []).length; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  const bf = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter(Boolean);
+  if (!bf.some((c) => c.key === 'tok:copy:' + k('Sol Ring'))) return 'la copie de Sol Ring devait arriver en jeton : ' + JSON.stringify(bf.map((c) => c.key));
+  if (!bf.some((c) => c.key === 'tok:copy:' + k('Grizzly Bears'))) return 'la copie de Grizzly Bears devait arriver en jeton : ' + JSON.stringify(bf.map((c) => c.key));
+  if (bf.some((c) => c.id === ring || c.id === bear || c.id === div)) return 'les cartes physiques ne devaient pas entrer sur le champ de bataille';
+  for (const id of [ring, bear, div]) if (H.zone(s, id) !== 'exile') return 'la carte physique devait rester en exil : ' + H.zone(s, id);
+  if ((s.players.A.zones.hand || []).length !== hand0 + 2) return 'la copie de Divination devait faire piocher 2 cartes : ' + ((s.players.A.zones.hand || []).length - hand0);
+  if ((s.cards[ul].fgMem || []).length) return 'Cleanup (ClearRemembered) devait vider la mémoire : ' + JSON.stringify(s.cards[ul].fgMem);
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

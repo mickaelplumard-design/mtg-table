@@ -5643,6 +5643,25 @@
     const legPid = (it.retarget && it.ctrl) ? it.ctrl : pid;
     // Garder les joueurs déjà sélectionnés visibles pour permettre de les désélectionner.
     if (it.distinctModes) return uniqueModeOpps(s, it).map((q) => ({ pid:q }));
+    // Chaîne de « jusqu'à une cible » par nœud (fgOptChain — Uldaros Theorix) : la fenêtre propose l'UNION des filtres
+    // des nœuds encore disponibles (une carte déjà choisie pour un type ne peut plus servir, un nœud ne donne que
+    // son maximum de cibles). Sinon, le filtre du 1ᵉʳ nœud masquerait les autres types quand celui-ci est vide.
+    if (it.fgOptChain) {
+      const srcC = s.cards[it.srcId || it.cardId] || null;
+      const already = new Set(chosen.map((t) => t && t.id).filter(Boolean));
+      const usedN = it.fgOptChain.map((n) => chosen.filter((t) => t && t.id && s.cards[t.id] && (!n.z || n.z.toLowerCase() === String(zoneOf(s, t.id) || '').toLowerCase())
+        && fgValid(s, srcC, n.v, { card: s.cards[t.id], tp: it.ctxPid, tgtPid: it.ctxTgt, trigId: it.ctxId }, it)).length);
+      const resC = [], seenC = new Set();
+      for (let i = 0; i < it.fgOptChain.length; i++) {
+        const n = it.fgOptChain[i]; if (usedN[i] >= n.mx || !/Graveyard/.test(n.z)) continue;
+        for (const q of s.order) for (const id of ((s.players[q] || {}).zones ? (s.players[q].zones.graveyard || []) : [])) {
+          const cc = s.cards[id]; if (!cc || id === it.cardId || already.has(id) || seenC.has(id)) continue;
+          if (!fgValid(s, srcC, n.v, { card: cc, tp: it.ctxPid, tgtPid: it.ctxTgt, trigId: it.ctxId }, it)) continue;
+          seenC.add(id); resC.push({ id });
+        }
+      }
+      return resC;
+    }
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     const bounce = String(txt || '').trim().match(RETURN_STACK_SPELL);
     if (bounce) return s.stack.filter((o) => returnSpellTarget(it, o, !!bounce[1])).map((o) => ({ sid: o.sid }));
@@ -6726,6 +6745,35 @@
       chk = { ok: true, plan: null, forced: why };
     }
     if (!chk.ok) { warn(s, pid, chk.why + (c && c.key ? ' (§0)' : ''), c && c.key ? [c.key] : []); return null; }
+    if (opts.copy) {
+      // Copie d'une carte lancée par un effet (Play | CopyCard$ True, 707.12) : la copie n'est pas une carte —
+      // la carte physique RESTE dans sa zone (l'exil), rien n'est prélevé, et le sort posé sur la pile est une
+      // copie (sans carte) : à la résolution, un permanent copié devient un jeton. (Avant, `cast` sortait la
+      // carte de l'exil et la jouait comme elle-même : le lancement des copies perdait la carte d'origine.)
+      const iC = info(s.db, c);
+      const msC = opts.modeSel && modeSpec(iC.text);
+      const miC = msC ? (Array.isArray(opts.modeSel) ? opts.modeSel : String(opts.modeSel).split(',')).map(Number).filter((k) => msC.bullets[k] != null) : [];
+      const mtxC = miC.length ? miC.map((k) => msC.bullets[k]).join('\n') : '';
+      const auraC = /\bAura\b/.test(iC.type);
+      const permC = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(iC.type) && !/\b(Instant|Sorcery)\b/.test(iC.type);
+      let nTC = permC && !auraC ? 0 : auraC ? 1 : countTargets(mtxC || iC.text);
+      if (!permC && !auraC) { try {
+        const scC = fgScript(txtDb(s.db, c), iC.name); const abC = scC && scC.abil.find((p) => p.SP && p.ValidTgts);
+        const tmC = abC && abC.TargetMin != null ? String(abC.TargetMin) : '', txC = abC && abC.TargetMax != null ? String(abC.TargetMax) : '';
+        if (abC && tmC && tmC === txC && !/^\d+$/.test(txC) && txC !== 'OneEach' && fgAmountOk(scC, txC)) {
+          const vTC = fgAmount(s, { ctrl: pid, targets: [], x: opts.x || 0, cardId: c.id }, scC, txC, { me: c, src: c, lki: [] });
+          if (vTC > 0) nTC = vTC;
+        } } catch (e) {} }
+      const itC = pushItem(s, { kind: 'spell', copy: true, cardId: null, key: c.key, ctrl: pid, text: iC.text, x: opts.x, needT: nTC > 0, nT: nTC, from: 'copy', modeSel: miC.length ? miC : undefined, tText: mtxC || undefined });
+      if (itC) itC.fgCopy = true; // copie lancée par un effet : pas un sort LANCÉ (707.10)
+      let paidC = null;
+      if (!opts.free && chk.plan) { // « you may cast the copy by paying {3} » (Blue Mage's Cane) : le coût est réellement payé
+        paidC = execPay(s, pid, chk.plan); expend(s, pid, chk.plan.spent);
+      }
+      L(s, pid, `${pn(s, pid)} lance §0${opts.free ? ' sans payer son coût' : ''}${paidC && paidC.length ? ' — engage : ' + paidC.join(', ') : ''} (copie).`, [c.key], 'cast');
+      if (s.prio) startPrio(s, pid);
+      return itC;
+    }
     const fromEx = (St().locate(s, id) || {}).zone === 'exile';
     if (chk.back) c.mdfcB = true;
     if (chk.way && chk.way.mayKey) mayMark(s, pid, chk.way.mayKey);
@@ -9638,9 +9686,17 @@
       if (api === 'ChoosePlayer' && p.Choices && !fgKnown(p.Choices)) return 'filtre ' + p.Choices;
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?(,(Battlefield|Graveyard|Hand|Exile|Library))*$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
       if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield|Command)?$/.test(p.ValidZone || '') || (p.Controller && !/^(You|RememberedOwner)$/.test(p.Controller)) || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
-      if (api === 'Play' && p.WithTotalCMC != null && (!/^\d+$/.test(p.WithTotalCMC) || p.ValidZone !== 'Exile' || p.ValidSA !== 'Spell'
-        || p.Optional !== 'True' || p.WithoutManaCost !== 'True' || p.Amount !== 'All' || p.SubAbility
-        || !prev || fgApi(prev) !== 'Dig' || prev.Defined !== 'You' || prev.ChangeNum !== 'All' || prev.DestinationZone !== 'Exile' || prev.RememberChanged !== 'True')) return 'param Play.WithTotalCMC';
+      if (api === 'Play' && p.WithTotalCMC != null) {
+        // Deux provenances connues pour le budget : une fouille (Dig | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True)
+        // ou des cibles exilées depuis le cimetière puis retenues (ChangeZone | Origin$ Graveyard | Destination$ Exile | Defined$ Targeted
+        // | RememberChanged$ True) — Uldaros Theorix. Dans ce second cas le Play porte IsRemembered, CopyCard$ True et une
+        // sous-capacité Cleanup (ClearRemembered$ True) qui vide la mémoire après le lancement des copies.
+        const czPrev = prev && fgApi(prev) === 'ChangeZone' && prev.Origin === 'Graveyard' && prev.Destination === 'Exile' && prev.Defined === 'Targeted' && prev.RememberChanged === 'True';
+        const digPrev = prev && fgApi(prev) === 'Dig' && prev.Defined === 'You' && prev.ChangeNum === 'All' && prev.DestinationZone === 'Exile' && prev.RememberChanged === 'True';
+        const cleanSub = !p.SubAbility || (sc.svar[p.SubAbility] && /^DB\$\s*Cleanup\b/.test(String(sc.svar[p.SubAbility]).trim()));
+        if (!/^\d+$/.test(p.WithTotalCMC) || p.ValidZone !== 'Exile' || p.ValidSA !== 'Spell' || p.Optional !== 'True' || p.WithoutManaCost !== 'True'
+          || p.Amount !== 'All' || !cleanSub || (!digPrev && !czPrev) || (czPrev && (!/IsRemembered/.test(String(p.Valid || '')) || p.CopyCard !== 'True'))) return 'param Play.WithTotalCMC';
+      }
       // Coût alternatif de jeu : seule la forme PayEnergy<X> est appliquée (Amped Raptor : énergie = valeur de mana)
       if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); const pdc0 = /^Discard<1\/Card>$/.test(String(p.PlayCost).trim()); if (!pc && !pdc0 && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if (pc && !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'Flip' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
@@ -10421,6 +10477,23 @@
         const max = p.TargetMax ? Math.max(1, fgAmount(s, it, sc, p.TargetMax, ctx)) : 1;
         tg = ctx.lki.slice(ctx.ti, ctx.ti + max); ctx.ti += tg.length; ctx.prevLast = ctx.last; ctx.last = tg;
         tg = tg.filter((t) => t.sid || (t.pid ? fgValid(s, me, p.ValidTgts, { pid: t.pid, trigId: it.ctxId }, it) : cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id), trigId: it.ctxId }, it)));
+        // Chaîne de TargetOnly facultatifs par type (Uldaros Theorix) : le joueur choisit ses cibles dans l'ordre qu'il
+        // veut, donc la tranche positionnelle d'un nœud peut ne rien donner (le type du nœud est plus loin dans la liste).
+        // Repli : prendre la 1ʳᵉ cible restante qui satisfait le filtre du nœud (jamais deux fois la même carte).
+        if (!tg.length && api === 'TargetOnly' && String(p.TargetMin || '') === '0') {
+          const usedT = ctx.usedT || (ctx.usedT = new Set());
+          for (const t of (ctx.lki || [])) {
+            if (tg.length >= max) break;
+            if (!t || t.pid || t.sid || usedT.has(t.id)) continue;
+            if (!(cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id), trigId: it.ctxId }, it))) continue;
+            tg.push(t);
+          }
+          if (tg.length) ctx.last = tg;
+        }
+        for (const t of tg) { (ctx.usedT = ctx.usedT || new Set()).add(t.id); }
+        // Chaîne de TargetOnly (une cible par type de carte — Uldaros Theorix) : les cibles déjà retenues par les
+        // nœuds précédents restent accessibles à « Defined$ Targeted » du ChangeZone qui les exile toutes.
+        if (api === 'TargetOnly' && tg.length) ctx.toChain = (ctx.toChain || []).concat(tg);
       }
       const defd = (def, dflt) => {
         const out = [];
@@ -10542,8 +10615,9 @@
             case 'Player': living(s).forEach((q) => add({ pid: q })); break;
             case 'Opponent': case 'Player.Opponent': opps.forEach((q) => add({ pid: q })); break;
             case 'Self': add({ card: cardOf(me.selfId || me.id) }); break;
-            // sans cible propre, « Targeted » désigne les cibles de la capacité parente (Sign in Blood : « … and loses 2 life »)
-            case 'Targeted': (tg.length ? tg : ctx.last || []).forEach((t) => add(t.pid ? { pid: t.pid } : t.sid ? { sid: t.sid } : { card: cardOf(t.id) })); break;
+            // sans cible propre, « Targeted » désigne les cibles de la capacité parente (Sign in Blood : « … and loses 2 life ») ;
+            // après une chaîne de TargetOnly, TOUTES les cibles de la chaîne (Uldaros Theorix : ChangeZone Defined$ Targeted)
+            case 'Targeted': (tg.length ? tg : (ctx.toChain && ctx.toChain.length ? ctx.toChain : ctx.last || [])).forEach((t) => add(t.pid ? { pid: t.pid } : t.sid ? { sid: t.sid } : { card: cardOf(t.id) })); break;
             case 'Targeted.nonVehicle':
               for (const o of defd('Targeted')) if (o.card && !isType(s.db, o.card, 'Vehicle')) add(o);
               break;
@@ -13417,8 +13491,10 @@
           const whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
           const budget = p.WithTotalCMC == null ? null : +p.WithTotalCMC;
           if (budget != null) {
+            const remPool = /IsRemembered/.test(String(p.Valid || '')); // cartes retenues par la source (ChangeZone RememberChanged) et non issues d'une fouille
             for (let j = cands.length - 1; j >= 0; j--) {
-              if (!(ctx.digExiled || []).includes(cands[j].id) || mvOf(s, cands[j]) > budget) cands.splice(j, 1);
+              const inPool = remPool ? (me.fgMem || []).includes(cands[j].id) : (ctx.digExiled || []).includes(cands[j].id);
+              if (!inPool || mvOf(s, cands[j]) > budget) cands.splice(j, 1);
             }
           }
           // X du script (SVar:X) pour les filtres « ValidSA$ Spell.cmcLEX » (Sunbird's Invocation : X = valeur de mana du sort)
@@ -13438,7 +13514,7 @@
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
-              Object.assign(o, { budget, zone: zn }), me.key);
+              Object.assign(o, { budget, zone: zn, rest: p.SubAbility || null, it, lki: ctx.lki, ti: ctx.ti }), me.key);
             return;
           }
           if (pce) { o.payExpr = 'PayEnergy<' + pce[1] + '>'; if (cands.length === 1) o.energy = fgAmount(s, it, sc, pce[1], Object.assign({}, ctx, { payCard: cands[0] })); }
@@ -20298,15 +20374,25 @@
       // « draw a card, then discard a card. Then … target opponent loses the game », Mirrodin Besieged) —
       // en règle 603.3d les cibles se choisissent quand la capacité est mise sur la pile, donc on suit
       // SubAbility jusqu'au premier nœud qui en décrit.
-      let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false; let tgtTCC = false;
+      let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false; let tgtTCC = false; let tgtChain = null;
       if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false, anyAll = true, anyN = 0, sumT = 0, firstV = true, firstAnyTO = false;
+        // Chaîne de « jusqu'à une cible » par nœud (Uldaros Theorix : une carte non-terrain de chaque type du cimetière) :
+        // plusieurs TargetOnly facultatifs (TargetMin$ 0, TargetMax$ N) dont le joueur choisit l'ensemble — chaque nœud
+        // peut fournir jusqu'à N cibles, la fenêtre propose l'union filtrée et une carte ne peut pas servir deux fois.
+        let optChain = null;
+        { let nd0 = nd, g0 = 0, ns0 = [], bad0 = false;
+          while (nd0 && g0++ < 12) { if (nd0.DB === 'ImmediateTrigger') { bad0 = true; break; }
+            if (nd0.ValidTgts) { if (nd0.DB === 'TargetOnly' && String(nd0.TargetMin || '') === '0' && /^\d+$/.test(String(nd0.TargetMax || ''))) ns0.push(nd0); else { bad0 = true; break; } }
+            nd0 = nd0.SubAbility ? fgNode(sc2, nd0.SubAbility) : null; }
+          if (!bad0 && ns0.length > 1) optChain = ns0.map((x) => ({ v: x.ValidTgts, z: String(x.TgtZone || ''), mx: Math.max(1, +x.TargetMax) })); }
         while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') { imm = true; if (!nd.ValidTgts) break; } // capacité réflexive : sa cible (celle du nœud Execute) se choisit au déclenchement immédiat, pas ici — sauf si le nœud porte lui-même ValidTgts (Behemoth of Vault 0)
           if (/^(Opponent|Player\.Opponent)$/.test(String(nd.TargetingPlayer || '').trim())) tgtOpp = true;
           else if (/^TriggeredCardController$/.test(String(nd.TargetingPlayer || '').trim())) tgtTCC = true; // la cible est choisie par le contrôleur de la carte déclencheuse (Pandemonium)
           // « flip a coin. When you win/lose the flip, … » : les branches Win/Lose sont des déclencheurs immédiats (ImmediateTrigger) — leurs cibles se choisissent à leur mise sur la pile, pas au déclenchement du FlipCoin.
           if (fgApi(nd) === 'FlipCoin' && ['WinSubAbility', 'LoseSubAbility'].some((sx) => { const nb = nd[sx] && fgNode(sc2, nd[sx]); return nb && fgApi(nb) === 'ImmediateTrigger'; })) imm = true;
           if (nd.ValidTgts) {
+            if (optChain) { nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; continue; }
             // « n'importe quel nombre de cibles » (TargetMin$ 0 + TargetMax$ SVar : Thorin, Filigree Vector) : le compte
             // vient de fgAmount, et la cible fixe d'une sous-capacité de la même chaîne s'y ajoute (603.3d — Thorin :
             // « attach any number of target Equipment you control to target creature you control »).
@@ -20325,8 +20411,9 @@
           }
           nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
         deferT = firstAnyTO && anyAll; // liste à cocher à la résolution (TargetOnly) : seulement si TOUTES les cibles de la chaîne sont « n'importe quel nombre »
-        tgtDefer = deferT;
-        if (deferT) nT = 0; else if (anyN > 0) { if (sumT > 0) nT = sumT; } else if (sT > nT) nT = sT; else if (imm && !sT) nT = 0;
+        tgtDefer = deferT; tgtChain = optChain;
+        if (optChain) nT = optChain.reduce((aO, x) => aO + x.mx, 0);
+        else if (deferT) nT = 0; else if (anyN > 0) { if (sumT > 0) nT = sumT; } else if (sT > nT) nT = sT; else if (imm && !sT) nT = 0;
       } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
@@ -20342,7 +20429,7 @@
         const hit = cs ? (ctx.ctrs.find((x) => s.cards[x.id] && fgValid(s, c, cs, { card: s.cards[x.id] })) || null) : null;
         if (hit) ctrHit = { id: hit.id, list: ctx.ctrs.filter((x) => x.id === hit.id).map((x) => ({ ctr: x.ctr, n: x.n })) };
       }
-      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
+      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, fgOptChain: tgtChain || undefined, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
         deathAttachments: ev === 'attachmentDeath' ? ctx.death.attachments : undefined,
         ctxDefPid: ev === 'F:Attacks' ? ctx.defPid : undefined,
@@ -21486,7 +21573,11 @@
       if (it && v && s.cards[v]) { it.targets = [{ id: v }]; L(s, ch.pid, `🎯 Cible de §0 : §1 (cimetière).`, [it.key, s.cards[v].key]); }
       return;
     }
-    if (o.op === 'fgPlay') { fgPlay(s, ch.pid, values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n), o); return; }
+    if (o.op === 'fgPlay') { fgPlay(s, ch.pid, values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n), o);
+      // La chaîne Forge continue après le choix (Cleanup : ClearRemembered$ True — Uldaros Theorix, Invoke Calamity) :
+      // sans cela la sous-capacité n'était jamais exécutée quand le Play passait par le choix du budget.
+      if (o.rest && o.it) { const meP = s.cards[o.srcId]; const feP = meP && fgEntry(s, o.it); if (feP) forgeRun(s, o.it, feP.sc, o.rest, { me: meP, src: meP, lki: o.lki || [], ti: o.ti || 0 }); }
+      return; }
     if (o.op === 'fgCloak') { const me = s.cards[o.srcId]; const id = values.find((x) => ch.items.some((y) => y.v === x)) || (ch.items[0] || {}).v; if (!me) return;
       if (id && s.cards[id]) { cloak(s, ch.pid, id, me); if (o.mem) me.fgMem = (me.fgMem || []).concat(id); }
       const fe = fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); return; }
@@ -25818,13 +25909,33 @@
         try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0; condNdS = nd;
           while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : fgTmax(s, it, fe0.sc, nd); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
+        // Chaîne « jusqu'à une cible par nœud » (fgOptChain) : chaque cible doit correspondre à un nœud encore libre
+        // (son filtre et sa zone), et la liste est réordonnée dans l'ordre des nœuds — forgeRun consomme les cibles
+        // de la chaîne dans cet ordre (nœud 1 = artefact, nœud 2 = bataille… — Uldaros Theorix).
+        let chainOk = [], chainNode = {};
+        if (it.fgOptChain) {
+          const srcC2 = s.cards[it.srcId || it.cardId] || null, usedC = it.fgOptChain.map(() => 0);
+          const reqC = a.targets || [];
+          for (let ki = 0; ki < reqC.length; ki++) {
+            const x = reqC[ki], cc = x && x.id && s.cards[x.id]; let hit = -1;
+            if (cc && !Object.values(chainNode).includes(cc.id)) {
+              for (let i = 0; i < it.fgOptChain.length; i++) {
+                const n = it.fgOptChain[i]; if (usedC[i] >= n.mx) continue;
+                if (n.z && n.z.toLowerCase() !== String(zoneOf(s, cc.id) || '').toLowerCase()) continue;
+                if (fgValid(s, srcC2, n.v, { card: cc, tp: it.ctxPid, tgtPid: it.ctxTgt, trigId: it.ctxId }, it)) { hit = i; break; }
+              }
+            }
+            if (hit < 0) { if (cc) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [cc.key, it.key]); else warn(s, pid, `Cible illégale pour §0.`, [it.key]); return true; }
+            usedC[hit]++; chainOk[ki] = true; chainNode[cc.id] = hit;
+          }
+        }
         const list = (a.targets || []).slice(0, Math.max(10, it.nT || 0)).filter((x, ki) => {
           if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
           if (!a.manual && TAP_LOCK_RE.test(String(it.tText || it.text || '').trim()) && !validTapLockTarget(s, it, x)) {
             warn(s, pid, '§0 doit cibler un autre permanent non-terrain.', [it.key]); return false;
           }
           const vk = ki > 0 && fvt[ki] && fvt[ki] !== fvt[0] ? fvt[ki] : null;
-          const legalFg = vk && s.cards[x.id] && fgValid(s, s.cards[it.srcId] || s.cards[it.cardId] || null, vk, { card: s.cards[x.id], tp: it.ctxPid });
+          const legalFg = (vk && s.cards[x.id] && fgValid(s, s.cards[it.srcId] || s.cards[it.cardId] || null, vk, { card: s.cards[x.id], tp: it.ctxPid })) || chainOk[ki];
           if (!a.manual && !it.distinctModes && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, it.ctrl)) {
             if (x.pid) warn(s, pid, `${pn(s, x.pid)} n'est pas une cible légale pour §0.`, [it.key]);
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
@@ -25844,6 +25955,7 @@
           return true;
         });
         if (!list.length && (a.targets || []).length) return true; // toutes refusées : on garde le choix des cibles ouvert
+        if (it.fgOptChain) list.sort((x, y) => ((chainNode[x.id] != null ? chainNode[x.id] : 0) - (chainNode[y.id] != null ? chainNode[y.id] : 0)));
         // « une cible par joueur » (TargetMax$ OneEach + TargetsForEachPlayer$ True) : deux permanents du même joueur refusés
         if (perP) { const cs0 = list.filter((x) => x.id && s.cards[x.id]); if (cs0.some((x, i) => cs0.slice(0, i).some((y) => s.cards[y.id].ctrl === s.cards[x.id].ctrl))) { warn(s, pid, `Une seule cible par joueur pour §0.`, [it.key]); return true; } }
         // « deux créatures qui partagent un type de créature » (Secret Tunnel) : la paire est vérifiée à la validation
@@ -25856,7 +25968,7 @@
         // joueur n'a pas désigné toutes ses cibles, la fenêtre de ciblage reste ouverte.
         // « jusqu'à N cibles », « n'importe quel nombre de cibles », blessures réparties ou « une ou deux cibles »
         // restent facultatifs : seule une multi-cible STRICTEMENT exigée (une « seconde cible ») bloque le partiel.
-        const optMulti = /\bup to\b[^.]*\btarget/i.test(String(it.tText || it.text || '')) || /\bany number of (?:other )?target/i.test(String(it.tText || it.text || '')) || /\bdivided as you choose\b/i.test(String(it.tText || it.text || '')) || /\b(?:one or two|two or three|one, two, or three)\b[^.]*\btarget/i.test(String(it.tText || it.text || ''));
+        const optMulti = !!it.fgOptChain || /\bup to\b[^.]*\btarget/i.test(String(it.tText || it.text || '')) || /\bany number of (?:other )?target/i.test(String(it.tText || it.text || '')) || /\bdivided as you choose\b/i.test(String(it.tText || it.text || '')) || /\b(?:one or two|two or three|one, two, or three)\b[^.]*\btarget/i.test(String(it.tText || it.text || ''));
         if (!a.manual && !it.optionalTargets && !optMulti && !it.retarget && (it.nT || 0) > 1 && list.length && list.length < it.nT) {
           const miss = it.nT - list.length;
           warn(s, pid, `Il manque ${miss} cible${miss > 1 ? 's' : ''} pour §0 (${list.length}/${it.nT}).`, [it.key]);
