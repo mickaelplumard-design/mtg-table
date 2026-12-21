@@ -47570,5 +47570,48 @@ t('Friday — Inverter of Truth : bibliothèque exilée face cachée puis cimeti
   return true;
 });
 
+// Friday — Ironscale Hydra : « If a creature would deal combat damage to this creature, prevent that damage and
+// put a +1/+1 counter on this creature. » — remplacement Forge R:Event$ DamageDone avec PreventionEffect$ True,
+// AlwaysReplace$ True, ExecuteMode$ PerSource, ValidSource$ Creature, IsCombat$ True et un PutCounter à nombre
+// FIXE (CounterNum$ 1) : la branche « prévention + marqueur » n'existait que pour Prevent$ True (Gatta and Luzzu)
+// ou un retrait de marqueurs (Protean Hydra), donc la ligne restait dans « other » et les blessures passaient.
+const hydKey = 'x:ironscale-hydra';
+const hydForge = [
+  'Name:Ironscale Hydra', 'ManaCost:3 G G', 'Types:Creature Hydra', 'PT:5/5',
+  'R:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ Card.Self | ValidSource$ Creature | IsCombat$ True | ReplaceWith$ Counters | PreventionEffect$ True | AlwaysReplace$ True | ExecuteMode$ PerSource | Description$ If a creature would deal combat damage to CARDNAME, prevent that damage and put a +1/+1 counter on CARDNAME.',
+  'SVar:Counters:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1',
+].join('\n');
+const hydText = 'If a creature would deal combat damage to this creature, prevent that damage and put a +1/+1 counter on this creature.';
+const hydDb = Object.assign({}, db, {
+  [hydKey]: { key: hydKey, name: 'Ironscale Hydra', nameFr: null, type: 'Creature — Hydra', cost: '{3}{G}{G}', cmc: 5, power: '5', toughness: '5', text: hydText, textFr: null, layout: 'normal', img: null, forge: hydForge },
+});
+
+t('Friday — Ironscale Hydra : blessures de combat d’une créature prévenues et +1/+1 (nombre fixe), les autres passent', () => {
+  const cov = MT.Rules.coverage(hydDb, hydKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(hydDb);
+  const hyd = H.add(s, 'A', hydKey, 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[hyd], 2, true);
+  MT.Rules.sba(s);
+  if (H.zone(s, hyd) !== 'battlefield') return 'blessures non prévenues : l’Hydre est au cimetière';
+  if ((s.cards[hyd].damage || 0) !== 0) return 'blessures marquées = ' + (s.cards[hyd].damage || 0) + ' (0 attendu)';
+  const c1 = ((s.cards[hyd].counters || {})['+1/+1'] || 0);
+  if (c1 !== 1) return 'marqueurs +1/+1 = ' + c1 + ' (1 attendu, nombre fixe même pour 2 blessures)';
+  // Blessures non-combat d'une créature : IsCombat$ True ne s'applique pas, rien n'est prévenu.
+  MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[hyd], 1, false);
+  MT.Rules.sba(s);
+  if ((s.cards[hyd].damage || 0) !== 1) return 'blessures non-combat marquées = ' + (s.cards[hyd].damage || 0) + ' (1 attendu)';
+  if (((s.cards[hyd].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur ajouté à tort par des blessures non-combat';
+  // Blessures de combat d'une source non-créature : ValidSource$ Creature ne s'applique pas.
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[ring], 'B', s.cards[hyd], 1, true);
+  MT.Rules.sba(s);
+  if ((s.cards[hyd].damage || 0) !== 2) return 'blessures de combat d’une non-créature marquées = ' + (s.cards[hyd].damage || 0) + ' (2 attendu)';
+  if (((s.cards[hyd].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur ajouté à tort par une source non-créature';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

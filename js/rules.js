@@ -1392,6 +1392,17 @@
     }
     const val = (v) => { const x = String(sc.svar[v] || v || ''); let m; if ((m = x.match(/^ReplaceCount\$\w+\/(Twice|Thrice|HalfDown|HalfUp|Plus\.(\d+)|Plus\.([A-Za-z]\w*)|Times\.(\d+))$/))) return /^Half/.test(m[1]) ? { keep: m[1] === 'HalfDown' ? 'down' : 'up' } : m[1] === 'Twice' ? { mult: 2 } : m[1] === 'Thrice' ? { mult: 3 } : m[4] ? { mult: +m[4] } : m[3] ? (String(sc.svar[m[3]] || '') === 'Count$CardPower' ? { plusPow: true } : null) : { plus: +m[2] }; return null; };
     const okSpec = (v) => v == null || fgKnown(String(v).split(',').filter((a) => !/^(Emblem|Player)\b/.test(a.trim())).join(',') || 'Card');
+    // « If a creature would deal combat damage to CARDNAME, prevent that damage and put a +1/+1 counter on CARDNAME »
+    // (Ironscale Hydra) : prévention avec un nombre FIXE de marqueurs sur la carte elle-même (PreventionEffect$ True,
+    // AlwaysReplace$ True, ExecuteMode$ PerSource, ValidSource$ Creature, IsCombat$ True).
+    if (p.Event === 'DamageDone' && p.PreventionEffect === 'True' && only(['Event', 'ActiveZones', 'ValidTarget', 'ValidSource', 'IsCombat', 'ReplaceWith', 'PreventionEffect', 'AlwaysReplace', 'ExecuteMode', 'Description'])
+      && /^Card\.Self$/.test(p.ValidTarget || '') && okSpec(p.ValidSource) && /^(True|False)?$/.test(p.IsCombat || '')
+      && /^(Battlefield)?$/.test(p.ActiveZones || '') && /^(True)?$/.test(p.AlwaysReplace || '') && /^(PerSource|PerTarget)?$/.test(p.ExecuteMode || '')
+      && body && body.DB === 'PutCounter' && /^(Self|ReplacedTarget)$/.test(body.Defined || '') && FG_CTR[body.CounterType]
+      && Object.keys(body).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum'].includes(k))) {
+      const cn = String(sc.svar[body.CounterNum] || body.CounterNum || '');
+      if (/^\d+$/.test(cn)) return { k: 'dmg', prevent: true, ctr: FG_CTR[body.CounterType], num: +cn };
+    }
     // « that creature enters with X additional +1/+1 counters on it » (Communal Brewing, Torgal, Jade Orb…) :
     // remplacement d'arrivée porté par un effet ; le nombre vient du chosenNumber posé par SetChosenNumber (Count$ChosenNumber)
     // ou d'une constante. `body` est le PutCounter ETB$ True qui définit ReplacedCard.
