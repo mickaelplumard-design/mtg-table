@@ -43041,5 +43041,46 @@ t('Ramses, Assassin Lord : victoire si le joueur perdant a été attaqué par un
   }
   return true;
 });
+// 1188. Shakedown Heavy : « Whenever this creature attacks, defending player may have you draw a card.
+// If they do, untap this creature and remove it from combat. » — Forge : Untap | UnlessCost$ Draw<1/Player.Activator>
+// | UnlessPayer$ DefendingPlayer | UnlessSwitched$ True | UnlessResolveSubs$ WhenPaid | SubAbility$ RemCombat.
+// Le défenseur paie en faisant piocher l'attaquant ; s'il paie, la créature se dégage et quitte le combat.
+t("Shakedown Heavy : le défenseur peut faire piocher l'attaquant, puis la créature se dégage et quitte le combat", () => {
+  const sh = {
+    key: 'test:shakedown', name: 'Shakedown Heavy', nameFr: null, img: null,
+    type: 'Creature — Ogre Warrior',
+    text: 'Menace\nWhenever this creature attacks, defending player may have you draw a card. If they do, untap this creature and remove it from combat.',
+    cost: '{2}{B}', cmc: 3, power: '6', toughness: '4', layout: 'normal', faces: null,
+    forge: `Name:Shakedown Heavy\nK:Menace\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigDraw | TriggerDescription$ Whenever CARDNAME attacks, defending player may have you draw a card. If they do, untap CARDNAME and remove it from combat.\nSVar:TrigDraw:DB$ Untap | Defined$ Self | UnlessCost$ Draw<1/Player.Activator> | UnlessPayer$ DefendingPlayer | UnlessSwitched$ True | UnlessResolveSubs$ WhenPaid | SubAbility$ RemCombat\nSVar:RemCombat:DB$ RemoveFromCombat | Defined$ Self\nOracle:Whenever this creature attacks, defending player may have you draw a card. If they do, untap this creature and remove it from combat.`,
+  };
+  const db2 = Object.assign({}, db); db2[sh.key] = sh;
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn.step = 'attackers';
+    const atk = H.add(s, 'A', 'test:shakedown', 'battlefield');
+    s.cards[atk].sick = false;
+    for (const n of ['Island', 'Forest', 'Mountain']) H.add(s, 'A', n, 'library');
+    MT.Rules.sba(s);
+    attackWith(s, atk);
+    return { s, atk };
+  };
+  // 1) Le défenseur accepte : l'attaquant pioche une carte, la créature se dégage et quitte le combat.
+  {
+    const { s, atk } = setup(); const hand0 = s.players.A.zones.hand.length;
+    const yes0 = H.yes; H.yes = true; H.resolve(s); H.yes = yes0;
+    if (s.players.A.zones.hand.length !== hand0 + 1) return 'pioche : ' + s.players.A.zones.hand.length + ' carte(s) en main contre ' + (hand0 + 1) + ' attendu';
+    if (s.cards[atk].tapped) return 'la créature est restée engagée';
+    if (s.combat && s.combat.attackers && s.combat.attackers[atk]) return 'la créature est toujours attaquante';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 2) Le défenseur refuse : pas de pioche, la créature reste engagée et attaquante.
+  {
+    const { s, atk } = setup(); const hand0 = s.players.A.zones.hand.length;
+    const yes0 = H.yes; H.yes = false; H.resolve(s); H.yes = yes0;
+    if (s.players.A.zones.hand.length !== hand0) return 'refus : une carte a été piochée';
+    if (!s.cards[atk].tapped) return 'refus : la créature s’est dégagée';
+    if (!(s.combat && s.combat.attackers && s.combat.attackers[atk])) return 'refus : la créature a quitté le combat';
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

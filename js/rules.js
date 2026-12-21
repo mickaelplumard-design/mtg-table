@@ -8328,7 +8328,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
+  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|DefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -9749,13 +9749,13 @@
         const unlOk = ucM
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
-            ? ((/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))))
+            ? ((/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || /^Draw<\d+\/(?:Player\.Activator|Player\.You|You)>$/.test(uc)))
               || (!p.UnlessResolveSubs && /^PayLife<\d+>$/.test(uc)) // « You may pay N life. If you do, … » (Gix) : payer les PV ouvre l'effet, sans sous-capacité à déclencher
               || (ucHalf && /^Player$/.test(String(p.UnlessPayer || ''))) // Temporal Extortion : n'importe quel joueur peut payer la moitié de ses PV (arrondie au supérieur) pour contrer le sort
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc) && /^You$/.test(String(p.UnlessPayer || '')))) // « you may pay {X}. When you do, … » (Rose Room Treasurer)
             : (!p.UnlessResolveSubs && unlPayOk);
-        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|EnchantedPlayer|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
+        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|EnchantedPlayer|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen|DefendingPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -10821,7 +10821,7 @@
             // (la créature qui a infligé les blessures) — tc pour un DamageDone, ctxSrcs pour un déclencheur groupé
             case 'TriggeredSourceController': { const s0 = tc || s.cards[(it.ctxSrcs || [])[0]]; add(s0 && s0.ctrl && s.players[s0.ctrl] ? { pid: s0.ctrl } : null); break; }
             case 'TopOfLibrary': { const t0 = s.players[ctrl].zones.library[0]; add(t0 && s.cards[t0] ? { card: s.cards[t0] } : null); break; }
-            case 'TriggeredDefendingPlayer': { const dq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; add(dq && s.players[dq] ? { pid: dq } : null); break; } // joueur attaqué par la créature déclencheuse
+            case 'TriggeredDefendingPlayer': case 'DefendingPlayer': { const dq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; add(dq && s.players[dq] ? { pid: dq } : null); break; } // joueur attaqué par la créature déclencheuse
             // « Defined$ Player.attackedBySourceThisCombat » (Iron Mastiff) : le joueur attaqué par cette créature ce combat
             case 'Player.attackedBySourceThisCombat': { const sid0 = (me && me.id) || it.ctxId; const dq0 = sid0 && s.combat && s.combat.attackers ? s.combat.attackers[sid0] : null; add(dq0 && s.players[dq0] ? { pid: dq0 } : null); break; }
             // « Defined$ TriggeredAttackingPlayer » : le joueur qui a déclaré l'attaque (Cunning Rhetoric, The Ruinous Powers)
@@ -10924,6 +10924,7 @@
         const mandU = /^Mandatory\s+/.test(ucRaw); const uc0 = ucRaw.replace(/^Mandatory\s+/, '');
         const lc = /^PayLife<(\d+)>$/.exec(uc0); const dc = /^Discard<(\d+)\/Card>$/.exec(uc0); const pe = /^PayEnergy<([^>]+)>$/.exec(uc0);
         const dy = /^DamageYou<([^>]+)>$/.exec(uc0); // « … unless target opponent has CARDNAME deal N damage to them »
+        const dw = /^Draw<(\d+)\/([^>]+)>$/.exec(uc0); // « defending player may have you draw a card » (Shakedown Heavy) : le payeur fait piocher le joueur désigné
         const rt = /^Return<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0); // « … unless you return a creature to its owner's hand » (Quickling)
         const exG = /^ExileFromGrave<(\d+)\/Card>$/.exec(uc0); // « … unless they exile a card from their graveyard » (Web of Inertia)
         const mcU = fgMana(uc0); // « B » / « 3 » : coût de mana pur — ne pas passer par fgAmount (« B » n'est pas un montant)
@@ -10942,8 +10943,9 @@
         }
         const payer = uh ? payersAll[0] : (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid;
         const payLife = lc || uh; // coût « payer des PV » : chiffre fixe (PayLife<N>) ou moitié des PV du payeur
-        const n = uh ? Math.ceil(Math.max(0, payer && s.players[payer] ? s.players[payer].life : 0) / 2) : lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : mcU ? 0 : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
-        const cost = payLife || dc || dy || rt || exG ? null : pe ? `${n} énergie` : (mcU || '{' + n + '}');
+        const n = uh ? Math.ceil(Math.max(0, payer && s.players[payer] ? s.players[payer].life : 0) / 2) : lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : dw ? +dw[1] : mcU ? 0 : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
+        const dwDrawer = dw ? (/^Player\.Activator$/i.test(dw[2]) ? ctrl : (/^(?:Player\.)?You$/i.test(dw[2]) ? payer : null)) : null; // Player.Activator = le joueur qui a déclenché (l'attaquant)
+        const cost = dw ? `la pioche de ${n} carte(s) par ${pn(s, dwDrawer || ctrl)}` : payLife || dc || dy || rt || exG ? null : pe ? `${n} énergie` : (mcU || '{' + n + '}');
         if (uh && !payer) { L(s, ctrl, `Aucun joueur à interroger pour ${St().cardName(s, me)} : l’effet ne s’applique pas.`, [me.key], 'sys'); return; }
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
@@ -10953,7 +10955,7 @@
         const sacCand = (!lc && !dc && !pe && !dy && scx && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, scx[2], { card: cc })) : [];
         const retCand = (!lc && !dc && !pe && !dy && rt && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, rt[2], { card: cc, trigId: it.ctxId })) : [];
         const exCand = (!lc && !dc && !pe && !dy && !rt && exG && payer && s.players[payer]) ? s.players[payer].zones.graveyard.filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard') : [];
-        const canPay = !!(payer && s.players[payer] && (payLife ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= scxN : rt ? retCand.length >= +rt[1] : dy ? true : exG ? false : planPay(s, payer, cost, 0, 0).ok));
+        const canPay = !!(payer && s.players[payer] && (payLife ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= scxN : rt ? retCand.length >= +rt[1] : dw ? !!(dwDrawer && s.players[dwDrawer] && !s.players[dwDrawer].lost && (s.players[dwDrawer].zones.library || []).length >= n) : dy ? true : exG ? false : planPay(s, payer, cost, 0, 0).ok));
         if (exG && !lc && !dc && !pe && !dy && payer && s.players[payer]) { // « … unless they exile a card from their graveyard » (Web of Inertia)
           if (exCand.length) {
             addPick(s, payer, `Exiler une carte de votre cimetière pour empêcher l’effet de ${St().cardName(s, me)} ?`,
@@ -11017,7 +11019,7 @@
             : dy
               ? `${pn(s, payer)} : subir ${n} blessure(s) de ${St().cardName(s, me)} pour empêcher l’effet (« ${desc} ») ?`
               : `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (payLife ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${desc} ») ?`,
-            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: payLife ? n : 0, disc: dc ? n : 0, dmg: dy ? n : 0, energy: pe ? n : 0, payer, q: uh ? uhQ : [], nT: p.ValidTgts ? 1 : 0, switched: sw, swRes: p.UnlessResolveSubs || '', swTxt }, it.key);
+            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: payLife ? n : 0, disc: dc ? n : 0, dmg: dy ? n : 0, energy: pe ? n : 0, draw: dw ? n : 0, drawer: dwDrawer, payer, q: uh ? uhQ : [], nT: p.ValidTgts ? 1 : 0, switched: sw, swRes: p.UnlessResolveSubs || '', swTxt }, it.key);
           return;
         }
         if (sw) { // pas de quoi payer : l'effet de ce nœud n'a pas lieu, la sous-capacité « WhenNotPaid » s'applique (pas « WhenPaid », Clackbridge Troll)
@@ -24048,7 +24050,10 @@
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
       let paid = false;
       if (yes) {
-        if (o.dmg) { // « … unless target opponent has CARDNAME deal N damage to them » : le payeur subit les blessures de la source
+        if (o.draw) { // « defending player may have you draw a card » (Shakedown Heavy) : le payeur fait piocher
+          if (o.drawer && s.players[o.drawer] && !s.players[o.drawer].lost) { St().draw(s, o.drawer, o.draw); paid = true; }
+        }
+        else if (o.dmg) { // « … unless target opponent has CARDNAME deal N damage to them » : le payeur subit les blessures de la source
           if (me && s.players[o.payer] && !s.players[o.payer].lost) { dealDamage(s, me, me.ctrl, { pid: o.payer }, o.dmg, false); paid = true; }
         }
         else if (o.life) { if (s.players[o.payer].life >= o.life) { loseLife(s, o.payer, o.life); paid = true; } }
@@ -24060,7 +24065,8 @@
       // UnlessSwitched (« vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu ») : le paiement OUVRE l'effet,
       // et c'est le refus qui déclenche la sous-capacité (« If you didn't create a token this way, … »).
       if (o.switched) {
-        L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.dmg ? o.dmg + ' blessure(s)' : o.cost}${paid ? ' : l’effet a lieu' : ' : pas d’effet'}.`, [ch.key], o.life || o.dmg ? 'life' : undefined);
+        if (o.draw) L(s, o.payer, `${pn(s, o.payer)} ${paid ? `paie : ${pn(s, o.drawer)} pioche ${o.draw} carte(s) — l’effet a lieu` : 'ne paie pas — pas d’effet'}.`, [ch.key]);
+        else L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.dmg ? o.dmg + ' blessure(s)' : o.cost}${paid ? ' : l’effet a lieu' : ' : pas d’effet'}.`, [ch.key], o.life || o.dmg ? 'life' : undefined);
         // « n'importe quel joueur peut payer la moitié de ses PV » (Temporal Extortion) : après un refus, on
         // interroge le joueur suivant dans l'ordre du tour — le premier qui paie déclenche l'effet du nœud.
         if (!paid && o.q && o.q.length) {
