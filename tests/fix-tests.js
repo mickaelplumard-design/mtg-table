@@ -48108,5 +48108,67 @@ t('Friday — Liege of the Tangle : terrains ciblés → marqueur éveil + 8/8 v
   return true;
 });
 
+// Friday — Liliana, Untouched by Death : « −3 : You may cast Zombie spells from your graveyard this turn. »
+// (Forge : AB$ Effect | StaticAbilities$ ZombieCast → Mode$ Continuous | Affected$ Zombie.YouCtrl | MayPlay$ True
+// | AffectedZone$ Graveyard). fgEff n'acceptait que Card/Creature : la statique tombait en « effet statique Continuous »
+// et la capacité −3 n'ouvrait jamais le cimetière (clause ✋). Le filtre de type porté par Affected$ est relu au
+// lancement (« matchF »), pas seulement « creature ».
+const lilKey = 'x:liliana-untouched-by-death';
+const lilText = "+1: Mill three cards. If at least one Zombie card is milled this way, each opponent loses 2 life and you gain 2 life.\n−2: Target creature gets -X/-X until end of turn, where X is the number of Zombies you control.\n−3: You may cast Zombie spells from your graveyard this turn.";
+const lilForge = [
+  'Name:Liliana, Untouched by Death',
+  'ManaCost:2 B B',
+  'Types:Legendary Planeswalker — Liliana',
+  'Loyalty:3',
+  "A:AB$ Mill | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | NumCards$ 3 | Defined$ You | RememberMilled$ True | SubAbility$ DBLifeDrain | SpellDescription$ Mill three cards. If at least one Zombie card is milled this way, each opponent loses 2 life and you gain 2 life.",
+  "SVar:DBLifeDrain:DB$ LoseLife | Defined$ Player.Opponent | LifeAmount$ 2 | ConditionDefined$ Remembered | ConditionPresent$ Zombie | ConditionCompare$ GE1 | SubAbility$ DBGainLife",
+  "SVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 2 | ConditionDefined$ Remembered | ConditionPresent$ Zombie | ConditionCompare$ GE1 | SubAbility$ DBCleanup",
+  "SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True",
+  "A:AB$ Pump | Cost$ SubCounter<2/LOYALTY> | Planeswalker$ True | ValidTgts$ Creature | IsCurse$ True | NumAtt$ -X | NumDef$ -X | SpellDescription$ Target creature gets -X/-X until end of turn, where X is the number of Zombies you control.",
+  "SVar:X:Count$Valid Zombie.YouCtrl",
+  "A:AB$ Effect | Cost$ SubCounter<3/LOYALTY> | Planeswalker$ True | Ultimate$ True | Stackable$ False | StaticAbilities$ ZombieCast | SpellDescription$ You may cast Zombie spells from your graveyard this turn.",
+  "SVar:ZombieCast:Mode$ Continuous | Affected$ Zombie.YouCtrl | MayPlay$ True | AffectedZone$ Graveyard | Description$ Until end of turn, you may cast Zombie spells from your graveyard."
+].join('\n');
+const lilDb = Object.assign({}, db, { [lilKey]: { key: lilKey, name: 'Liliana, Untouched by Death', nameFr: null, type: 'Legendary Planeswalker — Liliana', cost: '{2}{B}{B}', cmc: 4, loyalty: '3', text: lilText, textFr: null, layout: 'normal', img: null, forge: lilForge } });
+
+t('Friday — Liliana, Untouched by Death : −3 ouvre le cimetière aux sorts de zombie (pas aux autres) jusqu’à la fin du tour', () => {
+  const cov = MT.Rules.coverage(lilDb, lilKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(lilDb);
+  const lil = H.add(s, 'A', lilKey, 'battlefield');
+  const zombie = H.add(s, 'A', k('Putrid Goblin'), 'graveyard');
+  const zombie2 = H.add(s, 'A', k('Putrid Goblin'), 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  s.cards[lil].counters = { loyauté: 6 };
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Swamp'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.n = 3; s.prio = { pid: 'A', passed: [] };
+  if (MT.Rules.castCheck(s, 'A', zombie).ok) return 'un sort du cimetière ne devait pas être jouable avant la capacité';
+  const acts = MT.Rules.info(lilDb, s.cards[lil]).acts;
+  const ix = acts.findIndex((a) => a.loyalty === -3);
+  if (ix < 0) return 'capacité −3 absente : ' + JSON.stringify(acts.map((a) => a.cost));
+  H.act(s, 'A', { type: 'activate', id: lil, idx: ix });
+  if (!(s.stack || []).length) return 'la capacité −3 n’est pas partie sur la pile';
+  H.resolve(s);
+  if ((s.cards[lil].counters['loyauté'] || 0) !== 3) return 'loyauté = ' + s.cards[lil].counters['loyauté'] + ' (3 attendu après −3)';
+  const tmp = s.players.A.gyCastTmp;
+  if (!tmp || tmp.n !== s.turn.n || tmp.f !== 'zombie') return 'permission du cimetière : ' + JSON.stringify(tmp);
+  s.prio = { pid: 'A', passed: [] };
+  const cz = MT.Rules.castCheck(s, 'A', zombie), cb = MT.Rules.castCheck(s, 'A', bear);
+  if (!cz.ok) return 'le sort de zombie du cimetière reste refusé : ' + cz.why;
+  if (cb.ok) return 'une créature non-zombie ne devait pas être proposée depuis le cimetière';
+  const plays = MT.Rules.altPlays(s, 'A') || [];
+  if (!plays.some((pl) => pl.id === zombie)) return 'le zombie du cimetière n’est pas signalé jouable';
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: zombie });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(zombie)) return 'le zombie lancé depuis le cimetière n’arrive pas au champ de bataille';
+  // la permission ne dure que le tour : au tour suivant, le second zombie du cimetière n’est plus lançable
+  H.nextTurn(s);
+  s.prio = { pid: 'A', passed: [] };
+  if (MT.Rules.castCheck(s, 'A', zombie2).ok) return 'la permission de lancer depuis le cimetière ne devait pas survivre à la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
