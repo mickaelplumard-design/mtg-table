@@ -45648,5 +45648,45 @@ t('Friday — Curse of Thirst : blessures au joueur enchanté = nombre de maléd
   return true;
 });
 
+// Friday — Death Is Irrelevant : « At the beginning of your end step, assimilate target creature card from
+// a graveyard. » (DB$ Assimilate | TgtZone$ Graveyard) : la carte revient sur le champ de bataille sous ton
+// contrôle avec un marqueur +1/+1 ; c'est un artefact créature Borg et elle perd ses autres types de créature.
+const dirKey = 'test-death-irrelevant';
+const dirText = "Artifact creatures you control have indestructible.\nAt the beginning of your end step, assimilate target creature card from a graveyard. (Put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other creature types.)";
+const dirForge = [
+  'Name:Death Is Irrelevant',
+  'ManaCost:3 W',
+  'Types:Enchantment',
+  'S:Mode$ Continuous | Affected$ Creature.Artifact+YouCtrl | AddKeyword$ Indestructible | Description$ Artifact creatures you control have indestructible.',
+  'T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigAssimilate | TriggerDescription$ At the beginning of your end step, assimilate target creature card from a graveyard.',
+  'SVar:TrigAssimilate:DB$ Assimilate | TgtZone$ Graveyard | ValidTgts$ Creature | ValidTgtsDesc$ creature card in a graveyard'
+].join('\n');
+const dirBase = { key: dirKey, name: 'Death Is Irrelevant', nameFr: null, type: 'Enchantment', cost: '{3}{W}', cmc: 4, text: dirText, textFr: null, power: null, toughness: null, layout: 'normal', img: null };
+const dirDb = { ...db, [dirKey]: Object.assign({}, dirBase, { forge: dirForge }) };
+
+t('Friday — Death Is Irrelevant : assimile une créature du cimetière (artefact Borg, marqueur +1/+1)', () => {
+  const cov = MT.Rules.coverage(dirDb, dirKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(dirDb); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', dirKey, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  const it = (s.stack || []).find((x) => x.trig && x.srcId && s.cards[x.srcId] && s.cards[x.srcId].key === dirKey);
+  if (!it) return 'le déclencheur n’est pas allé sur la pile : ' + JSON.stringify((s.stack || []).map((x) => [x.kind, x.srcId, x.needT]));
+  if (!it.needT) return 'le déclencheur ne demande pas de cible';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id).filter(Boolean);
+  if (!cands.includes(bear)) return 'la carte du cimetière n’est pas proposée : ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] }, 'A');
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'battlefield') return 'la carte n’est pas sur le champ de bataille (zone ' + H.zone(s, bear) + ') : ' + JSON.stringify(H.log(s, 4));
+  if (s.cards[bear].ctrl !== 'A') return 'contrôle ' + s.cards[bear].ctrl + ' (attendu A)';
+  if (((s.cards[bear].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur +1/+1 absent : ' + JSON.stringify(s.cards[bear].counters);
+  const ty = MT.Rules.info(dirDb, s.cards[bear]).type;
+  if (!MT.Rules.isType(s, s.cards[bear], 'Artifact')) return 'la créature n’est pas un artefact : ' + ty;
+  if (ty !== 'Artifact Creature — Borg') return 'type attendu « Artifact Creature — Borg », obtenu : ' + ty;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

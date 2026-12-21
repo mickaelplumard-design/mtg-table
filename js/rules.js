@@ -8575,7 +8575,7 @@
     Attach: ['Object', 'Choices', 'ChoiceTitle', 'RememberAttached'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled', 'PlayerTurn'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
-    Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
+    Earthbend: ['Num', 'Exhaust', 'PlayerTurn'], Assimilate: ['TgtZone', 'ValidTgts', 'ValidTgtsDesc'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage', 'NextTurnForEachPlayer'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
@@ -12006,6 +12006,15 @@
             }
           }
           break;
+        case 'Assimilate': { // « assimile » : carte de créature d'un cimetière → champ de bataille sous ton contrôle, marqueur +1/+1, artefact créature Borg qui perd ses autres types de créature
+          for (const t of (tg.length ? tg : (it.targets || []))) {
+            const c = t && t.id && cardOf(t.id); if (!c || zoneOf(s, c.id) !== 'graveyard') continue;
+            St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: ctrl }, true);
+            addCtr(s, c, '+1/+1', 1);
+            c.anim = Object.assign({}, c.anim || {}, { types: 'Artifact,Creature,Borg', replace: true });
+            L(s, ctrl, `Assimilation : §0 arrive sur le champ de bataille sous le contrôle de §1 avec un marqueur +1/+1 ; c’est un artefact créature Borg qui perd ses autres types de créature.`, [c.key, me.key]);
+          }
+          break; }
         case 'ChangeZone': case 'ChangeZoneAll': {
           if (api === 'ChangeZone' && fgAnyGraveExile(p)) { chooseGraveExile(s, it, me.id, p, ctx); break; }
           if (api === 'ChangeZone' && p.Amount && !p.ChangeNum) p = Object.assign({}, p, { ChangeNum: p.Amount }); // alias Forge (Broodcaller Scourge, Candela, Emergency Powers)
