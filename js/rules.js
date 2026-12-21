@@ -8274,14 +8274,14 @@
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
-    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
+    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
-    Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets', 'ImprintCards'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
+    Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets', 'ImprintCards'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: ['ChooseFromList', 'ExcludeChosen'], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
@@ -9054,6 +9054,16 @@
       text: 'Haste\n{1}: This token can\'t be blocked this turn except by creatures with haste.\n{2}, {T}, Sacrifice this token: You gain 3 life.',
       forge: 'Name:Gingerbrute\nManaCost:1\nTypes:Artifact Creature Food Golem\nPT:1/1\nK:Haste\nA:AB$ Effect | Cost$ 1 | StaticAbilities$ STUnblock | SpellDescription$ This token can\'t be blocked this turn except by creatures with haste.\nSVar:STUnblock:Mode$ CantBlockBy | ValidAttacker$ Card.EffectSource | ValidBlocker$ Creature.withoutHaste | Description$ This token can\'t be blocked this turn except by creatures with haste.\nA:AB$ GainLife | Cost$ 2 T Sac<1/CARDNAME> | LifeAmount$ 3 | SpellDescription$ You gain 3 life.' },
   };
+  // « Create a copy of the card with the chosen name » depuis une liste fixe (Garth One-Eye) : la copie n'existe pas
+  // dans la base du deck, on lui donne la fiche Oracle de la carte nommée.
+  const FG_NAMED_CARDS = {
+    'Disenchant': { name: 'Disenchant', type: 'Instant', text: 'Destroy target artifact or enchantment.', cost: '{1}{W}', cmc: 2 },
+    'Braingeyser': { name: 'Braingeyser', type: 'Sorcery', text: 'Target player draws X cards.', cost: '{X}{U}{U}', cmc: 2 },
+    'Terror': { name: 'Terror', type: 'Instant', text: "Destroy target nonartifact, nonblack creature. It can't be regenerated.", cost: '{1}{B}', cmc: 2 },
+    'Shivan Dragon': { name: 'Shivan Dragon', type: 'Creature — Dragon', text: 'Flying\n{R}: This creature gets +1/+0 until end of turn.', cost: '{4}{R}{R}', cmc: 6, power: '5', toughness: '5' },
+    'Regrowth': { name: 'Regrowth', type: 'Sorcery', text: 'Return target card from your graveyard to your hand.', cost: '{1}{G}', cmc: 2 },
+    'Black Lotus': { name: 'Black Lotus', type: 'Artifact', text: '{T}, Sacrifice this artifact: Add three mana of any one color.', cost: '{0}', cmc: 0 },
+  };
   function fgToken(name) {
     if (FG_NAMED_TOKENS[name]) return Object.assign({ key: 'tok:fg:' + name }, FG_NAMED_TOKENS[name]);
     // Jetons du corpus Forge (js/forge-tokens.js, généré par tools/forge-tokens.js) : définition officielle,
@@ -9694,7 +9704,7 @@
       }
       if (api === 'ChoosePlayer' && p.Choices && !fgKnown(p.Choices)) return 'filtre ' + p.Choices;
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?(,(Battlefield|Graveyard|Hand|Exile|Library))*$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
-      if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield|Command)?$/.test(p.ValidZone || '') || (p.Controller && !/^(You|RememberedOwner)$/.test(p.Controller)) || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
+      if (api === 'Play' && p.CopyFromChosenName !== 'True' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield|Command)?$/.test(p.ValidZone || '') || (p.Controller && !/^(You|RememberedOwner)$/.test(p.Controller)) || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
       if (api === 'Play' && p.WithTotalCMC != null) {
         // Deux provenances connues pour le budget : une fouille (Dig | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True)
         // ou des cibles exilées depuis le cimetière puis retenues (ChangeZone | Origin$ Graveyard | Destination$ Exile | Defined$ Targeted
@@ -13530,6 +13540,20 @@
           break;
         }
         case 'Play': { // lancer / jouer une carte depuis une zone (gratuitement si WithoutManaCost)
+          if (p.CopyFromChosenName === 'True') { // Garth One-Eye : créer la copie de la carte nommée, puis « you may cast the copy »
+            const nm = me.namedCard; if (!nm) break;
+            let dk = Object.keys(s.db).find((k) => s.db[k] && String(s.db[k].name || '').toLowerCase() === String(nm).toLowerCase());
+            if (!dk) { const seed = FG_NAMED_CARDS[nm]; if (!seed) { L(s, ctrl, `Copie de « ${nm} » impossible : fiche inconnue.`, [me.key], 'sys'); break; }
+              dk = 'nm:' + String(nm).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+              if (!s.db[dk]) s.db[dk] = Object.assign({ key: dk, layout: 'normal', faces: null }, seed); }
+            const cid = St().newCard(s, dk, ctrl, {});
+            St().placeCard(s, cid, ctrl, 'exile');
+            L(s, ctrl, `${pn(s, ctrl)} crée une copie de « ${nm} » (§0).`, [me.key], 'sys');
+            if (p.Optional === 'True') { addAsk(s, ctrl, `${St().cardName(s, me)} : lancer la copie de « ${nm} » ?`, { op: 'copyCast', id: cid, free: false, altCost: null, del: true }, me.key); return; }
+            cast(s, ctrl, cid, { copy: true, force: true, byEffect: true });
+            { const l0 = St().locate(s, cid); if (l0) s.players[l0.pid].zones[l0.zone].splice(l0.i, 1); delete s.cards[cid]; }
+            break;
+          }
           const zn = ZN[p.ValidZone || 'Exile'];
           const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => s.players[q].zones[zn] || [])).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c })))
             .filter((c) => c && (!p.Valid || fgValid(s, me, p.Valid, { card: c })));
@@ -13747,8 +13771,12 @@
           if (p.MayShuffle === 'True') addAsk(s, q, `${St().cardName(s, me)} : mélanger ta bibliothèque au lieu de réordonner ces ${top.length} cartes ?`, { op: 'fgShufOrDig', top, it }, it.key);
           else if (top.length > 1) { startDig(s, q, top, { dest: 'top', n: top.length, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it); return; }
         } break;
-        case 'NameCard': { const q = players('You')[0] || ctrl; // nommer une carte : parmi les cartes de la partie
-          const names = [...new Set(Object.values(s.cards).filter((c) => c && c.key && !/^tok:/.test(c.key)).map((c) => info(s.db, c).name).filter(Boolean))].sort();
+        case 'NameCard': { const q = players('You')[0] || ctrl; // nommer une carte : parmi les cartes de la partie, ou une liste fixée (ChooseFromList)
+          let names = p.ChooseFromList
+            ? String(p.ChooseFromList).split(',').map((x) => x.trim()).filter(Boolean)
+            : [...new Set(Object.values(s.cards).filter((c) => c && c.key && !/^tok:/.test(c.key)).map((c) => info(s.db, c).name).filter(Boolean))].sort();
+          if (p.ExcludeChosen === 'True') { const ch0 = me.chosenNames || []; names = names.filter((x) => !ch0.includes(x)); }
+          if (!names.length) break;
           addPick(s, q, `${St().cardName(s, me)} : nomme une carte`, names, { op: 'fgPick', what: 'name', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
           return; }
         case 'PermanentCreature': break; // le sort de créature arrive normalement ; ManaRestriction vérifiée au lancement (castCheck)
@@ -23173,7 +23201,7 @@
       if (o.what === 'player') { if (!s.players[value]) return false; me.chosenPlayer = value; L(s, ch.pid, o.secret ? `${pn(s, ch.pid)} choisit un adversaire en secret (§0).` : `${pn(s, ch.pid)} choisit ${pn(s, value)} (§0).`, [ch.key]); }
       if (o.what === 'prot') { const col = PRO_W[String(value).toLowerCase()]; for (const id of o.ids || []) if (s.cards[id] && zoneOf(s, id) === 'battlefield') giveProt(s.cards[id], [col], o.perm);
         L(s, ch.pid, `Protection contre « ${value} » (§0).`, [ch.key]); }
-      if (o.what === 'name') { me.namedCard = value; L(s, ch.pid, `${pn(s, ch.pid)} nomme « ${value} » (§0).`, [ch.key]); }
+      if (o.what === 'name') { me.namedCard = value; me.chosenNames = (me.chosenNames || []).filter((x) => x !== value).concat([value]); L(s, ch.pid, `${pn(s, ch.pid)} nomme « ${value} » (§0).`, [ch.key]); }
       if (o.what === 'dir') { me.chosenDirection = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit ${value === 'Left' ? 'la gauche' : 'la droite'} (§0).`, [ch.key]); }
       // « choose one of those permanents. Copy that spell. The copy targets the chosen permanent. » (Exterminator Magmarch)
       if (o.what === 'copytgt') { const src = s.stack.find((y) => y.sid === o.sid); const z = s.cards[value];
@@ -23478,10 +23506,11 @@
       if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
-    if (ch.op && ch.op.op === 'copyCast') { // « You may cast the copy » (Wizard's Spellbook) : copie lancée, la carte reste en exil
+    if (ch.op && ch.op.op === 'copyCast') { // « You may cast the copy » (Wizard's Spellbook, Garth One-Eye) : copie lancée, la carte reste en exil
       const c0 = s.cards[ch.op.id];
       if (yes && c0 && zoneOf(s, c0.id) === 'exile') cast(s, ch.pid, c0.id, { copy: true, force: true, byEffect: true, free: !!(ch.op.free), altCost: ch.op.altCost || null });
       else if (c0) L(s, ch.pid, `${pn(s, ch.pid)} ne lance pas la copie de §0.`, [c0.key], 'sys');
+      if (ch.op.del && c0) { const l0 = St().locate(s, c0.id); if (l0) s.players[l0.pid].zones[l0.zone].splice(l0.i, 1); delete s.cards[c0.id]; } // la copie créée cesse d'exister
       return true;
     }
     if (ch.op && ch.op.op === 'fgPlayAsk') { // « you may cast it without paying its mana cost » (Sunbird's Invocation)

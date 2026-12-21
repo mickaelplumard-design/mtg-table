@@ -42204,5 +42204,78 @@ t('Campagne 631 — Wizard\'s Spellbook : refus de lancer la copie → rien n\'e
   return true;
 });
 
+// Campagne 631 — Garth One-Eye : liste fixe de noms (ChooseFromList), ExcludeChosen, copie de la carte nommée créée
+// puis lancée à son coût normal (cast copy:true), la copie créée cessant d'exister.
+const GARTH_DB = {
+  garth: { key: 'garth', name: 'Garth One-Eye', type: 'Legendary Creature — Human Wizard', cost: '{W}{U}{B}{R}{G}', cmc: 5, power: '5', toughness: '5',
+    text: "{T}: Choose a card name that hasn't been chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black Lotus. Create a copy of the card with the chosen name. You may cast the copy. (You still pay its costs.)",
+    layout: 'normal', faces: null,
+    forge: ["Name:Garth One-Eye",
+      "A:AB$ NameCard | Cost$ T | Defined$ You | ChooseFromList$ Disenchant,Braingeyser,Terror,Shivan Dragon,Regrowth,Black Lotus | ExcludeChosen$ True | SubAbility$ DBCast | StackDescription$ SpellDescription | SpellDescription$ Choose a card name that hasn't been chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black Lotus. Create a copy of the card with the chosen name. You may cast the copy. (You still pay its costs.)",
+      "SVar:DBCast:DB$ Play | CopyFromChosenName$ True | Optional$ True | StackDescription$ None"].join('\n') },
+};
+const garthRun = (opts) => {
+  opts = opts || {};
+  const s = H.game(Object.assign({}, db, GARTH_DB)); H.yes = true; H.pickValue = null;
+  const g = H.add(s, 'A', 'garth', 'battlefield');
+  const art = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const picks = [], asks = [];
+  const pump = () => {
+    for (let step = 0; step < 100; step++) {
+      const ch = (s.choices || [])[0];
+      if (ch) {
+        if (ch.kind === 'pick') { picks.push({ q: ch.q, options: (ch.options || []).slice() }); H.pickValue = opts.pick != null && picks.length <= 2 ? opts.pick : (ch.options || [])[0]; H.answer(s); H.pickValue = null; continue; }
+        if (ch.kind === 'ask') { asks.push(ch.q); H.yes = opts.refuse && asks.length === 1 ? false : true; H.answer(s); H.yes = true; continue; }
+        H.answer(s); continue;
+      }
+      const items = s.stack || [];
+      if (!items.length) break;
+      const it = items.find((x) => x.needT && !(x.targets || []).length);
+      if (it) {
+        const cands = MT.Rules.tgtCands(s, it.ctrl || 'A', it.sid, 0) || [];
+        const targets = cands.slice(0, Math.max(1, it.nT || 1)).map((x) => (x.id ? { id: x.id } : x.sid ? { sid: x.sid } : x));
+        MT.Rules.action(s, it.ctrl || 'A', { type: 'setTargets', sid: it.sid, targets });
+        continue;
+      }
+      MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    }
+  };
+  const tapLands = (n) => { for (let i = 0; i < n; i++) { const l = H.add(s, 'A', k('Plains'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); } };
+  tapLands(2);
+  H.act(s, 'A', { type: 'activate', id: g, idx: 0 });
+  pump();
+  if (opts.again) { s.cards[g].tapped = false; tapLands(2); H.act(s, 'A', { type: 'activate', id: g, idx: 0 }); pump(); }
+  return { s, g, art, picks, asks };
+};
+t('Campagne 631 — Garth One-Eye : liste des 6 noms, copie de Disenchant lancée et l\'artefact ciblé détruit', () => {
+  const { s, g, art, picks, asks } = garthRun({});
+  if (picks.length !== 1) return 'un choix de nom attendu : ' + JSON.stringify(picks.map((x) => x.q));
+  if (picks[0].options.length !== 6 || !picks[0].options.includes('Disenchant') || !picks[0].options.includes('Black Lotus')) return 'les 6 noms de la liste devaient être proposés : ' + JSON.stringify(picks[0].options);
+  if (!s.cards[g].tapped) return 'Garth devait s\'engager comme coût';
+  if (asks.length !== 1) return 'une question « lancer la copie ? » attendue : ' + JSON.stringify(asks);
+  if (H.zone(s, art) !== 'graveyard') return 'Sol Ring devait être détruit : ' + H.zone(s, art);
+  if ((s.players.A.zones.exile || []).length) return 'la copie créée ne doit pas rester en exil : ' + s.players.A.zones.exile.length;
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+t('Campagne 631 — Garth One-Eye : un nom déjà choisi n\'est plus proposé au second emploi', () => {
+  const { s, picks } = garthRun({ again: true, refuse: true });
+  if (picks.length !== 2) return 'deux choix de nom attendus : ' + picks.length;
+  if (picks[1].options.length !== 5) return '5 noms restants attendus au second choix : ' + JSON.stringify(picks[1].options);
+  if (picks[1].options.includes('Disenchant')) return 'Disenchant ne devait plus être proposé : ' + JSON.stringify(picks[1].options);
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  return true;
+});
+t('Campagne 631 — Garth One-Eye : refus de lancer la copie → rien n\'est lancé, aucune copie ne subsiste', () => {
+  const { s, art, asks } = garthRun({ refuse: true });
+  if (asks.length !== 1) return 'une question attendue : ' + JSON.stringify(asks);
+  if (H.zone(s, art) !== 'battlefield') return 'Sol Ring ne devait pas être détruit : ' + H.zone(s, art);
+  if ((s.players.A.zones.exile || []).length) return 'la copie refusée devait disparaître : ' + s.players.A.zones.exile.length;
+  if ((s.stack || []).length) return 'la pile devait être vide : ' + s.stack.length;
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
