@@ -43274,5 +43274,81 @@ SVar:DBPump:DB$ Pump | Defined$ Targeted | KW$ Vigilance` },
   if (c3.ok) return 'second terrain accepté sans autre Elfe';
   return MT.State._.locate(s2, m1).zone === 'battlefield' ? true : 'le premier terrain n’est pas en jeu';
 });
+// Vexing Shusher : « {R/G} : Target spell can't be countered. » — capacité Forge Effect + ReplacementEffects
+// (TargetType/RememberObjects$ TargetedSource) : le sort ciblé devient incontrable, l'effet tombe quand il
+// quitte la pile (ForgetOnMoved$ Stack), et la carte elle-même reste incontrable.
+t("Vexing Shusher : la capacité {R/G} rend le sort ciblé incontrable, et la carte elle-même ne peut pas être contrecarrée", () => {
+  const shKey = 'test:vexing-shusher';
+  const forge = [
+    'Name:Vexing Shusher',
+    'ManaCost:R/G R/G',
+    'Types:Creature Goblin Shaman',
+    'PT:2/2',
+    "R:Event$ Counter | ValidCard$ Card.Self | ValidSA$ Spell | Layer$ CantHappen | Description$ This spell can't be countered.",
+    "A:AB$ Effect | Cost$ RG | ReplacementEffects$ AntiMagic | RememberObjects$ TargetedSource | ForgetOnMoved$ Stack | ValidTgts$ Card | TgtZone$ Stack | TargetType$ Spell | SpellDescription$ Target spell can't be countered.",
+    "SVar:AntiMagic:Event$ Counter | ValidCard$ Card.IsRemembered | ValidSA$ Spell | Layer$ CantHappen | Description$ This spell can't be countered.",
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    [shKey]: { name: 'Vexing Shusher', type: 'Creature — Goblin Shaman', cost: '{R/G}{R/G}', cmc: 2, power: '2', toughness: '2',
+      text: "This spell can't be countered.\n{R/G}: Target spell can't be countered.", forge },
+  });
+  const cov = MT.Rules.coverage(db2, shKey);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // 1) sort protégé par la capacité : le contresort adverse échoue, le sort se résout
+  const s = H.game(db2);
+  const sh = H.add(s, 'A', shKey, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  for (const lk of ['Forest', 'Wastes', 'Mountain']) { const l = H.add(s, 'A', k(lk), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  H.act(s, 'A', { type: 'cast', id: bear });
+  const sp = s.stack.find((x) => x.cardId === bear);
+  if (!sp) return 'le sort de créature n’est pas sur la pile';
+  const chk = MT.Rules.activateCheck(s, 'A', sh, 0);
+  if (!chk.ok) return 'la capacité {R/G} doit être activable : ' + JSON.stringify(chk.why);
+  // B répond d'abord par un contresort, puis A active la capacité EN RÉPONSE : elle se résout avant le contresort
+  H.act(s, 'A', { type: 'pass' });
+  const cs = H.add(s, 'B', k('Counterspell'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: cs, free: true });
+  const csi = s.stack.find((x) => x.cardId === cs);
+  if (!csi) return 'le contresort témoin n’est pas sur la pile';
+  H.act(s, 'B', { type: 'setTargets', sid: csi.sid, targets: [{ sid: sp.sid }] });
+  H.act(s, 'B', { type: 'pass' });
+  H.act(s, 'A', { type: 'activate', id: sh, idx: 0 });
+  const ab = s.stack.find((x) => x.kind === 'ability' && x.srcId === sh);
+  if (!ab || !ab.needT) return 'la capacité n’est pas sur la pile avec sa cible à choisir';
+  const cands = MT.Rules.tgtCands(s, 'A', ab.sid, 0);
+  if (!cands.some((t) => t.sid === sp.sid) || cands.some((t) => !t.sid || t.sid === ab.sid)) return 'seuls les sorts sur la pile doivent être proposés : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: ab.sid, targets: [{ sid: sp.sid }] });
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'battlefield') return 'le sort protégé a quand même été contrecarré : ' + H.zone(s, bear);
+  if (H.zone(s, cs) !== 'graveyard') return 'le contresort doit être au cimetière : ' + H.zone(s, cs);
+  if ((s.fgEmb || []).length) return 'l’emblème du remplacement devait disparaître après la sortie de pile : ' + s.fgEmb.length;
+  // 2) témoin : sans la capacité, le même contresort contrecarre le sort
+  const s2 = H.game(db2);
+  H.add(s2, 'A', shKey, 'battlefield');
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  for (const lk of ['Forest', 'Wastes']) { const l = H.add(s2, 'A', k(lk), 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id: l }); }
+  H.act(s2, 'A', { type: 'cast', id: bear2 });
+  H.act(s2, 'A', { type: 'pass' });
+  const sp2 = s2.stack.find((x) => x.cardId === bear2);
+  const cs2 = H.add(s2, 'B', k('Counterspell'), 'hand');
+  H.act(s2, 'B', { type: 'cast', id: cs2, free: true });
+  H.act(s2, 'B', { type: 'setTargets', sid: s2.stack.find((x) => x.cardId === cs2).sid, targets: [{ sid: sp2.sid }] });
+  H.resolve(s2);
+  if (H.zone(s2, bear2) !== 'graveyard') return 'témoin : sans la capacité, le contresort doit contrecarrer (zone ' + H.zone(s2, bear2) + ')';
+  // 3) la carte elle-même : « This spell can't be countered »
+  const s3 = H.game(db2);
+  const sh3 = H.add(s3, 'A', shKey, 'hand');
+  for (const lk of ['Mountain', 'Forest']) { const l = H.add(s3, 'A', k(lk), 'battlefield'); H.act(s3, 'A', { type: 'tapMana', id: l }); }
+  H.act(s3, 'A', { type: 'cast', id: sh3 });
+  H.act(s3, 'A', { type: 'pass' });
+  const sp3 = s3.stack.find((x) => x.cardId === sh3);
+  if (!sp3) return 'Vexing Shusher n’est pas sur la pile';
+  const cs3 = H.add(s3, 'B', k('Counterspell'), 'hand');
+  H.act(s3, 'B', { type: 'cast', id: cs3, free: true });
+  H.act(s3, 'B', { type: 'setTargets', sid: s3.stack.find((x) => x.cardId === cs3).sid, targets: [{ sid: sp3.sid }] });
+  H.resolve(s3);
+  return H.zone(s3, sh3) === 'battlefield' || 'Vexing Shusher a été contrecarré : ' + H.zone(s3, sh3);
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

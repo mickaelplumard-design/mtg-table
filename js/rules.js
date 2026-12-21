@@ -1490,6 +1490,12 @@
       if (st.rp.attachedToCreature && !(o.attachedTo && s.cards[o.attachedTo] && fgValid(s, o, 'Creature', { card: s.cards[o.attachedTo] }))) continue;
       out.push([o, st.fg, st.rp]);
     } return out; }
+  // Effet Forge « ForgetOnMoved$ Stack » / « ExileOnMoved$ Stack » : l'effet tombe quand la carte mémorisée
+  // quitte la pile (Vexing Shusher : « le sort ciblé ne peut pas être contrecarré », jusqu'à ce qu'il quitte la pile).
+  function fgCleanExMoved(s, id) {
+    if (!s.fgEmb || !s.fgEmb.length) return;
+    s.fgEmb = s.fgEmb.filter((eid) => { const e = s.cards[eid]; return !(e && e.fgExMoved === 'Stack' && (e.fgMem || []).includes(id)); });
+  }
   const fgApplyN = (n, list) => { if (list.some(([, , r]) => r.prevent)) return 0; for (const [, , r] of list) if (r.plus) n += r.plus; for (const [, , r] of list) if (r.mult) n *= r.mult;
     for (const [, , r] of list) { if (r.minus) n = Math.max(0, n - r.minus); if (r.keep) n = r.keep === 'down' ? Math.floor(n / 2) : Math.ceil(n / 2); if (r.cap != null) n = Math.min(n, r.cap); } return n; }; // préventions partielles après les augmentations
   const FG_WARD = /^Ward:(?:(\d+)|PayLife<(\d+)>)$/;
@@ -7544,7 +7550,7 @@
       const tOk = (t) => (it.gyAura ? !!t.id && zoneOf(s, t.id) === 'graveyard' && isCreature(s.db, s.cards[t.id]) : targetOk(s, t, it.tapUpToX ? it : undefined));
       if ((it.targets.length || it.gyAura) && !it.mutT && !it.targets.some(tOk)) {
         L(s, it.ctrl, `§0 n'a plus de cible valide : le sort est contrecarré.`, [c.key]);
-        St().placeCard(s, it.cardId, c.owner, 'graveyard');
+        St().placeCard(s, it.cardId, c.owner, 'graveyard'); fgCleanExMoved(s, it.cardId);
         return;
       }
       if (perm && it.mutT) { const T = s.cards[it.mutT];
@@ -7586,6 +7592,7 @@
             L(s, it.ctrl, `§0 arrive engagé(e) et attaquant(e) ${pn(s, it.sneakDef)} (infiltration).`, [c.key]); }
         }
         onEnter(s, c, 'stack', it.extraEtbP1P1 || 0);
+        if (it.cardId) fgCleanExMoved(s, it.cardId);
       } else {
         L(s, it.ctrl, `§0 se résout.`, [c.key], 'resolve');
         runEffects(s, it, i.text, c);
@@ -7595,6 +7602,7 @@
           if (ci && ci.length) { St().placeCard(s, it.cardId, c.owner, 'exile'); addPick(s, it.ctrl, `Chiffrement : encoder ${St().cardName(s, c)} sur une de tes créatures ?`, ci.map((o) => o.id).concat('none'), { op: 'cipher', id: c.id }, c.key, 0, ci.map((o) => St().cardName(s, o)).concat('Non')); return; }
           if (/^Paradigm\b/m.test(i.text) && !it.flashback) { St().placeCard(s, it.cardId, c.owner, 'exile'); c.paradigm = true; L(s, it.ctrl, `§0 est exilé(e) (paradigme) : une copie pourra être lancée au début de chacune de tes phases principales précombat.`, [c.key]); return; } // 702.183
           St().placeCard(s, it.cardId, c.owner, rb || it.adventure || it.flashback || /exile CARDNAME/i.test(i.text) ? 'exile' : 'graveyard');
+          if (it.cardId) fgCleanExMoved(s, it.cardId);
           if (rb) { c.rebound = true; L(s, it.ctrl, `§0 est exilé(e) (rebond) : il pourra être relancé gratuitement à ton prochain entretien.`, [c.key]); }
           if (it.adventure) { c.onAdventure = true; L(s, it.ctrl, `§0 part à l'aventure (exil) : la créature pourra être lancée depuis l'exil.`, [c.key]); }
         }
@@ -8344,7 +8352,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|DefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
+  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|DefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|TargetedSource|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -10797,6 +10805,13 @@
             // (`tg`, rempli par son ValidTgts), sans repli sur la cible parente contrairement à « Targeted ».
             case 'ThisTargetedPlayer': tg.filter((t) => t.pid).forEach((t) => add({ pid: t.pid })); break;
             case 'ThisTargetedCard': tg.filter((t) => t.id).forEach((t) => add({ card: cardOf(t.id) })); break;
+            // « RememberObjects$ TargetedSource » (Vexing Shusher, Hallow) : la SOURCE du sort/la capacité ciblée —
+            // la carte du sort sur la pile, ou le permanent qui a produit la capacité.
+            case 'TargetedSource': (tg.length ? tg : ctx.last || []).forEach((t) => {
+              if (t.sid) { const so = (s.stack || []).find((y) => y.sid === t.sid);
+                const cc = so && (so.cardId ? cardOf(so.cardId) : (so.srcId ? cardOf(so.srcId) : null)); add(cc ? { card: cc } : null); }
+              else if (t.id) { const cc = cardOf(t.id); add(cc ? { card: cc } : null); }
+            }); break;
             case 'ThisTargetedController': tg.forEach((t) => add(t.id ? { pid: t.ctrl } : t.sid ? { pid: (s.stack.find((y) => y.sid === t.sid) || {}).ctrl } : null)); break;
             case 'ThisTargetedOwner': tg.filter((t) => t.id).forEach((t) => add({ pid: t.owner })); break;
             case 'TriggeredCard': case 'TriggeredCardLKICopy': case 'TriggeredNewCard': case 'TriggeredNewCardLKICopy': case 'TriggeredSource': case 'TriggeredSourceLKICopy': case 'TriggeredAttacker': case 'TriggeredAttackerLKICopy': add(tc ? { card: tc } : null); break;
@@ -11585,7 +11600,7 @@
           const tc = s.stack[k].kind === 'spell' && s.cards[s.stack[k].cardId];
           if (tc && (kwOf(s, tc).uncounterable || fgNoCtr(s, tc) || ruleMods(s, s.stack[k].ctrl).noCounter.some((f) => matchF(s, tc, f)))) { L(s, ctrl, `§0 ne peut pas être contrecarré(e).`, [tc.key]); continue; }
           const x = s.stack.splice(k, 1)[0]; const dz = { Exile: 'exile', Hand: 'hand', Library: 'library' }[p.Destination] || 'graveyard';
-          if (x.kind === 'spell') { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, dz); if (dz === 'library' && p.LibraryPosition === '-1') { const lib = s.players[s.cards[x.cardId].owner].zones.library; const j = lib.indexOf(x.cardId); if (j >= 0) { lib.splice(j, 1); lib.push(x.cardId); } } }
+          if (x.kind === 'spell') { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, dz); if (x.cardId) fgCleanExMoved(s, x.cardId); if (dz === 'library' && p.LibraryPosition === '-1') { const lib = s.players[s.cards[x.cardId].owner].zones.library; const j = lib.indexOf(x.cardId); if (j >= 0) { lib.splice(j, 1); lib.push(x.cardId); } } }
           L(s, ctrl, `§0 est contrecarré(e).`, [x.key]);
           // RememberCountered$ True (Kheru Spellsnatcher) : la carte contrecarrée est mémorisée pour la suite de la chaîne
           if (p.RememberCountered === 'True' && x.cardId) me.fgMem = (me.fgMem || []).concat([x.cardId]);
@@ -13231,7 +13246,7 @@
               // « for as long as you control CARDNAME » : l'emblème reste tant que la source est sur le champ et contrôlée par le même joueur
               // « until host leaves play » (en-Kor) : la source doit rester sur le champ de bataille.
               const ctlSrc = p.Duration === 'AsLongAsControl' || (/^UntilHostLeavesPlay/.test(p.Duration || '') && zoneOf(s, me.id) === 'battlefield') ? me.id : null;
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: (tmpTurn || p.ExileOnMoved === 'Stack') ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined, exileStack: p.ExileOnMoved === 'Stack' || undefined }, fgRepl: rrs, fgTrig: [], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: (tmpTurn || p.ExileOnMoved === 'Stack') ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined, exileStack: p.ExileOnMoved === 'Stack' || undefined }, fgRepl: rrs, fgTrig: [], fgExMoved: p.ExileOnMoved || (p.ForgetOnMoved === 'Stack' ? 'Stack' : null), fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
               // « SetChosenNumber$ Y » (Communal Brewing, Torgal) : nombre figé à la création de l'effet, relu par Count$ChosenNumber
               if (p.SetChosenNumber != null) s.cards[id].chosenNumber = amt('SetChosenNumber') || 0;
               s.fgEmb = (s.fgEmb || []).concat(id); embId = id;
