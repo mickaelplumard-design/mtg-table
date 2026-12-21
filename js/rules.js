@@ -2466,7 +2466,7 @@
         if (loyOnly) return (loyOnly[1].toLowerCase() === 'subcounter' ? '−' : '+') + loyOnly[2]; // capacité de loyauté accordée (Liliana's Talent)
         for (const t of (String(c || '').trim().match(/Sac<[^>]+>|PayLife<[^>]+>|\S+/g) || [])) {
           if (t === 'T') mana += '{T}';
-          else if (/^[WUBRGC]$/.test(t) || /^\d+$/.test(t)) mana += '{' + t + '}';
+          else if (/^[WUBRGCS]$/.test(t) || /^\d+$/.test(t)) mana += '{' + t + '}';
           else if ((mm = t.match(/^Sac<1\/OriginalHost\/([^>]+)>$/i))) oth.push('Sacrifice ' + mm[1].trim()); // « Sacrifice CARDNAME » = la carte source (équipement), pas l'hôte
           else if ((mm = t.match(/^Sac<1\/([A-Za-z]+)>$/))) oth.push('Sacrifice a ' + mm[1].toLowerCase());
           else if ((mm = t.match(/^PayLife<(\d+)>$/i))) oth.push('Pay ' + mm[1] + ' life');
@@ -18753,6 +18753,9 @@
         const c = lastC || refCard() || itCard(); if (!c || !c.ctrl) return true; const n = N(m[1], it); makeTokens(s, c.ctrl, tokenData(n, +m[2], m[3], m[4], m[5] && 'with ' + m[5]), n, /\btapped\b/i.test(m[0] || ''));
       }],
       [/^(target creature|CARDNAME)(?: with [a-z0-9 ]+?)? can't be blocked this turn$/, (m) => { const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false; c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; }],
+      // « CARDNAME can't be blocked this turn except by snow creatures » (Rime Transfusion) :
+      // restriction temporaire lue par canBlockAtt et effacée en fin de tour comme noBlockCol.
+      [/^(target creature|CARDNAME) can't be blocked this turn except by snow creatures$/, (m) => { const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false; c.noBlockSnow = true; }],
       // « Until end of turn, target creature with defender gains haste, can attack as though it didn't have defender, and assigns combat damage equal to its toughness… »
       // Quicksilver Elemental : « CARDNAME gains all activated abilities of target creature until end of turn » — à
       // placer AVANT le motif générique « gains … until end of turn » (qui avalait la phrase en grantKw muet).
@@ -27376,7 +27379,7 @@
       L(s, pen.ctrl, `§0 n'a pas été lancée ce tour-ci : la capacité a infligé ${pen.dmg} blessure(s) à chaque adversaire.`, [pen.ctxKey], 'sys');
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.crewers = null; c.crewBy = null; c.saddled = false; c.saddlers = null; c.bkTxt = null; c.regen = 0; c.prevShield = 0; c.noBlockCol = null; if (c.rdrShield) c.rdrShield = null; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.crewers = null; c.crewBy = null; c.saddled = false; c.saddlers = null; c.bkTxt = null; c.regen = 0; c.prevShield = 0; c.noBlockCol = null; c.noBlockSnow = null; if (c.rdrShield) c.rdrShield = null; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     // octroi temporaire hors du champ de bataille : « gains encore until end of turn » sur une carte du cimetière (Araumi)
     for (const q of s.order) if (s.players[q]) for (const z of ['hand', 'graveyard', 'exile', 'library']) for (const id of (s.players[q].zones[z] || [])) { const c = s.cards[id]; if (c && c.grantTmp) c.grantTmp = null; }
     for (const q of s.order) if (s.players[q]) { const pp = s.players[q]; pp.prevShield = 0; pp.srcShields = []; if (pp.lifeLock && pp.lifeLock.until === 'turn') { pp.lifeLock = null; L(s, q, `Les points de vie de ${pn(s, q)} peuvent de nouveau changer (fin du tour).`, [], 'sys'); } }
@@ -27673,6 +27676,7 @@
     if (!!ak.shadow !== !!bk.shadow) return false; // ombre (702.28)
     if (ak.horsemanship && !bk.horsemanship) return false; // équitation (702.31)
     if (at.noBlockCol && permColors(s, b).includes(at.noBlockCol)) return false; // couleur choisie (Skrelv)
+    if (at.noBlockSnow && !isType(s.db, b, 'Snow')) return false; // Rime Transfusion : sauf créatures neigeuses
     for (const k in ak) { const w = k.startsWith('walk:') && k.slice(5); if (!w) continue; // traversée : le défenseur contrôle un tel terrain
       if (bfCards(s).some((o) => o.ctrl === b.ctrl && isType(s.db, o, 'Land') && (/ land$/.test(w) ? isType(s.db, o, w.split(' ')[0] === 'nonbasic' ? 'Land' : w.split(' ')[0][0].toUpperCase() + w.split(' ')[0].slice(1)) && (w !== 'nonbasic land' || !isType(s.db, o, 'Basic')) : isType(s.db, o, w[0].toUpperCase() + w.slice(1))))) return false; }
     return !ak.unblockable && !(ak.flying && !(bk.flying || bk.reach)) && !fgNoBlock(s, b, at) && !protects(s, at, b);

@@ -49818,5 +49818,38 @@ t('Friday : Ratonhnhaké꞉ton — hexproof et imblocable tant qu’il n’a pas
   if (H.log(s, 80).some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 80).filter((l) => /✋/.test(l)));
   return true;
 });
+
+t('Friday : Rime Transfusion — capacité {S} accordée par l’aura (« ne peut pas être bloquée ce tour-ci sauf par des créatures neigeuses »)', () => {
+  const db2 = Object.assign({}, db, {
+    rimeT: { key: 'rimeT', name: 'Rime Transfusion', type: 'Snow Enchantment — Aura', cost: '{1}{B}', cmc: 2,
+      text: 'Enchant creature\nEnchanted creature gets +2/+1 and has "{S}: This creature can\'t be blocked this turn except by snow creatures." ({S} can be paid with one mana from a snow source.)',
+      forge: 'Name:Rime Transfusion\nK:Enchant:Creature\nSVar:AttachAILogic:Pump\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddPower$ 2 | AddToughness$ 1 | AddAbility$ PumpA | Description$ Enchanted creature gets +2/+1 and has "{S}: This creature can\'t be blocked this turn except by snow creatures." ({S} can be paid with one mana from a snow source.)\nSVar:PumpA:AB$ Effect | Cost$ S | Duration$ UntilHostLeavesPlayOrEOT | StaticAbilities$ KWPump | SpellDescription$ CARDNAME can\'t be blocked this turn except by snow creatures.\nSVar:KWPump:Mode$ CantBlockBy | ValidAttacker$ Creature.EffectSource | ValidBlocker$ Creature.nonSnow | Description$ EFFECTSOURCE can\'t be blocked this turn except by snow creatures.' },
+  });
+  const cov = MT.Rules.coverage(db2, 'rimeT');
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'couverture incomplète : ' + JSON.stringify([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).slice(0, 3));
+  const s = H.game(db2); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const aura = H.add(s, 'A', 'rimeT', 'battlefield');
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); MT.Rules.onMove(s, s.cards[host], 'hand', 'battlefield');
+  s.cards[aura].attachedTo = host; MT.Rules.sba(s);
+  const p = MT.Rules.pt(s, s.cards[host]);
+  if (String(p.p) !== '4' || String(p.t) !== '3') return `P/T du porteur ${p.p}/${p.t} (4/3 attendu)`;
+  const acts = MT.Rules.info(db2, s.cards[host]).acts || [];
+  const idx = acts.findIndex((x) => /\{S\}/.test(String(x.cost || '')) && /can't be blocked/i.test(String(x.effect || '')));
+  if (idx < 0) return 'capacité {S} non accordée au porteur : ' + JSON.stringify(acts.map((x) => (x.cost || '') + ' ' + (x.effect || '')).slice(0, 6));
+  const snow = H.add(s, 'A', k('Snow-Covered Forest'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const snowCre = H.add(s, 'B', k('Ohran Frostfang'), 'battlefield');
+  if (!MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[host])) return 'avant activation, Grizzly Bears devrait pouvoir bloquer';
+  H.act(s, 'A', { type: 'tapMana', id: snow });
+  H.act(s, 'A', { type: 'activate', id: host, idx });
+  H.resolve(s);
+  if (MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[host])) return 'après activation, Grizzly Bears (non-neigeuse) bloque encore';
+  if (!MT.Rules.canBlockAtt(s, s.cards[snowCre], s.cards[host])) return 'après activation, la créature neigeuse ne peut plus bloquer';
+  H.nextTurn(s);
+  if (!MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[host])) return 'la restriction dure encore après la fin du tour';
+  if (H.log(s, 80).some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 80).filter((l) => /✋/.test(l)));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
