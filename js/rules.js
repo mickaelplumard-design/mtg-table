@@ -5866,7 +5866,7 @@
       const mpSub = (!mp0 || !mp0.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp0.ifSub + '\\b', 'i').test(info(s.db, o).type)))
         && (!mp0 || !mp0.selfType || new RegExp('\\b' + mp0.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
       const permanentOk = !mp0 || !mp0.permanentSpell || (!land && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type));
-      if (mp0 && mpSub && permanentOk && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey });
+      if (mp0 && mpSub && permanentOk && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey, reduce: mp0.reduce });
       const fo = rmk('foretell');
       if (c.foretold && c.owner === pid && s.turn && s.turn.n > c.foretold) {
         if (c.foretoldCost) out.push({ alt: 'foretell', via: 'prédite', cost: c.foretoldCost });
@@ -6337,6 +6337,7 @@
     if (loc.zone === 'hand' && i.rmods.some((m) => m.k === 'freeCmd') && bfCards(s).some((o) => o.ctrl === pid && o.isCmd)) return freeCast({ ok: true, plan: null, tax: 0, via: '(tu contrôles un commandant)', flashback, freeBy: true });
     const tax = loc.zone === 'command' ? 2 * (c.casts || 0) : 0;
     let adj = 0; const adjTxt = []; let colorCut = null;
+    if (way && way.reduce) { adj -= way.reduce; adjTxt.push('−' + way.reduce); } // « spells you cast this way cost {N} less » (Urianger Augurelt)
     if (sr) {
       const P = s.players[pid];
       const prev = s.turn && P.sacTn === s.turn.n ? (P.sacL || []).filter((e) => sacReduceType(e.type || s.db[e.key]?.type)).length : 0;
@@ -9234,6 +9235,17 @@
       else if (st.Mode === 'MustAttack' && /^(?:(?:Card|Creature|Permanent)\.(?:IsRemembered|EffectSource))$/.test(String(st.ValidCreature || ''))
         && /^(?:ChosenPlayer|Player\.Chosen)$/.test(String(st.MustAttack || '')) && eot
         && only(st, ['Mode', 'ValidCreature', 'MustAttack', 'Description'])) out.push({ k: 'mustAttackP', st });
+      // « Until end of turn, you may play cards exiled with CARDNAME. Spells you cast this way cost {2} less
+      // to cast. » (Urianger Augurelt) : statique MayPlay sur les cartes exilées AVEC LA SOURCE de l'effet,
+      // et remise de coût portée par la permission elle-même (ValidSpell$ Spell.MayPlaySource).
+      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:Card|Creature|Permanent)\.ExiledWithEffectSource$/.test(String(st.Affected || ''))
+        && /^(?:Exile|Graveyard)(?:,(?:Exile|Graveyard))*$/.test(st.AffectedZone || 'Exile')
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'Description', 'Secondary']))
+        out.push({ k: 'mayExiledSrc', st });
+      else if (st.Mode === 'ReduceCost' && /^(?:Card)?$/.test(String(st.ValidCard || 'Card')) && st.ValidSpell === 'Spell.MayPlaySource'
+        && (!st.Activator || st.Activator === 'You') && (!st.Type || st.Type === 'Spell') && /^\d+$/.test(String(st.Amount || '1'))
+        && only(st, ['Mode', 'ValidCard', 'ValidSpell', 'Activator', 'Amount', 'Type', 'Description', 'Secondary']))
+        out.push({ k: 'fgReduceMay', st });
       // « The next instant or sorcery spell you cast this turn costs {X} less to cast » (Kaza, Roil
       // Chaser ; Peerless Samurai) : statique ReduceCost portée par l'effet, Amount figé à la résolution
       // (Count$ChosenNumber lu sur SetChosenNumber$ X) et consommée au prochain sort correspondant
@@ -9808,6 +9820,8 @@
       const precise = (fgApi(spec) === 'ChooseColor' && spec.OrColors === 'True') || (fgApi(spec) === 'Untap' && spec.UntapUpTo === 'True') || spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
         || (fgApi(spec) === 'Tap' && fgNode(fe.sc, spec.SubAbility)?.Duration === 'UntilTargetedUntaps')
         || fgRetargetStack(spec)
+        || (fgApi(spec) === 'Dig' && spec.WithMayLook === 'True' && spec.ExileFaceDown === 'True') // Urianger : regarder puis exiler face cachée, pas un simple peek
+        || (fgApi(spec) === 'Effect' && String(spec.StaticAbilities || '').split(',').some((r) => /ExiledWithEffectSource/.test(String(fe.sc.svar[(r || '').trim()] || '')))) // Urianger : permission de jouer les cartes exilées avec la source
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
         || /^Count\$TimesKicked/.test(fe.sc.svar[spec.TargetMax] || '')
@@ -12720,7 +12734,7 @@
             if (libPids.length > 1 && qi > 0) break; // fouille AVEC choix : une fenêtre par joueur n'existe pas (aucune carte du corpus)
             const wait = !!p.RememberChanged || (!!p.SubAbility && (libTop || libBot)); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
             if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top);
-            startDig(s, ctrl, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startDig(s, ctrl, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, mayLook: p.WithMayLook === 'True' && p.DestinationZone === 'Exile' && p.ExileFaceDown === 'True', srcId: (p.DestinationZone === 'Exile' || p.ExileFaceDown === 'True') && /ExiledWithEffectSource/.test(String((s.db[me.key] || {}).forge || '')) ? me.id : undefined, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
           }
           break;
@@ -12773,6 +12787,7 @@
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = (p.RememberObjects ? defd(p.RememberObjects) : p.RememberLKI ? defd(p.RememberLKI) : []).map((o) => o.card).filter(Boolean);
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour", nextUpkeep: "jusqu'à son prochain entretien" };
+          const redMay = ef.reduce((a, x) => (x.k === 'fgReduceMay' ? +(x.st.Amount || 1) : a), 0);
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, impHost: impHost0, kws: kws0 } of ef) { const st = st0 || { tp };
             if (k === 'gainActsMem') { // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental)
               const host = s.cards[me.id] || me; const ids = rem.map((c) => c.id);
@@ -12833,6 +12848,16 @@
               L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
               }
             }
+            if (k === 'mayExiledSrc') { // « you may play cards exiled with CARDNAME » (Urianger Augurelt)
+              const zMay = String(st.AffectedZone || 'Exile').split(',').map((x) => x.trim().toLowerCase());
+              for (const c of Object.values(s.cards || {})) {
+                if (!c || c.exBy !== me.id || !zMay.includes(zoneOf(s, c.id))) continue;
+                c.mayPlay = { pid: ctrl, until, n: n0, land: true, anyMana: false, zones: zMay, reduce: redMay || undefined };
+                L(s, ctrl, `${pn(s, ctrl)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0)${redMay ? ` ; les sorts lancés ainsi coûtent {${redMay}} de moins` : ''}.`, [me.key, c.key]);
+              }
+              continue;
+            }
+            if (k === 'fgReduceMay') continue; // porté par la permission mayExiledSrc
             if (impHost0) (cardOf(me.id) || me).fgImp = rem.map((c) => c.id);
             // « Chaque adversaire qui pioche ne peut pas t'attaquer lors de SON prochain tour » (The Second Doctor) :
             // les cartes piochées sont retenues (RememberDrawn$ True) → leur propriétaire est l'adversaire concerné.
@@ -19737,6 +19762,8 @@
     p.searching = true; p.peek = top.slice();
     p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null, atkPid: o.atkPid || null, libPid: o.libPid || null, fd: !!o.fd, withCtr: o.withCtr || null }, spec);
     if (o.dp) Object.assign(p.search, { dp: true, powP: [] }); // forces différentes : forces déjà choisies
+    if (o.srcId) p.search.srcId = o.srcId; // « cards exiled with CARDNAME » (Urianger) : la carte exilée garde sa source
+    if (o.mayLook) p.search.mayLook = true; // WithMayLook$ True (Urianger) : le propriétaire peut regarder la carte exilée face cachée
     if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     const DFR = { ex: 'en exil', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', hide: 'exilée face cachée (Dissimulation)', top: 'sur le dessus, dans l’ordre (la 1re choisie au-dessus)', bottom: 'au-dessous de la bibliothèque' };
@@ -19849,7 +19876,7 @@
     else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) hs.hideId = id; if (sp.permSelf) { c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid, until: 'forever', n: 0, selfType: sp.permSelf }); L(s, pid, `§0 reste exilée : tu peux la lancer si c'est un sort de ${sp.permSelf === 'Creature' ? 'créature' : sp.permSelf}.`, [c.key], 'sys'); } L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
     else if (dest === 'mark') { /* reste dans la bibliothèque, retenue (sp.mem) */ }
     else if (dest === 'hand') { St().moveCard(s, pid, id, { zone: 'hand' }, true); if (!sp.reveal) L(s, pid, `${pn(s, pid)} prend une carte dans sa bibliothèque.`); else L(s, pid, `${pn(s, pid)} met §0 dans sa main.`, [c.key]); }
-    else { const toZ = dest === 'gy' ? 'graveyard' : 'exile'; const keepSrc = s.resSrc; if (toZ === 'exile' && sp.srcId && s.cards[sp.srcId]) s.resSrc = sp.srcId; try { St().moveCard(s, pid, id, { zone: toZ }, true); } finally { s.resSrc = keepSrc; } if (toZ === 'exile' && sp.fd) c.faceDown = true; if (toZ === 'exile' && sp.foretold) { if (c.faceDown) c.exileLook = pid; fgForetellCard(s, c, { Foretold: 'True', ForetoldCost: sp.foretoldCost ? 'True' : 'False' }, pid); } L(s, pid, toZ === 'exile' ? `${pn(s, pid)} exile §0${sp.fd ? ' face cachée' : ''}${LQ !== pid ? ' (bibliothèque de ' + pn(s, LQ) + ')' : ''}.` : `${pn(s, pid)} met §0 au cimetière.`, [c.key]); }
+    else { const toZ = dest === 'gy' ? 'graveyard' : 'exile'; const keepSrc = s.resSrc; if (toZ === 'exile' && sp.srcId && s.cards[sp.srcId]) s.resSrc = sp.srcId; try { St().moveCard(s, pid, id, { zone: toZ }, true); } finally { s.resSrc = keepSrc; } if (toZ === 'exile' && sp.fd) { c.faceDown = true; if (sp.mayLook) c.exileLook = pid; } if (toZ === 'exile' && sp.foretold) { if (c.faceDown) c.exileLook = pid; fgForetellCard(s, c, { Foretold: 'True', ForetoldCost: sp.foretoldCost ? 'True' : 'False' }, pid); } L(s, pid, toZ === 'exile' ? `${pn(s, pid)} exile §0${sp.fd ? ' face cachée' : ''}${LQ !== pid ? ' (bibliothèque de ' + pn(s, LQ) + ')' : ''}.` : `${pn(s, pid)} met §0 au cimetière.`, [c.key]); }
     if (sp.mem && s.cards[sp.mem]) s.cards[sp.mem].fgMem = (s.cards[sp.mem].fgMem || []).concat(id);
     if (sp.picked >= (sp.n || 1)) finishSearch(s, pid); // n absent = une seule carte : sinon la fenêtre reste ouverte
   }

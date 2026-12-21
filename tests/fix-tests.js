@@ -41462,5 +41462,44 @@ t('Skulking Killer : -2/-2 seulement si l’adversaire ciblé ne contrôle aucun
   return true;
 });
 
+// Urianger Augurelt : « Draw Arcanum » exile une carte avec la source, « Play Arcanum » permet de la jouer
+// ce tour-ci et les sorts lancés ainsi coûtent {2} de moins (statique MayPlay sur Card.ExiledWithEffectSource
+// + ReduceCost ValidSpell$ Spell.MayPlaySource, remise portée par la permission).
+const URIA_DB = {
+  uria: { key: 'uria', name: 'Urianger Augurelt', type: 'Legendary Creature — Human Cleric', cost: '{2}{G}{U}', cmc: 4, power: '2', toughness: '4',
+    text: "Whenever you play a land from exile or cast a spell from exile, you gain 2 life.\nDraw Arcanum — {T}: Look at the top card of your library. You may exile it face down.\nPlay Arcanum — {T}: Until end of turn, you may play cards exiled with Urianger Augurelt. Spells you cast this way cost {2} less to cast.",
+    forge: "Name:Urianger Augurelt\nT:Mode$ LandPlayed | Origin$ Exile | ValidCard$ Land.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigGainLife | TriggerDescription$ Whenever you play a land from exile or cast a spell from exile, you gain 2 life.\nT:Mode$ SpellCast | ValidCard$ Card.wasCastFromExile | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigGainLife | Secondary$ True | TriggerDescription$ Whenever you play a land from exile or cast a spell from exile, you gain 2 life.\nSVar:TrigGainLife:DB$ GainLife | LifeAmount$ 2\nA:AB$ Dig | PrecostDesc$ Draw Arcanum | Cost$ T | DigNum$ 1 | DestinationZone$ Exile | DestinationZone2$ Library | LibraryPosition2$ 0 | Optional$ True | ExileFaceDown$ True | WithMayLook$ True | SpellDescription$ Look at the top card of your library. You may exile it face down.\nA:AB$ Effect | PrecostDesc$ Play Arcanum | Cost$ T | StaticAbilities$ SMayPlay,SReduceCost | SpellDescription$ Until end of turn, you may play cards exiled with CARDNAME. Spells you cast this way cost {2} less to cast.\nSVar:SMayPlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.ExiledWithEffectSource | AffectedZone$ Exile | Description$ Until end of turn, you may play cards exiled with EFFECTSOURCE. Spells you cast this way cost {2} less to cast.\nSVar:SReduceCost:Mode$ ReduceCost | ValidCard$ Card | ValidSpell$ Spell.MayPlaySource | Activator$ You | Amount$ 2 | Secondary$ True | Description$ Until end of turn, you may play cards exiled with EFFECTSOURCE. Spells you cast this way cost {2} less to cast." },
+  uriaPiker: { key: 'uriaPiker', name: 'Gobelin factice', type: 'Creature — Goblin', cost: '{1}{R}', cmc: 2, power: '2', toughness: '1', text: '' },
+};
+t('Urianger Augurelt : carte exilée jouable ce tour-ci avec {2} de remise', () => {
+  const dbU = Object.assign({}, db, URIA_DB);
+  const s = H.game(dbU);
+  const ur = H.add(s, 'A', 'uria', 'battlefield');
+  const top = H.add(s, 'A', 'uriaPiker', 'library');
+  s.players.A.zones.library.unshift(s.players.A.zones.library.pop());
+  H.act(s, 'A', { type: 'activate', id: ur, idx: 0 });
+  H.resolve(s);
+  if (!s.players.A.searching) return 'Draw Arcanum devait ouvrir la fenêtre de regard';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: top });
+  if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' });
+  if (H.zone(s, top) !== 'exile' || !s.cards[top].faceDown) return 'la carte devait être exilée face cachée (zone=' + H.zone(s, top) + ', fd=' + s.cards[top].faceDown + ')';
+  if (s.cards[top].exBy !== ur) return 'la carte exilée devait être liée à Urianger (exBy=' + s.cards[top].exBy + ')';
+  if (MT.Rules.castCheck(s, 'A', top, {}).ok) return 'sans Play Arcanum, la carte exilée ne doit pas être lançable';
+  s.cards[ur].tapped = false;
+  H.act(s, 'A', { type: 'activate', id: ur, idx: 1 });
+  H.resolve(s);
+  if (!s.cards[top].mayPlay) return 'Play Arcanum devait donner la permission de jouer la carte exilée';
+  if (s.cards[top].mayPlay.reduce !== 2) return 'la permission devait porter la remise de 2 (reduce=' + s.cards[top].mayPlay.reduce + ')';
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const chk = MT.Rules.castCheck(s, 'A', top, {});
+  if (!chk.ok) return 'la carte exilée devait être lançable : ' + chk.why;
+  if (chk.adj !== -2) return 'remise de 2 attendue (adj=' + chk.adj + ')';
+  H.act(s, 'A', { type: 'cast', id: top });
+  H.resolve(s);
+  if (H.zone(s, top) !== 'battlefield') return 'le sort lancé devait se résoudre sur le champ de bataille (zone=' + H.zone(s, top) + ')';
+  if (!s.cards[mtn].tapped) return 'le terrain devait être engagé pour payer {R}';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
