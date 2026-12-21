@@ -1555,6 +1555,14 @@
       && body && body.DB === 'ChangeZone' && body.Destination === 'Library' && body.NoShuffle === 'True' && body.Defined === 'ReplacedCard'
       && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'NoShuffle', 'Shuffle'].includes(k)))
       return { k: 'gy', zone: 'library', top: true, opt: true };
+    // « If this permanent would be put into a graveyard, you may put it on top of its owner's library instead »
+    // (Pulmonic Sliver : remplacement FACULTATIF accordé à tous les Slivoides par une statique AddReplacementEffect$).
+    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'Origin', 'Destination', 'Optional', 'ActiveZones'])
+      && p.ValidCard === 'Card.Self' && (p.Origin == null || p.Origin === 'Battlefield') && /^(True|False)?$/.test(p.Optional || '')
+      && body && body.DB === 'ChangeZone' && body.Destination === 'Library' && body.Defined === 'ReplacedCard'
+      && (body.LibraryPosition == null || String(body.LibraryPosition) === '0')
+      && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'LibraryPosition', 'Defined'].includes(k)))
+      return { k: 'gy', zone: 'library', top: true, opt: p.Optional === 'True' };
     // « If a card/creature … would be put into a graveyard …, exile it instead » (Dauthi Voidwalker, Liesa)
     // Origin$ Stack : le sort lancé depuis l'exil (Dire Fleet Daredevil, Halo Forager) — « if that spell would
     // be put into a graveyard, exile it instead » ; le sort n'est dans aucune zone lors de sa résolution,
@@ -2569,6 +2577,24 @@
         for (const p of mine) out.statics.push({ scope: 'fgcdaKw', fg: p, sc, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k)).filter(Boolean), p: 0, t: 0 });
         continue;
       }
+      // Statique qui ACCORDE un remplacement à d'autres cartes (AddReplacementEffect$, Pulmonic Sliver :
+      // « All Slivers have "If this permanent would be put into a graveyard, you may put it on top of its
+      // owner's library instead." ») : le SVar référencé est une règle R: lue par fgRepl ; « Card.Self »
+      // désigne la carte qui reçoit la capacité, pas la source de la statique.
+      const grantRepl = (p) => {
+        if (!(p.Mode === 'Continuous' && p.AddReplacementEffect && p.Affected && safe(p.Affected)
+          && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddReplacementEffect', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition']))) return null;
+        if (p.EffectZone && p.EffectZone !== 'Battlefield') return null;
+        const rps = [];
+        for (const n of String(p.AddReplacementEffect).split(' & ')) {
+          const v = sc.svar[n.trim()]; const r0 = v && fgParams(v); const rp = r0 && fgRepl(sc, r0);
+          if (!rp || rp.k !== 'gy') return null;
+          rps.push({ r0, rp });
+        }
+        return rps.length ? { aff: p.AffectedDefined === 'Self' ? 'Card.Self' : p.Affected, rps } : null;
+      };
+      if (mine.length && mine.every(grantRepl)) { out.lines.push(l);
+        for (const p of mine) { const g = grantRepl(p); out.statics.push({ scope: 'fgGrantRepl', fg: p, sc, aff: g.aff, rps: g.rps, p: 0, t: 0, kw: [] }); } continue; }
       // Une ligne Oracle peut réunir une statique de type « bonus » (ok) et une statique simple
       // (CantBlock / CantAttack…) portant la même condition — Putrid Imp : « Threshold — … gets +1/+1
       // and can't block. » (deux S:Mode$ Forge, l'un Continuous, l'autre CantBlock avec Condition$ Threshold).
@@ -24698,6 +24724,19 @@
       L(s, ch.pid, `Dredge ${rm.n} : ${pn(s, ch.pid)} meule ${rm.n} carte(s) et renvoie §0 dans sa main.`, [card.key]);
       return true;
     }
+    if (o.op === 'gyOptRepl') { // remplacement facultatif au cimetière (Pulmonic Sliver) : au-dessus de la bibliothèque ou cimetière
+      const c0 = s.cards[o.id]; const a = c0 && c0.gyOptAsk;
+      if (c0) { c0.gyOptAsk = null; if (zoneOf(s, c0.id) !== 'battlefield') return true; }
+      if (!c0 || !a) return true;
+      if (value === 'yes') {
+        L(s, ch.pid, `${pn(s, ch.pid)} remplace la mise au cimetière de §0 : au-dessus de la bibliothèque de son propriétaire.`, [c0.key]);
+        St().moveCard(s, ch.pid, c0.id, { zone: 'library', pos: 0 }, true);
+      } else {
+        c0.gyOptNo = true;
+        try { St().moveCard(s, ch.pid, c0.id, { zone: 'graveyard' }, true); } finally { c0.gyOptNo = false; }
+      }
+      return true;
+    }
     if (o.op === 'detach') { const card = s.cards[value]; if (card) ldetach(s, ch.pid, card); return true; }
     if (o.op === 'giveCtl') { // don de contrôle : quelle carte part chez quel adversaire
       const card = s.cards[o.cid];
@@ -29435,8 +29474,8 @@
   function gyReplOpt(s, actor, c, r) {
     addAsk(s, c.owner, `${St().cardName(s, r.src)} : mettre ${St().cardName(s, c)} au-dessus de votre bibliothèque au lieu du cimetière ?`, { op: 'gyTop', id: c.id, srcId: r.src.id, srcKey: r.src.key }, r.src.key);
   }
-  const dieWord = (s, c) => (!c.token && gyRepl(s, c, 'battlefield') ? 'est détruite' : 'meurt'); // exilée à la place : elle ne meurt pas
-  function gyRepl(s, c, fromZone) {
+  const dieWord = (s, c) => { if (c.token) return 'meurt'; const g = gyRepl(s, c, 'battlefield', true); return g && !g.opt ? 'est détruite' : 'meurt'; }; // exilée à la place : elle ne meurt pas
+  function gyRepl(s, c, fromZone, dry) {
     // Texte Oracle seul (sans ligne R: Forge) : « If CARDNAME would be put into a graveyard from anywhere,
     // reveal CARDNAME and shuffle it into its owner's library instead. » (Blightsteel Colossus, Progenitus…)
     if (/\bwould be put into a graveyard from anywhere,? reveal\b[^.]*?\band shuffle it into its owner['’]s library instead/i.test(String(info(s.db, c).text || '')))
@@ -29470,6 +29509,35 @@
     if (!c.cycled && info(s.db, c).rmods.some((m) => m.k === 'cycling')) {
       const o = bfCards(s).find((x) => x.ctrl === c.owner && !x.faceDown && info(s.db, x).rmods.some((m) => m.k === 'gyCycling'));
       if (o) return { src: o, zone: 'exile' };
+    }
+    // Remplacement FACULTATIF accordé par une statique Forge (AddReplacementEffect$ : Pulmonic Sliver — « All
+    // Slivers have "If this permanent would be put into a graveyard, you may put it on top of its owner's
+    // library instead." ») : la question est posée au contrôleur de la carte qui mourrait ; le déplacement
+    // attend la réponse (state.moveCard voit { ask:true } et rend la main, answerPick le reprend).
+    for (const x of bfCards(s)) {
+      const sts = info(s.db, x).statics;
+      if (!sts.some((st) => st.scope === 'fgGrantRepl')) continue;
+      for (const st of sts) {
+        if (st.scope !== 'fgGrantRepl') continue;
+        if (!fgValid(s, x, st.aff, { card: c })) continue;
+        for (const g of st.rps) {
+          const r = g.rp, p = g.r0;
+          if (!r || r.k !== 'gy') continue;
+          if (p.Origin === 'Battlefield' && fromZone !== 'battlefield') continue;
+          const vc = String(p.ValidCard || ''); // « Card.Self » = la carte qui reçoit la capacité (ici c)
+          if (vc && !/\bSelf\b/.test(vc) && !fgValid(s, x, vc, { card: c })) continue;
+          if (r.opt) {
+            if (c.gyOptNo) continue;
+            if (dry) return { src: c, zone: r.zone, opt: true };
+            if (c.gyOptAsk) return { ask: true };
+            c.gyOptAsk = { srcId: x.id, srcKey: x.key };
+            addPick(s, c.ctrl, `${St().cardName(s, c)} : mettre cette carte au-dessus de la bibliothèque de son propriétaire à la place du cimetière ?`, ['yes', 'no'], { op: 'gyOptRepl', id: c.id }, c.key, 0,
+              ['Oui, au-dessus de la bibliothèque', 'Non, au cimetière']);
+            return { ask: true };
+          }
+          return { src: c, zone: r.zone, shuffle: r.shuffle };
+        }
+      }
     }
     return null;
   }

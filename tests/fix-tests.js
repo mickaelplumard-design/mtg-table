@@ -49462,5 +49462,94 @@ t('Psychic Paper : nom + type choisis à l’attache, ward {1} et imblocable', (
 });
 
 
+// Pulmonic Sliver : statique Forge AddReplacementEffect$ (« All Slivers have "If this permanent would be put
+// into a graveyard, you may put it on top of its owner's library instead." ») — remplacement facultatif
+// accordé aux Slivoides : la question est posée au contrôleur, la carte va au sommet de la bibliothèque si
+// accepté, au cimetière si refusé, et la question est consommée.
+t('Friday : Pulmonic Sliver — Slivoïde qui meurt : au-dessus de la bibliothèque (oui) ou cimetière (non)', () => {
+  const pulmScript = [
+    'Name:Pulmonic Sliver',
+    'S:Mode$ Continuous | Affected$ Creature.Sliver | AddKeyword$ Flying | Description$ All Sliver creatures have flying.',
+    'S:Mode$ Continuous | Affected$ Card.Sliver | AddReplacementEffect$ PulmonicMoveToLibrary | Description$ All Slivers have "If this permanent would be put into a graveyard, you may put it on top of its owner\'s library instead."',
+    'SVar:PulmonicMoveToLibrary:Event$ Moved | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | ReplaceWith$ PulmonicRep | Optional$ True | Description$ If CARDNAME would die, you may put it on the top of its owner\'s library instead.',
+    'SVar:PulmonicRep:DB$ ChangeZone | Hidden$ True | Origin$ All | Destination$ Library | LibraryPosition$ 0 | Defined$ ReplacedCard'
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    tPulm: { key: 'tPulm', name: 'Pulmonic Sliver', type: 'Creature — Sliver', cost: '{3}{W}{W}', cmc: 5, power: '3', toughness: '3',
+      text: 'All Slivers have flying.\nAll Slivers have "If this permanent would be put into a graveyard, you may put it on top of its owner\'s library instead."', forge: pulmScript },
+    tSlivP: { key: 'tSlivP', name: 'Test Sliver', type: 'Creature — Sliver', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    tBearP: { key: 'tBearP', name: 'Test Bear', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const cov = MT.Rules.coverage(db2, 'tPulm');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'Pulmonic Sliver non reconnue : ' + JSON.stringify(cov);
+  const kill = (answer, withPulm, victim, ctrl) => {
+    const s = H.game(db2);
+    if (withPulm) H.add(s, 'A', 'tPulm', 'battlefield');
+    const v = H.add(s, ctrl || 'A', victim, 'battlefield');
+    for (let i = 0; i < 3; i++) H.add(s, ctrl || 'A', 'tBearP', 'library');
+    s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules.dealDamage(s, s.cards[v], 'B', s.cards[v], 5, false);
+    MT.Rules.sba(s);
+    const ch = (s.choices || []).find((x) => x.op && x.op.op === 'gyOptRepl');
+    if (answer && ch) MT.Rules.action(s, ctrl || 'A', { type: 'choose', cid: ch.cid, value: answer });
+    return { s, v, ch };
+  };
+  const p = ctrl => (ctrl || 'A');
+  // 1) accepté : la créature quitte le champ et arrive AU SOMMET de la bibliothèque de son propriétaire
+  const y = kill('yes', true, 'tSlivP');
+  if (!y.ch) return 'aucune question posée pour un Slivoïde qui meurt' ;
+  if (y.ch.pid !== 'A') return 'question posée au mauvais joueur : ' + y.ch.pid;
+  if (!y.s.players.A.zones.library.includes(y.v) || y.s.players.A.zones.library[0] !== y.v) return 'Slivoïde non placé au sommet de la bibliothèque';
+  if (y.s.players.A.zones.graveyard.includes(y.v)) return 'Slivoïde resté au cimetière malgré l’acceptation';
+  if ((y.s.choices || []).length) return 'question laissée en attente après acceptation';
+  // 2) refusé : il va au cimetière et la question est consommée
+  const n = kill('no', true, 'tSlivP');
+  if (!n.ch) return 'aucune question posée (refus)';
+  if (!n.s.players.A.zones.graveyard.includes(n.v) || n.s.players.A.zones.library.includes(n.v)) return 'Slivoïde non envoyé au cimetière après refus';
+  if ((n.s.choices || []).length) return 'question laissée en attente après refus';
+  return true;
+});
+
+// Pulmonic Sliver : le remplacement ne concerne QUE les Slivoides du contrôleur de la statique (un Ours n'est
+// jamais remplacé) ; sans Pulmonic, un Slivoïde meurt normalement ; un Slivoïde adverse est remplacé chez son contrôleur.
+t('Friday : Pulmonic Sliver — non-Slivoïde épargné, sans Pulmonic rien ne change, Slivoïde adverse chez son contrôleur', () => {
+  const pulmScript = [
+    'Name:Pulmonic Sliver',
+    'S:Mode$ Continuous | Affected$ Creature.Sliver | AddKeyword$ Flying | Description$ All Sliver creatures have flying.',
+    'S:Mode$ Continuous | Affected$ Card.Sliver | AddReplacementEffect$ PulmonicMoveToLibrary | Description$ All Slivers have "If this permanent would be put into a graveyard, you may put it on top of its owner\'s library instead."',
+    'SVar:PulmonicMoveToLibrary:Event$ Moved | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | ReplaceWith$ PulmonicRep | Optional$ True | Description$ If CARDNAME would die, you may put it on the top of its owner\'s library instead.',
+    'SVar:PulmonicRep:DB$ ChangeZone | Hidden$ True | Origin$ All | Destination$ Library | LibraryPosition$ 0 | Defined$ ReplacedCard'
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    tPulm2: { key: 'tPulm2', name: 'Pulmonic Sliver', type: 'Creature — Sliver', cost: '{3}{W}{W}', cmc: 5, power: '3', toughness: '3',
+      text: 'All Slivers have flying.\nAll Slivers have "If this permanent would be put into a graveyard, you may put it on top of its owner\'s library instead."', forge: pulmScript },
+    tSlivQ: { key: 'tSlivQ', name: 'Test Sliver', type: 'Creature — Sliver', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    tBearQ: { key: 'tBearQ', name: 'Test Bear', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const kill = (withPulm, victim, ctrl) => {
+    const s = H.game(db2);
+    if (withPulm) H.add(s, 'A', 'tPulm2', 'battlefield');
+    const v = H.add(s, ctrl || 'A', victim, 'battlefield');
+    H.add(s, 'B', 'tBearQ', 'library');
+    s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules.dealDamage(s, s.cards[v], 'B', s.cards[v], 5, false);
+    MT.Rules.sba(s);
+    return { s, v, ch: (s.choices || []).find((x) => x.op && x.op.op === 'gyOptRepl') };
+  };
+  const b = kill(true, 'tBearQ'); // un Ours n'est pas un Slivoïde : aucune question
+  if (b.ch) return 'question posée pour un non-Slivoïde';
+  if (!b.s.players.A.zones.graveyard.includes(b.v)) return 'l’Ours n’est pas allé au cimetière';
+  const w = kill(false, 'tSlivQ'); // sans Pulmonic : mort ordinaire, aucune question
+  if (w.ch) return 'question posée sans Pulmonic Sliver en jeu';
+  if (!w.s.players.A.zones.graveyard.includes(w.v)) return 'le Slivoïde sans Pulmonic n’est pas allé au cimetière';
+  const e = kill(true, 'tSlivQ', 'B'); // Slivoïde adverse : question à son contrôleur, remplacement dans SA bibliothèque
+  if (!e.ch) return 'aucune question pour le Slivoïde adverse';
+  if (e.ch.pid !== 'B') return 'question posée à ' + e.ch.pid + ' au lieu du contrôleur B';
+  MT.Rules.action(e.s, 'B', { type: 'choose', cid: e.ch.cid, value: 'yes' });
+  if (!e.s.players.B.zones.library.includes(e.v) || e.s.players.B.zones.library[0] !== e.v) return 'Slivoïde adverse non placé au sommet de la bibliothèque de B';
+  if ((e.s.choices || []).length) return 'question laissée en attente (Slivoïde adverse)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

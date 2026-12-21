@@ -257,6 +257,7 @@
     }
     if (to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // « exilez-la à la place » (Forge R: Moved)
       const r = MT.Rules.gyRepl(s, c, from.zone);
+      if (r && r.ask) return; // remplacement FACULTATIF : question posée, le déplacement attend la réponse (Pulmonic Sliver)
       if (r && r.opt && MT.Rules.gyReplOpt) { MT.Rules.gyReplOpt(s, actor, c, r); } // facultatif (Library of Leng) : question posée, le cimetière reste le déplacement normal
       else if (r) {
         log(s, actor, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : r.zone === 'hand' ? `§0 retourne dans la main de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]);
