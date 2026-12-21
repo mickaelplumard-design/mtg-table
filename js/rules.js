@@ -1697,9 +1697,11 @@
       const linkedTypeCost = (p) => p.Mode === 'ReduceCost' && p.Amount === 'AffectedX'
         && sc.svar.AffectedX === 'Count$TypesSharedWith ValidExile Card.ExiledWithSource';
       const cmpV = (v) => v == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(v) && (/^\d+$/.test(v.slice(2)) || fgAmountOk(sc, v.slice(2))));
+      // ValidSpell$ Spell.Flashback (Catalyst Stone) : la remise/majoration ne vaut que pour un sort lancé avec flashback.
+      const costVs = (v) => v == null || /^Spell\.Flashback$/.test(v);
       const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmpV(p.SVarCompare) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
-      const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell', 'Color', 'IgnoreGeneric'].includes(k))
-        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && (p.Color == null || /^[WUBRG ]+$/.test(String(p.Color))) && (p.IgnoreGeneric == null || p.IgnoreGeneric === 'True') && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player|Player\.Opponent)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || p.EffectZone === 'All')
+      const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'ValidSpell', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell', 'Color', 'IgnoreGeneric'].includes(k))
+        && costC(p) && costVs(p.ValidSpell) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && (p.Color == null || /^[WUBRG ]+$/.test(String(p.Color))) && (p.IgnoreGeneric == null || p.IgnoreGeneric === 'True') && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player|Player\.Opponent)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || p.EffectZone === 'All')
         // « … that target enchanted creature » (Strong Back) : la cible de la réduction est la créature enchantée
         // par la source. La réduction est alors subordonnée à la cible choisie (voir castCheck0, tgtOk).
         && (!p.ValidTarget || /^(?:Creature|Permanent)\.EnchantedBy$/.test(p.ValidTarget) || (p.Mode === 'RaiseCost' && safeC(p.ValidTarget))); // Kopala : « … that target a Merfolk you control »
@@ -1737,7 +1739,7 @@
       if (mine.length && mine.every((p) => cost(p) || flashS(p)) && mine.some(cost)) {
         out.lines.push(l);
         for (const p of mine) { if (flashS(p)) { out.statics.push({ scope: 'fg:CastWithFlash', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
-          const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: linkedTypeCost(p) || /^\d+$/.test(p.Amount || '1') ? null : p.Amount, sharedExileTypes: linkedTypeCost(p), f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null, colors: p.Color ? String(p.Color).replace(/\s+/g, '') : null };
+          const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: linkedTypeCost(p) || /^\d+$/.test(p.Amount || '1') ? null : p.Amount, sharedExileTypes: linkedTypeCost(p), f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null, colors: p.Color ? String(p.Color).replace(/\s+/g, '') : null, vs: p.ValidSpell || null };
           if (p.Mode === 'RaiseCost') out.statics.push({ scope: 'player', fg: p, sc, raiseTax: true, p: 0, t: 0, kw: [] }); // statique produite (taxe ciblée : Kopala)
           out.rmods.push(p.Mode === 'ReduceCost' ? Object.assign({ k: 'reduce', other: false, all: p.Activator !== 'You' }, x) : Object.assign({ k: 'tax', opp: /^(Opponent|Player\.Opponent)$/.test(p.Activator || '') }, x)); }
         continue;
@@ -6608,7 +6610,11 @@
       if (!host || !/EnchantedBy$/.test(m.vt)) return false;
       const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       return tgs.length ? tgs.some((t) => t.id === host.id) : true; };
-    for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && !(m.notHand && loc.zone === 'hand') && matchF(s, c, m.f) && fgOk(m) && tgtOk(m)) {
+    // « Flashback costs you pay cost {2} less » (statique Forge ValidSpell$ Spell.Flashback, Catalyst Stone) :
+    // ne s'applique qu'à un sort lancé avec flashback (les autres voies depuis le cimetière — saut, harmonisation — non).
+    const fbSpell = !!opts.aftermath || (way ? (way.alt === 'flashback' || /flashback/i.test(String(way.via || ''))) : (loc.zone === 'graveyard' && !!fb && flashback));
+    const viaOk = (m) => !m.vs || (m.vs === 'Spell.Flashback' && fbSpell);
+    for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && !(m.notHand && loc.zone === 'hand') && matchF(s, c, m.f) && fgOk(m) && tgtOk(m) && viaOk(m)) {
       if (m.colors) { (colorCut = colorCut || []).push(...m.colors); continue; } // réduction de mana coloré (Edgewalker : « {W}{B} de moins »)
       const kk = m.per === 'oppLostLife' ? living(s).reduce((a, q) => a + (q === pid ? 0 : (pst(s, q).lost || 0)), 0) : 1;
       const nn = m.sharedExileTypes ? sharedExileTypeCount(s, s.cards[m.srcId], i.type) : m.n * kk;
@@ -6632,7 +6638,7 @@
       const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       if (!tgs.length) return false; // cible pas encore connue : pas de taxe à l'aveugle (elle est payée à la sélection des cibles)
       return tgs.some((t) => fgValid(s, srcC || { ctrl: pid }, m.vt, { card: t })); };
-    for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m) && taxTgtOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
+    for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m) && taxTgtOk(m) && viaOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
     const exileCut = PC0.exileCut;
     if (loc.zone === 'exile' && exileCut && s.turn && exileCut.tn === s.turn.n) { adj -= exileCut.n; adjTxt.push('−' + exileCut.n); }
     // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci

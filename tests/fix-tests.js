@@ -44695,5 +44695,44 @@ t('Captain Kathryn Janeway : elle-même et une autre créature que tu contrôles
   return true;
 });
 
+// Catalyst Stone : « Flashback costs you pay cost {2} less. » / « Flashback costs your opponents pay cost {2} more. »
+// (Forge : S:Mode$ ReduceCost / RaiseCost | ValidCard$ Card | ValidSpell$ Spell.Flashback | Activator$ You / Opponent | Amount$ 2)
+t('Catalyst Stone : flashback {2} de moins pour son contrôleur, {2} de plus pour ses adversaires (ValidSpell$ Spell.Flashback)', () => {
+  const FG = "Name:Catalyst Stone\n" +
+    "S:Mode$ ReduceCost | ValidCard$ Card | ValidSpell$ Spell.Flashback | Activator$ You | Amount$ 2 | Description$ Flashback costs you pay cost {2} less.\n" +
+    "S:Mode$ RaiseCost | ValidCard$ Card | ValidSpell$ Spell.Flashback | Activator$ Opponent | Amount$ 2 | Description$ Flashback costs your opponents pay cost {2} more.";
+  const db2 = Object.assign({}, db, {
+    fcatst: { key: 'fcatst', name: 'Catalyst Stone', type: 'Artifact', cost: '{2}', cmc: 2,
+      text: "Flashback costs you pay cost {2} less.\nFlashback costs your opponents pay cost {2} more.", forge: FG },
+  });
+  // 1) les deux lignes statiques sont reconnues (plus de ✋)
+  const cov = MT.Rules.coverage(db2, 'fcatst');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non reconnues : ' + JSON.stringify(gaps);
+  // 2) son contrôleur : le flashback de Faithless Looting ({2}{R}) coûte {2} de moins, payable avec {R}{R}
+  let s = H.game(db2);
+  H.add(s, 'A', 'fcatst', 'battlefield');
+  const fl = H.add(s, 'A', k('Faithless Looting'), 'graveyard');
+  s.players.A.pool = { R: 2 };
+  const r = MT.Rules.castCheck(s, 'A', fl, { force: true });
+  if (!r.ok) return 'avec Catalyst Stone, le flashback ({2}{R} − {2}) devrait être payable avec 2 manas : ' + (r.why || '');
+  if (r.adj !== -2) return 'réduction ' + r.adj + ' (attendu −2)';
+  const flh = H.add(s, 'A', k('Faithless Looting'), 'hand');
+  const rh = MT.Rules.castCheck(s, 'A', flh, { force: true });
+  if (rh.adj) return 'réduction appliquée à un sort lancé depuis la main (' + rh.adj + ')';
+  // 3) un adversaire : son flashback coûte {2} de plus ({2}{R} + {2} = {4}{R})
+  s = H.game(db2);
+  H.add(s, 'A', 'fcatst', 'battlefield');
+  const bo = H.add(s, 'B', k('Faithless Looting'), 'graveyard');
+  s.players.B.pool = { R: 3 };
+  const rb = MT.Rules.castCheck(s, 'B', bo, { force: true });
+  if (rb.ok) return 'avec 3 manas, le flashback de l’adversaire ({2}{R} + {2}) ne devrait pas être payable';
+  if (rb.adj !== 2) return 'majoration ' + rb.adj + ' (attendu +2)';
+  s.players.B.pool = { R: 5 };
+  const rb2 = MT.Rules.castCheck(s, 'B', bo, { force: true });
+  if (!rb2.ok) return 'avec 5 manas, le flashback de l’adversaire devrait être payable : ' + (rb2.why || '');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
