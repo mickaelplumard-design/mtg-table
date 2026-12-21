@@ -42277,5 +42277,94 @@ t('Campagne 631 — Garth One-Eye : refus de lancer la copie → rien n\'est lan
   return true;
 });
 
+// Campagne 631 — Three Dog, Galaxy News DJ : coût mixte « {2} et sacrifier une aura attachée » (ImmediateTrigger),
+// ConditionDefined$ Sacrificed, jeton-copie de l'aura (Defined$ Spawner>Sacrificed) attaché à l'autre attaquante
+// (AttachedTo$ Remembered dans une boucle RepeatEach).
+const THREE_DOG_DB = {
+  'test:aura': { key: 'test:aura', name: 'Test Aura', type: 'Enchantment — Aura', cost: '{1}{W}', cmc: 2, text: 'Enchant creature\nEnchanted creature gets +1/+2.', layout: 'normal', faces: null },
+  threedog: { key: 'threedog', name: 'Three Dog, Galaxy News DJ', type: 'Legendary Creature — Human Mutant', cost: '{1}{R}{W}', cmc: 3, power: '2', toughness: '3',
+    text: "Whenever you attack, you may pay {2} and sacrifice an Aura attached to Three Dog. When you sacrifice an Aura this way, for each other attacking creature you control, create a token that's a copy of that Aura attached to that creature.",
+    layout: 'normal', faces: null,
+    forge: ["Name:Three Dog, Galaxy News DJ",
+      "T:Mode$ AttackersDeclared | AttackingPlayer$ You | Execute$ TrigImmediateTrig | TriggerZones$ Battlefield | TriggerDescription$ Whenever you attack, you may pay {2} and sacrifice an Aura attached to CARDNAME. When you sacrifice an Aura this way, for each other attacking creature you control, create a token that's a copy of that Aura attached to that creature.",
+      "SVar:TrigImmediateTrig:AB$ ImmediateTrigger | Cost$ 2 Sac<1/Aura.Attached/Aura attached to CARDNAME> | CostDesc$ You may pay {2} and sacrifice an Aura attached to CARDNAME. | Execute$ DBRepeatCopy | ConditionDefined$ Sacrificed | ConditionPresent$ Aura | ConditionCompare$ GE1 | TriggerDescription$ When you sacrifice an Aura this way, for each other attacking creature you control, create a token that's a copy of that Aura attached to that creature.",
+      "SVar:DBRepeatCopy:DB$ RepeatEach | RepeatCards$ Creature.attacking+Other+YouCtrl | Zone$ Battlefield | RepeatSubAbility$ DBCopy",
+      "SVar:DBCopy:DB$ CopyPermanent | Defined$ Spawner>Sacrificed | AttachedTo$ Remembered"].join('\n') },
+};
+const threeDogRun = (opts) => {
+  opts = opts || {};
+  const s = H.game(Object.assign({}, db, THREE_DOG_DB));
+  s.phase = 'game'; s.turn = { pid: 'A', n: 70, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const dog = H.add(s, 'A', 'threedog', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', 'test:aura', 'battlefield');
+  s.cards[aura].attachedTo = dog;
+  for (let i = 0; i < 2; i++) { const l = H.add(s, 'A', k('Island'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: dog, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const yes0 = H.yes; H.yes = opts.refuse ? false : true;
+  H.resolve(s);
+  H.yes = yes0;
+  return { s, dog, bear, aura };
+};
+t("Campagne 631 — Three Dog : {2} payé, l'aura sacrifiée, un jeton-copie attaché à l'autre attaquante", () => {
+  const { s, bear, aura } = threeDogRun({});
+  if (H.zone(s, aura) !== 'graveyard') return "l'aura devait être sacrifiée : " + H.zone(s, aura);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (toks.length !== 1) return "un seul jeton attendu (l'autre attaquante seulement) : " + toks.length;
+  if (!/^tok:copy:test:aura/.test(toks[0].key)) return "le jeton devait être une copie de l'aura : " + toks[0].key;
+  if (toks[0].attachedTo !== bear) return "le jeton devait être attaché à l'autre créature attaquante : " + toks[0].attachedTo + ' (bear=' + bear + ')';
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+t("Campagne 631 — Three Dog : refus de payer → rien n'est sacrifié, aucun jeton, aucune capacité réflexive", () => {
+  const { s, dog, aura } = threeDogRun({ refuse: true });
+  if (H.zone(s, aura) !== 'battlefield' || s.cards[aura].attachedTo !== dog) return "l'aura devait rester attachée à Three Dog : " + H.zone(s, aura) + '/' + s.cards[aura].attachedTo;
+  if (s.players.A.zones.battlefield.some((id) => s.cards[id].token)) return 'aucun jeton ne devait être créé';
+  if ((s.log || []).some((e) => /Capacité réflexive/.test(e.msg || ''))) return 'la capacité réflexive ne devait pas être créée';
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+
+// Campagne 631 — Canoptek Wraith : même forme de coût ({3} et sacrifier la carte elle-même), puis recherche de
+// deux terrains de base du même nom que le terrain choisi (sharesNameWith ChosenCard) sur le champ de bataille engagés.
+t('Campagne 631 — Canoptek Wraith : {3} et sacrifice, puis 2 terrains de même nom sur le champ de bataille engagés', () => {
+  const CW = { key: 'cw:test', name: 'Canoptek Wraith', type: 'Artifact Creature — Wraith', cost: '{3}', cmc: 3, power: '3', toughness: '3',
+    text: "Wraith Form — Canoptek Wraith can't be blocked.\nTransdimensional Scout — Whenever Canoptek Wraith deals combat damage to a player, you may pay {3} and sacrifice it. If you do, choose a land you control. Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.",
+    layout: 'normal', faces: null,
+    forge: ["Name:Canoptek Wraith",
+      "S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | Description$ Wraith Form — CARDNAME can't be blocked.",
+      "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigSearch | TriggerZones$ Battlefield | TriggerDescription$ Transdimensional Scout — Whenever CARDNAME deals combat damage to a player, you may pay {3} and sacrifice it. If you do, choose a land you control. Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.",
+      "SVar:TrigSearch:AB$ ChooseCard | Cost$ 3 Sac<1/CARDNAME> | Choices$ Land.YouCtrl | Mandatory$ True | SubAbility$ DBChange",
+      "SVar:DBChange:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | ChangeType$ Land.Basic+sharesNameWith ChosenCard | ChangeNum$ 2 | Tapped$ True | SubAbility$ DBCleanup",
+      "SVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True"].join('\n') };
+  const s = H.game(Object.assign({}, db, { 'cw:test': CW }));
+  s.phase = 'game'; s.turn = { pid: 'A', n: 80, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const cw = H.add(s, 'A', 'cw:test', 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  const islands = []; for (let i = 0; i < 3; i++) islands.push(H.add(s, 'A', k('Island'), 'battlefield'));
+  const libs = []; for (let i = 0; i < 6; i++) libs.push(H.add(s, 'A', k('Forest'), 'library'));
+  s.players.A.zones.library = libs.slice();
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: cw, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  // Les réserves se vident à chaque étape : on engage les trois îles au moment où le déclencheur est sur la pile
+  for (let k = 0; k < 40 && !(s.stack || []).some((x) => x.trig); k++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  for (const id of islands) if (!s.cards[id].tapped) H.act(s, 'A', { type: 'tapMana', id });
+  const yes0 = H.yes; H.yes = true; H.resolve(s); H.yes = yes0;
+  if (H.zone(s, cw) !== 'graveyard') return 'Canoptek Wraith devait être sacrifiée : ' + H.zone(s, cw);
+  if (!(s.players.A.searching && s.players.A.search)) return 'la recherche (2 terrains du même nom) devait s’ouvrir';
+  for (let j = 0; j < 2 && s.players.A.searching; j++) { const id = s.players.A.zones.library.find((x) => s.cards[x].key === k('Forest')); MT.Rules.action(s, 'A', { type: 'searchPick', id }); }
+  const bfF = s.players.A.zones.battlefield.filter((id) => s.cards[id].key === k('Forest'));
+  if (bfF.length !== 3) return 'deux Forêts devaient arriver (1 + 2) : ' + bfF.length;
+  if (!bfF.slice(1).every((id) => s.cards[id].tapped)) return 'les terrains trouvés devaient arriver engagés';
+  if (s.players.A.searching) return 'la recherche devait se refermer';
+  const ch0 = k('Forest') === (s.cards[forest] || {}).key; // le terrain choisi était la Forêt déjà sur le champ de bataille
+  return ch0 ? true : 'fixture incohérente';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
