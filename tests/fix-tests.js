@@ -49290,5 +49290,32 @@ t('Friday : Phyrexian Portal — l’adversaire sépare les dix cartes, un tas e
   return true;
 });
 
+// Friday — Pir, Imaginative Rascal : remplacement AddCounter Forge « un marqueur de plus de chaque type »
+// sur un permanent de l'équipe (ValidCard$ Permanent.YourTeamCtrl+inZoneBattlefield ; « votre équipe » = toi en duel).
+t('Friday — Pir, Imaginative Rascal : +1 marqueur de chaque type sur tes permanents, rien sur ceux de l’adversaire', () => {
+  const PIR = { key: 'test-pir-rascal', name: 'Pir, Imaginative Rascal', type: 'Legendary Creature — Human Noble', cost: '{2}{G}', cmc: 3, power: '2', toughness: '2',
+    text: 'Partner with Toothy, Imaginary Friend (When this creature enters, target player may put Toothy into their hand from their library, then shuffle.)\nIf one or more counters would be put on a permanent your team controls, that many plus one of each of those kinds of counters are put on that permanent instead.',
+    forge: 'Name:Pir, Imaginative Rascal\nK:Partner with:Toothy, Imaginary Friend:Toothy\nR:Event$ AddCounter | ActiveZones$ Battlefield | ValidCard$ Permanent.YourTeamCtrl+inZoneBattlefield | ReplaceWith$ AddOneMoreCounters | Description$ If one or more counters would be put on a permanent your team controls, that many plus one of each of those kinds of counters are put on that permanent instead.\nSVar:AddOneMoreCounters:DB$ ReplaceCounter | ChooseCounter$ True | Amount$ X\nSVar:X:ReplaceCount$CounterNum/Plus.1' };
+  const db2 = Object.assign({}, db, { [PIR.key]: PIR });
+  const cov = MT.Rules.coverage(db2, PIR.key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db2);
+  H.add(s, 'A', PIR.key, 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.addCtr(s, s.cards[ours], '+1/+1', 1);
+  if ((s.cards[ours].counters || {})['+1/+1'] !== 2) return '+1/+1 sur la créature de A : ' + JSON.stringify(s.cards[ours].counters) + ' (2 attendus)';
+  MT.Rules.addCtr(s, s.cards[foe], '+1/+1', 1);
+  if ((s.cards[foe].counters || {})['+1/+1'] !== 1) return '+1/+1 sur la créature de B : ' + JSON.stringify(s.cards[foe].counters) + ' (1 attendu)';
+  // un autre type de marqueur reçoit aussi « un de plus » (un par sorte de marqueur posée)
+  MT.Rules.addCtr(s, s.cards[ours], 'flying', 1);
+  if ((s.cards[ours].counters || {}).flying !== 2) return 'marqueur flying sur la créature de A : ' + JSON.stringify(s.cards[ours].counters) + ' (2 attendus)';
+  // deux marqueurs d'un coup sur un permanent qui en a déjà 2 : 2 + 2 + 1 = 5
+  MT.Rules.addCtr(s, s.cards[ours], '+1/+1', 2);
+  if ((s.cards[ours].counters || {})['+1/+1'] !== 5) return '+2/+2 sur la créature de A : ' + JSON.stringify(s.cards[ours].counters) + ' (5 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
