@@ -2992,6 +2992,7 @@
         : /Activate only if you control a creature that fought this turn/i.test(effect) ? 'Fought'
         : raidN ? 'RaidN'
         : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths'
+        : /Activate only if you['’]ve scried or surveilled this turn/i.test(effect) ? 'ScriedSurveilled' // Proctor of Potential
         : /Activate only if you have the city['’]s blessing/i.test(effect) ? 'Blessing' : null;
       const enPaid = (effect.match(/Activate only if you(?:'|’)ve paid or lost (one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn/i) || [])[1]; // Izzet Generatorium
       // « Activate only if you control a Time Lord » (Trenzalore Clocktower), « un Sliver », « un Swamp » : condition d'activation
@@ -3006,6 +3007,7 @@
       effect = effect.replace(/\s*Activate only if you control a creature that fought this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you attacked with (?:two|three|four|five|six|\d+) or more creatures this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you['’]ve paid or lost (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn\.?/gi, '').trim();
+      effect = effect.replace(/\s*Activate only if you['’]ve scried or surveilled this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
       if (anyP) effect = effect.replace(/\s*Any player may activate this ability[^.]*\.?/gi, '').trim();
       if (actDef) effect = effect.replace(/\s*Only the player (?:CARDNAME|this creature|~) is attacking may activate this ability(?: and only during the declare attackers step)?\.?/gi, '').trim();
@@ -16988,12 +16990,13 @@
       [/^for each color among permanents you control, add one mana of that color$/, () => {
         const c = self(); if (!c) return; const u = manaUnits(s, c); if (u) addMana(s, ctrl, u, null, c);
       }],
-      // « Return CARDNAME from your graveyard to the battlefield (tapped) » (Squelette réassemblé…)
-      [/^return (?:CARDNAME|this card) from your graveyard to the battlefield( tapped)?$/, (m) => {
+      // « Return CARDNAME from your graveyard to the battlefield (tapped) [with a X counter on it] » (Squelette réassemblé…, Proctor of Potential)
+      [/^return (?:CARDNAME|this card) from your graveyard to the battlefield( tapped)?(?: with (?:a|an|one) ([a-z]+) counter on it)?$/, (m) => {
         if (it.trig && src && (sourceChanged() || zoneOf(s, src.id) !== 'graveyard')) return;
         const c = src && s.cards[src.id]; if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
         St().moveCard(s, ctrl, c.id, { zone: 'battlefield' }, true); if (m[1]) c.tapped = true;
-        L(s, ctrl, `§0 revient du cimetière sur le champ de bataille${m[1] ? ' engagé(e)' : ''}.`, [c.key]);
+        const mv1 = s.cards[c.id]; if (mv1 && m[2]) addCtr(s, mv1, m[2], 1);
+        L(s, ctrl, `§0 revient du cimetière sur le champ de bataille${m[1] ? ' engagé(e)' : ''}${m[2] ? ` (marqueur ${CTRL(m[2])})` : ''}.`, [c.key]);
       }],
       // Protection de Teferi
       [/^until your next turn, your life total can't change$/, () => { const p = s.players[ctrl]; p.lifeLock = { life: p.life }; L(s, ctrl, `Jusqu'à son prochain tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer.`, [], 'sys'); }],
@@ -19640,7 +19643,7 @@
         const d = NAMED_TOKENS[m[2].toLowerCase()]; makeTokens(s, it.ctxPid || ctrl, Object.assign({ key: 'tok:named:' + m[2].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it));
       }],
       // « Scry 2 » mais aussi « … and you scry X » (Alibou, The Scarab God) : la clause arrive avec son sujet
-      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; const sv = /surveil/i.test(m[0]); const n0 = N(m[1], it) + (sv ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0); const nScry = sv ? n0 : fgApplyN(n0, fgRepls(s, 'scry').filter(([o, q]) => fgValid(s, o, q.ValidPlayer || 'You', { pid: ctrl }))); if (!sv && nScry > n0) L(s, ctrl, `${pn(s, ctrl)} scry ${nScry} au lieu de ${n0} (remplacement).`, [], 'sys'); p.peek = p.zones.library.slice(0, nScry); p.survIds = sv ? p.peek.slice() : null; fire(s, sv ? 'F:Surveil' : 'F:Scry', { pid: ctrl, scryN: p.peek.length }); }],
+      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; const sv = /surveil/i.test(m[0]); const n0 = N(m[1], it) + (sv ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0); const nScry = sv ? n0 : fgApplyN(n0, fgRepls(s, 'scry').filter(([o, q]) => fgValid(s, o, q.ValidPlayer || 'You', { pid: ctrl }))); if (!sv && nScry > n0) L(s, ctrl, `${pn(s, ctrl)} scry ${nScry} au lieu de ${n0} (remplacement).`, [], 'sys'); p.peek = p.zones.library.slice(0, nScry); p.survIds = sv ? p.peek.slice() : null; if (s.turn) { if (sv) p.surveilledT = s.turn.n; else p.scriedT = s.turn.n; } fire(s, sv ? 'F:Surveil' : 'F:Scry', { pid: ctrl, scryN: p.peek.length }); }],
       [/^look at the top NW cards of your library(.*)$/, (m) => {
         const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it)); lastLook = it.look = { pid: ctrl, top: p.peek.slice() };
         if (/^,? then put them back in any order$/.test(m[2])) { if (lastLook.top.length > 1) { startDig(s, ctrl, lastLook.top, { what: 'card', n: lastLook.top.length, dest: 'top' }, it); s.players[ctrl].search.hold = true; } }
@@ -27920,7 +27923,11 @@
         const P0E = s.players[pid] || {}; const haveE = (P0E.enRem && s.turn && P0E.enRem.n === s.turn.n) ? P0E.enRem.c : 0; const needE = ab.actN || 4;
         if (haveE < needE) return { ok: false, why: `Cette capacité ne s’active que si tu as payé ou perdu au moins ${needE} énergie ce tour-ci (${haveE} pour l’instant).` };
       }
-      if (ab.actIf && ab.actIf !== 'EnergyPaid' && ab.actIf !== 'ControlOne' && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).', Blessing: 'Il faut la bénédiction de la cité pour activer cette capacité.' }[ab.actIf] };
+      if (ab.actIf === 'ScriedSurveilled') { // Proctor of Potential : « si tu as scryé ou surveillé ce tour-ci »
+        const P0S = s.players[pid] || {}; const tn = s.turn ? s.turn.n : null;
+        if (tn == null || (P0S.scriedT !== tn && P0S.surveilledT !== tn)) return { ok: false, why: '§0 ne peut être activée que si tu as scryé ou surveillé ce tour-ci.' };
+      }
+      if (ab.actIf && ab.actIf !== 'EnergyPaid' && ab.actIf !== 'ScriedSurveilled' && ab.actIf !== 'ControlOne' && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).', Blessing: 'Il faut la bénédiction de la cité pour activer cette capacité.' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n) {
         const P0 = s.players[pid] || {};
         const extra = (P0.loyExtra && P0.loyExtra.n === t.n ? P0.loyExtra.k : 0) + (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 1 : 0) + (c.loyMoreT && c.loyMoreT.n === t.n ? c.loyMoreT.k : 0);

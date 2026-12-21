@@ -49317,5 +49317,70 @@ t('Friday — Pir, Imaginative Rascal : +1 marqueur de chaque type sur tes perma
   return true;
 });
 
+t('Friday : Proctor of Potential — surveil 1 quand lui ou une autre créature alliée entre (jamais pour l’adversaire)', () => {
+  const P = 'Proctor of Potential';
+  // 1) lui-même entre : surveil 1
+  let s = H.game(db);
+  for (const n of ['Forest', 'Forest', 'Island']) H.add(s, 'A', n, 'library');
+  let id = H.add(s, 'A', k(P), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+  if ((s.players.A.peek || []).length !== 1) return 'surveil 1 attendu à l’entrée de Proctor : ' + (s.players.A.peek || []).length;
+  if (s.players.A.surveilledT !== s.turn.n) return 'surveil du tour non retenu';
+  // 2) une autre créature alliée entre : surveil 1
+  s = H.game(db);
+  H.add(s, 'A', k(P), 'battlefield');
+  for (const n of ['Forest', 'Forest', 'Island']) H.add(s, 'A', n, 'library');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bear, free: true }); H.resolve(s);
+  if ((s.players.A.peek || []).length !== 1) return 'surveil 1 attendu à l’entrée d’une autre créature : ' + (s.players.A.peek || []).length;
+  // 3) créature adverse : aucun déclenchement
+  s = H.game(db);
+  H.add(s, 'A', k(P), 'battlefield');
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  for (const n of ['Forest', 'Forest']) H.add(s, 'B', n, 'library');
+  const bBear = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: bBear, free: true }); H.resolve(s);
+  if ((s.players.A.peek || []).length || s.players.A.surveilledT === 4) return 'surveil déclenché par une créature adverse';
+  return true;
+});
+
+t('Friday : Proctor of Potential — retour du cimetière avec marqueur finitude, seulement après un scry/surveil du tour', () => {
+  const P = 'Proctor of Potential';
+  // 1) refusé sans scry ni surveil ce tour
+  let s = H.game(db); s.players.A.pool = { W: 2, U: 2 };
+  let id = H.add(s, 'A', k(P), 'graveyard');
+  MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 }, 'A'); H.resolve(s);
+  if (!s.players.A.zones.graveyard.includes(id)) return 'activation acceptée sans scry ni surveil';
+  // 2) accepté après scry : coût payé, retour avec marqueur finitude
+  s = H.game(db); s.players.A.pool = { W: 2, U: 2 };
+  for (const n of ['Forest', 'Forest']) H.add(s, 'A', n, 'library');
+  id = H.add(s, 'A', k(P), 'graveyard');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k(P), targets: [] }, 'scry 1.', s.cards[id]);
+  MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 }, 'A'); H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(id)) return 'la carte devait revenir sur le champ de bataille';
+  if (((s.cards[id].counters || {}).finality || 0) !== 1) return 'marqueur finitude absent : ' + JSON.stringify(s.cards[id].counters);
+  if ((s.players.A.pool.W || 0) !== 1 || (s.players.A.pool.U || 0) !== 1) return 'coût {W}{U} non payé : ' + JSON.stringify(s.players.A.pool);
+  // 3) marqueur finitude : elle est exilée à la mort
+  const src = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[id], 5, false); MT.Rules.sba(s);
+  if (!s.players.A.zones.exile.includes(id)) return 'marqueur finitude : exil attendu à la mort (zone = ' + H.zone(s, id) + ')';
+  // 4) un surveil (texte) ouvre aussi la capacité
+  s = H.game(db); s.players.A.pool = { W: 2, U: 2 };
+  for (const n of ['Forest']) H.add(s, 'A', n, 'library');
+  id = H.add(s, 'A', k(P), 'graveyard');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k(P), targets: [] }, 'surveil 1.', s.cards[id]);
+  MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 }, 'A'); H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(id) || ((s.cards[id].counters || {}).finality || 0) !== 1) return 'surveil non reconnu : zone=' + H.zone(s, id) + ' compteurs=' + JSON.stringify((s.cards[id] || {}).counters);
+  // 5) le scry/surveil du tour précédent n’ouvre plus la capacité
+  s = H.game(db); s.players.A.pool = { W: 2, U: 2 };
+  for (const n of ['Forest']) H.add(s, 'A', n, 'library');
+  id = H.add(s, 'A', k(P), 'graveyard');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k(P), targets: [] }, 'surveil 1.', s.cards[id]);
+  s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 }, 'A'); H.resolve(s);
+  if (!s.players.A.zones.graveyard.includes(id)) return 'surveil du tour 3 a débloqué l’activation au tour 4';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
