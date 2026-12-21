@@ -507,7 +507,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|!?CardOwner|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -670,6 +670,17 @@
           if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
           if (props.includes('Opponent') && you) return false;
           if (props.includes('You') && !you) return false;
+          return true;
+        }
+        // « Player.!CardOwner » (Crown of Doom) : un joueur autre que le propriétaire de la carte source
+        if (props.some((x) => /^!?CardOwner$/.test(x))) {
+          if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
+          if (props.includes('Opponent') && you) return false;
+          if (props.includes('You') && !you) return false;
+          const sc0 = src && (s.cards[src.id] || src);
+          const ow = (sc0 && sc0.owner) || (sc0 && sc0.ctrl);
+          if (ow && props.includes('CardOwner') && o.pid !== ow) return false;
+          if (ow && props.includes('!CardOwner') && o.pid === ow) return false;
           return true;
         }
         return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x) && !/^wasAttackedThisTurnBy\s/.test(x) && x !== 'withMoreLandsThanYou').every((x) => (x === 'You' ? you : !you));
@@ -8556,7 +8567,7 @@
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'Attacking', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound', 'GainControl',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound', 'ForgetOtherRemembered', 'NoMoveRevealed'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
-    Attach: ['Object', 'Choices', 'ChoiceTitle', 'RememberAttached'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled'],
+    Attach: ['Object', 'Choices', 'ChoiceTitle', 'RememberAttached'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled', 'PlayerTurn'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
@@ -12811,7 +12822,10 @@
           if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
           break;
         }
-        case 'GainControl': { const nc = !p.NewController || p.NewController === 'You' ? ctrl : (((defd(p.NewController).find((o) => o.pid && s.players[o.pid]) || {}).pid) || ((it.targets || []).find((t) => t.pid && s.players[t.pid]) || {}).pid || ctrl);
+        case 'GainControl': { // ValidTgts$ Player.… : le joueur ciblé est le nouveau contrôleur (Crown of Doom)
+          const pvTgt = /^(?:Player|Opponent|You)\b/.test(String(p.ValidTgts || '').trim());
+          const tpid0 = pvTgt ? (((tg || []).concat(ctx.last || [])).find((t) => t && t.pid && s.players[t.pid]) || {}).pid : null;
+          const nc = p.NewController && p.NewController !== 'You' ? (((defd(p.NewController).find((o) => o.pid && s.players[o.pid]) || {}).pid) || ((it.targets || []).find((t) => t.pid && s.players[t.pid]) || {}).pid || ctrl) : (tpid0 || ctrl);
           // Cible(s) déjà choisie(s) au lancement ou à la résolution : c'est CE permanent qu'on prend
           // (Zealous Conscripts, Flayer of Loyalties). Sans ce chemin, le nœud ré-inventait un candidat
           // parmi tout le plateau — « prend le contrôle » d'une créature que le joueur n'avait pas visée.
@@ -12830,7 +12844,7 @@
           }
           // Ce nœud porte son PROPRE ciblage (« donne un autre permanent que tu contrôles » — Stiltzkin) :
           // sans cible choisie, il ne faut pas donner la carte elle-même (`cards('Self')`).
-          if (p.ValidTgts && !p.AllValid && nc) {
+          if (p.ValidTgts && !p.AllValid && nc && !pvTgt) {
             // « Permanent.Other+YouCtrl » : le suffixe après « + » filtre le contrôleur (fgValid ne le lit pas)
             const rawT = String(p.ValidTgts);
             const cands = bfCards(s).filter((o) => {

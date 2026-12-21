@@ -45472,5 +45472,56 @@ t('Friday — Crafty Cutpurse : les jetons créés par un adversaire ce tour-ci 
   return true;
 });
 
+// Friday — Crown of Doom : « {2}: Target player other than this artifact's owner gains control of it.
+// Activate only during your turn. » — GainControl Forge avec cible JOUEUR (ValidTgts$ Player.!CardOwner),
+// restriction PlayerTurn$ True lue par forgeActs, et filtre Player.!CardOwner (exclut le propriétaire).
+t('Friday — Crown of Doom : {2} donne le contrôle à un autre joueur que le propriétaire, seulement pendant son tour', () => {
+  const CD = [
+    'Name:Crown of Doom',
+    'T:Mode$ Attacks | ValidCard$ Creature | Attacked$ You,Planeswalker.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigPump | TriggerDescription$ Whenever a creature attacks you or a planeswalker you control, it gets +2/+0 until end of turn.',
+    'SVar:TrigPump:DB$ Pump | Defined$ TriggeredAttackerLKICopy | NumAtt$ +2',
+    "A:AB$ GainControl | Cost$ 2 | Defined$ Self | ValidTgts$ Player.!CardOwner | TgtPrompt$ Select target player other than the owner | PlayerTurn$ True | SpellDescription$ Target player other than CARDNAME's owner gains control of it. Activate only during your turn.",
+    "Oracle:Whenever a creature attacks you or a planeswalker you control, it gets +2/+0 until end of turn.\\n{2}: Target player other than this artifact's owner gains control of it. Activate only during your turn.",
+  ].join('\n');
+  const TXT = "Whenever a creature attacks you or a planeswalker you control, it gets +2/+0 until end of turn.\n{2}: Target player other than this artifact's owner gains control of it. Activate only during your turn.";
+  const db2 = Object.assign({}, db, {
+    crown: { key: 'crown', name: 'Crown of Doom', type: 'Artifact', cost: '{2}', cmc: 2, power: null, toughness: null, loyalty: null, layout: 'normal', text: TXT, forge: CD },
+  });
+  const cov = MT.Rules.coverage(db2, 'crown');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game3(db2);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const cid = H.add(s, 'A', 'crown', 'battlefield');
+  const info = MT.Rules.info(s.db, s.cards[cid]);
+  const ab = (info.acts || []).find((x) => !x.mana);
+  if (!ab || !ab.myTurn) return 'la capacité doit porter myTurn (PlayerTurn$ True) : ' + JSON.stringify(info.acts);
+  // 1) Pendant le tour de A, B ne peut pas activer (restriction « only during your turn »)
+  s.players.B.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  if (MT.Rules.activateCheck(s, 'B', cid, 0).ok) return 'B ne doit pas pouvoir activer la capacité pendant le tour de A';
+  // 2) A active {2} : la seule cible joueur proposée est B (le propriétaire A est exclu)
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  H.act(s, 'A', { type: 'activate', id: cid, idx: 0 });
+  const sid = (s.stack || [])[0] && s.stack[0].sid;
+  if (!sid) return 'la capacité de Crown of Doom doit aller sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', sid, 0).map((x) => x.pid).filter(Boolean).sort();
+  if (cands.join(',') !== 'B,C') return 'seuls B et C doivent être ciblables (propriétaire A exclu), reçu : ' + JSON.stringify(MT.Rules.tgtCands(s, 'A', sid, 0));
+  H.act(s, 'A', { type: 'setTargets', sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.cards[cid].ctrl !== 'B') return 'B doit prendre le contrôle de Crown of Doom (contrôleur : ' + s.cards[cid].ctrl + ')';
+  // 3) Au tour de B, B peut activer : A (propriétaire) reste exclu, B et C sont ciblables
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  if (!MT.Rules.activateCheck(s, 'B', cid, 0).ok) return 'B doit pouvoir activer la capacité pendant son propre tour';
+  H.act(s, 'B', { type: 'activate', id: cid, idx: 0 });
+  const sid2 = (s.stack || []).find((x) => x.kind === 'ability');
+  if (!sid2) return 'la capacité doit être sur la pile au tour de B';
+  const cands2 = MT.Rules.tgtCands(s, 'B', sid2.sid, 0).map((x) => x.pid).filter(Boolean).sort();
+  if (cands2.join(',') !== 'B,C') return 'depuis B, A (propriétaire) doit être exclu et B,C ciblables, reçu : ' + JSON.stringify(cands2);
+  H.act(s, 'B', { type: 'setTargets', sid: sid2.sid, targets: [{ pid: 'C' }] });
+  H.resolve(s);
+  if (s.cards[cid].ctrl !== 'C') return 'C doit prendre le contrôle de Crown of Doom (contrôleur : ' + s.cards[cid].ctrl + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
