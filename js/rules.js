@@ -8359,7 +8359,7 @@
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
-    ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
+    ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
@@ -8577,6 +8577,7 @@
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/); if (m) return fgKnown(m[2]); } // Émérite de la trêve : « if an opponent controls more creatures than you »
     if (base === 'Revealed$CardPower') return true;
     if (base === 'Remembered$CardManaCost') return true;
+    if (base === 'Remembered$DifferentCardManaCost') return true; // Atemsis : nombre de valeurs de mana différentes parmi les cartes retenues
     { const m = base.match(/^Count\$MostProminentCreatureType (.+)$/); if (m) return fgKnown(m[1]); } // Skemfar Shadowsage
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
     { const m = base.match(/^Targeted\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Agrus Kos, Spirit of Justice : cible « suspect(e) » (SVar:X:Targeted$Valid Card.IsSuspected)
@@ -8926,6 +8927,11 @@
     else if (base === 'Count$TriggerRememberAmount') n = (it && it.trigAmt) || 0; // montant retenu par le déclencheur immédiat (§ blessures prévenues)
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
+    else if (base === 'Remembered$DifferentCardManaCost') { // Atemsis : nombre de valeurs de mana différentes parmi les cartes révélées et retenues
+      n = new Set(((me && me.fgMem) || []).map((id) => s.cards[id] || lkiOf(s, id)).filter(Boolean).map((c) => (s.db[c.key] || {}).cmc || 0)).size; }
+    else if (base === 'TriggerRemembered$Amount') { // nombre de cartes retenues par le déclencheur immédiat (« RememberObjects$ RememberedLKI »)
+      n = (it && it.trigAmt != null) ? it.trigAmt : ((it && it.fgMemTrig) ? it.fgMemTrig.length : ((me && me.fgMem) || []).length);
+    }
     else if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) { // carte retenue par le déclencheur immédiat (Cait Sith)
       const id0 = ((it && it.fgMemTrig) || []).slice(-1)[0] || ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0];
       n = !c0 ? 0 : /Power$/.test(base) ? pt(s, c0).p : /Toughness$/.test(base) ? pt(s, c0).t : ((s.db[c0.key] || {}).cmc || 0);
@@ -13682,7 +13688,7 @@
           break;
         }
         case 'Shuffle': for (const q of players('You')) { St().shuffleLib(s, q); L(s, q, `${pn(s, q)} mélange sa bibliothèque (§0).`, [me.key]); } break;
-        case 'LosesGame': for (const q of players('You')) { if (fgRepls(s, 'loss').some(([o, rp, r]) => !r.life && fgValid(s, o, rp.ValidPlayer, { pid: q }))) { L(s, q, `${pn(s, q)} ne peut pas perdre la partie.`, [me.key], 'sys'); continue; } s.players[q].lost = true; L(s, q, `☠ ${pn(s, q)} perd la partie (§0).`, [me.key], 'sys'); } break;
+        case 'LosesGame': for (const q of (p.Defined ? players(p.Defined) : players('You'))) { if (fgRepls(s, 'loss').some(([o, rp, r]) => !r.life && fgValid(s, o, rp.ValidPlayer, { pid: q }))) { L(s, q, `${pn(s, q)} ne peut pas perdre la partie.`, [me.key], 'sys'); continue; } s.players[q].lost = true; L(s, q, `☠ ${pn(s, q)} perd la partie (§0).`, [me.key], 'sys'); } break;
         // « exchange life totals with target opponent » (Mister Negative) — RememberOwnLoss$ True retient la perte
         // du contrôleur dans l'échange (Count$RememberedNumber) : « If you lost life this way, draw that many cards. »
         case 'ExchangeLife': {
@@ -14489,7 +14495,7 @@
           const li0 = p.Defined ? defd(p.Defined).map((o) => o.card).filter(Boolean).filter(onBf) : cards('Self').filter(onBf);
           for (const c of li0) connive(s, c.ctrl, c, p.ConniveNum ? amt('ConniveNum') : 1); break; }
         case 'Discover': revealUntil(s, players('You')[0] || ctrl, amt('Num'), me.key, 'discover'); break;
-        case 'RevealHand': for (const q of players('You')) { const h = s.players[q].zones.hand; L(s, q, `👁 ${pn(s, q)} révèle sa main (§0) : ${h.map((_, j) => '§' + (j + 1)).join(', ') || 'vide'}.`, [me.key].concat(h.map((id) => s.cards[id].key))); } break;
+        case 'RevealHand': for (const q of players('You')) { const h = s.players[q].zones.hand; if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(h); L(s, q, `👁 ${pn(s, q)} révèle sa main (§0) : ${h.map((_, j) => '§' + (j + 1)).join(', ') || 'vide'}.`, [me.key].concat(h.map((id) => s.cards[id].key))); } break;
         case 'TapOrUntap': for (const c of cards('Self').filter(onBf)) addAsk(s, ctrl, `${St().cardName(s, me)} : engager ${St().cardName(s, c)} ? (Non → le dégager)`, { op: 'fgTapUntap', id: c.id }, c.key); break;
         case 'BecomeMonarch': setMonarch(s, players('You')[0]); break;
         case 'TakeInitiative': takeInitiative(s, players('You')[0]); break;

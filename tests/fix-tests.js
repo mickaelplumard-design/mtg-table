@@ -43803,5 +43803,57 @@ t('Ashes of the Fallen : le type choisi s’ajoute aux créatures de votre cimet
   return true;
 });
 
+// 1234. Atemsis, All-Seeing : déclencheur Forge DamageDone → vous pouvez révéler votre main ; si six valeurs de mana
+// différentes sont révélées, le joueur blessé (Defined$ TriggeredTarget) perd la partie.
+t('Atemsis, All-Seeing : révélation de la main, six valeurs de mana différentes → l’adversaire perd la partie', () => {
+  const forgeAtemsis = `Name:Atemsis, All-Seeing
+K:Flying
+A:AB$ Draw | Cost$ 2 U T | NumCards$ 2 | SpellDescription$ Draw two cards, then discard a card. | SubAbility$ DBDiscard
+SVar:DBDiscard:DB$ Discard | Defined$ You | Mode$ TgtChoose
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Opponent | OptionalDecider$ You | Execute$ TrigReveal | TriggerDescription$ Whenever CARDNAME deals damage to an opponent, you may reveal your hand. If cards with at least six different mana values are revealed this way, that player loses the game.
+SVar:TrigReveal:DB$ RevealHand | Defined$ You | RememberRevealed$ True | SubAbility$ DBLoseGame
+SVar:DBLoseGame:DB$ LosesGame | Defined$ TriggeredTarget | ConditionCheckSVar$ X | ConditionSVarCompare$ GE6 | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:X:Remembered$DifferentCardManaCost`;
+  const dbA = Object.assign({}, db, {
+    atemsis: { key: 'atemsis', name: 'Atemsis, All-Seeing', type: 'Legendary Creature — Sphinx', power: '4', toughness: '5', cmc: 6,
+      text: "Flying\n{2}{U}, {T}: Draw two cards, then discard a card.\nWhenever Atemsis deals damage to an opponent, you may reveal your hand. If cards with at least six different mana values are revealed this way, that player loses the game.",
+      forge: forgeAtemsis },
+    mv0: { key: 'mv0', name: 'Carte MV 0', type: 'Instant', cmc: 0, text: '' },
+    mv1: { key: 'mv1', name: 'Carte MV 1', type: 'Instant', cmc: 1, text: '' },
+    mv2: { key: 'mv2', name: 'Carte MV 2', type: 'Instant', cmc: 2, text: '' },
+    mv3: { key: 'mv3', name: 'Carte MV 3', type: 'Instant', cmc: 3, text: '' },
+    mv4: { key: 'mv4', name: 'Carte MV 4', type: 'Instant', cmc: 4, text: '' },
+    mv5: { key: 'mv5', name: 'Carte MV 5', type: 'Instant', cmc: 5, text: '' },
+  });
+  const jouer = (vals, reponse) => {
+    const s = H.game(dbA); s.players.A.deck = {}; s.players.B.deck = {};
+    const at = H.add(s, 'A', 'atemsis', 'battlefield');
+    for (const key of vals) H.add(s, 'A', key, 'hand');
+    const yes0 = H.yes; H.yes = reponse;
+    MT.Rules.dealDamage(s, s.cards[at], 'A', { pid: 'B' }, 4, false);
+    H.resolve(s);
+    H.yes = yes0;
+    return s;
+  };
+  const s6 = jouer(['mv0', 'mv1', 'mv2', 'mv3', 'mv4', 'mv5'], true);
+  const log = H.log(s6, 12).join(' | ');
+  if (!/révèle sa main/.test(log)) return 'la main de A doit être révélée : ' + log;
+  if (!s6.players.B.lost) return 'B (le joueur blessé) doit perdre la partie : ' + log;
+  if (s6.players.A.lost) return 'A ne doit pas perdre la partie pour son propre déclencheur : ' + log;
+  const s5 = jouer(['mv0', 'mv1', 'mv2', 'mv3', 'mv4', 'mv4'], true); // cinq valeurs seulement (le doublon ne compte pas)
+  if (s5.players.B.lost) return 'cinq valeurs de mana différentes ne doivent pas faire perdre la partie : ' + H.log(s5, 12).join(' | ');
+  const sn = jouer(['mv0', 'mv1', 'mv2', 'mv3', 'mv4', 'mv5'], false); // refus de révéler
+  if (sn.players.B.lost) return 'refuser de révéler sa main ne doit pas faire perdre la partie : ' + H.log(sn, 12).join(' | ');
+  // la mémoire est vidée par DBCleanup : un second déclencheur ne cumule pas les cartes du précédent
+  const s2 = jouer(['mv0', 'mv1', 'mv2'], true);
+  s2.players.B.lost = false;
+  const at2 = s2.players.A.zones.battlefield.find((id) => s2.cards[id].key === 'atemsis');
+  MT.Rules.dealDamage(s2, s2.cards[at2], 'A', { pid: 'B' }, 1, false);
+  H.resolve(s2);
+  if (s2.players.B.lost) return 'trois cartes puis trois cartes (mêmes valeurs) ne font pas six valeurs différentes : ' + H.log(s2, 12).join(' | ');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
