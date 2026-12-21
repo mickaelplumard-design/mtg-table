@@ -1681,7 +1681,19 @@
   function fgKwTrig(k) { const m = String(k).trim().match(/^(Afflict|Poisonous|Annihilator|Bushido|Afterlife|Mobilize|Firebending):(\d+)$/); const l = m ? m[1] + ' ' + m[2] : /^Battle cry$/i.test(String(k).trim()) ? 'Battle cry' : null;
     return l && parseTriggers(l).length ? l : null; }
   function forgeStatics(d, name, text) {
-    const out = { statics: [], lines: [], rmods: [], drop: [] }; const sc = d && d.forge ? fgScript(d, name) : null; if (!sc || (!sc.stat.length && !sc.repl.length)) return out;
+    const out = { statics: [], lines: [], rmods: [], drop: [] }; const sc = d && d.forge ? fgScript(d, name) : null; if (!sc) return out;
+    // K:Escape:<coût mana> Exile<1/Land> ExileFromGrave<5/Card.Other/other> : évasion lue sur le script Forge,
+    // même sans statique ni remplacement (Lunar Hatchling : coût avec exil d'un terrain que tu contrôles).
+    { const el = (String(d.forge).match(/^K:Escape:(.+)$/m) || [])[1];
+      if (el) { const rm0 = { k: 'escape', cost: '' }; const mana = []; let ok = true;
+        for (const t of el.trim().split(/\s+/)) { let mm;
+          if ((mm = t.match(/^Exile<(\d+)\/Land>$/i))) rm0.land = (rm0.land || 0) + +mm[1];
+          else if ((mm = t.match(/^ExileFromGrave<(\d+)\//i))) rm0.n = (rm0.n || 0) + +mm[1];
+          else if (/^(\d+|[WUBRGC]|[WUBRG]\/[WUBRG])$/.test(t)) mana.push('{' + t + '}');
+          else { ok = false; break; } }
+        if (ok && mana.length && (rm0.n != null || rm0.land)) { rm0.cost = mana.join(''); out.rmods.push(rm0); } }
+    }
+    if (!sc.stat.length && !sc.repl.length) return out;
     const safe = (spec) => spec == null || (fgKnown(String(spec).replace(/^Card\.Self$/, 'Card')) && !/(power|toughness|cmc)(GE|LE|EQ|GT|LT)|Power|Toughness/.test(spec));
     // ValidCard d'une réduction de coût : la valeur de mana comparée est évaluée par fgValid au lancement
     // (« Card.cmcGE7 » — It That Heralds the End, Thryx), seules les comparaisons de force/endurance restent refusées.
@@ -3513,7 +3525,16 @@
       if ((m = l.match(/^You may cast ([a-z ]*?)spells(?: from your hand)? without paying their mana costs?/i))) out.push({ k: 'free', f: m[1].trim() });
       if ((m = l.match(/^Flashback[ —-]*((?:\{[^}]+\})+)/i))) out.push({ k: 'flashback', cost: m[1] });
       // Autres façons de lancer depuis le cimetière / l'exil
-      if ((m = l.match(/^Escape—((?:\{[^}]+\})+), Exile (\w+) other cards? from your graveyard/i))) out.push({ k: 'escape', cost: m[1], n: n(m[2]) });
+      // Évasion : « Exile N other cards from your graveyard » et coûts supplémentaires éventuels
+      // (« Exile a land you control », Lunar Hatchling). Une clause inconnue = pas de rmod : rien de partiel.
+      if ((m = l.match(/^Escape[—–-]\s*((?:\{[^}]+\})+)((?:,\s*Exile\b[^,]+)+)/i))) {
+        const rm = { k: 'escape', cost: m[1] }; let ok = true;
+        for (let p of m[2].split(/,\s*(?=Exile\b)/i).filter(Boolean)) { let mm;
+          if ((mm = p.match(/^Exile (\w+) other cards? from your graveyard/i))) rm.n = (rm.n || 0) + n(mm[1]);
+          else if ((mm = p.match(/^Exile (a|an|one|two|three|four|five|\d+) lands? you control/i))) rm.land = (rm.land || 0) + n(mm[1]);
+          else { ok = false; break; } }
+        if (ok) out.push(rm);
+      }
       if (/^Jump-start\b/i.test(l)) out.push({ k: 'jumpstart' });
       if (/^Retrace\b/i.test(l)) out.push({ k: 'retrace' });
       if ((m = l.match(/^Disturb ((?:\{[^}]+\})+)/i))) out.push({ k: 'disturb', cost: m[1] });
@@ -6418,7 +6439,8 @@
       }
       const fb = rmk('flashback'); if (fb) out.push({ alt: 'flashback', via: 'avec flashback', cost: fb.cost, exileAfter: true });
       if (mp0) out.push({ alt: 'may', via: mp0.harmonize ? 'avec harmonisation' : mp0.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter || mp0.flashback || mp0.harmonize, cost: mp0.cost, mayKey: mpMayKey });
-      const es = rmk('escape'); if (es && p.zones.graveyard.length - 1 >= es.n) out.push({ alt: 'escape', via: 'avec évasion', cost: es.cost, exileN: es.n });
+      const escR = i.rmods.filter((m) => m.k === 'escape'), es = escR.find((m) => m.land) || escR[0];
+      if (es && p.zones.graveyard.length - 1 >= (es.n || 0)) out.push({ alt: 'escape', via: 'avec évasion', cost: es.cost, exileN: es.n || 0, exileLand: es.land || 0 });
       // Évasion accordée (Underworld Breach : coût de mana de la carte + exiler N autres cartes)
       for (const m of rm.fgEscape || []) if (!land && fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c }) && p.zones.graveyard.length - 1 >= m.n) { out.push({ alt: 'escape', via: 'avec évasion', cost: spellCost(s, c), exileN: m.n }); break; }
       if (rmk('jumpstart') && p.zones.hand.length) out.push({ alt: 'jumpstart', via: 'avec saut (défausse une carte)', exileAfter: true, discard: 'card' });
@@ -6852,6 +6874,10 @@
     }
     if (way && way.life) { // coût additionnel de warp (« Warp—{B}, Pay 2 life. »)
       if ((s.players[pid] || {}).life < way.life) return { ok: false, why: `Il faut ${way.life} PV pour payer le coût additionnel de warp.` };
+    }
+    if (way && way.exileLand) { // évasion avec exil d'un terrain que tu contrôles (Lunar Hatchling)
+      const nL = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land')).length;
+      if (nL < way.exileLand) return { ok: false, why: `Il faut exiler ${way.exileLand > 1 ? way.exileLand + ' terrains' : 'un terrain'} que tu contrôles pour l'évasion.` };
     }
     if (loc.pid !== pid && !way && !opts.byEffect) { // byEffect : « cast … from among them » (Vil
       // Carte de l'exil marquée « réserve » (Tinybones) : la vraie raison est la restriction « pendant ton tour »
@@ -7415,12 +7441,21 @@
       if (way.back) c.back = true; // perturbation : lancée sur sa face arrière
       if (way.gySrc) { p.gyUsed = p.gyUsed || {}; p.gyUsed[way.gySrc] = s.turn.n; }
       if (way.alt === 'gyCast' && p.gyCastTmp && p.gyCastTmp.lim) p.gyCastTmp.used = (p.gyCastTmp.used || 0) + 1; // « MayPlayLimit$ 1 » (Chainer)
-      if (way.exileN) { // évasion : le joueur choisit les N autres cartes du cimetière à exiler
+      if (way.exileN || way.exileLand) { // évasion : terrain(s) du champ puis N autres cartes du cimetière
         c.escaped = true;
-        const gy = p.zones.graveyard.filter((x) => x !== c.id && s.cards[x]);
-        if (gy.length <= way.exileN) escExile(s, pid, gy);
-        else addMulti(s, pid, `Évasion de ${St().cardName(s, c)} : choisis ${way.exileN} carte(s) de ton cimetière à exiler.`,
-          gy.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < way.exileN })), { op: 'escExile', n: way.exileN }, c.key);
+        const gyAsk = () => {
+          if (!way.exileN) return;
+          const gy = p.zones.graveyard.filter((x) => x !== c.id && s.cards[x]);
+          if (gy.length <= way.exileN) escExile(s, pid, gy);
+          else addMulti(s, pid, `Évasion de ${St().cardName(s, c)} : choisis ${way.exileN} carte(s) de ton cimetière à exiler.`,
+            gy.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < way.exileN })), { op: 'escExile', n: way.exileN }, c.key);
+        };
+        if (way.exileLand) {
+          const lands = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land'));
+          if (lands.length <= way.exileLand) { escExileLand(s, pid, lands.slice(0, way.exileLand).map((o) => o.id)); gyAsk(); }
+          else addMulti(s, pid, `Évasion de ${St().cardName(s, c)} : choisis ${way.exileLand} terrain(s) que tu contrôles à exiler.`,
+            lands.map((o, j) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: j < way.exileLand })), { op: 'escLand', n: way.exileLand, cardId: id, exileN: way.exileN || 0 }, c.key);
+        } else gyAsk();
       }
     }
     if (chk.delve) { const d = chk.delve;
@@ -22615,6 +22650,12 @@
     for (const x of ids) St().moveCard(s, pid, x, { zone: 'exile' }, true);
     if (ids.length) L(s, pid, `${pn(s, pid)} exile ${ids.length} carte(s) de son cimetière pour l'évasion : ${ids.map((_, k) => '§' + k).join(', ')}.`, ids.map((x) => s.cards[x].key));
   }
+  // Évasion avec exil de terrain(s) que tu contrôles (Lunar Hatchling : « Exile a land you control ») : coût payé au lancement.
+  function escExileLand(s, pid, ids) {
+    for (const x of ids) { const c = s.cards[x]; if (!c) continue;
+      St().moveCard(s, pid, x, { zone: 'exile' }, true);
+      L(s, pid, `${pn(s, pid)} exile §0 du champ de bataille (évasion).`, [c.key]); }
+  }
   // Don d'un permanent à un adversaire (Stiltzkin, Iroh, Coveted Falcon) : choix des permanents,
   // puis de l'adversaire s'il y en a plusieurs. Le texte qui suit la phrase reprend après la réponse.
   function giveFlow(s, pid, key, filt, q, it, srcId) {
@@ -23299,6 +23340,17 @@
         if (paid.length) L(s, ch.pid, `${pn(s, ch.pid)} paie le reste de §0 — engage : ${paid.join(', ')}.`, [o.key]);
       }
       else warn(s, ch.pid, 'Plus assez de mana pour payer le reste de §0.', [o.key]);
+      return;
+    }
+    if (o.op === 'escLand') { // évasion : terrain(s) exilés (coût), puis les N autres cartes du cimetière
+      let pick = (values || []).filter((x) => ch.items.some((y) => y.v === x) && s.cards[x] && zoneOf(s, x) === 'battlefield').slice(0, o.n);
+      for (const y of ch.items) if (pick.length < o.n && !pick.includes(y.v) && s.cards[y.v] && zoneOf(s, y.v) === 'battlefield') pick.push(y.v);
+      escExileLand(s, ch.pid, pick);
+      if (o.exileN) { const gy = s.players[ch.pid].zones.graveyard.filter((x) => x !== o.cardId && s.cards[x]); const card = o.cardId && s.cards[o.cardId];
+        if (gy.length <= o.exileN) escExile(s, ch.pid, gy);
+        else addMulti(s, ch.pid, `Évasion de ${card ? St().cardName(s, card) : 'ce sort'} : choisis ${o.exileN} carte(s) de ton cimetière à exiler.`,
+          gy.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < o.exileN })), { op: 'escExile', n: o.exileN }, ch.key);
+      }
       return;
     }
     if (o.op === 'escExile') { // exactement N cartes : complété / tronqué dans l'ordre affiché

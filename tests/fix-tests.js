@@ -48342,5 +48342,60 @@ t('Friday — Lucy MacLean, Positively Armed : jeton entré → le joueur ciblé
   return true;
 });
 
+// Friday — Lunar Hatchling : évasion « {4}{G}{U}, Exile a land you control, Exile five other cards from your graveyard »
+// (Forge K:Escape:4 G U Exile<1/Land> ExileFromGrave<5/Card.Other/other>). Absente de tests/db-forge.json : fiche et script réels ici.
+const luKey = 'test:lunar-hatchling';
+const luScript = ['Name:Lunar Hatchling', 'K:Flying', 'K:Trample', 'K:TypeCycling:Basic:2',
+  'K:Escape:4 G U Exile<1/Land> ExileFromGrave<5/Card.Other/other>'].join('\n');
+const luText = 'Flying, trample\nBasic landcycling {2} ({2}, Discard this card: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.)\nEscape—{4}{G}{U}, Exile a land you control, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)';
+const luDb = Object.assign({}, db, {
+  [luKey]: { key: luKey, name: 'Lunar Hatchling', type: 'Creature — Alien Beast', cost: '{4}{G}{U}', cmc: 6, power: '6', toughness: '6', layout: 'normal', faces: null, text: luText, forge: luScript }
+});
+t('Friday — Lunar Hatchling : évasion — un terrain que tu contrôles + cinq autres cartes du cimetière exilés', () => {
+  const cov = MT.Rules.coverage(luDb, luKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const build = (withLand) => {
+    const s = H.game(luDb);
+    const id = H.add(s, 'A', luKey, 'graveyard');
+    const gy = ['Grizzly Bears', 'Hill Giant', 'Island', 'Forest', 'Mountain'].map((n) => H.add(s, 'A', k(n), 'graveyard'));
+    const mana = withLand ? [H.add(s, 'A', k('Forest'), 'battlefield'), H.add(s, 'A', k('Forest'), 'battlefield'), H.add(s, 'A', k('Island'), 'battlefield'), H.add(s, 'A', k('Island'), 'battlefield'), H.add(s, 'A', k('Plains'), 'battlefield'), H.add(s, 'A', k('Plains'), 'battlefield')] : [];
+    const bfLand = withLand ? H.add(s, 'A', k('Plains'), 'battlefield') : null;
+    if (withLand) for (const l of mana) H.act(s, 'A', { type: 'tapMana', id: l });
+    return { s, id, gy, bfLand, mana };
+  };
+  // 1) évasion proposée et payable : un terrain du champ exilé, cinq autres cartes du cimetière exilées, créature sur le champ
+  { const { s, id, gy, bfLand, mana } = build(true);
+    const ways = (MT.Rules.altPlays(s, 'A').find((x) => x.id === id) || {}).ways || [];
+    if (!ways.some((w) => w.alt === 'escape')) return 'évasion non proposée : ' + JSON.stringify(ways);
+    const chk = MT.Rules.castCheck(s, 'A', id, { alt: 'escape' });
+    if (!chk.ok) return 'évasion refusée : ' + chk.why;
+    if (!chk.way || chk.way.cost !== '{4}{G}{U}') return 'coût d’évasion attendu {4}{G}{U} : ' + JSON.stringify(chk.way && chk.way.cost);
+    H.act(s, 'A', { type: 'cast', id, alt: 'escape' });
+    H.resolve(s);
+    if (H.zone(s, id) !== 'battlefield') return 'Lunar Hatchling doit arriver sur le champ de bataille : ' + H.zone(s, id);
+    const exLands = [bfLand].concat(mana).filter((x) => H.zone(s, x) === 'exile');
+    if (exLands.length !== 1) return 'un seul terrain doit être exilé (coût d’évasion) : ' + exLands.length;
+    const exGy = gy.filter((g) => H.zone(s, g) === 'exile');
+    if (exGy.length !== 5) return 'cinq autres cartes du cimetière doivent être exilées : ' + exGy.length;
+    if (!s.cards[id].escaped) return 'la carte doit être marquée « escaped »';
+  }
+  // 2) sans terrain que tu contrôles : refus explicite
+  { const { s, id } = build(false);
+    const chk = MT.Rules.castCheck(s, 'A', id, { alt: 'escape' });
+    if (chk.ok) return 'sans terrain contrôlé, l’évasion doit être refusée';
+    if (!/terrain/.test(String(chk.why || ''))) return 'refus attendu sur le terrain à exiler : ' + chk.why;
+  }
+  // 3) sans script Forge (texte seul) : le coût d’évasion reste reconnu par le texte Oracle
+  { const db2 = Object.assign({}, luDb); const dd = Object.assign({}, luDb[luKey]); delete dd.forge; db2[luKey] = dd;
+    const s = H.game(db2); const id = H.add(s, 'A', luKey, 'graveyard');
+    ['Grizzly Bears', 'Hill Giant', 'Island', 'Forest', 'Mountain'].forEach((n) => H.add(s, 'A', k(n), 'graveyard'));
+    H.add(s, 'A', k('Plains'), 'battlefield');
+    const ways = (MT.Rules.altPlays(s, 'A').find((x) => x.id === id) || {}).ways || [];
+    if (!ways.some((w) => w.alt === 'escape')) return 'évasion non proposée sur le texte seul : ' + JSON.stringify(ways);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
