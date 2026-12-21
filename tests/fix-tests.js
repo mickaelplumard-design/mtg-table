@@ -9966,39 +9966,42 @@ t('Mirror Entity : {X} → base 3/3 et tous les types pour MES créatures, jusqu
 });
 
 // Chandra, Torch of Defiance : « +1 : Exile the top card of your library. You may cast that card. If you don't,
-// Chandra deals 2 damage to each opponent. » — la permission de lancer était déjà posée (`mayPlay`), mais la
-// punition « If you don't » n'existait nulle part : la clause partait en ✋. Elle est maintenant attachée à la
-// carte exilée (`mayPlay.ifNot`) et appliquée par `finishCleanup` si la carte n'a pas été lancée pendant le tour.
-t('Chandra, Torch of Defiance : +1 non lancée → 2 blessures à chaque adversaire en fin de tour', () => {
+// Chandra deals 2 damage to each opponent. » — passe désormais par son script Forge (Dig Imprint$ True → Play Optional).
+// Règle officielle (ruling) : le sort se lance PENDANT la résolution de la capacité (on ne peut pas attendre la suite
+// du tour) ; sinon 2 blessures immédiates à chaque adversaire. Le texte seul garde son ancien modèle mayPlay/ifNot.
+t('Chandra, Torch of Defiance : +1 sans mana → 2 blessures à chaque adversaire', () => {
   const s = H.game3(db);
-  const ch = H.add(s, 'A', k('Chandra, Torch of Defiance'), 'battlefield');
-  s.cards[ch].counters['loyauté'] = 4;
-  H.add(s, 'A', k('Grizzly Bears'), 'library');
-  s.prio = { pid: 'A', passed: [] };
-  H.act(s, 'A', { type: 'activate', id: ch, idx: 0 }); H.resolve(s);
-  const ex = s.players.A.zones.exile.map((id) => s.cards[id]);
-  if (ex.length !== 1) return 'cartes exilées : ' + ex.length + ' (1 attendue)';
-  if (!ex[0].mayPlay || !ex[0].mayPlay.ifNot) return 'la punition « if you don’t » n’est pas portée par la carte exilée';
-  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
-  H.nextTurn(s); MT.Rules.sba(s);
-  if (s.players.B.life !== 18) return 'vie de B = ' + s.players.B.life + ' (18 attendu)';
-  if (s.players.C.life !== 18) return 'vie de C = ' + s.players.C.life + ' (18 attendu)';
-  if (s.players.A.life !== 20) return 'le contrôleur a subi les blessures : ' + s.players.A.life;
-  return (s.log || []).some((l) => /n'a pas été lancée/.test(l.msg)) ? true : 'la ligne de journal de la punition manque';
-});
-
-t('Chandra, Torch of Defiance : +1 lancée depuis l’exil → aucune blessure en fin de tour', () => {
-  const s = H.game(db);
   const ch = H.add(s, 'A', k('Chandra, Torch of Defiance'), 'battlefield');
   s.cards[ch].counters['loyauté'] = 4;
   const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
   s.prio = { pid: 'A', passed: [] };
   H.act(s, 'A', { type: 'activate', id: ch, idx: 0 }); H.resolve(s);
-  if (!s.cards[bears].mayPlay) return 'la carte exilée n’a pas la permission d’être lancée';
-  H.act(s, 'A', { type: 'cast', id: bears, free: true }); H.resolve(s);
-  if (s.cards[bears].mayPlay) return 'la permission n’a pas été consommée par le lancement';
-  H.nextTurn(s); MT.Rules.sba(s);
+  if (s.players.A.zones.exile[0] !== bears) return 'la carte exilée n’est pas restée en exil';
+  if (s.players.B.life !== 18 || s.players.C.life !== 18) return 'vie B/C = ' + s.players.B.life + '/' + s.players.C.life + ' (18/18 attendus)';
+  if (s.players.A.life !== 20) return 'le contrôleur a subi les blessures : ' + s.players.A.life;
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  if ((s.cards[ch].fgImp || []).length) return 'les cartes empreintes n’ont pas été nettoyées';
+  return (s.log || []).some((l) => /2 blessure/.test(l.msg)) ? true : 'la ligne de journal des blessures manque';
+});
+
+t('Chandra, Torch of Defiance : +1 lancée pendant la résolution → coût payé, aucune blessure', () => {
+  const s = H.game(db);
+  const ch = H.add(s, 'A', k('Chandra, Torch of Defiance'), 'battlefield');
+  s.cards[ch].counters['loyauté'] = 4;
+  const f1 = H.add(s, 'A', k('Forest'), 'battlefield'), f2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: ch, idx: 0 });
+  for (let i = 0; i < 8 && s.stack.length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch0 = (s.choices || [])[0];
+  if (!ch0 || !ch0.op || ch0.op.op !== 'fgPlayAsk') return 'aucune question de lancement (reçu : ' + (ch0 ? ch0.kind + '/' + (ch0.op && ch0.op.op) : 'rien') + ')';
+  H.act(s, 'A', { type: 'choose', cid: ch0.cid, answer: true });
+  if (!s.stack.some((x) => x.cardId === bears)) return 'le sort n’est pas sur la pile pendant la résolution de la capacité';
+  if (!s.cards[f1].tapped || !s.cards[f2].tapped) return 'le coût {1}{G} n’a pas été payé (terrains non engagés)';
+  H.resolve(s);
   if (s.players.A.life !== 20 || s.players.B.life !== 20) return 'blessures infligées malgré le lancement : A ' + s.players.A.life + ' / B ' + s.players.B.life;
+  if (!s.players.A.zones.battlefield.includes(bears)) return 'la créature n’est pas arrivée sur le champ de bataille';
+  if (s.players.A.zones.exile.length) return 'la carte est restée en exil';
   return true;
 });
 
@@ -42475,6 +42478,64 @@ t("Campagne 631 — Words of Wind : prochaine pioche remplacée, chaque joueur r
   if (s.players.A.zones.hand.length !== h1 + 1 || s.players.A.zones.library.length !== 5) return 'la 2e pioche devait être normale : main ' + (s.players.A.zones.hand.length - h1) + ', bibliothèque ' + s.players.A.zones.library.length;
   if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
   if (s.choices.length) return 'questions en attente à la fin';
+  return true;
+});
+
+// Glorious Purpose : « Whenever a creature you control connives, put a +1/+1 counter on that creature and a plan
+// counter on this enchantment. / When the sixth plan counter is put on this enchantment, sacrifice it. If you do,
+// exile the top four cards of your library. You may cast any number of spells from among them without paying their
+// mana costs. Put the rest into your hand. » — Forge : Trigger Connives + CounterAdded CounterAmount$ EQ6,
+// Dig Imprint$ True → Play Optional$ True | WithoutManaCost$ True | Amount$ All → ChangeZone Imprinted → Cleanup.
+const GP_SCRIPT = `Name:Glorious Purpose
+T:Mode$ Connives | Execute$ TrigPutCounterAll | ValidCard$ Creature.YouCtrl | TriggerZones$ Battlefield | TriggerDescription$ Whenever a creature you control connives, put a +1/+1 counter on that creature and a plan counter on this enchantment.
+SVar:TrigPutCounterAll:DB$ PutCounterAll | ValidCards$ Card.TriggeredCard | CounterType$ P1P1 | CounterNum$ 1 | ValidCards2$ Card.Self | CounterType2$ PLAN
+T:Mode$ CounterAdded | ValidCard$ Card.Self | TriggerZones$ Battlefield | CounterType$ PLAN | CounterAmount$ EQ6 | Execute$ TrigSac | TriggerDescription$ When the sixth plan counter is put on this enchantment, sacrifice it. If you do, exile the top four cards of your library. You may cast any number of spells from among them without paying their mana costs. Put the rest into your hand.
+SVar:TrigSac:DB$ Sacrifice | Defined$ Self | RememberSacrificed$ True | SubAbility$ DBExile
+SVar:DBExile:DB$ Dig | Defined$ You | DigNum$ 4 | ChangeNum$ All | DestinationZone$ Exile | Imprint$ True | SubAbility$ DBPlay | ConditionDefined$ Remembered | ConditionPresent$ Card
+SVar:DBPlay:DB$ Play | Valid$ Card.nonLand+IsImprinted | ValidZone$ Exile | ValidSA$ Spell | Controller$ You | WithoutManaCost$ True | Optional$ True | Amount$ All | SubAbility$ DBRestHand
+SVar:DBRestHand:DB$ ChangeZone | Defined$ Imprinted | Origin$ Exile | Destination$ Hand | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True`;
+const gpDb = () => { const key0 = k('Glorious Purpose'); return Object.assign({}, db, { [key0]: Object.assign({}, db[key0], { forge: GP_SCRIPT }) }); };
+t('Glorious Purpose : connive → +1/+1 sur la créature et marqueur plan sur l’enchantement', () => {
+  const db2 = gpDb(), gpKey = k('Glorious Purpose');
+  const cov = MT.Rules.coverage(db2, gpKey);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db2);
+  const gp = H.add(s, 'A', gpKey, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: gpKey, srcId: gp, targets: [{ id: bear }] }, 'Target creature you control connives.', s.cards[gp]);
+  H.resolve(s);
+  if (s.cards[bear].counters['+1/+1'] !== 1) return 'marqueurs +1/+1 sur la créature : ' + JSON.stringify(s.cards[bear].counters);
+  if (s.cards[gp].counters.plan !== 1) return 'marqueurs plan sur l’enchantement : ' + JSON.stringify(s.cards[gp].counters);
+  return true;
+});
+t('Glorious Purpose : sixième marqueur plan → sacrifice, exil 4, lancer gratuit, reste en main', () => {
+  const db2 = gpDb(), gpKey = k('Glorious Purpose');
+  const s = H.game(db2);
+  const gp = H.add(s, 'A', gpKey, 'battlefield');
+  for (const n of ['Island', 'Lightning Bolt', 'Grizzly Bears', 'Forest']) H.add(s, 'A', k(n), 'library');
+  for (let n = 1; n <= 5; n++) MT.Rules._fg.addCtr(s, s.cards[gp], 'plan', 1);
+  if (s.stack.length || s.cards[gp].counters.plan !== 5) return 'après 5 marqueurs plan : pile ' + s.stack.length + ', plan ' + s.cards[gp].counters.plan;
+  MT.Rules._fg.addCtr(s, s.cards[gp], 'plan', 1);
+  for (let i = 0; i < 12 && !(s.choices || []).length && s.stack.length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  if (H.zone(s, gp) !== 'graveyard') return 'l’enchantement n’est pas sacrifié : ' + H.zone(s, gp);
+  const ex = s.players.A.zones.exile || [];
+  if (ex.length !== 4) return 'cartes exilées : ' + ex.length + ' (4 attendues)';
+  const ch0 = (s.choices || [])[0];
+  if (!ch0 || ch0.kind !== 'multi' || !ch0.op || ch0.op.op !== 'fgPlay') return 'pas de choix de sorts à lancer : ' + JSON.stringify((s.choices || []).map((c) => c.kind + '/' + (c.op && c.op.op)));
+  const its = (ch0.items || []).map((x) => s.db[s.cards[x.v].key].name).sort();
+  if (its.join('|') !== 'Grizzly Bears|Lightning Bolt') return 'sorts proposés : ' + its.join(', ');
+  if (s.players.A.zones.hand.length) return 'des cartes sont déjà en main avant le choix';
+  const bearEx = ex.find((id) => s.db[s.cards[id].key].name === 'Grizzly Bears');
+  H.multiValues = [bearEx];
+  H.resolve(s);
+  H.multiValues = null;
+  if (!s.players.A.zones.battlefield.includes(bearEx)) return 'Grizzly Bears n’est pas arrivé sur le champ de bataille';
+  const hand = s.players.A.zones.hand.map((id) => s.db[s.cards[id].key].name).sort().join('|');
+  if (hand !== 'Forest|Island|Lightning Bolt') return 'le reste n’est pas en main : ' + hand;
+  if ((s.players.A.zones.exile || []).length) return 'il reste des cartes en exil';
+  if ((s.cards[gp].fgImp || []).length) return 'l’empreinte n’a pas été nettoyée';
   return true;
 });
 
