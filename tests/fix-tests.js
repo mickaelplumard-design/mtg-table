@@ -42539,5 +42539,51 @@ t('Glorious Purpose : sixième marqueur plan → sacrifice, exil 4, lancer gratu
   return true;
 });
 
+// Campagne 631 — Yosei, the Morning Star : « When Yosei dies, target player skips their next untap step.
+// Tap up to five target permanents that player controls. » — Forge : SkipPhase Step$ Untap → SubAbility Tap
+// ValidTgts$ Permanent.ControlledBy ParentTarget (filtre sur le joueur ciblé par le nœud parent).
+t("Campagne 631 — Yosei, the Morning Star : mort → le joueur ciblé saute son dégagement, ses permanents sont engagés", () => {
+  const YOSEI = { key: 'yosei:test', name: 'Yosei, the Morning Star', type: 'Legendary Creature — Dragon Spirit',
+    cost: '{4}{W}{W}', cmc: 6, power: '5', toughness: '5', layout: 'normal', faces: null,
+    text: "Flying\nWhen Yosei, the Morning Star dies, target player skips their next untap step. Tap up to five target permanents that player controls.",
+    forge: ["Name:Yosei, the Morning Star", "ManaCost:4 W W", "Types:Legendary Creature Dragon Spirit", "PT:5/5", "K:Flying",
+      "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigSkipPhase | TriggerDescription$ When CARDNAME dies, target player skips their next untap step. Tap up to five target permanents that player controls.",
+      "SVar:TrigSkipPhase:DB$ SkipPhase | ValidTgts$ Player | Step$ Untap | IsCurse$ True | SubAbility$ TrigTap",
+      "SVar:TrigTap:DB$ Tap | TargetMin$ 0 | TargetMax$ 5 | ValidTgts$ Permanent.ControlledBy ParentTarget"].join('\n') };
+  const db2 = Object.assign({}, db, { 'yosei:test': YOSEI });
+  const cov = MT.Rules.coverage(db2, 'yosei:test');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const yosei = H.add(s, 'A', 'yosei:test', 'battlefield');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b3 = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const src = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[yosei], 5, false); MT.Rules.sba(s);
+  if (H.zone(s, yosei) !== 'graveyard') return 'Yosei devait mourir : ' + H.zone(s, yosei);
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === yosei);
+  if (!it) return 'le déclencheur de mort devait aller sur la pile : ' + JSON.stringify((s.stack || []).map((x) => x.kind + ':' + x.key));
+  // 1re cible : un joueur (ValidTgts$ Player) — aucun permanent proposé
+  const c0 = MT.Rules.tgtCands(s, 'A', it.sid, []);
+  if (c0.some((x) => x.id)) return 'la 1re cible devait être un joueur, pas un permanent : ' + JSON.stringify(c0);
+  if (!c0.some((x) => x.pid === 'B')) return 'B devait être un joueur ciblable : ' + JSON.stringify(c0);
+  // 2e cible : uniquement les permanents de B (« ControlledBy ParentTarget »), pas ceux de A
+  const ids2 = MT.Rules.tgtCands(s, 'A', it.sid, [{ pid: 'B' }]).map((x) => x.id).filter(Boolean);
+  if (ids2.includes(mine)) return 'une créature de A ne devait pas être proposée';
+  if (![b1, b2, b3].every((id) => ids2.includes(id))) return 'les permanents de B devaient être proposés : ' + JSON.stringify(ids2);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }, { id: b1 }, { id: b3 }] });
+  H.resolve(s);
+  const sk = s.players.B.skip || {};
+  if (!sk.untap || sk.untap.n !== 1) return 'B devait sauter son prochain dégagement : ' + JSON.stringify(sk);
+  if (s.players.A.skip && s.players.A.skip.untap) return 'A ne devait pas sauter son dégagement';
+  if (!s.cards[b1].tapped || !s.cards[b3].tapped) return 'les permanents ciblés (b1, b3) devaient être engagés';
+  if (s.cards[b2].tapped) return 'le permanent non ciblé (b2) ne devait pas être engagé';
+  if (s.cards[mine].tapped) return 'la créature de A ne devait pas être engagée';
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
