@@ -8842,7 +8842,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|DefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|TargetedSource|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
+  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|ExiledCards\.Other|Exiled|ImprintedLKI|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|DefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|TargetedSource|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|ParentTargetedController|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -10745,6 +10745,9 @@
     if (!s.fgGrp[gid].left) { delete s.fgGrp[gid]; return false; }
     return true;
   }
+  // Dernier état connu d'une carte retenue : un jeton qui quitte le champ de bataille est supprimé de
+  // s.cards (703.5c), mais « RememberedLKI » / « When you do, … » le relisent encore juste après.
+  function lkiOf(s, id) { return (id && (s.cards[id] || (s.fgTokLki && s.fgTokLki[id]))) || null; }
   function fgDone(s, gid, got) {
     const g = (s.fgGrp || {})[gid]; if (!g) return;
     const me = s.cards[g.srcId];
@@ -11526,7 +11529,10 @@
             // sur le champ de bataille) : la forme nue ne filtre donc PAS la zone. « Imprinted.ExiledWithSource »
             // est la forme « exilée au nom de la source », qui exige encore l'exil (Mimic Vat). S'y ajoutent les
             // cartes que la source a exilées sans passer par le chemin générique (choix dans la main).
-            case 'Imprinted': case 'Imprinted.ExiledWithSource': {
+            case 'Imprinted': case 'Imprinted.ExiledWithSource': case 'ImprintedLKI': {
+              // « ImprintedLKI » (Identity Thief : DelayedTrigger RememberObjects$ ImprintedLKI) : dernière identité
+              // connue des cartes empreintes, même si elles ont changé de zone depuis.
+              if (d0 === 'ImprintedLKI') { for (const id of ((me && me.fgImp) || [])) { const cc = lkiOf(s, id); if (cc) add({ card: cc }); } break; }
               for (const cc of fgImpSet(s, me, /ExiledWithSource$/.test(d0))) add({ card: cc });
               break; }
             // « Defined$ TriggeredTargets » (Breeches, Brazen Plunderer) : tous les joueurs / permanents blessés par
@@ -12461,7 +12467,10 @@
               if (p.RememberLKI === 'True') { c.lkiCtrl = c.ctrl; me.fgMem = (me.fgMem || []).concat(c.id); }
               St().moveCard(s, ctrl, c.id, to === 'battlefield' ? { zone: 'battlefield', pid: pid2 } : to === 'library' ? { zone: to, pos: p.LibraryPosition === '-1' ? 'bottom' : null } : { zone: to }, true);
               if (p.Tapped === 'True') c.tapped = true;
-              // « … with two additional +1/+1 counters on it » (The Darkness Crystal) ; « Exile it with a brain counter on it » (Rex, Cyber-Hound)
+              // « Imprint$ True » sur une cible (Identity Thief : « exile another target nontoken creature ») : la carte
+              // exilée est empreinte sur la source (DelayedTrigger RememberObjects$ ImprintedLKI la retrouve).
+              if (p.Imprint === 'True' && me) { me.fgImp = p.ImprintLast === 'True' ? [c.id] : ((me.fgImp || []).filter((x) => x !== c.id)).concat(c.id); if (to === 'exile') c.exBy = me.id; }
+              // « … with two additional +1/+1 counters on it » (The Darkness Crystal) ; « Exile it with a brain counter on it » (Rex, Cyber-Hound) ; en exil, marqueurs temps (Sinister Concierge)
               if ((to === 'battlefield' || to === 'exile') && p.WithCountersType) for (const ck of fgCtrNames(p.WithCountersType)) addCtr(s, c, ck, p.WithCountersAmount ? amt('WithCountersAmount') : 1);
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
               if (p.ForgetChanged === 'True') me.fgMem = (me.fgMem || []).filter((x) => x !== c.id);

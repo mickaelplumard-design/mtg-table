@@ -47357,5 +47357,86 @@ t('Friday — Hunted Wumpus : chaque autre joueur choisit dans sa main, l’un a
   return true;
 });
 
+// 1340. Friday — Identity Thief : « Whenever this creature attacks, you may exile another target nontoken creature.
+// If you do, this creature becomes a copy of that creature until end of turn. Return the exiled card to the
+// battlefield under its owner's control at the beginning of the next end step. » Forge : ChangeZone RememberLKI/Imprint,
+// DelayedTrigger RememberObjects$ ImprintedLKI, ChangeZone Defined$ DelayTriggerRememberedLKI, Clone Defined$
+// RememberedLKI + CloneTarget$ Self. Vérifie : le refus ne fait rien ; l'acceptation exile la cible, copie
+// l'attaquant jusqu'à la fin du tour, renvoie la carte au champ de bataille sous le contrôle de son propriétaire
+// au début de l'étape de fin (une seule fois), et la copie disparaît au nettoyage.
+const idThKey = 'x:identity-thief';
+const idThText = "Whenever this creature attacks, you may exile another target nontoken creature. If you do, this creature becomes a copy of that creature until end of turn. Return the exiled card to the battlefield under its owner's control at the beginning of the next end step.";
+const idThForge = [
+  'Name:Identity Thief', 'ManaCost:2 U U', 'Types:Creature Shapeshifter', 'PT:2/2',
+  'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigExile | TriggerZones$ Battlefield | OptionalDecider$ You | TriggerDescription$ Whenever CARDNAME attacks, you may exile another target nontoken creature. If you do, CARDNAME becomes a copy of that creature until end of turn. Return the exiled card to the battlefield under its owner\'s control at the beginning of the next end step.',
+  'SVar:TrigExile:DB$ ChangeZone | ValidTgts$ Creature.!token+Other | TgtPrompt$ Select another target nontoken creature | Mandatory$ True | Origin$ Battlefield | Destination$ Exile | RememberLKI$ True | Imprint$ True | SubAbility$ DelTrig',
+  'SVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ End of Turn | Execute$ TrigBounce | TriggerDescription$ Return exiled permanent to the battlefield. | RememberObjects$ ImprintedLKI | SubAbility$ DBClone',
+  'SVar:TrigBounce:DB$ ChangeZone | Origin$ Exile | Destination$ Battlefield | Defined$ DelayTriggerRememberedLKI',
+  'SVar:DBClone:DB$ Clone | Defined$ RememberedLKI | CloneTarget$ Self | Duration$ UntilEndOfTurn | SubAbility$ DBCleanup',
+  'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True',
+].join('\n');
+const idThDb = Object.assign({}, db, {
+  [idThKey]: { key: idThKey, name: 'Identity Thief', nameFr: null, type: 'Creature — Shapeshifter', cost: '{2}{U}{U}', cmc: 4, power: '2', toughness: '2', text: idThText, textFr: null, layout: 'normal', img: null, forge: idThForge },
+});
+
+t('Friday — Identity Thief : exiler une cible pour devenir sa copie, retour sous le contrôle du propriétaire à la fin du tour', () => {
+  const cov = MT.Rules.coverage(idThDb, idThKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const run = (yes) => {
+    const s = H.game(idThDb);
+    s.turn = { pid: 'A', n: 1, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    const thief = H.add(s, 'A', idThKey, 'battlefield');
+    const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    H.act(s, 'A', { type: 'attack', id: thief, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    const it = s.stack[s.stack.length - 1];
+    if (!it) return { err: 'aucun déclencheur posé par l’attaque de Identity Thief' };
+    if (!it.nT) return { err: 'le déclencheur ne demande pas de cible' };
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+    if (cands.includes(thief)) return { err: 'la source elle-même ne doit pas être une cible (Creature.!token+Other)' };
+    if (!cands.includes(giant)) return { err: 'la créature adverse valide est absente des cibles' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: giant }] });
+    H.yes = yes;
+    H.resolve(s);
+    H.yes = true;
+    return { s, thief, giant, log: H.log(s, 30) };
+  };
+  // 1) refus : rien n'est exilé, aucune copie, aucun déclencheur différé
+  const n = run(false);
+  if (n.err) return '(refus) ' + n.err;
+  if (n.log.some((m) => /✋/.test(m))) return '(refus) ✋ dans le journal : ' + n.log.filter((m) => /✋/.test(m)).join(' | ');
+  if (H.zone(n.s, n.giant) !== 'battlefield') return '(refus) la cible ne devait pas être exilée : ' + H.zone(n.s, n.giant);
+  if (n.s.cards[n.thief].copyOf) return '(refus) l’attaquant ne devait pas devenir une copie';
+  if ((n.s.fgEmb || []).length) return '(refus) aucun déclencheur différé ne devait être créé';
+  if (MT.Rules.pt(n.s, n.s.cards[n.thief]).p !== 2) return '(refus) force de Identity Thief = ' + MT.Rules.pt(n.s, n.s.cards[n.thief]).p + ' (2 attendu)';
+  // 2) acceptation : cible exilée, l'attaquant devient sa copie jusqu'à la fin du tour
+  const y = run(true);
+  if (y.err) return '(acceptation) ' + y.err;
+  if (y.log.some((m) => /✋/.test(m))) return '(acceptation) ✋ dans le journal : ' + y.log.filter((m) => /✋/.test(m)).join(' | ');
+  if (H.zone(y.s, y.giant) !== 'exile') return '(acceptation) la cible devait être exilée : ' + H.zone(y.s, y.giant);
+  if (y.s.cards[y.thief].copyOf !== y.s.cards[y.giant].key || !y.s.cards[y.thief].cloneEot) return '(acceptation) copie de la cible jusqu’à la fin du tour attendue : copyOf=' + y.s.cards[y.thief].copyOf + ' cloneEot=' + y.s.cards[y.thief].cloneEot;
+  const p1 = MT.Rules.pt(y.s, y.s.cards[y.thief]);
+  if (p1.p !== 3 || p1.t !== 3) return '(acceptation) la copie est ' + p1.p + '/' + p1.t + ' (3/3 Hill Giant attendu)';
+  if ((y.s.fgEmb || []).length !== 1) return '(acceptation) un déclencheur différé était attendu, trouvé ' + (y.s.fgEmb || []).length;
+  // 3) début de l'étape de fin : la carte revient sous le contrôle de son propriétaire (B), une seule fois
+  MT.Rules._fg.fire(y.s, 'F:Phase', { step: 'end', pid: y.s.turn.pid });
+  H.resolve(y.s);
+  if (H.zone(y.s, y.giant) !== 'battlefield') return '(fin de tour) la carte exilée ne revient pas sur le champ de bataille : ' + H.zone(y.s, y.giant);
+  if (y.s.cards[y.giant].ctrl !== 'B') return '(fin de tour) la carte revient sous le contrôle de ' + y.s.cards[y.giant].ctrl + ' (B, son propriétaire, attendu)';
+  if (y.s.cards[y.thief].copyOf !== y.s.cards[y.giant].key) return '(fin de tour) la copie devait encore tenir jusqu’à la fin du tour';
+  const lg = H.log(y.s, 40).length;
+  MT.Rules._fg.fire(y.s, 'F:Phase', { step: 'end', pid: y.s.turn.pid });
+  H.resolve(y.s);
+  if (H.log(y.s, 40).length !== lg) return '(fin de tour) le déclencheur différé s’est rejoué à tort';
+  // 4) nettoyage : la copie est effacée, Identity Thief redevient 2/2
+  MT.Rules.enter(y.s, 'cleanup');
+  if (y.s.cards[y.thief].copyOf) return '(nettoyage) la copie aurait dû être effacée : ' + y.s.cards[y.thief].copyOf;
+  const p2 = MT.Rules.pt(y.s, y.s.cards[y.thief]);
+  if (p2.p !== 2 || p2.t !== 2) return '(nettoyage) Identity Thief devrait redevenir 2/2 : ' + p2.p + '/' + p2.t;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
