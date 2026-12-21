@@ -8280,6 +8280,16 @@
         return dealDamage(s, src, srcCtrl, { id: to.id, redir: true }, n, combat);
       }
     }
+    if (!tgt.redir && src && tgt.id && s.cards[tgt.id]) { // Jade Monolith : la source choisie voit ses blessures sur la créature infligées à l'activateur à la place
+      const tcR = s.cards[tgt.id]; const arrR = tcR && tcR.rdrShield;
+      if (Array.isArray(arrR) && arrR.length) {
+        const j = arrR.findIndex((x) => x.srcId === src.id && x.n === (s.turn ? s.turn.n : 0) && s.players[x.toPid] && !s.players[x.toPid].lost);
+        if (j >= 0) { const sh = arrR.splice(j, 1)[0];
+          L(s, sh.toPid, `🛡 Les blessures que §0 infligerait à §1 sont infligées à ${pn(s, sh.toPid)} à la place.`, [src.key, tcR.key]);
+          return dealDamage(s, src, srcCtrl, { pid: sh.toPid, redir: true }, n, combat);
+        }
+      }
+    }
     // Gratuitous Violence : « If a creature you control would deal damage to a permanent or player, it deals double that damage instead. »
     // (remplacement appliqué une seule fois par événement : la redirection ci-dessus rappelle dealDamage sur la nouvelle cible)
     if (src && src.id && srcCtrl && s.players[srcCtrl] && zoneOf(s, src.id) === 'battlefield' && isCreature(s.db, src)) {
@@ -19068,6 +19078,15 @@
         let ids = srcCands(s, me2, null, col || null); if (m[1] === 'colorless') ids = ids.filter((x) => !permColors(s, s.cards[x]).length);
         srcPick(s, ctrl, me2, ids, { op: 'srcShield', pid: ctrl, from: src ? src.id : null, keep, reflect: /If damage is prevented this way, (?:CARDNAME|~) deals that much damage to that source's controller/i.test(it.text || '') }); }],
       [/^if damage is prevented this way, CARDNAME deals that much damage to that source's controller$/, () => {}], // fait par le bouclier
+      // Jade Monolith : « The next time a source of your choice would deal damage to target creature this turn,
+      // that source deals that damage to you instead. » — bouclier de redirection posé sur la créature ciblée
+      [/^the next time a (?:(white|blue|black|red|green|colorless) )?source of your choice would deal damage to target creature this turn, that source deals that damage to you instead$/, (m) => {
+        const tg = (it.targets || []).find((t) => t && t.id && s.cards[t.id] && zoneOf(s, t.id) === 'battlefield');
+        if (!tg) return true;
+        const col = m[1] ? ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: '' })[m[1]] : null; const me2 = src || { id: null, key: it.key, ctrl };
+        let ids = srcCands(s, me2, null, col || null); if (m[1] === 'colorless') ids = ids.filter((x) => !permColors(s, s.cards[x]).length);
+        srcPick(s, ctrl, me2, ids, { op: 'srcRedir', pid: ctrl, tid: tg.id, from: src ? src.id : null });
+      }],
       [/^(?:you )?(?:gain )?control (?:of )?target (?:opponent|player) during (?:their|that player's) next (turn|combat phase)$/, (m) => { const q = tPlayer(); if (!q) return false; mindAdd(s, ctrl, q, m[1] === 'turn' ? 'turn' : 'combat', it.key); }],
       [/^(?:you )?investigate(?: NW times?)?$/, (m) => { makeTokens(s, ctrl, Object.assign({ key: 'tok:named:clue', power: null, toughness: null, img: null }, NAMED_TOKENS.clue), m[1] ? N(m[1], it) : 1); }],
       // Unfinity : « open an Attraction » (DB$ OpenAttraction) — le dessus du paquet d'attractions arrive en jeu
@@ -24538,6 +24557,14 @@
       if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true; }
     if (o.op === 'srcShield') { if (!s.cards[value]) return false; srcShield(s, o.pid, value, o.from, o.reflect, o.keep); return true; }
+    if (o.op === 'srcRedir') { // Jade Monolith : la prochaine blessure de cette source à la créature ciblée va à l'activateur
+      const scR = s.cards[value]; if (!scR) return false;
+      const tcR = s.cards[o.tid];
+      if (tcR && zoneOf(s, o.tid) === 'battlefield') {
+        tcR.rdrShield = (tcR.rdrShield || []).concat({ srcId: value, toPid: o.pid, n: s.turn ? s.turn.n : 0 });
+        L(s, o.pid, `🛡 La prochaine fois que §0 infligerait des blessures à §1 ce tour-ci, elles seront infligées à ${pn(s, o.pid)} à la place.`, [scR.key, tcR.key]);
+      }
+      return true; }
     if (o.op === 'fgTimeTravel') { // « Time travel » : ajouter / retirer un marqueur temps, puis l'objet suivant
       const c = s.cards[o.id]; const me = s.cards[o.srcId];
       if (!c || !me || !['+time', '-time', 'none'].includes(String(value))) return false;
@@ -25601,6 +25628,7 @@
       if (c.escCtr && c.escaped) { c.counters = Object.assign({}, c.counters, { '+1/+1': (c.counters['+1/+1'] || 0) + c.escCtr }); L(s, c.ctrl, `§0 arrive avec ${c.escCtr} marqueur(s) +1/+1 (évasion).`, [c.key]); c.escCtr = 0; }
     }
     else if (to !== 'battlefield' && from !== to) {
+      if (from === 'battlefield' && c && c.rdrShield) c.rdrShield = null; // 400.7 : l'objet qui revient est un nouvel objet, le bouclier tombe
       fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to });
       // The Ozolith : on garde une trace des marqueurs de la carte qui quitte le champ de bataille
       if (from === 'battlefield' && c && c.counters && Object.keys(c.counters).length) { c.lkiCounters = Object.assign({}, c.counters); fire(s, 'leavesBf', { card: c }); }
@@ -26497,7 +26525,7 @@
       L(s, pen.ctrl, `§0 n'a pas été lancée ce tour-ci : la capacité a infligé ${pen.dmg} blessure(s) à chaque adversaire.`, [pen.ctxKey], 'sys');
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.crewers = null; c.crewBy = null; c.saddled = false; c.saddlers = null; c.bkTxt = null; c.regen = 0; c.prevShield = 0; c.noBlockCol = null; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.crewers = null; c.crewBy = null; c.saddled = false; c.saddlers = null; c.bkTxt = null; c.regen = 0; c.prevShield = 0; c.noBlockCol = null; if (c.rdrShield) c.rdrShield = null; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     // octroi temporaire hors du champ de bataille : « gains encore until end of turn » sur une carte du cimetière (Araumi)
     for (const q of s.order) if (s.players[q]) for (const z of ['hand', 'graveyard', 'exile', 'library']) for (const id of (s.players[q].zones[z] || [])) { const c = s.cards[id]; if (c && c.grantTmp) c.grantTmp = null; }
     for (const q of s.order) if (s.players[q]) { const pp = s.players[q]; pp.prevShield = 0; pp.srcShields = []; if (pp.lifeLock && pp.lifeLock.until === 'turn') { pp.lifeLock = null; L(s, q, `Les points de vie de ${pn(s, q)} peuvent de nouveau changer (fin du tour).`, [], 'sys'); } }

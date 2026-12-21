@@ -47613,5 +47613,80 @@ t('Friday — Ironscale Hydra : blessures de combat d’une créature prévenues
   return true;
 });
 
+// Friday — Jade Monolith : « {1}: The next time a source of your choice would deal damage to target creature
+// this turn, that source deals that damage to you instead. » — la capacité n'était pas reconnue (✋ à la main),
+// aucune redirection posée. Bouclier de redirection sur la créature ciblée : la prochaine blessure de la source
+// choisie lui est infligée par l'activateur à la place, puis le bouclier est consommé et il expire au tour suivant.
+const jadeKey = 'x:jade-monolith';
+const jadeForge = [
+  'Name:Jade Monolith', 'ManaCost:4', 'Types:Artifact',
+  'A:AB$ ChooseSource | Cost$ 1 | Choices$ Card,Emblem | AILogic$ NeedsPrevention | SubAbility$ DBEffect | SpellDescription$ The next time a source of your choice would deal damage to target creature this turn, that damage is dealt to you instead.',
+  'SVar:DBEffect:DB$ Effect | ValidTgts$ Creature | TgtPrompt$ Select target creature to redirect the damage from | ReplacementEffects$ SelflessDamage | ExileOnMoved$ Battlefield | RememberObjects$ Targeted | SubAbility$ DBCleanup | ConditionDefined$ ChosenCard | ConditionPresent$ Card,Emblem',
+  'SVar:SelflessDamage:Event$ DamageDone | ValidTarget$ Creature.IsRemembered | ValidSource$ Card.ChosenCardStrict,Emblem.ChosenCard | ReplaceWith$ SelflessDmg | DamageTarget$ You | Description$ The next time a source of your choice would deal damage to target creature this turn, that damage is dealt to you instead.',
+  'SVar:SelflessDmg:DB$ ReplaceEffect | VarName$ Affected | VarValue$ You | VarType$ Player | SubAbility$ ExileEffect',
+  'SVar:ExileEffect:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile',
+  'SVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True',
+  'AI:RemoveDeck:All',
+  'Oracle:{1}: The next time a source of your choice would deal damage to target creature this turn, that source deals that damage to you instead.',
+].join('\n');
+const jadeText = '{1}: The next time a source of your choice would deal damage to target creature this turn, that source deals that damage to you instead.';
+const jadeDb = Object.assign({}, db, {
+  [jadeKey]: { key: jadeKey, name: 'Jade Monolith', nameFr: null, type: 'Artifact', cost: '{4}', cmc: 4, power: null, toughness: null, text: jadeText, textFr: null, layout: 'normal', img: null, forge: jadeForge },
+});
+
+t('Friday — Jade Monolith : les blessures de la source choisie sur la créature ciblée vont à l’activateur', () => {
+  const cov = MT.Rules.coverage(jadeDb, jadeKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(jadeDb);
+  const jade = H.add(s, 'A', jadeKey, 'battlefield');
+  const target = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const src = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const other = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: land });
+  H.act(s, 'A', { type: 'activate', id: jade, idx: 0 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability');
+  if (!it) return 'capacité absente de la pile : ' + H.log(s, 6);
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0) || [];
+  if (!cands.some((x) => x.id === target)) return 'créature non ciblable : ' + JSON.stringify(cands.map((x) => x.id));
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: target }] });
+  H.pickValue = src; // choix de la source à la résolution
+  H.resolve(s);
+  H.pickValue = null;
+  MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[target], 2, false);
+  MT.Rules.sba(s);
+  if (s.players.A.life !== 18) return 'PV A = ' + s.players.A.life + ' (18 attendu : blessures redirigées)';
+  if ((s.cards[target].damage || 0) !== 0) return 'blessures restées sur la créature : ' + (s.cards[target].damage || 0);
+  // Une autre source blesse normalement la créature.
+  MT.Rules.dealDamage(s, s.cards[other], 'B', s.cards[target], 1, false);
+  if ((s.cards[target].damage || 0) !== 1) return 'une source non choisie a été redirigée à tort : ' + (s.cards[target].damage || 0);
+  // Le bouclier est consommé : la source choisie blesse maintenant la créature.
+  MT.Rules.dealDamage(s, s.cards[src], 'B', s.cards[target], 1, false);
+  MT.Rules.sba(s);
+  if (s.players.A.life !== 18) return 'bouclier appliqué deux fois : PV A ' + s.players.A.life;
+  if ((s.cards[target].damage || 0) !== 2) return 'blessures non appliquées après consommation : ' + (s.cards[target].damage || 0);
+  // Le bouclier expire à la fin du tour.
+  const s2 = H.game(jadeDb);
+  const jade2 = H.add(s2, 'A', jadeKey, 'battlefield');
+  const target2 = H.add(s2, 'A', k('Hill Giant'), 'battlefield');
+  const src2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  const land2 = H.add(s2, 'A', k('Forest'), 'battlefield');
+  H.act(s2, 'A', { type: 'tapMana', id: land2 });
+  H.act(s2, 'A', { type: 'activate', id: jade2, idx: 0 });
+  const it2 = (s2.stack || []).find((x) => x.kind === 'ability');
+  if (!it2) return 'capacité absente de la pile (2)';
+  H.act(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: target2 }] });
+  H.pickValue = src2;
+  H.resolve(s2);
+  H.pickValue = null;
+  H.nextTurn(s2);
+  MT.Rules.dealDamage(s2, s2.cards[src2], 'B', s2.cards[target2], 2, false);
+  MT.Rules.sba(s2);
+  if (s2.players.A.life !== 20) return 'PV A modifiés après la fin du tour : ' + s2.players.A.life;
+  if ((s2.cards[target2].damage || 0) !== 2) return 'bouclier encore actif au tour suivant : ' + (s2.cards[target2].damage || 0);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
