@@ -44842,5 +44842,65 @@ t('Lavalanche : X blessures au joueur ou planeswalker ciblé ET à chaque créat
   return true;
 });
 
+// Knowledge Pool : « that player exiles it. If the player does, they may cast a spell from among other cards exiled with CARDNAME without paying its mana cost »
+// Mécanique Forge Play | Controller$ TriggeredCardController (le joueur du déclencheur, pas le contrôleur de la source)
+// + Imprint$ True sur ChangeZone Defined$ TriggeredCardLKICopy depuis la pile.
+t('Knowledge Pool : sort exilé depuis la pile et empreint ; son contrôleur peut lancer une autre carte empreinte sans payer', () => {
+  const key = k('Knowledge Pool');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) Un sort de A est exilé depuis la pile (il ne se résout pas) et empreint sur Knowledge Pool
+  let s = H.game(db);
+  const kp = H.add(s, 'A', key, 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: ours, free: true });
+  H.resolve(s);
+  if (H.zone(s, ours) !== 'exile') return 'le sort n’est pas exilé depuis la pile (zone ' + H.zone(s, ours) + ')';
+  if (!(s.cards[kp].fgImp || []).includes(ours)) return 'le sort exilé n’est pas empreint sur Knowledge Pool (' + JSON.stringify(s.cards[kp].fgImp) + ')';
+  if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » dans le journal';
+  // 2) B lance un sort depuis sa main : question posée À B (pas à A, contrôleur de Knowledge Pool),
+  //    et B peut lancer l'Ours de A depuis l'exil sans payer son coût
+  const elfe = H.add(s, 'B', k('Llanowar Elves'), 'hand');
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: elfe, free: true });
+  for (let i = 0; i < 30 && s.stack.length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'B', { type: 'pass' });
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'fgPlayAsk');
+  if (!ch) return 'aucune question « lancer sans payer » après l’exil du sort de B';
+  if (ch.pid !== 'B') return 'question posée à ' + ch.pid + ' (B attendu : « that player »)';
+  if (H.zone(s, elfe) !== 'exile') return 'le sort de B n’est pas exilé (' + H.zone(s, elfe) + ')';
+  const oldYes = H.yes; H.yes = true;
+  try { H.resolve(s); } finally { H.yes = oldYes; }
+  if (H.zone(s, ours) !== 'battlefield') return 'Grizzly Bears non lancé depuis l’exil (zone ' + H.zone(s, ours) + ')';
+  if (s.cards[ours].ctrl !== 'B') return 'Grizzly Bears contrôlé par ' + s.cards[ours].ctrl + ' (B attendu)';
+  if (s.players.A.zones.exile.includes(ours)) return 'Grizzly Bears toujours dans l’exil de A';
+  if ((s.choices || []).length) return 'question restée en attente après la réponse';
+  if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » dans le journal (chaîne)';
+  // 3) Refus : B dit non, la carte reste en exil et la question est consommée
+  s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  const ours2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: ours2, free: true }); H.resolve(s);
+  const elfe2 = H.add(s, 'B', k('Llanowar Elves'), 'hand');
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: elfe2, free: true });
+  for (let i = 0; i < 30 && s.stack.length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'B', { type: 'pass' });
+  H.yes = false;
+  try { H.resolve(s); } finally { H.yes = true; }
+  if (H.zone(s, ours2) !== 'exile') return 'refus : Grizzly Bears quitte l’exil (zone ' + H.zone(s, ours2) + ')';
+  if ((s.choices || []).length) return 'refus : question restée en attente';
+  // 4) ETB : chaque joueur exile les trois cartes du dessus de sa bibliothèque, toutes empreintes
+  s = H.game(db);
+  for (const n of ['Forest', 'Island', 'Hill Giant']) H.add(s, 'A', k(n), 'library');
+  for (const n of ['Forest', 'Island', 'Grizzly Bears']) H.add(s, 'B', k(n), 'library');
+  const kp3 = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: kp3, free: true }); H.resolve(s);
+  if (H.zone(s, kp3) !== 'battlefield') return 'Knowledge Pool non résolu sur le champ de bataille';
+  if (s.players.A.zones.exile.length !== 3 || s.players.B.zones.exile.length !== 3) return 'ETB : exil A=' + s.players.A.zones.exile.length + ' B=' + s.players.B.zones.exile.length + ' (3/3 attendu)';
+  const imp = s.cards[kp3].fgImp || [];
+  const ex = s.players.A.zones.exile.concat(s.players.B.zones.exile);
+  if (imp.length !== 6 || !ex.every((id) => imp.includes(id))) return 'ETB : empreintes ' + imp.length + '/6';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

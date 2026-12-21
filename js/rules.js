@@ -9845,7 +9845,10 @@
           if (Object.values(nx).some((v) => typeof v === 'string' && /^Imprinted\$/i.test(String(sc.svar[v] || '').trim()))) okImpSvar = true;
           qE = nx;
         }
-        const impDest = p.DestinationZone === 'Exile' ? okImp
+        // « Imprint$ True » dont la carte est relue par un autre nœud du même script (Knowledge Pool :
+        // Valid$ Card.IsImprinted dans le Play d'un second déclencheur) : l'empreinte sert bien ailleurs.
+        const impUsed = Object.values(sc.svar || {}).some((v) => /\bCard\.IsImprinted\b/.test(String(v)));
+        const impDest = p.DestinationZone === 'Exile' ? (okImp || impUsed)
           : (p.DestinationZone === 'Hand' && p.Reveal === 'True' && (okImp || okImpSvar));
         if (p.Imprint !== 'True' || p.ChangeNum !== 'All' || p.ExileFaceDown || !impDest) return 'param Dig.Imprint';
       }
@@ -9999,7 +10002,7 @@
       }
       if (api === 'ChoosePlayer' && p.Choices && !fgKnown(p.Choices)) return 'filtre ' + p.Choices;
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?(,(Battlefield|Graveyard|Hand|Exile|Library))*$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
-      if (api === 'Play' && p.CopyFromChosenName !== 'True' && (!fgKnown(p.Valid || 'Card') || !/^(?:(?:Exile|Graveyard|Hand|Library|Battlefield|Command)(?:,(?:Exile|Graveyard|Hand|Library|Battlefield|Command))*)?$/.test(p.ValidZone || '') || (p.Controller && !/^(You|RememberedOwner)$/.test(p.Controller)) || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
+      if (api === 'Play' && p.CopyFromChosenName !== 'True' && (!fgKnown(p.Valid || 'Card') || !/^(?:(?:Exile|Graveyard|Hand|Library|Battlefield|Command)(?:,(?:Exile|Graveyard|Hand|Library|Battlefield|Command))*)?$/.test(p.ValidZone || '') || (p.Controller && !/^(You|RememberedOwner)$/.test(p.Controller) && !fgDefOk(p.Controller)) || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
       if (api === 'Play' && p.WithTotalCMC != null) {
         // Deux provenances connues pour le budget : une fouille (Dig | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True)
         // ou des cibles exilées depuis le cimetière puis retenues (ChangeZone | Origin$ Graveyard | Destination$ Exile | Defined$ Targeted
@@ -11932,6 +11935,8 @@
             if (cc) { const ow = cc.owner || ctrl; St().placeCard(s, cc.id, ow, to);
               if (to === 'library' && p.LibraryPosition !== '-1' && p.LibraryPosition !== '0') { /* défaut : dessous */ }
               if (to === 'library' && p.LibraryPosition === '0') { const lb = s.players[ow].zones.library; const j2 = lb.indexOf(cc.id); if (j2 > 0) { lb.splice(j2, 1); lb.unshift(cc.id); } }
+              // Imprint$ True sur le sort exilé depuis la pile (Knowledge Pool) : la carte devient « empreinte » sur la source.
+              if (p.Imprint === 'True' && me) { me.fgImp = p.ImprintLast === 'True' ? [cc.id] : ((me.fgImp || []).filter((x) => x !== cc.id)).concat(cc.id); if (to === 'exile') cc.exBy = me.id; }
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(cc.id);
               const lbl = to === 'library' ? (p.LibraryPosition === '0' ? 'au-dessus de la bibliothèque de son propriétaire' : 'au-dessous de la bibliothèque de son propriétaire') : to === 'exile' ? 'exilé(e)' : `déplacé(e) vers ${to}`;
               L(s, ctrl, `§0 est ${lbl} depuis la pile (§1).`, [cc.key, me.key]); }
@@ -14076,7 +14081,15 @@
           const zn = zs[0] || ZN.Exile;
           const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => zs.reduce((a, z) => a.concat(s.players[q].zones[z] || []), []))).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c })))
             .filter((c) => c && (!p.Valid || fgValid(s, me, p.Valid, { card: c })));
-          const whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
+          let whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
+          // « Controller$ TriggeredCardController » (Knowledge Pool) : « that player exiles it … they may cast » —
+          // le joueur qui lance est celui du déclencheur (it.ctxPid), pas le contrôleur de la source.
+          if (p.Controller && p.Controller !== 'You' && p.Controller !== 'RememberedOwner') {
+            let os = [];
+            try { os = defd(p.Controller).map((x) => x && x.pid).filter((q) => q && s.players[q]); } catch (e) { os = []; }
+            if (/^Triggered(CardController|Player|Activator)$/.test(String(p.Controller)) && it.ctxPid && s.players[it.ctxPid]) os = [it.ctxPid];
+            if (os.length) whoP = os[0];
+          }
           const budget = p.WithTotalCMC == null ? null : +p.WithTotalCMC;
           if (budget != null) {
             const remPool = /IsRemembered/.test(String(p.Valid || '')); // cartes retenues par la source (ChangeZone RememberChanged) et non issues d'une fouille
