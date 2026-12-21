@@ -409,7 +409,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?)$/; // « Time Lord » : sous-type en deux mots (cartes Doctor Who)
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|YourTeamCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredCardController|TriggeredSource|TriggeredSourceLKICopy|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|sharesAllCardTypesWithOther(?: [A-Za-z]+)?|SharesColorWithOther(?: [A-Za-z]+)?|DamagedBy (?:Equipped|Self|Enchanted|Source)|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard|YourLibrary)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|RememberedPlayerOwn|escaped|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsSaddled|IsMonstrous|IsGoaded|CrewedBySourceThisTurn|AdventureCard|suspended|harnessed|SaddledThisTurn|CrewedThisTurn|inZoneBattlefield|inZoneStack|CanBeSacrificedBy|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DiscardedThisTurn|surveilledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|hadToAttackThisCombat|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy EnchantedController|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|ControlledBy TargetedController|ControlledBy TriggeredSpellAbilityTargetsOrController|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TargetedOrController|ControlledBy TriggeredTarget|ControlledBy Spawner>TriggeredTarget|ControlledBy ParentTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Self|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)(?:X|[A-Z])|totalPT_?(?:GE|LE|EQ|GT|LT)(?:X|\d+)|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|numColors(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|countersReceivedThisTurn_(GE|LE|EQ|GT|LT)\d+_[A-Za-z0-9]+(?:_(?:You|Opponent))?|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|ChosenCardStrict|canBeTurnedFaceUp|canReceiveCounters [A-Za-z0-9]+|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|nonIsland|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|YourTeamCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredCardController|TriggeredSource|TriggeredSourceLKICopy|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|sharesAllCardTypesWithOther(?: [A-Za-z]+)?|SharesColorWithOther(?: [A-Za-z]+)?|DamagedBy (?:Equipped|Self|Enchanted|Source)|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard|YourLibrary)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|RememberedPlayerOwn|escaped|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsSaddled|IsMonstrous|IsGoaded|CrewedBySourceThisTurn|AdventureCard|suspended|harnessed|SaddledThisTurn|CrewedThisTurn|inZoneBattlefield|inZoneStack|CanBeSacrificedBy|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DiscardedThisTurn|surveilledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|hadToAttackThisCombat|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy EnchantedController|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|ControlledBy TargetedController|ControlledBy TriggeredSpellAbilityTargetsOrController|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TargetedOrController|ControlledBy TriggeredTarget|ControlledBy Spawner>TriggeredTarget|ControlledBy ParentTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Self|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)(?:X|[A-Z])|totalPT_?(?:GE|LE|EQ|GT|LT)(?:X|\d+)|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|numColors(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|countersReceivedThisTurn_(GE|LE|EQ|GT|LT)\d+_[A-Za-z0-9]+(?:_(?:You|Opponent))?|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|ChosenCardStrict|canBeTurnedFaceUp|canReceiveCounters [A-Za-z0-9]+|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'bobblehead', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const FG_LTYPES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'lair', 'locus', 'cave', 'sphere', 'town', 'tower', 'mine', 'power-plant']); // sous-types de terrain (« Card.Gate », Nine-Fingers Keene)
@@ -806,6 +806,7 @@
         if (x === 'OppCtrl') return (o.spellCtrl ?? c.ctrl) !== src.ctrl;
         if (x === 'YouOwn') return c.owner === src.ctrl;
         if (x === 'nonLand') return !isType(s.db, c, 'Land');                                  // « Card.nonLand+Permanent »
+        if (x === 'nonIsland') return !hasTy('Island');                                // « Land.nonIsland » (Quicksilver Fountain)
         if (x === 'nonCreature') return !hasTy('Creature');                                  // « Card.nonCreature » (Ranger-Captain of Eos)
         if (x === 'nonAura') return !hasTy('Aura');                                          // « Enchantment.nonAura+YouOwn » (Anikthea)
         // « withCycling » / « withTypeCycling » (Abandoned Sarcophagus) : capacité de recyclage (de base ou de type)
@@ -9118,7 +9119,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'DividerOnResolution', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices', 'Condition'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice', 'RememberObjects'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions', 'PumpZone'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator', 'RememberCostMana'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'TargetingPlayer', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator', 'RememberCostMana'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'RememberSource', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden', 'ValidDescription'],
@@ -9142,7 +9143,7 @@
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes', 'TypesFromDefined', 'Note'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'Unique', 'SetChosenNumber', 'ImprintCards', 'TargetType', 'Description'],
-    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
+    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], RemoveCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'AllCounters', 'AllCounterTypes', 'ValidZone', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed', 'RememberRevealedPlayer'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
@@ -10322,6 +10323,11 @@
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'SetPower', 'SetToughness', 'AddKeyword', 'Description'])
         && /^\d+$/.test(st.SetPower || '') && /^\d+$/.test(st.SetToughness || '')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'setPT', st });
+      // « That land is an Island for as long as it has a flood counter on it » (Quicksilver Fountain) : la carte
+      // mémorisée PERD ses types de terrain et devient un type de base tant qu'elle a le marqueur — lu par fgTypes.
+      else if (st.Mode === 'Continuous' && /^(Card|Permanent|Land|Creature)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && FG_EDUR[dur] === null
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'RemoveLandTypes', 'AddType', 'Description'])
+        && st.RemoveLandTypes === 'True' && st.AddType && String(st.AddType).split(' & ').every((x) => /^(Plains|Island|Swamp|Mountain|Forest)$/.test(x.trim()))) out.push({ k: 'tyAddRm', st });
       // « Each of those lands is an 8/8 green Elemental creature for as long as it has an awakening counter on it.
       // They're still lands. » (Liege of the Tangle) : statique permanente de l'effet sur les cartes mémorisées qui
       // fixe force/endurance, ajoute le type Créature et un sous-type, retire les sous-types de créature et fixe la
@@ -10635,7 +10641,7 @@
       // TargetingPlayer : la cible choisie par l'adversaire (Karplusan Minotaur) ou par le contrôleur de la
       // carte déclencheuse (Pandemonium : « that creature's controller may have it deal damage … ») est
       // exécutée ; les autres formes (TriggeredPlayer…) restent bloquées plutôt que comptées à moitié.
-      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent|TriggeredCardController)$/.test(String(p.TargetingPlayer))) && !(api === 'TargetOnly' && fgDefOk(p.TargetingPlayer))) return 'param ' + api + '.TargetingPlayer';
+      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent|TriggeredCardController)$/.test(String(p.TargetingPlayer))) && !(api === 'TargetOnly' && fgDefOk(p.TargetingPlayer)) && !(api === 'PutCounter' && fgDefOk(p.TargetingPlayer))) return 'param ' + api + '.TargetingPlayer';
       if (api === 'PumpAll' && (p.SharedKeywordsZone != null || p.SharedRestrictions != null)
         && (p.SharedKeywordsZone !== 'Graveyard' || p.SharedRestrictions !== 'Creature.YouCtrl'
           || !p.KW || !p.KW.split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) return 'param PumpAll.SharedKeywordsZone';
@@ -11667,7 +11673,7 @@
         const max = p.TargetMax ? Math.max(1, fgAmount(s, it, sc, p.TargetMax, ctx)) : 1;
         tg = ctx.lki.slice(ctx.ti, ctx.ti + max); ctx.ti += tg.length; ctx.prevLast = ctx.last; ctx.last = tg;
         const pgPid = ((ctx.prevLast || []).find((t) => t && t.pid) || {}).pid; // cible joueur du nœud parent (ControlledBy ParentTarget)
-        tg = tg.filter((t) => t.sid || (t.pid ? fgValid(s, me, p.ValidTgts, { pid: t.pid, trigId: it.ctxId }, it) : cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id), trigId: it.ctxId, pgPid }, it)));
+        tg = tg.filter((t) => t.sid || (t.pid ? fgValid(s, me, p.ValidTgts, { pid: t.pid, tp: it.ctxPid, trigId: it.ctxId }, it) : cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id), tp: it.ctxPid, trigId: it.ctxId, pgPid }, it)));
         // Chaîne de TargetOnly facultatifs par type (Uldaros Theorix) : le joueur choisit ses cibles dans l'ordre qu'il
         // veut, donc la tranche positionnelle d'un nœud peut ne rien donner (le type du nœud est plus loin dans la liste).
         // Repli : prendre la 1ʳᵉ cible restante qui satisfait le filtre du nœud (jamais deux fois la même carte).
@@ -11676,7 +11682,7 @@
           for (const t of (ctx.lki || [])) {
             if (tg.length >= max) break;
             if (!t || t.pid || t.sid || usedT.has(t.id)) continue;
-            if (!(cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id), trigId: it.ctxId, pgPid }, it))) continue;
+            if (!(cardOf(t.id) && fgValid(s, me, p.ValidTgts, { card: cardOf(t.id), tp: it.ctxPid, trigId: it.ctxId, pgPid }, it))) continue;
             tg.push(t);
           }
           if (tg.length) ctx.last = tg;
@@ -11969,6 +11975,23 @@
         }
         return out.filter((o) => o.pid ? s.players[o.pid] : o.card || o.sid);
       };
+      // Cible choisie par un AUTRE joueur que le contrôleur du déclencheur (TargetingPlayer$ TriggeredPlayer,
+      // Quicksilver Fountain) : « ce joueur » désigne la terre non-Île qu'il contrôle et le nœud est rejoué avec
+      // cette cible (l'op fgOppTgt relaie la réponse au même nœud).
+      if (p.ValidTgts && p.TargetingPlayer && !/^(?:You|Activator)$/i.test(String(p.TargetingPlayer)) && !tg.length && api !== 'TargetOnly' && api !== 'ExchangeControl') {
+        const tpsA = [];
+        try { for (const o of defd(p.TargetingPlayer)) if (o.pid && s.players[o.pid] && !tpsA.includes(o.pid)) tpsA.push(o.pid); } catch (e) {}
+        const tpA = tpsA.length === 1 ? tpsA[0] : null;
+        if (tpA) {
+          const poolA = bfCards(s).filter((c) => c && fgValid(s, me, p.ValidTgts, { card: c, tp: it.ctxPid, tgtPid: it.ctxTgt }));
+          if (!poolA.length) { L(s, ctrl, `Capacité de §0 ignorée : aucune cible légale.`, [me.key], 'sys'); return; }
+          addPick(s, tpA, `${St().cardName(s, me)} : ${pn(s, tpA)} choisit la cible${p.ValidTgts ? ' (' + p.ValidTgts + ')' : ''}`, poolA.map((c) => c.id),
+            { op: 'fgOppTgt', it, srcId: me.id, lki: (ctx.lki || []).slice(0, ctx.ti || 0), ti: ctx.ti || 0, replay: name, prevLast: ctx.prevLast || [] }, me.key, 0,
+            poolA.map((c) => St().cardName(s, c) + (c.ctrl !== ctrl ? ' (' + pn(s, c.ctrl) + ')' : '')));
+          return;
+        }
+      }
+      // Condition de l'effet (« If you control … », « if it's a Vampire ») : sinon on passe à la suite de la chaîne
       // Condition de l'effet (« If you control … », « if it's a Vampire ») : sinon on passe à la suite de la chaîne.
       // Pour une capacité ACTIVÉE, « you » = le joueur qui active (it.ctrl) : « IsPresent$ Card.Self+attackingYou »
       // (Capricopian) n'est vraie que pour la cible attaquée.
@@ -14891,6 +14914,13 @@
               }
               continue;
             }
+            if (k === 'tyAddRm') { // « That land is an Island for as long as it has a flood counter on it » (Quicksilver Fountain)
+              const id = 'c' + s.nextId++;
+              const ck = p.ForgetCounter ? (FG_CTR[String(p.ForgetCounter).toUpperCase()] || String(p.ForgetCounter).toLowerCase()) : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, forget: p.ForgetOnMoved || undefined }, fgTrig: [], fgCont: [st], fgMem: rem.map((c) => c.id), fgCtrC: ck, counters: {}, mods: [], kwTemp: {} };
+              s.fgEmb = (s.fgEmb || []).concat(id);
+              for (const c of rem.filter(onBf)) L(s, ctrl, `§1 devient ${String(st.AddType).split(' & ').join(' et ')} (perd ses autres types de terrain)${ck ? ` tant qu'il a un marqueur ${CTRL(ck)}` : ''} (§0).`, [me.key, c.key]);
+            }
             if (k === 'tyCre') { // « that land is an 8/8 green Elemental creature for as long as it has an awakening counter » (Liege of the Tangle)
               const id = 'c' + s.nextId++;
               const ck = p.ForgetCounter ? (FG_CTR[String(p.ForgetCounter).toUpperCase()] || String(p.ForgetCounter).toLowerCase()) : null;
@@ -14908,6 +14938,26 @@
           for (const c of cs) dealDamage(s, from, ctrl, { id: c.id }, n);
           for (const q of ps) dealDamage(s, from, ctrl, { pid: q }, n);
           L(s, ctrl, `§0 inflige ${n} blessure(s) à ${[cs.length ? cs.length + ' permanent(s)' : '', ps.length ? ps.map((q) => pn(s, q)).join(', ') : ''].filter(Boolean).join(' et ') || 'personne'}.`, [me.key]);
+          break;
+        }
+        case 'RemoveCounterAll': { // retire N (ou tous) marqueurs d'un type sur chaque carte valide (Quicksilver Fountain, Mine Layer)
+          const znA = p.ValidZone ? (ZN[p.ValidZone] || String(p.ValidZone).toLowerCase()) : 'battlefield';
+          const poolA = znA === 'battlefield' ? bfCards(s) : [].concat(...s.order.map((q) => ((s.players[q] || {}).zones || {})[znA] || [])).map((id) => s.cards[id]).filter((c) => c && zoneOf(s, c.id) === znA);
+          const csA = poolA.filter((c) => fgValid(s, me, p.ValidCards || 'Permanent', { card: c, tp: it.ctxPid }));
+          const allTy = p.AllCounterTypes === 'True', kA = p.CounterType ? (FG_CTR[p.CounterType] || String(p.CounterType).toLowerCase()) : null;
+          const nmax = p.CounterNum ? amt('CounterNum') : 1; let totA = 0; const tyA = [];
+          for (const c of csA) {
+            if (!c.counters) continue;
+            for (const kk of (allTy ? Object.keys(c.counters) : (kA ? [kA] : []))) {
+              const cur = c.counters[kk] || 0; if (!cur || ctrLocked(s, c, kk)) continue;
+              const n = (p.AllCounters === 'True' || allTy) ? cur : Math.min(cur, nmax); if (!n) continue;
+              if (n >= cur) delete c.counters[kk]; else c.counters[kk] = cur - n;
+              totA += n; if (!tyA.includes(kk)) tyA.push(kk);
+            }
+          }
+          if (p.RememberRemoved) ctx.removed = (ctx.removed || 0) + totA;
+          if (p.RememberAmount === 'True') me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: ((me.fgSv || {}).RememberedNumber || 0) + totA });
+          if (totA) L(s, ctrl, `§0 retire ${totA} marqueur(s) ${tyA.map((k) => CTRL(k)).join(', ')} des cartes valides.`, [me.key]);
           break;
         }
         case 'RemoveCounter': {
@@ -24232,6 +24282,10 @@
       if (o.mem && /ThisTargetedCard/.test(String(o.mem))) me.fgMem = (me.fgMem || []).concat(value);
       L(s, ch.pid, `${pn(s, ch.pid)} choisit §0 comme cible (§1).`, [c2.key, me.key], 'sys');
       const fe = fgEntry(s, o.it);
+      if (o.replay && fe) { // même nœud rejoué avec la cible retenue (PutCounter | TargetingPlayer$)
+        forgeRun(s, o.it, fe.sc, o.replay, { me, src: me, lki: (o.lki || []).concat([{ id: value, ctrl: c2.ctrl, owner: c2.owner }]), ti: (o.lki || []).length, last: [], prevLast: o.prevLast || [] });
+        return true;
+      }
       if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: [{ id: value, ctrl: c2.ctrl, owner: c2.owner }], prevLast: o.prevLast || [] });
       return true;
     }

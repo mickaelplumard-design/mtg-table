@@ -49602,5 +49602,69 @@ t('Friday : Pyrewood Gearhulk — statique CantPreventDamage portée par l’eff
   return true;
 });
 
+// Friday : Quicksilver Fountain — « At the beginning of each player's upkeep, that player puts a flood counter
+// on target non-Island land they control of their choice. That land is an Island for as long as it has a flood
+// counter on it. » (PutCounter | TargetingPlayer$ TriggeredPlayer : la cible est demandée au joueur du
+// déclencheur, pas au contrôleur de la Fontaine) et « At the beginning of each end step, if all lands on the
+// battlefield are Islands, remove all flood counters from them. » (RemoveCounterAll | AllCounters$ True).
+t('Friday : Quicksilver Fountain — marqueur déluge sur la terre non-Île choisie par le joueur actif, la terre devient une Island, retrait quand tout est île', () => {
+  const key = 't-quicksilver-fountain';
+  const forge = 'Name:Quicksilver Fountain\n'
+    + 'ManaCost:3\n'
+    + 'Types:Artifact\n'
+    + "T:Mode$ Phase | Phase$ Upkeep | Execute$ TrigPutCounter | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of each player's upkeep, that player puts a flood counter on target non-Island land they control of their choice. That land is an Island for as long as it has a flood counter on it.\n"
+    + 'SVar:TrigPutCounter:DB$ PutCounter | TargetingPlayer$ TriggeredPlayer | ValidTgts$ Land.nonIsland+ControlledBy TriggeredPlayer | TgtPrompt$ Select target non-Island land you control | CounterType$ FLOOD | CounterNum$ 1 | Placer$ TriggeredPlayer | SubAbility$ DBEffect\n'
+    + 'SVar:DBEffect:DB$ Effect | RememberObjects$ Targeted | StaticAbilities$ FountainStatic | ForgetOnMoved$ Battlefield | ForgetCounter$ FLOOD | Duration$ Permanent\n'
+    + 'SVar:FountainStatic:Mode$ Continuous | Affected$ Card.IsRemembered | AddType$ Island | RemoveLandTypes$ True | Description$ That land is an Island for as long as it has a flood counter on it.\n'
+    + 'T:Mode$ Phase | Phase$ End of Turn | IsPresent$ Land.nonIsland | PresentCompare$ EQ0 | TriggerZones$ Battlefield | Execute$ TrigRemoveAll | TriggerDescription$ At the beginning of each end step, if all lands on the battlefield are Islands, remove all flood counters from them.\n'
+    + 'SVar:TrigRemoveAll:DB$ RemoveCounterAll | ValidCards$ Land | CounterType$ FLOOD | AllCounters$ True';
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Quicksilver Fountain', nameFr: 'Fontaine de vif-argent', type: 'Artifact', cost: '{3}', cmc: 3,
+    text: "At the beginning of each player's upkeep, that player puts a flood counter on target non-Island land they control of their choice. That land is an Island for as long as it has a flood counter on it.\nAt the beginning of each end step, if all lands on the battlefield are Islands, remove all flood counters from them.",
+    textFr: null, layout: 'normal', img: null, forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  H.add(s, 'A', key, 'battlefield');
+  const a1 = H.add(s, 'A', k('Plains'), 'battlefield');
+  const a2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Mountain'), 'battlefield');
+  // Entretien de A : A choisit sa propre terre non-Île (Plains)
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.pickValue = a1; H.resolve(s); H.pickValue = null; MT.Rules.sba(s);
+  if ((s.cards[a1].counters || {}).flood !== 1) return 'A1 sans marqueur déluge : ' + JSON.stringify(s.cards[a1].counters);
+  if (((s.cards[a2].counters || {}).flood || 0) !== 0 || ((s.cards[b1].counters || {}).flood || 0) !== 0) return 'marqueur déluge posé sur une autre terre';
+  if (MT.Rules.info(s.db, s.cards[a1]).type !== 'Basic Land — Island') return 'A1 n’est pas devenue une Island : ' + MT.Rules.info(s.db, s.cards[a1]).type;
+  if (MT.Rules.isType(s, s.cards[a1], 'Plains')) return 'A1 a gardé son ancien type (Plains)';
+  if (JSON.stringify(MT.Rules.manaUnits(s, s.cards[a1])) !== '[["U"]]') return 'A1 ne produit pas {U} seulement : ' + JSON.stringify(MT.Rules.manaUnits(s, s.cards[a1]));
+  // Entretien de B : la question est posée à B, et seulement parmi SES terres non-Île (la Mountain)
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+  for (let g = 0; !(s.choices || []).length && s.stack.length && g < 10; g++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch = (s.choices || [])[0];
+  if (!ch || ch.pid !== 'B') return 'question non posée à B : ' + JSON.stringify((s.choices || []).map((x) => [x.kind, x.pid]));
+  if (JSON.stringify(ch.options) !== JSON.stringify([b1])) return 'options de B : ' + JSON.stringify(ch.options) + ' (' + b1 + ' attendu)';
+  H.resolve(s); MT.Rules.sba(s);
+  if ((s.cards[b1].counters || {}).flood !== 1) return 'B1 sans marqueur déluge : ' + JSON.stringify(s.cards[b1].counters);
+  if (MT.Rules.info(s.db, s.cards[b1]).type !== 'Basic Land — Island') return 'B1 n’est pas devenue une Island : ' + MT.Rules.info(s.db, s.cards[b1]).type;
+  // Fin de tour avec une terre non-Île (la Forest de A) : le retrait ne se déclenche pas
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  if (s.stack.length) return 'déclencheur de retrait levé alors qu’une terre non-Île existe';
+  if ((s.cards[b1].counters || {}).flood !== 1) return 'marqueur de B retiré à tort';
+  // La Forest de A reçoit elle aussi un marqueur déluge → toutes les terres sont des Islands
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.pickValue = a2; H.resolve(s); H.pickValue = null; MT.Rules.sba(s);
+  if ((s.cards[a2].counters || {}).flood !== 1) return 'A2 sans marqueur déluge';
+  // Fin de tour : tous les marqueurs déluge sont retirés et chaque terre retrouve son type et son mana
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  if (!s.stack.length) return 'déclencheur de retrait non levé alors que toutes les terres sont des Islands';
+  H.resolve(s); MT.Rules.sba(s);
+  for (const [id, nm] of [[a1, 'A1'], [a2, 'A2'], [b1, 'B1']]) if (((s.cards[id].counters || {}).flood || 0) !== 0) return nm + ' garde un marqueur déluge : ' + JSON.stringify(s.cards[id].counters);
+  if (MT.Rules.info(s.db, s.cards[a1]).type !== 'Basic Land — Plains') return 'A1 n’a pas retrouvé Plains : ' + MT.Rules.info(s.db, s.cards[a1]).type;
+  if (MT.Rules.info(s.db, s.cards[b1]).type !== 'Basic Land — Mountain') return 'B1 n’a pas retrouvé Mountain : ' + MT.Rules.info(s.db, s.cards[b1]).type;
+  if (MT.Rules.isType(s, s.cards[a2], 'Island')) return 'A2 est restée une Island après le retrait';
+  if (JSON.stringify(MT.Rules.manaUnits(s, s.cards[a1])) !== '[["W"]]') return 'A1 ne produit plus {W} : ' + JSON.stringify(MT.Rules.manaUnits(s, s.cards[a1]));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
