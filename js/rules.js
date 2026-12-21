@@ -981,6 +981,7 @@
         if (x === 'hasXCost') return /\{X\}/.test((s.db[c.key] || {}).cost || '');
         if ((m = x.match(/^(non)?(White|Blue|Black|Red|Green)(?:Source)?$/))) return cols.includes(FG_COLOR[m[2]]) !== !!m[1];
         if ((m = x.match(/^non([A-Z][a-z]+)$/))) return !new RegExp('\\b' + m[1] + '\\b').test(i.type);
+        if (x === 'withoutSuspend') return !(c.suspended && zoneOf(s, c.id) === 'exile'); // filtre Forge : « Card.withoutSuspend » (Sinister Concierge, Taigam)
         if ((m = x.match(/^without([A-Z][A-Za-z]+)$/))) return !kwOf(s, c)[m[1].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()]; // « Creature.withoutFlying » (Cloud Dragon)
         if ((m = x.match(/^with([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()];
         if ((m = x.match(/^(power|toughness|cmc|totalPT)_?(GE|LE|EQ|GT|LT)X$/))) { // « Creature.OppCtrl+powerGTX » (Éowyn) : X = SVar:X du script de la source
@@ -8282,7 +8283,7 @@
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
-    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions'],
+    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions', 'PumpZone'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
@@ -9670,7 +9671,7 @@
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber', 'RevealNumber']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
-      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())) || (api === 'Pump' && /Graveyard/i.test(String(p.PumpZone || '')) && /^Encore:/i.test(k.trim()) && !!zkwTxt(k.trim())))) return 'r9';
+      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (/^(?:Pump|PumpAll)$/.test(api) && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())) || (api === 'Pump' && /Graveyard/i.test(String(p.PumpZone || '')) && /^Encore:/i.test(k.trim()) && !!zkwTxt(k.trim())))) return 'r9';
       if (p.CounterNumPerDefined != null && (!fgAmountOk(sc, p.CounterNumPerDefined) || p.CounterTypes || !p.CounterType || !/^[A-Za-z0-9 ]+$/.test(p.CounterType) || /^(EachFromSource|Experience|Energy)$/i.test(p.CounterType))) return 'qte CounterNumPerDefined';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (['CounterType', 'CounterType2', 'CounterType3', 'CounterTypes'].some((k) => p[k] && !String(p[k]).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase())))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
@@ -11159,13 +11160,17 @@
             }
             kwP = String(kwP).split(' & ').filter((k) => shared.has(k.trim().toLowerCase())).join(' & ');
           }
-          // « … gains suspend » (Taigam, Master Opportunist) : la carte visée est en EXIL, la suspension s'y pose
-          // (c.suspended, lu par l'entretien qui retire les marqueurs temps). Aucun effet de force/endurance ici.
-          if (api === 'Pump' && /Exile/i.test(String(p.PumpZone || ''))) {
-            const rem = defd(p.Defined).map((o) => o.card).filter((c) => c && zoneOf(s, c.id) === 'exile');
-            const gone = rem.filter((c) => !(/withoutSuspend/i.test(String(p.Defined)) && c.suspended));
+          // « … gains suspend » (Taigam, Master Opportunist ; Sinister Concierge en PumpAll) : la carte visée
+          // est en EXIL, la suspension s'y pose (c.suspended, lu par l'entretien qui retire les marqueurs temps).
+          // Aucun effet de force/endurance ici.
+          if (/^(?:Pump|PumpAll)$/.test(api) && /Exile/i.test(String(p.PumpZone || ''))) {
+            const exPool = api === 'PumpAll'
+              ? [].concat(...s.order.map((q) => (s.players[q].zones.exile || []).map((id) => cardOf(id)))).filter((c) => c && fgValid(s, allSrc, p.ValidCards, { card: c, dp: dpT, tp: it.ctxPid, x: it.x, trigId: it.ctxId, tgs: (it.targets || []).map((t) => t && t.id).filter(Boolean) }))
+              : defd(p.Defined).map((o) => o.card).filter((c) => c && zoneOf(s, c.id) === 'exile'
+                && !(/withoutSuspend/i.test(String(p.Defined)) && c.suspended));
+            const gone = exPool;
             for (const c of gone) if (/suspend/i.test(String(p.KW || ''))) c.suspended = true;
-            if (gone.length) L(s, ctrl, `§1 gagne la suspension (${gone[0].counters && gone[0].counters.time || 0} marqueur(s) temps) (§0).`, [me.key, gone[0].key]);
+            if (gone.length) L(s, ctrl, `${gone.length > 1 ? gone.length + ' cartes gagnent' : '§1 gagne'} la suspension (${gone[0].counters && gone[0].counters.time || 0} marqueur(s) temps${gone.length > 1 ? ' chacun' : ''}) (§0).`, [me.key, gone[0].key]);
             break;
           }
           // « Target creature card in your graveyard gains encore until end of turn » (Araumi of the Dead Tide) :
@@ -12172,6 +12177,8 @@
             else if (to === 'library') { St().moveCard(s, ctrl, c.id, { zone: 'library', pos: p.LibraryPosition === '-1' ? 'bottom' : null }, true); if (p.Shuffle === 'True' && api === 'ChangeZone') St().shuffleLib(s, c.owner); }
             else {
               St().moveCard(s, ctrl, c.id, { zone: to }, true); if (to === 'exile' && p.ExileFaceDown === 'True') c.faceDown = true;
+              // « exilée avec N marqueurs temps » (Sinister Concierge) : les marqueurs voyagent avec la carte en exil
+              if (to === 'exile' && p.WithCountersType) for (const ck of fgCtrNames(p.WithCountersType)) addCtr(s, c, ck, p.WithCountersAmount ? amt('WithCountersAmount') : 1);
               if (to === 'exile' && p.Foretold === 'True') { if (c.faceDown) c.exileLook = ctrl; fgForetellCard(s, c, p, ctrl); }
               if (to === 'exile' && me && ((info(s.db, me).statics || []).some((st) => st.gainActs && st.gainFrom === 'exile'))) c.exBy = me.id; // Agatha's Soul Cauldron
               // « Card.ExiledWithSource » (Currency Converter) : carte exilée par un effet de la source — retenue

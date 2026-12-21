@@ -43082,5 +43082,107 @@ t("Shakedown Heavy : le défenseur peut faire piocher l'attaquant, puis la créa
   }
   return true;
 });
+// 1189. Shriekwood Devourer : « Whenever you attack with one or more creatures, untap up to X lands,
+// where X is the greatest power among those creatures. » — Forge : Untap | UntapUpTo$ True | UntapType$ Land
+// | Amount$ X ; SVar:X:TriggerObjectsAttackers$GreatestCardPower. X = plus grande force parmi les attaquantes
+// (la somme compterait trop de terrains), et le joueur ne peut en dégager que X au plus.
+t("Shriekwood Devourer : dégage jusqu'à X terrains, X = plus grande force parmi les attaquantes", () => {
+  const setup = (atkNames) => {
+    const s = H.game(db); s.phase = 'game'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    const ids = {};
+    const dev = H.add(s, 'A', k('Shriekwood Devourer'), 'battlefield'); s.cards[dev].sick = false; ids.dev = dev;
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false; ids.bear = bear;
+    const lands = []; for (let i = 0; i < 9; i++) { const l = H.add(s, 'A', k('Forest'), 'battlefield'); s.cards[l].tapped = true; lands.push(l); }
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+    MT.Rules.sba(s);
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    for (const nm of atkNames) H.act(s, 'A', { type: 'attack', id: ids[nm], def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    return { s, ids, lands };
+  };
+  // 1) Devourer (7/5) + Ours (2/2) attaquent : X = 7 (plus grande force), pas 9 (somme) ni 2 (nombre).
+  //    On propose les 9 terrains engagés : le choix est plafonné à 7.
+  {
+    const { s, lands } = setup(['dev', 'bear']);
+    const tr = (s.stack || []).find((x) => x.trig && /untap up to X lands/i.test(String(x.text || '')));
+    if (!tr) return 'le déclencheur « untap up to X lands » n’est pas sur la pile';
+    H.multiValues = lands.slice(); H.resolve(s); H.multiValues = null;
+    const untapped = lands.filter((id) => !s.cards[id].tapped).length;
+    if (untapped !== 7) return 'terrains dégagés : ' + untapped + ' (7 attendus = plus grande force, ni 9 somme ni 2 nombre)';
+    if (!s.cards[lands[7]].tapped && !s.cards[lands[8]].tapped) return 'plus de 7 terrains ont été dégagés';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 2) L'Ours (2/2) attaque seul, le Devourer reste au champ : X = 2 (les seules attaquantes).
+  {
+    const { s, lands } = setup(['bear']);
+    const tr = (s.stack || []).find((x) => x.trig && /untap up to X lands/i.test(String(x.text || '')));
+    if (!tr) return 'déclencheur absent quand un seul ours attaque';
+    H.multiValues = lands.slice(); H.resolve(s); H.multiValues = null;
+    const untapped = lands.filter((id) => !s.cards[id].tapped).length;
+    if (untapped !== 2) return 'ours seul : terrains dégagés = ' + untapped + ' (2 attendus = force de l’ours)';
+  }
+  return true;
+});
+// 1190. Sinister Concierge : « When this creature dies, you may exile it and put three time counters on it.
+// If you do, exile up to one target creature and put three time counters on it. Each card exiled this way
+// that doesn't have suspend gains suspend. » — Forge : ChangeZone (WithCountersType$ TIME, WithCountersAmount$ 3,
+// RememberChanged$ True) + PumpAll | ValidCards$ Card.IsRemembered+withoutSuspend | KW$ Suspend | PumpZone$ Exile.
+t("Sinister Concierge : meurt → exil avec 3 marqueurs temps, cible exilée et suspension (ou aucune cible)", () => {
+  const key = 'test:concierge';
+  const db2 = Object.assign({}, db); db2[key] = {
+    key, name: 'Sinister Concierge', nameFr: null, img: null, type: 'Creature — Human Wizard',
+    text: "When this creature dies, you may exile it and put three time counters on it. If you do, exile up to one target creature and put three time counters on it. Each card exiled this way that doesn't have suspend gains suspend.",
+    cost: '{1}{U}', cmc: 2, power: '2', toughness: '1', layout: 'normal', faces: null,
+    forge: "Name:Sinister Concierge\nManaCost:{1}{U}\nTypes:Creature Human Wizard\nPT:2/1\nT:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Battlefield | Destination$ Graveyard | Execute$ TrigExile | OptionalDecider$ TriggeredCardController | TriggerDescription$ When CARDNAME dies, you may exile it and put three time counters on it. If you do, exile up to one target creature and put three time counters on it. Each card exiled this way that doesn't have suspend gains suspend.\nSVar:TrigExile:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | Defined$ TriggeredNewCardLKICopy | WithCountersType$ TIME | WithCountersAmount$ 3 | RememberChanged$ True | SubAbility$ DBExile\nSVar:DBExile:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | ValidTgts$ Creature | TgtPrompt$ Select up to one target creature | TargetMin$ 0 | TargetMax$ 1 | WithCountersType$ TIME | WithCountersAmount$ 3 | RememberChanged$ True | ConditionDefined$ Remembered | ConditionPresent$ Card | SubAbility$ GiveSuspend\nSVar:GiveSuspend:DB$ PumpAll | ValidCards$ Card.IsRemembered+withoutSuspend | KW$ Suspend | PumpZone$ Exile | Duration$ Permanent | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nOracle:When this creature dies, you may exile it and put three time counters on it. If you do, exile up to one target creature and put three time counters on it. Each card exiled this way that doesn't have suspend gains suspend.",
+  };
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game';
+    const con = H.add(s, 'A', key, 'battlefield');
+    const own = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    for (let i = 0; i < 5; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    MT.Rules.sba(s);
+    MT.Rules.dealDamage(s, s.cards[con], 'A', s.cards[con], 5, false);
+    MT.Rules.sba(s);
+    const tr = (s.stack || []).find((x) => x.trig && x.key === key);
+    return { s, con, own, foe, tr };
+  };
+  // 1) Cible adverse : les deux cartes exilées portent 3 marqueurs temps et la suspension.
+  {
+    const { s, con, own, foe, tr } = setup();
+    if (!tr) return 'le déclencheur de mort n’est pas sur la pile';
+    if (MT.Rules.tgtCands(s, 'A', tr.sid, []).length < 2) return 'la cible « jusqu’à une créature » n’est pas proposée';
+    H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ id: foe }] });
+    const yes0 = H.yes; H.yes = true; H.resolve(s); H.yes = yes0;
+    if (H.zone(s, con) !== 'exile') return 'Concierge pas en exil (zone : ' + H.zone(s, con) + ')';
+    if (H.zone(s, foe) !== 'exile') return 'créature ciblée pas en exil';
+    if (H.zone(s, own) !== 'battlefield') return 'créature non ciblée déplacée';
+    for (const id of [con, foe]) {
+      const c = s.cards[id];
+      if (!c.suspended) return 'suspension manquante sur une carte exilée';
+      if (((c.counters || {}).time || 0) !== 3) return 'marqueurs temps = ' + ((c.counters || {}).time || 0) + ' (3 attendus)';
+    }
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 2) « up to one » : aucune cible — seule la Concierge s'exile et gagne la suspension.
+  {
+    const { s, con, own, tr } = setup();
+    H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [] });
+    const yes0 = H.yes; H.yes = true; H.resolve(s); H.yes = yes0;
+    if (H.zone(s, con) !== 'exile' || H.zone(s, own) !== 'battlefield') return 'sans cible : mauvaise zone (Concierge ' + H.zone(s, con) + ', Ours ' + H.zone(s, own) + ')';
+    const c = s.cards[con];
+    if (!c.suspended || ((c.counters || {}).time || 0) !== 3) return 'sans cible : suspension/marqueurs temps manquants';
+  }
+  // 3) Refus de « you may » : rien ne bouge (le Concierge reste au cimetière).
+  {
+    const { s, con, foe, tr } = setup();
+    H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ id: foe }] });
+    const yes0 = H.yes; H.yes = false; H.resolve(s); H.yes = yes0;
+    if (H.zone(s, con) !== 'graveyard') return 'refus : le Concierge a quitté le cimetière (' + H.zone(s, con) + ')';
+    if (H.zone(s, foe) !== 'battlefield') return 'refus : la cible a été exilée quand même';
+    if (s.cards[con].suspended) return 'refus : suspension posée';
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
