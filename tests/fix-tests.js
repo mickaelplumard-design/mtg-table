@@ -49851,5 +49851,42 @@ t('Friday : Rime Transfusion — capacité {S} accordée par l’aura (« ne peu
   return true;
 });
 
+t('Friday : Rod of Absorption — sorts exilés avec lui, relance gratuite plafonnée par la valeur de mana totale (X)', () => {
+  const mkSpell = (key, name, cmc, cost) => ({ key, name, type: 'Instant', cost, cmc, layout: 'normal', text: 'Draw a card.' });
+  const db2 = Object.assign({}, db, {
+    rodAbs: { key: 'rodAbs', name: 'Rod of Absorption', type: 'Artifact', cost: '{2}{U}', cmc: 3, layout: 'normal',
+      text: "Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.\n{X}, {T}, Sacrifice Rod of Absorption: You may cast any number of spells from among cards exiled with Rod of Absorption with total mana value X or less without paying their mana costs.",
+      forge: "Name:Rod of Absorption\nT:Mode$ SpellCast | ValidCard$ Instant,Sorcery | Execute$ TrigEffect | TriggerZones$ Battlefield | TriggerDescription$ Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.\nSVar:TrigEffect:DB$ Effect | ReplacementEffects$ ReMoved | RememberObjects$ TriggeredCard\nSVar:ReMoved:Event$ Moved | ValidCard$ Card.IsRemembered | Origin$ Stack | Destination$ Graveyard | Fizzle$ False | ReplaceWith$ DBExile | Description$ Exile it instead of putting it into a graveyard as it resolves.\nSVar:DBExile:DB$ ChangeZone | Defined$ ReplacedCard | Origin$ Stack | Destination$ Exile | ExiledWithEffectSource$ True | SubAbility$ ExileSelf\nSVar:ExileSelf:DB$ ChangeZone | Origin$ Command | Destination$ Exile | Defined$ Self\nA:AB$ Play | Cost$ X T Sac<1/CARDNAME> | Defined$ ExiledWith | ValidSA$ Spell | Amount$ All | WithTotalCMC$ X | WithoutManaCost$ True | Optional$ True | AILogic$ WithTotalCMC | SpellDescription$ You may cast any number of spells from among cards exiled with CARDNAME with total mana value X or less without paying their mana costs.\nSVar:X:Count$xPaid" },
+    rodCheap: mkSpell('rodCheap', 'Test Cheap', 1, '{U}'),
+    rodMid: mkSpell('rodMid', 'Test Mid', 2, '{1}{U}'),
+    rodBig: mkSpell('rodBig', 'Test Big', 3, '{2}{U}'),
+  });
+  const cov = MT.Rules.coverage(db2, 'rodAbs');
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'couverture incomplète : ' + JSON.stringify([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).slice(0, 3));
+  const s = H.game(db2);
+  for (let i = 0; i < 20; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const rod = H.add(s, 'A', 'rodAbs', 'battlefield');
+  const cheap = H.add(s, 'A', 'rodCheap', 'hand');
+  const mid = H.add(s, 'A', 'rodMid', 'hand');
+  const big = H.add(s, 'A', 'rodBig', 'hand');
+  for (const id of [cheap, mid, big]) {
+    H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+    if (H.zone(s, id) !== 'exile') return 'sort : zone ' + H.zone(s, id) + ' (exil attendu au lieu du cimetière)';
+    if (s.cards[id].exBy !== rod) return 'sort exilé avec ' + s.cards[id].exBy + ' (Rod ' + rod + ' attendu)';
+  }
+  s.players.A.pool = { U: 5 };
+  H.act(s, 'A', { type: 'activate', id: rod, idx: 0, x: 3 });
+  if (H.zone(s, rod) !== 'graveyard') return 'Rod non sacrifié au coût : ' + H.zone(s, rod);
+  if (s.players.A.pool.U !== 2) return 'X=3 non payé (réserve U=' + s.players.A.pool.U + ')';
+  H.multiValues = [cheap, mid, big];
+  try { H.resolve(s); } finally { H.multiValues = null; }
+  if (H.zone(s, cheap) !== 'graveyard' || H.zone(s, mid) !== 'graveyard') return 'sorts de valeur totale 3 non lancés gratuitement : ' + H.zone(s, cheap) + ' / ' + H.zone(s, mid);
+  if (H.zone(s, big) !== 'exile') return 'le sort qui dépasse le budget X=3 devrait rester en exil : ' + H.zone(s, big);
+  if (s.players.A.pool.U !== 2) return 'les sorts relancés ont coûté du mana (réserve U=' + s.players.A.pool.U + ')';
+  const log = H.log(s, 80);
+  if (log.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(log.filter((l) => /✋/.test(l)));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

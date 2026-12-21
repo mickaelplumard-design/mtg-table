@@ -19416,6 +19416,26 @@
         for (const id of lastEx) { const c = s.cards[id]; if (c && !isType(s.db, c, 'Land')) { c.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: !!m[1], anyTime: true }; if (kefka) c.kefkaCast = true; } }
         L(s, ctrl, `${pn(s, ctrl)} peut lancer les sorts exilés${m[1] ? ' sans payer leur coût' : ''} (affichés à côté de sa main).`, [], 'sys');
       }],
+      // Rod of Absorption : « You may cast any number of spells from among cards exiled with CARDNAME
+      // with total mana value X or less without paying their mana costs » — choix multiple plafonné par un
+      // budget de valeur de mana (X = coût payé), les sorts partent gratuitement pendant la résolution.
+      [/^(?:you may )?cast any number of ((?:[a-z]+ )?)spells from among cards exiled with (?:CARDNAME|this (?:artifact|creature|permanent|enchantment|land|equipment)) with total mana value NW or less without paying their mana costs\.?$/, (m) => {
+        const max = N(m[2], it), f = String(m[1] || '').trim().toLowerCase();
+        const srcC = (it.srcId && s.cards[it.srcId]) || (src && s.cards[src.id]) || (src && src.id ? src : null);
+        const srcId = srcC ? srcC.id : (it.srcId || null);
+        const ids = [];
+        for (const q of living(s)) for (const id of ((s.players[q].zones || {}).exile || [])) {
+          const c2 = s.cards[id]; if (!c2 || c2.exBy !== srcId) continue;
+          if (isType(s.db, c2, 'Land') || mvOf(s, c2) > max) continue;
+          if (f && !matchF(s, c2, f)) continue;
+          ids.push(id);
+        }
+        const nmS = srcC ? St().cardName(s, srcC) : '~';
+        if (!ids.length) { L(s, ctrl, `${nmS} : aucun sort exilé avec lui de valeur de mana ${max} ou moins à lancer.`, [], 'sys'); return; }
+        addMulti(s, ctrl, `${nmS} : choisis les sorts à lancer sans payer leur coût (valeur de mana totale ≤ ${max}).`,
+          ids.map((x) => ({ v: x, key: s.cards[x].key, label: `${St().cardName(s, s.cards[x])} (${mvOf(s, s.cards[x])})`, sel: false })),
+          { op: 'castAmongTotal', max, it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), srcId }, it.key);
+      }],
       // « Target instant or sorcery card in your graveyard gains flashback until end of turn » (Mage de Snapcaster)
       [/^target ([a-z ]+?) card in your graveyard gains flashback until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'fb' }, it); }],
       // Songcrafter Mage : « target instant or sorcery card in your graveyard gains harmonize until end of turn »
@@ -23870,6 +23890,13 @@
     if (o.op === 'castAmong') { // sorts choisis lancés gratuitement pendant la résolution, puis suite du texte
       for (const v of values.filter((x) => ch.items.some((y) => y.v === x))) if (s.cards[v] && zoneOf(s, v) === 'exile') cast(s, ch.pid, v, { free: true, force: true, byEffect: true });
       if (o.rest) applyEffects(s, o.it, o.rest, (o.srcId && s.cards[o.srcId]) || null);
+      return;
+    }
+    if (o.op === 'castAmongTotal') { // sorts choisis lancés gratuitement, valeur de mana totale ≤ o.max (Rod of Absorption)
+      const chosen = values.filter((x) => ch.items.some((y) => y.v === x) && s.cards[x] && zoneOf(s, x) === 'exile');
+      let tot = 0; const okIds = [];
+      for (const id of chosen) { const mv = mvOf(s, s.cards[id]); if (tot + mv <= (o.max || 0)) { tot += mv; okIds.push(id); } }
+      for (const v of okIds) cast(s, ch.pid, v, { free: true, force: true, byEffect: true });
       return;
     }
     if (o.op === 'delve') { // entre min et max cartes (complété / tronqué dans l'ordre affiché), puis paiement du reste
