@@ -516,7 +516,9 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { if (/^HasCardsInCommand_/.test(x)) { const h = FG_HCC.exec(ty + '.' + x); return !!h && /^Effect(?:\.[A-Za-z]+)?[.+]?named.+$/.test(h[2]); } const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|!?CardOwner|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
+      // « ValidSource$ Ability.numTargets EQ1 » (Agrus Kos, Eternal Soldier) : la capacité source doit avoir N cibles
+      if (ty === 'Ability' && rest.length === 1 && /^numTargets\s+(?:EQ|LE|GE|LT|GT)\s*\d+$/.test(rest[0])) return true;
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { if (/^HasCardsInCommand_/.test(x)) { const h = FG_HCC.exec(ty + '.' + x); return !!h && /^Effect(?:\.[A-Za-z]+)?[.+]?named.+$/.test(h[2]); } const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?TriggeredCardController|!?isMonarch|!?CardOwner|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « Player.!TriggeredCardController » (Lucy MacLean : « target player other than its controller ») // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -700,7 +702,21 @@
           if (ow && props.includes('!CardOwner') && o.pid === ow) return false;
           return true;
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x) && !/^wasAttackedThisTurnBy\s/.test(x) && !/^HasCardsInCommand_/.test(x) && x !== 'withMoreLandsThanYou').every((x) => (x === 'You' ? you : !you));
+        // « Player.!TriggeredCardController » (Lucy MacLean : « target player other than its controller ») :
+        // un joueur autre que le contrôleur de la carte qui a déclenché (le jeton arrivé) — lu sur l'objet
+        // de pile (ctxId → carte), repli sur ctxPid quand la carte a déjà quitté sa zone.
+        if (props.some((x) => /^!?TriggeredCardController$/.test(x))) {
+          if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
+          if (props.includes('Opponent') && you) return false;
+          if (props.includes('You') && !you) return false;
+          const it1 = it0 || {}; let tcc = it1.ctxPid || null;
+          if (it1.ctxId) { const tc1 = s.cards[it1.ctxId] || (it1.fgCardSnap && it1.fgCardSnap.id === it1.ctxId ? it1.fgCardSnap : null); if (tc1 && tc1.ctrl) tcc = tc1.ctrl; }
+          if (tcc == null) return false;
+          if (props.includes('!TriggeredCardController') && o.pid === tcc) return false;
+          if (props.includes('TriggeredCardController') && o.pid !== tcc) return false;
+          return true;
+        }
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered|TriggeredCardController)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x) && !/^wasAttackedThisTurnBy\s/.test(x) && !/^HasCardsInCommand_/.test(x) && x !== 'withMoreLandsThanYou').every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -2845,7 +2861,7 @@
     if (!r || !fgCond(s, c, fgScript(s.db[c.copyOf || c.key], info(s.db, c).name), p, { ctxId: o && o.id, dmg: ctx.dmg }, null)) return false;
     // « This ability triggers only once each turn » (ActivationLimit$ 1) ; « one or more … » (…Once / ChangesZoneAll) : une fois par événement
     c.fgOnce = c.fgOnce || {};
-    if (p.ActivationLimit || p.ResolvedLimit) { const k = 't|' + t.text; if (c.fgOnce[k] === s.turn.n) return false; c.fgOnce[k] = s.turn.n; }
+    if (p.ActivationLimit) { const k = 't|' + t.text; if (c.fgOnce[k] === s.turn.n) return false; c.fgOnce[k] = s.turn.n; }
     if (/Once$|^(ChangesZoneAll|MilledAll|DiscardedAll|LifeLostAll|DamageAll|ExcessDamageAll)$/.test(p.Mode)) { const k = 'e|' + t.text; if (c.fgOnce[k] === (s.fgEvt || 0)) return false; c.fgOnce[k] = s.fgEvt || 0; }
     return true;
   }
@@ -13552,7 +13568,11 @@
             addTypes: p.AddTypes ? String(p.AddTypes).split(' & ').map((x) => x.trim()).filter(Boolean) : null,
             rmCard: p.RemoveCardTypes === 'True', rmSub: p.RemoveSubTypes === 'True' } : null;
           // Controller$ Opponent : « chaque adversaire crée un jeton qui est une copie de … » (Life of the Party)
-          const cpPids = /^Opponent$/i.test(String(p.Controller || '')) ? living(s).filter((q) => q !== ctrl) : [ctrl];
+          // Controller$ Targeted : le joueur ciblé crée le jeton (Lucy MacLean : « target player other than its
+          // controller creates a token that's a copy of it ») — cibles du nœud, repli sur celles de l'objet de pile.
+          const cpPids = /^Targeted$/i.test(String(p.Controller || ''))
+            ? [...new Set((tg.length ? tg : (it.targets || [])).map((t) => t && t.pid).filter((q) => q && s.players[q]))]
+            : /^Opponent$/i.test(String(p.Controller || '')) ? living(s).filter((q) => q !== ctrl) : [ctrl];
           const copyOne = (c) => {
             for (const q of cpPids) {
             const before = new Set(Object.keys(s.cards));

@@ -48248,5 +48248,99 @@ t('Friday — Lodestone Bauble : jusqu’à quatre terrains de base d’un seul 
   return true;
 });
 
+// Friday — Lucy MacLean, Positively Armed : « Whenever a token enters, you may have target player other than its
+// controller create a token that's a copy of it, then you draw a card if an opponent created a token this way. Do
+// this only once each turn. » (Forge : ChangesZone ValidCard$ Card.token + ResolvedLimit$ 1 ; CopyPermanent |
+// Defined$ TriggeredCardLKICopy | ValidTgts$ Player.!TriggeredCardController | Controller$ Targeted |
+// RememberTokens$ True, puis Draw | ConditionDefined$ Remembered | ConditionPresent$ Card.OwnedBy Opponent).
+// Trois manques : le filtre de joueur « Player.!TriggeredCardController » était refusé (fgKnown), CopyPermanent ne
+// connaissait pas Controller$ Targeted (le jeton restait chez le contrôleur de la source) et fgValid ne savait pas
+// évaluer le filtre (la cible proposait le contrôleur du jeton).
+const lucyKey = 'x:lucy-maclean';
+const lucyText = "Golden Rule — Whenever a token enters, you may have target player other than its controller create a token that's a copy of it, then you draw a card if an opponent created a token this way. Do this only once each turn.";
+const lucyForge = [
+  'Name:Lucy MacLean, Positively Armed',
+  'Types:Legendary Creature — Human Survivor',
+  "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.token | TriggerZones$ Battlefield | Execute$ TrigCopy | OptionalDecider$ You | ResolvedLimit$ 1 | TriggerDescription$ Golden Rule — Whenever a token enters, you may have target player other than its controller create a token that's a copy of it, then you draw a card if an opponent created a token this way. Do this only once each turn.",
+  "SVar:TrigCopy:DB$ CopyPermanent | Defined$ TriggeredCardLKICopy | ValidTgts$ Player.!TriggeredCardController | TgtPrompt$ Select target player other than the token's controller | Controller$ Targeted | RememberTokens$ True | SubAbility$ DBDraw",
+  'SVar:DBDraw:DB$ Draw | ConditionDefined$ Remembered | ConditionPresent$ Card.OwnedBy Opponent | SubAbility$ DBCleanup',
+  'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True'
+].join('\n');
+const lucyDb = Object.assign({}, db, { [lucyKey]: { key: lucyKey, name: 'Lucy MacLean, Positively Armed', nameFr: null, type: 'Legendary Creature — Human Survivor', cost: '{4}{W}', cmc: 5, power: '3', toughness: '5', text: lucyText, textFr: null, layout: 'normal', img: null, forge: lucyForge } });
+
+t('Friday — Lucy MacLean, Positively Armed : jeton entré → le joueur ciblé autre que son contrôleur crée un jeton copie (Controller$ Targeted), pioche si un adversaire l’a créé ; une fois par tour', () => {
+  const cov = MT.Rules.coverage(lucyDb, lucyKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const bearKey = k('Grizzly Bears');
+  const fresh = () => {
+    const s = H.game(lucyDb);
+    const lucy = H.add(s, 'A', lucyKey, 'battlefield');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+    for (let i = 0; i < 5; i++) H.add(s, 'B', k('Forest'), 'library');
+    return { s, lucy };
+  };
+  const soldier = (s, who, lucy) => MT.Rules._apply(s, { kind: 'ability', ctrl: who, key: bearKey, targets: [] }, 'Create a 1/1 white Soldier creature token.', s.cards[lucy]);
+  const end = (s, yes) => {
+    const old = H.yes; H.yes = yes;
+    try {
+      for (let i = 0; i < 14 && ((s.stack || []).length || (s.choices || []).length); i++) {
+        if ((s.choices || []).length) { H.answer(s); continue; }
+        H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+      }
+    } finally { H.yes = old; }
+  };
+  // 1) jeton créé par Micka (A) : seule la cible Bob est proposée, Bob crée une copie, Micka pioche
+  {
+    const { s, lucy } = fresh();
+    soldier(s, 'A', lucy);
+    const item = (s.stack || [])[0];
+    if (!item) return 'déclencheur absent à l’arrivée du jeton';
+    if (item.nT !== 1 || !item.needT) return 'une cible exigée attendue : nT=' + item.nT + ' needT=' + item.needT;
+    const cands = MT.Rules.tgtCands(s, 'A', item.sid, 0);
+    if (cands.length !== 1 || cands[0].pid !== 'B') return 'cible attendue : Bob seul (contrôleur du jeton exclu) : ' + JSON.stringify(cands);
+    H.act(s, 'A', { type: 'setTargets', sid: item.sid, targets: [{ pid: 'B' }] });
+    end(s, true);
+    if ((s.stack || []).length) return 'la pile doit se vider';
+    const bToks = s.players.B.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+    if (bToks.length !== 1) return 'Bob doit créer un jeton copie : ' + bToks.length;
+    if (!MT.Rules.isType(s, bToks[0], 'Creature') || !/Soldier/.test(s.db[bToks[0].key].type)) return 'le jeton copie doit être un Soldat : ' + s.db[bToks[0].key].type;
+    if (s.players.B.zones.battlefield.some((id) => s.cards[id].key === lucyKey)) return 'le jeton copie ne doit pas être Lucy MacLean';
+    if (s.players.A.zones.hand.length !== 1) return 'Micka doit piocher une carte : ' + s.players.A.zones.hand.length;
+    if (s.players.B.zones.hand.length !== 0) return 'Bob ne pioche pas';
+    if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+    // « Do this only once each turn » : un second jeton le même tour ne redéclenche rien
+    soldier(s, 'A', lucy);
+    if ((s.stack || []).length) return 'le déclencheur ne doit pas se répéter dans le même tour';
+  }
+  // 2) jeton créé par Bob : la cible est Micka seul ; Micka copie mais ne pioche pas (aucun adversaire n'a créé le jeton)
+  {
+    const { s, lucy } = fresh();
+    soldier(s, 'B', lucy);
+    const item = (s.stack || [])[0];
+    if (!item) return 'déclencheur absent (jeton adverse)';
+    const cands = MT.Rules.tgtCands(s, 'A', item.sid, 0);
+    if (cands.length !== 1 || cands[0].pid !== 'A') return 'cible attendue : Micka seul : ' + JSON.stringify(cands);
+    H.act(s, 'A', { type: 'setTargets', sid: item.sid, targets: [{ pid: 'A' }] });
+    end(s, true);
+    const aToks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+    if (aToks.length !== 1) return 'Micka doit créer un jeton copie : ' + aToks.length;
+    if (s.players.A.zones.hand.length !== 0) return 'Micka ne doit pas piocher (le jeton copié vient de son propre camp) : ' + s.players.A.zones.hand.length;
+  }
+  // 3) refus du « you may » : rien n’est créé, et le déclencheur reste disponible pour la suite du tour
+  {
+    const { s, lucy } = fresh();
+    soldier(s, 'A', lucy);
+    const item = (s.stack || [])[0];
+    H.act(s, 'A', { type: 'setTargets', sid: item.sid, targets: [{ pid: 'B' }] });
+    end(s, false);
+    if (s.players.B.zones.battlefield.length) return 'refus : Bob ne doit pas créer de jeton';
+    if (s.players.A.zones.hand.length) return 'refus : Micka ne doit pas piocher';
+    soldier(s, 'A', lucy);
+    if (!(s.stack || []).length) return 'après un refus, le déclencheur doit rester disponible dans le tour';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
