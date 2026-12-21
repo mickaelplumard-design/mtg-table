@@ -359,7 +359,7 @@
   // Forge de la carte ; l'effet reste le texte Oracle (exécuté par applyEffects comme les autres déclencheurs).
   // Seuls les modes et paramètres connus sont acceptés : un déclencheur Forge non compris est ignoré (comme avant).
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
-    'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
+    'ValidSource', 'ValidTarget', 'TriggerController', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders', 'ValidDefender',
     'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'CounterAmount', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment', 'Alone']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
@@ -1083,6 +1083,7 @@
       && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || eff || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded' || !p.TriggerDescription || (p.Mode === 'Attached' && fgChosenAttachClone(fgNode(sc, p.Execute)))) && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
+      && (p.TriggerController == null || p.TriggerController === 'TriggeredCardController') // contrôleur du permanent déclencheur (= contrôleur de la capacité, déjà le défaut)
       && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu|Exhaust))?(\+!?(?:ManaAbility|Exhaust))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
       && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'Alone'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
@@ -10295,7 +10296,7 @@
   function fgEntry(s, it) {
     const c = it.kind === 'spell' ? s.cards[it.cardId] : s.cards[it.srcId];
     if (!c || !c.key) return null;
-    const i = info(s.db, c); const sd = it.fgSrcKey && s.db[it.fgSrcKey]; const sc = sd ? fgScript(sd, sd.name) : fgScript(txtDb(s.db, c), i.name); if (!sc) return null;
+    const i = info(s.db, c); const sd = (it.fgSrcKey || (c.emblem && c.fgKey) || null) && s.db[it.fgSrcKey || c.fgKey]; const sc = sd ? fgScript(sd, sd.name) : fgScript(txtDb(s.db, c), i.name); if (!sc) return null;
     let ref = null, opt = false, desc = '';
     if (it.fgRef) { ref = it.fgRef; opt = !!it.fgOpt; desc = it.fgDesc || ''; } // déclencheur immédiat (ImmediateTrigger) : la sous-capacité Execute
     else if (it.kind === 'spell') { const k = sc.abil.findIndex((p) => p.SP); if (k >= 0 && !sc.abil.some((p, j) => p.SP && j !== k)) ref = 'A#' + k; }
@@ -13284,7 +13285,7 @@
               const sub = (String(q).match(/SubAbility\$ (\w+)/) || [])[1]; return sub ? hasSp(sub, d0 + 1) : false; };
             if (it.ctxId && s.cards[it.ctxId] && hasSp(tp.Execute, 0) && !mem.includes(it.ctxId)) mem.push(it.ctxId); }
           const tr = { ev: 'F:' + tp.Mode, fg: tp, f: {}, cond: '', eff: tp.TriggerDescription, text: tp.TriggerDescription, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription };
-          s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: p.ThisTurn === 'True' ? 'turn' : null, n: n0, once: true, from: p.NextTurn === 'True' ? n0 + 1 : 0 }, fgTrig: [tr], fgMem: mem, fgMemP: memP.length ? memP : undefined, selfId: me.selfId || me.id, counters: {}, mods: [], kwTemp: {} };
+          s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: p.ThisTurn === 'True' ? 'turn' : null, n: n0, once: true, from: p.NextTurn === 'True' ? n0 + 1 : 0 }, fgTrig: [tr], fgMem: mem, fgMemP: memP.length ? memP : undefined, selfId: me.selfId || me.id, fgKey: it.fgSrcKey || null, counters: {}, mods: [], kwTemp: {} };
           s.fgEmb = (s.fgEmb || []).concat(id);
           break;
         }

@@ -45992,5 +45992,64 @@ t("Embalmer's Tools : capacités des cartes de créature au cimetière {1} de mo
   return true;
 });
 
+// Friday : Endless Whispers — statique Forge « Each creature has \"When this creature dies, choose target opponent. That player puts this card … under their control at the beginning of the next end step.\" » :
+// TriggerController (TriggeredCardController), TriggerOnly sur un adversaire et DelayedTrigger qui garde le script source (fgKey) jusqu'à la fin du tour.
+t('Friday : Endless Whispers — une créature qui meurt revient en jeu sous le contrôle de l’adversaire choisi à la fin du tour', () => {
+  const forge = 'Name:Endless Whispers\nS:Mode$ Continuous | Affected$ Creature | AddTrigger$ TrigEndlessDies | AddSVar$ EndlessReturn | Description$ Each creature has "When this creature dies, choose target opponent. That player puts this card from its owner\'s graveyard onto the battlefield under their control at the beginning of the next end step."\nSVar:TrigEndlessDies:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | TriggerController$ TriggeredCardController | Execute$ TrigTgtOpp | TriggerDescription$ When this creature dies, choose target opponent. That player puts this card from its owner\'s graveyard onto the battlefield under their control at the beginning of the next end step.\nSVar:TrigTgtOpp:DB$ TargetOnly | ValidTgts$ Opponent | IsCurse$ True | SubAbility$ DBDelayTrig\nSVar:DBDelayTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ End of Turn | Execute$ EndlessReturn | RememberObjects$ TargetedPlayer & Self | TriggerDescription$ That player puts this card from its owner\'s graveyard onto the battlefield under their control at the beginning of the next end step.\nSVar:EndlessReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | Defined$ DelayTriggerRemembered | GainControl$ DelayTriggerRemembered';
+  const txt = 'Each creature has "When this creature dies, choose target opponent. That player puts this card from its owner\'s graveyard onto the battlefield under their control at the beginning of the next end step."';
+  const db2 = Object.assign({}, db, { ewhisper: { key: 'ewhisper', name: 'Endless Whispers', type: 'Enchantment', cmc: 4, cost: '{2}{B}{B}', text: txt, textFr: txt, img: null, forge } });
+  const cov = MT.Rules.coverage(db2, 'ewhisper');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const kill = (s, victim, killer, n) => { MT.Rules.dealDamage(s, s.cards[killer], s.cards[killer].ctrl, s.cards[victim], n || 5, false); MT.Rules.sba(s); };
+  // 1. Créature de A : seul l'adversaire est ciblable ; elle reste au cimetière jusqu'à la fin du tour puis revient sous le contrôle de B.
+  let s = H.game(db2);
+  H.add(s, 'A', 'ewhisper', 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  kill(s, bears, giant);
+  if (H.zone(s, bears) !== 'graveyard') return 'la créature n’est pas morte (1)';
+  if (s.stack.length !== 1) return 'déclencheur attendu sur la pile, trouvé ' + s.stack.length;
+  const it = s.stack[0];
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (cands.length !== 1 || cands[0].pid !== 'B') return 'cibles proposées : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'graveyard') return 'la créature revient trop tôt (avant la fin du tour)';
+  if (H.log(s, 20).some((m) => /✋/.test(m))) return '✋ dans le journal : ' + H.log(s, 20).filter((m) => /✋/.test(m)).join(' | ');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: s.turn.pid });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'battlefield') return 'la créature ne revient pas à la fin du tour';
+  if (s.cards[bears].ctrl !== 'B') return 'contrôleur ' + s.cards[bears].ctrl + ' (B attendu)';
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: s.turn.pid });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'battlefield' || s.cards[bears].ctrl !== 'B') return 'second déclenchement à tort';
+  // 2. La créature de B déclenche pour B (qui choisit A) ; elle revient sous le contrôle de A.
+  s = H.game(db2);
+  H.add(s, 'A', 'ewhisper', 'battlefield');
+  const bBear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const aGiant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  kill(s, bBear, aGiant, 2);
+  if (s.stack.length !== 1) return '(2) déclencheur attendu, trouvé ' + s.stack.length;
+  if (s.stack[0].ctrl !== 'B') return '(2) contrôleur du déclencheur : ' + s.stack[0].ctrl + ' (B attendu)';
+  const c2 = MT.Rules.tgtCands(s, 'B', s.stack[0].sid, 0);
+  if (c2.length !== 1 || c2[0].pid !== 'A') return '(2) cibles : ' + JSON.stringify(c2);
+  H.act(s, 'B', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ pid: 'A' }] });
+  H.resolve(s);
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: s.turn.pid });
+  H.resolve(s);
+  if (H.zone(s, bBear) !== 'battlefield' || s.cards[bBear].ctrl !== 'A') return '(2) retour sous le contrôle de ' + s.cards[bBear].ctrl + ' (A attendu)';
+  // 3. Un permanent non-créature ne déclenche rien.
+  s = H.game(db2);
+  H.add(s, 'A', 'ewhisper', 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const foe2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const dummy = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: s.cards[dummy].key, targets: [{ id: ring }] }, 'Destroy target artifact.', s.cards[dummy]);
+  if (H.zone(s, ring) !== 'graveyard') return '(3) l’artefact n’a pas été détruit';
+  if ((s.stack || []).length) return '(3) un artefact mort ne doit pas déclencher la capacité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
