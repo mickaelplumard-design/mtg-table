@@ -46693,5 +46693,70 @@ t('Friday — Galactus : attaque l’adversaire au plus haut total de vie (MustA
   return true;
 });
 
+// Gate to the Aether : « au début de l'entretien de chaque joueur, ce joueur révèle la première carte de sa
+// bibliothèque. Si c'est un artefact, une créature, un enchantement ou un terrain, ce joueur peut la mettre en jeu. »
+// Le script Forge (Dig | Defined$ TriggeredPlayer | Choser$ TriggeredPlayer) était refusé sur `param Dig.Choser` :
+// la question était posée au contrôleur au lieu du joueur de l'entretien, qui ne pouvait rien faire.
+const DB_GATE = Object.assign({}, db, {
+  'test:gate': {
+    key: 'test:gate', name: 'Gate to the Aether', type: 'Artifact', cost: '{6}', cmc: 6,
+    text: "At the beginning of each player's upkeep, that player reveals the top card of their library. If it's an artifact, creature, enchantment, or land card, the player may put it onto the battlefield.",
+    forge: "Name:Gate to the Aether\nManaCost:6\nTypes:Artifact\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player | Execute$ TrigAetherDig | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of each player's upkeep, that player reveals the top card of their library. If it's an artifact, creature, enchantment, or land card, the player may put it onto the battlefield.\nSVar:TrigAetherDig:DB$ Dig | Defined$ TriggeredPlayer | Choser$ TriggeredPlayer | DigNum$ 1 | Reveal$ True | DestinationZone$ Battlefield | DestinationZone2$ Library | LibraryPosition2$ 0 | ChangeNum$ 1 | Optional$ True | ChangeValid$ Artifact,Creature,Enchantment,Land",
+  },
+});
+t('Gate to the Aether : à l’entretien de B, B choisit de mettre sa carte en jeu (Dig Choser$ TriggeredPlayer)', () => {
+  const cov = MT.Rules.coverage(DB_GATE, 'test:gate');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // Passe la priorité jusqu'à ce que le déclencheur se résolve (la question attend alors dans s.choices).
+  const toChoice = (s) => { for (let i = 0; i < 8 && s.stack.length && !(s.choices || []).length; i++) { const pid = (s.prio && s.prio.pid) || s.turn.pid; MT.Rules.action(s, pid, { type: 'pass' }); } };
+  // 1) B (pas le contrôleur A) reçoit la question et accepte : sa créature arrive sur SON champ de bataille
+  const s = H.game(DB_GATE);
+  H.add(s, 'A', 'test:gate', 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const after = H.add(s, 'B', k('Forest'), 'library');
+  s.players.B.zones.library = [bear, after];
+  s.turn = { pid: 'B', n: 5, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.enter(s, 'upkeep');
+  toChoice(s);
+  const ch0 = (s.choices || []).find((x) => x.kind === 'ask');
+  if (!ch0) return 'aucune question posée (déclencheur ou effet muet)';
+  if (ch0.pid !== 'B') return 'la question est posée à ' + ch0.pid + ' (B, joueur de l’entretien, attendu)';
+  const yes0 = H.yes; H.yes = true; H.resolve(s); H.yes = yes0;
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature n’est pas arrivée sur le champ de bataille (' + H.zone(s, bear) + ')';
+  if (s.cards[bear].ctrl !== 'B') return 'le permanent est contrôlé par ' + s.cards[bear].ctrl + ' (B attendu)';
+  if (H.zone(s, after) !== 'library' || s.players.B.zones.library[0] !== after) return 'la carte suivante a bougé (' + H.zone(s, after) + ')';
+  // 2) refus : la carte reste sur le dessus de la bibliothèque de B
+  const s2 = H.game(DB_GATE);
+  H.add(s2, 'A', 'test:gate', 'battlefield');
+  const cr2 = H.add(s2, 'B', k('Hill Giant'), 'library');
+  s2.turn = { pid: 'B', n: 6, step: 'upkeep' }; s2.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.enter(s2, 'upkeep');
+  toChoice(s2);
+  H.yes = false; H.resolve(s2); H.yes = true;
+  if (H.zone(s2, cr2) !== 'library' || s2.players.B.zones.library[0] !== cr2) return 'refus : la carte n’est pas restée sur le dessus (' + H.zone(s2, cr2) + ')';
+  // 3) carte non valide (éphémère) : aucune question, la carte reste sur le dessus
+  const s3 = H.game(DB_GATE);
+  H.add(s3, 'A', 'test:gate', 'battlefield');
+  const bolt = H.add(s3, 'B', k('Lightning Bolt'), 'library');
+  s3.turn = { pid: 'B', n: 7, step: 'upkeep' }; s3.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.enter(s3, 'upkeep');
+  toChoice(s3);
+  if ((s3.choices || []).some((x) => x.kind === 'ask')) return 'une question a été posée alors que la carte n’est pas un permanent valide';
+  H.resolve(s3);
+  if (H.zone(s3, bolt) !== 'library' || s3.players.B.zones.library[0] !== bolt) return 'une carte non valide a bougé (' + H.zone(s3, bolt) + ')';
+  // 4) l'entretien du contrôleur A : A choisit sa propre carte (contrôleur = joueur du déclencheur)
+  const s4 = H.game(DB_GATE);
+  H.add(s4, 'A', 'test:gate', 'battlefield');
+  const gly = H.add(s4, 'A', k('Grizzly Bears'), 'library');
+  s4.turn = { pid: 'A', n: 8, step: 'upkeep' }; s4.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.enter(s4, 'upkeep');
+  toChoice(s4);
+  const ch4 = (s4.choices || []).find((x) => x.kind === 'ask');
+  if (!ch4 || ch4.pid !== 'A') return 'entretien du contrôleur : question absente ou mal adressée (' + JSON.stringify((ch4 || {}).pid) + ')';
+  H.resolve(s4);
+  return H.zone(s4, gly) === 'battlefield' ? true : 'la créature de A n’est pas arrivée en jeu (' + H.zone(s4, gly) + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

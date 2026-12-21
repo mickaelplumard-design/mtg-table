@@ -8688,7 +8688,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'], Assimilate: ['TgtZone', 'ValidTgts', 'ValidTgtsDesc'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage', 'NextTurnForEachPlayer'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair', 'Choser'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll', 'StoreResults', 'RerollResults'],
@@ -10325,6 +10325,8 @@
       // « tu peux la mettre sur le champ de bataille engagée » : l'engagement et l'invite ne sont écrits que vers
       // le champ de bataille (Explorer's Scope, Fecund Greenshell). `Optional` seul est déjà géré par la fouille.
       if (api === 'Dig' && (p.Tapped != null || p.PromptToSkipOptionalAbility != null || p.OptionalAbilityPrompt != null) && p.DestinationZone !== 'Battlefield') return 'dig opt';
+      // Choser$ : le joueur qui choisit (défaut : le contrôleur) — « Choser$ TriggeredPlayer » = le joueur de l'entretien (Porte vers l'Aether)
+      if (api === 'Dig' && p.Choser != null && !fgDefOk(p.Choser)) return 'param Dig.Choser';
       // « tu peux révéler la carte du dessus… si c'est une carte de créature, mets-la… » : une seule carte
       // révélée facultativement et déplacée si elle correspond (Portes de Durin, Tour de guet isolée, Urza).
       if (api === 'Dig' && p.RevealOptional === 'True' && (String(p.DigNum || '1') !== '1' || !/^All$/.test(String(p.ChangeNum || '')))) return 'dig reveal';
@@ -13703,6 +13705,10 @@
           // la cible (ValidTgts) ou la définition Forge (Defined$ TriggeredTarget / Opponent) nomme le
           // propriétaire, mais c'est le contrôleur qui regarde et choisit.
           let libPids = [ctrl];
+          // Choser$ : le joueur qui regarde et choisit (défaut : le contrôleur). « Choser$ TriggeredPlayer » =
+          // le joueur dont le déclencheur se résout (Porte vers l'Aether : entretien de chaque joueur).
+          let chs = ctrl;
+          if (p.Choser && p.Choser !== 'You') { try { const cd = defd(p.Choser).map((x) => x && x.pid).filter((x) => x && s.players[x]); if (cd.length) chs = cd[0]; } catch (e) { /* Choser non résolu : contrôleur */ } }
           { const pids = (it.targets || []).map((t) => t && t.pid).filter((x) => x && s.players[x]);
             if (pids.length) libPids = [...new Set(pids)];
             else if (p.Defined) { try { const os = defd(p.Defined).map((x) => x.pid).filter((x) => x && s.players[x]); if (os.length) libPids = [...new Set(os)]; } catch (e) { /* Defined non résolu : bibliothèque du contrôleur */ } } }
@@ -13745,15 +13751,17 @@
             const libBot = p.DestinationZone === 'Library' && p.LibraryPosition === '-1';
             // « Regarde la carte du dessus : si c'est un terrain, tu peux la mettre sur le champ de bataille engagée »
             // (Explorer's Scope, Fecund Greenshell) : une seule carte, déplacement facultatif, le reste du script attend la réponse.
-            if (n === 1 && m === 1 && !libTop && !libBot && p.Optional === 'True' && p.DestinationZone === 'Battlefield' && q === ctrl) {
+            if (n === 1 && m === 1 && !libTop && !libBot && p.Optional === 'True' && p.DestinationZone === 'Battlefield' && q === chs) {
               const id0 = top[0]; const c0 = s.cards[id0];
               const ok0 = fgValid(s, me, p.ChangeValid || 'Card', { card: c0 });
-              L(s, q, `🔎 ${pn(s, q)} regarde la carte du dessus de sa bibliothèque.`, [], 'sys');
-              if (ok0) addAsk(s, q, `Mettre ${St().cardName(s, c0)} sur le champ de bataille${p.Tapped === 'True' ? ' engagée' : ''} ?`, { op: 'fgDigLand', id: id0, tapped: p.Tapped === 'True', rest, it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, me.key);
+              L(s, chs, `🔎 ${pn(s, chs)} regarde la carte du dessus de sa bibliothèque.`, [], 'sys');
+              if (ok0 && p.Reveal === 'True') L(s, chs, `👁 ${pn(s, chs)} révèle §0.`, [c0.key]);
+              if (ok0) addAsk(s, chs, `Mettre ${St().cardName(s, c0)} sur le champ de bataille${p.Tapped === 'True' ? ' engagée' : ''} ?`, { op: 'fgDigLand', id: id0, tapped: p.Tapped === 'True', rest, it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, me.key);
               else {
-                if (rest === 'hand') { St().moveCard(s, q, id0, { zone: 'hand' }, true); L(s, q, `Ce n'est pas un terrain : ${pn(s, q)} met la carte dans sa main.`, [], 'sys'); }
-                else if (rest === 'gy') { St().moveCard(s, q, id0, { zone: 'graveyard' }, true); L(s, q, `Ce n'est pas un terrain : la carte va au cimetière.`, [], 'sys'); }
-                else L(s, q, `Ce n'est pas un terrain : la carte reste sur le dessus de sa bibliothèque.`, [], 'sys');
+                const pasT = /^Land$/i.test(String(p.ChangeValid || '')) ? 'Ce n’est pas un terrain' : 'La carte ne correspond pas';
+                if (rest === 'hand') { St().moveCard(s, q, id0, { zone: 'hand' }, true); L(s, chs, `${pasT} : ${pn(s, chs)} met la carte dans sa main.`, [], 'sys'); }
+                else if (rest === 'gy') { St().moveCard(s, q, id0, { zone: 'graveyard' }, true); L(s, chs, `${pasT} : la carte va au cimetière.`, [], 'sys'); }
+                else L(s, chs, `${pasT} : la carte reste sur le dessus de sa bibliothèque.`, [], 'sys');
                 if (p.SubAbility) { const fe0 = fgEntry(s, it); if (fe0) forgeRun(s, it, fe0.sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti, cpaid: p.SubAbility }); }
               }
               break;
@@ -13773,7 +13781,7 @@
               // doivent avoir des forces toutes différentes → plafond = nombre de forces distinctes parmi les valides.
               const dp = p.WithDifferentPowers === 'True';
               const dpN = dp ? new Set(valid.map((id) => pt(s, s.cards[id]).p)).size : valid.length;
-              startDig(s, ctrl, top, { what: 'card', n: dpN, dest: p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : p.DestinationZone === 'Library' ? 'top' : 'hand', rest: restR, reveal: p.Reveal === 'True', fg: p.ChangeValid || null, libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: me.id, dp, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
+              startDig(s, chs, top, { what: 'card', n: dpN, dest: p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : p.DestinationZone === 'Library' ? 'top' : 'hand', rest: restR, reveal: p.Reveal === 'True', fg: p.ChangeValid || null, libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: me.id, dp, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
               return;
             }
             if (p.ChangeNum === 'All') {
@@ -13808,7 +13816,7 @@
             if (libPids.length > 1 && qi > 0) break; // fouille AVEC choix : une fenêtre par joueur n'existe pas (aucune carte du corpus)
             const wait = !!p.RememberChanged || (!!p.SubAbility && (libTop || libBot)); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
             if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top);
-            startDig(s, ctrl, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, mayLook: p.WithMayLook === 'True' && p.DestinationZone === 'Exile' && p.ExileFaceDown === 'True', srcId: (p.DestinationZone === 'Exile' || p.ExileFaceDown === 'True') && /ExiledWithEffectSource/.test(String((s.db[me.key] || {}).forge || '')) ? me.id : undefined, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startDig(s, chs, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, mayLook: p.WithMayLook === 'True' && p.DestinationZone === 'Exile' && p.ExileFaceDown === 'True', srcId: (p.DestinationZone === 'Exile' || p.ExileFaceDown === 'True') && /ExiledWithEffectSource/.test(String((s.db[me.key] || {}).forge || '')) ? me.id : undefined, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
           }
           break;
