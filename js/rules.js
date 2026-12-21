@@ -3147,6 +3147,8 @@
         out.push({ scope: 'self', equipInstant: true, equipAnyTurn: true, p: 0, t: 0, kw: [] }); // Leonin Shikari
       } else if (/^During your turn, you may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
         out.push({ scope: 'self', equipInstant: true });
+      } else if ((m = l.match(/^The first activated ability you activate during your turn that targets a creature you control costs \{(\d+)\} less to activate$/i))) {
+        out.push({ scope: 'player', p: 0, t: 0, kw: [], firstActTgtLess: +m[1] }); // Professor Hojo (remise sans plancher : appliquée dans activateCheck)
       } else if (/^As long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time$/.test(l)) {
         out.push({ scope: 'self', extraTrig: true }); // Cloud, mercenaire de Midgar
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature is a(?: [a-z]+)? ([A-Z][a-z]+)? ?with base power and toughness (\d+)\/(\d+), has ([a-z ,]+), and is goaded$/))) {
@@ -25725,6 +25727,31 @@
     if (!(n > 0)) return null;
     return { n, flt: m[2] };
   }
+  // « … that targets a creature you control » : la capacité activée peut-elle viser une créature que tu contrôles ?
+  // Le script Forge donne son ValidTgts exact (indépendant de la langue) ; sinon le texte passe par targetLegal
+  // sur une vraie créature du joueur. Sans cible (capacité de mana, effet sans « target ») : faux.
+  function actTgtOwnCreature(s, pid, c, ab) {
+    const own = bfCards(s).filter((o) => o.ctrl === pid && isCreature(s.db, o));
+    if (!own.length) return false;
+    if (ab.equip) return true;
+    try {
+      const d = s.db[c.copyOf || c.key] || {};
+      const sc = fgScript(d, info(s.db, c).name || d.name);
+      if (sc && ab.fgx) {
+        let anyVtg = false, ok = false;
+        for (let nd = fgNode(sc, ab.fgx), g = 0; nd && g < 10; nd = nd.SubAbility ? fgNode(sc, nd.SubAbility) : null, g++) {
+          if (!nd.ValidTgts) continue;
+          anyVtg = true;
+          if (own.some((o) => fgValid(s, c, nd.ValidTgts, { card: o }))) { ok = true; break; }
+        }
+        if (anyVtg) return ok;
+      }
+    } catch (e) {}
+    const eff = String(ab.effect || '');
+    if (countTargets(eff) <= 0) return false;
+    return own.some((o) => targetLegal(s, eff, { id: o.id }, pid));
+  }
+
   function activateCheck(s, pid, id, idx, opts) {
     { // Condition d'activation du script Forge (« IsPresent$ Time Lord.YouCtrl » : « Activate only if you control a Time Lord »)
       const abC = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
@@ -26027,6 +26054,18 @@
       if (st.actReduceF ? matchF(s, c, st.actReduceF) : isCreature(s.db, c)) { abRed += st.actReduce || Math.max(0, fgAmount(s, { ctrl: pid }, st.sc, st.actReduceAmt, { me: o, src: o, lki: [] })); abFloor = Math.max(abFloor, st.actReduceMin != null ? st.actReduceMin : 1); }
     }
     if (abRed) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(abRed, Math.max(0, g0 - abFloor)); }
+    // « The first activated ability you activate during your turn that targets a creature you control costs {N} less
+    // to activate » (Professor Hojo) : sans plancher à un mana (le texte ne l'interdit pas). La cible se choisit
+    // APRÈS le paiement (comme Strong Back) : on accorde la remise si la capacité PEUT viser une créature que tu
+    // contrôles ; le compteur du tour (p.actTgtT) est avancé dans setTargets une fois les cibles fixées.
+    if (!ab.mana && s.turn && s.turn.pid === pid) {
+      const PH0 = s.players[pid];
+      if (!(PH0 && PH0.actTgtT && PH0.actTgtT.n === s.turn.n && PH0.actTgtT.k > 0) && actTgtOwnCreature(s, pid, c, ab)) {
+        let hi = 0;
+        for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.firstActTgtLess) hi += st.firstActTgtLess;
+        if (hi) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(hi, g0); }
+      }
+    }
     // « Les capacités que tu actives qui ne sont pas des capacités de mana coûtent {N} de moins » (Zirda, éveilleur
     // de l'aube) — équipement compris : la réduction ne peut pas descendre le générique sous 1.
     if (!ab.mana) {
@@ -26385,6 +26424,13 @@
           } }
         const finalTg = retApp ? (it.tgtCtl || []).concat(list) : list;
         it.targets = finalTg; it.needT = false;
+        // Capacité activée qui cible une créature que tu contrôles : elle consomme la remise « première capacité
+        // du tour » (Professor Hojo, compteur lu par activateCheck). Une activation annulée avant ce point ne compte pas.
+        if (it.kind === 'ability' && !it.trig && s.turn && s.turn.pid === it.ctrl
+          && list.some((x) => x && x.id && s.cards[x.id] && s.cards[x.id].ctrl === it.ctrl && isCreature(s.db, s.cards[x.id]))) {
+          const PH = s.players[it.ctrl];
+          if (PH) PH.actTgtT = (PH.actTgtT && PH.actTgtT.n === s.turn.n) ? { n: s.turn.n, k: PH.actTgtT.k + 1 } : { n: s.turn.n, k: 1 };
+        }
         // Capacité avec une cible choisie par un adversaire (Cuombajj Witches) : après les cibles du
         // contrôleur, la main passe à un adversaire pour la ou les siennes (deux temps, même mécanique
         // de `retarget` que Karplusan Minotaur). `tgtCtl` garde les cibles déjà choisies par le contrôleur.

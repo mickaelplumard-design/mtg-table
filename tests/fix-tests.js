@@ -42934,5 +42934,60 @@ t("Overencumbered : Enchant opponent, 3 jetons à l'adversaire, sinon creatures 
   if (r.s2.combat.attackers[r.b] !== 'A') return 'après paiement, la créature devait pouvoir attaquer';
   return true;
 });
+// Professor Hojo : « The first activated ability you activate during your turn that targets a creature you control
+// costs {2} less to activate. » (Forge : ReduceCost ValidTarget$ Creature.YouCtrl+inZoneBattlefield, Activator$
+// You.Active, Type$ Ability, CheckSVar sur ThisTurnActivated_Activated.YouCtrl+IsTargeting Valid Creature.YouCtrl
+// LE1). Sans plancher à un mana : {2} → {0} une seule fois par tour. Le déclencheur « devient la cible d'une capacité
+// activée → pioche » (BecomesTargetOnce, une fois par tour) suit la même activation.
+t('Professor Hojo : la première capacité activée du tour qui cible une créature que tu contrôles coûte {2} de moins', () => {
+  const hk = k('Professor Hojo');
+  const cov = MT.Rules.coverage(db, hk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // Basilisk Gate : {2}, {T} : Target creature gets +X/+X until end of turn (X = nombre de Gates contrôlés)
+  const gk = k('Basilisk Gate');
+  const s = H.game(db);
+  H.add(s, 'A', hk, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const gate = H.add(s, 'A', gk, 'battlefield');
+  const drawn = H.add(s, 'A', k('Hill Giant'), 'library');
+  const hand0 = s.players.A.zones.hand.length;
+  const gidx = (MT.Rules.info(s.db, s.cards[gate]).acts || []).findIndex((a) => /\{2\}/.test(a.cost || ''));
+  if (gidx < 0) return 'capacité {2} introuvable sur Basilisk Gate';
+  s.players.A.pool = { C: 0 };
+  // 1) 1re capacité activée du tour qui cible une créature à soi : {2} → {0}, activation sans mana
+  const c1 = MT.Rules.activateCheck(s, 'A', gate, gidx, {});
+  if (!c1.ok) return '1re activation refusée sans mana avec Hojo : ' + c1.why;
+  if ((c1.plan && c1.plan.spent) !== 0) return '1re activation a coûté ' + (c1.plan && c1.plan.spent) + ' (0 attendu)';
+  H.act(s, 'A', { type: 'activate', id: gate, idx: gidx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'ability') return 'capacité non posée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (!s.cards[gate].tapped) return 'Basilisk Gate non engagé après l’activation';
+  const bp = MT.Rules.pt(s, s.cards[bear]);
+  if (bp.p !== 3 || bp.t !== 3) return 'Grizzly Bears = ' + bp.p + '/' + bp.t + ' (3/3 attendu : +1/+1 du Gate)';
+  // le déclencheur de Hojo (« devient la cible d'une capacité activée ») pioche une carte
+  if (s.players.A.zones.hand.length !== hand0 + 1 || !s.players.A.zones.hand.includes(drawn)) return 'carte non piochée par le déclencheur de Hojo (main ' + hand0 + ' → ' + s.players.A.zones.hand.length + ')';
+  if (s.stack.length) return 'pile non vide';
+  if ((s.choices || []).length) return 'question restée en attente';
+  if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » dans le journal';
+  // 2) 2e capacité du tour ciblant une créature à soi : plus de remise ({2} plein tarif)
+  s.cards[gate].tapped = false;
+  if (MT.Rules.activateCheck(s, 'A', gate, gidx, {}).ok) return '2e activation du tour accordée sans mana (remise consommée)';
+  s.players.A.pool = { C: 2 };
+  const c3 = MT.Rules.activateCheck(s, 'A', gate, gidx, {});
+  if (!c3.ok || (c3.plan && c3.plan.spent) !== 2) return '2e activation : ok=' + c3.ok + ', spent=' + (c3.plan && c3.plan.spent) + ' (2 attendu)';
+  // 3) négatif : une capacité qui cible un artefact (pas une créature) ne touche pas à la remise
+  const s2 = H.game(db);
+  H.add(s2, 'A', hk, 'battlefield');
+  H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const jt = H.add(s2, 'A', k('Jefferies Tube'), 'battlefield');
+  s2.players.A.pool = { C: 0 };
+  const jidx = (MT.Rules.info(s2.db, s2.cards[jt]).acts || []).findIndex((a) => /\{2\}/.test(a.cost || '') && /target artifact/i.test(a.effect || ''));
+  if (jidx < 0) return 'capacité {2} « target artifact » introuvable sur Jefferies Tube';
+  if (MT.Rules.activateCheck(s2, 'A', jt, jidx, {}).ok) return 'capacité ciblant un artefact activée sans mana avec Hojo';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
