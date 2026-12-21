@@ -2045,7 +2045,9 @@
         FlipCoinMod: { Result: /^(True|False)$/, CheckSVar: /./ },
         CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(?:\d+|X|(?:\d+|2[WUBRG]|[WUBRG]P|[WUBRG]{1,2}|C)(?:\s+(?:\d+|2[WUBRG]|[WUBRG]P|[WUBRG]{1,2}|C))*)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^(?:AnyType|White|Blue|Black|Red|Green|W|U|B|R|G|Colorless|C)->Any(?:Color|Type)$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
         CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
-        CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn))*$/ } };
+        CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn))*$/ },
+        MustAttack: { MustAttack: /^(?:You|Player|Opponent|Player\.(?:Opponent|Other|Chosen|You)|ChosenPlayer|CardOwner|EnchantedController)(?:\.life(?:EQ|GE|LE|GT|LT)X)?$/ }, // direction imposée : Galactus (« Opponent.lifeEQX »), Public Enemy (« EnchantedController »)…
+      };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
       // simple et partager les mêmes paramètres ; la statique est ensuite enregistrée sous chaque mode.
       const fgModes = (p) => { const q = String(p.Mode || '').split(',').map((x) => x.trim()).filter(Boolean); return q.length ? q : ['']; };
@@ -2061,7 +2063,7 @@
         const cfTgt = modes.includes('CastWithFlash') && /^Spell\.IsTargeting Valid [A-Za-z][A-Za-z0-9.!+]*$/.test(p.ValidSA || '')
           && fgKnown(String(p.ValidSA).replace(/^Spell\.IsTargeting Valid /, ''));
         return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'PresentZone', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare', 'CheckSVar', 'UnlessDefender', 'Phases', 'MustAttack'])
-          && (p.MustAttack == null || (modes.includes('MustAttack') && p.MustAttack === 'EnchantedController')) // Public Enemy : direction forcée, lue au combat
+          && (p.MustAttack == null || (modes.includes('MustAttack') && SIMPLE_X.MustAttack.MustAttack.test(String(p.MustAttack)))) // direction forcée, lue au combat (Public Enemy, Galactus…)
           && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
           && (p.Phases == null || fgPhasesOk(p.Phases)) // « During combat, players can't … » (Yuriko, Hand to Hand) : fenêtre de phases d'une statique simple
           && cles.every((k) => p[k] == null || fgKnown(p[k])) && (p.IsPresent == null || fgKnown(String(p.IsPresent).replace(/^Card\.Self$/, 'Card'))) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
@@ -4177,6 +4179,18 @@
     // « they gain "This creature can't attack its owner." » (Animate | staticAbilities$ CantAttackOwner, Elrond)
     if (c && c.anim && c.anim.stModes) for (const sm of c.anim.stModes) if (sm.mode === 'CantAttack' && sm.p.Target) addFor(c, sm.p);
     return out;
+  }
+  // Statique Forge MustAttack qui impose AUSSI le défenseur (« MustAttack$ Opponent.lifeEQX » : Galactus, Devourer of
+  // Worlds ; « MustAttack$ Player.Other » : Kardur ; « MustAttack$ EnchantedController » : Public Enemy) :
+  // renvoie { src, pids } (joueurs encore vivants qui satisfont le filtre), ou null si aucune direction n'est imposée.
+  function fgMustAtkFor(s, c) {
+    for (const [o, p] of fgStatsAll(s, 'MustAttack')) {
+      if (!p.MustAttack) continue;
+      if (!fgValid(s, o, p.ValidCreature || 'Creature', { card: c })) continue;
+      const pids = living(s).filter((q) => q !== c.ctrl && fgValid(s, o, p.MustAttack, { pid: q }));
+      return { src: o, pids };
+    }
+    return null;
   }
   const fgForPid = (s, mode, pid) => fgStatsAll(s, mode).filter(([o, p]) => fgValid(s, o, p.ValidPlayer || 'You', { pid }));
   const fgConv = (s, pid, c, sa, conversion = 'AnyType->AnyColor') => fgStatsAll(s, 'ManaConvert').some(([o, p]) =>
@@ -8898,6 +8912,7 @@
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'PlayerCountOpponents$HasPropertyDefending') return true;    // Iron Mastiff : un dé par joueur attaqué
     if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') return true; // Great Unclean One : adversaires ayant moins de PV que vous
+    if (base === 'Count$OppGreatestLifeTotal') return true; // Galactus, Devourer of Worlds : plus haut total de vie parmi ses adversaires
     if (base === 'PlayerCountHasLost$Amount') return true;                   // Hot Pursuit : « if two or more players have lost the game »
     if (base === 'PlayerCountDefinedTriggeredSourceController$LifeTotal') return true; // Celestial Mantle : « double its controller's life total »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/); if (m) return true; } // Skrelv's Hive : « Corrupted — tant qu'un adversaire a trois marqueurs poison »
@@ -9342,6 +9357,7 @@
     }
     else if ((mm = base.match(/^RememberedLKI\$Valid (.+)$/))) { const who = ctx.remP || it.ctxPid || null; n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id], remP: who })).length; }
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
+    else if (base === 'Count$OppGreatestLifeTotal') { const ls = living(s).filter((q) => q !== you && s.players[q]).map((q) => s.players[q].life || 0); n = ls.length ? Math.max(...ls) : 0; } // Galactus : plus haut total de vie parmi ses adversaires
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
     else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn' || (mm = base.match(/^PlayerCountPropertyYou\$SacrificedThisTurn (.+)$/))) {
@@ -27815,6 +27831,13 @@
             if (st.length && !st.some(([o, q]) => fgValid(s, o, q.ValidAttacked, { pid: tdef }))) { warn(s, pid, '§0 ne peut attaquer que les joueurs qui t’ont attaqué à leur dernier tour.', [c.key]); return true; }
           }
         }
+        { // statique Forge MustAttack avec direction imposée (« MustAttack$ Opponent.lifeEQX », Galactus, Devourer of Worlds) :
+          // la créature doit attaquer le joueur qui satisfait le filtre, tant qu'il y en a un.
+          const mq = fgMustAtkFor(s, c), tdef = def || nextLiving(s, pid);
+          if (mq && mq.pids.length && !mq.pids.includes(tdef)) {
+            warn(s, pid, `§0 doit attaquer ${mq.pids.map((q) => pn(s, q)).join(' ou ')} (§1).`, [c.key, mq.src.key]); return true;
+          }
+        }
         cb.attackers[a.id] = def || nextLiving(s, pid);
         return true;
       }
@@ -27849,6 +27872,8 @@
           }
           if (ids.length === 1) { const lone0 = s.cards[ids[0]]; if (lone0 && kwOf(s, lone0).cantAlone) { warn(s, pid, '§0 ne peut pas attaquer ou bloquer seul(e).', [lone0.key]); return true; } } // Loyal Pegasus
           if (bad) { warn(s, pid, '§0 est provoqué(e) : il doit attaquer un autre joueur que celui qui l’a provoqué(e).', [bad.key]); return true; }
+          const badDirG = ids.map((x) => s.cards[x]).find((c) => { if (!c) return false; const mqG = fgMustAtkFor(s, c); if (!mqG || !mqG.pids.length) return false; const dfc = cb.pw && cb.pw[c.id] && s.cards[cb.pw[c.id]] ? s.cards[cb.pw[c.id]].ctrl : cb.attackers[c.id]; return !mqG.pids.includes(dfc); });
+          if (badDirG) { const mqG = fgMustAtkFor(s, badDirG); warn(s, pid, `§0 doit attaquer ${mqG.pids.map((q) => pn(s, q)).join(' ou ')} (§1).`, [badDirG.key, mqG.src.key]); return true; }
         }
         { const lone = ids.find((id) => s.cards[id] && /CARDNAME can only attack alone/i.test(info(s.db, s.cards[id]).text)); if (lone && ids.length > 1) { warn(s, pid, '§0 ne peut attaquer que seul(e).', [s.cards[lone].key]); return true; } }
         // Prison fantomatique / Propagande : payer {N} par créature qui attaque ce joueur

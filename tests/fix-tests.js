@@ -46548,5 +46548,150 @@ t('Friday — Fortune Thief : les blessures s’arrêtent à 1 PV, pas une perte
   return true;
 });
 
+// Friday — Miles "Tails" Prower : « Whenever a Vehicle you control enters, draw a card if it has flying.
+// Otherwise, put a flying counter on it. » (Forge : ChangesZone Vehicle.YouCtrl → Branch sur
+// SVar X:TriggeredCard$Valid Card.withFlying → Draw / PutCounter Flying sur TriggeredCardLKICopy).
+// Déjà automatisée par Forge : test d'effet verrouillant les DEUX branches et le contrôle du Véhicule.
+const mtpKey = 'x:miles-tails-prower';
+const mtpText = 'Flash\nFlying\nWhenever a Vehicle you control enters, draw a card if it has flying. Otherwise, put a flying counter on it.';
+const mtpForge = [
+  'Name:Miles "Tails" Prower',
+  'ManaCost:1 W U',
+  'Types:Legendary Creature Fox Artificer',
+  'PT:3/1',
+  'K:Flash',
+  'K:Flying',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Vehicle.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigBranch | TriggerDescription$ Whenever a Vehicle you control enters, draw a card if it has flying. Otherwise, put a flying counter on it.',
+  'SVar:TrigBranch:DB$ Branch | BranchConditionSVar$ X | BranchConditionSVarCompare$ GE1 | TrueSubAbility$ DBDraw | FalseSubAbility$ DBPutCounter',
+  'SVar:DBDraw:DB$ Draw',
+  'SVar:DBPutCounter:DB$ PutCounter | Defined$ TriggeredCardLKICopy | CounterType$ Flying | CounterNum$ 1',
+  'SVar:X:TriggeredCard$Valid Card.withFlying'
+].join('\n');
+const mtpDb = Object.assign({}, db, { [mtpKey]: { key: mtpKey, name: 'Miles "Tails" Prower', nameFr: null, type: 'Legendary Creature — Fox Artificer', cost: '{1}{W}{U}', cmc: 3, text: mtpText, textFr: null, power: '3', toughness: '1', layout: 'normal', img: null, forge: mtpForge } });
+
+t('Friday — Miles "Tails" Prower : Véhicule sans vol → marqueur vol ; avec vol → pioche ; adverse ou non-Véhicule → rien', () => {
+  const cov = MT.Rules.coverage(mtpDb, mtpKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // 1) Véhicule sans vol : marqueur vol, aucune pioche
+  let s = H.game(mtpDb);
+  s.players.A.deck = { cards: [H.add(s, 'A', k('Grizzly Bears'), 'library'), H.add(s, 'A', k('Hill Giant'), 'library')] };
+  H.add(s, 'A', mtpKey, 'battlefield');
+  const van = H.add(s, 'A', k("Cultivator's Caravan"), 'hand');
+  MT.State._.moveCard(s, 'A', van, { zone: 'battlefield', pid: 'A' }, true);
+  if (!(s.stack || []).length) return 'aucun déclencheur pour un Véhicule sans vol à l’arrivée';
+  H.resolve(s);
+  if ((s.cards[van].counters || {}).flying !== 1) return 'marqueur vol attendu sur le Véhicule sans vol : ' + JSON.stringify(s.cards[van].counters);
+  if (s.players.A.zones.hand.length !== 0) return 'aucune carte ne devait être piochée : main = ' + s.players.A.zones.hand.length;
+  // 2) Véhicule avec vol : pioche une carte, pas de marqueur
+  s = H.game(mtpDb);
+  s.players.A.deck = { cards: [H.add(s, 'A', k('Grizzly Bears'), 'library'), H.add(s, 'A', k('Hill Giant'), 'library')] };
+  H.add(s, 'A', mtpKey, 'battlefield');
+  const copter = H.add(s, 'A', k("Smuggler's Copter"), 'hand');
+  MT.State._.moveCard(s, 'A', copter, { zone: 'battlefield', pid: 'A' }, true);
+  if (!(s.stack || []).length) return 'aucun déclencheur pour un Véhicule avec vol à l’arrivée';
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== 1) return 'une carte devait être piochée : main = ' + s.players.A.zones.hand.length;
+  if (s.players.A.zones.library.length !== 1) return 'bibliothèque = ' + s.players.A.zones.library.length + ' (1 attendue)';
+  if (((s.cards[copter].counters || {}).flying || 0) !== 0) return 'aucun marqueur attendu quand il a déjà le vol : ' + JSON.stringify(s.cards[copter].counters);
+  // 3) Véhicule adverse : pas de déclencheur
+  s = H.game(mtpDb);
+  H.add(s, 'A', mtpKey, 'battlefield');
+  const oppVan = H.add(s, 'B', k("Cultivator's Caravan"), 'hand');
+  MT.State._.moveCard(s, 'B', oppVan, { zone: 'battlefield', pid: 'B' }, true);
+  if ((s.stack || []).length) return 'un Véhicule adverse ne devait pas déclencher';
+  if (((s.cards[oppVan].counters || {}).flying || 0) !== 0) return 'marqueur vol sur un Véhicule adverse';
+  // 4) Artefact non-Véhicule : pas de déclencheur
+  s = H.game(mtpDb);
+  H.add(s, 'A', mtpKey, 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'hand');
+  MT.State._.moveCard(s, 'A', ring, { zone: 'battlefield', pid: 'A' }, true);
+  if ((s.stack || []).length) return 'un artefact non-Véhicule ne devait pas déclencher';
+  return true;
+});
+
+// Friday — Galactus, Devourer of Worlds : « Insatiable Hunger — Galactus attacks an opponent with the most life
+// among your opponents each combat if able unless you control a creature named Silver Surfer, Galactus's Herald. »
+// (Forge : statique MustAttack | MustAttack$ Opponent.lifeEQX | SVar X:Count$OppGreatestLifeTotal, IsPresent EQ0).
+const galKey = 'x:galactus-devourer-of-worlds';
+const galText = "Flying, trample, indestructible\nWhen Galactus enters, exile target permanent.\nInsatiable Hunger — Galactus attacks an opponent with the most life among your opponents each combat if able unless you control a creature named Silver Surfer, Galactus's Herald.";
+const galForge = [
+  'Name:Galactus, Devourer of Worlds',
+  'ManaCost:10',
+  'Types:Legendary Creature Elder Alien',
+  'PT:12/12',
+  'K:Flying',
+  'K:Trample',
+  'K:Indestructible',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChangeZone | TriggerDescription$ When NICKNAME enters, exile target permanent.',
+  'SVar:TrigChangeZone:DB$ ChangeZone | ValidTgts$ Permanent | Origin$ Battlefield | Destination$ Exile',
+  "S:Mode$ MustAttack | ValidCreature$ Card.Self | MustAttack$ Opponent.lifeEQX | IsPresent$ Creature.YouCtrl+namedSilver Surfer; Galactus's Herald | PresentCompare$ EQ0 | Description$ Insatiable Hunger — NICKNAME attacks an opponent with the most life among your opponents each combat if able unless you control a creature named Silver Surfer, Galactus's Herald.",
+  'SVar:X:Count$OppGreatestLifeTotal'
+].join('\n');
+const surferKey = 'x:silver-surfer-galactus-herald';
+const galDb = Object.assign({}, db, {
+  [galKey]: { key: galKey, name: 'Galactus, Devourer of Worlds', nameFr: null, type: 'Legendary Creature — Elder Alien', cost: '{10}', cmc: 10, text: galText, textFr: null, power: '12', toughness: '12', layout: 'normal', img: null, forge: galForge },
+  [surferKey]: { key: surferKey, name: "Silver Surfer, Galactus's Herald", nameFr: null, type: 'Legendary Creature — Alien Hero', cost: '{3}{W}{U}', cmc: 5, text: 'Flying', textFr: null, power: '4', toughness: '5', layout: 'normal', img: null }
+});
+const galCombat = (s) => { s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, pending: [], declared: false }; s.lastWarn = null; };
+
+t('Friday — Galactus : attaque l’adversaire au plus haut total de vie (MustAttack$ Opponent.lifeEQX), sauf avec Silver Surfer', () => {
+  const cov = MT.Rules.coverage(galDb, galKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // 1) trois joueurs : C mène (18 PV), B dernier (12) → attaquer B est refusé, C accepté
+  let s = H.game3(galDb);
+  const gal = H.add(s, 'A', galKey, 'battlefield');
+  s.players.B.life = 12; s.players.C.life = 18;
+  galCombat(s);
+  H.act(s, 'A', { type: 'attack', id: gal, def: 'B' });
+  if (s.combat.attackers[gal]) return 'Galactus a pu attaquer B (12 PV) alors que C en a 18';
+  if (!s.lastWarn) return 'aucun avertissement quand Galactus vise le mauvais adversaire';
+  H.act(s, 'A', { type: 'attack', id: gal, def: 'C' });
+  if (!s.combat.attackers[gal]) return 'Galactus n’a pas pu attaquer C (plus haut total : 18) — ' + ((s.lastWarn || {}).msg || '?');
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!(s.combat && s.combat.declared)) return 'attaque sur C refusée au confirmAttack — ' + ((s.lastWarn || {}).msg || '?');
+  // 2) le joueur au plus haut total change : B passe devant → B accepté, C refusé
+  s = H.game3(galDb);
+  const gal2 = H.add(s, 'A', galKey, 'battlefield');
+  s.players.B.life = 22; s.players.C.life = 18;
+  galCombat(s);
+  H.act(s, 'A', { type: 'attack', id: gal2, def: 'C' });
+  if (s.combat.attackers[gal2]) return 'Galactus a pu attaquer C alors que B a 22 PV';
+  H.act(s, 'A', { type: 'attack', id: gal2, def: 'B' });
+  if (!s.combat.attackers[gal2]) return 'Galactus n’a pas pu attaquer B (22 PV) — ' + ((s.lastWarn || {}).msg || '?');
+  // 3) doit attaquer s’il le peut : sans Silver Surfer, ne rien déclarer bloque le confirmAttack
+  s = H.game3(galDb);
+  H.add(s, 'A', galKey, 'battlefield');
+  galCombat(s);
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.combat && s.combat.declared) return 'Galactus n’a pas été obligé d’attaquer';
+  if (!s.lastWarn || !/doit attaquer/.test(s.lastWarn.msg || '')) return 'avertissement « doit attaquer » absent : ' + JSON.stringify(s.lastWarn);
+  // 4) Silver Surfer, Galactus's Herald sous ton contrôle : plus rien n’est imposé (ni attaque, ni direction)
+  s = H.game3(galDb);
+  H.add(s, 'A', galKey, 'battlefield');
+  H.add(s, 'A', surferKey, 'battlefield');
+  s.players.B.life = 12; s.players.C.life = 18;
+  galCombat(s);
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.turn.step === 'attackers' && !(s.combat && s.combat.declared)) return 'avec Silver Surfer, Galactus devait pouvoir ne pas attaquer — ' + ((s.lastWarn || {}).msg || '?');
+  s = H.game3(galDb);
+  const gal3 = H.add(s, 'A', galKey, 'battlefield');
+  H.add(s, 'A', surferKey, 'battlefield');
+  s.players.B.life = 12; s.players.C.life = 18;
+  galCombat(s);
+  H.act(s, 'A', { type: 'attack', id: gal3, def: 'B' });
+  if (!s.combat.attackers[gal3]) return 'avec Silver Surfer, Galactus devait pouvoir attaquer B — ' + ((s.lastWarn || {}).msg || '?');
+  // 5) Silver Surfer adverse : la condition reste remplie (il faut le contrôler)
+  s = H.game3(galDb);
+  const gal4 = H.add(s, 'A', galKey, 'battlefield');
+  H.add(s, 'B', surferKey, 'battlefield');
+  s.players.B.life = 12; s.players.C.life = 18;
+  galCombat(s);
+  H.act(s, 'A', { type: 'attack', id: gal4, def: 'B' });
+  if (s.combat.attackers[gal4]) return 'un Silver Surfer adverse ne dispense pas Galactus d’attaquer C';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
