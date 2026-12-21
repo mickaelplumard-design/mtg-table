@@ -8903,7 +8903,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices', 'Condition'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'DividerOnResolution', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices', 'Condition'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice', 'RememberObjects'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions', 'PumpZone'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator', 'RememberCostMana'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'RememberSource', 'PumpKeywords', 'PumpDuration',
@@ -10608,7 +10608,8 @@
       if (api === 'Dig' && p.RevealOptional === 'True' && (String(p.DigNum || '1') !== '1' || !/^All$/.test(String(p.ChangeNum || '')))) return 'dig reveal';
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.ConditionDefined;
       if (p.PresentDefined && !String(p.PresentDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.PresentDefined;
-      if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')) return 'optionnel ' + p.OptionalDecider;
+      if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')
+        && !(api === 'DealDamage' && /^(?:TargetedController|ParentTargetedController)$/.test(p.OptionalDecider))) return 'optionnel ' + p.OptionalDecider;
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer|Player\.EnchantedBy)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       // Attach « Object$ Valid <filtre> » : « you may attach any number of Equipment you control to target creature you control »
       // (Beatrix, Loyal General) — les objets à attacher sont les permanents qui correspondent au filtre.
@@ -11913,6 +11914,21 @@
           // « that creature's controller may have it deal damage … » (Pandemonium) : la blessure vient de la
           // créature déclencheuse, son contrôleur est donc celui de cette créature (pas celui de l'enchantement).
           const dCtrl = (p.TargetingPlayer === 'TriggeredCardController' && from && from.ctrl != null && s.players[from.ctrl]) ? from.ctrl : ctrl;
+          // « That creature deals damage equal to its power divided as its controller chooses among any
+          // number of those Wolves » (Master of the Wild Hunt) : DividerOnResolution$ ParentTargetedController
+          // — la répartition se fait à la résolution, une question par carte (0 = cette carte n'en reçoit
+          // pas). Le décideur est donné par le nom (ParentTargetedController → contrôleur de la cible).
+          if (p.DividerOnResolution) {
+            const dec = /^(?:You|True)$/.test(String(p.DividerOnResolution)) ? [ctrl]
+              : [...new Set((defd(p.DividerOnResolution) || []).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q) => q && s.players[q] && !s.players[q].lost))];
+            const who = (dec.length ? dec : [ctrl])[0];
+            const ids = objs('Self').map((o) => (o.card ? o.card.id : o.pid ? 'p:' + o.pid : null)).filter(Boolean);
+            if (ids.length && n > 0) {
+              fgDivideAsk(s, who, n, ids, { srcId: from && from.id ? from.id : me && me.id, it, ref: name, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti, last: ctx.last, meId: me && me.id });
+              return;
+            }
+            break;
+          }
           // « deals N damage divided as you choose among one, two, or three targets » (Inferno Titan)
           if (p.DividedAsYouChoose) {
             const list = objs('Self');
@@ -13545,7 +13561,7 @@
             poolT = poolT.filter((c) => fgValid(s, me, mT[2], { card: c }));
             const TYPES_T = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'];
             return TYPES_T.filter((t) => poolT.some((c) => isType(s.db, c, t))).map((t) => ({ ctype: t }));
-          })() : bfCards(s).filter((c) => fgValid(s, me, p.RepeatCards, { card: c })).map((c) => ({ remC: c.id }));
+          })() : bfCards(s).filter((c) => fgValid(s, me, p.RepeatCards, { card: c })).map((c) => ({ remC: c.id, impC: p.UseImprinted === 'True' ? c.id : undefined }));
           if (p.ClearRemembered === 'True') me.fgMem = [];
           if (!each.length) { if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: ctx.ti || 0, last: ctx.last }); return; }
           const bodyCh = cardOf(me.id) || me;
@@ -15702,6 +15718,8 @@
         return;
       }
       if (st.each[st.i].ctype) { const bodyCh = s.cards[st.me.id] || st.me; bodyCh.chosenType = st.each[st.i].ctype; }
+      // « UseImprinted$ True » : la carte de l'itération est « empreinte » sur la source, lue par Defined$ Imprinted
+      if (st.each[st.i].impC != null) { const bodyI = s.cards[st.me.id] || st.me; bodyI.fgImp = [st.each[st.i].impC]; st.me.fgImp = bodyI.fgImp; }
       const cx = Object.assign({}, st.ctx, st.each[st.i], { ok: false, opt: false });
       const n0 = (s.choices || []).length;
       const ns0 = s.order.filter((q) => s.players[q].searching && s.players[q].search).length;
@@ -22743,6 +22761,22 @@
       ids.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })), o, key);
     return true;
   }
+  // Répartition « DividerOnResolution » (Master of the Wild Hunt) : le décideur répartit le montant au moment
+  // de la résolution entre les cartes définies ; 0 laisse une carte intacte (« n'importe quel nombre »),
+  // la chaîne Forge reprend ensuite (SubAbility).
+  function fgDivideAsk(s, pid, left, ids, o) {
+    const rest = (ids || []).filter((x) => (/^p:/.test(String(x)) && s.players[String(x).slice(2)]) || (s.cards[x] && zoneOf(s, x) === 'battlefield'));
+    if (!rest.length || left <= 0) { fgDivideDone(s, o); return; }
+    const id = rest[0], pl = /^p:/.test(String(id)) ? String(id).slice(2) : null, c = pl ? null : s.cards[id];
+    const opts = []; for (let j = 0; j <= left; j++) opts.push(String(j));
+    const who = pl ? pn(s, pl) : St().cardName(s, c);
+    addPick(s, pid, `Combien de blessures sur ${who} ? (${left} à répartir)`, opts,
+      { op: 'fgDivide', left, ids: rest.slice(1), id: c ? c.id : null, pl, srcId: o.srcId, meId: o.meId, it: o.it, ref: o.ref, rest: o.rest, lki: o.lki, ti: o.ti, last: o.last }, o.it ? o.it.key : null, 0, opts);
+  }
+  function fgDivideDone(s, o) {
+    const me = o.meId != null && s.cards[o.meId] ? s.cards[o.meId] : null; const fe = me && fgEntry(s, o.it);
+    if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last });
+  }
   function fgForageFoodAsk(s, pid, o, key) {
     const foods = bfCards(s).filter((cc) => cc && cc.ctrl === pid && isType(s.db, cc, 'Food') && !fgStat(s, 'CantSacrifice', { card: cc })).map((cc) => cc.id);
     if (!foods.length) return false;
@@ -24139,6 +24173,17 @@
       if (c && n > 0) { const got = addCtr(s, c, o.ctr || '+1/+1', n); L(s, ch.pid, `${got} marqueur(s) ${CTRL(o.ctr || '+1/+1')} sur §0.`, [c.key]); }
       if (o.ids && o.ids.length) ctrDivideAsk(s, ch.pid, o.left - n, o.ids, o.ctr || '+1/+1');
       else if (o.left - n > 0 && c) { const got = addCtr(s, c, o.ctr || '+1/+1', o.left - n); L(s, ch.pid, `${got} marqueur(s) ${CTRL(o.ctr || '+1/+1')} sur §0.`, [c.key]); }
+      return true;
+    }
+    if (o.op === 'fgDivide') { // répartition DividerOnResolution (Master of the Wild Hunt)
+      const n = Math.max(0, Math.min(o.left, parseInt(value, 10) || 0));
+      const src = o.srcId != null ? (s.cards[o.srcId] || null) : null;
+      const c = o.pl ? null : s.cards[o.id];
+      if (o.pl && n > 0) { dealDamage(s, src, ch.pid, { pid: o.pl }, n); L(s, ch.pid, `§0 inflige ${n} blessure(s) à ${pn(s, o.pl)}.`, [src ? src.key : null]); }
+      else if (c && n > 0 && zoneOf(s, c.id) === 'battlefield') { dealDamage(s, src, ch.pid, { id: c.id }, n); L(s, ch.pid, `§0 inflige ${n} blessure(s) à §1.`, [src ? src.key : null, c.key]); }
+      const left = o.left - n;
+      if (left > 0) fgDivideAsk(s, ch.pid, left, o.ids, o);
+      else fgDivideDone(s, o);
       return true;
     }
     if (o.op === 'divideAmt') { // montant de blessures sur une cible de la répartition

@@ -48439,5 +48439,64 @@ t('M’Baku : le joueur ciblé devient monarque seulement si le trône reste vac
   return true;
 });
 
+t('Friday — Master of the Wild Hunt : les loups engagés blessent la cible, son contrôleur répartit sa force parmi eux', () => {
+  const key = 'test:motwh', wA = 'test:motwh-wolfA', wB = 'test:motwh-wolfB', wT = 'test:motwh-wolfT', cible = 'test:motwh-cible';
+  const text = 'At the beginning of your upkeep, create a 2/2 green Wolf creature token.\n{T}: Tap all untapped Wolf creatures you control. Each Wolf tapped this way deals damage equal to its power to target creature. That creature deals damage equal to its power divided as its controller chooses among any number of those Wolves.';
+  const forge = [
+    'Name:Master of the Wild Hunt',
+    'T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigToken | TriggerDescription$ At the beginning of your upkeep, create a 2/2 green Wolf creature token.',
+    'SVar:TrigToken:DB$ Token | TokenScript$ g_2_2_wolf | TokenOwner$ You',
+    'A:AB$ DealDamage | Cost$ T | SubAbility$ TapWolves | ValidTgts$ Creature | NumDmg$ 0 | SpellDescription$ Tap all untapped Wolf creatures you control. Each Wolf tapped this way deals damage equal to its power to target creature. That creature deals damage equal to its power divided as its controller chooses among any number of those Wolves.',
+    'SVar:TapWolves:DB$ TapAll | ValidCards$ Creature.Wolf+YouCtrl+untapped | RememberTapped$ True | SubAbility$ WildHuntDamage | StackDescription$ None',
+    'SVar:WildHuntDamage:DB$ RepeatEach | RepeatSubAbility$ WolfStrike | UseImprinted$ True | RepeatCards$ Card.IsRemembered | DamageMap$ True | SubAbility$ HuntedDamage | StackDescription$ None',
+    'SVar:WolfStrike:DB$ DealDamage | DamageSource$ Imprinted | NumDmg$ X | Defined$ ParentTarget | StackDescription$ None',
+    'SVar:HuntedDamage:DB$ DealDamage | DamageSource$ ParentTarget | OptionalDecider$ ParentTargetedController | NumDmg$ Y | DividerOnResolution$ ParentTargetedController | Defined$ Remembered | SubAbility$ DBDamageResolve | StackDescription$ None',
+    'SVar:DBDamageResolve:DB$ DamageResolve',
+    'SVar:X:Imprinted$CardPower',
+    'SVar:Y:Targeted$CardPower',
+  ].join('\n');
+  const wolf = (id, nm, pw, tg) => ({ key: id, name: nm, type: 'Creature — Wolf', cost: '', cmc: 0, power: pw, toughness: tg, text: '', textFr: null, img: null, layout: 'normal', faces: null });
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Master of the Wild Hunt', type: 'Creature — Human Shaman', cost: '{2}{G}{G}', cmc: 4, power: '3', toughness: '3', text, textFr: null, img: null, layout: 'normal', faces: null, forge },
+    [wA]: wolf(wA, 'Test Wolf A', '2', '2'),
+    [wB]: wolf(wB, 'Test Wolf B', '1', '2'),
+    [wT]: wolf(wT, 'Test Wolf C', '2', '2'),
+    [cible]: { key: cible, name: 'Test Cible', type: 'Creature — Bear', cost: '', cmc: 0, power: '2', toughness: '4', text: '', textFr: null, img: null, layout: 'normal', faces: null },
+  });
+  const s = H.game(db2);
+  const motwh = H.add(s, 'A', key, 'battlefield');
+  const wa = H.add(s, 'A', wA, 'battlefield');
+  const wb = H.add(s, 'A', wB, 'battlefield');
+  const wt = H.add(s, 'A', wT, 'battlefield'); s.cards[wt].tapped = true;
+  const bear = H.add(s, 'B', cible, 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: motwh, idx: 0 });
+  const it = s.stack.find((x) => x.key === key);
+  if (!it) return 'capacité non mise sur la pile';
+  if (!MT.Rules.tgtCands(s, 'A', it.sid, 0).some((x) => x.id === bear)) return 'la créature cible n’est pas proposée';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  let asked = 0;
+  for (let i = 0; i < 12 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.op && ch.op.op === 'fgDivide') { asked++; H.act(s, ch.pid, { type: 'choose', cid: ch.cid, value: ch.op.id === wa ? '2' : '0' }); }
+      else H.answer(s);
+      continue;
+    }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!asked) return 'aucune question de répartition des blessures de la cible';
+  if (!(s.cards[wa].tapped && s.cards[wb].tapped)) return 'les loups non engagés doivent être engagés';
+  if (!s.cards[wt].tapped) return 'le loup déjà engagé devait le rester';
+  if ((s.cards[bear].damage || 0) !== 3) return 'la cible doit avoir reçu 2 + 1 = 3 blessures : ' + (s.cards[bear].damage || 0);
+  if ((s.cards[wa].damage || 0) !== 2) return 'Test Wolf A doit recevoir 2 blessures : ' + (s.cards[wa].damage || 0);
+  if ((s.cards[wb].damage || 0) !== 0) return 'Test Wolf B ne doit rien recevoir (0 choisi) : ' + (s.cards[wb].damage || 0);
+  MT.Rules.sba(s);
+  if (H.zone(s, wa) !== 'graveyard') return 'Test Wolf A (2/2, 2 blessures) doit mourir';
+  if (H.zone(s, wb) !== 'battlefield') return 'Test Wolf B doit survivre';
+  if (H.zone(s, bear) !== 'battlefield') return 'Test Cible (2/4, 3 blessures) doit survivre';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
