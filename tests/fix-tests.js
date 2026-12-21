@@ -46870,5 +46870,51 @@ t('Glowspore Shaman : meule 3 puis un terrain du cimetière sur le dessus de la 
   return true;
 });
 
+// 1324. Gollum, Obsessed Stalker : « chaque adversaire qui a subi des blessures de combat de cette créature ce tour »
+// (déclencheur statique Forge DamageDone + effet nommé Forge appartenant au joueur blessé, Unique) lu par le filtre de
+// joueur « Opponent.HasCardsInCommand_Effect.named<X>_GE1 » ; fin de tour = perte de vie égale à la vie gagnée ce tour.
+t('Gollum, Obsessed Stalker : blessures de combat du nommé puis perte de vie en fin de tour (effet nommé Forge)', () => {
+  const key = 'test:gollumobsessed';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Gollum, Obsessed Stalker', type: 'Legendary Creature — Halfling Horror', cost: '{1}{B}', cmc: 2, power: '1', toughness: '1',
+    text: "Skulk (This creature can't be blocked by creatures with greater power.)\nAt the beginning of your end step, each opponent dealt combat damage this game by a creature named Gollum, Obsessed Stalker loses life equal to the amount of life you gained this turn.",
+    layout: 'normal', faces: null,
+    forge: "Name:Gollum, Obsessed Stalker\nK:Skulk\nT:Mode$ DamageDone | CombatDamage$ True | ValidSource$ Card.namedGollum; Obsessed Stalker | ValidTarget$ Player | Static$ True | Execute$ NoteDamaged\nSVar:NoteDamaged:DB$ Effect | Name$ Damaged by Gollum, Obsessed Stalker | Duration$ Permanent | EffectOwner$ TriggeredTarget | Unique$ True\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | Execute$ TrigLoseLife | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of your end step, each opponent dealt combat damage this game by a creature named Gollum, Obsessed Stalker loses life equal to the amount of life you gained this turn.\nSVar:TrigLoseLife:DB$ LoseLife | LifeAmount$ X | Defined$ Opponent.HasCardsInCommand_Effect.namedDamaged by Gollum; Obsessed Stalker_GE1\nSVar:X:Count$LifeYouGainedThisTurn",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2); s.players.A.life = 20; s.players.B.life = 40;
+    s.turn = { pid: 'A', n: 7, step: 'main2' }; s.prio = { pid: 'A', passed: [] };
+    const g = H.add(s, 'A', key, 'battlefield');
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key, targets: [] }, 'You gain 2 life.', s.cards[g]);
+    return { s, g };
+  };
+  // 1) blessures de combat de Gollum à B : effet nommé posé sur B (pas sur A), B perd 2 PV (la vie gagnée) en fin de tour
+  let r = setup();
+  MT.Rules.dealDamage(r.s, r.s.cards[r.g], 'A', { pid: 'B' }, 3, true);
+  const namesB = (r.s.players.B.fgEffNames || {})['Damaged by Gollum, Obsessed Stalker'] || 0;
+  if (namesB !== 1) return 'effet nommé du joueur blessé attendu à 1 : ' + JSON.stringify(r.s.players.B.fgEffNames || {});
+  if ((r.s.players.A.fgEffNames || {})['Damaged by Gollum, Obsessed Stalker']) return 'l’effet nommé ne doit pas appartenir au contrôleur';
+  r.s.turn.step = 'end'; r.s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(r.s, 'F:Phase', { pid: 'A', step: 'end' });
+  H.resolve(r.s);
+  if (r.s.players.B.life !== 35) return 'B doit perdre 2 PV (37 → 35) : ' + r.s.players.B.life;
+  if (r.s.players.A.life !== 22) return 'A ne perd pas de PV : ' + r.s.players.A.life;
+  // 2) sans blessure de combat de ce nommé : personne ne perd de vie
+  r = setup();
+  r.s.turn.step = 'end'; r.s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(r.s, 'F:Phase', { pid: 'A', step: 'end' });
+  H.resolve(r.s);
+  if (r.s.players.B.life !== 40) return 'sans blessure du nommé, B garde 40 PV : ' + r.s.players.B.life;
+  // 3) blessures NON de combat : pas de suivi
+  r = setup();
+  MT.Rules.dealDamage(r.s, r.s.cards[r.g], 'A', { pid: 'B' }, 2, false);
+  if (Object.keys(r.s.players.B.fgEffNames || {}).length) return 'blessures non de combat : aucun effet nommé attendu : ' + JSON.stringify(r.s.players.B.fgEffNames);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -417,6 +417,13 @@
   const fgNorm = (t) => String(t).replace(/^[A-Z][\w' -]{2,30} — /, '').replace(/\bNICKNAME\b/g, 'CARDNAME')
     .replace(/\bthis (creature|artifact|enchantment|land|permanent|spell|card|planeswalker|vehicle|aura|equipment|token)\b/gi, 'CARDNAME')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/ (him|her)( |$)/g, ' it$2').trim();
+  // « Opponent.HasCardsInCommand_Effect.named<X>_GE1 » (Gollum, Obsessed Stalker) : filtre de JOUEUR sur ses effets
+  // nommés Forge actifs (« DB$ Effect | Name$ X | EffectOwner$ … | Duration$ Permanent »), comptés par joueur dans
+  // players[pid].fgEffNames — l'équivalent des pseudo-cartes « Effect » que Forge range en zone de commandement.
+  const FG_HCC = /^(You|Opponent|Player(?:\.[A-Za-z]+)?)\.HasCardsInCommand_(.+)_(GE|LE|EQ|GT|LT)(\d+)$/;
+  const fgEffNameCount = (s, q, inner) => { const m = /^Effect(?:\.[A-Za-z]+)?[.+]?named(.+)$/.exec(String(inner).trim()); if (!m) return null;
+    const nm = fgNorm(m[1]); const P = q && s.players[q]; if (!P) return 0;
+    return Object.entries(P.fgEffNames || {}).reduce((a, [k, v]) => a + (fgNorm(k) === nm ? v : 0), 0); };
   // Paramètres d'un nœud Forge. Seuls les noms numérotés réellement lus sont reconnus (« DestinationZone2 »,
   // « LibraryPosition2 ») : un `ValidCards2` ignoré vaut mieux qu'un paramètre inconnu qui fait refuser la carte.
   // Capacité activée accordée par `Animate | Abilities$ <SVar>` : seul le nœud AB$ Mana avec un coût
@@ -507,7 +514,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|!?CardOwner|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { if (/^HasCardsInCommand_/.test(x)) { const h = FG_HCC.exec(ty + '.' + x); return !!h && /^Effect(?:\.[A-Za-z]+)?[.+]?named.+$/.test(h[2]); } const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|!?CardOwner|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -563,6 +570,14 @@
             if (!ok) return false;
           }
           return true;
+        }
+        // « Opponent.HasCardsInCommand_Effect.named<X>_GE1 » (Gollum, Obsessed Stalker) : ce joueur a au moins N
+        // effets nommés Forge actifs (players[pid].fgEffNames, pseudo-carte « Effect » de Forge).
+        const hccProp = props.find((x) => /^HasCardsInCommand_/.test(x));
+        if (hccProp) {
+          if (ty === 'You' && !you) return false; if (ty === 'Opponent' && you) return false;
+          const mh = /^HasCardsInCommand_(.+)_(GE|LE|EQ|GT|LT)(\d+)$/.exec(hccProp); if (!mh) return false;
+          const cnt = fgEffNameCount(s, o.pid, mh[1]); if (cnt == null || !fgCmp(cnt, mh[2], +mh[3])) return false;
         }
         // « Player.Chosen » (Black Vise, Sewer Nemesis) : le joueur choisi à l'arrivée de la source
         if (props.includes('Chosen')) return !!src && (o.pid === (s.cards[src.id] || src).chosenPlayer);
@@ -683,7 +698,7 @@
           if (ow && props.includes('!CardOwner') && o.pid === ow) return false;
           return true;
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x) && !/^wasAttackedThisTurnBy\s/.test(x) && x !== 'withMoreLandsThanYou').every((x) => (x === 'You' ? you : !you));
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x) && !/^wasAttackedThisTurnBy\s/.test(x) && !/^HasCardsInCommand_/.test(x) && x !== 'withMoreLandsThanYou').every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -1194,6 +1209,18 @@
       if (!t.eff || !/roll (?:a|one) d\d+\.?$/i.test(String(t.eff).trim())) continue;
       const rows = lines2(text).filter((x) => /^\d+\s*(?:[—–-]\s*\d+\s*)?\|/.test(String(x).trim()));
       if (rows.length && !rows.every((r) => String(t.eff).includes(r))) t.eff = String(t.eff).trim() + '\n' + rows.join('\n');
+    }
+    // Déclencheur STATIQUE Forge sans TriggerDescription (« T:Mode$ DamageDone … | Static$ True » — Gollum, Obsessed
+    // Stalker) : la capacité s'exécute tout de suite à l'événement (fire → Static$ True, sans la pile). Sans phrase
+    // Oracle à rapprocher, on l'ajoute dès que tout son script est compris.
+    for (const p of fts) {
+      if (p.Mode !== 'DamageDone' || p.Static !== 'True' || p.TriggerDescription || !p.Execute || used.has(p)) continue;
+      if (!fgTOk(sc, p, true)) continue;
+      if (FG_EFF_D > 3) continue;
+      FG_EFF_D++; let wS; try { wS = fgWhy(sc, p.Execute); } finally { FG_EFF_D--; }
+      if (wS) continue;
+      used.add(p);
+      out.push({ ev: 'F:DamageDone', fg: p, f: {}, cond: '', eff: '', text: '', fgx: p.Execute, fgDesc: null });
     }
     return trig.filter((t) => !replaced.has(t.text)).concat(out);
   }
@@ -8732,7 +8759,7 @@
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll', 'StoreResults', 'RerollResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes', 'TypesFromDefined', 'Note'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType', 'Description'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'Unique', 'SetChosenNumber', 'ImprintCards', 'TargetType', 'Description'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -8764,6 +8791,11 @@
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
     const mIR = /^(.+)\+IsRemembered$/.exec(sx);
     if (mIR) return fgDefOk(mIR[1]);
+    // « Player.Opponent+IsCorrupted » (Phyrexian Atlas) / « Opponent.IsCorrupted » (Feed the Infection, Ixhel) :
+    // un joueur corrompu a trois marqueurs poison ou plus
+    if (/^(?:Player\.)?(?:You|Opponent|Other|Player(?:\.(?:Opponent|Other))?)[.+]!?IsCorrupted$/.test(sx)) return true;
+    // « Opponent.HasCardsInCommand_Effect.named<X>_GE1 » (Gollum, Obsessed Stalker) : joueurs ayant l'effet nommé Forge
+    { const mHCC = FG_HCC.exec(sx); if (mHCC) return /^Effect(?:\.[A-Za-z]+)?[.+]?named.+$/.test(mHCC[2]); }
     if (/^Player(?:\.[A-Za-z]+)?(?:\+controls(?:Legendary\.)?[A-Za-z]+(?:_|\.)?(?:LE|GE|LT|GT|EQ)\d+)+$/.test(sx)) return true;
     // « RememberObjects$ ValidExile Card.ExiledWithSource+nonLand » (Court of Locthwain) : les cartes d'une zone
     // correspondant au filtre Forge (même forme que Defined$ ValidExile …)
@@ -9784,7 +9816,13 @@
     // « Effect | Duration$ Permanent | Name$ X » sans statique ni remplacement : opérande nommé de Forge, compté par
     // « Count$ValidCommand Effect.YouCtrl+namedX » (Yidaro : un par cyclage ; Approach of the Second Sun). Rien à afficher :
     // un compteur sur le joueur (players[pid].fgEffNames).
-    if (!names.length && !out.length && p.Name && Object.keys(p).every((k) => ['DB', 'Name', 'Duration', 'SubAbility'].includes(k)) && FG_EDUR[dur] === null) return [{ k: 'named' }];
+    if (!names.length && !out.length && p.Name && Object.keys(p).every((k) => ['DB', 'Name', 'Duration', 'SubAbility', 'EffectOwner', 'Unique'].includes(k)) && FG_EDUR[dur] === null) {
+      // « EffectOwner$ TriggeredTarget » (Gollum) : l'effet nommé appartient au joueur ciblé par le déclencheur ;
+      // « Unique$ True » : un seul exemplaire par joueur (ne se cumule pas).
+      if (p.EffectOwner && !fgDefOk(p.EffectOwner)) return 'def ' + p.EffectOwner;
+      if (p.Unique != null && !/^(?:True|False)$/.test(p.Unique)) return 'param Effect.Unique';
+      return [{ k: 'named' }];
+    }
     if (!names.length && !out.length) return 'sans statique';
     const REM = /^(Card|Permanent|Land|Creature)\.(?:IsRemembered|nonLand\+IsRemembered)(?:\+[A-Za-z0-9!]+)*$/; // « Card.IsRemembered+Red+nonLand » (Chandra, Dressed to Kill)
     const only = (st, ks) => Object.keys(st).every((k) => ks.includes(k));
@@ -11451,6 +11489,10 @@
             case 'Enchanted': case 'Equipped': add(me.attachedTo ? { card: cardOf(me.attachedTo) } : null); break;
             default: { const mTF = /^Targeted\.(.+)$/.exec(d0); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible parente filtrée par un type
               if (mTF) { for (const o of defd('Targeted')) if (o.card && fgValid(s, me, mTF[1], { card: o.card })) add(o); break; }
+              { const mHCC = FG_HCC.exec(d0); if (mHCC) { // « Defined$ Opponent.HasCardsInCommand_Effect.named<X>_GE1 » (Gollum) : joueurs ayant l'effet nommé
+                const pool = mHCC[1] === 'You' ? [ctrl] : mHCC[1] === 'Opponent' ? opps : living(s);
+                for (const q of pool) { const k0 = fgEffNameCount(s, q, mHCC[2]); if (k0 != null && fgCmp(k0, mHCC[3], +mHCC[4])) add({ pid: q }); }
+                break; } }
               const vm = d0.match(/^Valid(Graveyard|Hand|Exile)? (.+)$/); if (!vm) break; // « ValidGraveyard Creature.YouOwn » : tous les objets correspondants
               const z = { Graveyard: 'graveyard', Hand: 'hand', Exile: 'exile' }[vm[1]];
               (z ? [].concat(...s.order.map((q) => s.players[q].zones[z])).map((id) => s.cards[id]) : bfCards(s)).filter((c) => c && fgValid(s, me, vm[2], { card: c })).forEach((c) => add({ card: c })); }
@@ -13911,8 +13953,16 @@
           const redMay = ef.reduce((a, x) => (x.k === 'fgReduceMay' ? +(x.st.Amount || 1) : a), 0);
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, impHost: impHost0, kws: kws0 } of ef) { const st = st0 || { tp };
             if (k === 'named') { // « Effect | Name$ … | Duration$ Permanent » : compteur d'effet nommé (Count$ValidCommand Effect.YouCtrl+named…)
-              const nm = String(p.Name || '').trim(); const P0 = s.players[ctrl];
-              if (nm && P0) { P0.fgEffNames = P0.fgEffNames || {}; P0.fgEffNames[nm] = (P0.fgEffNames[nm] || 0) + 1; }
+              const nm = String(p.Name || '').trim();
+              // « EffectOwner$ TriggeredTarget » (Gollum) : l'effet appartient au joueur ciblé, pas au contrôleur de la
+              // capacité ; « Unique$ True » : un seul exemplaire (ne se cumule pas quand la même cible est blessée encore).
+              const ownP = p.EffectOwner ? [...new Set(defd(p.EffectOwner).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q) => q && s.players[q]))] : [ctrl];
+              for (const q of (ownP.length ? ownP : [ctrl])) { const P0 = s.players[q];
+                if (!nm || !P0) continue;
+                P0.fgEffNames = P0.fgEffNames || {};
+                if (/^True$/i.test(p.Unique || '') && P0.fgEffNames[nm]) continue;
+                P0.fgEffNames[nm] = (P0.fgEffNames[nm] || 0) + 1;
+              }
               continue;
             }
             if (k === 'gainActsMem') { // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental)
