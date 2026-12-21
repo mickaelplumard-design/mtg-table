@@ -4226,6 +4226,31 @@
     const has = Object.keys(k).some((x) => k[x] && /^hexFrom:/.test(x)); if (!has) return false;
     return permColors(s, src).some((x) => k['hexFrom:' + x]);
   }
+  // « … your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities
+  // you control as though they didn't have hexproof » (Detection Tower, Kaya, Glaring Spotlight, Nowhere to Run) :
+  // statique Forge IgnoreHexproof (permanente ou portée par un effet temporaire), qui ne lève QUE la défense
+  // talismanique — jamais le linceul. `x` = { id } pour un permanent, { pid } pour un joueur.
+  function ignoresHex(s, pid, x) {
+    if (!pid || !x) return false;
+    const whoOk = (o, p) => { const a = p.Activator; if (!a || a === 'You') return o.ctrl === pid; if (a === 'Player') return true; if (a === 'Opponent') return o.ctrl !== pid; return fgValid(s, o, a, { pid }); };
+    const hit = (src, spec) => {
+      if (x.id && s.cards && s.cards[x.id]) return fgValid(s, src, spec || 'Card', { card: s.cards[x.id] });
+      if (!x.id && x.pid) return fgValid(s, src, spec || 'Player', { pid: x.pid });
+      return false;
+    };
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+      if (st.scope !== 'fg:IgnoreHexproof') continue; const p = st.fg;
+      if (!whoOk(o, p)) continue;
+      if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+      if (hit(o, p.ValidEntity)) return true;
+    }
+    for (const e of (s.fgEff || [])) {
+      if (e.k !== 'ignoreHex' || e.pid !== pid) continue;
+      if (e.until === 'turn' && s.turn && e.n !== s.turn.n) continue;
+      if (hit({ id: e.srcId, ctrl: e.pid }, e.fg)) return true;
+    }
+    return false;
+  }
   // Détacher un équipement / une aura de son porteur (Akiri, « unattach »)
   // « Whenever CARDNAME becomes unattached from a permanent » (Grafted Exoskeleton, Grafted Wargear) :
   // l'événement part quand un équipement / une aura QUITTE son hôte ou passe sur un autre, l'objet restant en jeu.
@@ -5976,7 +6001,7 @@
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
       if (legPid && cantTargetStatic(s, c, legPid)) return false;
-      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== legPid && !fgIgnoreHex(s, c))) && !protects(s, c, src);
+      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== legPid && !(fgIgnoreHex(s, c) || ignoresHex(s, legPid, x)))) && !protects(s, c, src);
     };
     // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
     // « ou un permanent / ou un joueur » rouvre les deux autres familles (Return target spell or permanent…).
@@ -9856,6 +9881,11 @@
       else if (st.Mode === 'AssignNoCombatDamage' && /^(?:Card\.EffectSource|Card\.IsRemembered)$/.test(String(st.ValidCard || ''))
         && (eot || /EffectSource/.test(String(st.ValidCard))) && only(st, ['Mode', 'ValidCard', 'Description'])
         && (/EffectSource/.test(String(st.ValidCard)) || p.RememberObjects)) out.push({ k: 'noDmg', st });
+      // « Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of
+      // spells and abilities you control as though they didn't have hexproof » (Detection Tower) : statique Forge
+      // IgnoreHexproof portée par l'effet, lue par le ciblage (tgtCands / setTargets via ignoresHex).
+      else if (st.Mode === 'IgnoreHexproof' && /^You$/.test(st.Activator || 'You') && st.ValidEntity && fgKnown(st.ValidEntity) && FG_EDUR[dur] !== null
+        && only(st, ['Mode', 'Activator', 'ValidEntity', 'Description'])) out.push({ k: 'ignoreHex', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -13918,6 +13948,10 @@
             if (k === 'noDmg') { // « EFFECTSOURCE / la créature mémorisée n'assigne aucune blessure de combat ce tour-ci » (Bone Dancer, Delif's Cone)
               const tgD = /EffectSource/.test(String(st.ValidCard || '')) ? [me].filter(onBf) : rem.filter(onBf);
               for (const c2 of tgD) { c2.noCombatDmgT = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 n'assigne aucune blessure de combat ce tour-ci (§0).`, [c2.key, me.key]); }
+            }
+            if (k === 'ignoreHex') { // « Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn't have hexproof » (Detection Tower)
+              s.fgEff = (s.fgEff || []).concat({ k: 'ignoreHex', pid: ctrl, ctrl, srcId: me.id, fg: st.ValidEntity, until, n: n0 });
+              L(s, ctrl, `${pn(s, ctrl)} peut cibler les adversaires et leurs permanents ayant la défense talismanique comme s'ils ne l'avaient pas ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key]);
             }
             if (k === 'trig') {
               const id = 'c' + s.nextId++;              const m = String(st.tp.TriggerDescription || '').match(/^((?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
@@ -27090,7 +27124,7 @@
           if (it.flashTgt && (c.ctrl !== it.ctrl || !fgValid(s, { ctrl: it.ctrl }, it.flashTgt, { card: c, spellCtrl: it.ctrl }))) { warn(s, pid, `§0 ne cible qu'un permanent que tu contrôles (flash conditionnel).`, [c.key]); return false; }
           const k = kwOf(s, c);
           if (it.ctrl && cantTargetStatic(s, c, it.ctrl)) { warn(s, pid, `§0 ne peut pas être ciblé(e) par un adversaire.`, [c.key]); return false; }
-          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== it.ctrl && !fgIgnoreHex(s, c))) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
+          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== it.ctrl && !(fgIgnoreHex(s, c) || ignoresHex(s, it.ctrl, x)))) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
           if (protects(s, c, s.cards[it.cardId || it.srcId])) { warn(s, pid, `§0 a la protection contre §1 : pas une cible légale.`, [c.key, it.key]); return false; }
           return true;
         });

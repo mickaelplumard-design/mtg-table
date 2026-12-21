@@ -45746,5 +45746,67 @@ t("Friday — Delif's Cone : attaque non bloquée, gain de PV optionnel égal à
   return true;
 });
 
+// Detection Tower : « Until end of turn, your opponents and creatures your opponents control with hexproof can be the
+// targets of spells and abilities you control as though they didn't have hexproof. » (Forge : AB$ Effect | StaticAbilities$
+// STLoseAB ; SVar:STLoseAB:Mode$ IgnoreHexproof | Activator$ You | ValidEntity$ Opponent,Creature.OppCtrl).
+t('Detection Tower : lève la défense talismanique adverse jusqu’à la fin du tour', () => {
+  const key = 'test:detectiontower';
+  const FG = 'Name:Detection Tower\nManaCost:no cost\nTypes:Land\n' +
+    'A:AB$ Mana | Cost$ T | Produced$ C | SpellDescription$ Add {C}.\n' +
+    'A:AB$ Effect | Cost$ 1 T | StaticAbilities$ STLoseAB | SpellDescription$ Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn\'t have hexproof.\n' +
+    'SVar:STLoseAB:Mode$ IgnoreHexproof | Activator$ You | ValidEntity$ Opponent,Creature.OppCtrl | Description$ Your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn\'t have hexproof.';
+  const TXT = "{T}: Add {C}.\n{1}, {T}: Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn't have hexproof.";
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Detection Tower', type: 'Land', text: TXT, cost: '', cmc: 0, power: null, toughness: null, layout: 'normal', faces: null, forge: FG } });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(db2);
+    const tower = H.add(s, 'A', key, 'battlefield');
+    const pl = H.add(s, 'A', k('Plains'), 'battlefield');
+    const adv = H.add(s, 'B', k('Grizzly Bears'), 'battlefield', { permKw: { hexproof: true } });
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    return { s, tower, pl, adv, bolt };
+  };
+  const castBolt = (s, bolt) => {
+    H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+    const it = (s.stack || []).find((x) => x.cardId === bolt);
+    if (!it) return { err: 'bolt non sur la pile : ' + H.log(s, 6) };
+    return { it, ids: (MT.Rules.tgtCands(s, 'A', it.sid) || []).map((x) => x.id).filter(Boolean) };
+  };
+  // 1) Sans activation : la défense talismanique bloque le ciblage par le sort de A.
+  {
+    const { s, adv, bolt } = mk();
+    if (!MT.Rules.kwOf(s, s.cards[adv]).hexproof) return 'la créature adverse doit avoir la défense talismanique';
+    const r = castBolt(s, bolt);
+    if (r.err) return r.err;
+    if (r.ids.includes(adv)) return 'sans activation, la créature avec défense talismanique est proposée à tort';
+  }
+  // 2) Avec activation ({1}, {T}) : l'adversaire hexproof devient ciblable, le sort le blesse et le tue.
+  {
+    const { s, tower, pl, adv, bolt } = mk();
+    H.act(s, 'A', { type: 'tapMana', id: pl });
+    H.act(s, 'A', { type: 'activate', id: tower, idx: 1 });
+    H.resolve(s);
+    if (!(s.fgEff || []).some((e) => e.k === 'ignoreHex')) return 'effet ignoreHex absent : ' + H.log(s, 8);
+    const r = castBolt(s, bolt);
+    if (r.err) return r.err;
+    if (!r.ids.includes(adv)) return 'après activation, la créature hexproof reste non ciblable : ' + JSON.stringify(r.ids);
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: r.it.sid, targets: [{ id: adv }] });
+    H.resolve(s);
+    if (H.zone(s, adv) !== 'graveyard') return 'le sort n’a pas touché la créature (zone ' + H.zone(s, adv) + ') : ' + H.log(s, 10);
+    if (/✋/.test(H.log(s, 12).join(' '))) return '✋ dans le journal : ' + H.log(s, 14);
+    // 3) Fin du tour : l'effet s'efface et la défense talismanique bloque de nouveau.
+    H.nextTurn(s);
+    if ((s.fgEff || []).some((e) => e.k === 'ignoreHex')) return 'l’effet ignoreHex survit à la fin du tour';
+    const adv2 = H.add(s, 'B', k('Hill Giant'), 'battlefield', { permKw: { hexproof: true } });
+    const bolt2 = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    s.stack = [{ sid: 's9', cardId: bolt2, srcId: bolt2, text: 'Lightning Bolt deals 3 damage to any target.', tText: 'Lightning Bolt deals 3 damage to any target.', op: 'damage', ctrl: 'A', name: 'Lightning Bolt' }];
+    const ids2 = (MT.Rules.tgtCands(s, 'A', 's9') || []).map((x) => x.id).filter(Boolean);
+    if (ids2.includes(adv2)) return 'à la fin du tour, la défense talismanique est encore ignorée';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
