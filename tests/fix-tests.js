@@ -43855,5 +43855,57 @@ SVar:X:Remembered$DifferentCardManaCost`;
   return true;
 });
 
+// 1235. Aven Heartstabber : statique Forge conditionnelle (CheckSVar X, SVarCompare GE5) sur
+// Count$ValidGraveyard Card.YouOwn$DifferentCardManaCost — +2/+2 et contact mortel dès cinq valeurs de mana
+// différentes parmi les cartes de VOTRE cimetière (les doublons et le cimetière adverse ne comptent pas) ;
+// le déclencheur de mort meule deux cartes puis en pioche une.
+t('Aven Heartstabber : cinq valeurs de mana différentes dans votre cimetière → +2/+2 et contact mortel', () => {
+  const forgeAven = [
+    'Name:Aven Heartstabber',
+    'K:Flying',
+    'S:Mode$ Continuous | AffectedDefined$ Self | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Deathtouch | CheckSVar$ X | SVarCompare$ GE5 | Description$ As long as there are five or more mana values among cards in your graveyard, CARDNAME gets +2/+2 and has deathtouch.',
+    'SVar:X:Count$ValidGraveyard Card.YouOwn$DifferentCardManaCost',
+    'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When CARDNAME dies, mill two cards, then draw a card.',
+    'SVar:TrigMill:DB$ Mill | NumCards$ 2 | Defined$ You | SubAbility$ TrigDraw',
+    'SVar:TrigDraw:DB$ Draw | Defined$ You',
+  ].join('\n');
+  const dbA = Object.assign({}, db, {
+    aven: { key: 'aven', name: 'Aven Heartstabber', type: 'Creature — Bird Assassin', power: '1', toughness: '1', cmc: 2,
+      text: "Flying\nAs long as there are five or more mana values among cards in your graveyard, this creature gets +2/+2 and has deathtouch.\nWhen this creature dies, mill two cards, then draw a card.", forge: forgeAven },
+    a_mv0: { key: 'a_mv0', name: 'Carte MV 0', type: 'Instant', cmc: 0, text: '' },
+    a_mv1: { key: 'a_mv1', name: 'Carte MV 1', type: 'Instant', cmc: 1, text: '' },
+    a_mv1b: { key: 'a_mv1b', name: 'Autre carte MV 1', type: 'Instant', cmc: 1, text: '' },
+    a_mv2: { key: 'a_mv2', name: 'Carte MV 2', type: 'Instant', cmc: 2, text: '' },
+    a_mv3: { key: 'a_mv3', name: 'Carte MV 3', type: 'Instant', cmc: 3, text: '' },
+    a_mv4: { key: 'a_mv4', name: 'Carte MV 4', type: 'Instant', cmc: 4, text: '' },
+    b_mv5: { key: 'b_mv5', name: 'Carte adverse MV 5', type: 'Instant', cmc: 5, text: '' },
+    a_lib: { key: 'a_lib', name: 'Carte de bibliothèque', type: 'Instant', cmc: 1, text: '' },
+  });
+  const s = H.game(dbA);
+  const aven = H.add(s, 'A', 'aven', 'battlefield');
+  const st0 = () => { MT.Rules.sba(s); const q = MT.Rules.pt(s, s.cards[aven]); return { p: q.p, t: q.t, dt: !!MT.Rules.kwOf(s, s.cards[aven]).deathtouch }; };
+  // quatre valeurs différentes (0,1,2,3) chez A + une cinquième valeur (5) dans le cimetière adverse
+  for (const key of ['a_mv0', 'a_mv1', 'a_mv2', 'a_mv3']) H.add(s, 'A', key, 'graveyard');
+  H.add(s, 'B', 'b_mv5', 'graveyard');
+  let st = st0();
+  if (st.p !== 1 || st.t !== 1 || st.dt) return 'quatre valeurs de mana (et une 5e chez l’adversaire) : la créature doit rester 1/1 sans contact mortel : ' + JSON.stringify(st);
+  // une seconde carte de valeur 1 : un doublon ne crée pas une nouvelle valeur
+  H.add(s, 'A', 'a_mv1b', 'graveyard');
+  st = st0();
+  if (st.p !== 1 || st.t !== 1 || st.dt) return 'une valeur de mana en double ne doit pas déclencher la statique : ' + JSON.stringify(st);
+  // cinquième valeur différente (4) dans VOTRE cimetière : +2/+2 et contact mortel
+  H.add(s, 'A', 'a_mv4', 'graveyard');
+  st = st0();
+  if (st.p !== 3 || st.t !== 3 || !st.dt) return 'cinq valeurs différentes : +2/+2 et contact mortel attendus : ' + JSON.stringify(st);
+  // décès : meule deux cartes puis en pioche une (bibliothèque garnie pour la pioche)
+  for (let i = 0; i < 4; i++) H.add(s, 'A', 'a_lib', 'library');
+  const lib0 = s.players.A.zones.library.length, hand0 = s.players.A.zones.hand.length;
+  MT.Rules.dealDamage(s, s.cards[aven], 'A', s.cards[aven], 3, false); MT.Rules.sba(s); H.resolve(s, 5);
+  if (s.players.A.zones.battlefield.includes(aven)) return 'la créature blessée mortellement doit quitter le champ de bataille';
+  if (s.players.A.zones.library.length !== lib0 - 3) return `meule 2 puis pioche 1 : bibliothèque ${lib0} → ${s.players.A.zones.library.length}`;
+  if (s.players.A.zones.hand.length !== hand0 + 1) return `meule 2 puis pioche 1 : main ${hand0} → ${s.players.A.zones.hand.length}`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -8647,7 +8647,7 @@
     if (/^Count\$CountersRemovedThisTurn [A-Z0-9]+ (?:You|Player)$/.test(base)) return true; // « payé ou perdu au moins 4 {E} ce tour-ci » (Izzet Generatorium)
     // « Count$ValidCommand Effect.YouCtrl+namedWandering Effect » : effets nommés créés par « DB$ Effect | Name$ … »
     if (/^Count\$ValidCommand Effect(?:\.[A-Za-z]+)?\+named.+$/.test(base)) return true;
-    const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames)?$/);
+    const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames|\$DifferentCardManaCost)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
     { const m3 = base.match(/^Count\$LastStateBattlefield (.+)$/); if (m3) return fgKnown(m3[1]); } // « au champ de bataille avant l'arrivée » (Aeve)
     return false;
@@ -9125,7 +9125,7 @@
       n = s.order.reduce((a, q) => a + ((mm[1] === 'OppCtrl' ? q !== you : q === you) ? (((s.players[q] || {}).fgEffNames || {})[nm] || 0) : 0), 0);
     }
     else {
-      const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(?:\$(Greatest)?Card(Power|Toughness|ManaCost)|\$(Colors)|\$(CardTypes)|\$CardCounters\.([A-Z0-9]+)|\$(DifferentCardNames))?$/);
+      const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(?:\$(Greatest)?Card(Power|Toughness|ManaCost)|\$(Colors)|\$(CardTypes)|\$CardCounters\.([A-Z0-9]+)|\$(DifferentCardNames)|\$(DifferentCardManaCost))?$/);
       const ZN = { Hand: 'hand', Graveyard: 'graveyard', Exile: 'exile', Library: 'library', Battlefield: 'battlefield', Stack: 'stack' }; const zs = !cv[1] ? ['battlefield'] : cv[1] === 'All' ? ['battlefield', 'graveyard', 'hand', 'exile', 'library'] : cv[1].split(',').map((z) => ZN[z]);
       // « Card.TopLibrary » (Gollum, Scheming Guide : « la carte du dessus de ta bibliothèque ») : seule la carte du sommet compte
       const topOnly = String(cv[2]).split(/[^A-Za-z]+/).includes('TopLibrary');
@@ -9142,7 +9142,8 @@
         && (!rpF || (s.combat && s.combat.attackers && ctx.remP != null && s.combat.attackers[c.id] === ctx.remP)));
       // « $GreatestCardPower » : la plus grande valeur ; « $CardPower » : la somme
       const val = (c) => cv[4] === 'ManaCost' ? (s.db[c.key] || {}).cmc || 0 : cv[4] === 'Power' ? pt(s, c).p : pt(s, c).t;
-      if (cv[8]) { const nm = new Set(hit.map((c) => (s.db[c.key] || {}).name || c.key)); n = nm.size; } // « $DifferentCardNames » (Maze's End : 10 portes de noms différents)
+      if (cv[9]) { n = new Set(hit.map((c) => (s.db[c.key] || {}).cmc || 0)).size; } // « $DifferentCardManaCost » (Aven Heartstabber : nombre de valeurs de mana différentes au cimetière)
+      else if (cv[8]) { const nm = new Set(hit.map((c) => (s.db[c.key] || {}).name || c.key)); n = nm.size; } // « $DifferentCardNames » (Maze's End : 10 portes de noms différents)
       else if (cv[6]) { const ty = new Set(); for (const c of hit) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (isType(s.db, c, x)) ty.add(x); n = ty.size; }
       else if (cv[7]) { const k2 = FG_CTR[cv[7]] || cv[7].toLowerCase(); n = hit.reduce((a, c) => a + ((c.counters || {})[k2] || 0), 0); }
       else n = cv[5] ? new Set([].concat(...hit.map((c) => permColors(s, c)))).size : !cv[4] ? hit.length : cv[3] ? Math.max(0, ...hit.map(val)) : hit.reduce((a, c) => a + val(c), 0);
