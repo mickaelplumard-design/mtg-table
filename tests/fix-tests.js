@@ -50050,5 +50050,38 @@ t('Shimmerwilds Growth : le terrain enchanté prend la couleur choisie (statique
   return true;
 });
 
+t('Show of Confidence : copie le sort une fois par autre éphémère/rituel lancé ce tour-ci (Forge, !CastSaSource)', () => {
+  const SC = 'showConfTest';
+  const TXT = 'When you cast this spell, copy it for each other instant and sorcery spell you\'ve cast this turn. You may choose new targets for the copies.\nPut a +1/+1 counter on target creature. It gains vigilance until end of turn.';
+  const FORGE = 'Name:Show of Confidence\nManaCost:1 W\nTypes:Instant\nT:Mode$ SpellCast | ValidCard$ Card.Self | Execute$ TrigCopy | TriggerDescription$ When you cast this spell, copy it for each other instant and sorcery spell you\'ve cast this turn. You may choose new targets for the copies.\nSVar:TrigCopy:DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ X | MayChooseTarget$ True\nSVar:X:Count$ThisTurnCast_Instant.YouCtrl+!CastSaSource,Sorcery.YouCtrl\nA:SP$ PutCounter | ValidTgts$ Creature | CounterType$ P1P1 | CounterNum$ 1 | SubAbility$ DBPump | SpellDescription$ Put a +1/+1 counter on target creature.\nSVar:DBPump:DB$ Pump | Defined$ Targeted | KW$ Vigilance\nOracle:' + TXT.replace(/\n/g, '\\n');
+  const db2 = Object.assign({}, db);
+  db2[SC] = { key: SC, name: 'Show of Confidence', nameFr: null, img: null, type: 'Instant', text: TXT, cost: '{1}{W}', cmc: 2, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null, forge: FORGE };
+  const essai = (autres) => {
+    const s = H.game(db2);
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    for (const l of ['Plains', 'Plains', 'Mountain', 'Mountain']) { const id = H.add(s, 'A', k(l), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id }); }
+    for (let i = 0; i < autres; i++) {
+      const b = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+      const mt = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: mt });
+      H.act(s, 'A', { type: 'cast', id: b });
+      const it0 = s.stack.find((x) => x.kind === 'spell');
+      if (it0) H.act(s, 'A', { type: 'setTargets', sid: it0.sid, targets: [{ pid: 'B' }] });
+      H.resolve(s);
+    }
+    const sc = H.add(s, 'A', SC, 'hand');
+    H.act(s, 'A', { type: 'cast', id: sc });
+    const it = s.stack.find((x) => x.kind === 'spell' && x.key === SC);
+    if (!it) throw new Error('Show of Confidence n’est pas allé sur la pile');
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    const y = H.yes; H.yes = false; H.resolve(s); H.yes = y;
+    return { n: (s.cards[bear].counters || {})['+1/+1'] || 0, vig: !!MT.Rules.kwOf(s, s.cards[bear]).vigilance };
+  };
+  const deux = essai(2), zero = essai(0);
+  if (deux.n !== 3) return '2 autres sorts lancés → ' + deux.n + ' marqueurs (3 attendus : original + 2 copies)';
+  if (!deux.vig) return 'la créature ciblée n’a pas la vigilance';
+  if (zero.n !== 1) return 'aucun autre sort → ' + zero.n + ' marqueur (1 attendu : le sort ne se copie pas lui-même)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
