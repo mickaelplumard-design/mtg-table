@@ -48950,5 +48950,46 @@ t('Friday : Niv-Mizzet, Supreme — jump-start accordé aux sorts bicolores du c
   return true;
 });
 
+// Friday — O-Naginata : « This Equipment can be attached only to a creature with power 3 or greater. »
+// (Forge CantAttach | ValidCard$ Card.Self | Target$ Creature.powerLT3). L'équipement ne propose ni n'accepte
+// une créature de force < 3 ; il s'attache à une créature de force 3+ et lui donne +3/+0 et piétinement.
+t('Friday — O-Naginata : CantAttach, équipement seulement sur une créature de force 3 ou plus', () => {
+  const key = 'test:o-naginata';
+  const SCRIPT = "Name:O-Naginata\nK:Equip:2\nS:Mode$ CantAttach | ValidCard$ Card.Self | Target$ Creature.powerLT3 | Description$ CARDNAME can be attached only to a creature with power 3 or greater.\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 3 | AddKeyword$ Trample | Description$ Equipped creature gets +3/+0 and has trample.";
+  const card = { key, name: 'O-Naginata', type: 'Artifact — Equipment', cost: '{1}', cmc: 1,
+    text: 'This Equipment can be attached only to a creature with power 3 or greater.\nEquipped creature gets +3/+0 and has trample.\nEquip {2}',
+    forge: SCRIPT };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');   // 2/2
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');      // 3/3
+  const eq = H.add(s, 'A', key, 'battlefield');
+  for (const l of H.lands(s, 'A', k('Forest'), 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+  const idx = (MT.Rules.info(s.db, s.cards[eq]).acts || []).findIndex((a) => a.equip);
+  if (idx < 0) return 'capacité d’équipement absente';
+  const chk = MT.Rules.activateCheck(s, 'A', eq, idx, {});
+  if (!chk.ok) return 'activation refusée : ' + JSON.stringify(chk);
+  H.act(s, 'A', { type: 'activate', id: eq, idx });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === eq);
+  if (!it) return 'la capacité d’équipement n’est pas sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid).map((x) => x.id);
+  if (cands.includes(bears)) return 'Grizzly Bears (2/2) est proposé malgré la restriction de force';
+  if (!cands.includes(giant)) return 'Hill Giant (3/3) n’est pas proposé : ' + JSON.stringify(cands);
+  // cibler la force 2 : refusé, la question reste ouverte
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+  if ((it.targets || []).length) return 'la cible de force 2 a été acceptée : ' + JSON.stringify(it.targets);
+  // cibler la force 3 : accepté
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: giant }] });
+  H.resolve(s); MT.Rules.sba(s);
+  if (s.cards[eq].attachedTo !== giant) return 'O-Naginata n’est pas attaché à Hill Giant (attachedTo=' + s.cards[eq].attachedTo + ')';
+  const pg = MT.Rules.pt(s, s.cards[giant]);
+  if (pg.p !== 6 || pg.t !== 3) return `Hill Giant équipé = ${pg.p}/${pg.t} (6/3 attendu)`;
+  if (!MT.Rules.kwOf(s, s.cards[giant]).trample) return 'la créature équipée n’a pas piétinement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2172,7 +2172,7 @@
         WitherDamage: 'ValidCard', InfectDamage: 'ValidTarget', ManaBurn: 'ValidPlayer',
         CantPreventDamage: 'ValidSource', CanAttackDefender: 'ValidCard', MinMaxBlocker: 'ValidCard', AttackRestrict: 'ValidDefender', BlockRestrict: 'ValidCard', UnspentMana: 'ValidPlayer',
         SurveilNum: 'ValidPlayer', GainLifeRadiation: 'ValidPlayer', Devotion: 'ValidPlayer', AttackRequirement: 'ValidCard|ValidAttacker',
-        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget|ValidSource', FlipCoinDoubler: 'ValidPlayer', IgnoreHexproof: 'ValidEntity', FlipCoinMod: 'ValidPlayer' };
+        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget|ValidSource', FlipCoinDoubler: 'ValidPlayer', IgnoreHexproof: 'ValidEntity', FlipCoinMod: 'ValidPlayer', CantAttach: 'ValidCard' };
       // paramètres propres à certains modes (et leur forme acceptée)
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^(\d+|All)$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
@@ -2182,7 +2182,7 @@
         CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
         CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner|Player\.attackedBySourceThisTurn))*$/ },
         MustAttack: { MustAttack: /^(?:You|Player|Opponent|Player\.(?:Opponent|Other|Chosen|You)|ChosenPlayer|CardOwner|EnchantedController)(?:\.life(?:EQ|GE|LE|GT|LT)X)?$/ }, // direction imposée : Galactus (« Opponent.lifeEQX »), Public Enemy (« EnchantedController »)…
-      };
+        CantAttach: { Target: /^(?:Card\.)?Self$|^[A-Z][A-Za-z]+\.[A-Za-z0-9+!_.]+$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
       // simple et partager les mêmes paramètres ; la statique est ensuite enregistrée sous chaque mode.
       const fgModes = (p) => { const q = String(p.Mode || '').split(',').map((x) => x.trim()).filter(Boolean); return q.length ? q : ['']; };
@@ -6005,7 +6005,43 @@
     const sub = ty.toLowerCase();
     return words.some((w) => new RegExp('\\b' + w, 'i').test(sub));
   }
-  function targetLegal(s, text, x, pid) {
+  // Statiques Forge « CantAttach » : la carte `a` (équipement ou aura) ne peut pas être attachée à `host`.
+  //  - ValidCard$ Card.Self : c'est `a` elle-même qui ne s'attache qu'aux cartes hors du filtre Target
+  //    (O-Naginata : Target$ Creature.powerLT3 → « can be attached only to a creature with power 3 or greater »).
+  //  - sinon : la statique portée par `o` interdit d'attacher à Target les cartes qui correspondent à ValidCard
+  //    (Anti-Magic Aura / Consecrate Land : Aura.Other → Creature.EnchantedBy ; Goblin Brawler : Card.Equipment → Card.Self).
+  // « Creature.powerLT3 » : fgValid le traite de façon permissive (filtre Kamiz), on l'évalue ici précisément.
+  function cantAttachPowerOk(s, o, spec, host) {
+    const mm = /^Creature\.power(GE|LE|EQ|GT|LT)(\d+)$/i.exec(String(spec || '').trim());
+    if (mm) return fgCmp(pt(s, host).p, mm[1].toUpperCase(), +mm[2]);
+    return fgValid(s, o, String(spec), { card: host });
+  }
+  function cantAttach(s, a, host) {
+    if (!a || !host || a.id === host.id) return false;
+    const condOk = (o, st) => { try { return fgCond(s, o, st.sc, st.fg || {}, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); } catch (e) { return true; } };
+    const selfT = (v) => /^(?:Card\.)?Self$/i.test(String(v || '').trim());
+    for (const st of (info(s.db, a).statics || [])) {
+      if (!st || st.scope !== 'fg:CantAttach' || !st.fg) continue;
+      const p = st.fg;
+      if (!selfT(p.ValidCard) || !p.Target || !condOk(a, st)) continue;
+      try { if (cantAttachPowerOk(s, a, String(p.Target), host)) return true; } catch (e) {}
+    }
+    for (const o of bfCards(s)) {
+      if (!o || o.id === a.id) continue;
+      for (const st of (info(s.db, o).statics || [])) {
+        if (!st || st.scope !== 'fg:CantAttach' || !st.fg) continue;
+        const p = st.fg;
+        if (selfT(p.ValidCard) || !p.ValidCard || !p.Target || !condOk(o, st)) continue;
+        try {
+          if (!fgValid(s, o, String(p.ValidCard), { card: a })) continue;
+          const tg = String(p.Target).trim();
+          if (selfT(tg) ? host.id === o.id : fgValid(s, o, tg, { card: host })) return true;
+        } catch (e) {}
+      }
+    }
+    return false;
+  }
+  function targetLegal(s, text, x, pid, src) {
     // Le descripteur BRUT garde « you control » / « an opponent controls » : la découpe ci-dessous les
     // retire, et c'était la cause des cibles trop larges (« target creature you control » proposait tout).
     const bruts = [...String(text || '').matchAll(/\b(any target|target (?:[a-z]+, )+(?:or|and\/or|and) [a-z]+|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase());
@@ -6044,6 +6080,7 @@
       // « Halfling »…) quand la capacité en porte une.
       if (pid && /^attach\b[^.]*\bto target\b/i.test(String(text || ''))) {
         if (c.ctrl !== pid) return false;
+        if (src && s.cards[src.id] && cantAttach(s, s.cards[src.id], c)) return false;
         const qm = String(text).match(/to target (.+?) (?:creature|permanent)\b/i);
         if (qm && !equipQualOk(s, c, qm[1].replace(/\byou control\b/i, '').trim())) return false;
       }
@@ -6238,7 +6275,7 @@
           if (!s.cards[x.id] && !x.pid) return false;
           if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo, it)) return false;
         }
-      } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, legPid)) return false;
+      } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, legPid, src)) return false;
       // Fighter Class niveau 3 : « up to one target creature blocks it this combat if able » — seules les
       // créatures du joueur ATTAQUÉ qui peuvent réellement bloquer (ni celles d'un autre joueur, ni une
       // créature qui ne peut pas bloquer).
@@ -13426,7 +13463,7 @@
               || defd(p.Defined || 'Targeted').map((o) => o.card).filter(Boolean).find(onBf);
             if (!host) break;
             const spec = String(p.Object).trim().replace(/^Valid\s+/i, '');
-            const pool = bfCards(s).filter((o) => o && o.id !== host.id && o.id !== me.id && fgValid(s, me, spec, { card: o }));
+            const pool = bfCards(s).filter((o) => o && o.id !== host.id && o.id !== me.id && fgValid(s, me, spec, { card: o }) && !cantAttach(s, o, host));
             if (!pool.length) break;
             for (const o of pool) o.attachedTo = host.id;
             if (p.RememberAttached === 'True') me.fgMem = (me.fgMem || []).concat(pool.map((o) => o.id));
@@ -13434,6 +13471,7 @@
             L(s, ctrl, `${pool.length} objet(s) attaché(s) à §0.`, [host.key]);
             break;
           }
+
           // Choices$ <filtre> : deux formes.
           // (1) Defined$ Targeted / sans Defined : l'objet à attacher est CHOISI parmi ceux attachés à la source
           //     (« attach an Equipment that was attached to CARDNAME » — Zack Fair).
@@ -13445,7 +13483,7 @@
             if (p.Object && !p.Defined) {
               const objs = (p.Object === 'Self' ? [cardOf(me.id)] : defd(p.Object).map((o) => o.card)).filter((x) => x && onBf(x));
               const spec0 = String(fgReal(p.Choices)).split(',')[0].trim();
-              const pool = bfCards(s).filter((o) => o && o.id !== me.id && !objs.some((x) => x.id === o.id) && fgValid(s, me, spec0, { card: o }));
+              const pool = bfCards(s).filter((o) => o && o.id !== me.id && !objs.some((x) => x.id === o.id) && fgValid(s, me, spec0, { card: o }) && !objs.some((x) => cantAttach(s, x, o)));
               if (!objs.length || !pool.length) { L(s, ctrl, `Aucune cible pour attacher §0.`, [me.key], 'warn'); break; }
               const doHost = (host) => { if (!host || zoneOf(s, host.id) !== 'battlefield') return;
                 for (const o of objs) { reAttach(s, o, host); L(s, ctrl, `§0 est attaché(e) à §1.`, [o.key, host.key]); }
@@ -13467,8 +13505,8 @@
             if (!host) break;
             const spec = String(fgReal(p.Choices)).split(',')[0].trim().replace(/^Valid\s+/i, '');
             const pool = zackLike
-              ? bfCards(s).filter((o) => o && o.attachedTo === me.id && fgValid(s, me, spec, { card: o }))
-              : bfCards(s).filter((o) => o && o.id !== host.id && o.id !== me.id && fgValid(s, me, spec, { card: o }));
+              ? bfCards(s).filter((o) => o && o.attachedTo === me.id && fgValid(s, me, spec, { card: o }) && !cantAttach(s, o, host))
+              : bfCards(s).filter((o) => o && o.id !== host.id && o.id !== me.id && fgValid(s, me, spec, { card: o }) && !cantAttach(s, o, host));
             if (!pool.length) { L(s, ctrl, `Aucun équipement à déplacer (§0).`, [me.key], 'warn'); break; }
             const doAtt = (id) => { const o = s.cards[id]; if (!o || !host || zoneOf(s, host.id) !== 'battlefield') return;
               reAttach(s, o, host); if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
@@ -13500,7 +13538,7 @@
             : p.Object === 'Targeted' ? defd('Targeted').map((o) => o.card)
             : [cardOf(me.id)];
           const host = cards('Self').filter(onBf).find((x) => !objs.some((o) => o && o.id === x.id));
-          const lst = objs.filter((o) => o && onBf(o) && host && o.id !== host.id);
+          const lst = objs.filter((o) => o && onBf(o) && host && o.id !== host.id && !cantAttach(s, o, host));
           if (host && lst.length) {
             for (const e of lst) { reAttach(s, e, host); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, host.key]); }
             if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
@@ -15614,7 +15652,7 @@
           return; }
         case 'ChangeTargets': for (const tt of (p.Defined ? defd(p.Defined) : tg).filter((x) => x.sid)) { const o = s.stack.find((x) => x.sid === tt.sid); if (!o) continue;
             if (p.DefinedMagnet === 'Self') { const nt = { id: me.id }; const tl = o.targets || []; // Spellskite : la cible visée devient la source
-              const k = tl.findIndex((x) => x && x.id !== me.id && targetLegal(s, o.text, nt));
+              const k = tl.findIndex((x) => x && x.id !== me.id && targetLegal(s, o.text, nt, null, s.cards[o.cardId || o.srcId] || null));
               if (k >= 0) { tl[k] = nt; L(s, ctrl, tl.length === 1 ? `🎯 La cible de §1 devient §0.` : `🎯 Une cible de §1 devient §0.`, [me.key, o.key]); }
               else L(s, ctrl, `§0 ne peut pas devenir la cible de §1 : rien ne change.`, [me.key, o.key], 'sys');
               continue; }
@@ -18008,13 +18046,14 @@
       // Ardenn : « attach any number of Auras and Equipment you control to target permanent or player »
       [/^attach any number of (auras? and equipment|equipment and auras?|auras?|equipment) you control to target (?:permanent(?: or player)?|creature|player)$/i, (m) => {
         const wantA = /aura/i.test(m[1]), wantE = /equipment/i.test(m[1]);
+        const t = nextT(); if (!t) return false;
+        const host = t.id ? s.cards[t.id] : null;
         const list = bfCards(s).filter((o) => {
           if (o.ctrl !== ctrl) return false;
           const ty = info(s.db, o).type;
-          return (wantA && /\bAura\b/.test(ty)) || (wantE && /\bEquipment\b/.test(ty));
+          if (!((wantA && /\bAura\b/.test(ty)) || (wantE && /\bEquipment\b/.test(ty)))) return false;
+          return !(host && cantAttach(s, o, host));
         });
-        const t = nextT(); if (!t) return false;
-        const host = t.id ? s.cards[t.id] : null;
         if (host) { for (const o of list) reAttach(s, o, host); L(s, ctrl, `${list.length} aura(s)/équipement(s) attaché(s) à §0.`, [host.key]); }
         else L(s, ctrl, `Attachement à un joueur impossible : aucune cible valide.`, [], 'warn');
       }],
@@ -19962,6 +20001,7 @@
       [/^attach CARDNAME to target creature(?: you control)?$/, () => {
         const c = tCard(); const e = src && s.cards[src.id];
         if (!c || !e || zoneOf(s, e.id) !== 'battlefield') return false;
+        if (cantAttach(s, e, c)) { L(s, ctrl, `§0 ne peut pas être attaché(e) à §1.`, [e.key, c.key], 'warn'); return true; }
         reAttach(s, e, c); e.x = Math.min(0.94, c.x + 0.015); e.y = Math.max(0, c.y - 0.06);
         L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]);
       }],
@@ -27530,7 +27570,7 @@
     } catch (e) {}
     const eff = String(ab.effect || '');
     if (countTargets(eff) <= 0) return false;
-    return own.some((o) => targetLegal(s, eff, { id: o.id }, pid));
+    return own.some((o) => targetLegal(s, eff, { id: o.id }, pid, c));
   }
 
   function activateCheck(s, pid, id, idx, opts) {
@@ -28142,7 +28182,7 @@
           }
           const vk = ki > 0 && fvt[ki] && fvt[ki] !== fvt[0] ? fvt[ki] : null;
           const legalFg = (vk && s.cards[x.id] && fgValid(s, s.cards[it.srcId] || s.cards[it.cardId] || null, vk, { card: s.cards[x.id], tp: it.ctxPid })) || chainOk[ki];
-          if (!a.manual && !it.distinctModes && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, it.ctrl)) {
+          if (!a.manual && !it.distinctModes && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, it.ctrl, s.cards[it.srcId] || s.cards[it.cardId] || null)) {
             if (x.pid) warn(s, pid, `${pn(s, x.pid)} n'est pas une cible légale pour §0.`, [it.key]);
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
             return false;
