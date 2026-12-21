@@ -47688,5 +47688,34 @@ t('Friday — Jade Monolith : les blessures de la source choisie sur la créatur
   return true;
 });
 
+t('Friday — Amulette joyau : type de mana payé noté, puis rendu par la capacité de mana', () => {
+  const JA = 'test:jeweled-amulet';
+  db[JA] = { key: JA, name: 'Jeweled Amulet', nameFr: 'Amulette joyau', type: 'Artifact', typeFr: null, cost: '{0}', cmc: 0, layout: 'normal', faces: null,
+    text: "{1}, {T}: Put a charge counter on this artifact. Note the type of mana spent to pay this activation cost. Activate only if there are no charge counters on this artifact.\n{T}, Remove a charge counter from this artifact: Add one mana of this artifact's last noted type.",
+    forge: "Name:Jeweled Amulet\nManaCost:0\nTypes:Artifact\nA:AB$ PutCounter | Cost$ 1 T | CounterType$ CHARGE | CounterNum$ 1 | RememberCostMana$ True | CheckSVar$ X | SVarCompare$ EQ0 | SpellDescription$ {1}, {T}: Put a charge counter on CARDNAME. Note the type of mana spent to pay this activation cost. Activate only if there are no charge counters on CARDNAME.\nA:AB$ Mana | Cost$ T SubCounter<1/CHARGE> | Produced$ Special LastNotedType | SpellDescription$ {T}, Remove a charge counter from CARDNAME: Add one mana of CARDNAME's last noted type.\nSVar:X:Count$CardCounters.CHARGE" };
+  const s = H.game(db);
+  const am = H.add(s, 'A', JA, 'battlefield');
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: mtn });
+  H.act(s, 'A', { type: 'activate', id: am, idx: 0 });
+  H.resolve(s);
+  const c = s.cards[am];
+  if ((c.counters.charge || 0) !== 1) return 'aucun marqueur de charge : ' + JSON.stringify(c.counters);
+  if ((c.notedMana || []).join('') !== 'R') return 'type de mana noté : ' + JSON.stringify(c.notedMana);
+  // Seconde activation de la première capacité refusée : il y a déjà un marqueur de charge (CheckSVar EQ0).
+  c.tapped = false;
+  const pile = (s.stack || []).length;
+  MT.Rules.action(s, 'A', { type: 'activate', id: am, idx: 0 });
+  if ((s.cards[am].counters.charge || 0) !== 1 || (s.stack || []).length !== pile) return 'activation permise avec un marqueur de charge';
+  // Capacité de mana : retire le marqueur et ajoute un mana du type noté (rouge).
+  const p = s.players.A; const rAvant = (p.pool && p.pool.R) || 0;
+  H.act(s, 'A', { type: 'activate', id: am, idx: 1 });
+  if ((s.cards[am].counters.charge || 0) !== 0) return 'marqueur non retiré : ' + JSON.stringify(s.cards[am].counters);
+  if (((p.pool && p.pool.R) || 0) !== rAvant + 1) return 'mana rouge non ajouté : ' + JSON.stringify(p.pool);
+  const logs = (s.log || []).map((x) => String(x.msg || x)).join(' | ');
+  if (/Mana à ajouter à la main|À faire à la main/.test(logs)) return '✋ encore journalisé : ' + logs.slice(-160);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

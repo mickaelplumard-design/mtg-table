@@ -8818,7 +8818,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices', 'Condition'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice', 'RememberObjects'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions', 'PumpZone'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator', 'RememberCostMana'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'RememberSource', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden', 'ValidDescription'],
@@ -10524,7 +10524,7 @@
       if (api === 'Pump' && p.Duration && !/^(Permanent|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) return 'durée ' + p.Duration;
       // « KWChoice$ First Strike,Vigilance,Lifelink » (Angelic Skirmisher) : un mot-clé choisi parmi la liste
       if (api === 'Pump' && p.KWChoice != null && (!String(p.KWChoice).trim() || !String(p.KWChoice).split(',').every((k) => k.trim() && fgKwArr(k.trim()).length))) return 'mot-clé ' + p.KWChoice;
-      if (api === 'Mana' && !/^([WUBRGC]( [WUBRGC])*|Any|Combo Any|Combo [WUBRG]( [WUBRG])+|Chosen(Color)?)$/.test(p.Produced || '')) return 'mana ' + p.Produced;
+      if (api === 'Mana' && !/^([WUBRGC]( [WUBRGC])*|Any|Combo Any|Combo [WUBRG]( [WUBRG])+|Chosen(Color)?|Special LastNotedType)$/.test(p.Produced || '')) return 'mana ' + p.Produced;
       // Mana restreint : seule la forme « This mana can't be spent to cast nonartifact spells » (Karn, Legacy
       // Reforged) est appliquée — et seulement pour une production d'une seule couleur, le marquage se faisant
       // couleur par couleur dans la réserve (p.poolRf). Les autres restrictions restent bloquées.
@@ -10699,6 +10699,12 @@
     // Un nouvel objet au cimetière (même carte physique) ne satisfait pas le « si » du déclencheur.
     if (it.gyVisit != null && (!src || zoneOf(s, src.id) !== 'graveyard' || (src.gyVisit || 0) !== it.gyVisit)) return;
     if (it.distinctModes) return runUniqueModes(s, it, 0);
+    // « Note the type of mana spent to pay this activation cost » (RememberCostMana$ True, Amulette joyau) :
+    // les couleurs du mana dépensé à l'activation sont notées sur la carte au moment où l'effet se résout.
+    if (it.rememberMana && !it.dry) {
+      const cM = (it.srcId && s.cards[it.srcId]) || (src && src.id ? src : null);
+      if (cM) { cM.notedMana = it.rememberMana.slice(); L(s, it.ctrl, cM.notedMana.length ? `§0 note le type de mana dépensé : ${cM.notedMana.map((x) => '{' + x + '}').join('')}.` : `§0 n'a noté aucun type de mana.`, [it.key || cM.key], 'cast'); }
+    }
     { const gm = !it.giftDone && !it.dry && String(text || '').match(GIFT_RE);
       if (gm && it.giftAsk) return giftRun(s, { it, text, srcId: src ? src.id : null, gift: gm[1] }, it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null); // promesse faite au lancement
       if (gm) return addAsk(s, it.ctrl, `${St().cardName(s, src || { key: it.key })} : promettre « ${gm[1]} » à un adversaire ?`, { op: 'gift', it, text, srcId: src ? src.id : null, gift: gm[1] }, it.key); }
@@ -25629,6 +25635,7 @@
     }
     else if (to !== 'battlefield' && from !== to) {
       if (from === 'battlefield' && c && c.rdrShield) c.rdrShield = null; // 400.7 : l'objet qui revient est un nouvel objet, le bouclier tombe
+      if (from === 'battlefield' && c && c.notedMana) delete c.notedMana; // 400.7 : le type de mana noté ne survit pas au changement de zone
       fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to });
       // The Ozolith : on garde une trace des marqueurs de la carte qui quitte le champ de bataille
       if (from === 'battlefield' && c && c.counters && Object.keys(c.counters).length) { c.lkiCounters = Object.assign({}, c.counters); fire(s, 'leavesBf', { card: c }); }
@@ -27913,6 +27920,13 @@
         const paySnap = { ...enSnap, pool: Object.assign({}, (s.players[pid] || {}).pool || {}), poolSnow: { ...s.players[pid].poolSnow }, life: (s.players[pid] || {}).life,
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
+        // « RememberCostMana$ True » (Amulette joyau) : mémoriser les couleurs du mana dépensé pour payer ce coût
+        let rememberMana = null;
+        if (ab.fgx) { try {
+          const dM = ab.gainKey && s.db[ab.gainKey] ? s.db[ab.gainKey] : s.db[c.copyOf || c.key];
+          const scM = dM && fgScript(dM, dM.name || info(s.db, c).name); const ndM = scM && fgNode(scM, ab.fgx);
+          if (ndM && ndM.RememberCostMana === 'True') rememberMana = ((chk.plan && chk.plan.cols) || []).slice();
+        } catch (e) {} }
         if (ab.craft) { // 702.167 : exiler les matériaux choisis et la source comme coût ; le retour transformé se fait à la résolution
           const min = ab.craft.min || 4; const chosen0 = Array.isArray(a.craftIds) ? a.craftIds : [];
           const valid = new Map(craftCands(s, pid, c, ab.craft).map((x) => [x.id, x]));
@@ -27965,6 +27979,13 @@
           let u = parseManaEffect(ab.effect) || variableMana(s, c, ab.effect);
           { const imp = manaImprintUnits(s, c, ab.effect); if (imp) u = imp; } // empreinte (« add {C}{C} instead »)
           { const ex = manaExiledColors(s, c, ab.effect); if (ex !== null) u = ex; } // « n'importe laquelle des couleurs de la carte exilée »
+          // « Add one mana of this artifact's last noted type » (Amulette joyau) : type noté au paiement de la capacité
+          let notedNone = false;
+          if (!u && /^add (?:one|two|three|x) mana of (?:cardname|this (?:artifact|creature|land|permanent|equipment))'s last noted type\.?$/i.test(String(ab.effect || '').trim())) {
+            const noted = (c.notedMana || []).filter((x) => /^[WUBRGC]$/.test(x));
+            if (noted.length) u = [[noted.includes(a.color) ? a.color : noted[0]]];
+            else { u = []; notedNone = true; }
+          }
           // Capacité accordée plus forte (Goldspan Dragon : deux mana d'une même couleur) : le joueur prend toujours la meilleure
           if (ab.sacSelf && /^Add one mana of any color\.?$/i.test(ab.effect)) {
             const n = Math.max(1, ...bfCards(s).map((o) => Math.max(0, ...info(s.db, o).statics.filter((st) => st.scope === 'fgSacMana' && fgValid(s, o, st.fg.Affected, { card: c })).map((st) => st.n))));
@@ -27972,7 +27993,7 @@
           }
           const got = u ? addMana(s, pid, u, a.color || 'W', c) : '';
           L(s, pid, `${p.name} active §0${got ? ' : ' + got : ''}${ab.payLife ? ' (paie ' + ab.payLife + ' PV)' : ''}.`, [c.key], 'tap');
-          if (u && !u.length) L(s, pid, `§0 ne produit aucun mana : aucune carte exilée n'a de couleur.`, [c.key], 'sys');
+          if (u && !u.length) L(s, pid, notedNone ? `§0 ne produit aucun mana : aucun type de mana n'a été noté.` : `§0 ne produit aucun mana : aucune carte exilée n'a de couleur.`, [c.key], 'sys');
           if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid, card: c }); }
           if (!u) L(s, pid, `✋ Mana à ajouter à la main : « ${ab.effect} »`, [], 'manual');
           return true;
@@ -28069,7 +28090,7 @@
           return true;
         }
         const optionalTargets = nT > 0 && /^[^.]*\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) target\b/i.test(ab.effect) && (ab.effect.match(/\btarget\b/gi) || []).length === 1;
-        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, tgtOpp: tgtOppN || undefined, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX });
+        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, tgtOpp: tgtOppN || undefined, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX, rememberMana });
         if (abItem && costExIds) abItem.exIds = costExIds; // Defined$ Exiled (Osgir, Dollhouse of Horrors)
         if (abItem) abItem.paySnap = paySnap;
         if (abItem && costCtrRemoved) abItem.costCtrRemoved = costCtrRemoved; // SVar$CostCountersRemoved (Sage of Hours)
