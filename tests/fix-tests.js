@@ -48624,5 +48624,59 @@ t('Missy : mort d’une créature non-artefact → retour face cachée 2/2 Cyber
   return true;
 });
 
+// Friday — Molecule Man : « Nonland cards in your hand have miracle {0}. »
+t('Friday — Molecule Man : première carte piochée non-terrain → miracle {0} proposé et lancé ; terrain ou 2e pioche → rien', () => {
+  const bear = k('Grizzly Bears');
+  const s = H.game(db); H.add(s, 'A', k('Molecule Man'), 'battlefield'); H.add(s, 'A', bear, 'library');
+  s.turn.step = 'draw'; s.prio = { pid: 'A', passed: [] };
+  MT.State._.draw(s, 'A', 1);
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'miracleCast');
+  if (!ch) return 'aucun choix de miracle posé';
+  H.answer(s);
+  if (!s.stack.some((x) => x.kind === 'spell' && x.key === bear)) return 'le sort n’est pas sur la pile';
+  H.resolve(s);
+  if (s.players.A.zones.battlefield.filter((id) => s.cards[id].key === bear).length !== 1) return 'la créature n’est pas arrivée en jeu';
+  // 2e pioche du même tour : une seule proposition au total
+  const s2 = H.game(db); H.add(s2, 'A', k('Molecule Man'), 'battlefield'); H.add(s2, 'A', bear, 'library'); H.add(s2, 'A', bear, 'library');
+  s2.turn.step = 'draw'; s2.prio = { pid: 'A', passed: [] };
+  MT.State._.draw(s2, 'A', 2);
+  const n2 = (s2.choices || []).filter((c) => c.op && c.op.op === 'miracleCast').length;
+  if (n2 !== 1) return 'deux pioches dans le même tour : ' + n2 + ' proposition(s)';
+  // Terrain : pas de miracle
+  const s3 = H.game(db); H.add(s3, 'A', k('Molecule Man'), 'battlefield'); H.add(s3, 'A', k('Forest'), 'library');
+  s3.turn.step = 'draw'; s3.prio = { pid: 'A', passed: [] };
+  MT.State._.draw(s3, 'A', 1);
+  if ((s3.choices || []).some((c) => c.op && c.op.op === 'miracleCast')) return 'un terrain ne doit pas recevoir de miracle';
+  // Refus : le miracle n’est plus disponible ensuite
+  const s4 = H.game(db); H.add(s4, 'A', k('Molecule Man'), 'battlefield'); H.add(s4, 'A', bear, 'library');
+  s4.turn.step = 'draw'; s4.prio = { pid: 'A', passed: [] };
+  MT.State._.draw(s4, 'A', 1);
+  const ch4 = (s4.choices || []).find((c) => c.op && c.op.op === 'miracleCast');
+  if (!ch4) return 'choix de miracle manquant (refus)';
+  H.act(s4, 'A', { type: 'choose', cid: ch4.cid, value: 'skip' });
+  const ck4 = MT.Rules.castCheck(s4, 'A', s4.cards[s4.players.A.zones.hand[0]].id, { force: true, byEffect: true, alt: 'miracle' });
+  if (ck4.ok) return 'le miracle doit être refusé après « Ne pas lancer »';
+  return true;
+});
+
+// Friday — Miracle imprimé : la première carte piochée du tour (ici Terminus) se lance pour son coût de miracle.
+t('Friday — Miracle imprimé (Terminus) : première carte piochée → coût de miracle {W} payé', () => {
+  const term = k('Terminus');
+  const s = H.game(db); const pl = H.add(s, 'A', k('Plains'), 'battlefield');
+  H.add(s, 'A', term, 'library'); H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.turn.step = 'draw'; s.prio = { pid: 'A', passed: [] };
+  MT.State._.draw(s, 'A', 1);
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'miracleCast');
+  if (!ch) return 'aucun choix de miracle pour Terminus';
+  H.answer(s);
+  if (!s.cards[pl].tapped) return 'le Plains aurait dû être engagé pour {W}';
+  H.resolve(s);
+  const onBf = s.players.A.zones.battlefield.filter((id) => s.cards[id].key === k('Grizzly Bears')).length;
+  if (onBf !== 0) return 'Terminus devrait renvoyer les 2 créatures sous la bibliothèque : ' + onBf + ' restante(s)';
+  const inLib = s.players.A.zones.library.filter((id) => s.cards[id] && s.cards[id].key === k('Grizzly Bears')).length;
+  if (inLib !== 2) return 'les 2 ours devraient être sous la bibliothèque : ' + inLib;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

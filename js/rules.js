@@ -3248,6 +3248,18 @@
       if ((m = l.match(/^Each (.+?) card in your hand without foretell has foretell\. Its foretell cost is equal to its mana cost reduced by \{(\d+)\}$/i))) {
         out.push({ scope: 'handForetell', handForetell: { f: m[1], minus: +m[2] }, p: 0, t: 0, kw: [] }); continue;
       }
+      // Miracle accordé depuis le champ de bataille (Molecule Man : « Nonland cards in your hand have miracle {0}. »,
+      // Aminatou : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost
+      // reduced by {4}. ») : statique lue par miracleCosts (le coût dépend du champ de bataille, pas de cache info()).
+      if ((m = l.match(/^Each (.+?) card in your hand has miracle\. Its miracle cost is equal to its mana cost reduced by \{(.+?)\}$/i))) {
+        out.push({ scope: 'handMiracle', handMiracle: { f: m[1], minus: +String(m[2]).replace(/[^0-9]/g, '') || 0 }, p: 0, t: 0, kw: [] }); continue;
+      }
+      if ((m = l.match(/^(Nonland cards|Cards) in your hand have miracle ((?:\{[^}]+\})+)$/i))) {
+        out.push({ scope: 'handMiracle', handMiracle: { f: /^nonland/i.test(m[1]) ? 'nonland' : 'card', cost: m[2] }, p: 0, t: 0, kw: [] }); continue;
+      }
+      if ((m = l.match(/^Each (.+?) card in your hand has miracle ((?:\{[^}]+\})+)$/i))) {
+        out.push({ scope: 'handMiracle', handMiracle: { f: m[1], cost: m[2] }, p: 0, t: 0, kw: [] }); continue;
+      }
       if (/^(?:CARDNAME|this spell) can['’]t be copied$/i.test(l)) { out.push({ scope: 'self', noCopy: true, p: 0, t: 0, kw: [] }); continue; } // textes sans script Forge (Display of Power…)
       // « Chaos Control — Each spell you cast has split second if mana from an artifact was spent to cast it. »
       // (Shadow the Hedgehog, sans script Forge) : lu par splitSec sur le sort au lancement (item.artSpent).
@@ -3602,6 +3614,7 @@
       if (/^Storm(?: \(|$)/.test(l)) out.push({ k: 'storm' });
       if (/^As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped(?:\.|$)/i.test(l)) out.push({ k: 'cascadeLand' });
       if ((m = l.match(/^Replicate ((?:\{[^}]+\})+)\s*(?:\(|$)/i))) out.push({ k: 'replicate', cost: m[1] });
+      if ((m = l.match(/^Miracle ((?:\{[^}]+\})+)(?:\s*\(|$)/i))) out.push({ k: 'miracle', cost: m[1] });
       if ((m = l.match(/^Each (.+?) spell you cast has replicate\. The replicate cost is equal to its mana cost\.?\s*(?:\(|$)/i))) out.push({ k: 'replicateGrant', f: m[1] });
       if ((m = l.match(/^([A-Z][A-Za-z]+) spells you cast have replicate ((?:\{[^}]+\})+)\s*(?:\(|$)/i))) out.push({ k: 'replicateGrant', f: m[1], cost: m[2] }); // Hugh, First of Many
       if (/^Cascade(?: \(|\b)/i.test(l)) { const n0 = ((l.split('(')[0].match(/\bcascade\b/gi)) || []).length; for (let i = 0; i < Math.max(1, n0); i++) out.push({ k: 'cascade' }); } // « Cascade, cascade, cascade, cascade » (Apex Devastator) = 4 instances
@@ -6377,6 +6390,27 @@
     }
     return null;
   }
+  // Miracle (702.56) : coût imprimé (« Miracle {3}{W} » ou K:Miracle du script Forge) et coût accordé par
+  // une statique du champ de bataille (Molecule Man : miracle {0} aux non-terrains ; Aminatou : coût de mana −{4}).
+  function miracleCosts(s, pid, c) {
+    if (!c) return [];
+    const i = info(s.db, c), out = [];
+    for (const m of i.rmods) if (m.k === 'miracle' && m.cost) out.push({ cost: m.cost, own: true });
+    if (!out.length) {
+      const fm = String(((s.db[c.key] || {}).forge) || '').match(/^K:Miracle:(.+)$/mi);
+      if (fm) { const cost = fm[1].trim().split(/\s+/).map((t) => (/\{/.test(t) ? t : '{' + t + '}')).join(''); if (cost) out.push({ cost, own: true }); }
+    }
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid || o.faceDown) continue;
+      for (const st of (info(s.db, o).statics || [])) {
+        if (st.scope !== 'handMiracle') continue;
+        const h = st.handMiracle; if (!h || !matchF(s, c, h.f || 'card')) continue;
+        const cost = h.cost || (h.minus != null ? costMinus(spellCost(s, c), h.minus) : null);
+        if (cost) out.push({ cost, src: o });
+      }
+    }
+    return out;
+  }
   function replicateCosts(s, pid, c, way) {
     if (way && way.hAlt && way.hAlt.morph) return [];
     if (way && way.back) c = Object.assign({}, c, { back: true });
@@ -6869,6 +6903,14 @@
     // Coût alternatif imposé par un effet Forge : « You may cast the copy by paying {3} rather than paying its mana cost »
     // (PlayCost$ 3) — le coût remplace celui de la carte, le mana est réellement payé.
     if (opts.altCost) way = { alt: 'altCost', via: ' en payant ' + opts.altCost, cost: opts.altCost, free: false };
+    if (loc.zone === 'hand' && opts.alt === 'miracle') {
+      const mcs = miracleCosts(s, pid, c);
+      if (!mcs.length) return { ok: false, why: 'Cette carte n’a pas de miracle.' };
+      if (!(c.miracleOK && s.turn && c.miracleOK.n === s.turn.n)) return { ok: false, why: 'Le miracle ne s’applique qu’à la première carte piochée dans le tour.' };
+      const k = opts.miracleCost != null ? +opts.miracleCost : 0;
+      if (!mcs[k]) return { ok: false, why: 'Coût de miracle inconnu.' };
+      way = { alt: 'miracle', via: 'avec son coût de miracle', cost: mcs[k].cost };
+    }
     if (loc.zone === 'hand' && opts.hAlt != null) {
       const h = handAlts(s, pid, c)[opts.hAlt]; if (!h) return { ok: false, why: 'Coût alternatif inconnu.' };
       if (!h.ok && !opts.force) return { ok: false, why: h.why };
@@ -7449,7 +7491,7 @@
     if (loc.zone === 'command') c.casts = (c.casts || 0) + 1;
     c.ctrl = pid; c.tapped = false; c.faceDown = false;
     const way = chk.way;
-    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0; c.escaped = false;
+    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0; c.escaped = false; c.miracleOK = null;
     if (way) {
       if (way.back) c.back = true; // perturbation : lancée sur sa face arrière
       if (way.gySrc) { p.gyUsed = p.gyUsed || {}; p.gyUsed[way.gySrc] = s.turn.n; }
@@ -23823,6 +23865,19 @@
       cast(s, ch.pid, o.id, Object.assign({}, o.opts, { kick: sqN > 0 ? sqN : false }));
       return true;
     }
+    if (o.op === 'miracleCast') { // Miracle : lancer la première carte piochée du tour pour son coût de miracle
+      if (!(ch.options || []).includes(value)) return false;
+      const c = s.cards[o.id];
+      if (!c || zoneOf(s, c.id) !== 'hand') return true;
+      if (value !== 'skip') {
+        const opts = { force: true, byEffect: true, alt: 'miracle', miracleCost: +value };
+        const chk = castCheck(s, ch.pid, c.id, opts);
+        if (chk.ok) { cast(s, ch.pid, c.id, opts); return true; }
+        L(s, ch.pid, `§0 ne peut pas être lancée pour son coût de miracle (${chk.why}).`, [c.key], 'sys');
+      }
+      c.miracleOK = null;
+      return true;
+    }
     if (o.op === 'replicateCast') {
       if (!ch.options.includes(value)) return false;
       s.choices = s.choices.filter((x) => x !== ch);
@@ -25857,6 +25912,23 @@
     fire(s, 'oppdraw', { pid, first }); fire(s, 'anydraw', { pid }); fire(s, 'youdraw', { pid });
     const P = s.players[pid]; if (!P.drawT || P.drawT.n !== s.turn.n) P.drawT = { n: s.turn.n, k: 0 }; P.drawT.k++;
     const dc = s.cards[P.zones.hand[P.zones.hand.length - 1]]; if (dc) fire(s, 'F:Drawn', { pid, card: dc, nth: P.drawT.k });
+    // Miracle (702.56) : sur la PREMIÈRE carte piochée dans le tour, le joueur peut la révéler et la lancer pour
+    // son coût de miracle (imprimé ou accordé par une statique du champ de bataille : Molecule Man, Aminatou…).
+    if (dc && P.drawT.k === 1 && zoneOf(s, dc.id) === 'hand') {
+      try {
+        const mcs = miracleCosts(s, pid, dc);
+        if (mcs.length) {
+          const score = (cost) => { const pc = parseCost(cost); return (pc.generic || 0) + (String(cost).match(/\{[WUBRG]\}/g) || []).length; };
+          const order = mcs.map((mc, j) => ({ mc, j })).sort((a, b) => score(a.mc.cost) - score(b.mc.cost));
+          dc.miracleOK = { n: s.turn.n };
+          const avail = order.filter(({ j }) => castCheck(s, pid, dc.id, { force: true, byEffect: true, alt: 'miracle', miracleCost: j, targets: [] }).ok);
+          if (!avail.length) dc.miracleOK = null;
+          else addPick(s, pid, `${St().cardName(s, dc)} : la lancer pour son coût de miracle ?`,
+            avail.map((x) => String(x.j)).concat(['skip']), { op: 'miracleCast', id: dc.id }, dc.key, 0,
+            avail.map((x) => `Miracle ${x.mc.cost}`).concat(['Ne pas lancer']));
+        }
+      } catch (e) { dc.miracleOK = null; }
+    }
   }
 
   // Impending (Overlord of the Mistmoors) : « entre avec N marqueurs temps et n'est pas une créature jusqu'au dernier »
