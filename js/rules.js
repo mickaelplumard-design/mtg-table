@@ -6601,6 +6601,10 @@
     // temporaire posée par un effet Forge (s.fgEff, kind 'freeHand'), sans permanent sur le champ.
     if (loc.zone === 'hand' && (s.fgEff || []).some((e) => e.k === 'freeHand' && e.pid === pid && (!s.turn || e.n === s.turn.n)
       && fgValid(s, { id: e.srcId, ctrl: pid }, e.fg, { card: c }))) return freeCast({ ok: true, plan: null, tax: 0, via, flashback, freeBy: true });
+    // « Until end of turn, you may cast spells from your hand without paying their mana costs » (Chandra, Flame's Catalyst) :
+    // permission temporaire posée par un effet Forge (s.fgEff, k === 'mayHand'), sur les sorts non-terrain que tu possèdes.
+    if (loc.zone === 'hand' && (s.fgEff || []).some((e) => e.k === 'mayHand' && e.pid === pid && fgValid(s, s.cards[e.srcId] || { id: null, ctrl: pid }, e.fg || 'Card.nonLand+YouOwn', { card: c })))
+      return freeCast({ ok: true, plan: null, tax: 0, via: 'depuis sa main', flashback, freeBy: true });
     // « If you control a commander, you may cast this spell without paying its mana cost » (Bouclier féroce, Riposte mortelle…)
     if (loc.zone === 'hand' && i.rmods.some((m) => m.k === 'freeCmd') && bfCards(s).some((o) => o.ctrl === pid && o.isCmd)) return freeCast({ ok: true, plan: null, tax: 0, via: '(tu contrôles un commandant)', flashback, freeBy: true });
     const tax = loc.zone === 'command' ? 2 * (c.casts || 0) : 0;
@@ -8483,7 +8487,7 @@
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll', 'StoreResults', 'RerollResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes', 'TypesFromDefined', 'Note'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType', 'Description'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -20439,7 +20443,11 @@
           const repl = /ReplaceGraveyard\$\s*Exile/.test(String(d0.forge || ''))
             || (sc0.repl || []).concat(Object.values(sc0.svar || {}).filter((v) => /^Event\$/.test(String(v).trim())).map((v) => fgParams(v)))
               .some((rp) => { let r0 = null; try { r0 = fgRepl(sc0, rp, true); } catch (e) { r0 = null; } return !!r0 && r0.k === 'gy'; });
-          ok0 = repl && ents.length > 0 && ents.every((tp) => !!tp.Execute && !fgWhy(sc0, tp.Execute));
+          // Déclencheurs : leur nœud d'exécution ; capacités : le nœud A#N lui-même (Execute n'existe que dans une chaîne
+          // SubAbility — l'exiger laissait passer pour bloquée une capacité qui joue la carte avec ReplaceGraveyard$ Exile).
+          const okT = (sc0.trig || []).map((pp) => (pp.Execute ? !fgWhy(sc0, pp.Execute) : false))
+            .concat((sc0.abil || []).map((pp, ix) => !pp.AB || /^Mana/.test(pp.AB) || !fgWhy(sc0, 'A#' + ix)));
+          ok0 = repl && ents.length > 0 && okT.every(Boolean);
         } catch (e) { ok0 = false; }
         if (ok0) continue;
       }

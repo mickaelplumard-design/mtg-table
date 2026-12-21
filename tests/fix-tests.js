@@ -45048,5 +45048,72 @@ t('Balthier and Fran : véhicule piloté par lui attaquant → combat supplémen
   return true;
 });
 
+// 1267. Chandra, Flame's Catalyst : « −2 : You may cast target red instant or sorcery card from your graveyard.
+// If that spell would be put into your graveyard this turn, exile it instead. » (Play ReplaceGraveyard$ Exile) et
+// « −8 : Discard your hand, then draw seven cards. Until end of turn, you may cast spells from your hand without paying
+// their mana costs. » (Effect | StaticAbilities$ MayPlay sur la main : permission temporaire dans s.fgEff, lue par castCheck).
+t("Chandra, Flame's Catalyst : −2 relance un rituel rouge du cimetière et l'exile, −8 fait lancer gratuitement depuis la main", () => {
+  const key = 'chandra-flames-catalyst';
+  const TXT = "+1: Chandra deals 3 damage to each opponent.\n−2: You may cast target red instant or sorcery card from your graveyard. If that spell would be put into your graveyard this turn, exile it instead.\n−8: Discard your hand, then draw seven cards. Until end of turn, you may cast spells from your hand without paying their mana costs.";
+  const db2 = Object.assign({}, db);
+  db2[key] = { key, name: "Chandra, Flame's Catalyst", nameFr: null, img: null, type: 'Legendary Planeswalker — Chandra', text: TXT,
+    cost: '{4}{R}{R}', cmc: 6, power: null, toughness: null, loyalty: '5', layout: 'normal',
+    forge: "Name:Chandra, Flame's Catalyst\n" +
+      "ManaCost:{4}{R}{R}\n" +
+      "Types:Legendary Planeswalker — Chandra\n" +
+      "Loyalty:5\n" +
+      "A:AB$ DealDamage | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | NumDmg$ 3 | Defined$ Player.Opponent | SpellDescription$ CARDNAME deals 3 damage to each opponent.\n" +
+      "A:AB$ Play | Cost$ SubCounter<2/LOYALTY> | Planeswalker$ True | Optional$ True | ValidTgts$ Instant.Red+YouOwn,Sorcery.Red+YouOwn | TgtZone$ Graveyard | ReplaceGraveyard$ Exile | TgtPrompt$ Select target red instant or sorcery card | AILogic$ ReplaySpell | SpellDescription$ You may cast target red instant or sorcery card from your graveyard. If that spell would be put into your graveyard this turn, exile it instead.\n" +
+      "A:AB$ Discard | Cost$ SubCounter<8/LOYALTY> | Planeswalker$ True | Ultimate$ True | Mode$ Hand | SubAbility$ DBDraw | StackDescription$ SpellDescription | SpellDescription$ Discard your hand, then draw seven cards. Until end of turn, you may cast spells from your hand without paying their mana costs.\n" +
+      "SVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ 7 | SubAbility$ DBEffect\n" +
+      "SVar:DBEffect:DB$ Effect | StaticAbilities$ MayPlay | Stackable$ False | Description$ Until end of turn, you may cast spells from your hand without paying their mana costs.\n" +
+      "SVar:MayPlay:Mode$ Continuous | Affected$ Card.nonLand+YouOwn | MayPlay$ True | MayPlayWithoutManaCost$ True | AffectedZone$ Hand\n" +
+      "Oracle:" + TXT };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const mk = () => { const s = H.game(db2); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 9, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+    s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+    const id = H.add(s, 'A', key, 'battlefield'); s.cards[id].counters = { 'loyauté': 10 }; return { s, id }; };
+  // −2 : Boltwave ({R}) au cimetière, un Mont engage le {R} → 3 blessures au joueur adverse, puis exilée (pas au cimetière)
+  { const { s, id } = mk();
+    const bolt = H.add(s, 'A', k('Boltwave'), 'graveyard');
+    const mt = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: mt });
+    H.act(s, 'A', { type: 'activate', id, idx: 1 });
+    const it = s.stack[s.stack.length - 1];
+    if (!it) return '−2 non mise sur la pile';
+    if (it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bolt }] });
+    H.resolve(s);
+    if (s.players.B.life !== 17) return '−2 : vie de B = ' + s.players.B.life + ' (17 attendu, 3 blessures)';
+    if (H.zone(s, bolt) !== 'exile') return '−2 : le sort lancé est en ' + H.zone(s, bolt) + ' (exil attendu, ReplaceGraveyard$ Exile)';
+    if ((s.choices || []).length) return '−2 : question restée en attente';
+    const notes = H.log(s, 20).filter((x) => /À faire à la main/.test(x));
+    if (notes.length) return '✋ notes restantes : ' + JSON.stringify(notes.slice(0, 2));
+  }
+  // −8 : défausse la main, pioche 7, et jusqu'à la fin du tour les sorts non-terrain de la main se lancent sans mana
+  { const { s, id } = mk();
+    const inHand = H.add(s, 'A', k('Hill Giant'), 'hand');
+    for (let i = 0; i < 7; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+    H.act(s, 'A', { type: 'activate', id, idx: 2 });
+    H.resolve(s);
+    if (H.zone(s, inHand) !== 'graveyard') return '−8 : la main n’a pas été défaussée (Hill Giant en ' + H.zone(s, inHand) + ')';
+    if ((s.players.A.zones.hand || []).length !== 7) return '−8 : main à ' + (s.players.A.zones.hand || []).length + ' (7 attendus)';
+    const hc = (s.players.A.zones.hand || [])[0];
+    const chk = MT.Rules.castCheck(s, 'A', hc);
+    if (!chk.ok || !chk.freeBy) return '−8 : castCheck devrait être gratuit : ok=' + chk.ok + ' freeBy=' + !!chk.freeBy + ' why=' + (chk.why || '');
+    const tapped0 = bfCardsOf(s, 'A').filter((c) => c.tapped).length;
+    H.act(s, 'A', { type: 'cast', id: hc }); H.resolve(s);
+    if (H.zone(s, hc) !== 'battlefield') return '−8 : le sort gratuit n’est pas arrivé sur le champ de bataille (' + H.zone(s, hc) + ')';
+    if (bfCardsOf(s, 'A').filter((c) => c.tapped).length !== tapped0) return '−8 : du mana a été engagé pour un sort gratuit';
+    if (!(s.fgEff || []).some((e) => e.k === 'freeHand' || e.k === 'mayHand')) return '−8 : permission de main gratuite absente de s.fgEff';
+    // expire à la fin du tour : au tour suivant (retour de A), plus de permission
+    H.nextTurn(s); H.nextTurn(s);
+    if ((s.fgEff || []).some((e) => (e.k === 'mayHand' || e.k === 'freeHand') && e.n === s.turn.n)) return '−8 : la permission de main gratuite survit au tour (elle doit expirer à la fin du tour)';
+    const hc2 = (s.players.A.zones.hand || [])[0];
+    if (hc2) { const c2 = MT.Rules.castCheck(s, 'A', hc2, { force: true }); if (c2.freeBy) return '−8 : castCheck force renvoie encore un lancement gratuit après le tour'; }
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
