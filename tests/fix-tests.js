@@ -44512,5 +44512,64 @@ SVar:Z:SVar$X/Minus.1` };
   return true;
 });
 
+// 388. Broodcaller Scourge : « Whenever one or more Dragons you control deal combat damage to a player, you may
+// put a permanent card with mana value less than or equal to that damage from your hand onto the battlefield. »
+// Le déclencheur Forge était refusé (paramètres ChoiceZone et Amount de ChangeZone inconnus → ✋) et la borne
+// X du filtre ChangeType$ Permanent.cmcLEX+YouCtrl se substituait par it.x (0 sur un déclencheur) : cmcLE0,
+// aucun candidat. Le SVar:X du script (TriggerCount$DamageAmount) donne la borne, et ChoiceZone$ Hand = la main.
+t('Broodcaller Scourge : blessure de combat de dragon → permanente de vm ≤ blessures depuis la main (sans candidat si vm trop haute)', () => {
+  const run = (dmg, pickHigh) => {
+    const s = H.game(db);
+    const bc = H.add(s, 'A', k('Broodcaller Scourge'), 'battlefield');
+    const signet = H.add(s, 'A', k('Arcane Signet'), 'hand');   // vm 2
+    const gilded = H.add(s, 'A', k('Gilded Lotus'), 'hand');    // vm 5
+    MT.Rules._fg.fire(s, 'F:DamageDoneOnce', { card: s.cards[bc], srcs: [s.cards[bc]], other: null, pid: 'B', dmg, combat: true });
+    H.resolve(s);
+    const sr = s.players.A.search;
+    const picked = sr ? (pickHigh ? gilded : signet) : null;
+    if (sr) {
+      MT.Rules.action(s, 'A', { type: 'searchPick', id: picked }, 'A');
+      if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' }, 'A');
+      H.resolve(s);
+    }
+    return { hadSearch: !!sr, fg: sr && sr.fg, signet: H.zone(s, signet), gilded: H.zone(s, gilded), tapped: picked ? !!s.cards[picked].tapped : null };
+  };
+  const a = run(2, false);
+  if (!a.hadSearch) return 'aucune fenêtre de choix pour 2 blessures';
+  if (!/Permanent\.cmcLE2\b/.test(a.fg)) return 'borne fg = ' + a.fg;
+  if (a.signet !== 'battlefield') return 'Arcane Signet (vm 2) en ' + a.signet;
+  if (a.gilded !== 'hand') return 'Gilded Lotus (vm 5) déplacée à tort';
+  if (a.tapped) return 'la permanente arrive engagée';
+  const b = run(1, false);
+  if (b.hadSearch) return 'fenêtre proposée pour 1 blessure alors qu’aucune carte n’a vm ≤ 1';
+  if (b.signet !== 'hand') return 'Arcane Signet déplacée avec 1 blessure';
+  const c = run(5, true);
+  if (!c.hadSearch || !/cmcLE5\b/.test(c.fg)) return 'borne fg pour 5 = ' + c.fg;
+  if (c.gilded !== 'battlefield') return 'Gilded Lotus (vm 5) en ' + c.gilded;
+  return true;
+});
+
+// 389. Anticausal Vestige : « … put a permanent card with mana value less than or equal to the number of lands you
+// control from your hand onto the battlefield tapped. » Le filtre Permanent.YouCtrl+cmcLEX devenait cmcLE0 (même
+// substitution par it.x=0) et la main entière était refusée ; le SVar:X (Count$Valid Land.YouCtrl) donne la borne.
+t('Anticausal Vestige : départ du champ → permanente de vm ≤ terrains depuis la main, engagée', () => {
+  const s = H.game(db);
+  for (const l of ['Island', 'Island', 'Island']) H.add(s, 'A', k(l), 'battlefield');
+  const av = H.add(s, 'A', k('Anticausal Vestige'), 'battlefield');
+  const signet = H.add(s, 'A', k('Arcane Signet'), 'hand');   // vm 2
+  H.add(s, 'A', k('Grizzly Bears'), 'library');
+  MT.Rules.dealDamage(s, s.cards[av], 'A', { id: av }, 10, false);
+  MT.Rules.sba(s); H.resolve(s);
+  const sr = s.players.A.search;
+  if (!sr) return 'aucune fenêtre de choix';
+  if (!/cmcLE3\b/.test(sr.fg)) return 'borne fg = ' + sr.fg;
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: signet }, 'A');
+  if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' }, 'A');
+  H.resolve(s);
+  if (H.zone(s, signet) !== 'battlefield') return 'Arcane Signet en ' + H.zone(s, signet);
+  if (!s.cards[signet].tapped) return 'la permanente devrait arriver engagée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
