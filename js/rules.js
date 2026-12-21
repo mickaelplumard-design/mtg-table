@@ -487,7 +487,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -627,6 +627,15 @@
           if (props.includes('TriggeredActivator') || props.includes('TriggeredPlayer')) { if (actP == null || o.pid !== actP) return false; }
           if (props.includes('!TriggeredActivator') || props.includes('!TriggeredPlayer')) { if (actP != null && o.pid === actP) return false; }
         }
+        // « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord) : ce joueur a été
+        // attaqué ce tour-ci par une créature qui correspond au filtre (YouCtrl relu depuis la source).
+        const atkByProp = props.find((x) => /^wasAttackedThisTurnBy\s+/.test(x));
+        if (atkByProp) {
+          const sub = atkByProp.replace(/^wasAttackedThisTurnBy\s+/, '');
+          const H0 = s.players[o.pid] && s.players[o.pid].atkBy;
+          if (!s.turn || !H0 || H0.n !== s.turn.n || !(H0.list || []).length) return false;
+          if (!H0.list.some((e) => { const cc = s.cards[e.id] ? Object.assign({}, s.cards[e.id], { ctrl: e.ctrl, owner: e.owner }) : { id: e.id, key: e.key, ctrl: e.ctrl, owner: e.owner }; return fgValid(s, src, sub, { card: cc }); })) return false;
+        }
         // « Attacked$ Player.isMonarch » (Okoye) / « Player.Opponent+isMonarch » : ce joueur est le monarque
         if (props.some((x) => /^!?isMonarch$/.test(x))) {
           const mon = o.pid === s.monarch;
@@ -637,7 +646,7 @@
           if (props.includes('You') && !you) return false;
           return true;
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x) && !/^wasAttackedThisTurnBy\s/.test(x)).every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -26891,7 +26900,7 @@
         }
         // « had to attack this combat » (Firkraag) : une attaquante provoquée ou tenue d'attaquer a une marque de combat
         for (const id of Object.keys(cb.attackers)) { const cM = s.cards[id]; if (!cM) continue; if (info(s.db, cM).rmods.some((m) => m.k === 'mustAttack') || goadsOf(s, cM).length || fgStat(s, 'MustAttack', { card: cM }) || cM.forceAtk === s.turn.n || mustAtkEnch(s, cM)) cM.hadToAtkC = cb; }
-        cb.declared = true; const atkN = {}, atkDef = {}; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) { s.cards[id].atkTurn = s.turn.n; const ap = s.cards[id].ctrl; if (s.players[ap]) { s.players[ap].atkTurn = s.turn.n; atkN[ap] = (atkN[ap] || 0) + 1; (atkDef[ap] = atkDef[ap] || {})[cb.attackers[id]] = true; } } // « attackedThisTurn » (Kratos) + « unless you attacked this turn »
+        cb.declared = true; const atkN = {}, atkDef = {}; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) { s.cards[id].atkTurn = s.turn.n; const ap = s.cards[id].ctrl; if (s.players[ap]) { s.players[ap].atkTurn = s.turn.n; atkN[ap] = (atkN[ap] || 0) + 1; (atkDef[ap] = atkDef[ap] || {})[cb.attackers[id]] = true; } const dp = s.players[cb.attackers[id]]; if (dp) { if (!dp.atkBy || dp.atkBy.n !== s.turn.n) dp.atkBy = { n: s.turn.n, list: [] }; dp.atkBy.list.push({ id, key: s.cards[id].key, ctrl: ap, owner: s.cards[id].owner }); } } // « attackedThisTurn » (Kratos) + « unless you attacked this turn » + historique par défenseur (wasAttackedThisTurnBy)
         for (const id of Object.keys(cb.attackers)) { const cX = s.cards[id], qX = cb.attackers[id]; if (cX && qX && s.players[qX]) { const prq = cX.atkOn && cX.atkOn.n === s.turn.n ? cX.atkOn.q || {} : {}; cX.atkOn = { n: s.turn.n, q: Object.assign({}, prq, { [qX]: true }) }; } } // joueurs déjà attaqués ce tour (Bloodthirster, Port Razer)
         for (const ap in atkN) { const P = s.players[ap]; P.atkN = (P.atkN && P.atkN.n === s.turn.n) ? { n: s.turn.n, c: P.atkN.c + atkN[ap] } : { n: s.turn.n, c: atkN[ap] };
           P.atkDef = (P.atkDef && P.atkDef.n === s.turn.n) ? { n: s.turn.n, q: Object.assign({}, P.atkDef.q, atkDef[ap]) } : { n: s.turn.n, q: atkDef[ap] };

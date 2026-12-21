@@ -42989,5 +42989,57 @@ t('Professor Hojo : la première capacité activée du tour qui cible une créat
   if (MT.Rules.activateCheck(s2, 'A', jt, jidx, {}).ok) return 'capacité ciblant un artefact activée sans mana avec Hojo';
   return true;
 });
+
+// 1180. Ramses, Assassin Lord : « Whenever a player loses the game, if they were attacked this turn by an
+// Assassin you controlled, you win the game. » Ajouts : filtre joueur « wasAttackedThisTurnBy <filtre> »
+// (fgKnown + fgValid), historique par défenseur des attaquantes déclarées (s.players[pid].atkBy, avec
+// contrôleur et clé au moment de l'attaque).
+t('Ramses, Assassin Lord : victoire si le joueur perdant a été attaqué par un Assassin contrôlé', () => {
+  const key = k('Ramses, Assassin Lord');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) A attaque B avec Ramses (Assassin) ; B perd la partie -> A gagne (C perd aussi)
+  {
+    const s = H.game3(db);
+    s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const ram = H.add(s, 'A', key, 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: ram, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    s.players.B.life = 0; MT.Rules.sba(s); H.resolve(s);
+    if (!s.players.C.lost) return 'C n’a pas perdu alors que A devait gagner (B attaqué par un Assassin)';
+    if (s.players.B.lost !== true) return 'B n’a pas perdu';
+    if ((s.choices || []).length) return 'question restée en attente';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 2) A attaque B avec un Ours (pas un Assassin) ; B perd -> C reste en vie, A ne gagne pas
+  {
+    const s = H.game3(db);
+    s.turn = { pid: 'A', n: 42, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    s.players.B.life = 0; MT.Rules.sba(s); H.resolve(s);
+    if (s.players.C.lost) return 'C a perdu alors que B a été attaqué par un Ours (pas un Assassin)';
+    if (s.winner === 'A') return 'A a gagné sans qu’un Assassin ait attaqué B';
+  }
+  // 3) A attaque B avec Ramses ; c’est C qui perd -> C n’a pas été attaqué, A ne gagne pas
+  {
+    const s = H.game3(db);
+    s.turn = { pid: 'A', n: 43, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const ram = H.add(s, 'A', key, 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: ram, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    s.players.C.life = 0; MT.Rules.sba(s); H.resolve(s);
+    if (!s.players.C.lost) return 'C aurait dû perdre';
+    if (s.players.B.lost) return 'B a perdu alors que c’est C qui a perdu la partie';
+    if (s.winner === 'A') return 'A a gagné alors que le joueur perdant (C) n’avait pas été attaqué';
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
