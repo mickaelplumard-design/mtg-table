@@ -48799,5 +48799,46 @@ t('Friday — Mystic Barrier : sens choisi à l’arrivée et à l’entretien, 
   return true;
 });
 
+// Friday — Nahiri, Forged in Fury : statique MayPlay + MayPlayWithoutManaCost portée par un TYPE de carte mémorisée
+// (Affected$ Equipment.IsRemembered + ValidAfterStack$ Spell.Equipment) : l'équipement exilé se lance sans payer.
+t('Friday — Nahiri, Forged in Fury : équipement exilé lancé sans payer son coût, créature non', () => {
+  const NAH = { key: 'test-nahiri-fury', name: 'Nahiri, Forged in Fury', type: 'Legendary Creature — Kor Artificer', cost: '{4}{R}{W}', cmc: 6, power: '5', toughness: '4',
+    text: 'Affinity for Equipment (This spell costs {1} less to cast for each Equipment you control.)\nWhenever an equipped creature you control attacks, exile the top card of your library. You may play that card this turn. You may cast Equipment spells this way without paying their mana costs.',
+    forge: 'Name:Nahiri, Forged in Fury\nK:Affinity:Equipment\nT:Mode$ Attacks | ValidCard$ Creature.equipped+YouCtrl | TriggerZones$ Battlefield | Execute$ TrigExile | TriggerDescription$ Whenever an equipped creature you control attacks, exile the top card of your library. You may play that card this turn. You may cast Equipment spells this way without paying their mana costs.\nSVar:TrigExile:DB$ Dig | Defined$ You | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | StaticAbilities$ STPlay,STPlay2 | RememberObjects$ Remembered | ForgetOnMoved$ Exile | SubAbility$ DBCleanup\nSVar:STPlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered | AffectedZone$ Exile | Description$ You may play that card this turn.\nSVar:STPlay2:Mode$ Continuous | MayPlay$ True | MayPlayWithoutManaCost$ True | Affected$ Equipment.IsRemembered | ValidAfterStack$ Spell.Equipment | AffectedZone$ Exile | Description$ You may cast Equipment spells this way without paying their mana costs.\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True' };
+  const db2 = Object.assign({}, db, { [NAH.key]: NAH });
+  const cov = MT.Rules.coverage(db2, NAH.key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const mk = (topName) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 90, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    for (const q of ['A', 'B']) for (let i = 0; i < 8; i++) { const cid = MT.State._.newCard(s, k('Island'), q); s.players[q].zones.library.push(cid); }
+    H.add(s, 'A', NAH.key, 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const plate = H.add(s, 'A', k('Darksteel Plate'), 'battlefield');
+    s.cards[plate].attachedTo = bears;
+    const topId = MT.State._.newCard(s, k(topName), 'A');
+    s.players.A.zones.library.unshift(topId);
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: bears, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s);
+    return { s, topId };
+  };
+  const a = mk('Lightning Greaves');
+  if (H.zone(a.s, a.topId) !== 'exile') return 'la carte du dessus n’est pas exilée (' + H.zone(a.s, a.topId) + ')';
+  a.s.turn.step = 'main2'; a.s.prio = { pid: 'A', passed: [] };
+  const ck = MT.Rules.castCheck(a.s, 'A', a.topId, {});
+  if (!ck.ok || !ck.freeBy) return 'l’équipement exilé n’est pas lançable gratuitement : ' + (ck.why || 'payant');
+  H.act(a.s, 'A', { type: 'cast', id: a.topId });
+  H.resolve(a.s);
+  if (H.zone(a.s, a.topId) !== 'battlefield') return 'l’équipement gratuit n’est pas arrivé sur le champ de bataille (' + H.zone(a.s, a.topId) + ')';
+  const b = mk('Hill Giant');
+  b.s.turn.step = 'main2'; b.s.prio = { pid: 'A', passed: [] };
+  const ck2 = MT.Rules.castCheck(b.s, 'A', b.topId, {});
+  if (ck2.freeBy) return 'une créature exilée est annoncée gratuite (seuls les équipements le sont)';
+  if (ck2.ok) return 'Hill Giant lançable sans mana : la permission de type n’est pas respectée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

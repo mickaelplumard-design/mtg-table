@@ -10108,11 +10108,13 @@
       // Affected$ peut lister plusieurs filtres de cartes mémorisées avec des qualificatifs (Triple Triad :
       // Card.IsRemembered+YouOwn, Card.IsRemembered+cmcLTX ; svars Forge explicites hors scripts filtrés).
       const REMX = /^(?:Card|Permanent|Land|Creature|Instant|Sorcery|Artifact|Enchantment|Planeswalker)\.(?:IsRemembered|nonLand)(?:\+(?:IsRemembered|nonLand|YouOwn|cmcLTX|Artifact|Creature|Enchantment|Instant|Sorcery|Planeswalker|Land|Permanent|nonCreature))*$/;
-      const remAff = (s0) => String(s0 || '').split(',').every((a) => { const t = a.trim(); return REM.test(t) || (REMX.test(t) && /IsRemembered/.test(t)); });
+      // « Equipment.IsRemembered » (Nahiri, Forged in Fury : « You may cast Equipment spells this way without paying
+      // their mana costs ») : un TYPE de carte mémorisée, reconnu s'il est un filtre valide (fgKnown).
+      const remAff = (s0) => String(s0 || '').split(',').every((a) => { const t = a.trim(); return REM.test(t) || (REMX.test(t) && /IsRemembered/.test(t)) || (/^[A-Z][A-Za-z'-]+\.IsRemembered(?:\+[A-Za-z0-9]+)*$/.test(t) && fgKnown(t)); });
       // AffectedZone$ Exile,Stack : la permission vaut pour la carte en exil ET sur la pile une fois lancée
       // (Chiss-Goria, Forge Tyrant : « You may cast an artifact spell from among them this turn »).
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && remAff(st.Affected) && /^(?:Exile|Graveyard|Stack)(?:,(?:Exile|Graveyard|Stack))*$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
-        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayPlayer', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition', 'EffectZone']))
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayPlayer', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'ValidAfterStack', 'Description', 'CheckSVar', 'SVarCompare', 'Condition', 'EffectZone']))
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
       // Affected$ peut porter un TYPE de carte ou de créature (Zombie.YouCtrl — Liliana, Untouched by Death) :
       // le filtre est relu au lancement en garde dans castCheck (« matchF »), pas seulement Creature.
@@ -14389,7 +14391,12 @@
               // Restriction de la permission : « You may cast red spells from among them this turn » (Chandra,
               // Dressed to Kill) → Affected$ Card.IsRemembered+Red+nonLand. Les mots-clés hors IsRemembered/nonLand
               // (couleur, type…) restreignent les cartes jouables ; sans ça tout le lot exilé était lançable.
-              const faMay = String(st.Affected || '').replace(/^(?:Card|Permanent|Land|Creature)\./, '').split('+').filter((x) => x && !/^(?:IsRemembered|nonLand)$/.test(x)).join(' ');
+              // Un TYPE porté par la carte mémorisée (Nahiri, Forged in Fury : Equipment.IsRemembered) garde le type
+              // et perd seulement IsRemembered — le préfixe Card./Permanent./… est un filtre générique, le type non.
+              const faMay = String(st.Affected || '').split('+').map((x) => x.trim())
+                .filter((x) => x && !/^(?:IsRemembered|nonLand)$/.test(x))
+                .map((x) => { const m = /^([A-Za-z][A-Za-z'-]*)\.IsRemembered$/i.exec(x); return m ? (/^(?:Card|Permanent|Land|Creature)$/i.test(m[1]) ? '' : m[1]) : x.replace(/^(?:Card|Permanent|Land|Creature)\./i, ''); })
+                .filter(Boolean).join(' ');
               // Permission sur une carte que l'effet ne mémorise pas encore (Urabrask : la carte est exilée
               // par le remplacement de pioche qui suit) : la statique reste sur l'emblème et runDrawRep la
               // posera sur la carte retenue (MayPlayPlayer$ CardOwner = le propriétaire de la carte).
