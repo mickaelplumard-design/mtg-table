@@ -5162,6 +5162,18 @@
         if (nE > 0) { P.pc = P.pc || {}; P.pc.energy -= nE; energySpent(s, pid, nE); L(s, pid, `${pn(s, pid)} paie ${nE} énergie pour jouer §0.`, [c.key], 'sys'); }
         free = true;
       }
+      // PlayCost$ PayLife<X> : coût alternatif en points de vie (Anrakyr the Traveller) — lance la carte sans mana,
+      // en payant X PV (X = valeur de mana de la carte jouée pour « ConvertedManaCost »).
+      if (o.payLife != null || o.payLifeExpr) {
+        let nL = o.payLife;
+        if (nL == null) { const arg = String(o.payLifeExpr).trim();
+          nL = !arg ? -1 : /^ConvertedManaCost$/i.test(arg) ? ((s.db[c.key] || {}).cmc || 0) : (/^\d+$/.test(arg) ? +arg : -1); }
+        if (nL < 0) continue;
+        const P = s.players[pid];
+        if (!P || P.life < nL) { L(s, pid, `${pn(s, pid)} n'a pas assez de PV pour lancer §0 (${nL} PV requis).`, [c.key], 'sys'); continue; }
+        if (nL > 0) { loseLife(s, pid, nL); paidLife(s, pid, nL); L(s, pid, `${pn(s, pid)} paie ${nL} PV pour lancer §0.`, [c.key], 'life'); }
+        free = true;
+      }
       const n0 = s.stack.length; cast(s, pid, id, { free, force: true, byEffect: true, copy: !!o.copy, altCost: o.altCost || null });
       const it2 = s.stack.length > n0 ? s.stack[s.stack.length - 1] : null;
       if (it2 && it2.cardId === id && o.exile) it2.flashback = true;
@@ -9818,7 +9830,7 @@
       }
       if (api === 'ChoosePlayer' && p.Choices && !fgKnown(p.Choices)) return 'filtre ' + p.Choices;
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?(,(Battlefield|Graveyard|Hand|Exile|Library))*$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
-      if (api === 'Play' && p.CopyFromChosenName !== 'True' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield|Command)?$/.test(p.ValidZone || '') || (p.Controller && !/^(You|RememberedOwner)$/.test(p.Controller)) || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
+      if (api === 'Play' && p.CopyFromChosenName !== 'True' && (!fgKnown(p.Valid || 'Card') || !/^(?:(?:Exile|Graveyard|Hand|Library|Battlefield|Command)(?:,(?:Exile|Graveyard|Hand|Library|Battlefield|Command))*)?$/.test(p.ValidZone || '') || (p.Controller && !/^(You|RememberedOwner)$/.test(p.Controller)) || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
       if (api === 'Play' && p.WithTotalCMC != null) {
         // Deux provenances connues pour le budget : une fouille (Dig | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True)
         // ou des cibles exilées depuis le cimetière puis retenues (ChangeZone | Origin$ Graveyard | Destination$ Exile | Defined$ Targeted
@@ -9830,8 +9842,9 @@
         if (!/^\d+$/.test(p.WithTotalCMC) || p.ValidZone !== 'Exile' || p.ValidSA !== 'Spell' || p.Optional !== 'True' || p.WithoutManaCost !== 'True'
           || p.Amount !== 'All' || !cleanSub || (!digPrev && !czPrev) || (czPrev && (!/IsRemembered/.test(String(p.Valid || '')) || p.CopyCard !== 'True'))) return 'param Play.WithTotalCMC';
       }
-      // Coût alternatif de jeu : seule la forme PayEnergy<X> est appliquée (Amped Raptor : énergie = valeur de mana)
-      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); const pdc0 = /^Discard<1\/Card>$/.test(String(p.PlayCost).trim()); if (!pc && !pdc0 && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if (pc && !fgAmountOk(sc, pc[1])) return 'coût de jeu ' + p.PlayCost; }
+      // Coût alternatif de jeu : PayEnergy<X> (Amped Raptor : énergie = valeur de mana), Discard<N/filtre>
+      // (The Infamous Cruelclaw) ou PayLife<X> (Anrakyr the Traveller : PV égaux à la valeur de mana).
+      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); const pdc0 = /^Discard<1\/Card>$/.test(String(p.PlayCost).trim()); const pl0 = /^PayLife<([^>]+)>$/.exec(String(p.PlayCost).trim()); if (!pc && !pdc0 && !pl0 && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if ((pc && !fgAmountOk(sc, pc[1])) || (pl0 && !fgAmountOk(sc, pl0[1]))) return 'coût de jeu ' + p.PlayCost; }
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'Flip' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
       if (api === 'AddPhase' && !((p.ExtraPhase === 'Upkeep' && !p.FollowedBy && !p.AfterPhase && !p.ConditionPhases && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases)) || (p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
@@ -13810,8 +13823,10 @@
             { const l0 = St().locate(s, cid); if (l0) s.players[l0.pid].zones[l0.zone].splice(l0.i, 1); delete s.cards[cid]; }
             break;
           }
-          const zn = ZN[p.ValidZone || 'Exile'];
-          const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => s.players[q].zones[zn] || [])).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c })))
+          // ValidZone peut lister plusieurs zones (« Hand,Graveyard », Anrakyr the Traveller)
+          const zs = String(p.ValidZone || 'Exile').split(',').map((z) => ZN[z.trim()]).filter(Boolean);
+          const zn = zs[0] || ZN.Exile;
+          const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => zs.reduce((a, z) => a.concat(s.players[q].zones[z] || []), []))).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c })))
             .filter((c) => c && (!p.Valid || fgValid(s, me, p.Valid, { card: c })));
           const whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
           const budget = p.WithTotalCMC == null ? null : +p.WithTotalCMC;
@@ -13831,11 +13846,14 @@
           const pce = p.PlayCost ? /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()) : null;
           // PlayCost$ Discard<1/Card> : « cast that card by discarding a card rather than paying its mana cost » (The Infamous Cruelclaw).
           const pdc = p.PlayCost && !pce && /^Discard<1\/Card>$/.test(String(p.PlayCost).trim());
+          // PlayCost$ PayLife<X> : lancer la carte en payant X PV au lieu du coût de mana (Anrakyr the Traveller :
+          // PV égaux à la valeur de mana).
+          const pl = p.PlayCost && !pce && /^PayLife<([^>]+)>$/.exec(String(p.PlayCost).trim());
           // PlayCost$ <générique> : « You may cast the copy by paying {3} rather than paying its mana cost » (Blue Mage's Cane)
-          const pcg0 = p.PlayCost && !pce && !pdc ? String(p.PlayCost).trim() : null;
+          const pcg0 = p.PlayCost && !pce && !pdc && !pl ? String(p.PlayCost).trim() : null;
           const pcg = pcg0 && (/^\d+$/.test(pcg0) ? '{' + pcg0 + '}' : /^\{[0-9WUBRGC]+\}$/i.test(pcg0) ? pcg0 : null);
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce || pdc, disc: !!pdc, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True', it, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti };
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce || pdc || !!pl, disc: !!pdc, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True', it, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti };
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
@@ -13843,6 +13861,7 @@
             return;
           }
           if (pce) { o.payExpr = 'PayEnergy<' + pce[1] + '>'; if (cands.length === 1) o.energy = fgAmount(s, it, sc, pce[1], Object.assign({}, ctx, { payCard: cands[0] })); }
+          if (pl) { o.payLifeExpr = pl[1]; if (cands.length === 1) o.payLife = fgAmount(s, it, sc, pl[1], Object.assign({}, ctx, { payCard: cands[0] })); }
           if (cands.length === 1 && n >= 1) {
             // Optional$ True : « you may cast … without paying its mana cost » (Sunbird's Invocation). La question est
             // posée ici et la suite de la chaîne repart à la réponse (acceptée ou refusée) : le reste des cartes révélées
@@ -13857,15 +13876,20 @@
               else if (pdc) {
                 if (!((((s.players[whoP] || {}).zones || {}).hand) || []).length) { L(s, whoP, `${pn(s, whoP)} n'a aucune carte en main à défausser pour lancer §0.`, [cands[0].key], 'sys'); break; }
                 payTxt = 'en défaussant une carte';
+              } else if (pl) {
+                const nL0 = o.payLife != null ? o.payLife : fgAmount(s, it, sc, pl[1], Object.assign({}, ctx, { payCard: cands[0] }));
+                if (!s.players[whoP] || s.players[whoP].life < nL0) { L(s, whoP, `${pn(s, whoP)} n'a pas assez de PV pour lancer §0 (${nL0} PV requis).`, [cands[0].key], 'sys'); break; }
+                o.payLife = nL0;
+                payTxt = `en payant ${nL0} PV`;
               }
-              if (p.WithoutManaCost !== 'True' && !pce && !pdc && !pcg) { let canCast = true; try { canCast = castCheck(s, whoP, cands[0].id, { force: true }).ok; } catch (e) { canCast = true; }
+              if (p.WithoutManaCost !== 'True' && !pce && !pdc && !pcg && !pl) { let canCast = true; try { canCast = castCheck(s, whoP, cands[0].id, { force: true }).ok; } catch (e) { canCast = true; }
                 if (!canCast) { L(s, whoP, `${St().cardName(s, me)} : §0 ne peut pas être lancée (coût non payable).`, [cands[0].key], 'sys'); break; } } // Chandra : « If you don't » s'applique aussitôt
               addAsk(s, whoP, `${St().cardName(s, me)} : lancer §0 ${payTxt} ?`, { op: 'fgPlayAsk', id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key); return;
             }
             if (pdc) { askPlayDiscard(s, whoP, { id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }); break; }
             fgPlay(s, whoP, [cands[0].id], o); break;
           }
-          addMulti(s, whoP, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${o.free ? 'lancer sans payer son coût' : 'jouer'}.`,
+          addMulti(s, whoP, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${pl ? 'lancer en payant des PV' : o.free ? 'lancer sans payer son coût' : 'jouer'}.`,
             cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), o, me.key);
           if (p.SubAbility) return; // la suite (« Put the rest into your hand ») attend le choix des cartes à lancer
           break;

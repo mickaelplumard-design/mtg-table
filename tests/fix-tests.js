@@ -43612,5 +43612,83 @@ t("Aeve, Progenitor Ooze : jeton copié non légendaire, marqueurs à l'arrivée
   return true;
 });
 
+// Anrakyr the Traveller : « Whenever Anrakyr the Traveller attacks, you may cast an artifact spell from your hand
+// or graveyard by paying life equal to its mana value rather than paying its mana cost. » (Forge : Play |
+// ValidZone$ Hand,Graveyard | Valid$ Artifact.YouOwn | ValidSA$ Spell | Optional$ True | PlayCost$ PayLife<ConvertedManaCost>).
+// Ajouts : ValidZone en liste (Hand,Graveyard) et PlayCost$ PayLife<X> (PV payés avant le lancement, X = valeur de mana).
+t('Anrakyr the Traveller : attaque → lancer un artefact de la main ou du cimetière en payant des PV égaux à sa valeur de mana', () => {
+  const key = 'test:anrakyr';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Anrakyr the Traveller', nameFr: null, img: null,
+    type: 'Legendary Artifact Creature — Necron',
+    text: "Lord of the Pyrrhian Legions — Whenever Anrakyr the Traveller attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost.",
+    cost: '{4}{B}', cmc: 5, power: '4', toughness: '4', layout: 'normal', faces: null,
+    forge: "Name:Anrakyr the Traveller\nT:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigCast | OptionalDecider$ You | TriggerDescription$ Lord of the Pyrrhian Legions — Whenever CARDNAME attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost.\nSVar:TrigCast:DB$ Play | ValidZone$ Hand,Graveyard | Valid$ Artifact.YouOwn | ValidSA$ Spell | Controller$ You | Optional$ True | Amount$ 1 | PlayCost$ PayLife<ConvertedManaCost>",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const attack = (s, id) => {
+    s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 20 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    return (s.choices || [])[0];
+  };
+  // 1) artefact en main (valeur de mana 1) : 20 → 19 PV et l'artefact arrive au champ de bataille
+  {
+    const s = H.game(db2); s.players.A.life = 20;
+    const anr = H.add(s, 'A', key, 'battlefield');
+    const ring = H.add(s, 'A', k('Sol Ring'), 'hand');
+    H.add(s, 'B', k('Arcane Signet'), 'graveyard'); // artefact possédé par B : ne doit pas être proposé
+    let ch = attack(s, anr);
+    if (!ch) return 'aucune question posée au déclencheur';
+    if (ch.kind !== 'ask') return 'question inattendue (un seul artefact possédé devrait être proposé) : ' + ch.kind;
+    H.resolve(s);
+    if (s.players.A.life !== 19) return 'PV de A = ' + s.players.A.life + ' (19 attendus : valeur de mana 1)';
+    if (H.zone(s, ring) !== 'battlefield') return 'Sol Ring est en ' + H.zone(s, ring) + ' (champ de bataille attendu)';
+    if (s.players.A.zones.hand.length) return 'la main de A n’est pas vide';
+    if ((s.choices || []).length || s.stack.length) return 'pile ou question restante';
+  }
+  // 2) artefact au cimetière (valeur de mana 2) : 20 → 18 PV et l'artefact arrive au champ de bataille
+  {
+    const s = H.game(db2); s.players.A.life = 20;
+    const anr = H.add(s, 'A', key, 'battlefield');
+    const signet = H.add(s, 'A', k('Arcane Signet'), 'graveyard');
+    const ch = attack(s, anr);
+    if (!ch || ch.kind !== 'ask') return 'aucune question posée pour l’artefact du cimetière';
+    H.resolve(s);
+    if (s.players.A.life !== 18) return 'PV de A = ' + s.players.A.life + ' (18 attendus : valeur de mana 2)';
+    if (H.zone(s, signet) !== 'battlefield') return 'Arcane Signet est en ' + H.zone(s, signet) + ' (champ de bataille attendu)';
+    if ((s.choices || []).length || s.stack.length) return 'pile ou question restante';
+  }
+  // 3) refus : rien n'est lancé, les PV restent intacts
+  {
+    const s = H.game(db2); s.players.A.life = 20;
+    const anr = H.add(s, 'A', key, 'battlefield');
+    const ring = H.add(s, 'A', k('Sol Ring'), 'hand');
+    const ch = attack(s, anr);
+    if (!ch || ch.kind !== 'ask') return 'aucune question posée (refus)';
+    H.yes = false; H.resolve(s); H.yes = true;
+    if (s.players.A.life !== 20) return 'PV de A = ' + s.players.A.life + ' (20 attendus après refus)';
+    if (H.zone(s, ring) !== 'hand') return 'Sol Ring est en ' + H.zone(s, ring) + ' après refus (main attendue)';
+    if ((s.choices || []).length || s.stack.length) return 'pile ou question restante après refus';
+  }
+  // 4) pas assez de PV (1 PV pour un artefact de valeur 2) : aucune question, rien n'est lancé
+  {
+    const s = H.game(db2); s.players.A.life = 1;
+    const anr = H.add(s, 'A', key, 'battlefield');
+    const signet = H.add(s, 'A', k('Arcane Signet'), 'graveyard');
+    const ch = attack(s, anr);
+    if (ch) return 'question posée alors que A n’a que 1 PV (2 requis)';
+    H.resolve(s);
+    if (s.players.A.life !== 1) return 'PV de A = ' + s.players.A.life + ' (1 attendu)';
+    if (H.zone(s, signet) !== 'graveyard') return 'Arcane Signet est en ' + H.zone(s, signet) + ' (cimetière attendu)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
