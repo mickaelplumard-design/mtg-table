@@ -48498,5 +48498,66 @@ t('Friday — Master of the Wild Hunt : les loups engagés blessent la cible, so
   return true;
 });
 
+// Mirrormind Crown : « As long as this Equipment is attached to a creature, the first time you would create one or
+// more tokens each turn, you may instead create that many tokens that are copies of equipped creature. »
+// Remplacement Forge R:Event$ CreateToken conditionné (IsPresent$ Card.Self+AttachedTo Creature, CheckSVar X EQ0
+// où X = Count$ThisTurnEntered_Battlefield_Card.tokenCreated+YouOwn) et facultatif (Optional$ True), la créature
+// copiée étant désignée par ValidChoices$ Card.EquippedBy (TokenScript$ Chosen).
+t('Mirrormind Crown : le 1er jeton du tour devient une copie de la créature équipée (facultatif, une fois par tour)', () => {
+  const key = 'x:mirrormind-crown';
+  const card = { key, name: 'Mirrormind Crown', type: 'Artifact — Equipment', cost: '{4}', cmc: 4,
+    text: "As long as this Equipment is attached to a creature, the first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of equipped creature.\nEquip {2}",
+    forge: 'Name:Mirrormind Crown\nManaCost:4\nTypes:Artifact Equipment\nK:Equip:2\nR:Event$ CreateToken | ActiveZones$ Battlefield | IsPresent$ Card.Self+AttachedTo Creature | CheckSVar$ X | SVarCompare$ EQ0 | ValidPlayer$ You | Optional$ True | Layer$ Copy | ReplaceWith$ DBCopy | Description$ As long as this Equipment is attached to a creature, the first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of equipped creature.\nSVar:DBCopy:DB$ ReplaceToken | Type$ ReplaceToken | ValidChoices$ Card.EquippedBy | TokenScript$ Chosen\nSVar:X:Count$ThisTurnEntered_Battlefield_Card.tokenCreated+YouOwn' };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const run = (o) => { // o.attach (défaut vrai), o.choice (id de la créature équipée ou 'none'), o.twice
+    const s = H.game(db2);
+    const crown = H.add(s, 'A', key, 'battlefield');
+    const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    if (o.attach !== false) s.cards[crown].attachedTo = host;
+    const before = new Set(Object.keys(s.cards));
+    const make = (choice) => {
+      const old = H.pickValue; H.pickValue = choice === 'host' ? host : choice;
+      try {
+        MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key, targets: [] }, 'Create two 1/1 white Soldier creature tokens.', s.cards[crown]);
+        const asked = (s.choices || []).some((ch) => ch.kind === 'pick' && ch.op && ch.op.op === 'tokCopy');
+        if (asked) H.answer(s);
+        const ids = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
+        ids.forEach((id) => before.add(id));
+        return { asked, toks: ids.map((id) => s.cards[id]) };
+      } finally { H.pickValue = old; }
+    };
+    return { s, make };
+  };
+  // 1. Oui : deux jetons copies de Grizzly Bears (2/2, type Ours)
+  let r = run({ attach: true });
+  let m = r.make('host');
+  if (!m.asked) return 'aucune question de remplacement posée';
+  if (m.toks.length !== 2) return 'copies : ' + m.toks.length + ' jeton(s) (2 attendu)';
+  let pt = MT.Rules.pt(r.s, m.toks[0]);
+  if (pt.p !== 2 || pt.t !== 2) return 'copie ' + pt.p + '/' + pt.t + ' (2/2 attendu)';
+  if (!/\bBear\b/.test(MT.Rules.info(r.s.db, m.toks[0]).type || '')) return 'type copie : ' + MT.Rules.info(r.s.db, m.toks[0]).type;
+  // 2. Une deuxième création le même tour : plus de question (premier jeton du tour seulement)
+  let m2 = r.make('host');
+  if (m2.asked) return 'deuxième création du tour : une question a été reposée';
+  let pt2 = MT.Rules.pt(r.s, m2.toks[0]);
+  if (pt2.p !== 1 || pt2.t !== 1) return 'deuxième création : jeton ' + pt2.p + '/' + pt2.t + ' (Soldat 1/1 attendu)';
+  // 3. Refus : jetons normaux
+  r = run({ attach: true });
+  m = r.make('none');
+  if (!m.asked || m.toks.length !== 2) return 'refus : question=' + m.asked + ', jetons=' + m.toks.length;
+  pt = MT.Rules.pt(r.s, m.toks[0]);
+  if (pt.p !== 1 || pt.t !== 1) return 'refus : jeton ' + pt.p + '/' + pt.t + ' (Soldat 1/1 attendu)';
+  // 4. Couronne non attachée : aucune question, jetons normaux
+  r = run({ attach: false });
+  m = r.make('host');
+  if (m.asked) return 'couronne non attachée : une question a été posée';
+  pt = MT.Rules.pt(r.s, m.toks[0]);
+  if (pt.p !== 1 || pt.t !== 1) return 'non attachée : jeton ' + pt.p + '/' + pt.t + ' (Soldat 1/1 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

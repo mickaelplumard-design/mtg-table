@@ -1591,6 +1591,16 @@
       && Object.keys(body).every((k) => ['DB', 'Type', 'ValidChoices', 'TokenScript'].includes(k))
       && fgAmountOk(sc, p.CheckSVar))
       return { k: 'tokCopy', ench: body.ValidChoices === 'Card.EnchantedBy', cond: { sc, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, PlayerTurn: p.PlayerTurn || undefined } };
+    // « As long as this Equipment is attached to a creature, the first time you would create one or more tokens
+    // each turn, you may instead create that many tokens that are copies of equipped creature » (Mirrormind Crown) :
+    // remplacement facultatif conditionné (IsPresent / CheckSVar-SVarCompare) ; la créature copiée est désignée
+    // par un filtre de choix (ValidChoices$ Card.EquippedBy).
+    if (p.Event === 'CreateToken' && only(['ActiveZones', 'IsPresent', 'CheckSVar', 'SVarCompare', 'ValidPlayer', 'Optional', 'Layer', 'ValidToken'])
+      && p.IsPresent && fgKnown(p.IsPresent) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar))
+      && /^(You)?$/.test(p.ValidPlayer || '') && /^Copy$/.test(p.Layer || '') && okSpec(p.ValidToken)
+      && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceToken' && body.ValidChoices && fgKnown(body.ValidChoices)
+      && Object.keys(body).every((k) => ['DB', 'Type', 'ValidChoices', 'TokenScript', 'SpellDescription'].includes(k)))
+      return { k: 'tokCopy', choices: body.ValidChoices, opt: p.Optional === 'True' };
     // « each token that would be created under an opponent's control this turn is created under your control instead »
     // (Crafty Cutpurse) : remplacement du CONTRÔLEUR, porté par un effet (ActiveZones$ Command).
     if (p.Event === 'CreateToken' && only(['ValidToken', 'Layer']) && p.ValidToken === 'Card.OppCtrl' && /^Control$/.test(p.Layer || '')
@@ -1636,16 +1646,18 @@
   function fgSaSpec(x) { const r = String(x).trim().slice(6); const a = r.replace('+', '.'); return fgKnown(a) ? a : 'Card.' + r; }
   // Condition IsPresent$ d'une ligne R: (« tant que CARDNAME est engagée », Archelos) relue sur sa source en jeu
   const fgReplCond = (s, o, p) => !(p && p.IsPresent) || fgCond(s, o, null, p, { srcId: o.id, ctxId: o.id }, { me: o, src: o, lki: [] }, '');
+  // Condition complète d'une ligne R: (IsPresent ET CheckSVar/SVarCompare) : `sc` est nécessaire pour lire le SVar.
+  const fgReplOk = (s, o, sc, p) => !(p && (p.IsPresent || p.CheckSVar || p.SVarCompare)) || fgCond(s, o, sc, p, { srcId: o.id, ctxId: o.id }, { me: o, src: o, lki: [] }, '');
   function fgRepls(s, k) { const out = []; if (!s.players || !s.order) return out;
     // règles de remplacement portées par un emblème (DB$ Effect | ReplacementEffects$ …)
     for (const id of (s.fgEmb || [])) { const e = s.cards[id]; if (!e) continue;
       const em = e.emblem || {};
       if (em.src) { const sc0 = s.cards[em.src]; if (!sc0 || zoneOf(s, sc0.id) !== 'battlefield' || sc0.ctrl !== e.ctrl) continue; }
       if (em.forget === 'Battlefield' && e.fgMem) e.fgMem = e.fgMem.filter((i2) => s.cards[i2] && zoneOf(s, i2) === 'battlefield');
-      for (const r of (e.fgRepl || [])) if (r.rp && r.rp.k === k) out.push([e, r.fg, r.rp]); }
+      for (const r of (e.fgRepl || [])) if (r.rp && r.rp.k === k) out.push([e, r.fg, r.rp, r.sc]); }
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgrep' && st.rp.k === k) {
       if (st.rp.attachedToCreature && !(o.attachedTo && s.cards[o.attachedTo] && fgValid(s, o, 'Creature', { card: s.cards[o.attachedTo] }))) continue;
-      out.push([o, st.fg, st.rp]);
+      out.push([o, st.fg, st.rp, st.sc]);
     } return out; }
   // Effet Forge « ForgetOnMoved$ Stack » / « ExileOnMoved$ Stack » : l'effet tombe quand la carte mémorisée
   // quitte la pile (Vexing Shusher : « le sort ciblé ne peut pas être contrecarré », jusqu'à ce qu'il quitte la pile).
@@ -8761,7 +8773,7 @@
     }
     // « The first time you would create one or more tokens during each of your turns, you may instead choose
     // a creature other than CARDNAME and create that many tokens that are copies of that creature » (Esix).
-    const copyR = n > 0 && !noEach ? fgRepls(s, 'tokCopy').find(([o, p, r]) => o.ctrl === pid && !(rdone || []).includes(o.id) && tokOk(o, p, data.key)
+    const copyR = n > 0 && !noEach ? fgRepls(s, 'tokCopy').find(([o, p, r]) => o.ctrl === pid && !(rdone || []).includes(o.id) && !r.choices && tokOk(o, p, data.key)
       && (!r.cond || fgCond(s, o, r.cond.sc, r.cond, {}, { me: o, src: o, lki: [] }))) : null;
     if (copyR) {
       const [o0, p0, r0] = copyR;
@@ -8792,6 +8804,20 @@
       addPick(s, pid, `${St().cardName(s, o0)} : remplacer les jetons créés ?`, ['none'].concat(r0.opts.map((_, j) => 'c' + j)),
         { op: 'tokOpt', srcId: o0.id, dkey: data.key, n, tapped: !!tapped, noEach: !!noEach, rd: (rdone || []).concat(o0.id), opts: r0.opts }, o0.key, 0,
         ['Créer les jetons normalement'].concat(r0.opts.map((x) => 'Au lieu : ' + (frSentence(s, o0.key, x.desc) || x.desc))));
+      return;
+    }
+    // « … you may instead create that many tokens that are copies of equipped creature » (Mirrormind Crown) :
+    // remplacement conditionné (IsPresent / CheckSVar) dont la source copiée vient d'un filtre (ValidChoices).
+    const cpR = n > 0 && !noEach ? fgRepls(s, 'tokCopy').find(([o, p, r, sc]) => o.ctrl === pid && !(rdone || []).includes(o.id) && fgReplOk(s, o, sc, p) && bfCards(s).some((x) => fgValid(s, o, r.choices, { card: x }))) : null;
+    if (cpR) {
+      const [o0, p0, r0] = cpR; const rd1 = (rdone || []).concat(o0.id);
+      const cands = bfCards(s).filter((x) => fgValid(s, o0, r0.choices, { card: x }));
+      const nlab = (x) => (n > 1 ? n + ' jetons copies' : 'un jeton copie') + ' de ' + St().cardName(s, x);
+      if (!r0.opt) { const c0 = cands[0]; L(s, pid, `${pn(s, pid)} crée ${nlab(c0)} à la place.`, [c0.key]); copyToken(s, pid, c0, n, '', null, rd1); return; }
+      addPick(s, pid, `${St().cardName(s, o0)} : remplacer les jetons créés par des copies ?`,
+        ['none'].concat(cands.map((x) => x.id)),
+        { op: 'tokCopy', choices: true, srcId: o0.id, dkey: data.key, n, tapped: !!tapped, noEach: !!noEach, rd: rd1 }, o0.key, 0,
+        ['Créer les jetons normalement'].concat(cands.map((x) => 'Au lieu : ' + nlab(x))));
       return;
     }
     // Saison de la multiplication, Vies parallèles, Procession consacrée : deux fois plus de jetons (par carte)
@@ -24670,10 +24696,16 @@
       L(s, ch.pid, `${pn(s, ch.pid)} n'exile rien : l'effet s'applique.`);
       return true;
     }
-    if (o.op === 'tokCopy') { // Esix, Fractal Bloom : « vous pouvez choisir une autre créature et créer des jetons copies »
+    if (o.op === 'tokCopy') { // Esix, Fractal Bloom / Mirrormind Crown : jetons remplacés (ou non) par des copies
       const v = String(value);
       if (v === 'none') { makeTokens(s, ch.pid, s.db[o.dkey], o.n, o.tapped, o.noEach, o.rd); return true; }
       const c0 = s.cards[v];
+      if (o.choices) { // Mirrormind Crown : la créature copiée vient du filtre ValidChoices
+        if (!c0 || zoneOf(s, v) !== 'battlefield') return false;
+        L(s, ch.pid, `${pn(s, ch.pid)} crée ${o.n > 1 ? o.n + ' jetons copies' : 'un jeton copie'} de §0 à la place.`, [c0.key]);
+        copyToken(s, ch.pid, c0, o.n, '', null, o.rd);
+        return true;
+      }
       if (!c0 || zoneOf(s, v) !== 'battlefield' || (!o.ench && !isCreature(s.db, c0)) || v === o.srcId) return false;
       const ids = copyToken(s, ch.pid, c0, o.n, '', null, o.rd);
       L(s, ch.pid, `${pn(s, ch.pid)} crée ${(ids && ids.length) || o.n} jeton(s) copie(s) de §0.`, [c0.key]);
