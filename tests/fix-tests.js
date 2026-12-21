@@ -45808,5 +45808,61 @@ t('Detection Tower : lève la défense talismanique adverse jusqu’à la fin du
   return true;
 });
 
+// 633. Dokuchi Silencer : « Whenever this creature deals combat damage to a player, you may discard a creature
+//      card. When you do, destroy target creature or planeswalker that player controls. » — coût Forge
+//      « Discard<1/Creature> » (filtre) et cible « Creature.ControlledBy Spawner>TriggeredTarget ».
+t('Friday : Dokuchi Silencer — blessures de combat : défausser une carte de créature, puis détruire une créature du joueur blessé', () => {
+  const fgDok = 'Name:Dokuchi Silencer\nK:Ninjutsu:1 B\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | Execute$ TrigImmediateTrig | CombatDamage$ True | OptionalDecider$ You | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, you may discard a creature card. When you do, destroy target creature or planeswalker that player controls.\nSVar:TrigImmediateTrig:AB$ ImmediateTrigger | Cost$ Discard<1/Creature> | Execute$ TrigDestroy | TriggerDescription$ When you do, destroy target creature or planeswalker that player controls.\nSVar:TrigDestroy:DB$ Destroy | ValidTgts$ Creature.ControlledBy Spawner>TriggeredTarget,Planeswalker.ControlledBy Spawner>TriggeredTarget | TgtPrompt$ Select target creature or planeswalker damaged player controls';
+  const kd = 'tdok';
+  const db2 = { ...db, tdok: { key: kd, name: 'Dokuchi Silencer', type: 'Creature — Human Ninja', cost: '{1}{B}', cmc: 2, power: '2', toughness: '1',
+    text: 'Ninjutsu {1}{B} ({1}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may discard a creature card. When you do, destroy target creature or planeswalker that player controls.', forge: fgDok } };
+  const cov = MT.Rules.coverage(db2, kd);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game';
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Island'), 'library');
+  const dok = H.add(s, 'A', kd, 'battlefield');
+  const landH = H.add(s, 'A', k('Forest'), 'hand');
+  const bearH = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const victim = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const own = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[dok], pid: 'B', dmg: 2, combat: true });
+  const pass = () => MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  for (let i = 0; i < 20 && !(s.choices || []).some((q) => q.op && q.op.op === 'fgDiscCost'); i++) {
+    if ((s.choices || []).length) H.answer(s); else pass();
+  }
+  const ask = (s.choices || [])[0];
+  if (!ask || !ask.op || ask.op.op !== 'fgDiscCost') return 'aucune question de défausse : ' + JSON.stringify((s.choices || []).map((q) => q.op && q.op.op)) + ' | ' + H.log(s, 6);
+  H.answer(s); // oui
+  const pk = (s.choices || [])[0];
+  if (!pk || !pk.op || pk.op.op !== 'fgDiscCostPick') return 'aucun choix de carte à défausser : ' + H.log(s, 6);
+  if (pk.options.length !== 1 || pk.options[0] !== bearH) return 'seule la carte de créature doit être proposée : ' + JSON.stringify(pk.options) + ' (terrain ' + landH + ')';
+  H.answer(s);
+  if (H.zone(s, bearH) !== 'graveyard') return 'la créature n’est pas défaussée : ' + H.log(s, 8);
+  if (H.zone(s, landH) !== 'hand') return 'le terrain a été défaussé à tort';
+  const it = (s.stack || []).find((x) => x.needT);
+  if (!it) return 'la capacité réflexive n’attend pas de cible : pile=' + (s.stack || []).length + ' | ' + H.log(s, 8);
+  const tc = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (!tc.some((x) => x.id === victim)) return 'la créature du joueur blessé n’est pas une cible légale : ' + JSON.stringify(tc.map((x) => x.id));
+  if (tc.some((x) => x.id === own)) return 'une créature hors du joueur blessé est proposée : ' + JSON.stringify(tc.map((x) => x.id));
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: victim }] });
+  H.resolve(s);
+  if (H.zone(s, victim) !== 'graveyard') return 'la créature ciblée n’est pas détruite : ' + H.log(s, 10);
+  if (H.zone(s, own) !== 'battlefield') return 'une créature non ciblée a été détruite';
+  // Sans carte de créature en main : le coût n'est pas payable, rien n'est défaussé ni détruit.
+  const s2 = H.game(db2); s2.phase = 'game';
+  for (let i = 0; i < 3; i++) H.add(s2, 'A', k('Island'), 'library');
+  H.add(s2, 'B', k('Island'), 'library');
+  const dok2 = H.add(s2, 'A', kd, 'battlefield');
+  const land2 = H.add(s2, 'A', k('Forest'), 'hand');
+  const v2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._fg.fire(s2, 'F:DamageDone', { card: s2.cards[dok2], pid: 'B', dmg: 2, combat: true });
+  H.resolve(s2);
+  if (H.zone(s2, land2) !== 'hand') return 'terrain défaussé sans coût payable';
+  if (H.zone(s2, v2) !== 'battlefield') return 'créature détruite sans coût payé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
