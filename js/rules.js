@@ -8242,7 +8242,7 @@
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DifferentNames', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'NoReveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DifferentNames', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed', 'ShowSacrificedCards'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber', 'UnlessType'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted', 'ClearNamedCard'],
@@ -9582,7 +9582,7 @@
       if (api === 'Animate' && p.LeaveBattlefield != null && p.LeaveBattlefield !== 'Exile') return 'mode Animate.LeaveBattlefield';
       // « the exiled card's owner manifests dread » (Unidentified Hovership) : ManifestDread avec DefinedPlayer
       // réduit au joueur qui possède une carte en exil exilée par la source (Player.HasCardsInExile_…_ExiledWithSource).
-      if (p.DefinedPlayer && !(api === 'ManifestDread' && /^Player\.HasCardsInExile_Card\.ExiledWithSource_GE\d+$/.test(String(p.DefinedPlayer))) && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent|(?:Spawner>)?TriggeredTarget)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredPlayer' && p.Origin === 'Library' && p.Destination === 'Hand' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && ((/^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) || (p.Destination === 'Battlefield' && /^Player[.](?:Opponent|Other)$/.test(String(p.DefinedPlayer))))) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Exile' && p.ValidTgts && p.TargetsWithDefinedController && !p.Defined) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredTarget' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts && /^(?:You)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || '')))) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(api === 'ManifestDread' && /^Player\.HasCardsInExile_Card\.ExiledWithSource_GE\d+$/.test(String(p.DefinedPlayer))) && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent|(?:Spawner>)?TriggeredTarget)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredPlayer' && p.Origin === 'Library' && p.Destination === 'Hand' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && ((/^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) || (p.Destination === 'Battlefield' && /^Player[.](?:Opponent|Other)$/.test(String(p.DefinedPlayer))))) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Exile' && p.ValidTgts && p.TargetsWithDefinedController && !p.Defined) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredTarget' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts && /^(?:You)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.DefinedPlayer === 'Player.IsRemembered' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts) /* Rootweaver Druid : l'adversaire de la boucle RepeatEach */) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !fgRetargetStack(p) && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ValidCards2', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -10126,6 +10126,11 @@
       // `Play` avec Optional porte sa propre question et reprend la suite lui-même (Sunbird's Invocation : le
       // reste des cartes révélées part au fond que le joueur accepte ou non) — la question générique ferait doublon.
       const fgPlayOpt = p.DB === 'Play' && p.Optional === 'True';
+      // « each opponent may search their library … » (Rootweaver Druid) : le nœud s'adresse à un autre joueur que le
+      // contrôleur — le oui/non appartient à chaque chercheur (la fenêtre de recherche est déjà facultative,
+      // `optional: p.Mandatory !== 'True'`), pas une question posée au contrôleur avant la recherche.
+      const fgChgOpt = p.DB === 'ChangeZone' && p.Optional === 'True' && /^Library$/i.test(String(p.Origin || ''))
+        && !p.Defined && !p.ValidTgts && !!p.DefinedPlayer;
       // Discard « each opponent may discard a card » / « each player may discard their hand » (Professor Onyx, Ruin Grinder) :
       // la question est posée à chaque joueur dans le cas Discard
       const fgDiscOpt = p.DB === 'Discard' && p.Optional === 'True' && p.Defined;
@@ -10153,7 +10158,7 @@
         const m = /^Remembered\.(.+)$/.exec(String(p.Defined || '')); if (!m) return false;
         return !(me.fgMem || []).some((id) => { const cc = cardOf(id); return !!cc && fgValid(s, me, m[1], { card: cc }); });
       })();
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgChDefOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt) {
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgChDefOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt && !fgChgOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -10774,7 +10779,15 @@
       // Pour une capacité ACTIVÉE, « you » = le joueur qui active (it.ctrl) : « IsPresent$ Card.Self+attackingYou »
       // (Capricopian) n'est vraie que pour la cible attaquée.
       const condCtx = it.kind === 'ability' && it.ctrl ? Object.assign({}, ctx, { actPid: it.ctrl }) : ctx;
-      if (!fgCond(s, me, sc, p, it, condCtx, '') || !fgCond(s, me, sc, p, it, condCtx, 'Condition', (d) => defd(d))) continue;
+      // « ConditionDefined$ Remembered | ConditionPresent$ Card » (Rootweaver Druid, dans une boucle RepeatEach où
+      // ctx.remP désigne le joueur retenu) : la condition porte sur les cartes retenues, pas sur le joueur.
+      const condDefs = (d) => {
+        const dd = String(d || '').trim();
+        if (/^(?:Remembered(Card|LKI)?|DirectRemembered)$/.test(dd) && p.ConditionPresent && !/^(?:Player|Opponent|Player\.[A-Za-z]+|RememberedPlayer)$/.test(String(p.ConditionPresent)))
+          return (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean).map((c) => ({ card: c }));
+        return defd(d);
+      };
+      if (!fgCond(s, me, sc, p, it, condCtx, '') || !fgCond(s, me, sc, p, it, condCtx, 'Condition', condDefs)) continue;
       // « … unless its controller pays {N} / 3 life » : le joueur choisit ; s'il paie, l'effet de ce nœud n'a pas lieu
       if (p.UnlessCost != null && ctx.unl !== name) {
         // « … unless they tap that permanent » (Charismatic Conqueror) : le payeur ENGAGE un permanent du filtre
@@ -11926,17 +11939,18 @@
           }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts) { // recherche dans la bibliothèque
             const n = p.ChangeNum ? amt('ChangeNum') : 1; // DefinedPlayer Player/Opponent : chaque joueur cherche (Field of Ruin)
-            for (const ctrl of (p.DefinedPlayer === 'TargetedController' ? [...new Set((ctx.last || []).map((x) => x.id && s.cards[x.id] ? s.cards[x.id].ctrl : x.pid).filter(Boolean))] : p.DefinedPlayer === 'Player' ? s.order : p.DefinedPlayer === 'TriggeredPlayer' ? (it.ctxPid && s.players[it.ctxPid] ? [it.ctxPid] : []) : /^(Opponent|Player\.Opponent|Player\.Other)$/.test(String(p.DefinedPlayer || '')) ? s.order.filter((q) => q !== it.ctrl) : [it.ctrl]).filter((q) => !s.players[q].lost)) { const pl = s.players[ctrl];
+            const pRem = /^Player\.IsRemembered$/.test(String(p.DefinedPlayer || '')); // « each opponent may search » (Rootweaver : DefinedPlayer$ Player.IsRemembered = l'adversaire de la boucle RepeatEach)
+            for (const ctrl of (p.DefinedPlayer === 'TargetedController' ? [...new Set((ctx.last || []).map((x) => x.id && s.cards[x.id] ? s.cards[x.id].ctrl : x.pid).filter(Boolean))] : pRem ? (ctx.remP != null ? [ctx.remP] : []) : p.DefinedPlayer === 'Player' ? s.order : p.DefinedPlayer === 'TriggeredPlayer' ? (it.ctxPid && s.players[it.ctxPid] ? [it.ctxPid] : []) : /^(Opponent|Player\.Opponent|Player\.Other)$/.test(String(p.DefinedPlayer || '')) ? s.order.filter((q) => q !== it.ctrl) : [it.ctrl]).filter((q) => !s.players[q].lost)) { const pl = s.players[ctrl];
             { const ns = noSearchFor(s, ctrl, it.ctrl);
               if (ns) { L(s, ctrl, `${pn(s, ctrl)} ne peut pas chercher dans sa bibliothèque : un adversaire contrôle §0.`, [ns.key], 'sys'); continue; } }
             const mark = to === 'library' && p.RememberChanged; // carte trouvée laissée en place mais retenue (« search … Put both cards onto the battlefield »)
             const dest = mark ? 'mark' : to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : to === 'exile' ? 'exile' : 'hand';
             pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: ctrl });
-            pl.search = { attachTo: attTo, n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: p.Mandatory !== 'True', dn: p.DifferentNames === 'True', srcId: me.id };
+            pl.search = { attachTo: attTo, n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl, remP: ctx.remP }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: p.Mandatory !== 'True', dn: p.DifferentNames === 'True', srcId: me.id };
             applySearchLimit(s, pl.search, ctrl);
             pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'}${p.DifferentNames === 'True' ? ' aux noms différents' : ''} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : dest === 'exile' ? 'en exil' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
-            if (mark) Object.assign(pl.search, { reveal: true, mem: me.id, fgThen: { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, label: `une carte « ${p.ChangeTypeDesc || p.ChangeType} »` });
-            else if (p.SubAbility && !p.DefinedPlayer) Object.assign(pl.search, { fgThen: { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti } }); // la suite (ex. Maze's End : « If you control ten or more Gates…, you win ») attend la carte trouvée
+            if (mark) Object.assign(pl.search, { reveal: true, mem: me.id, fgThen: { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti, remP: ctx.remP, reAfter: ctx.reAfter || null }, label: `une carte « ${p.ChangeTypeDesc || p.ChangeType} »` });
+            else if (p.SubAbility && !p.DefinedPlayer) Object.assign(pl.search, { fgThen: { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti, remP: ctx.remP, reAfter: ctx.reAfter || null } }); // la suite (ex. Maze's End : « If you control ten or more Gates…, you win ») attend la carte trouvée
             L(s, ctrl, `🔎 ${pn(s, ctrl)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys'); if (mark || pl.search.fgThen) return; }
             break;
           }
@@ -11972,7 +11986,7 @@
             const qs = dpids ? [...new Set(dpids)] : tgtPlayerSpec ? [...new Set(tpids)] : (tpids.length ? [...new Set(tpids)] : s.order);
             // Origin$ Hand,Graveyard (Arzakon, Timetwister) : plusieurs zones d'origine pour tous les joueurs
             const zFrom = from ? [from] : String(p.Origin || '').split(',').map((z) => ZN[z.trim()]).filter(Boolean);
-            list = [].concat(...qs.map((q) => zFrom.flatMap((zz) => (s.players[q].zones[zz] || []).map((id) => s.cards[id]).filter((c) => c && (zz === 'battlefield' ? !c.phased : true))))).filter((c) => fgValid(s, me, p.ChangeType || 'Card', { card: c }));
+            list = [].concat(...qs.map((q) => zFrom.flatMap((zz) => (s.players[q].zones[zz] || []).map((id) => s.cards[id]).filter((c) => c && (zz === 'battlefield' ? !c.phased : true))))).filter((c) => fgValid(s, me, p.ChangeType || 'Card', { card: c, remP: ctx.remP }));
             if (p.RandomOrder === 'True' && list.length > 1) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
           }
           else list = cards('Self').filter((c) => !p.Origin || p.Origin === 'All' ? zoneOf(s, c.id) !== 'stack' : String(p.Origin).split(',').some((z) => ZN[z.trim()] === zoneOf(s, c.id))); // Origin$ All / Graveyard,Exile
@@ -13625,7 +13639,7 @@
           const chItems = cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' && !p.DefinedCards ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n }));
           if (p.Optional === 'True') chItems.push({ v: 'none', label: 'Non' });
           addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, chItems,
-            { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, imp: p.ImprintChosen === 'True', rev: p.Reveal === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null, g: ctx.voteGrp || null }, it.key);
+            { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, imp: p.ImprintChosen === 'True', rev: p.Reveal === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null, remP: ctx.remP, g: ctx.voteGrp || null }, it.key);
           if (ctx.voteGrp && s.fgGrp && s.fgGrp[ctx.voteGrp]) s.fgGrp[ctx.voteGrp].left++; // vote à vote multiple : la suite attend la réponse
           return;
         }
@@ -14270,9 +14284,13 @@
       if (st.each[st.i].ctype) { const bodyCh = s.cards[st.me.id] || st.me; bodyCh.chosenType = st.each[st.i].ctype; }
       const cx = Object.assign({}, st.ctx, st.each[st.i], { ok: false, opt: false });
       const n0 = (s.choices || []).length;
+      const ns0 = s.order.filter((q) => s.players[q].searching && s.players[q].search).length;
       cx.reAfter = () => { st.i++; fgRENext(s, it); };
       forgeRun(s, it, st.sc, st.sub, cx);
+      // Une fenêtre de fouille ouverte suspend la boucle : la suite reprend par cx.reAfter (Rootweaver Druid :
+      // chaque adversaire cherche, choisit et pose son terrain avant que le suivant ne cherche).
       if ((s.choices || []).length > n0) return;
+      if (s.order.filter((q) => s.players[q].searching && s.players[q].search).length > ns0) return;
       st.i++;
     }
     { const bodyCh = s.cards[st.me.id] || st.me; if (st.hadCh) bodyCh.chosenType = st.oldCh; else delete bodyCh.chosenType; }
@@ -19973,7 +19991,7 @@
   function matchSearch(s, c, spec) {
     if (!spec || !c || !c.key) return !!(c && c.key);
     if (spec.dp && (spec.powP || []).length && (spec.powP || []).includes(pt(s, c).p)) return false; // forces différentes : force déjà prise
-    if (spec.fg) return fgValid(s, spec.fgSrc, spec.fg, { card: c, trigId: spec.fgSrc && spec.fgSrc.trigId }); // recherche d'un script Forge (« Land.Basic »)
+    if (spec.fg) return fgValid(s, spec.fgSrc, spec.fg, { card: c, trigId: spec.fgSrc && spec.fgSrc.trigId, remP: spec.remP != null ? spec.remP : (spec.fgSrc && spec.fgSrc.remP) }); // recherche d'un script Forge (« Land.Basic »)
     const d = s.db[c.key] || {};
     if (spec.distinctRoomNamesOf) {
       const used = unlockedRoomNames(s, spec.distinctRoomNamesOf);
@@ -20163,6 +20181,38 @@
     if (sp.mem && s.cards[sp.mem]) s.cards[sp.mem].fgMem = (s.cards[sp.mem].fgMem || []).concat(id);
     if (sp.picked >= (sp.n || 1)) finishSearch(s, pid); // n absent = une seule carte : sinon la fenêtre reste ouverte
   }
+  // Mélange une bibliothèque en gardant valables les références retenues : shuffleLib renumérote les identifiants
+  // des cartes cachées, ce qui rendait caduques les cartes retenues par la recherche en cours
+  // (« RememberChanged$ True » puis « Then each player who searched … shuffles » — Rootweaver Druid).
+  function fgShuffleKeep(s, pid) {
+    const lib = s.players[pid].zones.library || [];
+    const objs = lib.map((id) => [id, s.cards[id]]);
+    St().shuffleLib(s, pid);
+    const map = {};
+    for (const [old, o] of objs) if (o && o.id && o.id !== old) map[old] = o.id;
+    if (!Object.keys(map).length) return;
+    const fix = (arr) => arr.map((x) => map[x] || x);
+    for (const c of Object.values(s.cards)) {
+      if (c.fgMem) c.fgMem = fix(c.fgMem);
+      if (c.chosenCards) c.chosenCards = fix(c.chosenCards);
+      if (c.fgImp) c.fgImp = fix(c.fgImp);
+    }
+  }
+  // Reprise de la suite Forge après une fouille : garde le joueur retenu (ctx.remP — « DefinedPlayer$ Player.IsRemembered »
+  // de Rootweaver Druid) et rend la main à la boucle RepeatEach (ctx.reAfter) seulement si la suite n'a posé aucune question.
+  function fgSearchThen(s, t) {
+    if (!t) return;
+    if (t.ref) {
+      const me2 = s.cards[t.srcId || t.mem]; const fe = fgEntry(s, t.it);
+      if (me2 && fe) {
+        const n0 = (s.choices || []).length;
+        forgeRun(s, t.it, fe.sc, t.ref, { me: me2, src: me2, lki: t.lki || [], ti: t.ti || 0, remP: t.remP, reAfter: t.reAfter || null });
+        if (t.reAfter && (s.choices || []).length === n0) t.reAfter(); // suite sans question (ex. aucun adversaire n'a cherché)
+        return;
+      }
+    }
+    if (t.reAfter) t.reAfter();
+  }
   function finishSearch(s, pid) {
     const p = s.players[pid]; const sp = p.search; if (!sp) return;
     const LQ = sp.libPid && s.players[sp.libPid] ? sp.libPid : pid; // bibliothèque fouillée (celle d'un autre joueur : Gonti)
@@ -20171,10 +20221,10 @@
       if (sp.limit) { // recherche limitée aux N premières cartes (Aven Mindcensor) : le reste de la bibliothèque ne bouge
         // pas, la recherche se termine par un mélange (règle : on cherche dans une portion, l'instruction mélange le tout)
         for (const id of sp.toTop.filter((x) => s.cards[x]).slice().reverse()) s.players[LQ].zones.library.unshift(id);
-        St().shuffleLib(s, LQ);
+        fgShuffleKeep(s, LQ);
         L(s, pid, sp.picked ? `${pn(s, pid)} mélange sa bibliothèque.` : `${pn(s, pid)} ne prend rien et mélange sa bibliothèque.`, [], 'sys');
         if (sp.then) applyEffects(s, sp.then.it, sp.then.text, s.cards[sp.then.srcId] || null);
-        if (sp.fgThen && sp.fgThen.ref) { const me2 = s.cards[sp.fgThen.srcId || sp.mem]; const fe = fgEntry(s, sp.fgThen.it); if (me2 && fe) forgeRun(s, sp.fgThen.it, fe.sc, sp.fgThen.ref, { me: me2, src: me2, lki: sp.fgThen.lki || [], ti: sp.fgThen.ti || 0 }); }
+        if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen);
         return;
       }
       const kt = sp.toTop.filter((id) => s.cards[id]); for (const id of kt.slice().reverse()) s.players[LQ].zones.library.unshift(id); // remis dessus dans l'ordre choisi
@@ -20182,10 +20232,10 @@
       else if (!sp.picked) L(s, pid, `${pn(s, pid)} ne prend rien.`, [], 'sys');
       digRest(s, pid, sp.top.filter((id) => !kt.includes(id)), sp.rest, LQ); // les cartes remises sur le dessus ne repartent pas au-dessous
       if (sp.then) applyEffects(s, sp.then.it, sp.then.text, s.cards[sp.then.srcId] || null);
-      if (sp.fgThen && sp.fgThen.ref) { const me = s.cards[sp.fgThen.srcId || sp.mem]; const fe = fgEntry(s, sp.fgThen.it); if (me && fe) forgeRun(s, sp.fgThen.it, fe.sc, sp.fgThen.ref, { me, src: me, lki: sp.fgThen.lki || [], ti: sp.fgThen.ti || 0 }); }
+      if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen);
       return;
     }
-    const fgNext = () => { if (sp.fgThen && sp.fgThen.ref) { const me = s.cards[sp.fgThen.srcId || sp.mem]; const fe = fgEntry(s, sp.fgThen.it); if (me && fe) forgeRun(s, sp.fgThen.it, fe.sc, sp.fgThen.ref, { me, src: me, lki: sp.fgThen.lki || [], ti: sp.fgThen.ti || 0 }); } };
+    const fgNext = () => { if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen); };
     if (sp.zone === 'graveyard' || sp.zone === 'hand') { if (!sp.picked) { L(s, pid, `${pn(s, pid)} ne prend rien dans ${sp.zone === 'hand' ? 'sa main' : 'son cimetière'}.`, [], 'sys'); if (sp.zone === 'hand' && sp.kellanLand) kellanLand(s, pid, sp.key); } fgNext(); return; }
     const keep = sp.toTop.filter((id) => s.cards[id]);
     if (sp.noShuffle) { // Shuffle$ False : un nœud Shuffle$ de la chaîne s'en charge (Sphinx Ambassador)
@@ -20193,7 +20243,7 @@
       fgNext();
       return;
     }
-    St().shuffleLib(s, LQ);
+    fgShuffleKeep(s, LQ);
     for (const id of keep.reverse()) s.players[LQ].zones.library.unshift(id);
     if (keep.length) L(s, pid, `${pn(s, pid)} mélange et met la carte sur le dessus de sa bibliothèque.`);
     else L(s, pid, `${pn(s, pid)} ${sp.picked ? 'mélange sa bibliothèque' : 'ne prend rien et mélange sa bibliothèque'}.`);
@@ -21641,7 +21691,7 @@
       if (o.up) for (const x of pick) { const c = s.cards[x]; if (c && c.faceDown) { fgFaceDownClear(c); c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ch.pid, `§0 est retourné(e) face visible.`, [c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); } }
       if (pick.length && !o.up) L(s, ch.pid, `${pn(s, ch.pid)} ${o.rev ? 'révèle' : 'choisit'} ${pick.map((_, j) => '§' + j).join(', ')}.`, pick.map((x) => s.cards[x].key));
       if (o.g) fgDone(s, o.g, pick);
-      const fe = fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      const fe = fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0, remP: o.remP });
       if (o.after) o.after();
       return;
     }
@@ -25829,7 +25879,7 @@
         if (sp2?.distinctRoomNamesOf) { finishSearch(s, who); return true; }
         p2.searching = false; p2.search = null; p2.peek = [];
         L(s, who, `${pn(s, who)} ne trouve rien et arrête de chercher.`, [], 'sys');
-        if (sp2 && sp2.fgThen && sp2.fgThen.ref) { const me2 = s.cards[sp2.fgThen.srcId || sp2.mem]; const fe = fgEntry(s, sp2.fgThen.it); if (me2 && fe) forgeRun(s, sp2.fgThen.it, fe.sc, sp2.fgThen.ref, { me: me2, src: me2, lki: sp2.fgThen.lki || [], ti: sp2.fgThen.ti || 0 }); }
+        if (sp2 && sp2.fgThen && sp2.fgThen.ref) fgSearchThen(s, sp2.fgThen);
         return true;
       }
       case 'searchPick': { // Opposition Agent : c'est le contrôleur de l'Agent qui choisit

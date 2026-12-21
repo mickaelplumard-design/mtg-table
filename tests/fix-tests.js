@@ -42048,5 +42048,82 @@ t('Campagne 631 — Timothar, Baron of Bats : sans mana, le coût n’est pas pr
   return true;
 });
 
+// Campagne 631 — Rootweaver Druid : chaque adversaire peut chercher jusqu'à trois terrains de base, en pose un
+// (engagé) sous ton contrôle et le reste (engagé) sous le sien, puis mélange (DefinedPlayer$ Player.IsRemembered,
+// RemoveReveal/NoReveal, RememberChanged + shuffle qui renumérote la bibliothèque, Defined$ ChosenCard).
+const ROOTW_DB = {
+  rwd: { key: 'rwd', name: 'Rootweaver Druid', type: 'Creature — Elf Druid', cost: '{2}{G}', cmc: 3, power: '2', toughness: '1',
+    text: "When this creature enters, each opponent may search their library for up to three basic land cards. They each put one of those cards onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. Then each player who searched their library this way shuffles.",
+    forge: ['Name:Rootweaver Druid',
+      'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigRepeat | TriggerDescription$ When CARDNAME enters, each opponent may search their library for up to three basic land cards. They each put one of those cards onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. Then each player who searched their library this way shuffles.',
+      'SVar:TrigRepeat:DB$ RepeatEach | RepeatPlayers$ Opponent | RepeatSubAbility$ DBSearch | ChangeZoneTable$ True | SubAbility$ DBCleanup',
+      'SVar:DBSearch:DB$ ChangeZone | DefinedPlayer$ Player.IsRemembered | Optional$ True | Origin$ Library | Destination$ Library | LibraryPosition$ 0 | ChangeType$ Land.Basic+RememberedPlayerCtrl | ChangeNum$ 3 | RememberChanged$ True | NoReveal$ True | ShuffleNonMandatory$ True | SubAbility$ DBChoose',
+      'SVar:DBChoose:DB$ ChooseCard | Defined$ Player.IsRemembered | Choices$ Card.IsRemembered+RememberedPlayerCtrl | ChoiceZone$ Library | Amount$ 1 | Mandatory$ True | ChoiceTitle$ Choose a card to put on your opponent\'s battlefield | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ GE1 | SubAbility$ DBGive',
+      'SVar:DBGive:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | NoLooking$ True | Defined$ ChosenCard | GainControl$ True | Tapped$ True | NoShuffle$ True | SubAbility$ DBKeep',
+      'SVar:DBKeep:DB$ ChangeZoneAll | Origin$ Library | Destination$ Battlefield | ChangeType$ Card.IsRemembered+RememberedPlayerCtrl | Tapped$ True | SubAbility$ DBClearChosen',
+      'SVar:DBClearChosen:DB$ Cleanup | ClearChosenCard$ True',
+      'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True'].join('\n') },
+};
+const rootweaverRun = (picks, three) => {
+  const s = (three ? H.game3 : H.game)(Object.assign({}, db, ROOTW_DB)); H.yes = true;
+  const rw = H.add(s, 'A', 'rwd', 'hand');
+  const libs = {};
+  for (const q of s.order) if (q !== 'A') libs[q] = [H.add(s, q, k('Forest'), 'library'), H.add(s, q, k('Island'), 'library'), H.add(s, q, k('Mountain'), 'library'), H.add(s, q, k('Grizzly Bears'), 'library')];
+  H.act(s, 'A', { type: 'cast', id: rw, free: true });
+  const events = [];
+  for (let step = 0; step < 80; step++) {
+    const searcher = s.order.find((q) => s.players[q].searching && s.players[q].search);
+    if (searcher) {
+      const sb = s.players[searcher].search; const want = (picks || {})[searcher] || 0;
+      events.push('search:' + searcher + ':' + sb.picked);
+      if (sb.picked < want) { H.act(s, searcher, { type: 'searchPick', id: libs[searcher][sb.picked] }); continue; }
+      H.act(s, searcher, { type: 'searchDone' }); continue;
+    }
+    const ch = (s.choices || [])[0];
+    if (ch) { events.push('choice:' + ch.kind + ':' + ch.pid); H.answer(s); continue; }
+    if (s.stack.length) { MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' }); continue; }
+    break;
+  }
+  return { s, libs, events };
+};
+const rwBasics = (s, q) => s.players[q].zones.battlefield.map((id) => s.cards[id]).filter((c) => /Basic Land/.test(String((s.db[c.key] || {}).type || '')));
+t('Campagne 631 — Rootweaver Druid : trois terrains cherchés → un engagé chez A, deux engagés chez B, aucun ✋', () => {
+  const { s, events } = rootweaverRun({ B: 3 });
+  if (events.some((e) => /^choice:ask/.test(e))) return 'aucune question oui/non au contrôleur attendue : ' + events.join(' ');
+  const a = rwBasics(s, 'A'), b = rwBasics(s, 'B');
+  if (a.length !== 1) return 'A devait recevoir 1 terrain de base, reçu ' + a.length;
+  if (b.length !== 2) return 'B devait garder 2 terrains de base, reçu ' + b.length;
+  if (!a.every((c) => c.tapped) || !b.every((c) => c.tapped)) return 'les terrains devaient arriver engagés';
+  if (s.players.B.zones.library.length !== 1) return 'bibliothèque de B = ' + s.players.B.zones.library.length + ' carte(s) (1 attendue : Grizzly Bears)';
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  return true;
+});
+t('Campagne 631 — Rootweaver Druid : un adversaire qui refuse de chercher ne pose rien et la boucle s’arrête', () => {
+  const { s } = rootweaverRun({ B: 0 });
+  if (rwBasics(s, 'A').length || rwBasics(s, 'B').length) return 'aucun terrain ne devait être posé';
+  if (s.players.B.zones.library.length !== 4) return 'bibliothèque de B = ' + s.players.B.zones.library.length + ' (4 attendues)';
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+t('Campagne 631 — Rootweaver Druid : un seul terrain cherché → il va sous le contrôle de A, aucun pour B', () => {
+  const { s } = rootweaverRun({ B: 1 });
+  const a = rwBasics(s, 'A'), b = rwBasics(s, 'B');
+  if (a.length !== 1 || !a[0].tapped) return 'A devait recevoir 1 terrain de base engagé';
+  if (b.length !== 0) return 'B ne devait rien garder : ' + b.length;
+  if (s.players.B.zones.library.length !== 3) return 'bibliothèque de B = ' + s.players.B.zones.library.length + ' (3 attendues)';
+  return true;
+});
+t('Campagne 631 — Rootweaver Druid : à trois joueurs, B choisit 2 terrains puis C refuse — chacun son joueur retenu', () => {
+  const { s } = rootweaverRun({ B: 2, C: 0 }, true);
+  if (rwBasics(s, 'A').length !== 1) return 'A devait recevoir 1 terrain de base, reçu ' + rwBasics(s, 'A').length;
+  if (rwBasics(s, 'B').length !== 1) return 'B devait garder 1 terrain de base : ' + rwBasics(s, 'B').length;
+  if (rwBasics(s, 'C').length !== 0) return 'C (qui a refusé) ne devait rien recevoir : ' + rwBasics(s, 'C').length;
+  if (s.players.C.zones.library.length !== 4) return 'bibliothèque de C = ' + s.players.C.zones.library.length + ' (4 attendues)';
+  if (s.players.B.zones.library.length !== 2) return 'bibliothèque de B = ' + s.players.B.zones.library.length + ' (2 attendues)';
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
