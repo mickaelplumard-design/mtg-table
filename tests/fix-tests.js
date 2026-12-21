@@ -49173,5 +49173,58 @@ t('Friday : Panglacial Wurm — refus hors recherche et pour une carte ordinaire
   return true;
 });
 
+// Parallel Thoughts : recherche de 7 cartes exilées face cachée en pile mélangée (Forge ChangeZone bibliothèque → exil,
+// ExileFaceDown, ShuffleChangedPile, RememberChanged) + remplacement FACULTATIF de la pioche par le sommet de la pile
+// (R:Event$ Draw | Optional$ True | OptionalDecider$ You → Defined$ RememberedFirst).
+const PT_FORGE = "Name:Parallel Thoughts\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigSearch | TriggerDescription$ When CARDNAME enters, search your library for seven cards, exile them in a face-down pile, and shuffle that pile. Then shuffle your library.\nSVar:TrigSearch:DB$ ChangeZone | ChangeNum$ 7 | ChangeType$ Card | Mandatory$ True | Origin$ Library | Destination$ Exile | ShuffleChangedPile$ True | ExileFaceDown$ True | RememberChanged$ True\nT:Mode$ ChangesZone | ValidCard$ Card.IsRemembered | Origin$ Exile | Destination$ Any | Static$ True | Execute$ TrigForget\nSVar:TrigForget:DB$ Bookkeeping | ForgetObjects$ TriggeredCard\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigReset | Static$ True\nSVar:TrigReset:DB$ Cleanup | ClearRemembered$ True\nR:Event$ Draw | ActiveZones$ Battlefield | ValidPlayer$ You | ReplaceWith$ RepParallelThoughts | Optional$ True | OptionalDecider$ You | Description$ If you would draw a card, you may instead put the top card of the pile you exiled into your hand.\nSVar:RepParallelThoughts:DB$ ChangeZone | Defined$ RememberedFirst | Origin$ Exile | Destination$ Hand";
+const PT_CARD = { key: 'pthX', name: 'Parallel Thoughts', type: 'Enchantment', cost: '{3}{U}{U}', cmc: 5,
+  text: "When this enchantment enters, search your library for seven cards, exile them in a face-down pile, and shuffle that pile. Then shuffle your library.\nIf you would draw a card, you may instead put the top card of the pile you exiled into your hand.",
+  forge: PT_FORGE };
+
+t('Parallel Thoughts : 7 cartes exilées face cachée, pile mélangée, remplacement facultatif de pioche par le sommet', () => {
+  const db2 = Object.assign({}, db, { pthX: PT_CARD });
+  const cov = MT.Rules.coverage(db2, 'pthX');
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov);
+  const s = H.game(db2);
+  for (let i = 0; i < 15; i++) { const id = MT.State._.newCard(s, k('Island'), 'A'); s.players.A.zones.library.push(id); }
+  const pt = H.add(s, 'A', 'pthX', 'hand');
+  s.players.A.pool = { W: 0, U: 10, B: 0, R: 0, G: 0, C: 0 };
+  H.act(s, 'A', { type: 'cast', id: pt });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp || sp.n !== 7 || sp.dests[0] !== 'ex' || !sp.fd) return 'recherche attendue : 7 cartes vers l’exil face cachée (reçu ' + JSON.stringify(sp && { n: sp.n, dests: sp.dests, fd: sp.fd }) + ')';
+  for (const id of s.players.A.zones.library.slice(0, 7)) MT.Rules.action(s, 'A', { type: 'searchPick', id });
+  if (s.players.A.search) return 'la fenêtre de recherche reste ouverte après 7 cartes';
+  const ex = s.players.A.zones.exile;
+  if (ex.length !== 7) return 'attendu 7 cartes exilées, reçu ' + ex.length;
+  if (!ex.every((id) => s.cards[id].faceDown)) return 'les cartes exilées ne sont pas face cachée';
+  if (s.players.A.zones.library.length !== 8) return 'bibliothèque attendue à 8, reçue ' + s.players.A.zones.library.length;
+  if ((s.cards[pt].fgMem || []).length !== 7) return 'les 7 cartes ne sont pas retenues (fgMem ' + (s.cards[pt].fgMem || []).length + ')';
+  if (!s.log.some((l) => /mélange la pile exilée/.test(l.msg || l.text || ''))) return 'le mélange de la pile n’est pas journalisé';
+  const pile = ex.slice();
+  // Oui : le sommet de la pile passe en main, la pile rétrécit.
+  MT.State._.draw(s, 'A', 1);
+  let ch = (s.choices || [])[0];
+  if (!ch || (ch.op && ch.op.op) !== 'drawRepOpt') return 'question de remplacement de pioche absente : ' + JSON.stringify((s.choices || []).map((c) => c.op && c.op.op));
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'rep' });
+  const h1 = s.players.A.zones.hand[0];
+  if (s.players.A.zones.hand.length !== 1 || !pile.includes(h1)) return 'la carte du sommet de la pile n’est pas arrivée en main';
+  if (s.players.A.zones.exile.length !== 6 || (s.cards[pt].fgMem || []).length !== 6) return 'la pile n’a pas rétréci (exil ' + s.players.A.zones.exile.length + ', fgMem ' + (s.cards[pt].fgMem || []).length + ')';
+  // 2e remplacement : une AUTRE carte de la pile.
+  MT.State._.draw(s, 'A', 1);
+  ch = (s.choices || [])[0];
+  if (!ch) return '2e question de remplacement absente';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'rep' });
+  if (s.players.A.zones.hand.length !== 2 || s.players.A.zones.hand[1] === h1) return '2e remplacement : carte identique ou main ' + s.players.A.zones.hand.length;
+  // Non : pioche normale, la pile ne bouge pas.
+  MT.State._.draw(s, 'A', 1);
+  ch = (s.choices || [])[0];
+  if (!ch) return 'question de remplacement absente au refus';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'no' });
+  if (s.players.A.zones.hand.length !== 3) return 'refus : la pioche normale n’a pas eu lieu (main ' + s.players.A.zones.hand.length + ')';
+  if (s.players.A.zones.exile.length !== 5 || (s.cards[pt].fgMem || []).length !== 5) return 'refus : la pile a bougé (exil ' + s.players.A.zones.exile.length + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
