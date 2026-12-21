@@ -45380,5 +45380,45 @@ t('Friday : Containment Priest — créature non lancée exilée à l’entrée 
   return true;
 });
 
+// Friday — Cosmos Charger : « Foretelling cards from your hand costs {1} less and can be done on any
+// player's turn. » — deux statiques Forge (ReduceCost ValidSpell$ Static.Foretelling + ForetellAnyTurn) lues
+// par specialCheck : l'action « prédire » ({2}) coûte {1} et s'ouvre au tour de l'adversaire.
+t('Friday — Cosmos Charger : prédire coûte {1} et se fait au tour de l’adversaire ; sans lui, refusé', () => {
+  const CH = "Name:Cosmos Charger\nK:Flash\nK:Flying\nS:Mode$ ReduceCost | ValidSpell$ Static.Foretelling | Activator$ You | Amount$ 1 | Description$ Foretelling cards from your hand costs {1} less and can be done on any player's turn.\nS:Mode$ ForetellAnyTurn | ValidPlayer$ You | Secondary$ True | Description$ Foretelling cards from your hand can be done on any player's turn.\nK:Foretell:2 U";
+  const TXT = "Flash\nFlying\nForetelling cards from your hand costs {1} less and can be done on any player's turn.\nForetell {2}{U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)";
+  const db2 = Object.assign({}, db, {
+    charger: { key: 'charger', name: 'Cosmos Charger', type: 'Creature — Horse Spirit', cost: '{2}{U}', cmc: 3,
+      power: '3', toughness: '3', loyalty: null, layout: 'normal', text: TXT, forge: CH },
+  });
+  const cov = MT.Rules.coverage(db2, 'charger');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // Témoin sans Cosmos Charger, tour de B, priorité à A : prédire est refusé.
+  const s0 = H.game(db2);
+  s0.phase = 'game'; s0.turn = { pid: 'B', n: 3, step: 'main1' }; s0.prio = { pid: 'A', passed: [] };
+  const r0 = H.add(s0, 'A', k('Ravenform'), 'hand');
+  s0.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  if (MT.Rules.specialCheck(s0, 'A', r0, 'foretell').ok) return 'témoin : prédire doit être refusé au tour de l’adversaire';
+  const s = H.game(db2);
+  s.phase = 'game'; s.turn = { pid: 'B', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'charger', 'battlefield');
+  const raven = H.add(s, 'A', k('Ravenform'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 1 };
+  const chk = MT.Rules.specialCheck(s, 'A', raven, 'foretell');
+  if (!chk.ok) return 'avec Cosmos Charger, prédire doit être permis au tour de l’adversaire : ' + chk.why;
+  if (chk.cost !== '{1}') return 'coût de prédiction = ' + chk.cost + ' ({1} attendu avec la remise)';
+  H.act(s, 'A', { type: 'special', id: raven, kind: 'foretell' });
+  if (H.zone(s, raven) !== 'exile') return 'Ravenform n’est pas exilée (' + H.zone(s, raven) + ')';
+  if (s.cards[raven].foretold !== s.turn.n) return 'foretold = ' + s.cards[raven].foretold + ' (tour ' + s.turn.n + ' attendu)';
+  if ((s.players.A.pool.C || 0) !== 0) return 'mana restant = ' + s.players.A.pool.C + ' (les {1} de la prédiction devaient être payés)';
+  // Témoin sur son propre tour sans la remise : {2} exigés, donc refusé avec un seul mana.
+  const s2 = H.game(db2);
+  s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const r2 = H.add(s2, 'A', k('Ravenform'), 'hand');
+  s2.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 1 };
+  if (MT.Rules.specialCheck(s2, 'A', r2, 'foretell').ok) return 'sans Cosmos Charger, {1} ne doit pas suffire pour prédire';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

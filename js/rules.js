@@ -1783,6 +1783,21 @@
         for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, raiseAbTax: { n: +(p.Amount || 1), vt: p.ValidTarget }, p: 0, t: 0, kw: [] });
         continue;
       }
+      // « Foretelling cards from your hand costs {1} less and can be done on any player's turn. » (Cosmos Charger) :
+      // la réduction porte sur l'action spéciale « prédire » (coût {2}, lu par specialCheck) et la seconde
+      // statique (ForetellAnyTurn, Secondary) autorise l'action au tour de l'adversaire.
+      const foretCost = (p) => p.Mode === 'ReduceCost' && p.ValidSpell === 'Static.Foretelling'
+        && /^(\d+)$/.test(p.Amount || '1') && /^(You)?$/.test(p.Activator || '')
+        && Object.keys(p).every((k) => ['Mode', 'ValidSpell', 'Activator', 'Amount', 'Description', 'Secondary', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k))
+        && safeC(p.ValidCard) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      if (mine.length && mine.every(foretCost)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, foretLess: +(p.Amount || 1), p: 0, t: 0, kw: [] });
+        for (const p of sc.stat) if (p.Mode === 'ForetellAnyTurn' && /^(You|Player)?$/.test(p.ValidPlayer || '')
+          && Object.keys(p).every((k) => ['Mode', 'ValidPlayer', 'Secondary', 'Description', 'EffectZone'].includes(k)))
+          out.statics.push({ scope: 'player', fg: p, sc, foretellAnyTurn: true, p: 0, t: 0, kw: [] });
+        continue;
+      }
       // « Les capacités activées des artefacts que tu contrôles coûtent {1} de moins » (Forensic Gadgeteer) :
       // réduction appliquée dans activateCheck, avec le plancher MinMana$ 1 (le générique ne descend pas sous 1).
       // « Activated abilities of creatures cost {1} less to activate » (Heartstone) : sans « .YouCtrl » ni
@@ -7443,7 +7458,10 @@
     if (!m) return { ok: false, why: 'Cette carte n’a pas cette capacité.' };
     if (!s.turn || s.turn.step === 'mulligan' || pending(s)) return { ok: false, why: 'Pas maintenant.' };
     if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
-    if (kind === 'foretell') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prédit depuis la main.' }; if (s.turn.pid !== pid) return { ok: false, why: 'On prédit pendant son propre tour.' }; }
+    if (kind === 'foretell') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prédit depuis la main.' };
+      if (s.turn.pid !== pid) { // « Foretelling cards from your hand … can be done on any player's turn » (Cosmos Charger)
+        let anyT = false; for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.foretellAnyTurn) anyT = true;
+        if (!anyT) return { ok: false, why: 'On prédit pendant son propre tour.' }; } }
     else if (kind === 'ninjutsu') { const mm = info(s.db, c).rmods.find((y) => y.k === 'ninjutsu');
       if (!(loc.zone === 'hand' || (mm && mm.cmd && loc.zone === 'command'))) return { ok: false, why: 'Le ninjutsu s’active depuis la main.' };
       // aussi pendant l'étape de fin de combat : quand aucun bloqueur n'est possible, le jeu saute
@@ -7522,6 +7540,13 @@
       }
     }
     if (kind === 'cycling' && m.life && ((s.players[pid] || {}).life || 0) < m.life) return { ok: false, why: `Il faut ${m.life} PV pour cycler.` };
+    // « Foretelling cards from your hand costs {N} less » (Cosmos Charger) : remise sur le coût de l'action
+    // spéciale « prédire » ({2}), plafonnée au générique (le coût ne descend pas sous {0}).
+    if (kind === 'foretell') {
+      let fRed = 0;
+      for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.foretLess) fRed += st.foretLess;
+      if (fRed) { const g0 = parseCost(cost).generic || 0; const d = Math.min(fRed, g0); if (d) cost = '{' + (g0 - d) + '}'; }
+    }
     const plan = planPay(s, pid, cost, 0, abilRed);
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost}.` };
     if (kind === 'cycling' && m.life) plan.life = (plan.life || 0) + m.life;
