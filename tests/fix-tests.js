@@ -47149,5 +47149,74 @@ t('Hansk, Slayer Zealot : cible adverse → trois jetons Walker ; un Zombie adve
   return true;
 });
 
+ 
+// 1334. Hierophant Bio-Titan : « Frenzied Metabolism — As an additional cost to cast this spell, you may remove
+// any number of +1/+1 counters from among creatures you control. This spell costs {2} less to cast for each
+// counter removed this way. » Le coût additionnel facultatif et sa remise vivent dans la même ligne Oracle
+// (parseRuleMods → k:'optRmCtr' ; optCosts → options « rmctr:N » ; castCheck0 ajuste le coût ; cast/rmCtrCost
+// retire les marqueurs). Le script Forge porte Cost$ 10 G G RemoveAnyCounter<X/P1P1/Creature> et un ReduceCost
+// Amount$ Y (SVar Y:X/Times.2) non reconnus tels quels : la lecture par motifs couvre la ligne.
+t('Hierophant Bio-Titan : coût −{2} par marqueur +1/+1 retiré de TES créatures (coût additionnel facultatif)', () => {
+  const BIO_TXT = "Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control. This spell costs {2} less to cast for each counter removed this way.\nReach, vigilance, ward {2}\nTitanic — This creature can't be blocked by creatures with power 2 or less.";
+  const BIO_FORGE = "Name:Hierophant Bio-Titan\nK:Vigilance\nK:Reach\nK:Ward:2\nA:SP$ PermanentCreature | Cost$ 10 G G RemoveAnyCounter<X/P1P1/Creature> | PrecostDesc$ Frenzied Metabolism — | AdditionalDesc$ This spell costs {2} less to cast for each counter removed this way.\nS:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ Y | EffectZone$ All | Relative$ True\nS:Mode$ CantBlockBy | ValidAttacker$ Card.Self | ValidBlocker$ Creature.powerLE2 | Description$ Titanic — CARDNAME can't be blocked by creatures with power 2 or less.\nSVar:X:Count$xPaid\nSVar:Y:SVar$X/Times.2";
+  const db2 = Object.assign({}, db, {
+    tbio: { key: 'tbio', name: 'Hierophant Bio-Titan', type: 'Creature — Tyranid', text: BIO_TXT,
+      cost: '{10}{G}{G}', cmc: 12, power: '7', toughness: '7', forge: BIO_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'tbio');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // sans marqueur chez soi (l'adversaire en a) : aucune option de coût additionnel
+  const empty = H.game(db2); empty.phase = 'game'; empty.turn = { pid: 'A', n: 6, step: 'main1' }; empty.prio = { pid: 'A', passed: [] };
+  H.lands(empty, 'A', k('Forest'), 8);
+  const idE = H.add(empty, 'A', 'tbio', 'hand');
+  const foe = H.add(empty, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.addCtr(empty, empty.cards[foe], '+1/+1', 2);
+  if (MT.Rules.optCosts(empty, 'A', empty.cards[idE]).length) return 'option proposée avec des marqueurs seulement chez l’adversaire';
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const lands = H.lands(s, 'A', k('Forest'), 8);
+  const id = H.add(s, 'A', 'tbio', 'hand');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.addCtr(s, s.cards[bear], '+1/+1', 4);
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.addCtr(s, s.cards[bearB], '+1/+1', 2);
+  // une option par nombre utile : 1 à 4 (4 marqueurs disponibles, tous sur une seule créature)
+  const ocs = MT.Rules.optCosts(s, 'A', s.cards[id]);
+  if (ocs.length !== 4) return 'options : ' + JSON.stringify(ocs.map((x) => x.k));
+  const o3 = ocs.find((x) => x.k === 'rmctr:3');
+  if (!o3 || o3.per !== 2 || o3.ctr !== '+1/+1') return 'option rmctr:3 incorrecte : ' + JSON.stringify(o3);
+  if (MT.Rules.castCheck(s, 'A', id, { force: true, opt: 'rmctr:9' }).ok) return 'option impossible acceptée';
+  const chk = MT.Rules.castCheck(s, 'A', id, { force: true, opt: 'rmctr:3' });
+  if (!chk.ok || chk.adj !== -6) return 'aperçu : ' + JSON.stringify({ ok: chk.ok, adj: chk.adj, why: chk.why });
+  // lancement réel : {10}{G}{G} − {6} = {4}{G}{G} ; 3 marqueurs retirés à la créature, l'adversaire intact
+  for (const lid of lands.slice(0, 6)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  H.act(s, 'A', { type: 'cast', id, opt: 'rmctr:3' });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'pas sur le champ de bataille : ' + H.zone(s, id) + ' — ' + H.log(s, 10).join(' | ');
+  const left = (s.cards[bear].counters || {})['+1/+1'] || 0;
+  if (left !== 1) return left + ' marqueur(s) restant(s) sur la créature (1 attendu)';
+  const other = (s.cards[bearB].counters || {})['+1/+1'] || 0;
+  if (other !== 2) return other + ' marqueur(s) sur la créature adverse (2 attendus, intacts)';
+  const tapped = lands.filter((lid) => s.cards[lid].tapped).length;
+  if (tapped !== 6) return tapped + ' forêt(s) engagée(s) (6 attendues pour {4}{G}{G})';
+  // plusieurs créatures avec marqueurs : le jeu demande de quelle créature retirer
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 6, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const lands2 = H.lands(s2, 'A', k('Forest'), 8);
+  const id2 = H.add(s2, 'A', 'tbio', 'hand');
+  const a1 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const a2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.addCtr(s2, s2.cards[a1], '+1/+1', 2);
+  MT.Rules.addCtr(s2, s2.cards[a2], '+1/+1', 2);
+  for (const lid of lands2) H.act(s2, 'A', { type: 'tapMana', id: lid });
+  H.act(s2, 'A', { type: 'cast', id: id2, opt: 'rmctr:2' });
+  const ch = (s2.choices || [])[0];
+  if (!ch || ch.op.op !== 'rmCtrCost') return 'pas de question de créature : ' + JSON.stringify((s2.choices || []).map((x) => x.op && x.op.op));
+  MT.Rules.action(s2, 'A', { type: 'choose', cid: ch.cid, value: a2 });
+  H.resolve(s2);
+  const c1 = (s2.cards[a1].counters || {})['+1/+1'] || 0, c2 = (s2.cards[a2].counters || {})['+1/+1'] || 0;
+  if (c1 !== 2 || c2 !== 0) return `répartition choisie : ${c1}/${c2} (2/0 attendu)`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

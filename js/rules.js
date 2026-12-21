@@ -3601,6 +3601,11 @@
       if (/^Planeswalkers you control aren['’]t put into their owners['’] graveyards for having 0 loyalty/i.test(l)) out.push({ k: 'loyKeep' }); // Sanctum Lurker
       // « This spell costs {1} less to cast for each creature card in your graveyard » (Karador, Ghalta, Scion de Draco…)
       if ((m = l.match(/^(?:[A-Z][a-z]+ — )?CARDNAME costs \{(\d+)\} less to cast for each (.+)$/i))) out.push({ k: 'selfReduce', n: +m[1], what: m[2] });
+      // « Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1
+      // counters from among creatures you control. This spell costs {2} less to cast for each counter removed
+      // this way. » (Hierophant Bio-Titan) : coût additionnel facultatif et remise qui en dépendent (optCosts, castCheck0, cast).
+      if ((m = l.match(/^(?:[A-Z][\w' -]+ — )?As an additional cost to cast CARDNAME, you may remove any number of ([+-]\d+\/[+-]\d+) counters? from among ([^.]*)\. CARDNAME costs \{(\d+)\} less to cast for each counter removed this way\.?$/i)))
+        out.push({ k: 'optRmCtr', ctr: m[1].replace(/\s+/g, ''), f: m[2].trim(), per: +m[3] });
     }
     return out;
   }
@@ -6670,6 +6675,19 @@
       if (om) out.push({ k: 'offspring', cost: om[1], lab: `offspring ${om[1]}` }); } // Starscape Cleric
     if (/\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && /\{G\}/.test(spellCost(s, c) || '') && P.life >= 2
       && bfCards(s).some((o) => o.ctrl === pid && /^As an additional cost to cast green permanent spells, you may pay 2 life/m.test(info(s.db, o).text))) out.push({ k: 'defiler', lab: 'payer 2 PV ({G} de moins)' });
+    // Coût additionnel « vous pouvez retirer n'importe quel nombre de marqueurs +1/+1 … » : une option par nombre
+    // utile (plafonné aux génériques du coût, {N} de moins par marqueur — Hierophant Bio-Titan).
+    for (const rm of (i.rmods || [])) if (rm.k === 'optRmCtr') {
+      const ck = rm.ctr; const per = rm.per || 1; const fL = String(rm.f || '').toLowerCase();
+      const tyW = fL.replace(/\b(?:you|an? opponent) controls?\b/, '').trim();
+      const oppCtl = /\ban? opponent controls?\b/.test(fL);
+      const cands = bfCards(s).filter((o) => (oppCtl ? o.ctrl !== pid : o.ctrl === pid) && matchF(s, o, tyW || 'creature') && ((o.counters || {})[ck] || 0) > 0);
+      const max = cands.reduce((a, o) => a + ((o.counters || {})[ck] || 0), 0);
+      if (!max) continue;
+      const gen = parseCost(String(i.cost || '')).generic || 0;
+      const lim = Math.max(1, Math.min(max, Math.ceil(gen / per) || 1));
+      for (let n = 1; n <= lim; n++) out.push({ k: 'rmctr:' + n, kind: 'rmctr', n, ctr: ck, per, max, lab: `retirer ${n} marqueur(s) ${ck} (−{${n * per}})` });
+    }
     return out; }
   function castCheck0(s, pid, id, opts) {
     opts = opts || {};
@@ -6975,6 +6993,7 @@
     if (opts.kick) { const kc = kickerCost(s, c); if (kc) cost = String(cost || '') + kc.repeat(typeof opts.kick === 'number' ? Math.max(1, opts.kick) : 1); }
     const oc = opts.opt ? optCosts(s, pid, c).find((o) => o.k === opts.opt) : null; if (opts.opt && !oc) return { ok: false, why: 'Ce coût additionnel ne peut pas être payé.' };
     if (oc && oc.k === 'reveal' && !oc.cands.includes(opts.optPick)) return { ok: false, why: 'Choisis la carte à révéler (ou le permanent).' };
+    if (oc && oc.kind === 'rmctr') { const red2 = oc.per * (oc.n || 0); if (red2) { adj -= red2; adjTxt.push('−' + red2 + ' (retrait de marqueurs)'); } }
     if (oc && oc.k === 'waterbend') cost = String(cost || '') + '{' + oc.n + '}';
     if (oc && oc.k === 'offspring') cost = String(cost || '') + oc.cost;
     if (oc && oc.k === 'defiler') cost = String(cost).replace('{G}', '');
@@ -7165,6 +7184,23 @@
       return true;
     }
     return false;
+  }
+  // Coût additionnel « retirez n'importe quel nombre de marqueurs +1/+1 de vos créatures » (Hierophant Bio-Titan) :
+  // retire exactement `left` marqueurs, en demandant de quelle créature quand il y a plusieurs candidats.
+  function rmCtrCost(s, pid, card, item, kctr, left, per) {
+    if (!(left > 0)) return;
+    const cands = bfCards(s).filter((o) => o.ctrl === pid && isCreature(s.db, o) && ((o.counters || {})[kctr] || 0) > 0);
+    if (!cands.length) { L(s, pid, `§0 : plus de marqueur(s) ${CTRL(kctr)} à retirer pour le coût additionnel.`, [card.key], 'sys'); return; }
+    const take = (o, n) => { o.counters[kctr] -= n; if (!(o.counters[kctr] > 0)) delete o.counters[kctr]; fire(s, 'F:CounterRemoved', { card: o, ctr: kctr, dmg: n }); };
+    if (cands.length === 1) {
+      const o = cands[0]; const n = Math.min(left, (o.counters || {})[kctr] || 0);
+      take(o, n); L(s, pid, `${pn(s, pid)} retire ${n} marqueur(s) ${CTRL(kctr)} de §0 pour lancer §1 (coût −${n * per}).`, [o.key, card.key]);
+      rmCtrCost(s, pid, card, item, kctr, left - n, per);
+      return;
+    }
+    addPick(s, pid, `${St().cardName(s, card)} : de quelle créature retirer des marqueurs ${CTRL(kctr)} (coût additionnel, ${left} à retirer) ?`,
+      cands.map((o) => o.id), { op: 'rmCtrCost', kctr, left, per, cardId: card.id }, card.key, 0,
+      cands.map((o) => `${St().cardName(s, o)} (${(o.counters || {})[kctr] || 0})`));
   }
   function cast(s, pid, id, opts) {
     opts = opts || {};
@@ -7394,7 +7430,8 @@
         if (oc.k === 'reveal') { const r = s.cards[opts.optPick]; if (r) { item.optPow = zoneOf(s, r.id) === 'battlefield' ? pt(s, r).p : +info(s.db, r).power || 0; L(s, pid, `${pn(s, pid)} ${zoneOf(s, r.id) === 'hand' ? 'révèle' : 'choisit'} §1 pour §0 (force ${item.optPow}).`, [c.key, r.key]); } }
         if (oc.k === 'blight') { const cre = bfCards(s).filter((x) => x.ctrl === pid && isCreature(s.db, x));
           if (cre.length === 1) { const got = addCtr(s, cre[0], '-1/-1', oc.n); L(s, pid, `${pn(s, pid)} : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [c.key, cre[0].key]); }
-          else addPick(s, pid, `${St().cardName(s, c)} : mets ${oc.n} marqueur(s) -1/-1 sur une de tes créatures`, cre.map((x) => x.id), { op: 'fgPick', what: 'blight', n: oc.n, it: item, srcId: c.id, lki: [], rest: null }, c.key, 0, cre.map((x) => St().cardName(s, x))); } } }
+          else addPick(s, pid, `${St().cardName(s, c)} : mets ${oc.n} marqueur(s) -1/-1 sur une de tes créatures`, cre.map((x) => x.id), { op: 'fgPick', what: 'blight', n: oc.n, it: item, srcId: c.id, lki: [], rest: null }, c.key, 0, cre.map((x) => St().cardName(s, x))); }
+        if (oc.kind === 'rmctr') { item.optN = oc.n; rmCtrCost(s, pid, c, item, oc.ctr, oc.n, oc.per); } } } 
     // Aura « Enchant creature card in a graveyard » (Animate Dead) : la cible est une carte de créature d'un cimetière, choisie dans une liste
     if (aura && GY_AURA.test(i.text)) {
       item.gyAura = true; item.needT = false; item.nT = 0;
@@ -24104,6 +24141,17 @@
       { const cost = (o.costs || [])[ch.options.indexOf(String(value))]; if (cost) { const plan = planPay(s, ch.pid, cost, 0, 0); if (!plan.ok) { warn(s, ch.pid, `Pas assez de mana pour ${cost}.`); return false; } const paid = execPay(s, ch.pid, plan); expend(s, ch.pid, plan.spent); L(s, ch.pid, `${pn(s, ch.pid)} paie ${cost} pour les modes${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [ch.key]); } }
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${(ch.labels || [])[ch.options.indexOf(String(value))] || idx.join(', ')} » (§0).`, [ch.key]);
       applyEffects(s, o.sub, idx.map((k) => o.bullets[k]).join('\n'), o.srcId ? s.cards[o.srcId] : null);
+      return true;
+    }
+    if (o.op === 'rmCtrCost') { // coût additionnel payé en retirant des marqueurs de ses créatures (Hierophant Bio-Titan)
+      const cr = s.cards[value]; const card = s.cards[o.cardId];
+      if (!cr || !card || zoneOf(s, cr.id) !== 'battlefield' || cr.ctrl !== ch.pid) return false;
+      const have = (cr.counters || {})[o.kctr] || 0; if (!(have > 0)) return false;
+      const take = Math.min(o.left, have);
+      cr.counters[o.kctr] = have - take; if (!(cr.counters[o.kctr] > 0)) delete cr.counters[o.kctr];
+      fire(s, 'F:CounterRemoved', { card: cr, ctr: o.kctr, dmg: take });
+      L(s, ch.pid, `${pn(s, ch.pid)} retire ${take} marqueur(s) ${CTRL(o.kctr)} de §0 pour lancer §1 (coût −${take * o.per}).`, [cr.key, card.key]);
+      if (o.left - take > 0) rmCtrCost(s, ch.pid, card, null, o.kctr, o.left - take, o.per);
       return true;
     }
     if (o.op === 'ctrCostCast') { // coût supplémentaire : retirer N marqueurs d'une créature (Dawnhand)
