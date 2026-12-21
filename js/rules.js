@@ -19789,6 +19789,12 @@
         addPick(s, it.ctrl, `${St().cardName(s, c)} : qui ${St().cardName(s, c)} attaque-t-elle ?`, opts, { op: 'fgPick', what: 'reatk', id: c.id, it, srcId: c.id }, it.key, 0, labels);
       }],
       [/^1[^0-9]+14\s*\|\s*Choose any number of creatures\.\s*·\s*15[^0-9]+20\s*\|\s*You choose which creatures block this turn and how those creatures block\.?$/i, () => {}],
+      // Teyo, Geometric Tactician : restriction d'attaque jusqu'à ton prochain tour (sens choisi par chooseAtkDir)
+      [/^until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/i, () => {
+        const dir = it.chosenAtkDir === 'right' ? 'right' : 'left';
+        s.fgEff = (s.fgEff || []).concat({ k: 'atkDir', dir, ctrl, srcId: src ? src.id : it.srcId || null, until: 'yourTurn', exp: ctrl, n: s.turn ? s.turn.n : 0 });
+        L(s, ctrl, `Jusqu'à ton prochain tour, chaque joueur ne peut attaquer que l'adversaire le plus proche dans la direction choisie (${dir === 'right' ? 'droite' : 'gauche'}) et ses planeswalkers (§0).`, [it.key]);
+      }],
     ];
     const compiled = P.map(([re, fn]) => [new RegExp(re.source.replace(/NW/g, NW), 'i'), fn]);
 
@@ -20060,6 +20066,18 @@
         } catch (e) { ok0 = false; }
         if (ok0) continue;
       }
+      // Teyo, Geometric Tactician : « Choose left or right. Until your next turn, … » — le sens choisi est
+      // passé à la phrase suivante du même effet (rest), qui pose la restriction d'attaque temporaire.
+      { const cd = sent.match(/^choose left or right\.?$/i);
+        if (cd) {
+          if (it.dry) continue;
+          const rest = sentences.slice(sentences.indexOf(sent0) + 1).join(' ').trim();
+          const nmDir = src ? St().cardName(s, src) : (s.db[it.key] || {}).name || 'Teyo';
+          addPick(s, ctrl, `${nmDir} : choisis la gauche ou la droite.`, ['left', 'right'],
+            { op: 'chooseAtkDir', sub: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), rest, srcId: src ? src.id : null },
+            it.key, 0, ['gauche', 'droite']);
+          break;
+        } }
       // Sorts « Choose a creature type / a color. … » : on demande, puis la suite est appliquée avec le choix
       const chT = sent.match(/^choose a (creature type|color)\.?$/i);
       if (chT && it.dry) { if (/type/i.test(chT[1])) it.chosenType = 'Elf'; else it.chosenColor = 'W'; continue; } // analyse : type fictif pour lire la suite
@@ -22920,6 +22938,13 @@
       if (cT && St().locate(s, cT.id)) fgPlay(s, ch.pid, [cT.id], o.pay);
       const fe = me && fgEntry(s, o.it);
       if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
+    if (o.op === 'chooseAtkDir') { // Teyo, Geometric Tactician : gauche ou droite, puis la restriction d'attaque
+      const dir = value === 'right' ? 'right' : 'left';
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit ${dir === 'right' ? 'la droite' : 'la gauche'} (§0).`, [ch.key]);
+      const sub = Object.assign({}, o.sub, { chosenAtkDir: dir });
+      if (o.rest) applyEffects(s, sub, o.rest, o.srcId ? s.cards[o.srcId] : null);
       return true;
     }
     if (o.op === 'fgDiscCostPick') { // carte choisie pour le coût « … Discard<1/Card> »
@@ -26814,14 +26839,28 @@
           const noS = (s.fgEff || []).find((e) => e.k === 'noAtkSelf' && e.srcId === c.id && e.pid === a.def);
           if (noS) { warn(s, pid, `§0 ne peut pas attaquer ${pn(s, a.def)} ce combat (meilleur résultat au d20).`, [c.key]); return true; }
         }
-        // Pramikon, Sky Rampart : chacun n'attaque que le plus proche adversaire dans le sens choisi
-        if (a.def && s.players[a.def] && a.def !== pid) {
-          const pr = bfCards(s).find((o) => /each player may attack only the nearest opponent in the chosen direction/i.test(String((s.db[o.key] || {}).text || '')));
-          if (pr) {
+        // Pramikon, Sky Rampart / Teyo, Geometric Tactician : chacun n'attaque que le plus proche adversaire
+        // dans le dernier sens choisi, et les planeswalkers contrôlés par cet adversaire.
+        if (a.def) {
+          const dirs = [];
+          for (const o of bfCards(s)) if (/each player may attack only the nearest opponent in the chosen direction/i.test(String((s.db[o.key] || {}).text || ''))) {
+            const nmO = (s.db[o.key] || {}).name || o.key;
+            if (nmO) dirs.push({ dir: o.chosenDir === 'right' ? 'right' : 'left', key: o.key });
+          }
+          for (const e of s.fgEff || []) if (e.k === 'atkDir') dirs.push({ dir: e.dir === 'right' ? 'right' : 'left', key: (s.cards[e.srcId] || {}).key || '' });
+          if (dirs.length) {
             const order = living(s); const n = order.length, i0 = order.indexOf(pid); // ordre des sièges (s.order)
             if (n > 2 && i0 >= 0) {
-              const near = order[(i0 + (pr.chosenDir === 'right' ? 1 : n - 1)) % n];
-              if (a.def !== near) { warn(s, pid, `§0 ne peut attaquer que ${pn(s, near)} (sens imposé par §1).`, [c.key, pr.key]); return true; }
+              for (const r of dirs) {
+                const near = order[(i0 + (r.dir === 'right' ? 1 : n - 1)) % n];
+                if (s.players[a.def] && a.def !== pid && a.def !== near) { warn(s, pid, `§0 ne peut attaquer que ${pn(s, near)} (sens imposé par §1).`, [c.key, r.key]); return true; }
+                if (/^pw:/.test(a.def)) {
+                  const pw0 = s.cards[a.def.slice(3)];
+                  if (pw0 && zoneOf(s, pw0.id) === 'battlefield' && pw0.ctrl !== pid && pw0.ctrl !== near) {
+                    warn(s, pid, `§0 ne peut attaquer que ${pn(s, near)} et ses planeswalkers (sens imposé par §1).`, [c.key, r.key]); return true;
+                  }
+                }
+              }
             }
           }
         }

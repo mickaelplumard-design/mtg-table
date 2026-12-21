@@ -43184,5 +43184,48 @@ t("Sinister Concierge : meurt → exil avec 3 marqueurs temps, cible exilée et 
   }
   return true;
 });
+// Teyo, Geometric Tactician : −2 choisit un sens et restreint les attaques (joueurs et planeswalkers) jusqu'au prochain tour du contrôleur
+t('Teyo, Geometric Tactician : −2 restreint les attaques au voisin du sens choisi jusqu’au prochain tour', () => {
+  const db2 = Object.assign({}, db, {
+    't-teyo': { key: 't-teyo', name: 'Teyo, Geometric Tactician', type: 'Legendary Planeswalker — Teyo', cost: '{2}{W}', cmc: 3, loyalty: '3',
+      text: 'When Teyo enters, create a 0/4 white Wall creature token with defender and flying.\n+1: You and target opponent each draw a card.\n−2: Choose left or right. Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent.' },
+    't-pw': { key: 't-pw', name: 'Test Walker', type: 'Legendary Planeswalker — Test', cost: '{3}', cmc: 3, loyalty: '3', text: '+1: Draw a card.' },
+    't-bear': { key: 't-bear', name: 'Test Bear', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const s = H.game3(db2); s.phase = 'game';
+  for (const q of ['A', 'B', 'C']) { s.players[q].deck = s.players[q].deck || { cards: [] }; for (let i = 0; i < 6; i++) H.add(s, q, k('Forest'), 'library'); }
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ty = H.add(s, 'A', 't-teyo', 'battlefield');
+  s.cards[ty].counters = Object.assign({}, s.cards[ty].counters, { 'loyauté': 3 });
+  const bear = H.add(s, 'A', 't-bear', 'battlefield');
+  const pwB = H.add(s, 'B', 't-pw', 'battlefield');
+  const pwC = H.add(s, 'C', 't-pw', 'battlefield');
+  const acts = MT.Rules.info(s.db, s.cards[ty]).acts || [];
+  const idx = acts.findIndex((x) => x.loyalty === -2);
+  if (idx < 0) return 'capacité −2 absente des acts : ' + JSON.stringify(acts.map((x) => x.loyalty));
+  H.act(s, 'A', { type: 'activate', id: ty, idx });
+  if (!s.stack.length) return 'la capacité −2 n’est pas sur la pile';
+  H.pickValue = 'right';
+  try { H.resolve(s); } finally { H.pickValue = null; }
+  if ((s.cards[ty].counters['loyauté'] || 0) !== 1) return 'loyauté après −2 = ' + s.cards[ty].counters['loyauté'] + ' (1 attendu)';
+  const eff = (s.fgEff || []).filter((e) => e.k === 'atkDir');
+  if (eff.length !== 1 || eff[0].dir !== 'right') return 'effet atkDir absent ou de mauvais sens : ' + JSON.stringify(eff);
+  // À trois joueurs (A, B, C), sens « droite » → voisin B ; seuls B et ses planeswalkers sont attaquables
+  s.combat = { attackers: {}, pw: {}, declared: false }; s.turn = Object.assign({}, s.turn, { pid: 'A', n: 3, step: 'attackers' }); s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(s, 'A', { type: 'attack', id: bear, def: 'C' });
+  if ((s.combat.attackers || {})[bear]) return 'A a pu attaquer C à droite (B attendu)';
+  MT.Rules.action(s, 'A', { type: 'attack', id: bear, def: 'pw:' + pwC });
+  if ((s.combat.attackers || {})[bear]) return 'A a pu attaquer le planeswalker de C';
+  MT.Rules.action(s, 'A', { type: 'attack', id: bear, def: 'pw:' + pwB });
+  if ((s.combat.pw || {})[bear] !== pwB) return 'A ne peut pas attaquer le planeswalker de B dans le sens choisi';
+  MT.Rules.action(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  if ((s.combat.attackers || {})[bear] !== 'B') return 'A ne peut pas attaquer B (voisin à droite)';
+  // La restriction dure jusqu'au prochain tour de A (elle survit aux tours de B et C)
+  s.combat = null; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.nextTurn(s); if (!(s.fgEff || []).some((e) => e.k === 'atkDir')) return 'la restriction a disparu dès la fin du tour de A';
+  H.nextTurn(s); if (!(s.fgEff || []).some((e) => e.k === 'atkDir')) return 'la restriction a disparu avant le tour suivant de A';
+  H.nextTurn(s); if ((s.fgEff || []).some((e) => e.k === 'atkDir')) return 'la restriction est encore active au début du prochain tour de A';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
