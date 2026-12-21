@@ -42125,5 +42125,84 @@ t('Campagne 631 — Rootweaver Druid : à trois joueurs, B choisit 2 terrains pu
   return true;
 });
 
+// Campagne 631 — Wizard's Spellbook : table de dé d'une capacité ACTIVÉE. Les lignes « 1—9 | Copy that card. You may cast
+// the copy. » / « 10—19 | … by paying {1} rather than paying its mana cost. » / « 20 | Copy each card exiled with
+// CARDNAME… » sont rattachées à l'effet de la capacité ; la cible est exilée DEPUIS le cimetière ; lancer la copie
+// passe par cast copy:true (la carte physique reste en exil), au coût normal, au coût alternatif {1}, ou gratuit.
+const WIZSB_DB = {
+  wsb: { key: 'wsb', name: "Wizard's Spellbook", type: 'Artifact — Book', cost: '{5}{U}{U}', cmc: 7,
+    text: "{T}: Exile target instant or sorcery card from a graveyard. Roll a d20. Activate only as a sorcery.\n1—9 | Copy that card. You may cast the copy.\n10—19 | Copy that card. You may cast the copy by paying {1} rather than paying its mana cost.\n20 | Copy each card exiled with this artifact. You may cast any number of the copies without paying their mana costs.",
+    forge: ["Name:Wizard's Spellbook", 'ManaCost:5 U U', 'Types:Artifact Book',
+      'A:AB$ ChangeZone | Cost$ T | SorcerySpeed$ True | Origin$ Graveyard | Destination$ Exile | Mandatory$ True | ValidTgts$ Instant,Sorcery | TgtPrompt$ Select target instant or sorcery card in a graveyard | RememberChanged$ True | SubAbility$ DBRollDice | SpellDescription$ Exile target instant or sorcery card from a graveyard. Roll a d20. Activate only as a sorcery.',
+      'SVar:DBRollDice:DB$ RollDice | Sides$ 20 | ResultSubAbilities$ 1-9:PlayCopy,10-19:PlayCost1,20:PlayAny',
+      'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True'].join('\n') },
+};
+const wizsbRun = (roll, opts) => {
+  opts = opts || {};
+  const s = H.game(Object.assign({}, db, WIZSB_DB)); H.yes = true; H.multiValues = null;
+  const ws = H.add(s, 'A', 'wsb', 'battlefield');
+  const gyCard = H.add(s, 'A', k(opts.card || 'Lightning Bolt'), 'graveyard');
+  for (let i = 0; i < (opts.lands == null ? 1 : opts.lands); i++) { const mt = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: mt }); }
+  for (let i = 0; i < (opts.exiled || 0); i++) { const e = H.add(s, 'A', k('Lightning Bolt'), 'exile'); s.cards[e].exBy = ws; }
+  const asks = []; const multis = []; const old = Math.random;
+  Math.random = () => (roll - 0.5) / 20;
+  try {
+    H.act(s, 'A', { type: 'activate', id: ws, idx: 0 });
+    const it0 = s.stack[s.stack.length - 1];
+    if (it0) H.act(s, 'A', { type: 'setTargets', sid: it0.sid, targets: [{ id: gyCard }] });
+    for (let step = 0; step < 40; step++) {
+      const ch = (s.choices || [])[0];
+      if (ch) {
+        if (ch.kind === 'ask') { asks.push(ch.q); if (opts.refuse && asks.length === 1) H.yes = false; else H.yes = true; H.answer(s); continue; }
+        if (ch.kind === 'multi') { multis.push((ch.items || []).length); H.multiValues = (ch.items || []).map((x) => x.v); H.answer(s); H.multiValues = null; continue; }
+        if (ch.kind === 'targets' && ch.sid) { H.act(s, 'A', { type: 'setTargets', sid: ch.sid, targets: [{ pid: 'B' }] }); continue; }
+        H.answer(s); continue;
+      }
+      if (s.stack.length) {
+        const it = s.stack[s.stack.length - 1];
+        if (it.needT) { H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }); continue; }
+        MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' }); continue;
+      }
+      break;
+    }
+  } finally { Math.random = old; H.yes = true; }
+  return { s, ws, gyCard, asks, multis };
+};
+t('Campagne 631 — Wizard\'s Spellbook : d20 = 5 → la carte du cimetière est exilée, sa copie lancée au coût normal (3 blessures)', () => {
+  const { s, ws, gyCard, asks } = wizsbRun(5);
+  if (H.zone(s, gyCard) !== 'exile') return 'la carte ciblée devait être exilée : ' + H.zone(s, gyCard);
+  if (s.cards[gyCard].exBy !== ws) return 'la carte exilée devait être rattachée au Grimoire (Exilée avec la source)';
+  if (s.players.B.life !== 17) return 'Bob devait tomber à 17 PV : ' + s.players.B.life;
+  if (asks.length !== 1) return 'une seule question attendue (lancer la copie ?) : ' + JSON.stringify(asks);
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+t('Campagne 631 — Wizard\'s Spellbook : d20 = 15 → la copie se lance en payant {1} (coût normal {2}{R} impayable)', () => {
+  const r15 = wizsbRun(15, { card: "Thorin's Last Stand" });
+  if (!(r15.s.log || []).some((e) => /\(copie\)/.test(e.msg || ''))) return 'd20 = 15 : la copie aurait dû être lancée en payant {1}';
+  const r5 = wizsbRun(5, { card: "Thorin's Last Stand" });
+  if ((r5.s.log || []).some((e) => /\(copie\)/.test(e.msg || ''))) return 'd20 = 5 : coût normal {2}{R} impayable avec un seul terrain, aucune copie ne devait partir';
+  if (H.zone(r5.s, r5.gyCard) !== 'exile') return 'la carte devait rester en exil après le refus';
+  return true;
+});
+t('Campagne 631 — Wizard\'s Spellbook : d20 = 20 → toutes les cartes exilées avec lui sont copiées et lancées gratuitement', () => {
+  const { s, gyCard, asks, multis } = wizsbRun(20, { exiled: 1, lands: 0 });
+  if (H.zone(s, gyCard) !== 'exile') return 'la carte ciblée devait rester en exil : ' + H.zone(s, gyCard);
+  if (s.players.B.life !== 14) return 'Bob devait subir 6 blessures (deux copies gratuites) : ' + s.players.B.life;
+  if (multis.length !== 1 || multis[0] !== 2) return 'un choix multiple des 2 cartes exilées attendu : ' + JSON.stringify(multis);
+  if (asks.length !== 0) return 'aucune question oui/non attendue : ' + JSON.stringify(asks);
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  if ((s.choices || []).length) return 'questions en attente : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+t('Campagne 631 — Wizard\'s Spellbook : refus de lancer la copie → rien n\'est lancé, la carte reste en exil', () => {
+  const { s, gyCard } = wizsbRun(5, { refuse: true });
+  if (s.players.B.life !== 20) return 'Bob ne devait subir aucune blessure : ' + s.players.B.life;
+  if (H.zone(s, gyCard) !== 'exile') return 'la carte devait rester en exil : ' + H.zone(s, gyCard);
+  if ((s.log || []).some((e) => /\(copie\)/.test(e.msg || ''))) return 'aucune copie ne devait être lancée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -116,13 +116,13 @@ flickerwisp → exilé true revenu true (end)
     ⚡ Capacité déclenchée de Flickerwisp : « Return exiled permanent to the battlefield. »
     La capacité de Flickerwisp se résout.
     Llanowar Elves arrive sur le champ de bataille (Flickerwisp).
-scalesMondrak → marqueurs {"+1/+1":2} gobelins 6 (6 attendu)
+scalesMondrak → marqueurs {"+1/+1":3} gobelins 8 (6 attendu)
     ⚔ Micka attaque : Krenko, Tin Street Kingpin → Bob.
     ⚡ Capacité déclenchée de Krenko, Tin Street Kingpin : « Whenever ~ attacks, put a +1/+1 counter on it, then create a number of 1/1 red Goblin creature tokens equal to ~'s power. »
     La capacité de Krenko, Tin Street Kingpin se résout.
-    2 marqueur(s) +1/+1 sur Krenko, Tin Street Kingpin.
-    Micka crée 6 jetons Goblin.
-    3 jeton(s) 1/1 red Goblin créé(s).
+    3 marqueur(s) +1/+1 sur Krenko, Tin Street Kingpin.
+    Micka crée 8 jetons Goblin.
+    4 jeton(s) 1/1 red Goblin créé(s).
 angel → A 22 (22 attendu)
     Micka rejoint la partie.
     Bob rejoint la partie.
@@ -181,7 +181,7 @@ revivify → Elfes hand
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 8 + 1 = 9 (Revivify).
+    🎲 Micka lance un d20 : 6 + 1 = 7 (Revivify).
     Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
@@ -210,7 +210,7 @@ jaceMinus → A[Jace, Multiverse Architect, Grizzly Bears] B[] | Elfes exile | l
     🎯 Cibles de Jace, Multiverse Architect : Llanowar Elves.
     La capacité de Jace, Multiverse Architect se résout.
     Llanowar Elves est exilé(e).
-    Micka révèle 2 carte(s) : Grizzly Bears → champ de bataille ; les autres → dessous de la bibliothèque.
+    Micka révèle 2 carte(s) : Grizzly Bears → champ de bataille ; les autres → bibliothèque.
 valgavoth → Elfes exile (exile attendu)
     Bob rejoint la partie.
     Micka lance Lightning Bolt sans payer son coût.
@@ -229,9 +229,9 @@ razorkin → initiative tour A true / tour B false (true/false attendu)
     Micka rejoint la partie.
     Bob rejoint la partie.
 jaceTax → attaque sur Jace acceptée : false (false attendu sans paiement) | effets ["noAtk"]
-    ⚡ Capacité déclenchée de Jace, Multiverse Architect : « At the beginning of combat on each opponent's turn, they may pay {2}. If they don't, creatures they control can't attack ~s you control this turn. »
+    Bob rejoint la partie.
+    ⚡ Capacité déclenchée de Jace, Multiverse Architect : « At the beginning of combat on each opponent's turn, they may pay {2}. If they don't, creatures they control can't attack Jaces you control this turn. »
     La capacité de Jace, Multiverse Architect se résout.
-    ✋ À faire à la main pour Jace, Multiverse Architect : « if they don't, creatures they control can't attack CARDNAMEs you control this turn »
     Micka ne peut pas payer {2}.
     Micka ne paie pas : ses créatures ne peuvent pas attaquer ce que protège Jace, Multiverse Architect ce tour-ci.
     ⚠ Jace, Multiverse Architect ne peut pas être attaqué(e) par tes créatures ce tour-ci (Jace, Multiverse Architect).
@@ -343,7 +343,7 @@ klothys → Ours exile | A 22 (22) B 18 (18)
     Grizzly Bears est exilé(e) (Klothys, God of Destiny).
     Micka gagne 2 PV (Klothys, God of Destiny).
     Klothys, God of Destiny inflige 2 blessure(s) à Bob.
-elspethEmb → Ours 2/2 vol false (4/4 true)
+elspethEmb → Ours 4/4 vol true (4/4 true)
     Micka rejoint la partie.
     Bob rejoint la partie.
     Micka active Elspeth, Sun's Champion : « −7: You get an emblem with "Creatures you control get +2/+2 and have flying." »
@@ -486,10 +486,9 @@ restInPeace → Elfes exile | Bolt Lightning Bolt
     Lightning Bolt est exilée au lieu d'aller au cimetière (Rest in Peace).
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Rest in Peace).
-danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B 
+danse → A[Grizzly Bears, Hill Giant] B[] | cimetières A Danse Macabre B 
     Micka rejoint la partie.
     Bob rejoint la partie.
     Micka lance Danse Macabre sans payer son coût.
     Danse Macabre se résout.
-    🎲 Micka lance un d20 : 7.
-    ✋ À faire à la main pour Danse Macabre : « each player sacrifices a nontoken creature of their choice · add the toughness of the creature you sacrificed this way · return a creature card put into a graveyard this way to the battlefield under your control · 15+ | Return up to two creature cards put into graveyards this way to the battlefield  »
+    🎲 Micka lance un d20 : 15.

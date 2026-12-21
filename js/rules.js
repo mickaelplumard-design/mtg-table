@@ -2577,6 +2577,15 @@
     const out = [];
     for (const line of lines2(text)) {
       if (/^LEVEL\s+\d/i.test(line)) continue; // le mana d'un palier est conditionné par la statique Forge
+      // Table de dé rattachée à la capacité activée précédente : « … Roll a d20. » suivi des lignes
+      // « 1—9 | … », « 10—19 | … », « 20 | … » (Wizard's Spellbook). Ces lignes appartiennent à l'effet
+      // de la capacité (la résolution lit le résultat sur it.lastRoll) ; sans ce rattachement le dé se
+      // lance et aucune ligne ne s'applique.
+      {
+        const pe = out.length ? String(out[out.length - 1].effect || '').trim() : '';
+        const rollTbl = /roll (?:a|one) d\d+\.?\s*$/i.test(pe) || (/roll (?:a|one) d\d+/i.test(pe) && /\n\d+\s*(?:[—–−-]\s*\d+)?\s*\|/.test(pe));
+        if (/^\s*\d+\s*(?:[—–−-]\s*\d+)?\s*\|/.test(line) && rollTbl) { out[out.length - 1].effect += '\n' + line.trim(); continue; }
+      }
       // « Equip {2} », mais aussi les formes restreintes : « Equip worthy {1} » (Mjöllnir),
       // « Equip legendary creature {2} », « Equip Halfling {1} », « Equip Citizen {2} »…
       // La restriction part dans l'effet (« … to target worthy creature you control ») : c'est le
@@ -16610,6 +16619,40 @@
         const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me || !me.copiedCard || !s.cards[me.copiedCard]) return false;
         addAsk(s, ctrl, `${St().cardName(s, s.cards[me.copiedCard])} : lancer la copie sans payer son coût de mana ?`, { op: 'revealCast', id: me.copiedCard, mode: 'copy' }, me.key);
       }],
+      // « Copy that card. You may cast the copy. » / « … by paying {1} rather than paying its mana cost » /
+      // « Copy each card exiled with CARDNAME. You may cast any number of the copies without paying their mana costs. »
+      // (Wizard's Spellbook ; God-Eternal Kefnet, Arcane Proxy, Arcane Bombardment pour les mêmes phrases) :
+      // la carte physique RESTE en exil, c'est une copie qui est lancée (cast copy:true).
+      [/^copy that card$/i, () => {
+        const id = (lastEx && lastEx[0]) || (it.lastMoved && it.lastMoved[0]) || ((it.targets || [])[0] || {}).id;
+        const c = id && s.cards[id]; if (!c || zoneOf(s, c.id) !== 'exile') return false;
+        it.copyId = c.id;
+        L(s, ctrl, `§0 copie §1 (la carte reste en exil).`, [it.key, c.key], 'sys');
+      }],
+      [/^cast the copy(?: by paying (\{[^}]+\}) rather than paying its mana cost)?$/i, (m) => {
+        if (it.tblHit === false) return true; // ligne de table de dé non retenue par le lancer : rien ne s'applique
+        const id = it.copyId || (lastEx && lastEx[0]) || (it.lastMoved && it.lastMoved[0]);
+        const c = id && s.cards[id]; if (!c || zoneOf(s, c.id) !== 'exile') return false;
+        const altCost = m[1] || null;
+        addAsk(s, ctrl, `${St().cardName(s, c)} : lancer la copie${altCost ? ` en payant ${altCost} plutôt que son coût de mana` : ''} ?`, { op: 'copyCast', id: c.id, free: false, altCost }, c.key);
+      }],
+      [/^copy each card exiled with (?:cardname|this artifact|this permanent|this creature|this enchantment|this planeswalker)$/i, () => {
+        const a = src || (it.srcId ? s.cards[it.srcId] : null); if (!a) return false;
+        const ids = Object.values(s.cards || {}).filter((x) => x && x.id !== a.id && x.exBy === a.id && zoneOf(s, x.id) === 'exile').map((x) => x.id);
+        it.copyIds = ids;
+        if (!ids.length) { L(s, ctrl, `Aucune carte exilée avec §0 à copier.`, [a.key], 'sys'); return; }
+        L(s, ctrl, `§0 copie ${ids.length} carte(s) exilée(s) avec lui : ${ids.map((_, j) => '§' + j).join(', ')}.`, [a.key].concat(ids.map((id) => s.cards[id].key)), 'sys');
+      }],
+      [/^cast any number of the copies without paying their mana costs$/i, () => {
+        if (it.tblHit === false) return true; // ligne de table de dé non retenue : rien ne s'applique
+        const a = src || (it.srcId ? s.cards[it.srcId] : null);
+        let ids = (it.copyIds || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');
+        if (!ids.length && a) ids = Object.values(s.cards || {}).filter((x) => x && x.id !== a.id && x.exBy === a.id && zoneOf(s, x.id) === 'exile').map((x) => x.id);
+        if (!ids.length) return true;
+        if (ids.length === 1) { addAsk(s, ctrl, `${St().cardName(s, s.cards[ids[0]])} : lancer la copie sans payer son coût de mana ?`, { op: 'copyCast', id: ids[0], free: true, altCost: null }, a ? a.key : it.key); return; }
+        addMulti(s, ctrl, `${a ? St().cardName(s, a) : 'Copies'} : choisis les copies à lancer sans payer leur coût de mana.`,
+          ids.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })), { op: 'copyCastMany' }, a ? a.key : it.key);
+      }],
       [/^exile an? (instant|sorcery|instant or sorcery) card(?: with mana value (\d+) or less| with mana value x)? from your hand$/i, (m) => { // Isochron Scepter, Spellbinder, Panoptic Mirror
         const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
         const want = String(m[1]).toLowerCase(), lim = m[2] != null ? +m[2] : null;
@@ -17434,7 +17477,11 @@
             if (cc0) { St().placeCard(s, x0.cardId, cc0.owner, 'exile'); if (src) cc0.exBy = src.id; lastEx = [cc0.id]; L(s, ctrl, `§0 est exilé(e) depuis la pile.`, [cc0.key], 'sys'); } }
           return;
         }
-        const c0 = t0 && t0.id && zoneOf(s, t0.id) === 'battlefield' ? s.cards[t0.id] : null;
+        // « exile target … card from a graveyard » (Wizard's Spellbook, Mnemonic Deluge) : la cible est dans un
+        // cimetière, pas sur le champ de bataille — seule une phrase qui parle de cimetière l'accepte ici
+        // (sinon une cible d'une autre zone, main ou bibliothèque, resterait à un autre motif).
+        const zT = t0 && t0.id ? zoneOf(s, t0.id) : null;
+        const c0 = t0 && t0.id && (zT === 'battlefield' || (zT === 'graveyard' && /graveyard/i.test(String(text || '')))) ? s.cards[t0.id] : null;
         if (c0) { lastC = c0; lastPow = pt(s, c0).p; }
         const c = c0; if (!c) return; // « up to » : aucune cible choisie = effet vide
         St().moveCard(s, ctrl, c.id, { zone: 'exile' }); lastEx = [c.id];
@@ -19734,11 +19781,14 @@
       }
       // Table de dé : « 1—9 | effet » / « 20 | effet » (selon le dernier lancer)
       const tbl = sent.match(/^(\d+)(?:\s*[—–-]\s*(\d+))?\s*\|\s*(.+)$/);
-      if (tbl && it.dry) sent = tbl[3].replace(/\s*·\s*\d+[^|]*\|\s*/g, ' ');
+      if (tbl && it.dry) { sent = tbl[3].replace(/\s*·\s*\d+[^|]*\|\s*/g, ' '); it.tblHit = true; }
       else if (tbl) {
         if (it.lastRoll == null) { if (src && /roll .*d\d+/i.test(String(info(s.db, src).text || ''))) it.lastRoll = 1; else { manual.push(sent); continue; } }
         const lo = +tbl[1], hi = tbl[2] ? +tbl[2] : lo;
-        if (it.lastRoll < lo || it.lastRoll > hi) continue;
+        // Ligne non retenue : les phrases qui suivent dans la même ligne de texte (« You may cast the copy »)
+        // ne s'appliquent pas non plus (it.tblHit lu par leurs motifs).
+        if (it.lastRoll < lo || it.lastRoll > hi) { it.tblHit = false; continue; }
+        it.tblHit = true;
         sent = tbl[3];
       }
       if (it.chosenType) { // type choisi par le sort : « creatures that aren't of the chosen type » → « non-Elf creatures »
@@ -19803,8 +19853,13 @@
         else addPick(s, ctrl, `${St().cardName(s, src || { key: it.key })} : choisis une couleur`, ['W', 'U', 'B', 'R', 'G'], { op: 'colorSpell', sub, rest, srcId: src ? src.id : null }, it.key, 5, ['Blanc', 'Bleu', 'Noir', 'Rouge', 'Vert']);
         break;
       }
+      // Ligne de table de dé non retenue : la phrase qui suit (« You may cast the copy. ») ne s'applique pas.
+      if (it.tblHit === false && /^you may /i.test(sent)) continue;
       // « You may … » : le joueur choisit (oui → l'effet et ses « If you do, … » ; non → on les saute).
-      if (/^you may /i.test(sent) && !it.mayOk && !it.dry && !MAYPLAY_RE.test(sent) && !/^you may choose new targets for (?:the|that|those) cop(?:y|ies)/i.test(sent) && !/^you may cast any number of spells from among/i.test(sent) && !/ from among them\b/i.test(sent)) {
+      // Les lignes de table de dé (Wizard's Spellbook : « You may cast the copy… ») ont leur propre motif.
+      if (/^you may /i.test(sent) && !it.mayOk && !it.dry && !MAYPLAY_RE.test(sent) && !/^you may choose new targets for (?:the|that|those) cop(?:y|ies)/i.test(sent) && !/^you may cast any number of spells from among/i.test(sent) && !/ from among them\b/i.test(sent)
+        && !/^you may cast the copy(?: by paying \{[^}]+\} rather than paying its mana cost)?\.?$/i.test(sent)
+        && !/^you may cast any number of the copies without paying their mana costs\.?$/i.test(sent)) {
         const si = sentences.indexOf(sent0);
         const after = sentences.slice(si + 1);
         let k = 0; while (k < after.length && (/^(if|when) you do\b/i.test(after[k]) || (k > 0 && /\b(that token|those tokens|this token)\b/i.test(after[k])))) k++;
@@ -21235,6 +21290,10 @@
     L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (§0).`, [key], 'sys');
   }
   function answerMulti(s, ch, values) {
+    if (ch.op?.op === 'copyCastMany') { // « You may cast any number of the copies » (Wizard's Spellbook)
+      for (const v of new Set(values || [])) { const cc = s.cards[v]; if (cc && zoneOf(s, v) === 'exile') cast(s, ch.pid, v, { copy: true, force: true, byEffect: true, free: true }); }
+      return;
+    }
     if (ch.op?.op === 'castSacReduce') {
       const selected = values.filter((v) => v !== '__cancel');
       if (!selected.length && values.includes('__cancel')) return;
@@ -23417,6 +23476,12 @@
       }
       const fe = me && fgEntry(s, o.it);
       if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
+    if (ch.op && ch.op.op === 'copyCast') { // « You may cast the copy » (Wizard's Spellbook) : copie lancée, la carte reste en exil
+      const c0 = s.cards[ch.op.id];
+      if (yes && c0 && zoneOf(s, c0.id) === 'exile') cast(s, ch.pid, c0.id, { copy: true, force: true, byEffect: true, free: !!(ch.op.free), altCost: ch.op.altCost || null });
+      else if (c0) L(s, ch.pid, `${pn(s, ch.pid)} ne lance pas la copie de §0.`, [c0.key], 'sys');
       return true;
     }
     if (ch.op && ch.op.op === 'fgPlayAsk') { // « you may cast it without paying its mana cost » (Sunbird's Invocation)
@@ -26984,9 +27049,10 @@
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
       if (trigLines.has(l)) continue; // déclencheur reconnu, y compris « To solve — … » (affaires)
-      // Ligne de table de dé rattachée à l'effet d'un déclencheur reconnu (« roll a d20. » + « 1-9 | … ») :
-      // elle est déjà couverte par dry(t.eff), ce n'est pas une capacité séparée.
+      // Ligne de table de dé rattachée à l'effet d'un déclencheur ou d'une capacité activée reconnus
+      // (« roll a d20. » + « 1-9 | … ») : elle est déjà couverte par dry(eff / effect), ce n'est pas une capacité séparée.
       if (i.trig.some((t) => t.eff && String(t.eff).includes(l))) continue;
+      if (i.acts.some((a) => a.effect && String(a.effect).includes(l))) continue;
       const l2 = l.replace(/^(?:\.{1,3}\s*)?(?:(?:∞|☾|☀|✶|⟳)\s*—\s*|[A-Z][\w' -]{2,30} — )/, ''); // « . . . Catch — … » (Captain America), « ∞ — … » (The Soul Stone)
       // « When this Class becomes level N, … » : poussé dynamiquement à la montée de niveau (motif « level N »), pas dans i.trig
       const lc = l2.match(/^When this Class becomes level \d+, (.+)$/i);
