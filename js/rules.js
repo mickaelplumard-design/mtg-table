@@ -4937,6 +4937,26 @@
         if (used) r.src.push({ k: m.k, key: c.key, id: c.id, m });
       }
     }
+    // Emblèmes (s.fgEmb) : statiques continues portées par l'emblème, dont ReduceCost
+    // (« Artifact spells you cast cost {1} less to cast », Saheeli, Filigree Master).
+    for (const id of (s.fgEmb || [])) {
+      const e = s.cards[id]; if (!e || e.ctrl !== pid) continue;
+      if (e.fgCont && e.fgCont.length) {
+        for (const st of e.fgCont) if (st.Mode === 'ReduceCost' && /^(You|Player)?$/.test(String(st.Activator || '')) && /^\d+$/.test(st.Amount || '1')) {
+          const n = +(st.Amount || 1); if (!n) continue;
+          const m2 = { k: 'reduce', n, f: '', fg: st.ValidCard || 'Card', other: false, all: false, srcId: e.id };
+          r.reduce.push(m2); r.src.push({ k: 'reduce', key: e.key, id: e.id, m: m2 });
+        }
+        continue;
+      }
+      // Emblème porteur d'une phrase (grantTxt, relu par info) : une remise de coût citée dans le texte
+      // (« Artifact spells you cast cost {1} less to cast », Saheeli, Filigree Master) s'applique comme une rmod.
+      if (!e.grantTxt || !e.grantTxt.length) continue;
+      for (const m of parseRuleMods(e.grantTxt.join('\n'))) if (m.k === 'reduce') {
+        const m2 = Object.assign({}, m, { srcId: e.id });
+        r.reduce.push(m2); r.src.push({ k: 'reduce', key: e.key, id: e.id, m: m2 });
+      }
+    }
     // « As long as you control another Elf, you may play an additional land on each of your turns. »
     // (Thranduil's Company) : statique Forge AdjustLandPlays conditionnée par IsPresent (fgCond).
     for (const [o, ap] of fgStatsAll(s, 'AdjustLandPlays')) {
@@ -10360,6 +10380,11 @@
       else if (st.Mode === 'Continuous' && st.Affected && !/IsRemembered/.test(st.Affected) && fgKnown(st.Affected) && (st.AffectedZone || 'Battlefield') === 'Battlefield'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'cont', st });
+      // Emblème « Artifact spells you cast cost {1} less to cast » (Saheeli, Filigree Master) : statique ReduceCost
+      // d'une durée permanente (emblème), relue par ruleMods depuis s.fgEmb.
+      else if (st.Mode === 'ReduceCost' && (st.Type == null || st.Type === 'Spell') && fgKnown(st.ValidCard || 'Card')
+        && /^(You|Player)?$/.test(String(st.Activator || '')) && /^\d+$/.test(st.Amount || '1') && FG_EDUR[dur] === null
+        && only(st, ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'Description', 'EffectZone', 'Secondary']) && /^(Battlefield)?$/.test(String(st.EffectZone || ''))) out.push({ k: 'reduce', st });
       else if (st.Mode === 'CastWithFlash' && (st.Caster || 'You') === 'You' && fgKnown(st.ValidCard || 'Card') && (!st.ValidSA || st.ValidSA === 'Spell') && FG_EDUR[dur] !== null
         && only(st, ['Mode', 'ValidCard', 'ValidSA', 'Caster', 'AffectedZone', 'Description'])) out.push({ k: 'flash', st });
       // « … creatures they control can't attack Jaces you control this turn » (Jace, Multiverse Architect)
@@ -10785,7 +10810,8 @@
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc) && /^You$/.test(String(p.UnlessPayer || ''))) // « you may pay {X}. When you do, … » (Rose Room Treasurer)
               || (!p.UnlessResolveSubs && fgMana(uc) !== null) // « you may pay {W}{U}{B}{R}{G}. If you do, … » (Widespread Thieving, Ezio) : coût de mana, le paiement ouvre l'effet
-              || (!p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))) // « you may pay one or more {E}. If you do, … » (Rampaging Aetherhood) : coût en énergie choisi à la résolution
+              || (!p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « you may pay one or more {E}. If you do, … » (Rampaging Aetherhood) : coût en énergie choisi à la résolution
+              || (!p.UnlessResolveSubs && !!tapU && /^You$/i.test(String(p.UnlessPayer || '')) && fgKnown(tapU[1]))) // « You may tap an untapped artifact you control. If you do, draw a card. » (Saheeli, Filigree Master) : engager OUVRE l'effet
             : (!p.UnlessResolveSubs && unlPayOk);
         if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|EnchantedPlayer|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen|DefendingPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
@@ -12032,12 +12058,27 @@
         // « … unless they tap that permanent » (Charismatic Conqueror) : le payeur ENGAGE un permanent du filtre
         // (ici la carte déclencheuse elle-même) ; s'il le fait, l'effet du nœud n'a pas lieu.
         const tapU0 = /^tapXType<1\/([^/>]+)(?:\/[^>]*)?>$/.exec(String(p.UnlessCost));
+        const tapSw = /^True$/i.test(p.UnlessSwitched || ''); // « You may tap … If you do, … » (Saheeli, Filigree Master) : engager OUVRE l'effet
         if (tapU0) {
           const tapPayer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid;
           const cand0 = tapPayer ? bfCards(s).filter((cc) => cc && cc.ctrl === tapPayer && !cc.tapped && fgValid(s, me, tapU0[1], { card: cc, trigId: it.ctxId })) : [];
+          if (cand0.length && tapSw) {
+            const effT = String(p.SpellDescription || it.text || '').replace(/CARDNAME|NICKNAME/g, '~').slice(0, 120);
+            const candP = cand0.map((cc) => cc.id);
+            if (candP.length === 1) addAsk(s, tapPayer, `${St().cardName(s, cand0[0])} : l'engager pour appliquer « ${effT} » ?`,
+              { op: 'fgUnlessTap', sw: true, swRes: p.UnlessResolveSubs || '', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cid: candP[0] }, it.key);
+            else addPick(s, tapPayer, `${St().cardName(s, me)} : quel permanent engager pour appliquer « ${effT} » ?`, candP.concat(['__none']),
+              { op: 'fgUnlessTapPick', swRes: p.UnlessResolveSubs || '', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0 }, me.key, 0,
+              cand0.map((cc) => St().cardName(s, cc)).concat(['Ne rien engager']));
+            return;
+          }
           if (cand0.length) {
             addAsk(s, tapPayer, `${St().cardName(s, cand0[0])} : l'engager pour empêcher l'effet de ${St().cardName(s, me)} ? (Non → ${pn(s, me.ctrl)} crée le jeton)`,
               { op: 'fgUnlessTap', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cid: cand0[0].id }, it.key);
+            return;
+          }
+          if (tapSw) { // rien à engager : l'effet de ce nœud n'a pas lieu (la sous-capacité éventuelle se résout)
+            if (p.SubAbility && !/^WhenPaid$/.test(p.UnlessResolveSubs || '')) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
             return;
           }
         }
@@ -14869,6 +14910,13 @@
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, once: st.tp.OneOff === 'True' || undefined }, fgTrig: [tr], fgMem: rem.map((c) => c.id), chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), selfId: me.id, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
               if (tr.text) L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${tr.text.replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
+            }
+            if (k === 'reduce') { // emblème : « Artifact spells you cast cost {1} less to cast » (Saheeli, Filigree Master)
+              const id = 'c' + s.nextId++;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], counters: {}, mods: [], kwTemp: {} };
+              s.fgEmb = (s.fgEmb || []).concat(id);
+              L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${String(st.Description || '').replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
+              continue;
             }
             if (k === 'cont') {
               const id = 'c' + s.nextId++;
@@ -25217,6 +25265,19 @@
       const fe = me && fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
+    if (o.op === 'fgUnlessTapPick') { // « You may tap an untapped artifact you control. If you do, draw a card. » (Saheeli) : choisir lequel engager
+      const me0 = s.cards[o.srcId];
+      const cc = value && value !== '__none' ? s.cards[value] : null;
+      if (cc && zoneOf(s, cc.id) === 'battlefield' && cc.ctrl === ch.pid && !cc.tapped) {
+        tapSet(s, cc, true);
+        L(s, ch.pid, `${pn(s, ch.pid)} engage §0 : l'effet de §1 a lieu.`, [cc.key, me0 ? me0.key : cc.key]);
+        const feS = me0 && fgEntry(s, o.it);
+        if (feS) forgeRun(s, o.it, feS.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ok: true, stopSub: /^WhenPaid$/.test(o.swRes || '') ? null : (fgNode(feS.sc, o.ref) || {}).SubAbility || null });
+      } else {
+        L(s, ch.pid, `${pn(s, ch.pid)} n’engage rien : pas d’effet.`);
+      }
+      return true;
+    }
     if (o.op === 'fgUnlessSac') { // Torment of Hailfire, Indulgent Tormentor : sacrifice pour empêcher l'effet ; Clackbridge Troll : « any opponent may sacrifice » pour DÉCLENCHER l'effet (UnlessSwitched$ True)
       const me0 = s.cards[o.srcId];
       if (value && value !== '__none' && s.cards[value]) {
@@ -26125,9 +26186,20 @@
       const tx = paid ? o.yes : o.no; if (tx) applyEffects(s, o.it, tx, (o.srcId && s.cards[o.srcId]) || null);
       return;
     }
-    if (o.op === 'fgUnlessTap') { // Charismatic Conqueror : engager le permanent pour empêcher l'effet
+    if (o.op === 'fgUnlessTap') { // Charismatic Conqueror : engager le permanent pour empêcher l'effet ; Saheeli (sw) : engager pour appliquer l'effet
       const me0 = s.cards[o.srcId];
       const cc = o.cid && s.cards[o.cid];
+      if (o.sw) {
+        if (yes && cc && zoneOf(s, cc.id) === 'battlefield' && !cc.tapped) {
+          tapSet(s, cc, true);
+          L(s, ch.pid, `${pn(s, ch.pid)} engage §0 : l'effet de §1 a lieu.`, [cc.key, ch.key]);
+          const feS = me0 && fgEntry(s, o.it);
+          if (feS) forgeRun(s, o.it, feS.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ok: true, stopSub: /^WhenPaid$/.test(o.swRes || '') ? null : (fgNode(feS.sc, o.ref) || {}).SubAbility || null });
+          return true;
+        }
+        L(s, ch.pid, `${pn(s, ch.pid)} n’engage rien : l’effet de §0 n’a pas lieu.`, [ch.key]);
+        return true;
+      }
       if (yes && cc && zoneOf(s, cc.id) === 'battlefield' && !cc.tapped) {
         tapSet(s, cc, true);
         L(s, ch.pid, `${pn(s, ch.pid)} engage §0 : l'effet de §1 est empêché.`, [cc.key, ch.key]);

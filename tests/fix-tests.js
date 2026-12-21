@@ -49888,5 +49888,80 @@ t('Friday : Rod of Absorption — sorts exilés avec lui, relance gratuite plafo
   return true;
 });
 
+// 2 NN. Friday : Saheeli, Filigree Master — « You may tap an untapped artifact you control. If you do, draw a card. »
+// (UnlessCost tapXType + UnlessSwitched) et emblème « Artifact spells you cast cost {1} less to cast » (ReduceCost).
+const sahKey = 'test-sah-filigree';
+const sahArtCre = 'test-sah-golem';
+const sahArtSpell = 'test-sah-relic';
+const sahLib = 'test-sah-forest';
+const sahForge = [
+  'Name:Saheeli, Filigree Master',
+  'A:AB$ Scry | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | ScryNum$ 1 | SubAbility$ DBDraw | SpellDescription$ Scry 1. You may tap an untapped artifact you control. If you do, draw a card.',
+  'SVar:DBDraw:DB$ Draw | UnlessCost$ tapXType<1/Artifact> | UnlessPayer$ You | UnlessSwitched$ True',
+  'A:AB$ Token | Cost$ SubCounter<2/LOYALTY> | Planeswalker$ True | PumpDuration$ EOT | TokenAmount$ 2 | PumpKeywords$ Haste | TokenScript$ c_1_1_a_thopter_flying | TokenOwner$ You | SpellDescription$ Create two 1/1 colorless Thopter artifact creature tokens with flying. They gain haste until end of turn.',
+  'A:AB$ Effect | Cost$ SubCounter<4/LOYALTY> | Name$ Emblem — Saheeli, Filigree Master | StaticAbilities$ EmblemArtifactPump,ReduceCost | Planeswalker$ True | Ultimate$ True | Stackable$ False | Duration$ Permanent | AILogic$ Always | SpellDescription$ You get an emblem with "Artifact creatures you control get +1/+1" and "Artifact spells you cast cost {1} less to cast."',
+  'SVar:EmblemArtifactPump:Mode$ Continuous | AddPower$ 1 | AddToughness$ 1 | Affected$ Artifact.YouCtrl | AffectedZone$ Battlefield | Description$ Artifact creatures you control get +1/+1.',
+  'SVar:ReduceCost:Mode$ ReduceCost | ValidCard$ Artifact | Type$ Spell | Activator$ You | Amount$ 1 | Description$ Artifact spells you cast cost {1} less to cast.'
+].join('\n');
+const sahDb = Object.assign({}, db, {
+  [sahKey]: { key: sahKey, name: 'Saheeli, Filigree Master', type: 'Legendary Planeswalker — Saheeli', cost: '{2}{U}{R}', cmc: 4, loyalty: 3,
+    text: '+1: Scry 1. You may tap an untapped artifact you control. If you do, draw a card.\n−2: Create two 1/1 colorless Thopter artifact creature tokens with flying. They gain haste until end of turn.\n−4: You get an emblem with "Artifact creatures you control get +1/+1" and "Artifact spells you cast cost {1} less to cast."',
+    forge: sahForge },
+  [sahArtCre]: { key: sahArtCre, name: 'Test Golem', type: 'Artifact Creature — Golem', cost: '{2}', cmc: 2, power: 1, toughness: 1, text: '' },
+  [sahArtSpell]: { key: sahArtSpell, name: 'Test Relic', type: 'Artifact', cost: '{2}', cmc: 2, text: '' },
+  [sahLib]: { key: sahLib, name: 'Test Forest', type: 'Basic Land — Forest', cost: '', cmc: 0, text: '' }
+});
+t('Friday : Saheeli, Filigree Master — engagement optionnel qui ouvre la pioche (UnlessSwitched) et emblème ReduceCost', () => {
+  // 0) couverture : plus aucun ✋ après l'emblème (les deux statiques de l'emblème sont lues)
+  const cvS = MT.Rules.coverage(sahDb, sahKey);
+  if (cvS.manual.length || cvS.trigUnknown.length || cvS.other.length) return 'couverture : ' + JSON.stringify({ m: cvS.manual, t: cvS.trigUnknown, o: cvS.other });
+  // 1) +1 : engager un artefact ouvre la pioche (et pas l'inverse)
+  const s1 = H.game(sahDb);
+  const pw1 = H.add(s1, 'A', sahKey, 'battlefield'); s1.cards[pw1].counters = { 'loyauté': 5 };
+  const art1 = H.add(s1, 'A', sahArtSpell, 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s1, 'A', sahLib, 'library');
+  H.act(s1, 'A', { type: 'activate', id: pw1, idx: 0 });
+  H.resolve(s1);
+  if (!s1.cards[art1].tapped) return 'artefact non engagé (le paiement n’a pas eu lieu)';
+  if (s1.players.A.zones.hand.length !== 1) return 'pioche = ' + s1.players.A.zones.hand.length + ' (1 attendue quand on engage)';
+  if (s1.players.A.zones.library.length !== 4) return 'bibliothèque = ' + s1.players.A.zones.library.length + ' (4 attendues)';
+  // 2) +1 : refus d'engager → ni pioche ni artefact engagé
+  const s2 = H.game(sahDb);
+  const pw2 = H.add(s2, 'A', sahKey, 'battlefield'); s2.cards[pw2].counters = { 'loyauté': 5 };
+  const art2 = H.add(s2, 'A', sahArtSpell, 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s2, 'A', sahLib, 'library');
+  H.yes = false;
+  H.act(s2, 'A', { type: 'activate', id: pw2, idx: 0 });
+  H.resolve(s2);
+  H.yes = true;
+  if (s2.cards[art2].tapped) return 'artefact engagé alors qu’on refuse';
+  if (s2.players.A.zones.hand.length !== 0) return 'pioche = ' + s2.players.A.zones.hand.length + ' (0 attendue quand on refuse)';
+  // 3) −2 : deux jetons Thopter volants
+  const s3 = H.game(sahDb);
+  const pw3 = H.add(s3, 'A', sahKey, 'battlefield'); s3.cards[pw3].counters = { 'loyauté': 5 };
+  H.resolve(s3);
+  H.act(s3, 'A', { type: 'activate', id: pw3, idx: 1 });
+  H.resolve(s3);
+  const bfT = (s3.players.A.zones.battlefield || []).map((id) => s3.db[s3.cards[id].key].name);
+  if (bfT.filter((n) => /Thopter/i.test(n)).length !== 2) return 'jetons : ' + JSON.stringify(bfT);
+  // 4) −4 : emblème « +1/+1 aux créatures-artefacts » et « sorts d'artefact coûtent {1} de moins »
+  const s4 = H.game(sahDb);
+  const pw4 = H.add(s4, 'A', sahKey, 'battlefield'); s4.cards[pw4].counters = { 'loyauté': 5 };
+  const golem = H.add(s4, 'A', sahArtCre, 'battlefield');
+  const relic = H.add(s4, 'A', sahArtSpell, 'hand');
+  const c4a = MT.Rules.castCheck(s4, 'A', relic, { force: true });
+  if (c4a.adj) return 'avant emblème : remise inattendue ' + c4a.adj;
+  H.act(s4, 'A', { type: 'activate', id: pw4, idx: 2 });
+  H.resolve(s4);
+  if (!(s4.fgEmb || []).length) return 'aucun emblème créé';
+  const pt4 = MT.Rules.pt(s4, s4.cards[golem]);
+  if (pt4.p !== 2 || pt4.t !== 2) return 'créature-artefact : ' + pt4.p + '/' + pt4.t + ' (2/2 attendu)';
+  const c4b = MT.Rules.castCheck(s4, 'A', relic, { force: true });
+  if (c4b.adj !== -1) return 'remise sur sort d’artefact : adj = ' + c4b.adj + ' (−1 attendu)';
+  const logS = H.log(s1, 60).concat(H.log(s2, 60), H.log(s3, 60), H.log(s4, 60));
+  if (logS.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(logS.filter((l) => /✋/.test(l)));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
