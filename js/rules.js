@@ -1435,9 +1435,9 @@
     // be put into a graveyard, exile it instead » ; le sort n'est dans aucune zone lors de sa résolution,
     // placeCard passe donc fromZone = 'stack' à gyRepl.
     if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones', 'EffectZone', 'Fizzle', 'Cycling']) && /^(Battlefield|Stack)?$/.test(p.Origin || '') && /^(True|False)?$/.test(p.Cycling || '') && /^(Command|Battlefield)?$/.test(p.EffectZone || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
-      && body && body.DB === 'ChangeZone' && /^(Exile|Library)$/.test(body.Destination) && body.Defined === 'ReplacedCard' && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'WithCountersType', 'Reveal', 'Shuffle', 'SubAbility', 'RememberChanged'].includes(k))
+      && body && body.DB === 'ChangeZone' && /^(Exile|Library)$/.test(body.Destination) && body.Defined === 'ReplacedCard' && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'WithCountersType', 'Reveal', 'Shuffle', 'SubAbility', 'RememberChanged', 'ExiledWithEffectSource'].includes(k))
       && /^[A-Z0-9]*$/.test(body.WithCountersType || '') && (!body.SubAbility || fgChainOk(sc, body.SubAbility)))
-      return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null, rem: body.RememberChanged === 'True' || undefined, cyc: p.Cycling === 'False' ? false : p.Cycling === 'True' ? true : null };
+      return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null, rem: body.RememberChanged === 'True' || undefined, cyc: p.Cycling === 'False' ? false : p.Cycling === 'True' ? true : null, exWith: body.ExiledWithEffectSource === 'True' };
     // « If you would create a Clue, Food, or Treasure token, instead create one of each » (Academy Manufactor)
     if (p.Event === 'CreateToken' && only(['ValidToken', 'ValidPlayer']) && /^(You)?$/.test(p.ValidPlayer || '') && okSpec(p.ValidToken) && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceToken' && body.TokenScript
       && Object.keys(body).every((k) => ['DB', 'Type', 'TokenScript', 'SpellDescription'].includes(k))) {
@@ -8688,6 +8688,7 @@
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Duplicant : force/endurance de la dernière carte empreinte
     if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost|DifferentCardManaCost)$/.test(base)) return true; // Craft : cartes exilées avec la source ; Azor's Gateway : valeurs de mana distinctes
+    if (base === 'ExiledWith$Amount') return true; // River Song's Diary : nombre de cartes exilées avec la source
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'PlayerCountOpponents$HasPropertyDefending') return true;    // Iron Mastiff : un dé par joueur attaqué
@@ -8897,6 +8898,10 @@
       const srcC = me && s.cards[me.id] ? s.cards[me.id] : me;
       const exs = srcC ? Object.values(s.cards || {}).filter((x) => x && x.id !== srcC.id && x.exBy === srcC.id && zoneOf(s, x.id) === 'exile') : [];
       n = new Set(exs.map((x) => (s.db[x.key] || {}).cmc || 0)).size;
+    }
+    else if (base === 'ExiledWith$Amount') { // River Song's Diary : cartes exilées avec la source (l'emblème d'un effet remonte à sa carte via selfId)
+      const srcC = me && s.cards[me.id] ? s.cards[me.id] : me; const rid = srcC ? (srcC.selfId || srcC.id) : null;
+      n = rid ? Object.values(s.cards || {}).filter((x) => x && x.id !== rid && x.exBy === rid && zoneOf(s, x.id) === 'exile').length : 0;
     }
     else if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) { const t2 = base.split('.')[1]; const cc0 = (me && s.cards[me.id] ? s.cards[me.id] : me) || {};
       // « CardCounters.ALL » (Twenty-Toed Toad) : total de TOUS les marqueurs de la carte
@@ -27923,7 +27928,7 @@
       if (o !== c && /\bSelf\b/.test(p.ValidCard || '')) continue;
       if ((p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c })) || (p.ValidLKI && !fgValid(s, o, p.ValidLKI, { card: c }))) continue;
       if (r.cyc != null && !!c.cycled !== r.cyc) continue; // « Cycling$ False » : la carte n'a pas été recyclée (Abandoned Sarcophagus)
-      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, rem: r.rem, opt: r.opt || undefined, top: r.top || undefined, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repCtrl: c.ctrl, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
+      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, exWith: !!r.exWith, spendMem: /\bIsRemembered\b/.test(String(p.ValidCard || '')), rem: r.rem, opt: r.opt || undefined, top: r.top || undefined, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null, repId: c.id, repCtrl: c.ctrl, repPow: pt(s, c).p, repTough: pt(s, c).t, repMV: (s.db[c.key] || {}).cmc || 0 };
     }
     if (fromZone === 'battlefield' && !c.token && isCreature(s.db, c)) {
       for (const o of bfCards(s)) {

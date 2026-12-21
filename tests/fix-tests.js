@@ -44902,5 +44902,56 @@ t('Knowledge Pool : sort exilé depuis la pile et empreint ; son contrôleur peu
   if (imp.length !== 6 || !ex.every((id) => imp.includes(id))) return 'ETB : empreintes ' + imp.length + '/6';
   return true;
 });
+// 1184. River Song's Diary : le sort d'éphémère/rituel lancé depuis la main est exilé au lieu du cimetière
+// quand il se résout, AU NOM du Diary (remplacement porté par l'effet : Effect.ReplacementEffects +
+// ExiledWithEffectSource$ True + Count$ ExiledWith$Amount) ; à l'entretien, 4+ cartes exilées avec lui →
+// choix au hasard et lancer gratuit ; une carte relancée depuis l'exil est un nouvel objet (cimetière).
+t("River Song's Diary : sorts exilés au nom du Diary, puis entretien à 4+ cartes exilées : lancer gratuit", () => {
+  const rsd = {
+    key: 'test:rsd', name: "River Song's Diary", nameFr: null, img: null,
+    type: 'Artifact',
+    text: "Imprint — Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it resolves.\nAt the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. You may cast it without paying its mana cost.",
+    cost: '{3}', cmc: 4, layout: 'normal', faces: null,
+    forge: `Name:River Song's Diary
+T:Mode$ SpellCast | ValidCard$ Instant.wasCastFromTheirHand,Sorcery.wasCastFromTheirHand | Execute$ TrigEffect | TriggerZones$ Battlefield | TriggerDescription$ Imprint — Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it resolves.
+SVar:TrigEffect:DB$ Effect | ReplacementEffects$ ReMoved | RememberObjects$ TriggeredCard
+SVar:ReMoved:Event$ Moved | ValidCard$ Card.IsRemembered | Origin$ Stack | Destination$ Graveyard | Fizzle$ False | ReplaceWith$ DBExile | Description$ Exile it instead of putting it into a graveyard as it resolves.
+SVar:DBExile:DB$ ChangeZone | Defined$ ReplacedCard | Origin$ Stack | Destination$ Exile | ExiledWithEffectSource$ True | SubAbility$ DBExileSelf
+SVar:DBExileSelf:DB$ ChangeZone | Origin$ Command | Destination$ Exile | Defined$ Self
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | CheckSVar$ X | SVarCompare$ GE4 | Execute$ TrigChooseRandom | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of your upkeep, if there are four or more cards exiled with CARDNAME, choose one of them at random. You may cast it without paying its mana cost.
+SVar:TrigChooseRandom:DB$ ChooseCard | ChoiceZone$ Exile | AtRandom$ True | Choices$ Card.ExiledWithSource | SubAbility$ DBPlay
+SVar:DBPlay:DB$ Play | Defined$ ChosenCard | ValidSA$ Spell | WithoutManaCost$ True | Optional$ True | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True
+SVar:X:ExiledWith$Amount`,
+  };
+  const db2 = Object.assign({}, db); db2[rsd.key] = rsd;
+  const s = H.game(db2);
+  for (let i = 0; i < 8; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const diary = H.add(s, 'A', 'test:rsd', 'battlefield');
+  for (let i = 0; i < 3; i++) {
+    const id = H.add(s, 'A', k('Opt'), 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+    if (H.zone(s, id) !== 'exile') return 'sort ' + i + ' : zone ' + H.zone(s, id) + ' (exil attendu)';
+    if (s.cards[id].exBy !== diary) return 'sort ' + i + ' exilé avec ' + s.cards[id].exBy + ' (le Diary ' + diary + ' attendu)';
+  }
+  if (s.players.A.zones.graveyard.length) return 'le cimetière a reçu ' + s.players.A.zones.graveyard.length + ' carte(s)';
+  s.turn = { pid: 'A', n: 4, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s);
+  if (s.stack.length) return 'avec 3 cartes exilées, le déclencheur d’entretien a posé ' + s.stack.length + ' objet(s) sur la pile';
+  const id4 = H.add(s, 'A', k('Opt'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: id4, free: true }); H.resolve(s);
+  if (s.players.A.zones.exile.length !== 4) return 'exil = ' + s.players.A.zones.exile.length + ' (4 attendues)';
+  const hand0 = s.players.A.zones.hand.length;
+  s.turn = { pid: 'A', n: 5, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  if ((s.choices || []).length) return 'question posée avant la résolution du déclencheur';
+  H.resolve(s);
+  if (s.players.A.zones.graveyard.length !== 1) return 'le sort relancé devrait repartir au cimetière (nouvel objet) — cimetière = ' + s.players.A.zones.graveyard.length;
+  if (s.players.A.zones.exile.length !== 3) return 'exil après le lancer gratuit = ' + s.players.A.zones.exile.length + ' (3 attendues)';
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'la main n’a pas gagné la carte piochée par Opt : ' + s.players.A.zones.hand.length + ' (attendu ' + (hand0 + 1) + ')';
+  if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

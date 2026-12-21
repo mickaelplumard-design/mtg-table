@@ -252,7 +252,8 @@
       else if (r) {
         log(s, actor, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]);
         moveCard(s, actor, id, { zone: r.zone }, true); if (r.shuffle) shuffleLib(s, c.owner);
-        if (r.zone === 'exile' && r.src) c.exBy = r.src.id; // exilée AU NOM de la source : « exiled with CARDNAME » (The Darkness Crystal)
+        if (r.zone === 'exile' && r.src) c.exBy = r.exWith ? (r.src.selfId || r.src.id) : r.src.id; // exilée AU NOM de la source : « exiled with CARDNAME » (The Darkness Crystal) ; ExiledWithEffectSource$ True → la carte source de l'effet
+        if (r.spendMem && r.src) { if (r.src.fgMem) r.src.fgMem = r.src.fgMem.filter((x) => x !== c.id); if (r.src.emblem && !(r.src.fgMem || []).length && !(r.src.fgMemP || []).length) s.fgEmb = (s.fgEmb || []).filter((x) => x !== r.src.id); } // remplacement « cette carte » : dépensé après usage (nouvel objet si la carte est relancée)
         if (r.ctr) c.counters = Object.assign({}, c.counters, { [r.ctr]: ((c.counters || {})[r.ctr] || 0) + 1 });
         if (r.zone === 'exile' && r.playMV) c.mayPlay = { pid: r.src.ctrl, until: null, n: 0, land: true, lifeMV: true, myTurn: true, srcId: r.src.id }; // Valgavoth
         MT.Rules.gyReplSub(s, r); return;
@@ -341,10 +342,10 @@
   // Place une carte qui n'est dans aucune zone (ex. : sur la pile).
   function placeCard(s, id, pid, zone, pos) {
     const c = s.cards[id]; if (!c) return;
-    const l = locate(s, id); let vmp = null, gyr = null; // vmp : Valgavoth, la carte exilée reste jouable
+    const l = locate(s, id); let vmp = null, gyr = null, gyCtr = null, exBy = null; // vmp : Valgavoth, la carte exilée reste jouable
     if (zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // sort résolu : « exilez-la à la place » (Rest in Peace)
       const r = MT.Rules.gyRepl(s, c, l ? l.zone : 'stack');
-      if (r) { log(s, c.owner, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); zone = r.zone; if (r.shuffle) pos = null; if (r.playMV && zone === 'exile') vmp = { pid: r.src.ctrl, until: null, n: 0, land: true, lifeMV: true, myTurn: true, srcId: r.src.id }; gyr = r; }
+      if (r) { log(s, c.owner, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); zone = r.zone; if (r.shuffle) pos = null; if (r.ctr) gyCtr = r.ctr; if (r.zone === 'exile' && r.src) exBy = r.exWith ? (r.src.selfId || r.src.id) : r.src.id; if (r.spendMem && r.src) { if (r.src.fgMem) r.src.fgMem = r.src.fgMem.filter((x) => x !== c.id); if (r.src.emblem && !(r.src.fgMem || []).length && !(r.src.fgMemP || []).length) s.fgEmb = (s.fgEmb || []).filter((x) => x !== r.src.id); } if (r.playMV && zone === 'exile') vmp = { pid: r.src.ctrl, until: null, n: 0, land: true, lifeMV: true, myTurn: true, srcId: r.src.id }; gyr = r; }
     }
     if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
     c.mayPlay = vmp; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0;
@@ -353,12 +354,14 @@
       c.fgLastSv = l && l.zone === 'battlefield' ? (c.fgSv ? Object.assign({}, c.fgSv) : null) : null;
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; if (zone !== 'stack') c.mdfcB = false; c.castMaySrc = null; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.ctrlTmp = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
       if (zone !== 'stack') c.proto = null; // 702.144 : le prototype ne survit pas à la sortie du champ / de la pile
+      if (gyCtr) c.counters[gyCtr] = (c.counters[gyCtr] || 0) + 1; // « WithCountersType$ DREAM » sur le remplacement
     } else {
       c.ctrl = pid; c.tapped = false; c.notCre = false; c.castMaySrc = null; c.fgLastSv = null;
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
     }
     s.players[pid].zones[zone].push(id);
     if (gyr) MT.Rules.gyReplSub(s, gyr); // suite du remplacement (Feather : déclencheur différé de retour en main)
+    if (exBy) c.exBy = exBy; // carte exilée AU NOM de la source (remplacement Forge ExiledWithEffectSource$ True)
   }
 
   // Cartes à remettre sous la bibliothèque après n mulligans (option de l'hôte : 1er gratuit / tous / aucun).
