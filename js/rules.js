@@ -1231,6 +1231,7 @@
         // « ActivationPhases$ Declare Attackers » = fenêtre d'activation (étape de déclaration des attaquantes).
         if (sc.abil[k].Activator === 'Player') a.anyPlayer = true;
         if (sc.abil[k].ActivationPhases) a.actPhases = String(sc.abil[k].ActivationPhases).split(',').map((x) => x.trim().replace(/\s+/g, '')).join(',');
+        if (sc.abil[k].Monstrosity != null) a.sorcery = true; // « Monstrosity N » : seulement en rituel (702.96a)
         const en = String(sc.abil[k].Cost || '').match(/(?:^|\s)PayEnergy<(\d+)>(?:\s|$)/);
         if (en) a.payEnergy = +en[1];
         if (sc.abil[k].GameActivationLimit === '1') a.gameOnce = true; }
@@ -2804,11 +2805,13 @@
       // (Capricopian) : seule la cible attaquée peut activer, et seulement à la déclaration des attaquantes.
       const actDef = /only the player (?:CARDNAME|this creature|~) is attacking may activate this ability/i.test(effect);
       const actPh = actDef && /only during the declare attackers step/i.test(effect);
-      const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy;
+      // Monstruosité (702.96a) : la capacité activée ne s'active que lorsque le joueur pourrait lancer un rituel
+      // (le texte Oracle n'imprime pas « Activate only as a sorcery », c'est le mot-clé qui l'impose).
+      const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy || /^Monstrosity\b/i.test(effect);
       // 702.193 « Power-up — {coût} » : capacité activable une seule fois par permanent et remisée par la
       // valeur de mana si le permanent est arrivé ce tour-ci (même règle que PowerUp$ True de Forge).
       const powerUpTxt = /^Power-up\b/i.test(cost);
-      const myTurn = /Activate only during your turn/i.test(effect);
+      const myTurn = /Activate only during your turn/i.test(effect) || /\band only during your turn\b/i.test(effect);
       const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen) ; l'Exhaust (« Exhaust — {4}: … », Bitter Work) est une seule fois par carte, suivi par ab.exhaust
       const onceGame0 = !onceTurn && /\bactivate\b[^.]*\bonly once(?!\s*each turn)/i.test(effect); // « Activate only once. » (Emissary of Grudges)
       if (onceGame0) effect = effect.replace(/\s*Activate only once\.?/gi, '').trim();

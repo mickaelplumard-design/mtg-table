@@ -46471,5 +46471,38 @@ t('Friday : Figure of Fable — protection contre chacun de vos adversaires (Ani
   return true;
 });
 
+// Friday — Fleecemane Lion : « As long as this creature is monstrous, it has hexproof and indestructible »
+// et « {3}{G}{W}: Monstrosity 1 ». Monstruosité (702.96a) : la capacité activée ne s'active que lorsque le
+// joueur pourrait lancer un rituel (le mot-clé l'impose, le texte Oracle ne l'écrit pas).
+t('Friday — Fleecemane Lion : monstruosité en rituel seulement, puis hexproof + indestructible', () => {
+  const key = k('Fleecemane Lion');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db), id = H.add(s, 'A', key, 'battlefield'), c = s.cards[id];
+  const k0 = MT.Rules.kwOf(s, c);
+  if (k0.hexproof || k0.indestructible) return 'hexproof/indestructible inattendus avant la monstruosité';
+  const acts = MT.Rules.info(s.db, c).acts;
+  const idx = acts.findIndex((a) => /^Monstrosity/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité Monstrosity introuvable : ' + JSON.stringify(acts);
+  if (!acts[idx].sorcery) return 'Monstrosity doit être marquée rituel seulement : ' + JSON.stringify(acts[idx]);
+  s.players.A.pool = { W: 2, U: 0, B: 0, R: 0, G: 2, C: 4 };
+  s.turn.pid = 'B'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  const refusTour = MT.Rules.activateCheck(s, 'A', id, idx, {});
+  if (refusTour.ok) return 'Monstrosity ne devait pas s’activer au tour adverse';
+  s.turn.pid = 'A'; s.turn.step = 'main1';
+  s.stack = [{ kind: 'spell', sid: 'fleece-1', key: k('Lightning Bolt'), ctrl: 'B' }];
+  const refusPile = MT.Rules.activateCheck(s, 'A', id, idx, {});
+  if (refusPile.ok) return 'Monstrosity ne devait pas s’activer pile non vide';
+  s.stack = [];
+  H.act(s, 'A', { type: 'activate', id, idx });
+  H.resolve(s);
+  if (!c.monstrous) return 'la créature n’est pas devenue monstrueuse';
+  if (((c.counters || {})['+1/+1'] || 0) !== 1) return 'un marqueur +1/+1 attendu : ' + JSON.stringify(c.counters);
+  const k1 = MT.Rules.kwOf(s, c);
+  if (!k1.hexproof || !k1.indestructible) return 'hexproof + indestructible attendus une fois monstrueuse : ' + JSON.stringify(k1);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
