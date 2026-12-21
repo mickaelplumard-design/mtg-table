@@ -49963,5 +49963,59 @@ t('Friday : Saheeli, Filigree Master — engagement optionnel qui ouvre la pioch
   return true;
 });
 
+// 1100. Shadow Kin : « At the beginning of your upkeep, each player mills three cards. You may exile a creature
+//       card from among the cards milled this way. If you do, this creature becomes a copy of that card, except it
+//       has this ability. » — Mill Defined$ Player (chaque joueur) + RememberMilled, ChangeZone Graveyard→Exile
+//       IsRemembered (choix facultatif parmi les cartes meulées, Imprint$ True / ForgetOtherRemembered$ True),
+//       puis Clone Defined$ Imprinted avec GainThisAbility.
+const skForge = `Name:Shadow Kin
+K:Flash
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigMillSK | TriggerDescription$ At the beginning of your upkeep, each player mills three cards. You may exile a creature card from among the cards milled this way. If you do, CARDNAME becomes a copy of that card, except it has this ability.
+SVar:TrigMillSK:DB$ Mill | Defined$ Player | NumCards$ 3 | RememberMilled$ True | SubAbility$ DBExileSK
+SVar:DBExileSK:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | Hidden$ True | ChangeType$ Creature.IsRemembered | ChangeNum$ 1 | Imprint$ True | ForgetOtherRemembered$ True | SelectPrompt$ You may exile a creature card from among the cards milled this way. | SubAbility$ DBCloneSK
+SVar:DBCloneSK:DB$ Clone | ConditionDefined$ Imprinted | ConditionZone$ Exile | ConditionPresent$ Card | Defined$ Imprinted | GainThisAbility$ True`;
+const skKey = 'test:shadow-kin', skBear = 'test:sk-bear', skLand = 'test:sk-land';
+const skDb = Object.assign({}, db, {
+  [skKey]: { key: skKey, name: 'Shadow Kin', type: 'Creature — Shapeshifter', power: '2', toughness: '2', cmc: 4, cost: '{3}{U}', layout: 'normal',
+    text: 'Flash\nAt the beginning of your upkeep, each player mills three cards. You may exile a creature card from among the cards milled this way. If you do, this creature becomes a copy of that card, except it has this ability.',
+    forge: skForge },
+  [skBear]: { key: skBear, name: 'Test Bear', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, cost: '{1}{G}', text: '' },
+  [skLand]: { key: skLand, name: 'Test Land', type: 'Land', cmc: 0, cost: '', text: '' }
+});
+t('Friday : Shadow Kin — meulage de chaque joueur, exil facultatif d’une créature meulée, puis copie qui garde la capacité', () => {
+  const cv = MT.Rules.coverage(skDb, skKey);
+  if (cv.manual.length || cv.trigUnknown.length || cv.other.length) return 'couverture : ' + JSON.stringify({ m: cv.manual, t: cv.trigUnknown, o: cv.other });
+  // 1) on exilé le ours meulé chez A : la créature devient sa copie et garde la capacité
+  const s = H.game(skDb);
+  const sk = H.add(s, 'A', skKey, 'battlefield');
+  const a1 = H.add(s, 'A', skLand, 'library'), a2 = H.add(s, 'A', skLand, 'library'), ca = H.add(s, 'A', skBear, 'library');
+  const b1 = H.add(s, 'B', skLand, 'library'), b2 = H.add(s, 'B', skLand, 'library'), cb = H.add(s, 'B', skBear, 'library');
+  s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  if (!(s.stack || []).length) return 'le déclencheur d’entretien ne s’est pas levé';
+  // choix : le ours de A parmi les deux créatures meulées
+  H.multiValues = [ca];
+  H.resolve(s);
+  H.multiValues = null;
+  if (s.players.A.zones.graveyard.length !== 2 || s.players.B.zones.graveyard.length !== 3) return 'meulage : ' + s.players.A.zones.graveyard.length + '/' + s.players.B.zones.graveyard.length + ' (2/3 attendu : 6 cartes meulées, une créature exilée)';
+  if (H.zone(s, ca) !== 'exile') return 'créature choisie : ' + H.zone(s, ca) + ' (exil attendu)';
+  if (H.zone(s, cb) !== 'graveyard') return 'créature non choisie : ' + H.zone(s, cb);
+  if (s.cards[sk].copyOf !== skBear) return 'copyOf = ' + s.cards[sk].copyOf + ' (' + skBear + ' attendu)';
+  if (!(s.cards[sk].fgImp || []).includes(ca)) return 'la carte exilée n’est pas empreinte : ' + JSON.stringify(s.cards[sk].fgImp);
+  if (s.log.some((l) => /✋/.test(l.msg))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 10));
+  // 2) la copie garde la capacité : un entretien suivant la déclenche encore
+  s.players.A.zones.library = [H.add(s, 'A', skLand, 'library'), H.add(s, 'A', skLand, 'library'), H.add(s, 'A', skBear, 'library')];
+  s.players.B.zones.library = [H.add(s, 'B', skLand, 'library'), H.add(s, 'B', skLand, 'library'), H.add(s, 'B', skLand, 'library')];
+  s.stack = []; s.turn = { pid: 'A', n: 4, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  if (!(s.stack || []).length) return 'la copie a perdu la capacité d’entretien';
+  H.multiValues = []; // on refuse l’exil facultatif
+  H.resolve(s); H.multiValues = null;
+  if (H.zone(s, ca) !== 'exile') return 'refus : une carte a été exilée quand même';
+  if (s.cards[sk].copyOf !== skBear) return 'refus : la copie a changé de modèle';
+  if ((s.choices || []).length) return 'question non consommée : ' + JSON.stringify(s.choices.map((c) => c.op && c.op.op));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

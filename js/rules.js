@@ -10748,7 +10748,11 @@
         const selfGy = api === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && ((p.ActivationZone === 'Graveyard' && /Return CARDNAME/i.test(p.SpellDescription || '')) || (!p.ChangeType && (sc.trig || []).some((tp) => tp.Execute === ref && /(?:^|,)\s*Graveyard\s*(?:,|$)/.test(String(tp.TriggerZones || ''))))); // Razorlash Transmogrant (activée) ; Persistent Marshstalker, Nemesis Phoenix, Otharri (déclencheur depuis le cimetière) : la carte elle-même revient
         const selfCmd = api === 'ChangeZone' && p.Origin === 'Command' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Command' && /from the command zone/i.test(p.SpellDescription || ''); // Derevi : « {1}{G}{W}{U} : Put CARDNAME onto the battlefield from the command zone. »
         const selfExile = api === 'ChangeZone' && p.Origin === 'Exile' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Exile' && /from exile/i.test(p.SpellDescription || ''); // Torrent Elemental : « {3}{B/G}{B/G} : Put CARDNAME from exile onto the battlefield tapped. »
-        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy && !selfCmd && !selfExile && !wish && !fgAnyGraveExile(p)) return 'r13';
+        // « You may exile a creature card from among the cards milled this way » (Shadow Kin) : le cimetière n'est
+        // pas fouillé à l'aveugle, les candidates sont les cartes retenues par l'effet (IsRemembered), choisies
+        // par le joueur.
+        const remGyPick = api === 'ChangeZone' && /^(Graveyard|Exile)$/.test(p.Origin || '') && /IsRemembered/.test(String(p.ChangeType || '')) && /^(Exile|Hand|Battlefield|Graveyard|Library)$/.test(p.Destination || '');
+        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy && !selfCmd && !selfExile && !wish && !remGyPick && !fgAnyGraveExile(p)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
         if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && String(p.Chooser || '') === 'Targeted' && (/^(Battlefield|Hand|Graveyard)$/.test(p.Destination || '') || (p.Destination === 'Library' && /^(0|-1)$/.test(String(p.LibraryPosition || '')))) && p.ChangeType) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || ''))) && !(api === 'ChangeZoneAll' && p.Origin === 'Graveyard' && /^(Player|Player\.Opponent|Player\.You|Opponent|TriggeredPlayer)$/.test(String(p.ValidTgts || '')) && /^(Library|Hand|Exile)$/.test(p.Destination || '')) && !(api === 'ChangeZoneAll' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && p.Destination === 'Exile')) return 'cible hors jeu ' + p.Origin;
       }
@@ -13232,13 +13236,16 @@
           if (api === 'ChangeZone' && from === 'graveyard' && to === 'battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && me && zoneOf(s, me.id) === 'graveyard') p = Object.assign({}, p, { Defined: 'Self' });
           // « Put CARDNAME from exile onto the battlefield tapped » (Torrent Elemental) : la carte déplacée est la source elle-même, en exil.
           if (api === 'ChangeZone' && from === 'exile' && to === 'battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Exile' && me && zoneOf(s, me.id) === 'exile') p = Object.assign({}, p, { Defined: 'Self' });
-          if (api === 'ChangeZone' && from === 'graveyard' && /IsRemembered/.test(p.ChangeType || '') && !/!IsRemembered/.test(p.ChangeType || '')) { // « Return a creature card put into a graveyard this way » (Danse Macabre) : choix parmi les cartes retenues (mais pas « !IsRemembered » : un AUTRE permanent, cf. Rise of the Witch-king)
+          if (api === 'ChangeZone' && from === 'graveyard' && /IsRemembered/.test(p.ChangeType || '') && !/!IsRemembered/.test(p.ChangeType || '')) { // « Return a creature card put into a graveyard this way » (Danse Macabre), « You may exile a creature card from among the cards milled this way » (Shadow Kin) : choix parmi les cartes retenues (mais pas « !IsRemembered » : un AUTRE permanent, cf. Rise of the Witch-king)
             const n = p.ChangeNum ? amt('ChangeNum') : 1; const spec = fgNoRem(p.ChangeType);
             const ids = ((me && me.fgMem) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard' && fgValid(s, me, spec, { card: s.cards[id] }));
-            if (!ids.length) { L(s, ctrl, `Aucune carte à renvoyer (§0).`, [me.key], 'sys'); break; }
-            const items = ids.map((id, j) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (cimetière de ${pn(s, s.cards[id].owner)})`, sel: j < n }));
-            if (ids.length <= n && p.Mandatory === 'True') { answerMulti(s, { pid: ctrl, items, op: { op: 'fgRemPick', n, to, tapped: p.Tapped === 'True', ctrl } }, ids); break; }
-            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${n > 1 ? 'jusqu’à ' + n + ' cartes' : 'une carte'} à mettre ${to === 'hand' ? 'dans ta main' : 'sur le champ de bataille sous ton contrôle'}.`, items, { op: 'fgRemPick', n, to, tapped: p.Tapped === 'True', ctrl }, me.key);
+            const dstFR = to === 'hand' ? 'dans ta main' : to === 'battlefield' ? 'sur le champ de bataille sous ton contrôle' : to === 'exile' ? 'en exil' : to === 'library' ? 'dans ta bibliothèque' : 'dans la zone « ' + to + ' »';
+            if (!ids.length) { L(s, ctrl, `Aucune carte à mettre ${dstFR} (§0).`, [me.key], 'sys'); break; }
+            const mand = p.Mandatory === 'True';
+            const items = ids.map((id, j) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (cimetière de ${pn(s, s.cards[id].owner)})`, sel: mand && j < n }));
+            const opRem = { op: 'fgRemPick', n, to, tapped: p.Tapped === 'True', bottom: p.LibraryPosition === '-1', ctrl, zones: ['graveyard'], imp: p.Imprint === 'True', impLast: p.ImprintLast === 'True', forget: p.ForgetOtherRemembered === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null };
+            if (ids.length <= n && mand) { answerMulti(s, { pid: ctrl, items, op: opRem }, ids); break; }
+            addMulti(s, ctrl, `${St().cardName(s, me)} : ${mand ? 'choisis' : 'tu peux choisir'} ${n > 1 ? 'jusqu’à ' + n + ' cartes' : 'une carte'} à mettre ${dstFR}.`, items, opRem, me.key);
             break;
           }
           // « Put CARDNAME onto the battlefield from the command zone » (Derevi, Empyrial Tactician) : la carte
@@ -14332,7 +14339,7 @@
           }
           if (!from || !from.key) break;
           me2.copyOf = from.copyOf || from.key; me2.cloneEot = p.Duration === 'UntilEndOfTurn'; cDur(me2); cTyp(me2);
-          if (p.GainThisAbility === 'True') { const ln = keepAbilLine(s, me.key); if (ln) me2.copyKeepTxt = ln; const kt = info(s.db, me).trig.filter((t) => t.fg && /this ability/i.test(String(t.fg.TriggerDescription || t.text || ''))); if (kt.length) me2.copyFgTrig = kt; } // « except it has this ability »
+          if (p.GainThisAbility === 'True') { const ln = keepAbilLine(s, me.key); if (ln) me2.copyKeepTxt = ln; const kt = info(s.db, { key: me.key }).trig.filter((t) => t.fg && /this ability/i.test(String(t.fg.TriggerDescription || t.text || ''))); if (kt.length) me2.copyFgTrig = kt; } // « except it has this ability » (lire la fiche d'origine : copyOf vient d'être posé)
           if (p.AddKeywords) { const ks = String(p.AddKeywords).split(' & ').map((k) => k.trim().toLowerCase()); if (me2.cloneEot) grantKw(me2, ks.join(', ')); else { me2.permKw = Object.assign({}, me2.permKw); for (const k of ks) me2.permKw[k] = true; } }
           L(s, ctrl, `§0 devient une copie de §1${me2.cloneEot ? " jusqu'à la fin du tour" : me2.cloneDur ? " jusqu'à ton prochain tour" : ''}.`, [me.key, me2.copyOf]);
           break;
@@ -24015,6 +24022,9 @@
       // zone depuis la bibliothèque mélange celle-ci (Forge ChangeZone le fait par défaut, comme nos recherches).
       if ((o.zones || []).includes('library') && o.to !== 'library') { St().shuffleLib(s, o.ctrl); L(s, o.ctrl, `${pn(s, o.ctrl)} mélange sa bibliothèque.`, [], 'sys'); }
       if (o.shuffle) St().shuffleLib(s, o.shufWho || ch.pid);
+      const meR = o.srcId ? s.cards[o.srcId] : null;
+      if (o.imp && meR) meR.fgImp = o.impLast ? got.slice(0, 1) : [...new Set((meR.fgImp || []).concat(got))];
+      if (o.forget && meR) meR.fgMem = (meR.fgMem || []).filter((x) => got.includes(x));
       if (o.rest && o.it) { const me = s.cards[o.srcId]; const fe = fgEntry(s, o.it); if (me && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
       return;
     }
