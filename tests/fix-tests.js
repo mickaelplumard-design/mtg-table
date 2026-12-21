@@ -42366,5 +42366,63 @@ t('Campagne 631 — Canoptek Wraith : {3} et sacrifice, puis 2 terrains de même
   return ch0 ? true : 'fixture incohérente';
 });
 
+// Campagne 631 — Volo, Itinerant Scholar : jeton Volo's Journal (hexproof), « note un type de créature »
+// au lancement d'un sort de créature (choix parmi les types non encore notés), pioche égale aux types notés.
+t("Campagne 631 — Volo, Itinerant Scholar : journal, types notés au lancement des sorts de créature, pioche = types notés", () => {
+  const VOLO = { key: 'volo:test', name: 'Volo, Itinerant Scholar', type: 'Legendary Creature — Human Wizard', cost: '{2}{U}', cmc: 3,
+    power: '2', toughness: '3',
+    text: "When Volo enters, create Volo's Journal, a legendary colorless Book artifact token with hexproof and \"Whenever you cast a creature spell, note one of its creature types that hasn't been noted for Volo's Journal.\"\n{2}, {T}: Draw a card for each creature type noted for target permanent you control named Volo's Journal.\nChoose a Background",
+    layout: 'normal', faces: null,
+    forge: ["Name:Volo, Itinerant Scholar", "ManaCost:2 U", "Types:Legendary Creature Human Wizard", "PT:2/3",
+      "T:Mode$ ChangesZone | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When NICKNAME enters, create Volo's Journal, a legendary colorless artifact token with hexproof and \"Whenever you cast a creature spell, note one of its creature types that hasn't been noted for Volo's Journal.\"",
+      "SVar:TrigToken:DB$ Token | TokenScript$ volos_journal",
+      "A:AB$ TargetOnly | Cost$ 2 T | ValidTgts$ Permanent.namedVolo's Journal+YouCtrl | TgtPrompt$ Select target permanent you control named Volo's Journal | SubAbility$ DBDraw | StackDescription$ None | SpellDescription$ Draw a card for each creature type noted for target permanent you control named Volo's Journal.",
+      "SVar:DBDraw:DB$ Draw | NumCards$ X",
+      "SVar:X:Targeted$CardNumNotedTypes",
+      "K:Choose a Background"].join('\n') };
+  const CRE = { key: 'cre:test', name: 'Test Cat Soldier', type: 'Creature — Cat Soldier', cost: '{1}{W}', cmc: 2,
+    power: '1', toughness: '1', text: '', layout: 'normal', faces: null };
+  const s = H.game(Object.assign({}, db, { 'volo:test': VOLO, 'cre:test': CRE }));
+  const volo = H.add(s, 'A', 'volo:test', 'hand');
+  H.act(s, 'A', { type: 'cast', id: volo, free: true });
+  H.resolve(s);
+  const j = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!j || j.key !== 'tok:fg:volos_journal') return 'jeton Volo\'s Journal attendu : ' + (j && j.key);
+  if (!MT.Rules.kwOf(s, j).hexproof) return 'le jeton devait avoir la défense talismanique';
+  if (!MT.Rules.isType(s, j, 'Artifact')) return 'le jeton devait être un artefact';
+  s.cards[volo].sick = false;
+  // 1er sort de créature (Chat, Soldat) : les deux types sont candidats, le choix est demandé
+  const c1 = H.add(s, 'A', 'cre:test', 'hand');
+  H.act(s, 'A', { type: 'cast', id: c1, free: true });
+  const pv0 = H.pickValue; H.pickValue = 'Soldier'; H.resolve(s); H.pickValue = pv0;
+  if ((j.noted || []).join(',') !== 'Soldier') return 'un type noté (Soldier) attendu après le 1er sort : ' + JSON.stringify(j.noted);
+  // 2e sort : Chat reste seul candidat → noté sans question
+  const c2 = H.add(s, 'A', 'cre:test', 'hand');
+  H.act(s, 'A', { type: 'cast', id: c2, free: true });
+  H.resolve(s);
+  if ((j.noted || []).slice().sort().join(',') !== 'Cat,Soldier') return 'les deux types devaient être notés : ' + JSON.stringify(j.noted);
+  // 3e sort : tous les types sont déjà notés → rien de plus
+  const c3 = H.add(s, 'A', 'cre:test', 'hand');
+  H.act(s, 'A', { type: 'cast', id: c3, free: true });
+  H.resolve(s);
+  if ((j.noted || []).length !== 2) return 'aucun type supplémentaire attendu : ' + JSON.stringify(j.noted);
+  // capacité activée {2}, {T} : pioche = nombre de types notés (2)
+  const isl = k('Island');
+  const lands = []; for (let i = 0; i < 2; i++) lands.push(H.add(s, 'A', isl, 'battlefield'));
+  for (const id of lands) if (!s.cards[id].tapped) H.act(s, 'A', { type: 'tapMana', id });
+  s.players.A.zones.library = []; for (let i = 0; i < 6; i++) H.add(s, 'A', isl, 'library');
+  const h0 = s.players.A.zones.hand.length;
+  H.act(s, 'A', { type: 'activate', id: volo, idx: 0 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability');
+  if (!it) return 'la capacité {2}, {T} devait aller sur la pile';
+  const cible = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+  if (cible.length !== 1 || cible[0] !== j.id) return 'le journal devait être la seule cible : ' + JSON.stringify(cible);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: j.id }] });
+  H.resolve(s);
+  if (s.players.A.zones.hand.length - h0 !== 2) return 'deux cartes devaient être piochées (2 types notés) : ' + (s.players.A.zones.hand.length - h0);
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -8272,7 +8272,7 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
-    ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
+    ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes', 'TypesFromDefined', 'Note'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
@@ -8390,7 +8390,7 @@
   const pst = (s, q) => { const P = s.players[q]; if (!P || !s.turn) return {}; if (!P.tst || P.tst.n !== s.turn.n) P.tst = { n: s.turn.n }; return P.tst; };
   function pstAdd(s, q, k, v) { const T = pst(s, q); if (T.n != null) T[k] = (T[k] || 0) + (v == null ? 1 : v); }
   const FGX_PP = /^(LifeTotal|CardsInHand|CardsInLibrary|CardsInGraveyard|LifeLostThisTurn|LifeGainedThisTurn|CardsDiscardedThisTurn|SpellsCastThisTurn|Amount|StartingLife|PoisonCounters|NonCombatDamageDealtThisTurn|DamageThisTurn)$/;
-  const FGX_CP = /^(Card(Power|Toughness|ManaCost)(LKI)?|CardCounters\.[A-Z0-9_]+|CardTypes|CardNumColors)$/;
+  const FGX_CP = /^(Card(Power|Toughness|ManaCost)(LKI)?|CardCounters\.[A-Z0-9_]+|CardTypes|CardNumColors|CardNumNotedTypes)$/;
   const FGX_D = /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCard|TriggeredCardLKICopy|TriggerRemembered|TriggeredSpellAbility|Targeted|TargetedPlayer|TargetedCard|Remembered|RememberedLKI|Enchanted|Equipped|Sacrificed|You|Self)$/;
   function fgxOk(base) { let m;
     if ((m = base.match(/^(\w+)\$(\w+(?:\.[A-Z0-9_]+)?)$/)) && FGX_D.test(m[1]) && (FGX_PP.test(m[2]) || FGX_CP.test(m[2]))) return true;
@@ -8411,6 +8411,7 @@
     const cp = (c, k) => { if (!c) return 0; const mm = k.match(/^CardCounters\.(\w+)$/); if (mm) return ((zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || c.counters || c.lastCounters || {})[FG_CTR[mm[1]] || mm[1].toLowerCase()] || 0;
       if (k === 'CardTypes') return ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'].filter((x) => isType(s.db, c, x)).length;
       if (k === 'CardNumColors') return permColors(s, c).length;
+      if (k === 'CardNumNotedTypes') return (c.noted || []).length; // types de créature notés sur le permanent (journal de Volo)
       return /ManaCost/.test(k) ? (s.db[c.key] || {}).cmc || 0 : zoneOf(s, c.id) === 'battlefield' ? (/Power/.test(k) ? pt(s, c).p : pt(s, c).t) : num(/Power/.test(k) ? info(s.db, c).power : info(s.db, c).toughness) || 0; };
     const objs = (d) => { const tg = (it.targets || []).filter((x) => x); const C = (id) => s.cards[id];
       switch (d) {
@@ -9765,6 +9766,8 @@
       }
       // ChooseType : « ValidTypes$ Land,Nonland » (Gollum, Scheming Guide) et le pari du joueur choisi (Defined$ ChosenPlayer)
       if (api === 'ChooseType' && (!/^(Creature|Card|Planeswalker)$/.test(p.Type)
+        || (p.TypesFromDefined && !fgDefOk(p.TypesFromDefined))
+        || (p.Note && p.Note !== 'True')
         || (p.Defined && p.Defined !== 'You' && !(p.ValidTypes && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.Defined))))
         || (p.ValidTypes && !String(p.ValidTypes).split(',').every((x) => /^(Land|Nonland)$/i.test(x.trim()) || /^[A-Za-z][A-Za-z' -]*$/.test(x.trim())))
         || (p.InvalidTypes && !/^[A-Za-z][A-Za-z' -]*(,[A-Za-z][A-Za-z' -]*)*$/.test(p.InvalidTypes)))) return 'type ' + p.Type;
@@ -12887,6 +12890,27 @@
               ['Instant', 'éphémère'], ['Land', 'terrain'], ['Planeswalker', 'planeswalker'], ['Sorcery', 'rituel']].filter((x) => okT(x[0]));
             addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de carte`, T.map((x) => x[0]),
               { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, null, T.map((x) => x[1]));
+            return;
+          }
+          if (p.TypesFromDefined) { // « note one of its creature types that hasn't been noted » (journal de Volo)
+            const types = [];
+            for (const o of defd(p.TypesFromDefined)) {
+              const c0 = o.card; if (!c0) continue;
+              const ty = info(s.db, c0).type || '';
+              const sub = (ty.split(/\s+[—-]\s+/)[1] || '');
+              for (const x of sub.split(/\s+/)) if (/^[A-Za-z][A-Za-z'-]*$/.test(x)) types.push(x);
+            }
+            const noted0 = (me.noted || []).map((x) => String(x).toLowerCase());
+            const cands = [...new Set(types)].filter((x) => !noted0.includes(x.toLowerCase()));
+            if (!cands.length) break;
+            if (cands.length === 1) {
+              me.noted = (me.noted || []).concat(cands[0]);
+              L(s, ctrl, `${pn(s, ctrl)} note le type « ${cands[0]} » pour §0.`, [me.key]);
+              if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: ctx.ti || 0, last: ctx.last });
+              break;
+            }
+            addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de créature à noter`, cands,
+              { op: 'fgNote', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, null);
             return;
           }
           const sug = typeSuggestions(s, ctrl);
@@ -19321,7 +19345,7 @@
       [/^create an X\/X red Dragon Illusion creature token with flying and haste, where X is the amount of mana spent to cast that spell$/i, () => { const n = it.ctxCastSpent || it.x || 0; if (n > 0) makeTokens(s, ctrl, tokenData(n, n, 'red Dragon Illusion', '', 'Flying, haste'), 1, false); }],
       [/^creatures you control gain menace and "Whenever CARDNAME deals combat damage to a player, exile the top card of that player's library face down until end of turn\." until end of turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) grantKw(c, 'menace'); }],
       [/^destroy each artifact, creature, and enchantment with mana value less than or equal to the amount of \{E\} paid this way$/i, () => { const n = it.paidE || it.x || 0; for (const c of bfCards(s).slice()) if (mvOf(s, c) <= n && (isCreature(s.db, c) || isType(s.db, c, 'Artifact') || isType(s.db, c, 'Enchantment'))) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); }],
-      [/^draw a card for each creature type noted for target permanent you control named CARDNAME's Journal$/i, () => { St().draw(s, ctrl, 1); }],
+      [/^draw a card for each creature type noted for target permanent you control named CARDNAME's Journal$/i, () => { const c = tCard(); const n = c ? (c.noted || []).length : 0; if (n > 0) St().draw(s, ctrl, n); }],
       [/^draw a card for each creature you control \[with flying\]$/i, () => { const n = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c) && (c.kw || []).includes('flying')).length; St().draw(s, ctrl, n); }],
       [/^each Horror you control gains all activated abilities of target artifact an opponent controls until end of turn$/i, () => {}],
       [/^each creature that player or that planeswalker's controller controls$/i, () => {}],
@@ -23262,6 +23286,13 @@
       L(s, ch.pid, `${pn(s, ch.pid)} choisit « ${lab} » (§0).`, [ch.key]);
       o.it.fgKwSel = String(value);
       try { forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); } finally { delete o.it.fgKwSel; }
+      return true;
+    }
+    if (o.op === 'fgNote') { // « note one of its creature types that hasn't been noted » (journal de Volo)
+      const v = String(value || '').trim(); const me = s.cards[o.srcId]; if (!me || !v || !(ch.options || []).includes(v)) return false;
+      me.noted = (me.noted || []).concat(v);
+      L(s, ch.pid, `${pn(s, ch.pid)} note le type « ${v} » pour §0.`, [ch.key]);
+      if (o.rest) { const d0 = s.db[me.key]; const sc0 = d0 && fgScript(d0, info(s.db, me).name); if (sc0) forgeRun(s, o.it, sc0, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
       return true;
     }
     if (o.op === 'fgType') {
