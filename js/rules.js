@@ -12,10 +12,10 @@
   };
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const KW = ['flying', 'reach', 'vigilance', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'indestructible',
-    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp', 'modular', 'mayhem', 'decayed', 'exploit'];
+    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp', 'modular', 'mayhem', 'decayed', 'exploit', 'training'];
   const KW_FR = { shadow: 'ombre', horsemanship: 'équitation', toxic: 'toxique', flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
     'first strike': 'initiative', 'double strike': 'double initiative', menace: 'menace', indestructible: 'indestructible', haste: 'célérité',
-    defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation', mayhem: 'désordre', decayed: 'décomposition' };
+    defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation', mayhem: 'désordre', decayed: 'décomposition', training: 'entraînement' };
   const ALL5 = ['W', 'U', 'B', 'R', 'G'];
 
   // ---------- Lecture des cartes ----------
@@ -3129,6 +3129,8 @@
         if (!color(m[2])) out.push({ scope: 'you', other: !!m[1], sub: m[2] || null, p: 0, t: 0, kw: kwList(m[3]) });
       } else if ((m = l.match(/^(Other )?([A-Z][a-z]+?)s you control (?:get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?|have ([a-z0-9 ,]+))$/)) && !/^(Creature|Permanent|Land|Artifact|Enchantment|Token|Spell)$/.test(m[2])) {
         out.push({ scope: 'you', other: !!m[1], sub: m[2], p: m[3] ? +m[3] : 0, t: m[4] ? +m[4] : 0, kw: kwList(m[5] || m[6] || '') });
+      } else if ((m = l.match(/^Creature tokens you control have ([a-z0-9 ,]+)$/i)) && kwList(m[1]).length) {
+        out.push({ scope: 'you', sub: 'Token', p: 0, t: 0, kw: kwList(m[1]) }); // Elder Arthur Maxson (« Creature tokens you control have training »)
       } else if ((m = l.match(/^Creatures your opponents control with counters on them can't attack or block$/i))) {
         out.push({ scope: 'opp', withCounters: true, p: 0, t: 0, kw: ['defender', 'cantBlock'] });
       } else if ((m = l.match(/^Creatures your opponents control with counters on them can't attack$/i))) {
@@ -8323,6 +8325,7 @@
     if (k.dethrone && def && s.players[def] && !(cb.pw && cb.pw[c.id]) && s.players[def].life >= Math.max(...living(s).map((q) => s.players[q].life))) trig('Put a +1/+1 counter on CARDNAME.', 'détrôner'); // 702.105
     if (k.melee) { const n = living(s).filter((q) => q !== c.ctrl && Object.keys(cb.attackers).some((x) => cb.attackers[x] === q && !(cb.pw && cb.pw[x]))).length; if (n) trig(`CARDNAME gets +${n}/+${n} until end of turn.`, 'mêlée'); } // 702.121
     if (k.mentor && Object.keys(cb.attackers).some((x) => x !== c.id && s.cards[x] && pt(s, s.cards[x]).p < pt(s, c).p)) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Put a +1/+1 counter on target attacking creature with lesser power.', cond: 'mentor', op: 'mentor', needT: true, nT: 1 }); // 702.134
+    if (k.training && Object.keys(cb.attackers).some((x) => x !== c.id && s.cards[x] && pt(s, s.cards[x]).p > pt(s, c).p)) trig('Put a +1/+1 counter on CARDNAME.', 'entraînement'); // 702.149 (Elder Arthur Maxson)
     if (k.enlist) { const cand = bfCards(s).filter((o) => o.ctrl === c.ctrl && o.id !== c.id && isCreature(s.db, o) && !o.tapped && !cb.attackers[o.id] && !(o.sick && !kwOf(s, o).haste)); // 702.154 : choix fait en déclarant les attaquants
       if (cand.length) addPick(s, c.ctrl, `Enrôler (${St().cardName(s, c)}) : engager une créature qui n'attaque pas pour ajouter sa force ?`, cand.map((o) => o.id).concat('none'), { op: 'enlist', id: c.id }, c.key, 0, cand.map((o) => St().cardName(s, o)).concat('Non')); }
     if (k.myriad && living(s).some((q) => q !== c.ctrl && q !== def)) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Myriade : pour chaque autre adversaire, tu peux créer un jeton copie qui l’attaque.', cond: 'myriade', op: 'myriad', def, needT: false, nT: 0 }); L(s, c.ctrl, `⚡ Capacité déclenchée de §0 (myriade).`, [c.key], 'trigger'); } // 702.116

@@ -45896,5 +45896,37 @@ t('Eater of Days : SkipTurn fait sauter les deux prochains tours du contrôleur'
   return true;
 });
 
+// 1302. Elder Arthur Maxson : « Creature tokens you control have training » (702.149) — mot-clé `training`
+// ajouté à KW/fgKwKey (statique Forge AddKeyword$ Training + motif de texte), et déclencheur d'attaque dans kwAttack :
+// un jeton de créature qui attaque avec une autre créature de plus grande force reçoit un marqueur +1/+1.
+t("Elder Arthur Maxson : les jetons de créature que tu contrôles ont entraînement (+1/+1 en attaquant avec une créature plus forte)", () => {
+  const MX = k('Elder Arthur Maxson');
+  const cov = MT.Rules.coverage(db, MX);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const mkCard = (s, key, type, p, t, token) => { s.db[key] = { key, name: 'Essai', type, text: '', power: String(p), toughness: String(t), img: null }; return H.add(s, 'A', key, 'battlefield', token ? { token: true } : undefined); };
+  const fight = (tokenAttacker, partnerPow) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Elder Arthur Maxson'), 'battlefield');
+    const tok = mkCard(s, 'tok:test:train', 'Token Creature — Bear', 1, 1, true);
+    const att = tokenAttacker ? tok : mkCard(s, 'test:train:cre', 'Creature — Bear', 1, 1, false);
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: att, def: 'B' });
+    if (partnerPow) { const big = mkCard(s, 'test:train:big', 'Creature — Giant', partnerPow, partnerPow, false); H.act(s, 'A', { type: 'attack', id: big, def: 'B' }); }
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s);
+    return (s.cards[att].counters || {})['+1/+1'] || 0;
+  };
+  // Jeton 1/1 avec une 3/3 attaquante : entraînement → un marqueur +1/+1.
+  const a = fight(true, 3);
+  if (a !== 1) return 'jeton avec une créature de plus grande force : ' + a + ' marqueur(s) +1/+1 (1 attendu)';
+  // Jeton seul, ou avec une créature de force égale : aucun marqueur.
+  if (fight(true, 0) !== 0) return 'jeton attaquant seul : marqueur à tort';
+  if (fight(true, 1) !== 0) return 'jeton avec une créature de force égale : marqueur à tort';
+  // Une créature non-jeton ne reçoit pas l’entraînement de Maxson.
+  if (fight(false, 3) !== 0) return 'créature non-jeton : entraînement accordé à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
