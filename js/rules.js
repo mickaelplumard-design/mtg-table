@@ -1363,7 +1363,7 @@
     // Origin$ Stack : le sort lancé depuis l'exil (Dire Fleet Daredevil, Halo Forager) — « if that spell would
     // be put into a graveyard, exile it instead » ; le sort n'est dans aucune zone lors de sa résolution,
     // placeCard passe donc fromZone = 'stack' à gyRepl.
-    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones', 'Fizzle', 'Cycling']) && /^(Battlefield|Stack)?$/.test(p.Origin || '') && /^(True|False)?$/.test(p.Cycling || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
+    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones', 'EffectZone', 'Fizzle', 'Cycling']) && /^(Battlefield|Stack)?$/.test(p.Origin || '') && /^(True|False)?$/.test(p.Cycling || '') && /^(Command|Battlefield)?$/.test(p.EffectZone || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
       && body && body.DB === 'ChangeZone' && /^(Exile|Library)$/.test(body.Destination) && body.Defined === 'ReplacedCard' && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'WithCountersType', 'Reveal', 'Shuffle', 'SubAbility', 'RememberChanged'].includes(k))
       && /^[A-Z0-9]*$/.test(body.WithCountersType || '') && (!body.SubAbility || fgChainOk(sc, body.SubAbility)))
       return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null, rem: body.RememberChanged === 'True' || undefined, cyc: p.Cycling === 'False' ? false : p.Cycling === 'True' ? true : null };
@@ -5861,9 +5861,9 @@
       const hz = rmk('harmonize'); if (hz) out.push({ alt: 'harmonize', via: 'avec harmonisation', cost: hz.cost, exileAfter: true });
       // « you may cast spells from your graveyard this turn » (Walk-In Closet) : effet temporaire, pas une statique de carte
       { const gyP = (o) => !!o && (!o.f || (o.f === 'creature' ? isCreature(s.db, c) : o.f === 'permanent' ? !/\b(Land|Instant|Sorcery)\b/.test(i.type) : matchF(s, c, o.f)));
-        if (p.gyCastTmp && p.gyCastTmp.n === (s.turn ? s.turn.n : -1) && !land && gyP(p.gyCastTmp) && !(p.gyCastTmp.lim && (p.gyCastTmp.used || 0) >= p.gyCastTmp.lim)) out.push({ alt: 'gyCast', via: 'depuis son cimetière (ce tour-ci)' });
+        if (p.gyCastTmp && p.gyCastTmp.n === (s.turn ? s.turn.n : -1) && !land && gyP(p.gyCastTmp) && !(p.gyCastTmp.lim && (p.gyCastTmp.used || 0) >= p.gyCastTmp.lim)) out.push({ alt: 'gyCast', via: 'depuis son cimetière (ce tour-ci)', maySrc: p.gyCastTmp.srcId });
         // Permission permanente (emblème de Wrenn and Realmbreaker : terrains et sorts de permanent depuis le cimetière)
-        if (p.gyCastPerm && !land && gyP(p.gyCastPerm)) out.push({ alt: 'gyCast', via: 'depuis son cimetière' }); }
+        if (p.gyCastPerm && !land && gyP(p.gyCastPerm)) out.push({ alt: 'gyCast', via: 'depuis son cimetière', maySrc: p.gyCastPerm.srcId }); }
       for (const g of rm.gyCast) {
         if (g.once && !my) continue;
         if (g.once && (p.gyUsed || {})[g.srcId] === s.turn.n) continue;
@@ -9117,7 +9117,7 @@
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(?:Exile|Graveyard)(?:,(?:Exile|Graveyard))*$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayPlayer', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
-      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)|Card\.Permanent\+YouOwn)$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
+      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && (/^(?:(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)|Card\.Permanent\+YouOwn)$/.test(st.Affected || '') || /^(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl(?:,(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl)*$/.test(st.Affected || '')) && st.AffectedZone === 'Graveyard'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer ; emblème « paysages et sorts de permanent depuis le cimetière » (Wrenn and Realmbreaker)
       // « EFFECTSOURCE can't be blocked this turn » : durée implicite quand l'effet est exilé au départ du champ (Jin Sakai)
       else if (st.Mode === 'CantBlockBy' && /^(Card|Creature)\.IsRemembered$/.test(st.ValidAttacker || '') && only(st, ['Mode', 'ValidAttacker', 'Description']) && p.RememberObjects && (eot || p.ExileOnMoved === 'Battlefield')) out.push({ k: 'unb', st });
@@ -12818,10 +12818,13 @@
               continue;
             }
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const af = String(st.Affected || ''); const cr = /^Creature/.test(af); const perm = /Permanent/.test(af); // « Permanent » : terrains et sorts de permanent (Wrenn and Realmbreaker)
-              if (du === null) { P2.gyCastPerm = { f: cr ? 'creature' : perm ? 'permanent' : '', land: perm || /Land/.test(af) }; // emblème permanent : survit au tour
+              // Types filtrés (« Instant.YouCtrl,Sorcery.YouCtrl » : Jaya Ballard) : le filtre est passé à matchF
+              const tyf = !cr && !perm && /^[A-Za-z]+(?:\.YouCtrl)?(?:,[A-Za-z]+(?:\.YouCtrl)?)*$/.test(af) && !/^(?:Card|Creature|Permanent|Land)(?:\.|,|$)/.test(af) ? af.split(',').map((x) => x.split('.')[0].toLowerCase()).join(',') : '';
+              const gf = cr ? 'creature' : perm ? 'permanent' : tyf;
+              if (du === null) { P2.gyCastPerm = { f: gf, land: perm || /Land/.test(af), srcId: me.id }; // emblème permanent : survit au tour
                 const id = 'c' + s.nextId++; s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgCont: [st], fgTrig: [], counters: {}, mods: [], kwTemp: {} }; s.fgEmb = (s.fgEmb || []).concat(id); } // emblème affiché (pastille) et conservé
-              else P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: cr ? 'creature' : perm ? 'permanent' : '', land: perm, lim: +st.MayPlayLimit || 0, used: 0 };
-              L(s, ctrl, `${pn(s, ctrl)} ${du === null ? 'obtient un emblème : il peut' : 'peut'} ${perm ? 'jouer des terrains et ' : ''}lancer ${cr ? 'des sorts de créature' : perm ? 'des sorts de permanent' : 'des sorts'} depuis son cimetière${du === null ? '' : ' ce tour-ci'}${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, du === null ? [me.key] : [], 'sys'); } continue; }
+              else P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: gf, land: perm, srcId: me.id, lim: +st.MayPlayLimit || 0, used: 0 };
+              L(s, ctrl, `${pn(s, ctrl)} ${du === null ? 'obtient un emblème : il peut' : 'peut'} ${perm ? 'jouer des terrains et ' : ''}lancer ${cr ? 'des sorts de créature' : perm ? 'des sorts de permanent' : tyf ? `des sorts (${tyf.replace('instant', 'éphémère').replace('sorcery', 'rituel').replace(/,/g, ' ou ')})` : 'des sorts'} depuis son cimetière${du === null ? '' : ' ce tour-ci'}${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, du === null ? [me.key] : [], 'sys'); } continue; }
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
             // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
             if (k === 'lifeLock') { const pl = s.players[ctrl]; if (pl) { pl.lifeLock = { life: pl.life, until: 'turn' }; L(s, ctrl, `Jusqu'à la fin du tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer (§0).`, [me.key], 'sys'); } continue; }

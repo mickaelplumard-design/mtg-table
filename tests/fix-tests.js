@@ -41577,5 +41577,54 @@ t("Greymond : deux capacités choisies à l'arrivée, +2/+2 à partir de quatre 
   return true;
 });
 
+// Jaya Ballard (script Forge inline, carte hors corpus) : l'ultime −8 donne un emblème qui permet de lancer
+// les éphémères et rituels depuis le cimetière (« Affected$ Instant.YouCtrl,Sorcery.YouCtrl | MayPlay$ True |
+// AffectedZone$ Graveyard ») et qui les exile au lieu de les mettre au cimetière (R: Moved | EffectZone$ Command
+// | ValidLKI$ Card.CastSa Spell.MayPlaySource). Un sort lancé depuis la main part bien au cimetière.
+const JAYA_FORGE = "Name:Jaya Ballard\nA:AB$ Mana | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | Produced$ R | Amount$ 3 | RestrictValid$ Spell.Instant,Spell.Sorcery | AILogic$ ManaRitual | SpellDescription$ Add {R}{R}{R}. Spend this mana only to cast instant or sorcery spells.\nA:AB$ Discard | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | NumCards$ 3 | Optional$ True | Mode$ TgtChoose | RememberDiscarded$ True | SubAbility$ DBDraw | SpellDescription$ Discard up to three cards, then draw that many cards.\nSVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ X | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:X:Remembered$Amount\nA:AB$ Effect | Cost$ SubCounter<8/LOYALTY> | Planeswalker$ True | Ultimate$ True | Name$ Emblem — Jaya Ballard | Image$ emblem_jaya_ballard | StaticAbilities$ STJaya | ReplacementEffects$ JayaReplace | Stackable$ False | Duration$ Permanent | AILogic$ Always | SpellDescription$ You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\"\nSVar:STJaya:Mode$ Continuous | Affected$ Instant.YouCtrl,Sorcery.YouCtrl | MayPlay$ True | AffectedZone$ Graveyard | Description$ You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\nSVar:JayaReplace:Event$ Moved | EffectZone$ Command | ValidLKI$ Card.CastSa Spell.MayPlaySource | Origin$ Stack | Destination$ Graveyard | ReplaceWith$ JayaMoveExile\nSVar:JayaMoveExile:DB$ ChangeZone | Defined$ ReplacedCard | Origin$ Stack | Destination$ Exile";
+const JAYA_DB = {
+  jayaT: { key: 'jayaT', name: 'Jaya Ballard', type: 'Legendary Planeswalker — Jaya', cost: '{2}{R}{R}{R}', cmc: 5, loyalty: '5',
+    text: '+1: Add {R}{R}{R}. Spend this mana only to cast instant and sorcery spells.\n+1: Discard up to three cards, then draw that many cards.\n−8: You get an emblem with "You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead."',
+    forge: JAYA_FORGE },
+};
+t('Jaya Ballard : emblème — lancer un éphémère depuis le cimetière l’exile au lieu de le mettre au cimetière', () => {
+  const dbJ = Object.assign({}, db, JAYA_DB);
+  const s = H.game(dbJ);
+  const jaya = H.add(s, 'A', 'jayaT', 'battlefield');
+  s.cards[jaya].counters = { 'loyauté': 8 };
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const mtn1 = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const mtn2 = H.add(s, 'A', k('Mountain'), 'battlefield');
+  MT.Rules.action(s, 'A', { type: 'activate', id: jaya, idx: 2 });
+  H.resolve(s);
+  const log = H.log(s, 80).join('\n');
+  if (/À faire à la main/.test(log)) return 'clause encore manuelle : ' + log.split('\n').filter((l) => /À faire à la main/.test(l))[0];
+  const gp = s.players.A.gyCastPerm;
+  if (!gp || gp.f !== 'instant,sorcery') return 'permission de lancer depuis le cimetière = ' + JSON.stringify(gp);
+  const okBolt = MT.Rules.castCheck(s, 'A', bolt), okBear = MT.Rules.castCheck(s, 'A', bear);
+  if (!okBolt.ok) return 'le rituel du cimetière n’est pas lançable : ' + okBolt.why;
+  if (okBear.ok) return 'une créature du cimetière ne doit pas être lançable';
+  s.turn.step = 'main1'; s.turn.phase = 'main'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'tapMana', id: mtn1 });
+  H.act(s, 'A', { type: 'cast', id: bolt });
+  if (!s.stack[0] || s.stack[0].cardId !== bolt) return 'le sort n’est pas sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 17) return 'Bob devait perdre 3 PV : ' + s.players.B.life;
+  if (H.zone(s, bolt) !== 'exile') return 'le sort lancé depuis le cimetière devait être exilé : ' + H.zone(s, bolt);
+  // témoin négatif : le même sort lancé depuis la main part au cimetière (pas d'exil, ValidLKI MayPlaySource faux)
+  const bolt2 = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  s.turn.step = 'main1'; s.turn.phase = 'main'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'tapMana', id: mtn2 });
+  H.act(s, 'A', { type: 'cast', id: bolt2 });
+  if (!s.stack[0] || s.stack[0].cardId !== bolt2) return 'le second sort n’est pas sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 14) return 'Bob devait perdre 3 PV de plus : ' + s.players.B.life;
+  if (H.zone(s, bolt2) !== 'graveyard') return 'un sort lancé depuis la main devait aller au cimetière : ' + H.zone(s, bolt2);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
