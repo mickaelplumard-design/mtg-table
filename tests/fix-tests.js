@@ -41537,5 +41537,45 @@ t('Niv-Mizzet Reborn : une carte exactement bi-colore par paire, le reste au-des
   return true;
 });
 
+// Greymond, Avacyn's Stalwart (sans script Forge) : deux capacités choisies à l'arrivée, accordées aux Humains,
+// et +2/+2 aux Humains qu'on contrôle dès qu'on en contrôle quatre ou plus.
+const GREYMOND_DB = {
+  greymondT: { key: 'greymondT', name: "Greymond, Avacyn's Stalwart", type: 'Legendary Creature — Human Soldier', cost: '{2}{W}{W}', cmc: 4, power: '3', toughness: '4',
+    text: "As Greymond, Avacyn's Stalwart enters, choose two abilities from among first strike, vigilance, and lifelink.\nHumans you control have each of the chosen abilities.\nAs long as you control four or more Humans, Humans you control get +2/+2." },
+  greymondH: { key: 'greymondH', name: 'Soldat humain', type: 'Creature — Human Soldier', cost: '{1}{W}', cmc: 2, power: '2', toughness: '2', text: '' },
+  greymondB: { key: 'greymondB', name: 'Ours de test', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+};
+t("Greymond : deux capacités choisies à l'arrivée, +2/+2 à partir de quatre Humains", () => {
+  const dbG = Object.assign({}, db, GREYMOND_DB);
+  const s = H.game(dbG);
+  const g = H.add(s, 'A', 'greymondT', 'hand');
+  H.act(s, 'A', { type: 'cast', id: g, free: true });
+  for (let i = 0; i < 20 && !(s.choices || []).length; i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const ch1 = (s.choices || []).find((c) => c.op && c.op.op === 'chooseKw');
+  if (!ch1) return 'aucune question de capacité à l’arrivée';
+  if (!ch1.options.includes('first strike') || !ch1.options.includes('vigilance') || !ch1.options.includes('lifelink')) return 'options = ' + JSON.stringify(ch1.options);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch1.cid, value: 'vigilance' });
+  const ch2 = (s.choices || []).find((c) => c.op && c.op.op === 'chooseKw');
+  if (!ch2 || ch2.options.includes('vigilance')) return 'seconde question = ' + JSON.stringify(ch2 && ch2.options);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch2.cid, value: 'lifelink' });
+  H.resolve(s);
+  if ((s.choices || []).length) return 'questions non consommées : ' + s.choices.length;
+  const chosen = s.cards[g].chosenAbilities || [];
+  if (chosen.length !== 2 || !chosen.includes('vigilance') || !chosen.includes('lifelink')) return 'chosenAbilities = ' + JSON.stringify(chosen);
+  const hum = H.add(s, 'A', 'greymondH', 'battlefield');
+  const bear = H.add(s, 'A', 'greymondB', 'battlefield');
+  const kw = (id) => MT.Rules.kwOf(s, s.cards[id]);
+  if (!kw(g).vigilance || !kw(g).lifelink || kw(g)['first strike']) return 'Greymond (Humain) : mots-clés = ' + JSON.stringify(Object.keys(kw(g)).filter((k) => kw(g)[k]));
+  if (!kw(hum).vigilance || !kw(hum).lifelink) return 'l’autre Humain devait recevoir vigilance et lifelink';
+  if (kw(bear).vigilance || kw(bear).lifelink) return 'un non-Humain ne devait rien recevoir';
+  if (MT.Rules.pt(s, s.cards[hum]).p !== 2) return 'avec 2 Humains, pas encore de +2/+2 (force=' + MT.Rules.pt(s, s.cards[hum]).p + ')';
+  H.add(s, 'A', 'greymondH', 'battlefield'); H.add(s, 'A', 'greymondH', 'battlefield'); // 4 Humains au total (Greymond + 3)
+  const pth = MT.Rules.pt(s, s.cards[hum]), ptg = MT.Rules.pt(s, s.cards[g]), ptb = MT.Rules.pt(s, s.cards[bear]);
+  if (pth.p !== 4 || pth.t !== 4) return 'avec 4 Humains, l’Humain devait être 4/4 : ' + pth.p + '/' + pth.t;
+  if (ptg.p !== 5 || ptg.t !== 6) return 'Greymond devait être 5/6 : ' + ptg.p + '/' + ptg.t;
+  if (ptb.p !== 2 || ptb.t !== 2) return 'l’Ours ne devait pas grossir : ' + ptb.p + '/' + ptb.t;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

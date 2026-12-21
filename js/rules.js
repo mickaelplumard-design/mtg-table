@@ -2944,6 +2944,15 @@
         out.push({ scope: 'you', other: !!m[2], maxLife: +m[1], p: +m[3], t: +m[4], kw: [] }); // sans script Forge (Thraben Doomsayer)
         continue;
       }
+      // « As long as you control four or more Humans, Humans you control get +2/+2. » (Greymond, sans script Forge)
+      if ((m = l.match(/^As long as you control (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more ([A-Z][a-z]+?)s, ([A-Z][a-z]+?)s you control get ([+-]\d+)\/([+-]\d+)$/))) {
+        const nS = NUM[m[1].toLowerCase()] || +m[1] || 0;
+        if (nS > 0) { out.push({ scope: 'you', sub: m[3], p: +m[4], t: +m[5], kw: [], needSub: { sub: m[2], n: nS } }); continue; }
+      }
+      // « Humans you control have each of the chosen abilities. » (Greymond : capacités choisies à l'arrivée)
+      if ((m = l.match(/^(Other )?([A-Z][a-z]+?)s you control have each of the chosen abilities$/))) {
+        out.push({ scope: 'you', other: !!m[1], sub: m[2], p: 0, t: 0, kw: [], kwChosen: true }); continue;
+      }
       if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
         if (!color(m[2])) out.push({ scope: 'you', other: !!m[1], sub: m[2] || null, p: +m[3], t: +m[4], kw: m[5] ? kwList(m[5]) : [] });
       } else if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control have ([a-z0-9 ,]+)$/i))) {
@@ -3183,6 +3192,7 @@
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
       if (/^as cardname enters, choose a player\.?$/i.test(l)) out.push({ k: 'choosePlayerOnEnter' }); // Stuffy Doll
+      if (/^as cardname enters, choose (?:two|three) abilities? from among .+$/i.test(l)) out.push({ k: 'chooseKwOnEnter' }); // Greymond, Avacyn's Stalwart
       if (/^as cardname enters, choose left or right\.?$/i.test(l)) out.push({ k: 'chooseDirOnEnter' }); // Pramikon
       if (/^each player may attack only the nearest opponent in the chosen direction/i.test(l)) out.push({ k: 'attackDir' }); // Pramikon
       if (/^the first instant or sorcery spell you cast each turn costs \{u\}/i.test(l)) out.push({ k: 'floodCut' }); // Eluge
@@ -3615,6 +3625,7 @@
         else if (st.scope === 'all') ok = true;
         if (ok && st.duringTurn) ok = !!(s.turn && s.turn.pid === o.ctrl); // « During your turn, … » (Baldin)
         if (ok && st.withKw) ok = !!kwOf(s, c)[st.withKw]; // mot-clé imprimé ou accordé (équipement, effet)
+        if (ok && st.needSub) ok = bfCards(s).filter((x) => x.ctrl === o.ctrl && new RegExp('\\b' + st.needSub.sub + '\\b', 'i').test(info(s.db, x).type)).length >= st.needSub.n; // « tant que tu contrôles N Humains » (Greymond)
         if (ok && st.color) ok = permColors(s, c).includes(st.color); // « … if it's white » (Scion of Draco)
         if (ok && st.noAb) ok = hasNoAbilities(s, c);
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
@@ -3642,7 +3653,7 @@
           const n = bfCards(s).filter((o2) => o2.attachedTo === c.id).length;
           r.p += st.p * n; r.t += st.t * n; for (const k of st.kw) r.kw[k] = true; continue;
         }
-        r.p += st.p; r.t += st.t; for (const k of st.kw) r.kw[k] = true; if (st.kwN) Object.assign(r.kw, st.kwN); for (const k of st.lose || []) r.kw[k] = false;
+        r.p += st.p; r.t += st.t; for (const k of st.kw) r.kw[k] = true; if (st.kwChosen) for (const k of o.chosenAbilities || []) r.kw[k] = true; if (st.kwN) Object.assign(r.kw, st.kwN); for (const k of st.lose || []) r.kw[k] = false;
       }
       // Black Mage's Rod : la ligne « Equipped creature gets +1/+0, has "…", and is a Wizard » est retirée par le script Forge
       if (cre && o.attachedTo === c.id) {
@@ -20448,6 +20459,13 @@
     if (s.phase === 'game' && c.ctrl && /^as cardname enters, choose a player\.?$/im.test(info(s.db, c).text || '') && !c.chosenPlayer) {
       addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un joueur.`, living(s), { op: 'choosePlayerOnEnter', card: c.id }, c.key, 0, living(s).map((q) => pn(s, q)));
     }
+    // Greymond, Avacyn's Stalwart : « As CARDNAME enters, choose two abilities from among … »
+    { const m2 = s.phase === 'game' && c.ctrl && /^As CARDNAME enters(?: the battlefield)?, choose (?:two|three) abilities? from among (.+)$/im.exec(info(s.db, c).text || '');
+      if (m2) { const abs = kwList(m2[1].replace(/\.$/, '')); if (abs.length >= 2) {
+        c.chosenAbilities = null;
+        const lab = (k) => { const x2 = KW_FR[k] || k; return x2.charAt(0).toUpperCase() + x2.slice(1); };
+        addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis une capacité (1/2)`, abs, { op: 'chooseKw', id: c.id, list: abs, second: false }, c.key, 0, abs.map(lab));
+      } } }
     // « As CARDNAME enters, choose … » : remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>)
     let forgeChoseCreatureType = false;
     if (s.phase === 'game' && c.ctrl && !c.etbDone) {
@@ -21634,6 +21652,19 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'chooseKw') { // Greymond : capacités choisies à l'arrivée (deux questions successives)
+      const c0 = s.cards[o.id]; if (!c0 || !(ch.options || []).includes(value)) return false;
+      const lab = (k) => { const x2 = KW_FR[k] || k; return x2.charAt(0).toUpperCase() + x2.slice(1); };
+      if (!o.second) {
+        c0.chosenAbilities = [value];
+        const rest = (o.list || []).filter((k) => k !== value);
+        addPick(s, ch.pid, `${St().cardName(s, c0)} : choisis une capacité (2/2)`, rest, { op: 'chooseKw', id: o.id, list: o.list, second: true }, ch.key, 0, rest.map(lab));
+      } else {
+        c0.chosenAbilities = (c0.chosenAbilities || []).concat([value]);
+        L(s, ch.pid, `${pn(s, ch.pid)} choisit ${(c0.chosenAbilities || []).map(lab).join(' et ')} pour §0.`, [c0.key]);
+      }
+      return true;
+    }
     if (o.op === 'waterbendCastX') {
       const raw = String(value).trim();
       if (raw === 'Annuler') return true;
