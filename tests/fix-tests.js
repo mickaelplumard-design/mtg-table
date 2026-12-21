@@ -44377,5 +44377,73 @@ t('Friday — Bohn, Beguiling Balladeer (texte seul) : goad une créature advers
   return true;
 });
 
+// Friday — Bolg of the North : « When Bolg enters, you may sacrifice another creature. When you do, Bolg
+// deals damage equal to that creature's power to another target creature. If excess damage was dealt this
+// way, amass Goblins X » — ImmediateTrigger avec coût Sac<1/Creature.Other>, X = Spawner>Sacrificed$CardPower
+// (force de la créature sacrifiée), DealDamage ExcessSVar$ Excess puis Amass conditionnel (ConditionCheckSVar).
+t('Bolg of the North : sacrifice, blessures à la force de la sacrifiée, amass Gobelins égal aux blessures en trop', () => {
+  const KB = 'test-bolg-north';
+  const db2 = Object.assign({}, db);
+  db2[KB] = { key: KB, name: 'Bolg of the North', nameFr: 'Bolg du nord', img: null, type: 'Legendary Creature — Goblin Soldier', typeFr: null,
+    text: "When Bolg enters, you may sacrifice another creature. When you do, Bolg deals damage equal to that creature's power to another target creature. If excess damage was dealt this way, amass Goblins X, where X is that excess damage.",
+    textFr: null, cost: '{3}{B}{R}', cmc: 5, power: '5', toughness: '5', loyalty: null, layout: 'normal', faces: null,
+    forge: `Name:Bolg of the North
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigSac | TriggerDescription$ When NICKNAME enters, you may sacrifice another creature. When you do, NICKNAME deals damage equal to that creature's power to another target creature. If excess damage was dealt this way, amass Goblins X, where X is that excess damage.
+SVar:TrigSac:AB$ ImmediateTrigger | Cost$ Sac<1/Creature.Other/another creature> | Execute$ TrigDamage | TriggerDescription$ When you do, NICKNAME deals damage equal to that creature's power to another target creature. If excess damage was dealt this way, amass Goblins X, where X is that excess damage.
+SVar:TrigDamage:DB$ DealDamage | ValidTgts$ Creature.Other | NumDmg$ X | ExcessSVar$ Excess | SubAbility$ DBAmass
+SVar:DBAmass:DB$ Amass | Type$ Goblin | Num$ Excess | ConditionCheckSVar$ Excess
+SVar:X:Spawner>Sacrificed$CardPower` };
+  const setup = (victimKey) => {
+    const s = H.game(db2);
+    const bolg = H.add(s, 'A', KB, 'hand');
+    const sac = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const victim = H.add(s, 'B', victimKey, 'battlefield');
+    s.players.A.pool = { W: 0, U: 0, B: 10, R: 10, G: 0, C: 10 };
+    H.act(s, 'A', { type: 'cast', id: bolg });
+    for (let i = 0; i < 12 && !(s.choices || []).length && s.stack.length; i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    return { s, bolg, sac, victim };
+  };
+  const army = (s) => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && /Army/.test((s.db[c.key] || {}).type || ''));
+  // 1) Excès : Hill Giant 3/3 sacrifié → 3 blessures à Grizzly Bears 2/2 → 1 blessure en trop → armée 1/1
+  const a = setup(k('Grizzly Bears'));
+  if (!(a.s.choices || []).length) return 'question « sacrifier une autre créature ? » absente';
+  const ca = a.s.choices[0];
+  MT.Rules.action(a.s, ca.pid, { type: 'choose', cid: ca.cid, answer: true });
+  const cp = (a.s.choices || [])[0];
+  if (!cp || cp.kind !== 'pick') return 'choix de la créature à sacrifier absent (' + (cp && cp.kind) + ')';
+  MT.Rules.action(a.s, cp.pid, { type: 'choose', cid: cp.cid, value: a.sac });
+  if (H.zone(a.s, a.sac) !== 'graveyard') return 'Hill Giant n’est pas allé au cimetière';
+  const imm = (a.s.stack || []).find((x) => x.key === KB);
+  if (!imm) return 'capacité réflexive (« When you do ») absente de la pile';
+  const cands = (MT.Rules.tgtCands(a.s, 'A', imm.sid) || []).map((x) => x.id);
+  if (!cands.includes(a.victim)) return 'la créature adverse n’est pas une cible légale : ' + JSON.stringify(cands);
+  if (cands.includes(a.bolg)) return 'Bolg lui-même ne doit pas être une cible (« another target creature »)';
+  H.act(a.s, 'A', { type: 'setTargets', sid: imm.sid, targets: [{ id: a.victim }] });
+  H.resolve(a.s);
+  if (H.zone(a.s, a.victim) !== 'graveyard') return 'Grizzly Bears devrait être mort (3 blessures sur 2/2)';
+  const ar = army(a.s);
+  if (ar.length !== 1 || (ar[0].counters || {})['+1/+1'] !== 1 || MT.Rules.pt(a.s, ar[0]).p !== 1) return 'amass Gobelins 1 attendu (armée 1/1) : ' + JSON.stringify(ar.map((c) => ({ ctr: c.counters, pt: MT.Rules.pt(a.s, c) })));
+  if (H.log(a.s, 60).some((l) => l.includes('✋'))) return 'ligne ✋ alors que la carte est entièrement gérée';
+  // 2) Sans excès : 3 blessures à Hill Giant 3/3 → 0 en trop → pas d'armée
+  const b = setup(k('Hill Giant'));
+  const cb = b.s.choices[0]; MT.Rules.action(b.s, cb.pid, { type: 'choose', cid: cb.cid, answer: true });
+  const pb = (b.s.choices || [])[0]; MT.Rules.action(b.s, pb.pid, { type: 'choose', cid: pb.cid, value: b.sac });
+  const im2 = (b.s.stack || []).find((x) => x.key === KB);
+  if (!im2) return 'capacité réflexive absente (sans excès)';
+  H.act(b.s, 'A', { type: 'setTargets', sid: im2.sid, targets: [{ id: b.victim }] });
+  H.resolve(b.s);
+  if (H.zone(b.s, b.victim) !== 'graveyard') return 'Hill Giant (cible) devrait être mort';
+  if (army(b.s).length) return 'aucune armée attendue sans blessure en trop : ' + JSON.stringify(army(b.s).map((c) => c.counters));
+  // 3) Refus : rien n'est sacrifié, aucune blessure, aucune question résiduelle
+  const d = setup(k('Grizzly Bears'));
+  const cd = d.s.choices[0]; H.yes = false;
+  try { MT.Rules.action(d.s, cd.pid, { type: 'choose', cid: cd.cid, answer: false }); } finally { H.yes = true; }
+  H.resolve(d.s);
+  if (H.zone(d.s, d.sac) !== 'battlefield') return 'la créature ne doit pas être sacrifiée en cas de refus';
+  if (H.zone(d.s, d.victim) !== 'battlefield') return 'la cible ne doit pas être blessée en cas de refus';
+  if ((d.s.choices || []).length || d.s.stack.length) return 'question ou pile résiduelle après le refus';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

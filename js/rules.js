@@ -7818,7 +7818,9 @@
     fire(s, 'gainlife', { pid, dmg: n }); fire(s, 'oppgainlife', { pid, dmg: n }); fire(s, 'F:LifeGained', { pid, dmg: n });
     return n;
   }
+  let fgDmgExcess = 0; // blessures en trop du dernier dealDamage (SVar ExcessSVar$ — Bolg of the North)
   function dealDamage(s, src, srcCtrl, tgt, n, combat) {
+    fgDmgExcess = 0;
     if (n <= 0 || !tgt) return 0;
     // Un joueur qui a déjà perdu la partie n'est plus une cible valable : son effet ne se produit plus
     // (Épée de guerre et de paix qui inflige encore 5 blessures à un joueur déjà à 0).
@@ -8013,7 +8015,7 @@
       }
     } else if (tgt.id) {
       const c = s.cards[tgt.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return 0;
-      if (isCreature(s.db, c)) { const left = Math.max(0, pt(s, c).t - (c.damage || 0)); excess = n - (kw.deathtouch ? Math.min(1, left) : left); } // blessures en trop (ExcessDamage)
+      if (isCreature(s.db, c)) { const left = Math.max(0, pt(s, c).t - (c.damage || 0)); excess = n - (kw.deathtouch ? Math.min(1, left) : left); fgDmgExcess = Math.max(0, excess); } // blessures en trop (ExcessDamage, ExcessSVar)
       c.lastExcess = excess > 0 ? excess : 0; // « ExcessSVar$ X » (DealDamage) : relu par la suite de la chaîne Forge
       if (isType(s.db, c, 'Planeswalker') && !isCreature(s.db, c)) {
         let rem = (c.counters['loyauté'] || 0) - n;
@@ -8392,7 +8394,7 @@
   // <<< ATTRACTIONS-FIN
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices', 'Condition'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions', 'PumpZone'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -8624,6 +8626,7 @@
     if (base === 'Count$LifeOppsLostThisTurn') return true; // Rakdos, Lord of Riots
     if (base === 'Count$YouFlipThisTurn') return true; // Edgar, King of Figaro : pièces lancées ce tour-ci
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
+    if (/^Spawner>Sacrificed\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Bolg of the North : la créature sacrifiée au coût du déclencheur qui a engendré celui-ci
     if (base === 'Discarded$Amount') return true; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Duplicant : force/endurance de la dernière carte empreinte
@@ -8730,7 +8733,11 @@
     if (m[2] === 'MaxRolls') return true; // dés ayant donné la face maximale du dernier RollDice (MaxRollsResults, Luck Bobblehead)
     if (m[2] === 'ConvertedManaCost') return true; // valeur de mana de la carte concernée (PlayCost$ PayEnergy<ConvertedManaCost>)
     if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) return true; // X payé (Memory Deluge) — sauf si un SVar X décrit la valeur
-    const e = sc.svar[m[2]]; if (e == null) return false;
+    const e = sc.svar[m[2]]; if (e == null) {
+      // SVar posé à l'exécution par un paramètre du script (« ExcessSVar$ Excess » de DealDamage — Bolg of the North)
+      const dyn = new RegExp('(?:^|[|])[ ]*ExcessSVar[$][ ]*' + m[2] + '[ ]*(?:[|]|$)');
+      return Object.values(sc.svar || {}).some((x) => dyn.test(String(x)));
+    }
     const [base, ...ops] = String(e).split('/');
     return ops.every((o) => FG_AOPS.test(o) || (/^(Times|Plus|Minus|DivideEvenlyDown|DivideEvenlyUp)\.[A-Za-z]\w*$/.test(o) && (d || 0) < 4 && fgAmountOk(sc, o.split('.')[1], (d || 0) + 1))) && fgBaseOk(sc, base, d || 0);
   }
@@ -8867,6 +8874,8 @@
     else if (base === 'Discarded$Amount') n = (it && it.discCnt) || 0; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;
     else if (base === 'Sacrificed$CardToughness') n = (s.lastSac && s.lastSac.tou) || 0;
+    else if ((mm = base.match(/^Spawner>Sacrificed\$Card(Power|Toughness|ManaCost)$/))) { // Bolg of the North : créature sacrifiée au coût du déclencheur immédiat (it.spawnSac)
+      const sp = (it && it.spawnSac) || null; n = !sp ? 0 : mm[1] === 'Power' ? (sp.pow || 0) : mm[1] === 'Toughness' ? (sp.tou || 0) : (sp.mv || 0); }
     else if ((mm = base.match(/^Sacrificed\$Valid (.+)$/))) { // la créature sacrifiée correspond-elle au filtre (Nasty End)
       const c = s.lastSac && s.cards[s.lastSac.id];
       n = (c && (!s.turn || s.lastSac.turn === s.turn.n) && fgValid(s, me, mm[1], { card: c })) ? 1 : 0; }
@@ -11281,10 +11290,12 @@
             }
           }
           let dealt = 0; // « RememberAmount$ True » : total réellement infligé (Count$RememberedNumber)
+          let excessN = 0; // « ExcessSVar$ X » : blessures en trop, lues par un SVar (Bolg of the North)
           let excessD = 0; // « ExcessSVar$ X » : blessures en trop infligées de cette façon
           for (const o of objs('Self')) {
             if (o.card && s.cards[o.card.id]) s.cards[o.card.id].lastExcess = 0;
             const dg = (dealDamage(s, from, dCtrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0); dealt += dg;
+            if (dg > 0 && p.ExcessSVar) excessN += fgDmgExcess;
             if (o.card && s.cards[o.card.id]) excessD += s.cards[o.card.id].lastExcess || 0;
             // « ExcessDamage$ TargetedController » (Ravenous Tyrannosaurus) : les blessures en trop vont au contrôleur de la créature
             if (dg > 0 && p.ExcessDamage === 'TargetedController' && o.card && s.cards[o.card.id] && (s.cards[o.card.id].lastExcess || 0) > 0) {
@@ -11299,7 +11310,7 @@
             }
             L(s, dCtrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [(from && from.key) || me.key] : [(from && from.key) || me.key, o.card.key]); }
           if (p.RememberAmount === 'True') me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: dealt });
-          if (p.ExcessSVar) me.fgSv = Object.assign({}, me.fgSv, { [p.ExcessSVar]: excessD });
+          if (p.ExcessSVar) { const host = cardOf(me.id) || me; host.fgSv = Object.assign({}, host.fgSv, { [p.ExcessSVar]: excessD }); }
           break;
         }
         case 'GainLife': for (const q of players('You')) { const n = gainLife(s, q, amt('LifeAmount')); if (n) L(s, q, `${pn(s, q)} gagne ${n} PV (§0).`, [me.key], 'life'); } break;
@@ -13958,9 +13969,10 @@
           const trigAmt = p.RememberSVarAmount ? fgAmount(s, it, sc, p.RememberSVarAmount, ctx) : null; // Count$TriggerRememberAmount sur la capacité réflexive
           // « TriggerAmount$ Count$RememberedNumber » : nombre de capacités réflexives créées (1 le plus souvent ; 0 = aucune)
           const taN = p.TriggerAmount != null ? Math.min(20, fgAmount(s, it, sc, p.TriggerAmount, ctx) || 0) : 1;
+          const spawnSac = it.sacPaid || null; // « X:Spawner>Sacrificed$CardPower » (Bolg of the North)
           let itR = null;
           for (let j = 0; j < taN; j++) {
-            itR = pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids, ctxPid: it.ctxPid, sacIds: it.sacIds, sacLki: it.sacLki, sacKey: it.sacKey });
+            itR = pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, trigAmt, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [], ctxSid: it.ctxSid, ctxTids: it.ctxTids, ctxPid: it.ctxPid, sacIds: it.sacIds, sacLki: it.sacLki, sacKey: it.sacKey, spawnSac });
             L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
             // 603.3b : une capacité réflexive à cible sans cible légale (Halo Forager payé pour un X sans carte de cette
             // valeur au cimetière) ne va pas sur la pile — sinon la fenêtre de ciblage reste vide et la partie fige.
@@ -23289,7 +23301,7 @@
         if (cands.length) { const nm2 = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
           addPick(s, ch.pid, `§0 : quel autre permanent sacrifier ?`, cands, Object.assign({}, o, { done }), ch.key, cands.length, cands.map(nm2)); return true; }
       }
-      if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+      if (fe) { o.it.sacPaid = s.lastSac ? { pow: s.lastSac.pow || 0, tou: s.lastSac.tou || 0, mv: ((s.db[s.lastSac.key] || {}).cmc || 0), id: c0.id, key: c0.key } : null; forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); }
       return true;
     }
     if (o.op === 'fgForageWay') { // façon de fourrager choisie : exil de trois cartes ou sacrifice d'une Nourriture
