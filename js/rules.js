@@ -10772,7 +10772,8 @@
               || (ucHalf && /^Player$/.test(String(p.UnlessPayer || ''))) // Temporal Extortion : n'importe quel joueur peut payer la moitié de ses PV (arrondie au supérieur) pour contrer le sort
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc) && /^You$/.test(String(p.UnlessPayer || ''))) // « you may pay {X}. When you do, … » (Rose Room Treasurer)
-              || (!p.UnlessResolveSubs && fgMana(uc) !== null)) // « you may pay {W}{U}{B}{R}{G}. If you do, … » (Widespread Thieving, Ezio) : coût de mana, le paiement ouvre l'effet
+              || (!p.UnlessResolveSubs && fgMana(uc) !== null) // « you may pay {W}{U}{B}{R}{G}. If you do, … » (Widespread Thieving, Ezio) : coût de mana, le paiement ouvre l'effet
+              || (!p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))) // « you may pay one or more {E}. If you do, … » (Rampaging Aetherhood) : coût en énergie choisi à la résolution
             : (!p.UnlessResolveSubs && unlPayOk);
         if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|EnchantedPlayer|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen|DefendingPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
@@ -10959,8 +10960,9 @@
         return 'your choice of ' + parts.join(', ').replace(/, ([^,]*)$/, ', or $1'); });
     const choice = (t) => sortChoice(t).replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard') // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
       .replace(/\bif a ([a-z' -]+?) card is revealed this way\b/g, 'if it s a $1 card') // « if a creature card is revealed this way » = « if it's a creature card » (Portes de Durin, Tour de guet isolée, Urza) — fgNorm écrit « it s »
-      .replace(/\bthat spell s\b/g, 'the spell s'); // « paying life equal to that spell's mana value » (script Forge) = « the spell's mana value » (Oracle récent, Bismuth Mindrender) — sinon ✋ à tort
-    let A = choice(fgNorm(all.replace(/ VERT /g, ' ')));
+      .replace(/\bthat spell s\b/g, 'the spell s') // « paying life equal to that spell's mana value » (script Forge) = « the spell's mana value » (Oracle récent, Bismuth Mindrender) — sinon ✋ à tort
+      .replace(/\bmana cost\b/g, 'mana value'); // « card with mana cost 3 or less » (Forge) = « with mana value 3 or less » (Oracle, Chandra, Acolyte of Flame) — même grandeur, deux mots
+    let A = choice(fgNorm(all.replace(/ VERT /g, ' ').replace(/\([^)]*\)/g, ' ')));
     const nName = name ? fgNorm(name) : '';
     const unifyName = (t) => nName ? String(t).split(nName).join('cardname') : String(t);
     A = unifyName(A);
@@ -12057,6 +12059,10 @@
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
+        if (pe && sw && n === 0) { // « you may pay one or more {E}. If you do, … » : 0 {E} choisi (ChooseNumber) = on ne paie pas, aucune question ni effet
+          if (p.SubAbility && !/^WhenPaid$/.test(p.UnlessResolveSubs || '')) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
+          return;
+        }
         const scx = /^Sac<(\d+|[A-Z]\w*)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0);
         const scxN = scx ? (/^\d+$/.test(scx[1]) ? +scx[1] : fgAmount(s, it, sc, scx[1], ctx)) : 0;
         const sacCand = (!lc && !dc && !pe && !dy && scx && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, scx[2], { card: cc })) : [];
@@ -12373,7 +12379,7 @@
         case 'PutCounter': case 'PutCounterAll': {
           if (/^(Experience|Energy)$/i.test(p.CounterType || '')) { // « you get an experience/energy counter » : marqueur de JOUEUR
             const who = p.Defined ? defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]) : [ctrl];
-            const n2 = amt('CounterNum') || 1;
+            const n2 = p.CounterNum != null ? amt('CounterNum') : 1; // CounterNum$ 0 = aucun marqueur (pas 1)
             // « RememberPut$ True » sur un marqueur de joueur (Synth Eradicator : « you may get {E}{E}.
             // If you don't, … ») : le joueur qui a reçu le marqueur est retenu (me.fgMemP), lu ensuite
             // par ConditionDefined$ Remembered | ConditionPresent$ Player.

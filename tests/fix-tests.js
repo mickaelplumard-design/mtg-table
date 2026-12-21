@@ -49718,5 +49718,80 @@ t('Friday — Radiant Performer : copie un sort à cible unique sur chaque autre
   return true;
 });
 
+// Rampaging Aetherhood : le script Forge complet (étiquette d'entretien + UnlessCost PayEnergy<Y> avec
+// UnlessSwitched) : l'énergie gagnée vaut la force, le choix « one or more {E} » se paie et pose autant de +1/+1.
+const raKey = 'test-rampaging-aetherhood';
+const raForge = [
+  'Name:Rampaging Aetherhood',
+  'K:Trample',
+  'K:Ward:2',
+  "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigEnergy | TriggerDescription$ At the beginning of your upkeep, you get an amount of {E} (energy counters) equal to this creature's power. Then you may pay one or more {E}. If you do, put that many +1/+1 counters on this creature.",
+  'SVar:TrigEnergy:DB$ PutCounter | Defined$ You | CounterType$ ENERGY | CounterNum$ X | SubAbility$ DBChooseNumber',
+  'SVar:DBChooseNumber:DB$ ChooseNumber | Max$ Max | ListTitle$ amount of energy to pay | SubAbility$ DBPutCounter',
+  'SVar:DBPutCounter:DB$ PutCounter | Defined$ Self | UnlessCost$ PayEnergy<Y> | UnlessPayer$ You | UnlessSwitched$ True | CounterType$ P1P1 | CounterNum$ Y',
+  'SVar:X:Count$CardPower',
+  'SVar:Max:Count$YourCountersEnergy',
+  'SVar:Y:Count$ChosenNumber',
+].join('\n');
+const raDb = { ...db, [raKey]: { key: raKey, name: 'Rampaging Aetherhood', type: 'Creature — Beast', typeFr: 'Créature : bête', text: "Trample, ward {2}\nAt the beginning of your upkeep, you get an amount of {E} (energy counters) equal to this creature's power. Then you may pay one or more {E}. If you do, put that many +1/+1 counters on this creature.", textFr: '', cost: '{3}{G}{G}', cmc: 5, power: '4', toughness: '4', forge: raForge } };
+const raRun = (s, pick, yes) => {
+  for (let g = 0; g < 30 && (s.stack.length || (s.choices || []).length); g++) {
+    const q = (s.choices || [])[0];
+    if (q) {
+      if (q.kind === 'pick') { H.pickValue = pick; H.answer(s); H.pickValue = null; }
+      else { H.yes = yes; H.answer(s); H.yes = true; }
+      continue;
+    }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+};
+
+t('Friday : Rampaging Aetherhood — énergie = force à l’entretien, N {E} payés = N marqueurs +1/+1', () => {
+  const cov = MT.Rules.coverage(raDb, raKey);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'couverture incomplète : ' + JSON.stringify(cov);
+  const s = H.game(raDb);
+  const id = H.add(s, 'A', raKey, 'battlefield');
+  const en = () => ((s.players.A.pc || {}).energy || 0);
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  for (let g = 0; g < 8 && s.stack.length && !(s.choices || []).length; g++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  if (en() !== 4) return 'énergie gagnée à l’entretien : ' + en() + ' au lieu de 4 (force de la créature)';
+  const ch = (s.choices || []).find((q) => q.kind === 'pick');
+  if (!ch) return 'aucun choix du nombre d’énergie à payer';
+  if (JSON.stringify(ch.options) !== JSON.stringify(['0', '1', '2', '3', '4'])) return 'nombres proposés : ' + JSON.stringify(ch.options);
+  H.pickValue = '3'; H.answer(s); H.pickValue = null;
+  H.yes = true; raRun(s, '3', true);
+  const c = s.cards[id];
+  const pt = MT.Rules.pt(s, c);
+  if ((c.counters['+1/+1'] || 0) !== 3 || en() !== 1 || pt.p !== 7 || pt.t !== 7) return `après paiement de 3 {E} : marqueurs ${JSON.stringify(c.counters)}, énergie ${en()}, ${pt.p}/${pt.t}`;
+  if (H.log(s, 30).some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 6));
+  return true;
+});
+
+t('Friday : Rampaging Aetherhood — refus de payer ou 0 {E} choisi : aucun marqueur, énergie gardée', () => {
+  // Refus à la question de paiement
+  let s = H.game(raDb);
+  let id = H.add(s, 'A', raKey, 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  for (let g = 0; g < 8 && s.stack.length && !(s.choices || []).length; g++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  H.pickValue = '2'; H.answer(s); H.pickValue = null;
+  raRun(s, '2', false);
+  if ((s.cards[id].counters['+1/+1'] || 0) !== 0 || ((s.players.A.pc || {}).energy || 0) !== 4) return `refus : marqueurs ${JSON.stringify(s.cards[id].counters)}, énergie ${((s.players.A.pc || {}).energy || 0)}`;
+  // 0 {E} choisi : pas de question de paiement, aucun marqueur
+  s = H.game(raDb);
+  id = H.add(s, 'A', raKey, 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  for (let g = 0; g < 8 && s.stack.length && !(s.choices || []).length; g++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  H.pickValue = '0'; H.answer(s); H.pickValue = null;
+  let asked = false;
+  for (let g = 0; g < 20 && (s.stack.length || (s.choices || []).length); g++) {
+    const q = (s.choices || [])[0];
+    if (q) { if (q.kind === 'ask') asked = true; H.answer(s); continue; }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (asked) return '0 {E} choisi : une question de paiement a été posée';
+  if ((s.cards[id].counters['+1/+1'] || 0) !== 0 || ((s.players.A.pc || {}).energy || 0) !== 4) return `0 {E} : marqueurs ${JSON.stringify(s.cards[id].counters)}, énergie ${((s.players.A.pc || {}).energy || 0)}`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
