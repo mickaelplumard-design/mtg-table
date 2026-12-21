@@ -49666,5 +49666,57 @@ t('Friday : Quicksilver Fountain — marqueur déluge sur la terre non-Île choi
   return true;
 });
 
+// Radiant Performer : « When this creature enters, if you cast it from your hand, choose target spell or
+// ability that targets only a single permanent or player. Copy that spell or ability for each other
+// permanent or player the spell or ability could target. Each copy targets a different one of those
+// permanents and players. » (Forge : CopySpellAbility | ValidTgts$ Card | TargetType$ SpellAbility.numTargets EQ1 |
+// TargetValidTargeting$ Permanent.inRealZoneBattlefield,Player | Controller$ You |
+// CopyForEachCanTarget$ Permanent.inRealZoneBattlefield,Player)
+const rpKey = 'x:radiant-performer';
+const rpForge = [
+  'Name:Radiant Performer',
+  'K:Flash',
+  'T:Mode$ ChangesZone | ValidCard$ Card.wasCastFromYourHandByYou+Self | Destination$ Battlefield | Execute$ TrigRadiate | TriggerDescription$ When CARDNAME enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. Copy that spell or ability for each other permanent or player the spell or ability could target. Each copy targets a different one of those permanents and players.',
+  'SVar:TrigRadiate:DB$ CopySpellAbility | ValidTgts$ Card | TgtPrompt$ Select target spell or ability that targets a single permanent or player | TargetType$ SpellAbility.numTargets EQ1 | TargetValidTargeting$ Permanent.inRealZoneBattlefield,Player | Controller$ You | CopyForEachCanTarget$ Permanent.inRealZoneBattlefield,Player | SpellDescription$ Choose target spell or ability that targets only a single permanent or player. Copy that spell for each other permanent or player the spell could target. Each copy targets a different one of those permanents and players.',
+].join('\n');
+const rpCard = { key: rpKey, name: 'Radiant Performer', type: 'Creature — Human Wizard', typeFr: 'Créature : humain et sorcier',
+  text: 'Flash\nWhen this creature enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. Copy that spell or ability for each other permanent or player the spell or ability could target. Each copy targets a different one of those permanents and players.',
+  textFr: '', cost: '{3}{R}{R}', cmc: 5, power: '2', toughness: '2', forge: rpForge };
+const rpDb = Object.assign({}, db, { [rpKey]: rpCard });
+
+t('Friday — Radiant Performer : copie un sort à cible unique sur chaque autre permanent et joueur ciblable', () => {
+  const cov = MT.Rules.coverage(rpDb, rpKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(rpDb); s.phase = 'game'; s.stack = []; s.choices = [];
+  const rp = H.add(s, 'A', rpKey, 'hand');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  s.players.A.pool = { R: 10 };
+  H.act(s, 'A', { type: 'cast', id: bolt });
+  const item = s.stack.find((x) => x.cardId === bolt);
+  if (!item) return 'Lightning Bolt n’est pas sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: item.sid, targets: [{ pid: 'B' }] });
+  H.act(s, 'A', { type: 'cast', id: rp });
+  MT.Rules.action(s, 'A', { type: 'pass' }); MT.Rules.action(s, 'B', { type: 'pass' });
+  const it = s.stack.find((x) => x.kind === 'ability' && x.srcId === rp);
+  if (!it) return 'le déclencheur d’arrivée n’est pas sur la pile';
+  if (it.nT !== 1) return 'le déclencheur demande ' + it.nT + ' cible(s) au lieu de 1';
+  // un sort à DEUX cibles n’est pas proposé ; ni un permanent ni un joueur (la cible est sur la pile)
+  s.stack.push({ kind: 'spell', sid: 'sx1', key: k('Murder'), ctrl: 'B', text: 'Destroy target creature.', targets: [{ id: rp }, { pid: 'A' }] });
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (cands.some((x) => x.id || x.pid)) return 'permanent ou joueur proposé comme cible du déclencheur : ' + JSON.stringify(cands);
+  if (cands.some((x) => x.sid === 'sx1')) return 'un sort à deux cibles est proposé';
+  if (cands.length !== 1 || cands[0].sid !== item.sid) return 'cibles proposées : ' + JSON.stringify(cands);
+  s.stack = s.stack.filter((x) => x.sid !== 'sx1');
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ sid: item.sid }] });
+  H.resolve(s);
+  if (s.players.B.life !== 17) return 'B devrait subir 3 blessures du sort d’origine : vie ' + s.players.B.life;
+  if (s.players.A.life !== 17) return 'A devrait subir 3 blessures de la copie qui le cible : vie ' + s.players.A.life;
+  if (H.zone(s, rp) !== 'graveyard') return 'Radiant Performer (2/2) devrait être tué par la copie qui le cible : ' + H.zone(s, rp);
+  if (H.log(s, 60).some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 60).filter((l) => /✋/.test(l)));
+  if (s.stack.length || (s.choices || []).length) return 'pile ou question restante';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

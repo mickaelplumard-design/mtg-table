@@ -6307,6 +6307,7 @@
     const changeTargetTxt = /\bchange (?:a |an |the )?target of target\b|\bchoose new targets for target (?:instant or sorcery )?(?:spell|ability)/i.test(String(txt));
     const stackOnly = (ttP.length > 0 && ttP.every((x) => /^(Spell|SpellAbility|SpellOrAbility|Activated|Triggered|Instant|Sorcery)$/.test(x))) || changeTargetTxt;
     const singleT = /\.singleTarget\b|\bsingleTarget\b/.test(ttype) || /\bwith a single target\b/i.test(String(txt));
+
     // « TargetType$ Spell.numTargets EQ1 » (Muck Drubb : « target spell that targets only a single creature ») :
     // la cible sur la pile doit avoir N cibles (comparaison Forge, comme ValidSource$ Ability.numTargets).
     const nTgtC = []; { const re = /numTargets\s*(GE|LE|EQ|GT|LT|NE)?\s*(\d+)/g; let m; while ((m = re.exec(ttype))) nTgtC.push([m[1] || 'EQ', +m[2]]); }
@@ -6435,9 +6436,10 @@
         if (ttP.length && (isSpell ? !(ttP.includes('Spell') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility') || stT.length) : !(o.trig ? (ttP.includes('Triggered') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility')) : (ttP.includes('Activated') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility'))))) continue;
         // « Instant.singleTarget » : un sort de ce type, avec UNE seule cible (Hydroelectric Specimen)
         if (isSpell && stT.length) { const oc0 = o.cardId && s.cards[o.cardId]; const ty0 = oc0 ? info(s.db, oc0).type : ''; if (!stT.some((z) => new RegExp('\\b' + z + '\\b').test(ty0))) continue; }
-        if (singleT && (o.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length !== 1) continue;
-        // « TargetType$ Spell.numTargets EQ1 » : le sort de la pile doit avoir exactement N cibles (Muck Drubb)
-        if (isSpell && nTgtC.length) { const n0 = (o.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length; if (nTgtC.some(([op, n]) => !fgCmp(n0, op, n))) continue; }
+        // « TargetType$ SpellAbility.numTargets EQ1 » (Radiant Performer) : un sort ET une capacité
+        // doivent avoir exactement N cibles (Muck Drubb pour les sorts, Radiant Performer pour les deux)
+        if ((isSpell && singleT) || nTgtC.length) { const n0 = (o.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length; if ((isSpell && singleT && n0 !== 1) || nTgtC.some(([op, n]) => !fgCmp(n0, op, n))) continue; }
+
         // ValidTgts du script (« Card.cmcLE4 », Spell Queller) : le filtre s'applique aussi aux sorts de la pile
         if (isSpell && vtg && !/^(Card|SpellOrAbility)$/.test(vtg) && !ok({ sid: o.sid })) continue;
         // « Copy target … ability you control from an enchantment source » (Weaver of Harmony) : le
@@ -6477,7 +6479,10 @@
     const t = String(text).replace(/\b(?:a|an|the )?target of\s+/gi, '').replace(/\bwith an? single target\b/gi, '')
       .replace(/\b(?:that |the )?(?:spell|ability) could target\b/gi, ''); // « copy … for each creature that spell could target » (Zada) : ce n'est pas un choix de cible
     if (/\btarget\b[^.;]*\band\s+target\b[^.;]*\bgraveyards?\b/i.test(t)) return (t.match(/\btarget\b/gi) || []).length;
-    const tt = t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '');
+    const tt = t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '')
+      // « copy that spell for each other … the spell or ability could target » (Radiant Performer, Zada,
+      // Agrus Kos) : le verbe « could target » de la phrase de distribution n'est pas une cible demandée
+      .replace(/\b(?:spell|ability|spell or ability)\b[^.;]*\bcould target\b/gi, '');
     // « destroy up to three target … » : trois cibles possibles, pas une (Terastodon et toute la famille « up to »)
     const WN = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, 'one hundred': 100 };
     let n = 0, mm;
@@ -9148,10 +9153,11 @@
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed', 'RememberRevealedPlayer'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'TargetValidTargeting', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
+
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
     Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets', 'ImprintCards', 'RememberObjects', 'TargetingPlayer', 'TargetsWithDefinedController'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: ['ChooseFromList', 'ExcludeChosen', 'Defined', 'ValidCards', 'ValidDescription', 'AILogic'], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
@@ -10672,9 +10678,10 @@
       if (p.TargetType && p.TargetType !== 'Spell') { // cible « sur la pile » : Spell / Activated / Triggered (Spellskite) ;
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
-        if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
+        if (!tt0.length || !tt0.every((x) => /^(Spell|SpellAbility|SpellOrAbility|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber', 'RevealNumber', 'ChoiceAmount', 'MaxTotalTargetCMC', 'NumTurns']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (/^(?:Pump|PumpAll)$/.test(api) && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())) || (api === 'Pump' && /Graveyard/i.test(String(p.PumpZone || '')) && /^Encore:/i.test(k.trim()) && !!zkwTxt(k.trim())) || (/^(?:Pump|PumpAll)$/.test(api) && /Graveyard/i.test(String(p.PumpZone || '')) && /^Flashback(?::.+)?$/i.test(k.trim())))) return 'r9';
+
       if (p.CounterNumPerDefined != null && (!fgAmountOk(sc, p.CounterNumPerDefined) || p.CounterTypes || !p.CounterType || !/^[A-Za-z0-9 ]+$/.test(p.CounterType) || /^(EachFromSource|Experience|Energy)$/i.test(p.CounterType))) return 'qte CounterNumPerDefined';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (['CounterType', 'CounterType2', 'CounterType3', 'CounterTypes'].some((k) => p[k] && !String(p[k]).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase())))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
@@ -10803,8 +10810,9 @@
       if (api === 'PeekAndReveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || !fgAmountOk(sc, p.PeekAmount) || (p.ImprintRevealed != null && p.ImprintRevealed !== 'True'))) return 'regard';
       if (api === 'CopySpellAbility' && p.Controller && !/^(You|TriggeredActivator|NonTriggeredCardController)$/.test(p.Controller)) return 'copie contrôleur';
       if (api === 'CopySpellAbility' && ((p.SetPower != null && !fgAmountOk(sc, p.SetPower)) || (p.SetToughness != null && !fgAmountOk(sc, p.SetToughness)) || (p.AddTypes && !/^[A-Za-zÀ-ÿ' -]+( & [A-Za-zÀ-ÿ' -]+)*$/.test(String(p.AddTypes))))) return 'copie modifiée';
-      if (api === 'CopySpellAbility' && p.CopyForEachCanTarget != null && !fgKnown(p.CopyForEachCanTarget)) return 'copie filtre ' + p.CopyForEachCanTarget;
+      if (api === 'CopySpellAbility' && p.CopyForEachCanTarget != null && !fgKnown(String(p.CopyForEachCanTarget).replace(/\.inRealZoneBattlefield\b/g, ''))) return 'copie filtre ' + p.CopyForEachCanTarget;
       if (api === 'StoreSVar' && !(p.Type === 'Number' ? /^-?\d+$/.test(p.Expression) : p.Type === 'Count' ? fgBaseOk(sc, 'Count$' + p.Expression, 0) : p.Type === 'CountSVar' ? fgAmountOk(Object.assign({}, sc, { svar: Object.assign({}, sc.svar, { fgStore: 'Count$' + p.Expression }) }), 'fgStore') : p.Type === 'Calculate' && fgAmountOk(sc, p.Expression))) return 'svar ' + p.Type;
+
       if (api === 'Repeat' && !fgAmountOk(sc, p.RepeatCount)) return 'qte ' + p.RepeatCount;
       if (api === 'Repeat' && p.RepeatCheckSVar != null && !fgAmountOk(sc, p.RepeatCheckSVar)) return 'repeat ' + p.RepeatCheckSVar;
       if (api === 'Repeat' && p.RepeatSVarCompare != null) { const cm = String(p.RepeatSVarCompare).match(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/); if (!cm) return 'repeat ' + p.RepeatSVarCompare; if (!/^\d+$/.test(cm[2]) && !fgAmountOk(sc, cm[2])) return 'repeat ' + cm[2]; }
@@ -15611,25 +15619,38 @@
             }
             break;
           }
-          // « CopyForEachCanTarget$ Creature.YouCtrl » (Zada, Mirrorwing Dragon) : une copie du sort par créature
-          // que le sort pourrait cibler, chacune visant une créature différente (707.10c).
+          // « CopyForEachCanTarget$ Creature.YouCtrl » (Agrus Kos, Zada, Mirrorwing Dragon) : une copie pour CHAQUE
+          // autre permanent ou joueur que le sort/la capacité pourrait légalement cibler (tgtCands : filtres du
+          // sort, protections, hexproof), chacun visé par une copie différente (707.10c).
           if (p.CopyForEachCanTarget != null) {
             const who = /^TriggeredActivator$/.test(String(p.Controller || '')) ? (it.ctxPid || ctrl) : ctrl;
+            const cpQ = p.Controller ? defd(p.Controller) : [];
+            const cpPid = (cpQ.find((q) => q && q.pid && s.players[q.pid]) || {}).pid || who;
+            const cfSpec = String(p.CopyForEachCanTarget).replace(/\.inRealZoneBattlefield\b/g, '');
             for (const o of (p.Defined ? defd(p.Defined) : defd('Targeted'))) { const src = o.sid && s.stack.find((y) => y.sid === o.sid); if (!src) continue;
-              const already = new Set((src.targets || []).map((t) => t && t.id).filter(Boolean));
+              const tkey = (t) => (t && t.pid ? 'p:' + t.pid : t && t.id ? 'c:' + t.id : '');
+              const already = new Set((src.targets || []).map(tkey).filter(Boolean));
+              const alreadyIds = new Set((src.targets || []).map((t) => t && t.id).filter(Boolean));
               // contrôleur de la cible du sort déclencheur (filtre « !ControlledBy TriggeredSpellAbilityTargetsOrController »)
-              const tcs = ((it.ctxTids && it.ctxTids.length ? it.ctxTids : [...already]).map((id) => s.cards[id] && s.cards[id].ctrl).filter(Boolean));
+              const tcs = ((it.ctxTids && it.ctxTids.length ? it.ctxTids : [...alreadyIds]).map((id) => s.cards[id] && s.cards[id].ctrl).filter(Boolean));
               const spTgtCtrl = tcs.length && tcs.every((x) => x === tcs[0]) ? tcs[0] : null;
-              let elig = bfCards(s).filter((c) => c && !already.has(c.id) && fgValid(s, me, p.CopyForEachCanTarget, { card: c, tp: it.ctxPid, tgtPid: it.ctxTgt, spTgtCtrl }))
-                .filter((c) => { try { return targetLegal(s, String(src.text || ''), { id: c.id }, who); } catch (e) { return true; } });
+              const ctxF = { tp: it.ctxPid, tgtPid: it.ctxTgt, spTgtCtrl };
+              const legal = new Set(), legalP = new Set();
+              try { for (const t of (tgtCands(s, src.ctrl || cpPid, src.sid, 0) || [])) { if (t && t.pid) legalP.add(t.pid); else if (t && t.id) legal.add(t.id); } } catch (e) {}
+              let elig = bfCards(s).filter((c) => c && c.id && !alreadyIds.has(c.id) && legal.has(c.id)
+                && fgValid(s, me, cfSpec, Object.assign({ card: c }, ctxF)));
               if (p.ChooseOnlyOne === 'True' && elig.length > 1) { // « ChooseOnlyOne$ True » + « choose one of those permanents » (Exterminator Magmarch) : le joueur choisit
                 addPick(s, who, `${St().cardName(s, me)} : choisis le permanent que la copie cible`, elig.map((c) => c.id), { op: 'fgPick', what: 'copytgt', sid: src.sid, who, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, elig.map((c) => St().cardName(s, c) + ' (' + pn(s, c.ctrl) + ')'));
                 return;
               }
               if (p.ChooseOnlyOne === 'True') elig = elig.slice(0, 1); // « ChooseOnlyOne$ True » (Frontline Heroism) : une seule copie, sur la seule cible retenue possible
-              if (!elig.length) continue;
-              const cps = markCp(copySpell(s, who, src, elig.length) || []);
-              cps.forEach((cp, i) => { if (elig[i]) { cp.targets = [{ id: elig[i].id }]; cp.nT = 1; cp.needT = false; } });
+              const cands = elig.map((c) => ({ id: c.id }));
+              // « Permanent.inRealZoneBattlefield,Player » (Radiant Performer) : un sort qui cible un joueur est
+              // aussi copié pour chaque AUTRE joueur qu'il pourrait cibler (Zada/Agrus : leur filtre Creature les écarte)
+              if (p.ChooseOnlyOne !== 'True') for (const q of living(s)) if (s.players[q] && !already.has('p:' + q) && legalP.has(q)
+                && fgValid(s, me, cfSpec, Object.assign({ pid: q }, ctxF))) cands.push({ pid: q });
+              if (!cands.length) continue;
+              for (const cc of cands) for (const cp of markCp(copySpell(s, who, src, 1) || [])) { cp.targets = [cc]; cp.nT = 1; cp.needT = false; }
             }
             break;
           }
