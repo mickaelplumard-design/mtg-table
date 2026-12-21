@@ -44294,5 +44294,88 @@ t('Blind Hunter : Hantise — exilée en hantant une créature à sa mort, puis 
   return s.players.B.life === 38 && s.players.A.life === 42 ? true : 'vie A=' + s.players.A.life + ' (42 attendu) B=' + s.players.B.life + ' (38 attendu)';
 });
 
+// Bohn, Beguiling Balladeer (pas de script Forge) : « Each nonland card in your hand without foretell has foretell.
+// Its foretell cost is equal to its mana cost reduced by {2}. » — statique handForetell lue par grantedForetell
+// (jamais en cache dans info() : elle dépend du champ de bataille). Un terrain n'est pas concerné, une carte qui a
+// déjà son propre foretell garde son coût.
+t('Friday — Bohn, Beguiling Balladeer (texte seul) : foretell accordé aux cartes non-terrain de la main, coût − {2}', () => {
+  const BO = "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. (During your turn, you may pay {2} and exile it from your hand face down. Cast it on a later turn for its foretell cost.)\nWhenever you cast your second spell each turn, goad target creature an opponent controls.";
+  const db2 = Object.assign({}, db, {
+    bohn: { key: 'bohn', name: 'Bohn, Beguiling Balladeer', type: 'Legendary Creature — Human Bard', cost: '{1}{U}{R}', cmc: 3,
+      power: '3', toughness: '3', loyalty: null, layout: 'normal', text: BO, forge: '' },
+  });
+  const cov = MT.Rules.coverage(db2, 'bohn');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  H.add(s, 'A', 'bohn', 'battlefield');
+  const hill = H.add(s, 'A', k('Hill Giant'), 'hand'); // {3}{R} → coût de prédiction {1}{R}
+  const forest = H.add(s, 'A', k('Forest'), 'hand');
+  const eff = H.add(s, 'A', k('Scorn Effigy'), 'hand'); // foretell {0} à lui
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 4 };
+  const okH = MT.Rules.specialCheck(s, 'A', hill, 'foretell');
+  if (!okH.ok) return 'foretell accordé refusé : ' + okH.why;
+  if (MT.Rules.specialCheck(s, 'A', forest, 'foretell').ok) return 'un terrain ne doit pas recevoir foretell';
+  H.act(s, 'A', { type: 'special', id: hill, kind: 'foretell' });
+  if (H.zone(s, hill) !== 'exile') return 'Hill Giant non exilée (' + H.zone(s, hill) + ')';
+  if (s.cards[hill].foretoldCost !== '{1}{R}') return 'coût de prédiction = ' + s.cards[hill].foretoldCost + ' ({1}{R} attendu)';
+  const same = MT.Rules.castCheck(s, 'A', hill, { force: true });
+  if (same.ok && same.way && same.way.alt === 'foretell') return 'prédite lançable le tour même de la prédiction';
+  // Une carte qui a déjà son propre foretell n'est pas réécrite par la statique.
+  const okE = MT.Rules.specialCheck(s, 'A', eff, 'foretell');
+  if (!okE.ok) return 'Scorn Effigy (son propre foretell) refusée : ' + okE.why;
+  H.act(s, 'A', { type: 'special', id: eff, kind: 'foretell' });
+  if (s.cards[eff].foretoldCost) return 'une carte avec son propre foretell ne doit pas recevoir de coût accordé : ' + s.cards[eff].foretoldCost; // dev remet foretoldCost à 0 en quittant la main
+  // Tour suivant : la carte prédite se lance pour {1}{R} avec seulement {1}{R} de mana.
+  H.nextTurn(s);
+  let g = 0; while (s.turn.pid !== 'A' && g++ < 5) H.nextTurn(s);
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 1, G: 0, C: 1 };
+  const chk = MT.Rules.castCheck(s, 'A', hill);
+  if (!chk.ok) return 'prédite non lançable au tour suivant : ' + chk.why;
+  if (!(chk.way && chk.way.alt === 'foretell') || chk.way.cost !== '{1}{R}') return 'voie/coût de prédiction : ' + JSON.stringify(chk.way && { alt: chk.way.alt, cost: chk.way.cost });
+  H.act(s, 'A', { type: 'cast', id: hill, alt: 'foretell' });
+  H.resolve(s);
+  if (H.zone(s, hill) !== 'battlefield') return 'la carte prédite n’est pas arrivée en jeu (' + H.zone(s, hill) + ')';
+  return true;
+});
+
+// Bohn, Beguiling Balladeer : « Whenever you cast your second spell each turn, goad target creature an opponent
+// controls. » — l'ordinal « second » était avalé par le préfixe du motif cast (le déclencheur partait au premier
+// sort) ; il est maintenant posé sur f.castOrd et vérifié dans fire case 'cast' (PC.castT n'est incrémenté
+// qu'après le déclenchement). Le goad ne vise qu'une créature adverse.
+t('Friday — Bohn, Beguiling Balladeer (texte seul) : goad une créature adverse au deuxième sort du tour seulement', () => {
+  const BO = "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. (During your turn, you may pay {2} and exile it from your hand face down. Cast it on a later turn for its foretell cost.)\nWhenever you cast your second spell each turn, goad target creature an opponent controls.";
+  const db2 = Object.assign({}, db, {
+    bohn: { key: 'bohn', name: 'Bohn, Beguiling Balladeer', type: 'Legendary Creature — Human Bard', cost: '{1}{U}{R}', cmc: 3,
+      power: '3', toughness: '3', loyalty: null, layout: 'normal', text: BO, forge: '' },
+  });
+  const s = H.game(db2);
+  H.add(s, 'A', 'bohn', 'battlefield');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const sp = [H.add(s, 'A', k('Grizzly Bears'), 'hand'), H.add(s, 'A', k('Grizzly Bears'), 'hand'), H.add(s, 'A', k('Grizzly Bears'), 'hand')];
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 20 };
+  H.act(s, 'A', { type: 'cast', id: sp[0], free: true });
+  if (s.stack.some((x) => x.trig)) return 'le déclencheur ne doit pas partir au premier sort';
+  H.resolve(s);
+  H.act(s, 'A', { type: 'cast', id: sp[1], free: true });
+  const it = s.stack.find((x) => x.trig);
+  if (!it) return 'aucun déclencheur au deuxième sort';
+  const cs = MT.Rules.tgtCands(s, 'A', it.sid, []).map((x) => x.id);
+  if (!cs.includes(foe)) return 'la créature adverse doit être une cible légale : ' + JSON.stringify(cs);
+  if (cs.includes(mine)) return 'une créature du contrôleur ne doit pas être proposée : ' + JSON.stringify(cs);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: foe }] });
+  H.resolve(s);
+  if (!(s.cards[foe].goads || []).some((g) => g.by === 'A')) return 'la créature adverse n’est pas provoquée : ' + JSON.stringify(s.cards[foe].goads);
+  if ((s.cards[mine].goads || []).length) return 'la créature alliée ne doit pas être provoquée';
+  H.act(s, 'A', { type: 'cast', id: sp[2], free: true });
+  if (s.stack.some((x) => x.trig)) return 'le déclencheur ne doit pas repartir au troisième sort';
+  H.resolve(s);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

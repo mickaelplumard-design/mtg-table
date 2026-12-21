@@ -288,8 +288,14 @@
       } else if (/^whenever you attack\b/.test(cond)) evs.push('youAttack');
       if (/^whenever (?:a|an|another) creature an opponent controls attacks?\s*$/.test(cond)) { evs.push('attacks'); f.oppCtl = true; } // Kazuul
       if (/^whenever enchanted player is attacked$/.test(cond)) { evs.push('attackedP'); f.enchPlayer = true; } // Curse of Opulence
-      if ((w = cond.match(/^whenever you cast (?:(?:a|an|your first|your second|your) )?(.*?)spell/))) { evs.push(w[1].trim() === 'creature' && SNOW_CAST_COUNTER.test(eff) ? 'snowCreatureCast' : 'cast'); f.filter = w[1].trim(); // « with mana value N or greater / or less » : la condition porte sur la valeur de mana du sort lancé (Mathise)
-        const mvC = cond.match(/^whenever you cast .*?spell with mana value (\d+) or (greater|more|less)\b/); if (mvC) f.mvCmp = { n: +mvC[1], ge: mvC[2] !== 'less' }; }
+      // « whenever you cast your second spell each turn » (Bohn, Beguiling Balladeer) : l'ordinal ne doit pas être
+      // avalé par le préfixe — il est posé sur f.castOrd et vérifié au déclenchement (fire case 'cast').
+      if ((w = cond.match(/^whenever you cast (?:a |an |your )?(?:(first|second|third|fourth|fifth) )?(.*?)spell/))) {
+        evs.push(w[2].trim() === 'creature' && SNOW_CAST_COUNTER.test(eff) ? 'snowCreatureCast' : 'cast'); f.filter = w[2].trim();
+        if (w[1]) f.castOrd = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 }[w[1]];
+        // « with mana value N or greater / or less » : la condition porte sur la valeur de mana du sort lancé (Mathise)
+        const mvC = cond.match(/^whenever you cast .*?spell with mana value (\d+) or (greater|more|less)\b/); if (mvC) f.mvCmp = { n: +mvC[1], ge: mvC[2] !== 'less' };
+      }
       if (/^whenever an opponent casts/.test(cond)) evs.push('oppcast');
       if (/^whenever an opponent draws (a|one or more) cards?/.test(cond)) evs.push('oppdraw');
       else if (/^whenever (a|each) player draws (a|one or more) cards?/.test(cond)) evs.push('anydraw');
@@ -2950,6 +2956,12 @@
       }
       if ((m = l.match(/^As long as an opponent['’]s life total is less than half their starting life total, CARDNAME has (indestructible)$/i))) {
         out.push({ scope: 'self', perOppHalfLife: true, p: 0, t: 0, kw: [m[1].toLowerCase()] }); continue;
+      }
+      // « Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana
+      // cost reduced by {2}. » (Bohn, Beguiling Balladeer) : statique lue par grantedForetell (le coût dépend du
+      // champ de bataille, donc rien n'est mis en cache dans info()).
+      if ((m = l.match(/^Each (.+?) card in your hand without foretell has foretell\. Its foretell cost is equal to its mana cost reduced by \{(\d+)\}$/i))) {
+        out.push({ scope: 'handForetell', handForetell: { f: m[1], minus: +m[2] }, p: 0, t: 0, kw: [] }); continue;
       }
       if (/^(?:CARDNAME|this spell) can['’]t be copied$/i.test(l)) { out.push({ scope: 'self', noCopy: true, p: 0, t: 0, kw: [] }); continue; } // textes sans script Forge (Display of Power…)
       // « Chaos Control — Each spell you cast has split second if mana from an artifact was spent to cast it. »
@@ -5943,6 +5955,31 @@
     return n;
   };
   function spellCost(s, c) { return String(info(s.db, c).cost || '').split('//')[0].trim(); }
+  // Coût de mana générique réduit de N (ForetoldCost$ True : « son coût de prédiction est son coût de mana
+  // réduit de {2} ») — le générique ne descend pas sous zéro, les symboles colorés sont conservés.
+  function costMinus(cost, n) {
+    const g = parseCost(cost).generic || 0;
+    const kept = Math.max(0, g - n);
+    let out = String(cost || '');
+    if (g > 0) out = out.replace('{' + g + '}', kept ? '{' + kept + '}' : '');
+    return out;
+  }
+  // Foretell accordé depuis le champ de bataille (« Each nonland card in your hand without foretell has foretell.
+  // Its foretell cost is equal to its mana cost reduced by {2}. » — Bohn). Une carte qui a déjà son propre
+  // foretell n'est pas concernée ; le filtre de la statique (nonland…) est évalué par matchF.
+  function grantedForetell(s, pid, c) {
+    if (!c) return null;
+    const i = info(s.db, c);
+    if (i.rmods.some((m) => m.k === 'foretell')) return null;
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid || o.faceDown) continue;
+      for (const st of (info(s.db, o).statics || [])) {
+        if (st.scope !== 'handForetell' || !matchF(s, c, st.handForetell.f)) continue;
+        return { k: 'foretell', cost: costMinus(String(i.cost || ''), st.handForetell.minus), minus: st.handForetell.minus, granted: true };
+      }
+    }
+    return null;
+  }
   function replicateCosts(s, pid, c, way) {
     if (way && way.hAlt && way.hAlt.morph) return [];
     if (way && way.back) c = Object.assign({}, c, { back: true });
@@ -7292,7 +7329,10 @@
       if (!/\bInstant\b/.test(fc.type || '') && !sorceryTime(s, pid)) return { ok: false, why: 'Ce sort se lance pendant ta phase principale, pile vide.' };
       const plan = planPay(s, pid, String(fc.cost || ''), x || 0, 0); if (!plan.ok) return { ok: false, why: 'Pas assez de mana pour lancer la copie.' };
       return { ok: true, plan, fc }; }
-    const m = info(s.db, c).rmods.find((x) => x.k === kind) || (kind === 'plot' && loc.zone === 'library' ? topPlotMod(s, pid, c) : null); if (!m) return { ok: false, why: 'Cette carte n’a pas cette capacité.' };
+    const m = info(s.db, c).rmods.find((x) => x.k === kind)
+      || (kind === 'foretell' ? grantedForetell(s, pid, c) : null)
+      || (kind === 'plot' && loc.zone === 'library' ? topPlotMod(s, pid, c) : null);
+    if (!m) return { ok: false, why: 'Cette carte n’a pas cette capacité.' };
     if (!s.turn || s.turn.step === 'mulligan' || pending(s)) return { ok: false, why: 'Pas maintenant.' };
     if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
     if (kind === 'foretell') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prédit depuis la main.' }; if (s.turn.pid !== pid) return { ok: false, why: 'On prédit pendant son propre tour.' }; }
@@ -7377,7 +7417,7 @@
     const plan = planPay(s, pid, cost, 0, abilRed);
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost}.` };
     if (kind === 'cycling' && m.life) plan.life = (plan.life || 0) + m.life;
-    return { ok: true, plan, cost };
+    return { ok: true, plan, cost, ftGrant: kind === 'foretell' && m.granted ? m.cost : undefined };
   }
   function sagaSc(s, c) { const d = c && s.db[c.copyOf || c.key]; const sc = d && d.forge && /\bSaga\b/.test(info(s.db, c).type) ? fgScript(d, info(s.db, c).name) : null;
     if (sc) return sc;
@@ -7512,7 +7552,7 @@
     } else {
       St().moveCard(s, pid, id, { zone: 'exile' }, true);
       if (kind === 'suspend') { const m = info(s.db, c).rmods.find((x) => x.k === 'suspend'); c.counters = Object.assign({}, c.counters, { time: m.n }); c.suspended = true; L(s, pid, `${pn(s, pid)} suspend §0 avec ${m.n} marqueur(s) temps${eng}.`, [c.key]); }
-      else if (kind === 'foretell') { c.foretold = s.turn.n; fire(s, 'F:Foretell', { pid, card: c }); L(s, pid, `${pn(s, pid)} prédit une carte (exilée, lançable à partir du prochain tour)${eng}.`); }
+      else if (kind === 'foretell') { c.foretold = s.turn.n; if (chk.ftGrant) c.foretoldCost = chk.ftGrant; fire(s, 'F:Foretell', { pid, card: c }); L(s, pid, `${pn(s, pid)} prédit une carte (exilée, lançable à partir du prochain tour)${eng}.`); }
       else { c.plotted = s.turn.n; L(s, pid, `${pn(s, pid)} prépare §0 (plot : lançable gratuitement à un prochain tour)${eng}.`, [c.key]); }
     }
     if (s.prio) startPrio(s, pid);
@@ -21210,6 +21250,9 @@
           if (mv == null) return false;
           if (f.mvCmp.ge ? mv < f.mvCmp.n : mv > f.mvCmp.n) return false;
         }
+        // « Whenever you cast your FIRST/SECOND spell each turn » : PC.castT n'est incrémenté qu'après fire('cast'),
+        // donc sorts déjà lancés + 1 = rang du sort en cours.
+        if (f.castOrd) { const P = s.players[c.ctrl] || {}; const nth = (P.castT && s.turn && P.castT.n === s.turn.n ? P.castT.k : 0) + 1; if (nth !== f.castOrd) return false; }
         let fl = f.filter || '';
         if (/^another\b/.test(fl)) { if (ctx.item && ctx.item.cardId === c.id) return false; fl = fl.replace(/^another\s*/, ''); }
         // Filtre de type de créature / de couleur (« Vampire spell », « red spell »…)
