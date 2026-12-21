@@ -44038,5 +44038,54 @@ t("Azor, the Lawbringer : chaque adversaire ne lance plus d'éphémère/rituel �
   return true;
 });
 
+// 1238. Azula, Cunning Usurper : « When Azula enters, target opponent exiles a nontoken creature they control,
+// then they exile a nonland card from their graveyard » (ChangeZone DefinedPlayer$ Targeted / Chooser$ Targeted :
+// champ de bataille → exil, puis cimetière → exil) et « During your turn, you may cast cards exiled with Azula
+// and you may cast them as though they had flash. Mana of any type can be spent to cast those spells. »
+// (statique Forge MayPlay + MayPlayWithFlash + MayPlayIgnoreType, Condition$ PlayerTurn).
+t('Azula, Cunning Usurper : l’adversaire exil une créature puis une carte non-terrain de son cimetière, et A peut lancer ces cartes pendant son tour avec flash et mana libre', () => {
+  const key = k('Azula, Cunning Usurper');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'B', k('Forest'), 'library'); }
+  s.turn = { pid: 'A', n: 1, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const harm = H.add(s, 'B', k('Harmonize'), 'graveyard');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'graveyard');
+  const land = H.add(s, 'B', k('Forest'), 'graveyard');
+  const az = H.add(s, 'A', key, 'battlefield');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[az], pid: 'A', to: 'battlefield', from: 'hand' });
+  const it = (s.stack || []).find((x) => x.srcId === az);
+  if (!it) return 'déclencheur d’entrée attendu sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.pid);
+  if (!cands.includes('B') || cands.includes('A')) return 'cible attendue : l’adversaire seulement, vu ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.multiValues = [harm]; // B choisit Harmonize parmi deux cartes non-terrain de son cimetière
+  H.resolve(s);
+  H.multiValues = null;
+  if (H.zone(s, bear) !== 'exile') return 'la créature non-jeton de B doit être exilée : ' + H.zone(s, bear);
+  if (H.zone(s, harm) !== 'exile') return 'la carte non-terrain choisie au cimetière de B doit être exilée : ' + H.zone(s, harm);
+  if (H.zone(s, bolt) !== 'graveyard') return 'l’autre carte non-terrain du cimetière doit rester au cimetière : ' + H.zone(s, bolt);
+  if (H.zone(s, land) !== 'graveyard') return 'le terrain du cimetière doit rester au cimetière : ' + H.zone(s, land);
+  if (s.cards[bear].exBy !== az || s.cards[harm].exBy !== az) return 'cartes exilées non liées à Azula (ExiledWithSource) : ' + s.cards[bear].exBy + '/' + s.cards[harm].exBy;
+  // Pendant le tour de B, A ne peut pas lancer la carte exilée.
+  s.turn = { pid: 'B', n: 2, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  if (MT.Rules.altPlays(s, 'A').some((x) => x.id === harm)) return 'A ne doit pas pouvoir lancer la carte exilée pendant le tour de B';
+  // Pendant le tour de A, hors phase principale (flash) et avec du mana d’une couleur autre que {G}.
+  s.turn = { pid: 'A', n: 1, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { W: 4, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  const chk = MT.Rules.castCheck(s, 'A', harm);
+  if (!chk.ok || !chk.way || !chk.way.anyMana || !chk.way.anyTime) return 'lancer la carte exilée doit être possible avec flash et mana libre : ' + (chk.why || JSON.stringify(chk.way));
+  const hand0 = s.players.A.zones.hand.length;
+  H.act(s, 'A', { type: 'cast', id: harm });
+  H.resolve(s);
+  if (H.zone(s, harm) !== 'graveyard') return 'Harmonize lancée doit finir au cimetière : ' + H.zone(s, harm);
+  if (s.players.A.zones.hand.length !== hand0 + 3) return 'Harmonize doit faire piocher 3 cartes : ' + hand0 + ' → ' + s.players.A.zones.hand.length;
+  if (s.players.A.pool && Object.values(s.players.A.pool).some((n) => +n > 0)) return 'le mana {W} doit être dépensé : ' + JSON.stringify(s.players.A.pool);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
