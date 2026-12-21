@@ -48991,5 +48991,44 @@ t('Friday — O-Naginata : CantAttach, équipement seulement sur une créature d
   return true;
 });
 
+t('Friday — Omen Machine : exil à l’étape de pioche, terrain posé ou sort lancé gratuitement, pioche interdite', () => {
+  const key = 'test:omen-machine';
+  const SCRIPT = "Name:Omen Machine\nS:Mode$ CantDraw | ValidPlayer$ Player | Description$ Players can't draw cards.\nT:Mode$ Phase | Phase$ Draw | ValidPlayer$ Player | Execute$ TrigOmenExileCard | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of each player's draw step, that player exiles the top card of their library. If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able.\nSVar:TrigOmenExileCard:DB$ Dig | DigNum$ 1 | ChangeNum$ All | Defined$ TriggeredPlayer | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBOmenLand\nSVar:DBOmenLand:DB$ ChangeZone | Origin$ Exile | Destination$ Battlefield | ChangeType$ Land.IsRemembered+ControlledBy TriggeredPlayer | ChangeNum$ 1 | DefinedPlayer$ TriggeredPlayer | Chooser$ TriggeredPlayer | Hidden$ True | Mandatory$ True | SubAbility$ DBOmenPlay\nSVar:DBOmenPlay:DB$ Play | ValidZone$ Exile | Controller$ TriggeredPlayer | Valid$ Card.IsRemembered | ValidSA$ Spell | WithoutManaCost$ True | SubAbility$ DBOmenCleanup\nSVar:DBOmenCleanup:DB$ Cleanup | ClearRemembered$ True";
+  const card = { key, name: 'Omen Machine', type: 'Artifact', cost: '{6}', cmc: 6,
+    text: "Players can't draw cards.\nAt the beginning of each player's draw step, that player exiles the top card of their library. If it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able.",
+    forge: SCRIPT };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const step = (top, pid) => {
+    const s = H.game(db2); H.add(s, 'A', key, 'battlefield');
+    H.add(s, pid, top, 'library'); H.add(s, pid, k('Forest'), 'library');
+    s.turn.pid = pid; s.turn.step = 'draw'; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { pid, step: 'draw' });
+    for (let i = 0; i < 12 && (s.stack.length || (s.choices || []).length); i++) {
+      if ((s.choices || []).length) H.answer(s); else H.act(s, s.prio.pid, { type: 'pass' });
+    }
+    return s;
+  };
+  // Terrain : la carte du dessus est exilée puis posée sur le champ de bataille, sans pioche ni question.
+  const s = step(k('Forest'), 'B');
+  const landsB = s.players.B.zones.battlefield.filter((id) => s.cards[id].key === k('Forest')).length;
+  if (landsB !== 1) return 'terrain posé = ' + landsB + ' (1 attendu)';
+  if (s.players.B.zones.hand.length || s.players.B.zones.library.length !== 1) return 'main B = ' + s.players.B.zones.hand.length + ' ; bibliothèque = ' + s.players.B.zones.library.length;
+  if ((s.choices || []).length) return 'question inattendue pour un terrain';
+  // Non-terrain : le joueur lance le sort sans payer son coût de mana.
+  const s2 = step(k('Grizzly Bears'), 'B');
+  const bearsB = s2.players.B.zones.battlefield.filter((id) => s2.cards[id].key === k('Grizzly Bears')).length;
+  if (bearsB !== 1) return 'Grizzly Bears en jeu = ' + bearsB + ' (1 attendu)';
+  if (s2.players.B.zones.exile.length) return 'la carte est restée en exil : ' + s2.players.B.zones.exile.length;
+  if (Object.values(s2.players.B.pool || {}).some((n) => n > 0)) return 'le sort a été payé : ' + JSON.stringify(s2.players.B.pool);
+  // Statique : plus aucune pioche possible.
+  const s3 = H.game(db2); H.add(s3, 'A', key, 'battlefield'); H.add(s3, 'B', k('Forest'), 'library');
+  MT.State._.draw(s3, 'B', 1);
+  if (s3.players.B.zones.hand.length !== 0 || s3.players.B.zones.library.length !== 1) return 'la pioche n’est pas bloquée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
