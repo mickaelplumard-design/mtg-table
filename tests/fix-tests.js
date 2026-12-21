@@ -44797,5 +44797,50 @@ t("Centaur of Attention : dés stockés à l'arrivée, relance facultative au co
   } finally { Math.random = rnd0; }
 });
 
+// 1266. Chandra Nalaar (carte « réversible », layout reversible_card) : le nom doublé « X // X » empêchait
+// clean() de remplacer le nom par CARDNAME et la correspondance avec le script Forge (les capacités +1, −X et −8
+// tombaient en « ✋ à faire à la main »). DamageMap$ True et le filtre ControlledBy TargetedOrController acceptés.
+t('Chandra Nalaar (reversible_card) : +1, −X et −8 infligent leurs blessures, créatures du joueur ciblé comprises', () => {
+  const key = 'chandra-nalaar-rev';
+  const TXT = "+1: Chandra Nalaar deals 1 damage to target player or planeswalker.\n−X: Chandra Nalaar deals X damage to target creature.\n−8: Chandra Nalaar deals 10 damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.";
+  const f = { name: 'Chandra Nalaar', type: 'Legendary Planeswalker — Chandra', cost: '{3}{R}{R}', text: TXT, power: null, toughness: null };
+  const db2 = Object.assign({}, db);
+  db2[key] = { key, name: 'Chandra Nalaar // Chandra Nalaar', nameFr: null, img: null, type: 'Legendary Planeswalker — Chandra',
+    text: TXT + '\n//\n' + TXT, cost: '{3}{R}{R}', cmc: 5, power: null, toughness: null, loyalty: '6', layout: 'reversible_card', faces: [f, Object.assign({}, f)],
+    forge: 'Name:Chandra Nalaar\n' +
+      'A:AB$ DealDamage | Cost$ AddCounter<1/LOYALTY> | ValidTgts$ Player,Planeswalker | TgtPrompt$ Select target player or planeswalker | NumDmg$ 1 | Planeswalker$ True | SpellDescription$ CARDNAME deals 1 damage to target player or planeswalker.\n' +
+      'A:AB$ DealDamage | Cost$ SubCounter<X/LOYALTY> | ValidTgts$ Creature | NumDmg$ X | Planeswalker$ True | SpellDescription$ CARDNAME deals X damage to target creature.\n' +
+      'A:AB$ DealDamage | Cost$ SubCounter<8/LOYALTY> | Planeswalker$ True | Ultimate$ True | ValidTgts$ Player,Planeswalker | TgtPrompt$ Select a player or planeswalker | NumDmg$ 10 | SubAbility$ DmgAll | DamageMap$ True | SpellDescription$ CARDNAME deals 10 damage to target player or planeswalker and each creature that player or that planeswalker\'s controller controls.\n' +
+      'SVar:DmgAll:DB$ DamageAll | NumDmg$ 10 | ValidCards$ Creature.ControlledBy TargetedOrController | SubAbility$ DBDamageResolve\n' +
+      'SVar:DBDamageResolve:DB$ DamageResolve\n' +
+      'SVar:X:Count$xPaid' };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const inf = MT.Rules.info(db2, { key, level: 99, counters: { charge: 99 } });
+  if (inf.name !== 'Chandra Nalaar') return 'nom attendu Chandra Nalaar, obtenu ' + inf.name;
+  if (!inf.acts.every((a) => a.fgx)) return 'capacités non reliées au script Forge : ' + JSON.stringify(inf.acts.map((a) => a.fgx));
+  const g = () => { const s = H.game(db2); const id = H.add(s, 'A', key, 'battlefield'); const bb = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); const ab = H.add(s, 'A', k('Hill Giant'), 'battlefield'); s.cards[id].counters = s.cards[id].counters || {}; s.cards[id].counters['loyauté'] = 10; MT.Rules.sba(s); return { s, id, bb, ab }; };
+  // +1 : 1 blessure au joueur ciblé
+  { const { s, id } = g(); MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 }); const it = s.stack[0]; if (!it) return '+1 non mise sur la pile'; MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }); H.resolve(s); if (s.players.B.life !== 19) return '+1 : vie de B = ' + s.players.B.life + ' (19 attendu)'; }
+  // −X : X = 2 sur une 2/2 → elle meurt
+  { const { s, id, bb } = g(); MT.Rules.action(s, 'A', { type: 'activate', id, idx: 1, x: 2 }); const it = s.stack[0]; if (!it) return '−X non mise sur la pile'; MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bb }] }); H.resolve(s); if (H.zone(s, bb) !== 'graveyard') return '−X : l’ours ciblé est en ' + H.zone(s, bb) + ' (cimetière attendu)'; }
+  // −8 : 10 dommages au joueur, aux créatures de ce joueur seulement (celles de A restent)
+  { const { s, id, bb, ab } = g(); MT.Rules.action(s, 'A', { type: 'activate', id, idx: 2 }); const it = s.stack[0]; if (!it) return '−8 non mise sur la pile'; MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }); H.resolve(s); if (s.players.B.life !== 10) return '−8 : vie de B = ' + s.players.B.life + ' (10 attendu)'; if (H.zone(s, bb) !== 'graveyard') return '−8 : la créature de B n’a pas été tuée (' + H.zone(s, bb) + ')'; if (H.zone(s, ab) !== 'battlefield') return '−8 : la créature de A a été blessée à tort (' + H.zone(s, ab) + ')'; }
+  return true;
+});
+
+t('Lavalanche : X blessures au joueur ou planeswalker ciblé ET à chaque créature de ce joueur (DamageMap + DamageAll)', () => {
+  const s = H.game(db); const id = H.add(s, 'A', k('Lavalanche'), 'hand');
+  const bb = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); const ab = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  H.act(s, 'A', { type: 'cast', id, free: true, x: 3 });
+  const it = s.stack.find((x) => x.key === k('Lavalanche')); if (!it) return 'sort non sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }); H.resolve(s);
+  if (s.players.B.life !== 17) return 'vie de B = ' + s.players.B.life + ' (17 attendu)';
+  if (H.zone(s, bb) !== 'graveyard') return 'la créature de B est en ' + H.zone(s, bb) + ' (cimetière attendu)';
+  if (H.zone(s, ab) !== 'battlefield') return 'la créature de A a été blessée à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
