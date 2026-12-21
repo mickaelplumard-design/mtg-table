@@ -44734,5 +44734,68 @@ t('Catalyst Stone : flashback {2} de moins pour son contrôleur, {2} de plus pou
   return true;
 });
 
+// Friday — Centaur of Attention : « When this creature enters, roll five six-sided dice and store those results
+// on it » (Forge RollDice | Amount$ 5 | StoreResults$ True), « At the beginning of combat on your turn, you may
+// reroll any number of this creature's stored results » (RerollResults$ True) et +X/+X où X = Count$MaxSameStoredRolls.
+t("Centaur of Attention : dés stockés à l'arrivée, relance facultative au combat, +X/+X selon le plus grand nombre de résultats identiques", () => {
+  const key = 'fcentaur';
+  const txt = "When this creature enters, roll five six-sided dice and store those results on it.\nAt the beginning of combat on your turn, you may reroll any number of this creature's stored results.\nThis creature gets +X/+X, where X is the greatest number of stored results on it of the same value.";
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Centaur of Attention', nameFr: null, img: null,
+    type: 'Creature — Centaur Performer', text: txt,
+    cost: '{3}{G}{G}', cmc: 5, power: '3', toughness: '3', loyalty: null, layout: 'normal',
+    forge: 'Name:Centaur of Attention\nManaCost:{3}{G}{G}\nTypes:Creature Centaur Performer\nPT:3/3\n' +
+      'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigRollDice | TriggerDescription$ When CARDNAME enters, roll five six-sided dice and store those results on it.\n' +
+      'SVar:TrigRollDice:DB$ RollDice | Amount$ 5 | StoreResults$ True\n' +
+      'T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigReroll | TriggerDescription$ At the beginning of combat on your turn, you may reroll any number of CARDNAME\'s stored results.\n' +
+      'SVar:TrigReroll:DB$ RollDice | RerollResults$ True\n' +
+      'S:Mode$ Continuous | AffectedDefined$ Self | AddPower$ X | AddToughness$ X | Description$ CARDNAME gets +X/+X, where X is the greatest number of stored results on it of the same value.\n' +
+      'SVar:X:Count$MaxSameStoredRolls',
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const rnd0 = Math.random; const queue = [0.99, 0.99, 0.05, 0.05, 0.05];
+  const nextRnd = () => (queue.length ? queue.shift() : 0.5);
+  Math.random = nextRnd;
+  try {
+    // 1) arrivée : cinq dés [6,6,1,1,1] stockés, X = 3 → 6/6
+    const s = H.game(db2);
+    const id = H.add(s, 'A', key, 'hand'); s.players.A.pool = { G: 5 };
+    H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+    if (H.zone(s, id) !== 'battlefield') return 'la créature n’est pas arrivée sur le champ de bataille';
+    const st0 = s.cards[id].storedRolls;
+    if (JSON.stringify(st0) !== JSON.stringify([6, 6, 1, 1, 1])) return 'dés stockés attendus [6,6,1,1,1], obtenu ' + JSON.stringify(st0);
+    let z = MT.Rules.pt(s, s.cards[id]);
+    if (z.p !== 6 || z.t !== 6) return '3/3 + 3/3 attendu (X = 3), obtenu ' + z.p + '/' + z.t;
+    // 2) début de combat : question facultative, relance de trois dés 1 → six dés à 6, X = 5 → 8/8
+    MT.Rules._fg.enter(s, 'bcombat');
+    for (let i = 0; i < 12 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'multi' || (ch.items || []).length !== 5) return 'question de relance (5 dés) attendue : ' + JSON.stringify(ch && { kind: ch.kind, n: (ch.items || []).length });
+    queue.push(0.99, 0.99, 0.99);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: ['2', '3', '4'] });
+    if ((s.choices || []).length) return 'la question de relance n’a pas été consommée';
+    const st1 = s.cards[id].storedRolls;
+    if (JSON.stringify(st1) !== JSON.stringify([6, 6, 6, 6, 6])) return 'dés relancés attendus [6,6,6,6,6], obtenu ' + JSON.stringify(st1);
+    z = MT.Rules.pt(s, s.cards[id]);
+    if (z.p !== 8 || z.t !== 8) return '3/3 + 5/5 attendu après relance (X = 5), obtenu ' + z.p + '/' + z.t;
+    // 3) refus (aucun dé coché) : les dés stockés ne changent pas
+    const s2 = H.game(db2);
+    const id2 = H.add(s2, 'A', key, 'hand');
+    queue.length = 0; queue.push(0.99, 0.99, 0.05, 0.05, 0.05);
+    H.act(s2, 'A', { type: 'cast', id: id2, free: true }); H.resolve(s2);
+    MT.Rules._fg.enter(s2, 'bcombat');
+    for (let i = 0; i < 12 && s2.stack.length && !(s2.choices || []).length; i++) MT.Rules.action(s2, s2.prio ? s2.prio.pid : 'A', { type: 'pass' });
+    const ch2 = (s2.choices || [])[0];
+    if (!ch2 || ch2.kind !== 'multi') return 'seconde question de relance attendue';
+    MT.Rules.action(s2, 'A', { type: 'choose', cid: ch2.cid, values: [] });
+    if ((s2.choices || []).length) return 'le refus n’a pas consommé la question';
+    if (JSON.stringify(s2.cards[id2].storedRolls) !== JSON.stringify([6, 6, 1, 1, 1])) return 'un refus ne doit pas modifier les dés stockés : ' + JSON.stringify(s2.cards[id2].storedRolls);
+    return true;
+  } finally { Math.random = rnd0; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

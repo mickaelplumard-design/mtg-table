@@ -8458,7 +8458,7 @@
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
-    RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll'],
+    RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll', 'StoreResults', 'RerollResults'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes', 'TypesFromDefined', 'Note'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
@@ -8657,6 +8657,7 @@
     if (/^Count\$HasNumChosenColors\.(TriggeredCard|OriginalHost)$/.test(base)) return true; // Tablet of the Guilds, Seal of the Guildpact
     if (/^Count\$CommittedCrimeThisTurn\.\d+\.\d+$/.test(base)) return true; // Nimble Brigand (1 si crime ce tour, sinon 0), Oko (1 sinon 2)
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || base === 'Count$TriggerRememberAmount' || base === 'Count$YourSpeed' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
+    if (base === 'Count$MaxSameStoredRolls') return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     { const m = base.match(/^Count\$([A-Za-z]\w*)$/); if (m && sc.svar && sc.svar[m[1]] != null && sc.svar[m[1]] !== base && (d || 0) < 4) return fgAmountOk(sc, m[1], (d || 0) + 1); } // « Count$Aid » : SVar nommé (StoreSVar CountSVar, Elrond)
@@ -8964,6 +8965,7 @@
     else if ((mm = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/))) { const w = it.optPaid ? mm[1] : mm[2]; n = /^\d+$/.test(w) ? +w : fgAmount(s, it, sc, w, ctx); }
     else if (base === 'Revealed$CardPower') n = it.optPow || 0;
     else if (base === 'Count$RollResult') n = it.lastRoll || 0;
+    else if (base === 'Count$MaxSameStoredRolls') { const src = me && (s.cards[me.id] || me); const st = (src && src.storedRolls) || []; const cnt = {}; for (const v of st) cnt[v] = (cnt[v] || 0) + 1; n = Math.max(0, ...Object.values(cnt)); } // Centaur of Attention
     else if (base === 'DungeonsCompleted$Amount') n = (s.players[you] && s.players[you].dunDone) || 0; // donjons terminés (aucun donjon joué ici → 0)
     else if (base === 'Count$ResolvedThisTurn') n = ctx.resK || (it && it.resK) || 1;
     else if (base === 'Count$TriggerRememberAmount') n = (it && it.trigAmt) || 0; // RememberSVarAmount du déclencheur immédiat (Rose Room Treasurer)
@@ -13209,6 +13211,14 @@
         }
         case 'RollDice': { // « Roll a d20. 1-9 | … 10-19 | … 20 | … »
           if (p.ToVisitYourAttractions === 'True') { visitAttractions(s, ctrl); break; } // « roll to visit your Attractions » (Line Cutter)
+          if (p.RerollResults === 'True') { // « you may reroll any number of CARDNAME's stored results » (Centaur of Attention)
+            const src = me && (s.cards[me.id] || me); const st = (src && src.storedRolls) || [];
+            if (src && st.length) addMulti(s, ctrl, `${St().cardName(s, src)} : choisis n'importe quel nombre de résultats à relancer.`,
+              st.map((v, j) => ({ v: String(j), label: `🎲 Dé ${j + 1} : ${v}`, sel: false })),
+              { op: 'fgReroll', srcId: src.id, sides: +(src.storedSides || p.Sides || 6) }, me.key);
+            else L(s, ctrl, `${St().cardName(s, me)} : aucun résultat stocké à relancer.`, [me.key]);
+            break;
+          }
           if (/^(?:Player|EachPlayer|All)$/.test(String(p.Defined || ''))) { // « each player rolls a d20 » (Chaos Dragon)
             const sides0 = +(p.Sides || 6); const ps = living(s);
             const res = ps.map((q) => ({ pid: q, r: 1 + Math.floor(Math.random() * sides0) }));
@@ -22038,6 +22048,19 @@
       }
       return true;
     }
+    if (o.op === 'fgReroll') { // Centaur of Attention : relance des résultats stockés (indices choisis)
+      const src = o.srcId != null ? s.cards[o.srcId] : null;
+      if (!src || zoneOf(s, o.srcId) !== 'battlefield') return true;
+      const sides = o.sides || src.storedSides || 6; const st = (src.storedRolls || []).slice();
+      const seen = new Set(), raws = Array.isArray(values) ? values : (values ? [values] : []), idx = [];
+      for (const x of raws) { const i = +x; if (Number.isInteger(i) && i >= 0 && i < st.length && !seen.has(i)) { seen.add(i); idx.push(i); } }
+      if (!idx.length) { L(s, ch.pid, `${pn(s, ch.pid)} ne relance aucun dé de §0.`, [src.key]); return true; }
+      const olds = idx.map((i) => st[i]);
+      for (const i of idx) { const r = 1 + Math.floor(Math.random() * sides); st[i] = r; fire(s, 'F:RolledDie', { pid: ch.pid, dmg: r }); }
+      src.storedRolls = st;
+      L(s, ch.pid, `🎲 ${pn(s, ch.pid)} relance ${idx.length} dé(s) de §0 : ${olds.join(', ')} → ${idx.map((i) => st[i]).join(', ')} (stockés : ${st.join(', ')}).`, [src.key], 'roll');
+      return true;
+    }
     if (o.op === 'craft') { // 702.167 : choix des matériaux avant le paiement ; l'activation réelle exile coûts + matériaux
       const src = s.cards[o.srcId]; if (!src || zoneOf(s, o.srcId) !== 'battlefield') return true;
       const ab = (info(s.db, src).acts || [])[o.idx]; const craft = (ab && ab.craft) || { min: o.min || 4, mats: '' };
@@ -24906,6 +24929,7 @@
     { const dbl = rolls.length > 1 && new Set(rolls).size < rolls.length; it.doubles = dbl; // NoteDoubles : « if you rolled doubles »
       if (p.NoteDoubles === 'True') { const src = (me && s.cards[me.id]) || me; if (src) src.fgSv = Object.assign({}, src.fgSv, { Doubles: dbl ? 1 : 0 }); }
       if (p.MaxRollsResults === 'True') { const src = (me && s.cards[me.id]) || me; const mx = rolls.filter((x) => x === sides).length; if (src) src.fgSv = Object.assign({}, src.fgSv, { MaxRolls: mx }); } }
+    if (p.StoreResults === 'True') { const src = me && (s.cards[me.id] || me); if (src) { src.storedRolls = rolls.slice(); src.storedSides = sides; } } // « store those results on it » (Centaur of Attention)
     for (const x of rolls) fire(s, 'F:RolledDie', { pid: ctrl, dmg: x + md }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r, dmgMax: rolls.length ? Math.max(...rolls.map((x) => x + md)) : md });
     L(s, ctrl, hi && k > 1
       ? `🎲 ${pn(s, ctrl)} lance ${k} d${sides} : ${rolls.join(', ')} (garde ${Math.max(...rolls)})${md ? ' ' + (md > 0 ? '+ ' : '− ') + Math.abs(md) : ''}${md ? ' = ' + r : ''} (§0).`
