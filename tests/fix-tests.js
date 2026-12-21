@@ -48921,5 +48921,34 @@ t('Nessian Wilds Ravager : tribute refusé puis combat contre une autre cible ; 
   return true;
 });
 
+t('Friday : Niv-Mizzet, Supreme — jump-start accordé aux sorts bicolores du cimetière', () => {
+  const SCRIPT = "Name:Niv-Mizzet, Supreme\nK:Flying\nK:Hexproof:Card.MonoColor:monocolored\nS:Mode$ Continuous | Affected$ Instant.YouCtrl+numColorsEQ2,Sorcery.YouCtrl+numColorsEQ2 | AffectedZone$ Graveyard,Stack | AddKeyword$ Jump-start | Description$ Each instant and sorcery card in your graveyard that's exactly two colors has jump-start.";
+  const DB2 = Object.assign({}, db, { fniv: { key: 'fniv', name: 'Niv-Mizzet, Supreme', type: 'Legendary Creature — Dragon Avatar', cost: '{W}{U}{B}{R}{G}', cmc: 5, power: '5', toughness: '5', text: "Flying, hexproof from monocolored\nEach instant and sorcery card in your graveyard that's exactly two colors has jump-start. (You may cast that card from your graveyard by discarding a card in addition to paying its other costs. Then exile it.)", forge: SCRIPT } });
+  const cov = MT.Rules.coverage(DB2, 'fniv');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(DB2);
+  H.add(s, 'A', 'fniv', 'battlefield');
+  const gs = H.add(s, 'A', k('Growth Spiral'), 'graveyard');   // {G}{U} : deux couleurs
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard'); // {R} : monocolore
+  const fodder = H.add(s, 'A', k('Island'), 'hand');
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Mountain'), 'library');
+  MT.Rules.sba(s);
+  if (!MT.Rules.info(DB2, s.cards[gs]).rmods.some((m) => m.k === 'jumpstart')) return 'Growth Spiral sans jump-start (statique non lue)';
+  if (MT.Rules.info(DB2, s.cards[bolt]).rmods.some((m) => m.k === 'jumpstart')) return 'Lightning Bolt monocolore a reçu jump-start';
+  // sans mana : refus ; avec {G}{U} : lancé par la voie « saut »
+  let chk = MT.Rules.castCheck(s, 'A', gs, { force: true });
+  if (chk.ok) return 'lancement possible sans mana';
+  s.players.A.pool = { G: 1, U: 1 };
+  chk = MT.Rules.castCheck(s, 'A', gs, { force: true });
+  if (!chk.ok) return 'castCheck refuse : ' + chk.why;
+  if (!/saut/.test(String(chk.via || ''))) return 'voie inattendue : ' + chk.via;
+  H.act(s, 'A', { type: 'cast', id: gs }); H.resolve(s);
+  if (!s.players.A.zones.graveyard.includes(fodder)) return 'la carte à défausser est restée en main';
+  if (!s.players.A.zones.exile.includes(gs)) return 'Growth Spiral lancé avec saut devrait être exilé après résolution (zone : ' + H.zone(s, gs) + ')';
+  if (s.players.A.zones.hand.length !== 1) return 'main = ' + s.players.A.zones.hand.length + ' (1 carte piochée attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
