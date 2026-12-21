@@ -262,6 +262,11 @@
       if (/^whenever (a|an|another|one or more)( other)?( nontoken)? creatures?( you control)? enters?/.test(cond) || /^whenever (a|another)( nontoken)? creature enters the battlefield under your control/.test(cond)) {
         evs.push('creatureEtb'); f.another = /another|other/.test(cond); f.you = /you control|under your control/.test(cond); f.nontoken = /nontoken/.test(cond);
       }
+      // « Whenever CARDNAME or another creature you control enters » (Captain Kathryn Janeway) : toute créature du
+      // contrôleur, la carte elle-même comprise → f.another doit rester faux pour inclure la source.
+      if (!evs.includes('creatureEtb') && /^whenever .+ or another creature you control enters\b/.test(cond)) {
+        evs.push('creatureEtb'); f.you = true; f.another = false;
+      }
       // « Whenever a Dragon you control enters », « Whenever CARDNAME or another Dragon you control enters »
       if (!evs.includes('creatureEtb') && (w = cond.match(/^whenever (?:(a|an|another|one or more)|CARDNAME or another) (other )?(nontoken )?([a-z]+?)s? you control enters?\b/))) {
         if (!/^(creature|land|permanent|artifact|enchantment|token)$/.test(w[4]) || /^(artifact|enchantment)$/.test(w[4])) { evs.push('creatureEtb'); f.filter = w[4]; f.you = true; f.another = !!(w[1] === 'another' || w[2]); f.nontoken = !!w[3]; f.anyType = /^(artifact|enchantment)$/.test(w[4]); }

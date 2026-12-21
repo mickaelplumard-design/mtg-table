@@ -44665,5 +44665,35 @@ t('Friday : Canoptek Wraith — payer {3} et sacrifier la source, choisir un ter
   return true;
 });
 
+// Friday — Captain Kathryn Janeway (texte seul) : « Whenever Captain Janeway or another creature you control enters,
+// that creature explores. » — la forme « <source> ou une autre créature que tu contrôles arrive » n'était pas
+// reconnue comme un creatureEtb (elle inclut la carte elle-même).
+t('Captain Kathryn Janeway : elle-même et une autre créature que tu contrôles explorent, pas celle de l’adversaire', () => {
+  const db2 = Object.assign({}, db); db2[k('Captain Kathryn Janeway')] = Object.assign({}, db[k('Captain Kathryn Janeway')]);
+  delete db2[k('Captain Kathryn Janeway')].forge;
+  const s = H.game(db2);
+  const landTop = H.add(s, 'A', k('Forest'), 'library');
+  const jw = H.add(s, 'A', k('Captain Kathryn Janeway'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: jw, free: true });
+  H.resolve(s);
+  if (H.zone(s, jw) !== 'battlefield') return 'Janeway doit arriver sur le champ de bataille : ' + H.zone(s, jw);
+  if (!s.players.A.zones.hand.includes(landTop)) return 'la forêt du dessus doit aller en main (explore de Janeway elle-même) : main=' + JSON.stringify(s.players.A.zones.hand);
+  // Une autre créature que tu contrôles : le dessus non-terrain donne +1/+1 puis va au cimetière (H.yes = true).
+  const top2 = H.add(s, 'A', k('Hill Giant'), 'library');
+  const g1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: g1, free: true });
+  H.resolve(s);
+  if (H.zone(s, g1) !== 'battlefield') return 'Grizzly Bears doit arriver : ' + H.zone(s, g1);
+  if (((s.cards[g1].counters || {})['+1/+1'] || 0) !== 1) return 'Grizzly Bears doit explorer et gagner un marqueur +1/+1 : ' + JSON.stringify(s.cards[g1].counters || {});
+  if (H.zone(s, top2) !== 'graveyard') return 'la carte révélée non-terrain doit aller au cimetière (choix accepté) : ' + H.zone(s, top2);
+  // Créature de l'adversaire : aucun déclenchement, la forêt reste au dessus de SA bibliothèque.
+  const top3 = H.add(s, 'B', k('Forest'), 'library');
+  const g2 = H.add(s, 'B', k('Hill Giant'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: g2, free: true });
+  H.resolve(s);
+  if (!s.players.B.zones.library.includes(top3)) return 'une créature adverse ne doit pas déclencher l’explore : la forêt a quitté la bibliothèque de B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
