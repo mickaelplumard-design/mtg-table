@@ -45566,5 +45566,46 @@ t('Friday — Cultist of the Absolute : commandant +3/+3 vol contact mortel ward
   return true;
 });
 
+// Friday — Curator of Destinies : « look at the top five cards … separate them into a face-down pile and a face-up pile.
+// An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard. »
+// Forge : PeekAndReveal (RememberPeeked) → TwoPiles (Zone$ Library, Separator$ You, Chooser$ Opponent, FaceDown$ One).
+const curKey = 'test-curator-of-destinies';
+const curText = "This spell can't be countered.\nFlying\nWhen this creature enters, look at the top five cards of your library and separate them into a face-down pile and a face-up pile. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard.";
+const curForge = [
+  'Name:Curator of Destinies',
+  'ManaCost:4UU',
+  'Types:Creature — Sphinx',
+  'PT:5/5',
+  'R:Event$ Counter | ValidCard$ Card.Self | ValidSA$ Spell | Layer$ CantHappen | Description$ This spell can\'t be countered.',
+  'K:Flying',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPeekAndReveal | TriggerDescription$ When this creature enters, look at the top five cards of your library and separate them into a face-down pile and a face-up pile. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard.',
+  'SVar:TrigPeekAndReveal:DB$ PeekAndReveal | Defined$ You | PeekAmount$ 5 | NoReveal$ True | RememberPeeked$ True | SubAbility$ Separate',
+  'SVar:Separate:DB$ TwoPiles | Defined$ You | Separator$ You | Chooser$ Opponent | DefinedCards$ Remembered | ChosenPile$ DBHand | UnchosenPile$ DBGraveyard | Zone$ Library | FaceDown$ One',
+  'SVar:DBHand:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Hand',
+  'SVar:DBGraveyard:DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Library | Destination$ Graveyard'].join('\n');
+const curDb = { ...db, [curKey]: { key: curKey, name: 'Curator of Destinies', nameFr: null, type: 'Creature — Sphinx', cost: '{4}{U}{U}', cmc: 6, text: curText, textFr: null, power: '5', toughness: '5', layout: 'normal', img: null, forge: curForge } };
+
+t('Friday — Curator of Destinies : l’adversaire choisit le tas, l’un en main et l’autre au cimetière', () => {
+  const cov = MT.Rules.coverage(curDb, curKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(curDb);
+  const cur = H.add(s, 'A', curKey, 'hand');
+  const lib = ['Forest', 'Island', 'Mountain', 'Plains', 'Swamp'].map((n) => H.add(s, 'A', k(n), 'library'));
+  H.act(s, 'A', { type: 'cast', id: cur, free: true });
+  // A sépare : tas 1 = [Forest, Island] (face cachée) ; B choisit le tas 2 (face visible)
+  H.multiValues = [lib[0], lib[1]]; H.pickValue = '2';
+  H.resolve(s);
+  H.multiValues = null; H.pickValue = null;
+  const hand = s.players.A.zones.hand, gy = s.players.A.zones.graveyard;
+  const inHand = lib.filter((id) => hand.includes(id)), inGy = lib.filter((id) => gy.includes(id));
+  if (inHand.length !== 3 || inGy.length !== 2) return `main=${inHand.length} (3 attendues) cimetière=${inGy.length} (2 attendues)`;
+  if (!inHand.includes(lib[2]) || !inHand.includes(lib[3]) || !inHand.includes(lib[4]) || !inGy.includes(lib[0]) || !inGy.includes(lib[1]))
+    return 'mauvaise répartition : main=' + JSON.stringify(inHand) + ' cimetière=' + JSON.stringify(inGy);
+  if (H.log(s, 40).some((l) => /À faire à la main/.test(l))) return 'ligne ✋ alors que la carte doit être entièrement gérée : ' + JSON.stringify(H.log(s, 40));
+  if (!H.log(s, 40).some((l) => /Bob choisit le tas 2/.test(l))) return 'le tas doit être choisi par l’adversaire (Bob) : ' + JSON.stringify(H.log(s, 40));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

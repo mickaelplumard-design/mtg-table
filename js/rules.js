@@ -7599,6 +7599,10 @@
   function pilesNext(s, st) { const me = s.cards[st.srcId]; if (!me) return;
     if (!st.sep) { addPick(s, st.ctrl, `${St().cardName(s, me)} : quel adversaire sépare les cartes ?`, st.seps, { op: 'fgPick', what: 'pilesep', st, it: st.it, srcId: st.srcId }, st.it.key, 0, st.seps.map((q) => pn(s, q))); return; }
     addMulti(s, st.sep, `${St().cardName(s, me)} : sépare ces cartes en deux tas — coche celles du tas 1${st.faceDown ? ' (face cachée)' : ''}, les autres forment le tas 2.`, st.pool.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })), { op: 'fgPiles', st }, st.it.key); }
+  // Choix du tas par le chooser (un adversaire peut d'abord être désigné par le contrôleur, Chooser$ Opponent)
+  function pilePick(s, st) { const me = s.cards[st.srcId]; if (!me) return;
+    const nm = (l) => l.map((x) => St().cardName(s, s.cards[x])).join(', ') || '(vide)';
+    addPick(s, st.chooser, `${St().cardName(s, me)} : quel tas choisis-tu ?`, ['1', '2'], { op: 'fgPick', what: 'pile', st, it: st.it, srcId: st.srcId, lki: st.lki, ti: st.ti, rest: st.rest }, st.it.key, 0, [st.faceDown ? `Tas 1 : ${st.p1.length} carte(s) face cachée` : 'Tas 1 : ' + nm(st.p1), 'Tas 2 : ' + nm(st.p2)]); }
   function unlockDoor(s, pid, c, i, paid) {
     c.doors = c.doors || [false, false]; if (c.doors[i]) return; c.doors[i] = true;
     const fc = ((s.db[c.key] || {}).faces || [])[i] || {}; L(s, pid, `🚪 ${pn(s, pid)} déverrouille « ${fc.name} » (§0)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key]);
@@ -10071,7 +10075,7 @@
         const lib = p.Zone === 'Library' && p.Defined === 'You' && p.DefinedCards === 'Remembered' && p.FaceDown === 'One';
         if (p.Zone && p.Zone !== 'Battlefield' && !lib) return 'tas ' + p.Zone;
         if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards;
-        if (!(/^(You|Opponent)?$/.test(p.Separator || '') || (lib && p.Separator === 'Targeted')) || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui';
+        if (!(/^(You|Opponent)?$/.test(p.Separator || '') || (lib && p.Separator === 'Targeted')) || !/^(You|Opponent)?$/.test(p.Chooser || '')) return 'tas: qui';
         for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; }
       }
       if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted|Harnessed|Saddled)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
@@ -14735,10 +14739,11 @@
           else if (p.Zone === 'Library' && ctx.pilePeek) pool = ctx.pilePeek.filter((id) => s.players[ctrl].zones.library.includes(id));
           else if (p.DefinedCards) pool = defd(p.DefinedCards).map((o) => o.card && o.card.id).filter(Boolean);
           else pool = bfCards(s).filter((c) => c.ctrl === (tp || ctrl) && fgValid(s, me, p.ValidCards || 'Card', { card: c })).map((c) => c.id);
-          const chooser = p.Chooser === 'You' ? ctrl : p.Defined ? players('You')[0] : tp || ctrl;
+          const isOpp = p.Chooser === 'Opponent';
+          const chooser = isOpp ? (opps.length === 1 ? opps[0] : null) : p.Chooser === 'You' ? ctrl : p.Defined ? players('You')[0] : tp || ctrl;
           const seps = p.Separator === 'Targeted' ? opps.filter((q) => q === tp) : p.Separator === 'Opponent' ? opps : [ctrl];
-          if (!pool.length || !seps.length) break;
-          const st = { pool, chooser, sep: seps.length === 1 ? seps[0] : null, seps, chosen: p.ChosenPile || null, unchosen: p.UnchosenPile || null, faceDown: p.FaceDown === 'One', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, ctrl };
+          if (!pool.length || !seps.length || (isOpp && !opps.length)) break;
+          const st = { pool, chooser, chooserCands: isOpp && opps.length > 1 ? opps : null, sep: seps.length === 1 ? seps[0] : null, seps, chosen: p.ChosenPile || null, unchosen: p.UnchosenPile || null, faceDown: p.FaceDown === 'One', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, ctrl };
           pilesNext(s, st); return; }
         case 'Incubate': { const n = p.Amount ? amt('Amount') : 1; const times = p.Times ? amt('Times') : 1;
           for (let j = 0; j < times; j++) { const before = new Set(Object.keys(s.cards)); makeTokens(s, ctrl, INCUBATOR, 1, false);
@@ -22535,8 +22540,8 @@
     if (o.op === 'fgPiles') { const st = o.st; const me = s.cards[st.srcId]; if (!me) return; st.p1 = st.pool.filter((x) => values.includes(x)); st.p2 = st.pool.filter((x) => !values.includes(x));
       const nm = (l) => l.map((x) => St().cardName(s, s.cards[x])).join(', ') || '(vide)';
       L(s, ch.pid, `${pn(s, ch.pid)} sépare en deux tas : ${st.faceDown ? st.p1.length + ' carte(s) face cachée' : nm(st.p1)} / ${nm(st.p2)}.`, [], 'sys');
-      addPick(s, st.chooser, `${St().cardName(s, me)} : quel tas choisis-tu ?`, ['1', '2'], { op: 'fgPick', what: 'pile', st, it: st.it, srcId: st.srcId, lki: st.lki, ti: st.ti, rest: st.rest }, st.it.key, 0, [st.faceDown ? `Tas 1 : ${st.p1.length} carte(s) face cachée` : 'Tas 1 : ' + nm(st.p1), 'Tas 2 : ' + nm(st.p2)]);
-      return; }
+      if (!st.chooser && st.chooserCands && st.chooserCands.length) { addPick(s, st.ctrl, `${St().cardName(s, me)} : quel adversaire choisit le tas ?`, st.chooserCands, { op: 'fgPick', what: 'pilechooser', st, it: st.it, srcId: st.srcId, lki: st.lki, ti: st.ti, rest: st.rest }, st.it.key, 0, st.chooserCands.map((q) => pn(s, q))); return; }
+      pilePick(s, st); return; }
     if (o.op === 'devour') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return; let k = 0;
       for (const id of values) { const x = s.cards[id]; if (!x || id === c.id || zoneOf(s, id) !== 'battlefield' || x.ctrl !== ch.pid || !isCreature(s.db, x) || fgStat(s, 'CantSacrifice', { card: x })) continue; St().moveCard(s, ch.pid, id, { zone: 'graveyard' }, true); k++; }
       c.devoured = k; if (k) { const got = addCtr(s, c, '+1/+1', k * o.n); L(s, ch.pid, `${pn(s, ch.pid)} dévore ${k} créature(s) : ${got} marqueur(s) +1/+1 sur §0.`, [c.key]); } return; }
@@ -24023,6 +24028,7 @@
         if (fe && st.unchosen) { me.fgMem = ch2.slice(); forgeRun(s, o.it, fe.sc, st.unchosen, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
         me.fgMem = []; }
       if (o.what === 'pilesep') { if (!s.players[value]) return false; o.st.sep = value; pilesNext(s, o.st); return true; }
+      if (o.what === 'pilechooser') { if (!s.players[value]) return false; o.st.chooser = value; pilePick(s, o.st); }
       if (o.what === 'reatk') { if (!(ch.options || []).includes(String(value))) return false; const cb = s.combat; if (cb && cb.attackers[o.id]) { if (s.players[value]) { cb.attackers[o.id] = value; delete cb.pw[o.id]; } else if (s.cards[value]) { cb.attackers[o.id] = s.cards[value].ctrl; cb.pw[o.id] = value; } L(s, ch.pid, `§1 attaque maintenant ${s.players[value] ? pn(s, value) : St().cardName(s, s.cards[value])} (§0).`, [ch.key, s.cards[o.id].key]); } }
       if (o.what === 'blight') { const c = s.cards[value]; if (!c || zoneOf(s, value) !== 'battlefield' || c.ctrl !== ch.pid) return false; const got = addCtr(s, c, '-1/-1', o.n); L(s, ch.pid, `${pn(s, ch.pid)} : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [ch.key, c.key]); }
       if (o.what === 'ctrlist') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return false; const kk = FG_CTR[String(value)] || String(value).toLowerCase(); const got = addCtr(s, c, kk, o.n || 1); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [ch.key, c.key]); }
