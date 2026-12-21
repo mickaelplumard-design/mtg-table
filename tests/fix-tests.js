@@ -45249,5 +45249,56 @@ t('Chiss-Goria, Forge Tyrant : attaque → exil 5 cartes, lance un artéfact par
   return m.length ? '✋ encore signalé : ' + JSON.stringify(m.slice(0, 1)) : true;
 });
 
+// 388. Coercive Portal : vote « carnage ou hommage » à l'entretien (Vote Forge + DestroyAll nonland)
+t('Coercive Portal : vote carnage (sacrifice + destruction des non-terrains) / hommage ou égalité (pioche)', () => {
+  const db2 = Object.assign({}, db, {
+    'x:portal': { key: 'x:portal', name: 'Coercive Portal', type: 'Artifact', cost: '{4}', cmc: 4,
+      text: 'Will of the council — At the beginning of your upkeep, starting with you, each player votes for carnage or homage. If carnage gets more votes, sacrifice this artifact and destroy all nonland permanents. If homage gets more votes or the vote is tied, draw a card.',
+      forge: 'Name:Coercive Portal\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | Execute$ TrigVote | TriggerZones$ Battlefield | TriggerDescription$ Will of the Council — At the beginning of your upkeep, starting with you, each player votes for carnage or homage. If carnage gets more votes, sacrifice CARDNAME and destroy all nonland permanents. If homage gets more votes or the vote is tied, draw a card.\nSVar:TrigVote:DB$ Vote | Defined$ Player | Choices$ DBDestroyAll,DBDraw | VoteTiedAbility$ DBDraw | AILogic$ CarnageOrHomage\nSVar:DBDestroyAll:DB$ Sacrifice | SacValid$ Self | SubAbility$ DBDestroy | SpellDescription$ Carnage\nSVar:DBDestroy:DB$ DestroyAll | ValidCards$ Permanent.nonLand | ValidDescription$ all nonland permanents\nSVar:DBDraw:DB$ Draw | Defined$ You | SpellDescription$ Homage' },
+  });
+  const run = (vals) => {
+    const s = H.game(db2);
+    const portal = H.add(s, 'A', 'x:portal', 'battlefield');
+    const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const landA = H.add(s, 'A', k('Forest'), 'battlefield');
+    const libA = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    H.add(s, 'B', k('Grizzly Bears'), 'library');
+    s.turn = { pid: 'A', n: 20, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    let vi = 0;
+    for (let i = 0; i < 60; i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.op === 'fgVote' || (ch.options || []).includes('DBDestroyAll')) MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: vals[vi++] });
+        else H.answer(s);
+        continue;
+      }
+      if ((s.stack || []).length) { H.act(s, s.prio.pid, { type: 'pass' }); continue; }
+      break;
+    }
+    return { s, portal, a1, b1, landA, libA, voted: vi };
+  };
+  // Carnage l'emporte (2 voix contre 0) : portail sacrifié, créatures détruites, terrains intacts, aucune pioche
+  const c = run(['DBDestroyAll', 'DBDestroyAll']);
+  if (c.voted !== 2) return 'deux votes attendus (A puis B) : ' + c.voted;
+  if (H.zone(c.s, c.portal) !== 'graveyard') return 'carnage : le portail doit être sacrifié (' + H.zone(c.s, c.portal) + ')';
+  if (H.zone(c.s, c.a1) !== 'graveyard' || H.zone(c.s, c.b1) !== 'graveyard') return 'carnage : les créatures non-terrain doivent être détruites (' + H.zone(c.s, c.a1) + '/' + H.zone(c.s, c.b1) + ')';
+  if (H.zone(c.s, c.landA) !== 'battlefield') return 'carnage : les terrains ne doivent pas être détruits (' + H.zone(c.s, c.landA) + ')';
+  if (H.zone(c.s, c.libA) !== 'library') return 'carnage : aucune carte ne doit être piochée (' + H.zone(c.s, c.libA) + ')';
+  // Hommage l'emporte (2 voix contre 0) : le portail reste, A pioche, créatures intactes
+  const h = run(['DBDraw', 'DBDraw']);
+  if (H.zone(h.s, h.portal) !== 'battlefield') return 'hommage : le portail doit rester (' + H.zone(h.s, h.portal) + ')';
+  if (H.zone(h.s, h.libA) !== 'hand') return 'hommage : A doit piocher la carte (' + H.zone(h.s, h.libA) + ')';
+  if (H.zone(h.s, h.a1) !== 'battlefield' || H.zone(h.s, h.b1) !== 'battlefield') return 'hommage : les créatures doivent rester';
+  // Égalité (1 carnage / 1 hommage) : c'est l'hommage qui s'applique, A pioche et le portail reste
+  const e = run(['DBDestroyAll', 'DBDraw']);
+  if (H.zone(e.s, e.portal) !== 'battlefield') return 'égalité : le portail doit rester (' + H.zone(e.s, e.portal) + ')';
+  if (H.zone(e.s, e.libA) !== 'hand') return 'égalité : A doit piocher la carte (' + H.zone(e.s, e.libA) + ')';
+  if (H.zone(e.s, e.a1) !== 'battlefield') return 'égalité : les créatures doivent rester';
+  if (H.log(e.s, 200).some((l) => /À faire à la main/.test(l))) return 'ligne ✋ alors que la carte doit être entièrement gérée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
