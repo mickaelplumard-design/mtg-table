@@ -48170,5 +48170,83 @@ t('Friday — Liliana, Untouched by Death : −3 ouvre le cimetière aux sorts d
   return true;
 });
 
+// Friday — Lodestone Bauble : « {1}, {T}, Sacrifice this artifact: Put up to four target basic land cards from a
+// player's graveyard on top of their library in any order. That player draws a card at the beginning of the next
+// turn's upkeep. » (Forge : ChangeZone | TargetMin$ 0 | TargetMax$ 4 | TargetsWithSameController$ True + ChoosePlayer
+// conditionnel + DelayedTrigger NextTurn$ True). Trois manques : le paramètre TargetsWithSameController était refusé
+// (« param ChangeZone.TargetsWithSameController »), le plafond TargetMax$ 4 n'était pas lu pour une capacité activée
+// (nT = 1), et la cible d'un nœud « gyT » n'était pas reportée dans ctx.last — la condition ChoosePlayer croyait
+// qu'aucune carte n'avait été ciblée. L'ordre « on top in any order » passe par la fenêtre de tri du dessus.
+const lodeKey = 'x:lodestone-bauble';
+const lodeText = "{1}, {T}, Sacrifice this artifact: Put up to four target basic land cards from a player's graveyard on top of their library in any order. That player draws a card at the beginning of the next turn's upkeep.";
+const lodeForge = [
+  'Name:Lodestone Bauble',
+  'ManaCost:0',
+  'Types:Artifact',
+  "A:AB$ ChangeZone | Cost$ 1 T Sac<1/CARDNAME> | TargetMin$ 0 | TargetMax$ 4 | TargetsWithSameController$ True | Origin$ Graveyard | Destination$ Library | LibraryPosition$ 0 | TgtPrompt$ Choose target basic land card in a graveyard | ValidTgts$ Land.Basic | Chooser$ You | SubAbility$ ChooseZero | SpellDescription$ Put up to four target basic land cards from a player's graveyard on top of their library in any order. That player draws a card at the beginning of the next turn's upkeep.",
+  "SVar:ChooseZero:DB$ ChoosePlayer | Choices$ Player | ConditionDefined$ Targeted | ConditionNotPresent$ Card | SubAbility$ DelTrigSlowtrip",
+  "SVar:DelTrigSlowtrip:DB$ DelayedTrigger | NextTurn$ True | Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player | Execute$ DrawSlowtrip | RememberObjects$ TargetedOwner & ChosenPlayer | TriggerDescription$ Draw a card.",
+  "SVar:DrawSlowtrip:DB$ Draw | Defined$ DelayTriggerRemembered"
+].join('\n');
+const lodeDb = Object.assign({}, db, { [lodeKey]: { key: lodeKey, name: 'Lodestone Bauble', nameFr: null, type: 'Artifact', cost: '{1}', cmc: 1, text: lodeText, textFr: null, layout: 'normal', img: null, forge: lodeForge } });
+
+t('Friday — Lodestone Bauble : jusqu’à quatre terrains de base d’un seul cimetière sur la bibliothèque dans l’ordre choisi, ce joueur pioche à l’entretien suivant', () => {
+  const cov = MT.Rules.coverage(lodeDb, lodeKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(lodeDb);
+  const bauble = H.add(s, 'A', lodeKey, 'battlefield');
+  const f1 = H.add(s, 'A', k('Forest'), 'battlefield');
+  const f2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  const aFore = H.add(s, 'A', k('Forest'), 'graveyard');
+  const aIsl = H.add(s, 'A', k('Island'), 'graveyard');
+  const aBear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const bSwamp = H.add(s, 'B', k('Swamp'), 'graveyard');
+  const bMtn = H.add(s, 'B', k('Mountain'), 'graveyard');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Plains'), 'library');
+  for (let i = 0; i < 6; i++) H.add(s, 'B', k('Plains'), 'library');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.n = 3; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'tapMana', id: f1 });
+  H.act(s, 'A', { type: 'tapMana', id: f2 });
+  H.act(s, 'A', { type: 'activate', id: bauble, idx: 0 });
+  const it0 = (s.stack || [])[0];
+  if (!it0) return 'la capacité n’est pas partie sur la pile';
+  if (it0.nT !== 4) return 'nombre maximal de cibles : ' + it0.nT + ' (4 attendu : TargetMax$ 4)';
+  if (it0.needT !== true || !it0.optionalTargets) return 'ciblage facultatif attendu (TargetMin 0)';
+  const cands1 = MT.Rules.tgtCands(s, 'A', it0.sid, []);
+  if (cands1.length !== 4) return 'candidats initiaux : ' + cands1.length + ' (4 terrains de base attendus, ni la créature)';
+  if (cands1.some((x) => x.id === aBear)) return 'une créature du cimetière ne devait pas être proposée (ValidTgts$ Land.Basic)';
+  // TargetsWithSameController : après un terrain du cimetière de A, plus aucun terrain du cimetière de B
+  const cands2 = MT.Rules.tgtCands(s, 'A', it0.sid, [{ id: aFore }]);
+  if (cands2.some((x) => x.id === bSwamp || x.id === bMtn)) return 'des terrains d’un autre cimetière sont proposés malgré TargetsWithSameController';
+  if (!cands2.some((x) => x.id === aIsl)) return 'le second terrain du même cimetière devrait être proposé';
+  // une paire mixte A + B est refusée à la validation
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it0.sid, targets: [{ id: aFore }, { id: bSwamp }] });
+  if (!(s.stack || []).length || (s.stack[0].needT && (s.stack[0].targets || []).length)) return 'la paire mixte A + B ne devait pas être acceptée';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it0.sid, targets: [{ id: aFore }, { id: aIsl }] });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp) return 'aucune fenêtre pour l’ordre des cartes remises sur le dessus';
+  H.act(s, 'A', { type: 'searchPick', id: aIsl }); // l'île d'abord : elle doit finir au-dessus
+  H.act(s, 'A', { type: 'searchPick', id: aFore });
+  if (s.players.A.search) return 'la fenêtre d’ordre est restée ouverte';
+  const libA = s.players.A.zones.library;
+  if (libA[0] !== aIsl || libA[1] !== aFore) return 'dessus de la bibliothèque : ' + [libA[0], libA[1]].map((id) => s.cards[id].name || s.cards[id].key).join(',') + ' (Island, Forest attendus)';
+  if (s.players.B.zones.graveyard.length !== 2) return 'le cimetière de B a bougé : ' + s.players.B.zones.graveyard.length;
+  if (s.players.A.zones.graveyard.includes(aFore) || s.players.A.zones.graveyard.includes(aIsl)) return 'les terrains déplacés sont restés au cimetière';
+  // début de l'entretien du tour suivant (tour de B) : c'est Micka, propriétaire des terrains, qui pioche
+  H.act(s, 'A', { type: 'pass' });
+  for (let i = 0; i < 40 && s.turn.n === 3; i++) {
+    if (s.turn.step === 'attackers') s.players.A.skipTurn = 3;
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+  }
+  if (s.turn.n !== 4) return 'le tour n’est pas passé (n=' + s.turn.n + ')';
+  for (let i = 0; i < 30 && (s.stack || []).length; i++) { if ((s.choices || []).length) H.answer(s); else H.resolve(s); }
+  if (!s.players.A.zones.hand.includes(aIsl)) return 'Micka n’a pas pioché le terrain du dessus à l’entretien du tour suivant : ' + JSON.stringify(s.players.A.zones.hand);
+  if (s.players.B.zones.hand.length) return 'Bob ne devait pas piocher : ' + JSON.stringify(s.players.B.zones.hand);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

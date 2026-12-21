@@ -6111,15 +6111,17 @@
     if (bounce) return s.stack.filter((o) => returnSpellTarget(it, o, !!bounce[1])).map((o) => ({ sid: o.sid }));
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
-    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, perP = false, condNd = null;
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); condNd = nd0; vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); perP = !!(nd0 && nd0.TargetMax === 'OneEach' && nd0.TargetsForEachPlayer === 'True');
+    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, sameC = false, perP = false, uniqT = false, mvCap = null, condNd = null;
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); condNd = nd0; vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); sameC = !!(nd0 && nd0.TargetsWithSameController === 'True'); perP = !!(nd0 && nd0.TargetMax === 'OneEach' && nd0.TargetsForEachPlayer === 'True');
+      // MaxTotalTargetCMC (Forge) : plafond de la valeur de mana TOTALE des cibles (« total mana value 6 or less »)
+      if (nd0 && fe0 && nd0.MaxTotalTargetCMC != null) { const vc = fgAmount(s, it, fe0.sc, String(nd0.MaxTotalTargetCMC), { me: src, src, lki: it.targets || [], ti: 0 }); if (vc > 0) mvCap = vc; }
       // Chaque nœud de la chaîne peut décrire SA cible : « target artifact you control becomes a copy of another
       // target artifact or creature you control » (Saheeli) — la 2ᵉ passe filtrée sur le ValidTgts du 1ᵉʳ nœud
       // excluait les créatures qui ne sont pas des artefacts. On suit les SubAbility pour trouver le nœud de la cible n° nPicked.
       if (nPicked > 0) { let nd = nd0, seen = 0, guard = 0;
         while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? 1 : fgTmax(s, it, fe0.sc, nd); if (nPicked < seen + mx) break; seen += mx; }
           nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; }
-        if (nd && nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; } }
+        if (nd && nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; sameC = nd.TargetsWithSameController === 'True' || sameC; uniqT = nd.TargetUnique === 'True' || uniqT; } }
       // Le nœud exécuté peut ne décrire aucune cible alors qu'une SOUS-capacité en décrit (« draw a card, then
       // discard a card. Then … target opponent loses the game », Mirrodin Besieged) : la cible se choisit au
       // déclenchement, avec le filtre de cette sous-capacité (sinon le joueur lui-même est proposé).
@@ -6176,6 +6178,13 @@
         const first = chosen[0] && chosen[0].id && s.cards[chosen[0].id];
         const cand = s.cards[x.id];
         if (!first || !cand || cand.id === first.id || !shareCreatureType(s, first, cand)) return false;
+      }
+      // « TargetsWithSameController$ True » (Lodestone Bauble : « … basic land cards from a player's graveyard ») :
+      // toutes les cibles doivent appartenir au même joueur (une carte au cimetière est contrôlée par son propriétaire).
+      if (sameC && nPicked > 0 && x.id) {
+        const own = (t) => { const c = t && t.id && s.cards[t.id]; if (!c) return null; const z = zoneOf(s, c.id); return (z === 'graveyard' || z === 'hand' || z === 'library' || z === 'exile') ? (c.owner || c.ctrl) : c.ctrl; };
+        const firstO = own(chosen[0]); const candO = own(x);
+        if (firstO && candO && firstO !== candO) return false;
       }
       if (it.op === 'mentor' && x.id && !mentorOk(s, s.cards[it.srcId], s.cards[x.id])) return false;
       // « Déplace un marqueur depuis un permanent ciblé que tu contrôles » : seule la PREMIÈRE cible doit
@@ -8810,8 +8819,8 @@
   // Utilisés seulement quand la lecture du texte Oracle laisserait une partie « à faire à la main » et que toute la chaîne
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
   const FG_BASE = ['ModeCost', 'ActivationZone', 'ThisDefinedAndTgts', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'UnlessAI', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
-    'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
-    'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionNotPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerTurn', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'CheckSVar', 'SVarCompare', 'IsPresent',
+    'TargetMax', 'TargetsForEachPlayer', 'TargetsWithSameController', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
+    'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionNotPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentDefined', 'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'PlayerTurn', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation', 'ReduceCost', 'Boast'];
   // >>> ATTRACTIONS-DEBUT (généré par tools/forge-attractions.js depuis Forge, GPLv3 — ne pas éditer à la main)
   const FG_ATTRACTIONS = {
@@ -11530,7 +11539,7 @@
             // Dragons) : le contrôleur de la carte retenue, tel qu'il était avant le changement de zone (lkiCtrl).
             case 'ImprintedController': { const cid0 = ctx.impC || ctx.remC; const cc0 = cid0 && (cardOf(cid0) || s.cards[cid0]);
               const q0 = cc0 ? (cc0.lkiCtrl != null ? cc0.lkiCtrl : cc0.ctrl) : null; add(q0 && s.players[q0] ? { pid: q0 } : null); break; }
-            case 'TargetedOwner': (tg.length ? tg : ctx.last || []).filter((t) => t.id).forEach((t) => { const cc0 = cardOf(t.id) || s.cards[t.id]; const q0 = t.owner || (cc0 && cc0.owner); if (q0) add({ pid: q0 }); }); break;
+            case 'TargetedOwner': (tg.length ? tg : ctx.last || []).filter((t) => t.id).forEach((t) => { const cc0 = cardOf(t.id) || s.cards[t.id]; const q0 = t.owner || (cc0 && (cc0.owner || cc0.ctrl)); if (q0) add({ pid: q0 }); }); break;
             // « Defined$ ThisTargetedPlayer » / ThisTargetedCard (Prismari Command, Charm) : la cible du NŒUD lui-même
             // (`tg`, rempli par son ValidTgts), sans repli sur la cible parente contrairement à « Targeted ».
             case 'ThisTargetedPlayer': tg.filter((t) => t.pid).forEach((t) => add({ pid: t.pid })); break;
@@ -12561,6 +12570,12 @@
           // « Put target creature card from a graveyard onto the battlefield under your control » (Necromancy)
           if (api === 'ChangeZone' && p.ValidTgts && (it.targets || []).some((t) => t && t.id && s.cards[t.id]) && to && !p.Duration && (!p.Defined || /^Targeted$/.test(String(p.Defined)))) {
             const FR2 = { battlefield: 'arrive sur le champ de bataille', hand: 'retourne en main', graveyard: 'va au cimetière', exile: 'est exilé(e)', library: 'va dans la bibliothèque' };
+            // Cibles choisies au DÉCLENCHEMENT/LANCEMENT mais non reportées dans ctx.last quand le nœud est « gyT »
+            // (graveyard Targeting) : la sous-capacité doit les relire pour « ConditionDefined$ Targeted » et « TargetedOwner »
+            // (Lodestone Bauble : « That player draws a card at the beginning of the next turn's upkeep »).
+            const tgAll = (it.targets || []).filter((t) => t && t.id && s.cards[t.id]);
+            if (tgAll.length) { ctx.prevLast = ctx.last; ctx.last = tgAll; }
+            const movedTop = [];
             for (const t of it.targets) {
               const c = t && t.id && s.cards[t.id]; if (!c) continue;
               const z = zoneOf(s, c.id); if (p.Origin && p.Origin !== 'All' && ZN[p.Origin] && z !== ZN[p.Origin]) continue;
@@ -12568,6 +12583,7 @@
               (it._ctrlById = it._ctrlById || {})[c.id] = c.ctrl;
               if (p.RememberLKI === 'True') { c.lkiCtrl = c.ctrl; me.fgMem = (me.fgMem || []).concat(c.id); }
               St().moveCard(s, ctrl, c.id, to === 'battlefield' ? { zone: 'battlefield', pid: pid2 } : to === 'library' ? { zone: to, pos: p.LibraryPosition === '-1' ? 'bottom' : null } : { zone: to }, true);
+              if (to === 'library' && p.LibraryPosition !== '-1') movedTop.push(c.id);
               if (p.Tapped === 'True') c.tapped = true;
               // « Imprint$ True » sur une cible (Identity Thief : « exile another target nontoken creature ») : la carte
               // exilée est empreinte sur la source (DelayedTrigger RememberObjects$ ImprintedLKI la retrouve).
@@ -12590,6 +12606,16 @@
               // « … to the battlefield attached to enchanted creature » (Mantle of the Ancients)
               if (/^Valid /i.test(String(p.AttachedTo || '')) && to === 'battlefield') { const host = me.attachedTo && s.cards[me.attachedTo]; if (host) { c.attachedTo = host.id; fire(s, 'F:Attached', { card: c, other: host }); } }
               L(s, ctrl, `§0 ${FR2[to] || 'change de zone'}${to === 'battlefield' && p.GainControl === 'True' ? ' sous ton contrôle' : ''}${c.attachedTo ? ' et s’attache' : ''}.`, [c.key]);
+            }
+            // « … on top of their library in any order » (Lodestone Bauble, Glowspore Shaman…) : l'ordre se choisit
+            // quand plusieurs cartes arrivent sur le dessus (même fenêtre que Scroll Rack ; la 1re choisie au-dessus).
+            if (movedTop.length > 1 && p.Reorder !== 'False') {
+              const q0 = s.cards[movedTop[0]].owner;
+              if (s.players[q0] && movedTop.every((id) => s.cards[id].owner === q0)) {
+                const subO = p.SubAbility && sc.svar[p.SubAbility] ? { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti, last: movedTop.map((id) => ({ id })) } : null;
+                startDig(s, q0, s.players[q0].zones.library.slice(0, movedTop.length), { what: 'card', n: movedTop.length, dest: 'top', rest: null, fgThen: subO }, it);
+                return;
+              }
             }
             break;
           }
@@ -21593,6 +21619,7 @@
     let dest = sp.dests[Math.min(sp.picked, sp.dests.length - 1)];
     if (sp.putPickedTo && dest === 'hand') dest = 'bf';
     sp.picked++; if (sp.dp) sp.powP = (sp.powP || []).concat(pt(s, c).p); if (sp.dn) sp.dnNames = (sp.dnNames || []).concat(String(St().cardName(s, c)).toLowerCase()); if (!s.lastSearch || s.lastSearch.key !== sp.key) s.lastSearch = { key: sp.key, pid, ids: [] }; s.lastSearch.ids.push(id);
+    (sp.pickedIds = sp.pickedIds || []).push(id); // cartes choisies, relues par la suite (fgThen « last » : ConditionDefined$ Targeted, TargetedOwner…)
     if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key], 'reveal');
     if (sp.loseMV && dest !== 'fb') { const mv = (s.db[c.key] || {}).cmc || 0; loseLife(s, pid, mv); L(s, pid, pn(s, pid) + ' perd ' + mv + ' PV (valeur de mana de §0).', [c.key], 'life'); }
     if (dest === 'fb') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne flashback jusqu'à la fin du tour (affichée à côté de la main).`, [c.key]); }
@@ -21636,7 +21663,7 @@
       const me2 = s.cards[t.srcId || t.mem]; const fe = fgEntry(s, t.it);
       if (me2 && fe) {
         const n0 = (s.choices || []).length;
-        forgeRun(s, t.it, fe.sc, t.ref, { me: me2, src: me2, lki: t.lki || [], ti: t.ti || 0, remP: t.remP, reAfter: t.reAfter || null });
+        forgeRun(s, t.it, fe.sc, t.ref, { me: me2, src: me2, lki: t.lki || [], ti: t.ti || 0, remP: t.remP, reAfter: t.reAfter || null, last: t.last });
         if (t.reAfter && (s.choices || []).length === n0) t.reAfter(); // suite sans question (ex. aucun adversaire n'a cherché)
         return;
       }
@@ -27746,9 +27773,9 @@
         // ValidTgts du nœud Forge qui décrit CHAQUE cible (Saheeli : la 2ᵉ est « un autre artefact ou créature »,
         // que targetLegal refuse parce que le texte parle d'abord d'un artefact). On l'ajoute en secours de
         // targetLegal quand le filtre du 2ᵉ nœud diffère de celui du 1ᵉʳ — jamais à sa place.
-        let fvt = [], ftw = [], sameT = false, perP = false, condNdS = null;
+        let fvt = [], ftw = [], sameT = false, sameC = false, perP = false, condNdS = null;
         try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0; condNdS = nd;
-          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : fgTmax(s, it, fe0.sc, nd); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
+          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : fgTmax(s, it, fe0.sc, nd); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetsWithSameController === 'True') sameC = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
         // Chaîne « jusqu'à une cible par nœud » (fgOptChain) : chaque cible doit correspondre à un nœud encore libre
         // (son filtre et sa zone), et la liste est réordonnée dans l'ordre des nœuds — forgeRun consomme les cibles
@@ -27803,6 +27830,12 @@
         if (sameT && list.length > 1) {
           const pa = list.slice(0, 2).map((x) => x.id && s.cards[x.id]).filter(Boolean);
           if (pa.length === 2 && !shareCreatureType(s, pa[0], pa[1])) { warn(s, pid, `§0 et §1 ne partagent aucun type de créature : ce n'est pas une paire légale.`, [pa[0].key, pa[1].key]); return false; }
+        }
+        // « TargetsWithSameController$ True » : toutes les cibles d'un même joueur (une carte au cimetière appartient à son propriétaire)
+        if (sameC && list.length > 1) {
+          const ownC = (x) => { const c = x && x.id && s.cards[x.id]; if (!c) return null; const z = zoneOf(s, c.id); return (z === 'graveyard' || z === 'hand' || z === 'library' || z === 'exile') ? (c.owner || c.ctrl) : c.ctrl; };
+          const os = list.map(ownC).filter((v) => v != null);
+          if (os.length > 1 && new Set(os).size > 1) { warn(s, pid, `Les cibles de §0 doivent toutes appartenir au même joueur.`, [it.key]); return false; }
         }
         // Multi-cible obligatoire (601.2c) : « Move a counter … onto a second target permanent » ne se résout pas
         // avec une seule cible (sinon l'effet ne fait rien et se termine en « ✋ à faire à la main »). Tant que le
@@ -28086,7 +28119,7 @@
           if (!u) L(s, pid, `✋ Mana à ajouter à la main : « ${ab.effect} »`, [], 'manual');
           return true;
         }
-        let nT = countTargets(ab.effect);
+        let nT = countTargets(ab.effect), abOptT = false;
         // Une cible décrite par le script Forge mais écartée du décompte du texte (« target permanent card in your
         // graveyard » est retiré par countTargets) : repli sur le ValidTgts du nœud, comme pour les déclencheurs.
         // Et « Two target creatures … » (TargetMin$ 2) : le texte de l'effet ne répète pas le mot « target »,
@@ -28100,16 +28133,24 @@
         if (ab.fgx) { try {
           const dO = ab.gainKey && s.db[ab.gainKey] ? s.db[ab.gainKey] : s.db[c.copyOf || c.key];
           const scO = fgScript(dO, dO.name || info(s.db, c).name);
-          let ndO = fgNode(scO, ab.fgx), gO = 0, tgtOwnN = 0;
+          let ndO = fgNode(scO, ab.fgx), gO = 0, tgtOwnN = 0, otherP = false, ownT = 0;
           while (ndO && gO++ < 8) {
             if (ndO.ValidTgts) {
-              const mxO = ndO.TargetMax && /^[0-9]+$/.test(String(ndO.TargetMax)) ? +ndO.TargetMax : 1;
-              if (/^(Opponent|Player[.]Opponent)$/.test(String(ndO.TargetingPlayer || '').trim())) tgtOppN += mxO; else tgtOwnN += mxO;
+              const tp0 = String(ndO.TargetingPlayer || '');
+              const byO = !!tp0 && !/^(?:You|Activator)$/i.test(tp0);
+              let mxO = Math.max(1, +(ndO.TargetMin || 1));
+              if (ndO.TargetMax && /^\d+$/.test(String(ndO.TargetMax)) && (String(ndO.TargetMin || '') === '0' || +ndO.TargetMax > 1)) mxO = Math.max(mxO, +ndO.TargetMax);
+              if (String(ndO.TargetMin || '') === '0') abOptT = true;
+              nT = Math.max(nT, mxO);
+              if (byO) otherP = true;
+              if (/^(Opponent|Player[.]Opponent)$/.test(tp0.trim())) tgtOppN += mxO;
+              if (!byO) { tgtOwnN += mxO; ownT += mxO; }
             }
             ndO = ndO.SubAbility ? fgNode(scO, ndO.SubAbility) : null;
           }
           // Sans cible du contrôleur (toutes choisies par un adversaire) : cas non traité ici, on laisse nT tel quel.
           if (tgtOppN > 0 && tgtOwnN > 0) nT = tgtOwnN; else tgtOppN = 0;
+          if (otherP) nT = ownT;
         } catch (e) { tgtOppN = 0; } }
         // Gogo, Master of Mimicry : « copy target activated or triggered ability you control X times » — le moteur
         // ne cible pas les capacités de la pile : la capacité est choisie à la résolution (comme Strionic Resonator).
@@ -28177,7 +28218,7 @@
             fire(s, 'F:BecomeMonstrous', { card: c, pid }); }
           return true;
         }
-        const optionalTargets = nT > 0 && /^[^.]*\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) target\b/i.test(ab.effect) && (ab.effect.match(/\btarget\b/gi) || []).length === 1;
+        const optionalTargets = abOptT || (nT > 0 && /^[^.]*\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) target\b/i.test(ab.effect) && (ab.effect.match(/\btarget\b/gi) || []).length === 1);
         const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, tgtOpp: tgtOppN || undefined, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX, rememberMana });
         if (abItem && costExIds) abItem.exIds = costExIds; // Defined$ Exiled (Osgir, Dollhouse of Horrors)
         if (abItem) abItem.paySnap = paySnap;
