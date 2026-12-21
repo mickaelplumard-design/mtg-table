@@ -49551,5 +49551,56 @@ t('Friday : Pulmonic Sliver — non-Slivoïde épargné, sans Pulmonic rien ne c
   return true;
 });
 
+// Friday : Pyrewood Gearhulk — « Damage can't be prevented this turn » : statique Forge CantPreventDamage portée
+// par un DB$ Effect (aucune prévention ce tour-ci, à nouveau prévenue au tour suivant ; chemin texte seul aussi).
+t('Friday : Pyrewood Gearhulk — statique CantPreventDamage portée par l’effet (aucune prévention ce tour-ci)', () => {
+  const key = 't-pyrewood-gearhulk';
+  const forge = 'Name:Pyrewood Gearhulk\n'
+    + 'K:Vigilance\n'
+    + 'K:Menace\n'
+    + "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPumpAll | TriggerDescription$ When this creature enters, other creatures you control get +2/+2 and gain vigilance and menace until end of turn. Damage can't be prevented this turn.\n"
+    + 'SVar:TrigPumpAll:DB$ PumpAll | ValidCards$ Creature.StrictlyOther+YouCtrl | NumAtt$ +2 | NumDef$ +2 | KW$ Vigilance & Menace | SubAbility$ DBEffect\n'
+    + 'SVar:DBEffect:DB$ Effect | StaticAbilities$ STCantPrevent\n'
+    + "SVar:STCantPrevent:Mode$ CantPreventDamage | Description$ Damage can't be prevented this turn.";
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Pyrewood Gearhulk', type: 'Artifact Creature — Construct', cost: '{2}{R}{R}{G}{G}', cmc: 6, power: '7', toughness: '7',
+      text: "Vigilance, menace\nWhen this creature enters, other creatures you control get +2/+2 and gain vigilance and menace until end of turn. Damage can't be prevented this turn.", forge },
+  });
+  const cov = MT.Rules.coverage(db2, key);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length)
+    return 'couverture non vide : ' + JSON.stringify([cov.manual, cov.trigUnknown, cov.other]);
+  // témoin : sans l'effet, le bouclier de prévention fonctionne (vie intacte, bouclier entamé)
+  const sW = H.game(db2); const wSrc = sW.cards[H.add(sW, 'A', key, 'hand')];
+  sW.players.B.life = 20; sW.players.B.prevShield = 5;
+  MT.Rules.dealDamage(sW, wSrc, 'A', { pid: 'B' }, 3, false);
+  if (sW.players.B.life !== 20 || sW.players.B.prevShield !== 2) return 'témoin : vie ' + sW.players.B.life + ' bouclier ' + sW.players.B.prevShield;
+  // résolution réelle du déclencheur d'arrivée
+  const s = H.game(db2);
+  for (let i = 0; i < 5; i++) H.add(s, 'A', key, 'library');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const id = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+  if (s.log.some((e) => /À faire à la main/.test(String(e.msg || '')))) return '✋ journalisé alors que le déclencheur est joué par Forge';
+  const ptB = MT.Rules.pt(s, s.cards[bears]); const kwB = MT.Rules.kwOf(s, s.cards[bears]);
+  if (ptB.p !== 4 || ptB.t !== 4 || !kwB.vigilance || !kwB.menace) return 'pump : ' + JSON.stringify(ptB) + ' ' + JSON.stringify(Object.keys(kwB));
+  // les blessures ne sont plus prévenues ce tour-ci : le bouclier reste entier
+  const pyId = s.players.A.zones.battlefield.find((x) => s.cards[x].key === key);
+  s.players.B.life = 20; s.players.B.prevShield = 5;
+  MT.Rules.dealDamage(s, s.cards[pyId], 'A', { pid: 'B' }, 3, false);
+  if (s.players.B.life !== 17 || s.players.B.prevShield !== 5) return 'tour 3 : vie ' + s.players.B.life + ' bouclier ' + s.players.B.prevShield + ' (17 / 5 attendus)';
+  // au tour suivant, l'effet a expiré : la prévention remarche
+  H.nextTurn(s);
+  s.players.B.life = 20; s.players.B.prevShield = 5;
+  MT.Rules.dealDamage(s, s.cards[pyId], 'A', { pid: 'B' }, 3, false);
+  if (s.players.B.life !== 20 || s.players.B.prevShield !== 2) return 'tour suivant : vie ' + s.players.B.life + ' bouclier ' + s.players.B.prevShield;
+  // chemin texte seul (carte sans script Forge) : même drapeau temporaire
+  const s2 = H.game(db2); const src2 = s2.cards[H.add(s2, 'A', key, 'hand')];
+  MT.Rules._apply(s2, { kind: 'spell', ctrl: 'A', key, targets: [] }, "Damage can't be prevented this turn.", src2);
+  s2.players.B.life = 20; s2.players.B.prevShield = 5;
+  MT.Rules.dealDamage(s2, src2, 'A', { pid: 'B' }, 3, false);
+  if (s2.players.B.life !== 17 || s2.players.B.prevShield !== 5) return 'texte seul : vie ' + s2.players.B.life + ' bouclier ' + s2.players.B.prevShield;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

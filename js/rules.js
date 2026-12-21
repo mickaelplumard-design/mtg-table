@@ -8486,7 +8486,11 @@
     // Blessures infligées ce tour par cette source (Count$TotalDamageDoneByThisTurn : Rite of Consumption)
     if (s.turn && src && src.id) { const T = s.dmgByTurn; if (!T || T.n !== s.turn.n) s.dmgByTurn = { n: s.turn.n, by: {} }; s.dmgByTurn.by[src.id] = (s.dmgByTurn.by[src.id] || 0) + n; }
     // CantPreventDamage (Questing Beast…) : aucune prévention ; DamagePreventedOnce quand des blessures sont prévenues
-    const noPrev = !!src && fgStatsAll(s, 'CantPreventDamage').some(([o, p]) => (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (p.IsCombat !== 'True' || !!combat));
+    // Trois sources : statique d'un permanent, effet temporaire Forge (s.fgEff k:noPrev — « Damage can't be prevented
+    // this turn » : Flaring Pain, Skullcrack, Pyrewood Gearhulk), ou drapeau posé sur la carte visée (IsRemembered).
+    const noPrev = (!!src && fgStatsAll(s, 'CantPreventDamage').some(([o, p]) => (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (p.IsCombat !== 'True' || !!combat)))
+      || (s.fgEff || []).some((e) => e.k === 'noPrev' && (!e.fg.ValidSource || (!!src && fgValid(s, s.cards[e.srcId] || { ctrl: e.ctrl }, e.fg.ValidSource, { card: src }))) && (e.fg.IsCombat !== 'True' || !!combat))
+      || (!!tgt.id && !!s.turn && !!s.cards[tgt.id] && s.cards[tgt.id].noPrevT === s.turn.n);
     { // Artist's Talent (niveau 3) : +N aux blessures non-combat vers un adversaire ou un permanent d'un adversaire
       if (!combat && src && srcCtrl) {
         const opp = (tgt.pid && tgt.pid !== srcCtrl) || (tgt.id && s.cards[tgt.id] && s.cards[tgt.id].ctrl !== srcCtrl);
@@ -10367,6 +10371,12 @@
       // « your life total can't change » (Flare of Fortitude) : statique accordée par l'effet de sort
       else if (st.Mode === 'CantChangeLife' && /^(You|Player)$/.test(st.ValidPlayer || 'You')
         && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'lifeLock', st });
+      // « Damage can't be prevented this turn » (Flaring Pain, Skullcrack, Bonecrusher Giant, Pyrewood Gearhulk) :
+      // statique CantPreventDamage portée par l'effet — aucune prévention jusqu'à la fin du tour (lue par dealDamage).
+      // Variante ciblée (Whippoorwill) : Affected$ Creature.IsRemembered → drapeau posé sur la carte retenue.
+      else if (st.Mode === 'CantPreventDamage' && (!st.ValidSource || fgKnown(st.ValidSource))
+        && (!st.Affected || (/^(?:Card|Creature|Permanent)\.IsRemembered$/.test(String(st.Affected)) && p.RememberObjects))
+        && only(st, ['Mode', 'ValidSource', 'Affected', 'IsCombat', 'Description'])) out.push({ k: 'noPrev', st });
       // « target player … can't cast noncreature spells » (Hope of Ghirapur) : le joueur mémorisé ne peut plus lancer ce type de sorts
       else if (st.Mode === 'CantBeCast' && /^Player\.IsRemembered$/.test(String(st.Caster || '')) && p.RememberObjects
         && only(st, ['Mode', 'ValidCard', 'Caster', 'Description'])) out.push({ k: 'noCast', st });
@@ -14597,6 +14607,17 @@
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
             // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
             if (k === 'lifeLock') { const pl = s.players[ctrl]; if (pl) { pl.lifeLock = { life: pl.life, until: 'turn' }; L(s, ctrl, `Jusqu'à la fin du tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer (§0).`, [me.key], 'sys'); } continue; }
+            // « Damage can't be prevented this turn » (Flaring Pain, Skullcrack, Pyrewood Gearhulk) : aucune prévention
+            // jusqu'à la fin du tour ; variante ciblée (Whippoorwill) : drapeau sur la carte retenue.
+            if (k === 'noPrev') {
+              if (/^[A-Za-z]+\.IsRemembered$/.test(String(st.Affected || ''))) {
+                for (const c of rem.filter(onBf)) { c.noPrevT = s.turn ? s.turn.n : 0; L(s, ctrl, `Les blessures infligées à §1 ne peuvent pas être prévenues ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key, c.key], 'sys'); }
+              } else {
+                s.fgEff = (s.fgEff || []).concat({ k: 'noPrev', ctrl, srcId: me.id, fg: st, until, n: n0 });
+                L(s, ctrl, `Les blessures ne peuvent pas être prévenues ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys');
+              }
+              continue;
+            }
             // « Your opponents can't gain life this turn » (Roiling Vortex) : le drapeau vit sur les joueurs
             // (noGainT = numéro du tour), il est ignoré dès le tour suivant.
             if (k === 'noGainT') { const nn = s.turn ? s.turn.n : 0; const ps0 = living(s).filter((q) => q !== ctrl);
@@ -17061,6 +17082,12 @@
           const tk = bfCards(s).filter((o) => o.ctrl === ctrl);
           for (const o of tk) { o.kwTemp = o.kwTemp || {}; for (const x of kws) o.kwTemp[x] = true; }
           if (tk.length) L(s, ctrl, `${tk.length > 1 ? tk.length + ' permanents gagnent' : '§1 gagne'} ${kws.join(' et ')} jusqu'à la fin du tour.`, [tk[0].key]); }
+      }],
+      // « Damage can't be prevented this turn. » (texte seul — Flaring Pain, Pyrewood Gearhulk sans script) :
+      // aucune prévention jusqu'à la fin du tour (drapeau temporaire lu par dealDamage).
+      [/^(?:until (?:the )?end of turn, )?damage can't be prevented(?: this turn)?$/, () => {
+        s.fgEff = (s.fgEff || []).concat({ k: 'noPrev', ctrl, srcId: src ? src.id : null, fg: {}, until: 'turn', n: s.turn ? s.turn.n : 0 });
+        L(s, ctrl, `Les blessures ne peuvent pas être prévenues ce tour-ci.`, [], 'sys');
       }],
       [/^(?:until your next turn, )?you gain protection from everything$/, () => { s.players[ctrl].protAll = true; L(s, ctrl, `${pn(s, ctrl)} a la protection contre tout jusqu'à son prochain tour (ne peut pas être ciblé(e) ni blessé(e)).`, [], 'sys'); }],
       [/^all permanents you control phase out$/, () => {
