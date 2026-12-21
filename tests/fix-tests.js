@@ -43227,5 +43227,52 @@ t('Teyo, Geometric Tactician : −2 restreint les attaques au voisin du sens cho
   H.nextTurn(s); if ((s.fgEff || []).some((e) => e.k === 'atkDir')) return 'la restriction est encore active au début du prochain tour de A';
   return true;
 });
+// Thranduil's Company : « As long as you control another Elf, you may play an additional land on each of your
+// turns. » (statique Forge AdjustLandPlays + IsPresent$ Elf.YouCtrl+Other) : deux terrains par tour avec un
+// autre Elfe, un seul sans (négatif : la carte elle-même ne compte pas comme « un autre Elfe »).
+t("Thranduil's Company : terrain supplémentaire seulement avec un autre Elfe", () => {
+  const db2 = Object.assign({}, db, {
+    tthranduil: { key: 'tthranduil', name: "Thranduil's Company", type: 'Creature — Elf Soldier', cost: '{2}{G}{U}', cmc: 4, power: '3', toughness: '4',
+      text: `As long as you control another Elf, you may play an additional land on each of your turns.
+Landfall — Whenever a land you control enters, put two +1/+1 counters on target creature you control. It gains vigilance until end of turn.`,
+      forge: `Name:Thranduil's Company
+ManaCost:2 G U
+Types:Creature Elf Soldier
+PT:3/4
+S:Mode$ Continuous | Affected$ You | AdjustLandPlays$ 1 | IsPresent$ Elf.YouCtrl+Other | Description$ As long as you control another Elf, you may play an additional land on each of your turns.
+T:Mode$ ChangesZone | Destination$ Battlefield | ValidCard$ Land.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Landfall — Whenever a land you control enters, put two +1/+1 counters on target creature you control. It gains vigilance until end of turn.
+SVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ 2 | SubAbility$ DBPump
+SVar:DBPump:DB$ Pump | Defined$ Targeted | KW$ Vigilance` },
+  });
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'tthranduil', 'battlefield');
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); // un autre Elfe
+  const l1 = H.add(s, 'A', k('Forest'), 'hand');
+  const l2 = H.add(s, 'A', k('Forest'), 'hand');
+  if (!MT.Rules.castCheck(s, 'A', l1).ok) return 'premier terrain refusé';
+  H.act(s, 'A', { type: 'cast', id: l1 });
+  H.resolve(s); // landfall éventuel
+  if (MT.State._.locate(s, l1).zone !== 'battlefield') return 'le premier terrain n’est pas en jeu';
+  s.prio = { pid: 'A', passed: [] };
+  const c2 = MT.Rules.castCheck(s, 'A', l2);
+  if (!c2.ok) return 'second terrain refusé malgré un autre Elfe : ' + c2.why;
+  H.act(s, 'A', { type: 'cast', id: l2 });
+  H.resolve(s);
+  if (MT.State._.locate(s, l2).zone !== 'battlefield') return 'le second terrain n’est pas arrivé en jeu';
+  if ((s.players.A.landsPlayed || 0) !== 2) return 'landsPlayed = ' + s.players.A.landsPlayed + ' (2 attendu)';
+  // négatif : Thranduil seul (lui-même n'est pas « un autre Elfe ») → un seul terrain
+  const s2 = H.game(db2);
+  s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  H.add(s2, 'A', 'tthranduil', 'battlefield');
+  const m1 = H.add(s2, 'A', k('Forest'), 'hand');
+  const m2 = H.add(s2, 'A', k('Forest'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: m1 });
+  H.resolve(s2);
+  s2.prio = { pid: 'A', passed: [] };
+  const c3 = MT.Rules.castCheck(s2, 'A', m2);
+  if (c3.ok) return 'second terrain accepté sans autre Elfe';
+  return MT.State._.locate(s2, m1).zone === 'battlefield' ? true : 'le premier terrain n’est pas en jeu';
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2044,7 +2044,15 @@
         if (m[1] === 'Creature' && p.IsPresent != null) return null;
         return { kind: m[1], n: +m[2], needUntapped: /\+untapped$/.test(String(p.IsPresent || '')) }; };
       if (mine.length && mine.every(untAdj)) { out.lines.push(l); for (const p of mine) { const u = untAdj(p); out.statics.push(u.kind === 'Creature' ? { scope: 'player', fg: p, sc, untapOneCreature: u.n, p: 0, t: 0, kw: [] } : { scope: 'player', fg: p, sc, untapMaxPerm: u.n, needsUntapped: u.needUntapped, p: 0, t: 0, kw: [] }); } continue; }
-      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : dcl(p) ? 'fg:DeclaresBlockers' : null);
+      // « As long as you control another Elf, you may play an additional land on each of your turns. »
+      // (Thranduil's Company) : statique Forge AdjustLandPlays avec IsPresent, lue par ruleMods
+      // (fgStatsAll) qui n'accorde le terrain supplémentaire que si la condition tient.
+      const adjLand = (p) => p.Mode === 'Continuous' && p.Affected === 'You' && /^[0-9]+$/.test(String(p.AdjustLandPlays || ''))
+        && only(p, ['Mode', 'Affected', 'AdjustLandPlays', 'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'Condition', 'Description', 'EffectZone', 'Secondary'])
+        && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar))
+        && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : dcl(p) ? 'fg:DeclaresBlockers' : adjLand(p) ? 'fg:AdjustLandPlays' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
           let fgActs0 = null;
@@ -4433,6 +4441,13 @@
         }
         if (used) r.src.push({ k: m.k, key: c.key, id: c.id, m });
       }
+    }
+    // « As long as you control another Elf, you may play an additional land on each of your turns. »
+    // (Thranduil's Company) : statique Forge AdjustLandPlays conditionnée par IsPresent (fgCond).
+    for (const [o, ap] of fgStatsAll(s, 'AdjustLandPlays')) {
+      if (o.ctrl !== pid || ap.Affected !== 'You') continue;
+      const ln = parseInt(ap.AdjustLandPlays || '1', 10) || 1;
+      r.lands += ln; r.src.push({ k: 'land', key: o.key, id: o.id, m: { k: 'land', n: ln } });
     }
     // Éminence : actif aussi depuis la zone de commandement.
     for (const id of p.zones.command || []) {
