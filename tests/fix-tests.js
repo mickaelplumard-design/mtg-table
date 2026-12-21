@@ -48757,5 +48757,47 @@ t('Friday — Myr Welder : artefact exilé empreinté, capacités activées reco
   return true;
 });
 
+t('Friday — Mystic Barrier : sens choisi à l’arrivée et à l’entretien, restriction d’attaque par direction', () => {
+  const MB = { key: 'test-mystic-barrier', name: 'Mystic Barrier', type: 'Enchantment', cost: '{4}{W}', cmc: 5,
+    text: 'When this enchantment enters and at the beginning of your upkeep, choose left or right.\nEach player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent.',
+    forge: 'Name:Mystic Barrier\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChooseDirection | TriggerDescription$ When CARDNAME enters or at the beginning of your upkeep, choose left or right.\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigChooseDirection | Secondary$ True | TriggerDescription$ When CARDNAME enters or at the beginning of your upkeep, choose left or right.\nSVar:TrigChooseDirection:DB$ ChooseDirection\nS:Mode$ CantAttack | DefenderNotNearestToYouInChosenDirection$ True | Description$ Each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent.\nSVar:NonStackingEffect:True' };
+  const db2 = Object.assign({}, db, { [MB.key]: MB });
+  const cov = MT.Rules.coverage(db2, MB.key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db2); s.phase = 'game';
+  const id = H.add(s, 'A', MB.key, 'battlefield');
+  const pv0 = H.pickValue;
+  H.pickValue = 'right';
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[id], pid: 'A', to: 'battlefield', from: 'hand' });
+  H.resolve(s);
+  if (s.cards[id].chosenDir !== 'right') { H.pickValue = pv0; return 'sens retenu à l’arrivée : ' + JSON.stringify(s.cards[id].chosenDir); }
+  // à l'entretien, le sens est redemandé
+  H.pickValue = 'left';
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s);
+  H.pickValue = pv0;
+  if (s.cards[id].chosenDir !== 'left') return 'sens d’entretien non retenu : ' + JSON.stringify(s.cards[id].chosenDir);
+  // trois joueurs : A → B → C ; sens « droite » : C ne peut attaquer que A
+  s.players.C = Object.assign({}, s.players.B, { name: 'Carl' });
+  s.players.C.zones = { hand: [], library: [], graveyard: [], battlefield: [], exile: [], command: [] };
+  s.players.C.deck = s.players.C.deck || {}; s.order = ['A', 'B', 'C'];
+  const bearC = H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, pw: {}, declared: false }; s.turn = Object.assign({}, s.turn || {}, { pid: 'C', n: 4, step: 'attackers' }); s.prio = { pid: 'C', passed: [] };
+  s.cards[id].chosenDir = 'right';
+  MT.Rules.action(s, 'C', { type: 'attack', id: bearC, def: 'B' });
+  if ((s.combat.attackers || {})[bearC]) return 'avec le sens droite, C attaque B au lieu de A';
+  MT.Rules.action(s, 'C', { type: 'attack', id: bearC, def: 'A' });
+  if (!(s.combat.attackers || {})[bearC]) return 'avec le sens droite, C ne peut pas attaquer A';
+  // sens inverse : le voisin change (la direction est bien lue)
+  s.combat = { attackers: {}, pw: {}, declared: false }; s.prio = { pid: 'C', passed: [] };
+  s.cards[id].chosenDir = 'left';
+  MT.Rules.action(s, 'C', { type: 'attack', id: bearC, def: 'A' });
+  if ((s.combat.attackers || {})[bearC]) return 'avec le sens gauche, C attaque A au lieu de B';
+  MT.Rules.action(s, 'C', { type: 'attack', id: bearC, def: 'B' });
+  if (!(s.combat.attackers || {})[bearC]) return 'avec le sens gauche, C ne peut pas attaquer B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

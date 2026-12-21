@@ -3595,7 +3595,8 @@
       if (/^as cardname enters, choose a player\.?$/i.test(l)) out.push({ k: 'choosePlayerOnEnter' }); // Stuffy Doll
       if (/^as cardname enters, choose (?:two|three) abilities? from among .+$/i.test(l)) out.push({ k: 'chooseKwOnEnter' }); // Greymond, Avacyn's Stalwart
       if (/^as cardname enters, choose left or right\.?$/i.test(l)) out.push({ k: 'chooseDirOnEnter' }); // Pramikon
-      if (/^each player may attack only the nearest opponent in the chosen direction/i.test(l)) out.push({ k: 'attackDir' }); // Pramikon
+      if (/^as cardname enters, choose another creature you control\.?$/i.test(l)) out.push({ k: 'chooseOnEnter' }); // Dauntless Bodyguard, Tyrannical Pitlord
+      if (/^each player may attack only the nearest opponent in the (?:last )?chosen direction/i.test(l)) out.push({ k: 'attackDir' }); // Pramikon, Mystic Barrier
       if (/^the first instant or sorcery spell you cast each turn costs \{u\}/i.test(l)) out.push({ k: 'floodCut' }); // Eluge
       if ((m = l.match(/^spells your opponents cast that target cardname cost an additional (\d+) life to cast\.?$/i))) out.push({ k: 'taxTarget', n: +m[1] }); // Terror of the Peaks
       if (/^cardname attacks each combat if able, can't be sacrificed, and can't attack its owner/i.test(l)) { // Alexios
@@ -24433,8 +24434,12 @@
     if (o.op === 'chooseAtkDir') { // Teyo, Geometric Tactician : gauche ou droite, puis la restriction d'attaque
       const dir = value === 'right' ? 'right' : 'left';
       L(s, ch.pid, `${pn(s, ch.pid)} choisit ${dir === 'right' ? 'la droite' : 'la gauche'} (§0).`, [ch.key]);
+      // Le sens vit sur la carte source (Pramikon/Mystic Barrier : statique « … in the last chosen direction »
+      // relue au combat, quel que soit le chemin — texte ou ChooseDirection de Forge).
+      const srcC = o.srcId ? s.cards[o.srcId] : null;
+      if (srcC) { srcC.chosenDir = dir; srcC.chosenDirection = dir === 'right' ? 'Right' : 'Left'; }
       const sub = Object.assign({}, o.sub, { chosenAtkDir: dir });
-      if (o.rest) applyEffects(s, sub, o.rest, o.srcId ? s.cards[o.srcId] : null);
+      if (o.rest) applyEffects(s, sub, o.rest, srcC);
       return true;
     }
     if (o.op === 'fgDiscCostPick') { // carte choisie pour le coût « … Discard<1/Card> »
@@ -28532,9 +28537,10 @@
         // dans le dernier sens choisi, et les planeswalkers contrôlés par cet adversaire.
         if (a.def) {
           const dirs = [];
-          for (const o of bfCards(s)) if (/each player may attack only the nearest opponent in the chosen direction/i.test(String((s.db[o.key] || {}).text || ''))) {
+          for (const o of bfCards(s)) {
+            if (!/^each player may attack only the nearest opponent in the (?:last )?chosen direction/im.test(String((s.db[o.key] || {}).text || ''))) continue;
             const nmO = (s.db[o.key] || {}).name || o.key;
-            if (nmO) dirs.push({ dir: o.chosenDir === 'right' ? 'right' : 'left', key: o.key });
+            if (nmO) dirs.push({ dir: (o.chosenDir === 'right' || /^right$/i.test(String(o.chosenDirection || ''))) ? 'right' : 'left', key: o.key });
           }
           for (const e of s.fgEff || []) if (e.k === 'atkDir') dirs.push({ dir: e.dir === 'right' ? 'right' : 'left', key: (s.cards[e.srcId] || {}).key || '' });
           if (dirs.length) {
