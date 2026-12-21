@@ -730,9 +730,12 @@
               num = null;
               // Même résolution que « powerLEX » : X = SVar:X du script de la source (Halo Forager : Count$xPaid,
               // il0 porte le X payé par la capacité réflexive ; Grishnákh : TriggerRemembered$CardPower).
-              const d0 = src && s.db[src.key] ? s.db[src.key] : null;
+              // src peut être un descripteur { id, ctrl } (fenêtre de recherche : fgSrc) et non la carte elle-même
+              const scard = src && src.key ? src : (src && src.id && s.cards[src.id] ? s.cards[src.id] : null);
+              const srX = scard || src;
+              const d0 = scard && s.db[scard.key] ? s.db[scard.key] : null;
               const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
-              if (sc0 && sc0.svar && sc0.svar.X != null) { try { num = fgAmount(s, Object.assign({ ctrl: src.ctrl, src }, it0 ? { fgMemTrig: it0.fgMemTrig, x: it0.x } : {}), sc0, 'X', { me: src, src, lki: [] }); } catch (e) { num = null; } }
+              if (sc0 && sc0.svar && sc0.svar.X != null) { try { num = fgAmount(s, Object.assign({ ctrl: srX.ctrl, src: srX }, it0 ? { fgMemTrig: it0.fgMemTrig, x: it0.x } : {}), sc0, 'X', { me: srX, src: srX, lki: [] }); } catch (e) { num = null; } }
               if (num == null) num = (src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0);
             }
           } else if (/^[A-Z]$/.test(m[2])) {
@@ -7351,6 +7354,7 @@
     c.sunN = chk.plan && chk.plan.cols ? chk.plan.cols.filter((x) => x !== 'C').length : 0; // Sunburst
     // Mana effectivement dépensé (Ravenous : « X marqueurs, X = mana dépensé »)
     if (chk.plan && chk.plan.spent) { const tot = Object.values(chk.plan.spent).reduce((a2, b2) => a2 + (+b2 || 0), 0); if (tot > 0) c.spentMana = tot; }
+    c.convokedN = chk.convoke ? chk.convoke.length : 0; // « creatures that convoked CARDNAME » (Knight-Errant of Eos)
     if (chk.convoke) for (const x of chk.convoke) { tapSet(s, s.cards[x], true); if (paid) paid.push(St().cardName(s, s.cards[x]) + (isCreature(s.db, s.cards[x]) && (info(s.db, c).rmods.some((m) => m.k === 'convoke') || stkKwOf(s, pid, c).some((t) => /^Convoke\b/i.test(t))) ? ' (convocation)' : ' (improvisation)')); }
     if (chk.waterbend) for (const x of chk.waterbend) { tapSet(s, s.cards[x], true); if (paid) paid.push(St().cardName(s, s.cards[x]) + ' (maîtrise de l’eau)'); }
     const p = s.players[pid];
@@ -9128,6 +9132,7 @@
     if (/^TriggerObjectsAttackers\$(Greatest)?Card(Power|Toughness)$/.test(base)) return true; // Shriekwood Devourer : plus grande force (ou endurance) parmi les attaquantes du lot
     { const m = base.match(/^TriggerObjectsCurrentCastSpells\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Sentinel Tower, Thousand-Year Storm : sorts lancés ce tour-ci (celui en cours compris)
     if (base === 'Count$TimesKicked') return true; // nombre de kicks (Comet Storm, Marshal's Anthem)
+    if (base === 'Convoked$Amount') return true; // nombre de créatures qui ont convoqué le sort (Knight-Errant of Eos)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|TriggerCountMax\$Result|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     { const m = base.match(/^PlayerCountPropertyYou\$SacrificedThisTurn(?: (.+))?$/); if (m) return !m[1] || fgKnown(m[1]); } // Bonecache Overseer (Food), Elanor Gardner, Dargo…
@@ -9259,6 +9264,7 @@
     else if (base === 'Count$TimesKicked') { // nombre de fois où le sort a été kické (« +1 cible par kick », Comet Storm)
       const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null);
       n = (it && it.kickN) || (cc && cc.kickN) || (it && it.kicked ? 1 : 0); }
+    else if (base === 'Convoked$Amount') { const cc = me && (s.cards[me.id] || me); n = (cc && cc.convokedN) || 0; } // créatures qui ont convoqué le sort (Knight-Errant of Eos)
     else if ((mm = base.match(/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/))) { const imp = fgImpSet(s, me).filter((x) => mm[1] === 'CardManaCost' || isCreature(s.db, x));
       // Benthic Anomaly : force/endurance = SOMME des cartes empreintes (« total power of those creatures ») ; une seule carte → même résultat
       if (mm[1] === 'CardManaCost') { const c = imp.length ? imp[imp.length - 1] : null; if (c) n = ((s.db[c.key] || {}).cmc || 0); }
@@ -10245,7 +10251,7 @@
       if (api === 'Draw' && p.RememberDrawn && !/^(True|AllReplaced)$/.test(p.RememberDrawn)) return 'param Draw.RememberDrawn';
       // Dig.SkipReorder : n'a de sens que quand le reste part au cimetière ou en exil (pas de réordonnancement
       // possible). Pour une bibliothèque, l'ordre compte : Expressive Iteration garde donc la lecture du texte.
-      if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '')) return 'param Dig.SkipReorder';
+      if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '') && !/^Shuffle$/.test(String((fgNode(sc, p.SubAbility) || {}).DB || ''))) return 'param Dig.SkipReorder';
       if (api === 'Dig' && p.Imprint != null) {
         // « Imprint$ True » : la carte exilée est retenue sur la source (me.fgImp) pour un nœud
         // « RememberObjects$ Imprinted » plus loin dans la CHAÎNE (Synth Eradicator : Dig → PutCounter
@@ -10917,6 +10923,7 @@
       // propre question courte et gère le refus (DestinationZone2), une question générique en plus ferait doublon.
       const fgDigLand1 = fgApi(p) === 'Dig' && p.Optional === 'True' && p.DestinationZone === 'Battlefield'
         && (!p.DigNum || p.DigNum === '1') && (!p.ChangeNum || p.ChangeNum === '1' || p.ChangeNum === 'All');
+      const fgDigOpt = fgApi(p) === 'Dig' && p.Optional === 'True' && !/^Library$/i.test(String(p.DestinationZone || '')) && (p.ChangeNum === 'All' || +p.ChangeNum > 1); // choix parmi plusieurs cartes déjà facultatif (« Terminer ») ; un déplacement depuis la bibliothèque garde sa question oui/non
       // `Play` avec Optional porte sa propre question et reprend la suite lui-même (Sunbird's Invocation : le
       // reste des cartes révélées part au fond que le joueur accepte ou non) — la question générique ferait doublon.
       const fgPlayOpt = p.DB === 'Play' && p.Optional === 'True';
@@ -14057,7 +14064,7 @@
               continue;
             }
             if (libPids.length > 1 && qi > 0) break; // fouille AVEC choix : une fenêtre par joueur n'existe pas (aucune carte du corpus)
-            const wait = !!p.RememberChanged || (!!p.SubAbility && (libTop || libBot)); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
+            const wait = !!p.RememberChanged || (!!p.SubAbility && ((libTop || libBot) || /^Shuffle$/i.test(String((fgNode(sc, p.SubAbility) || {}).DB || '')))); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
             if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top);
             startDig(s, chs, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, remRest: p.RememberMovedToZone === '2' ? me.id : null, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, mayLook: p.WithMayLook === 'True' && p.DestinationZone === 'Exile' && p.ExileFaceDown === 'True', srcId: (p.DestinationZone === 'Exile' || p.ExileFaceDown === 'True') && /ExiledWithEffectSource/.test(String((s.db[me.key] || {}).forge || '')) ? me.id : undefined, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
@@ -22185,6 +22192,7 @@
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }) && fgReplCond(s, o, p));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = attachedTo || (from === 'stack' ? c.attachedTo : null);
     if (attachedTo) c.attachRev = (c.attachRev || 0) + 1;
+    if (from !== 'stack') c.convokedN = 0; // une créature arrivée sans être lancée n'a pas été convoquée
     c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.zTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
     if (etbAnim) c.anim = etbAnim;    if (c.enterKw) { if (from === 'stack') c.permKw = Object.assign({}, c.permKw, c.enterKw); c.enterKw = null; } // octroi durable reçu comme sort (Animate Keywords$ Permanent)
     // Lancée par suspension : la créature a la célérité (702.62a)

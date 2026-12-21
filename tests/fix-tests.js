@@ -47845,5 +47845,95 @@ t('Friday — Kenessos, prêtre de Thassa : scry +1 et carte Kraken mise en jeu 
   return true;
 });
 
+// Friday — Knight-Errant of Eos : convocation comptée (Convoked$Amount), fouille 6 facultative
+// (Dig Optional$ True, SkipReorder + Shuffle) filtrée sur Creature.cmcLEX (X = créatures convoquées).
+t('Friday — Knight-Errant of Eos : X = nombre de créatures convoquées, jusqu’à 2 créatures de valeur ≤ X, puis mélange', () => {
+  const KE = 'test:knight-errant-eos';
+  const KE6 = 'test:wurm-six';
+  db[KE6] = { key: KE6, name: 'Wurm de test', type: 'Creature — Wurm', cost: '{4}{G}{G}', cmc: 6, power: '6', toughness: '6', layout: 'normal', faces: null, text: '' };
+  const KFORGE = [
+    'Name:Knight-Errant of Eos',
+    'K:Convoke',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDig | TriggerDescription$ When CARDNAME enters, look at the top six cards of your library. You may reveal up to two creature cards with mana value X or less from among them, where X is the number of creatures that convoked CARDNAME. Put the revealed cards into your hand, then shuffle.',
+    'SVar:TrigDig:DB$ Dig | DigNum$ 6 | ChangeNum$ 2 | Optional$ True | ChangeValid$ Creature.cmcLEX | SkipReorder$ True | SubAbility$ DBShuffle',
+    'SVar:DBShuffle:DB$ Shuffle | Defined$ You',
+    'SVar:X:Convoked$Amount',
+  ].join('\n');
+  db[KE] = { key: KE, name: 'Knight-Errant of Eos', type: 'Creature — Human Knight', cost: '{4}{W}', cmc: 5, power: '4', toughness: '4', layout: 'normal', faces: null,
+    text: "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nWhen this creature enters, look at the top six cards of your library. You may reveal up to two creature cards with mana value X or less from among them, where X is the number of creatures that convoked this creature. Put the revealed cards into your hand, then shuffle.", forge: KFORGE };
+  const cov = MT.Rules.coverage(db, KE);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const build = (convokers) => {
+    const s = H.game(db); s.players.A.zones.library = [];
+    for (let i = 0; i < convokers; i++) H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    for (let i = 0; i < 5 - convokers; i++) H.add(s, 'A', k('Plains'), 'battlefield'); // assez de mana pour le générique restant + {W}
+    const ke = H.add(s, 'A', KE, 'hand');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'library'); // valeur 2, dessus
+    const giant = H.add(s, 'A', k('Hill Giant'), 'library');    // valeur 4
+    const wurm = H.add(s, 'A', KE6, 'library');                 // valeur 6
+    const land = H.add(s, 'A', k('Plains'), 'library');
+    const elf = H.add(s, 'A', k('Llanowar Elves'), 'library');  // valeur 1
+    const land2 = H.add(s, 'A', k('Plains'), 'library');
+    return { s, ke, bears, giant, wurm, land, elf, land2 };
+  };
+  // 1. 4 créatures convoquent : X = 4 → Hill Giant (4) et Ours (2) acceptés ; Wurm (6) refusé ; les 2 pris → main + mélange.
+  {
+    const { s, ke, bears, giant, wurm, land, elf, land2 } = build(4);
+    const chk = MT.Rules.castCheck(s, 'A', ke, {});
+    if (!chk.ok) return 'lancement refusé : ' + (chk.why || JSON.stringify(chk));
+    if (!chk.convoke || chk.convoke.length !== 4) return 'convocation attendue sur 4 créatures : ' + JSON.stringify(chk.convoke);
+    H.act(s, 'A', { type: 'cast', id: ke });
+    if (s.cards[ke].convokedN !== 4) return 'convokedN attendu 4, obtenu ' + s.cards[ke].convokedN;
+    H.resolve(s);
+    if (!s.players.A.searching || !s.players.A.search || !s.players.A.search.top) return 'fenêtre de fouille absente';
+    if (s.players.A.search.top.length !== 6) return '6 cartes attendues dans la fouille : ' + s.players.A.search.top.length;
+    H.act(s, 'A', { type: 'searchPick', id: wurm });
+    if (s.cards[wurm] && H.zone(s, wurm) !== 'library') return 'Wurm de test (valeur 6) ne devait pas être accepté avec X=4';
+    H.act(s, 'A', { type: 'searchPick', id: giant });
+    H.act(s, 'A', { type: 'searchPick', id: bears });
+    const nmOf = (id) => (s.db[(s.cards[id] || {}).key] || {}).name;
+    const inHand = s.players.A.zones.hand.map(nmOf).sort().join(',');
+    if (inHand !== 'Grizzly Bears,Hill Giant') return 'main attendue [Grizzly Bears, Hill Giant], vue [' + inHand + ']';
+    // le mélange change les identifiants des cartes : vérifier par clés, pas par id
+    const libKeys = s.players.A.zones.library.map((id) => (s.cards[id] || {}).key).sort();
+    const wantKeys = [KE6, k('Plains'), k('Plains'), k('Llanowar Elves')].sort();
+    if (JSON.stringify(libKeys) !== JSON.stringify(wantKeys)) return 'bibliothèque attendue ' + JSON.stringify(wantKeys) + ', vue ' + JSON.stringify(libKeys);
+    const lg = (s.log || []).map((x) => String(x.msg || x)).join(' | ');
+    if (!/mélange/.test(lg)) return 'le mélange (« then shuffle ») n’a pas eu lieu : ' + lg.slice(-200);
+    if (/À faire à la main|✋/.test(lg)) return '✋ journalisé : ' + lg.slice(-200);
+  }
+  // 2. 1 créature convoque (X = 1) : l'Ours (2) est refusé, l'Elfe (1) accepté, puis on s'arrête.
+  {
+    const { s, ke, bears, elf } = build(1);
+    H.act(s, 'A', { type: 'cast', id: ke });
+    if (s.cards[ke].convokedN !== 1) return 'convokedN attendu 1, obtenu ' + s.cards[ke].convokedN;
+    H.resolve(s);
+    if (!s.players.A.searching) return 'fenêtre de fouille absente (X=1)';
+    H.act(s, 'A', { type: 'searchPick', id: bears });
+    if (H.zone(s, bears) !== 'library') return 'Ours (valeur 2) accepté alors que X=1';
+    H.act(s, 'A', { type: 'searchPick', id: elf });
+    if (H.zone(s, elf) !== 'hand') return 'Elfe (valeur 1) refusé alors que X=1 : ' + H.zone(s, elf);
+    H.act(s, 'A', { type: 'endLook' });
+    if (s.players.A.searching) return 'la fenêtre de fouille est restée ouverte après « Terminer »';
+  }
+  // 3. Sans convocation (5 terrains paient tout) : X = 0, l'Elfe (1) est refusé, on ne prend rien.
+  {
+    const { s, ke, elf } = build(0);
+    const chk = MT.Rules.castCheck(s, 'A', ke, {});
+    if (!chk.ok) return 'lancement sans convocation refusé : ' + (chk.why || JSON.stringify(chk));
+    if (chk.convoke && chk.convoke.length) return 'aucune convocation attendue avec 5 terrains : ' + JSON.stringify(chk.convoke);
+    H.act(s, 'A', { type: 'cast', id: ke });
+    if (s.cards[ke].convokedN !== 0) return 'convokedN attendu 0, obtenu ' + s.cards[ke].convokedN;
+    H.resolve(s);
+    if (!s.players.A.searching) return 'fenêtre de fouille absente (X=0)';
+    H.act(s, 'A', { type: 'searchPick', id: elf });
+    if (H.zone(s, elf) !== 'library') return 'Elfe accepté alors que X=0';
+    H.act(s, 'A', { type: 'endLook' });
+    if (s.players.A.searching) return 'la fenêtre est restée ouverte (X=0)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
