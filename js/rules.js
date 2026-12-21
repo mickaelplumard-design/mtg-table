@@ -8969,7 +8969,7 @@
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
-    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional', 'ConditionTargetValidTargeting', 'ConditionPlayerDefined', 'ConditionPlayerContains'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
+    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional', 'ConditionTargetValidTargeting', 'ConditionPlayerDefined', 'ConditionPlayerContains'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [], ChaosEnsues: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum', 'Secretly', 'EachVote', 'Defined'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], SkipTurn: ['NumTurns'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
@@ -15105,6 +15105,8 @@
           mk(qs[0], qs.slice(1));
           return;
         }
+        case 'ChaosEnsues': // « chaos ensues » : l'effet de chaos du plan courant se déclenche (aucun plan dans une partie classique)
+          L(s, ctrl, `Le chaos s'ensuit (§0).`, [me.key], 'sys'); fire(s, 'F:ChaosEnsues', { pid: ctrl }); break;
         case 'Cloak': { // voiler : manifester avec la protection (ward) {2}
           if (p.Defined) { // voiler des cartes désignées (Become Anonymous : celles qui viennent d'être exilées)
             const ids = defd(p.Defined).map((o) => o.card && o.card.id).filter(Boolean);

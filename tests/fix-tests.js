@@ -48559,5 +48559,70 @@ t('Mirrormind Crown : le 1er jeton du tour devient une copie de la créature éq
   return true;
 });
 
+// Missy : « Whenever another nonartifact creature dies, return it to the battlefield under your control face down
+// and tapped. It's a 2/2 Cyberman artifact creature. » (ChangeZone FaceDown$ True + FaceDownSetType$ Artifact &
+// Creature & Cyberman + FaceDownPower/Toughness$ 2) et « At the beginning of your end step, each opponent faces a
+// villainous choice — Each artifact creature you control deals 1 damage to that opponent, or you draw a card and
+// chaos ensues. » (VillainousChoice Defined$ Opponent + DealDamage DamageSource$ Valid Artifact.Creature+YouCtrl
+// Defined$ Remembered + Draw SubAbility$ DBChaos → ChaosEnsues).
+t('Missy : mort d’une créature non-artefact → retour face cachée 2/2 Cyberman-artefact engagée ; choix crapuleux en fin de tour', () => {
+  const key = 'x:missy';
+  const card = { key, name: 'Missy', type: 'Legendary Creature — Time Lord Rogue', cost: '{3}{U}{B}{R}', cmc: 6, power: '4', toughness: '5',
+    text: "Whenever another nonartifact creature dies, return it to the battlefield under your control face down and tapped. It's a 2/2 Cyberman artifact creature.\nAt the beginning of your end step, each opponent faces a villainous choice — Each artifact creature you control deals 1 damage to that opponent, or you draw a card and chaos ensues.",
+    forge: 'Name:Missy\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.nonArtifact+Other | TriggerZones$ Battlefield | Execute$ TrigChangeZone | TriggerDescription$ Whenever another nonartifact creature dies, return it to the battlefield under your control face down and tapped. It\'s a 2/2 Cyberman artifact creature.\nSVar:TrigChangeZone:DB$ ChangeZone | Defined$ TriggeredCard | GainControl$ True | FaceDown$ True | Origin$ Graveyard | Destination$ Battlefield | Tapped$ True | FaceDownSetType$ Artifact & Creature & Cyberman | FaceDownPower$ 2 | FaceDownToughness$ 2\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ VillainousChoice | TriggerDescription$ At the beginning of your end step, each opponent faces a villainous choice — Each artifact creature you control deals 1 damage to that opponent, or you draw a card and chaos ensues.\nSVar:VillainousChoice:DB$ VillainousChoice | Defined$ Opponent | Choices$ DBDamage,DBDraw\nSVar:DBDamage:DB$ DealDamage | NumDmg$ 1 | DamageSource$ Valid Artifact.Creature+YouCtrl | Defined$ Remembered | SpellDescription$ Each artifact creature you control deals 1 damage to that opponent.\nSVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ 1 | SubAbility$ DBChaos | SpellDescription$ You draw a card and chaos ensues.\nSVar:DBChaos:DB$ ChaosEnsues' };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  // 1) un ours non-artefact meurt : il revient face cachée, engagé, sous le contrôle de Missy, artefact 2/2 Cyberman
+  const s = H.game(db2);
+  H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[bear].damage = 5; MT.Rules.sba(s);
+  if (!s.stack.length) return 'le déclencheur de mort ne s’est pas levé';
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature n’est pas revenue sur le champ de bataille';
+  const b = s.cards[bear];
+  if (!b.faceDown) return 'la créature n’est pas face cachée';
+  if (!b.tapped) return 'la créature n’est pas engagée';
+  if (b.ctrl !== 'A') return 'contrôleur : ' + b.ctrl;
+  const ty = MT.Rules.info(s.db, b).type;
+  if (!/Artifact Creature — Cyberman/.test(ty)) return 'type de la face cachée : ' + ty;
+  const pt = MT.Rules.pt(s, b);
+  if (pt.p !== 2 || pt.t !== 2) return 'force/endurance : ' + pt.p + '/' + pt.t + ' (2/2 attendu)';
+  // 2) fin de tour : B choisit « dégâts » → seule la créature-artefact (l'ours Cyberman) inflige 1 (Missy, non-artefact, rien)
+  s.turn.step = 'end'; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+  for (let i = 0; i < 10 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch0 = (s.choices || [])[0];
+  if (!ch0 || ch0.pid !== 'B') return 'aucun choix crapuleux posé à B';
+  const old = H.pickValue; H.pickValue = 'DBDamage';
+  try { H.resolve(s); } finally { H.pickValue = old; }
+  if (s.players.B.life !== 19) return 'B devrait perdre 1 PV : ' + s.players.B.life;
+  if (s.players.A.life !== 20) return 'A ne perd pas de PV : ' + s.players.A.life;
+  // 3) branche pioche : A pioche une carte, B garde ses PV
+  const s2 = H.game(db2); H.add(s2, 'A', key, 'battlefield'); H.add(s2, 'A', k('Ornithopter'), 'battlefield');
+  H.add(s2, 'A', k('Forest'), 'library');
+  const hand0 = s2.players.A.zones.hand.length;
+  s2.turn.step = 'end'; s2.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s2, 'F:Phase', { pid: 'A', step: 'end' });
+  H.pickValue = 'DBDraw'; try { H.resolve(s2); } finally { H.pickValue = old; }
+  if (s2.players.A.zones.hand.length !== hand0 + 1) return 'la branche pioche ne pioche pas';
+  if (s2.players.B.life !== 20) return 'branche pioche : B ne doit pas perdre de PV (' + s2.players.B.life + ')';
+  // 4) trois joueurs : les adversaires répondent l'un après l'autre au même choix crapuleux
+  const s3 = H.game3(db2); H.add(s3, 'A', key, 'battlefield'); H.add(s3, 'A', k('Ornithopter'), 'battlefield');
+  s3.turn.step = 'end'; s3.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s3, 'F:Phase', { pid: 'A', step: 'end' });
+  for (let i = 0; i < 10 && s3.stack.length && !(s3.choices || []).length; i++) MT.Rules.action(s3, (s3.prio && s3.prio.pid) || 'A', { type: 'pass' });
+  let ps = new Set((s3.choices || []).filter((c) => c.kind === 'pick').map((c) => c.pid));
+  if (!ps.has('B')) return 'choix crapuleux manquant pour B : ' + [...ps].join(',');
+  H.pickValue = 'DBDamage'; try { H.answer(s3); } finally { H.pickValue = old; }
+  ps = new Set((s3.choices || []).filter((c) => c.kind === 'pick').map((c) => c.pid));
+  if (!ps.has('C')) return 'choix crapuleux manquant pour C : ' + [...ps].join(',');
+  H.pickValue = 'DBDamage'; try { H.answer(s3); } finally { H.pickValue = old; }
+  if (s3.players.B.life !== 19 || s3.players.C.life !== 19) return 'en 3 joueurs : B=' + s3.players.B.life + ' C=' + s3.players.C.life + ' (19/19 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
