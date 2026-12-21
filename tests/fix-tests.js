@@ -44221,5 +44221,47 @@ t('Berg Strider : le mana {S} dépensé empêche le permanent ciblé de se déga
   return true;
 });
 
+
+// Bismuth Mindrender : « that player exiles cards … until they exile a nonland card. You may cast that card by
+// paying life equal to the spell's mana value rather than paying its mana cost. » Le script Forge écrit « that
+// spell's mana value » : la normalisation « that spell s » → « the spell s » évite une ligne ✋ alors que le
+// script fait tout. Épreuve d'effet : exil jusqu'au non-terrain, terrains exilés, PV perdus, carte sur le champ.
+t('Bismuth Mindrender : exil jusqu’à une carte non-terrain puis lancement payé en PV (sans ✋)', () => {
+  const s = H.game(db);
+  const mr = H.add(s, 'A', k('Bismuth Mindrender'), 'battlefield'); s.cards[mr].sick = false;
+  const l1 = H.add(s, 'B', k('Swamp'), 'library');
+  const l2 = H.add(s, 'B', k('Island'), 'library');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'library');
+  const reste = H.add(s, 'B', k('Forest'), 'library');
+  s.turn.pid = 'A'; s.turn.step = 'combat';
+  s.combat = { attackers: { [mr]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s, false);
+  H.resolve(s); // H.yes == true : « lancer la carte en payant 4 PV ? » accepté
+  const man = H.log(s, 30).filter((m) => /✋/.test(m));
+  if (man.length) return 'ligne ✋ alors que le script Forge décrit tout : ' + man[0].slice(0, 80);
+  const ex = s.players.B.zones.exile;
+  if (!ex.includes(l1) || !ex.includes(l2)) return 'les terrains révélés doivent être exilés : exil=' + JSON.stringify(ex);
+  if (s.players.B.zones.library.length !== 1 || s.players.B.zones.library[0] !== reste) return 'la bibliothèque doit s’arrêter à la 1re carte non-terrain (reste ' + s.players.B.zones.library.length + ' carte(s))';
+  if (H.zone(s, giant) !== 'battlefield' || s.cards[giant].ctrl !== 'A') return 'Hill Giant doit être sur le champ de bataille de A : zone=' + H.zone(s, giant) + ' ctrl=' + s.cards[giant].ctrl;
+  if (s.players.A.life !== 16) return 'PV de A = ' + s.players.A.life + ' (16 attendu : 4 de valeur de mana)';
+  return s.players.B.life === 16 ? true : 'PV de B = ' + s.players.B.life + ' (16 attendu)';
+});
+
+// Même déclencheur, réponse « non » : la carte non-terrain reste en exil et aucun PV n'est payé.
+t('Bismuth Mindrender : refus du lancement → la carte non-terrain reste en exil, aucun PV perdu', () => {
+  const s = H.game(db);
+  const mr = H.add(s, 'A', k('Bismuth Mindrender'), 'battlefield'); s.cards[mr].sick = false;
+  H.add(s, 'B', k('Swamp'), 'library');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'library');
+  s.turn.pid = 'A'; s.turn.step = 'combat';
+  s.combat = { attackers: { [mr]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  H.yes = false;
+  try { MT.Rules._combatDamage(s, false); H.resolve(s); } finally { H.yes = true; }
+  if (s.players.A.life !== 20) return 'A a payé des PV malgré le refus : ' + s.players.A.life + ' (20 attendu)';
+  if (H.zone(s, giant) !== 'exile') return 'Hill Giant devrait rester en exil : zone=' + H.zone(s, giant);
+  if (s.players.B.zones.library.length !== 0) return 'les cartes exilées ne doivent pas revenir en bibliothèque : ' + s.players.B.zones.library.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -10048,7 +10048,8 @@
       (m, list) => { const parts = (list.match(/(?:a|an) [a-z'’+-]+ counter/gi) || []).sort();
         return 'your choice of ' + parts.join(', ').replace(/, ([^,]*)$/, ', or $1'); });
     const choice = (t) => sortChoice(t).replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard') // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
-      .replace(/\bif a ([a-z' -]+?) card is revealed this way\b/g, 'if it s a $1 card'); // « if a creature card is revealed this way » = « if it's a creature card » (Portes de Durin, Tour de guet isolée, Urza) — fgNorm écrit « it s »
+      .replace(/\bif a ([a-z' -]+?) card is revealed this way\b/g, 'if it s a $1 card') // « if a creature card is revealed this way » = « if it's a creature card » (Portes de Durin, Tour de guet isolée, Urza) — fgNorm écrit « it s »
+      .replace(/\bthat spell s\b/g, 'the spell s'); // « paying life equal to that spell's mana value » (script Forge) = « the spell's mana value » (Oracle récent, Bismuth Mindrender) — sinon ✋ à tort
     let A = choice(fgNorm(all.replace(/ VERT /g, ' ')));
     const nName = name ? fgNorm(name) : '';
     const unifyName = (t) => nName ? String(t).split(nName).join('cardname') : String(t);
