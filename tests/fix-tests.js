@@ -47438,5 +47438,94 @@ t('Friday — Identity Thief : exiler une cible pour devenir sa copie, retour so
   return true;
 });
 
+// 1341. Friday — Incinerator of the Guilty : « Whenever this creature deals combat damage to a player, you may
+// collect evidence X. When you do, this creature deals X damage to each creature and planeswalker that player
+// controls. » Forge : ImmediateTrigger Cost$ CollectEvidence<X> (X choisi, cartes du cimetière de valeur de mana
+// totale ≥ X exilées), RememberSVarAmount$ X, DamageAll Count$TriggerRememberAmount. Prouve les 4 branches :
+// refus (rien), X = 4 (carte 4 exilée, 4 blessures aux créatures de B seulement), X = 0 (aucune carte, aucune
+// blessure) et X plafonné à la valeur de mana totale du cimetière.
+const incKey = 'x:incinerator-guilty';
+const incText = 'Flying, trample\nWhenever this creature deals combat damage to a player, you may collect evidence X. When you do, this creature deals X damage to each creature and planeswalker that player controls. (To collect evidence X, exile cards with total mana value X or greater from your graveyard.)';
+const incForge = [
+  'Name:Incinerator of the Guilty', 'ManaCost:4 R R', 'Types:Creature Dragon', 'PT:6/6', 'K:Flying', 'K:Trample',
+  'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigImmediateTrig | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, you may collect evidence X. When you do, CARDNAME deals X damage to each creature and each planeswalker that player controls. (To collect evidence X, exile cards with total mana value X or greater from your graveyard.)',
+  'SVar:TrigImmediateTrig:AB$ ImmediateTrigger | Cost$ CollectEvidence<X> | RememberSVarAmount$ X | Execute$ TrigDamage | TriggerDescription$ When you do, CARDNAME deals X damage to each creature and each planeswalker that player controls. (To collect evidence X, exile cards with total mana value X or greater from your graveyard.)',
+  'SVar:TrigDamage:DB$ DamageAll | NumDmg$ Count$TriggerRememberAmount | ValidCards$ Creature.ControlledBy Spawner>TriggeredTarget,Planeswalker.ControlledBy Spawner>TriggeredTarget',
+  'SVar:X:Count$xPaid',
+].join('\n');
+const incDb = Object.assign({}, db, {
+  [incKey]: { key: incKey, name: 'Incinerator of the Guilty', nameFr: null, type: 'Creature — Dragon', cost: '{4}{R}{R}', cmc: 6, power: '6', toughness: '6', text: incText, textFr: null, layout: 'normal', img: null, forge: incForge },
+});
+
+t('Friday — Incinerator of the Guilty : collect evidence X (coût à la résolution), puis X blessures aux créatures du joueur blessé', () => {
+  const cov = MT.Rules.coverage(incDb, incKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // gy = noms des cartes au cimetière de A (Hill Giant = valeur de mana 4, Grizzly Bears = 2)
+  const run = (yes, pickX, pickCards, gy) => {
+    const s = H.game(incDb); s.phase = 'game';
+    for (let i = 0; i < 3; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    const inc = H.add(s, 'A', incKey, 'battlefield');
+    const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const own = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const graveyard = (gy || []).map((nm) => H.add(s, 'A', k(nm), 'graveyard'));
+    MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[inc], pid: 'B', dmg: 6, combat: true });
+    const pass = () => MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    for (let i = 0; i < 20 && !(s.choices || []).some((q) => q.op && q.op.op === 'fgCollectCost'); i++) {
+      if ((s.choices || []).length) H.answer(s); else pass();
+    }
+    const ask = (s.choices || [])[0];
+    if (!ask || !ask.op || ask.op.op !== 'fgCollectCost') return { err: 'question de preuves absente : ' + JSON.stringify((s.choices || []).map((q) => q.op && q.op.op)) + ' | ' + H.log(s, 6) };
+    H.yes = yes; H.answer(s); H.yes = true;
+    let xOpts = null, multiOpts = null;
+    if (yes) {
+      const pk = (s.choices || [])[0];
+      if (!pk || !pk.op || pk.op.op !== 'fgCollectX') return { err: 'choix de X absent : ' + JSON.stringify((s.choices || []).map((q) => q.op && q.op.op)) };
+      xOpts = pk.options.length;
+      H.pickValue = String(pickX); H.answer(s); H.pickValue = null;
+      if (pickX > 0) {
+        const mp = (s.choices || [])[0];
+        if (!mp || !mp.op || mp.op.op !== 'fgCollectPick') return { err: 'choix des cartes à exiler absent : ' + JSON.stringify((s.choices || []).map((q) => q.op && q.op.op)) };
+        multiOpts = mp.items.length;
+        H.multiValues = pickCards ? pickCards(graveyard) : []; H.answer(s); H.multiValues = null;
+      }
+    }
+    H.resolve(s);
+    return { s, inc, giant, bears, own, graveyard, xOpts, multiOpts, log: H.log(s, 40) };
+  };
+  // 1) refus : rien n'est exilé, aucune blessure, aucune question restante
+  const n = run(false, 0, null, ['Hill Giant', 'Grizzly Bears']);
+  if (n.err) return '(refus) ' + n.err;
+  if ((n.s.choices || []).length) return '(refus) question restante : ' + JSON.stringify(n.s.choices.map((q) => q.op && q.op.op));
+  if (H.zone(n.s, n.graveyard[0]) !== 'graveyard' || H.zone(n.s, n.graveyard[1]) !== 'graveyard') return '(refus) des cartes ont été exilées';
+  if (H.zone(n.s, n.giant) !== 'battlefield' || H.zone(n.s, n.bears) !== 'battlefield') return '(refus) des créatures ont subi des blessures';
+  // 2) X = 4 : Hill Giant (valeur 4) exilé ; 4 blessures aux créatures de B (4/4 et 2/2 meurent), la nôtre reste
+  const y = run(true, 4, (g) => [g[0]], ['Hill Giant', 'Grizzly Bears']);
+  if (y.err) return '(X=4) ' + y.err;
+  if (y.xOpts !== 7) return '(X=4) 7 choix de X attendus (0..6), trouvé ' + y.xOpts;
+  if (y.multiOpts !== 2) return '(X=4) 2 cartes du cimetière proposées attendues, trouvé ' + y.multiOpts;
+  if (y.log.some((m) => /✋/.test(m))) return '(X=4) ✋ dans le journal : ' + y.log.filter((m) => /✋/.test(m)).join(' | ');
+  if ((y.s.choices || []).length) return '(X=4) question restante : ' + JSON.stringify(y.s.choices.map((q) => q.op && q.op.op));
+  if (H.zone(y.s, y.graveyard[0]) !== 'exile') return '(X=4) Hill Giant aurait dû être exilé : ' + H.zone(y.s, y.graveyard[0]);
+  if (H.zone(y.s, y.graveyard[1]) !== 'graveyard') return '(X=4) Grizzly Bears (2) ne devait pas être exilé';
+  if (H.zone(y.s, y.giant) !== 'graveyard' || H.zone(y.s, y.bears) !== 'graveyard') return '(X=4) les créatures de B devaient mourir : ' + H.zone(y.s, y.giant) + '/' + H.zone(y.s, y.bears) + ' | ' + y.log.slice(-6).join(' | ');
+  if (H.zone(y.s, y.own) !== 'battlefield') return '(X=4) notre créature ne devait pas subir les blessures';
+  // 3) X = 0 : aucune carte exilée, aucune blessure, la capacité réflexive se résout quand même
+  const z = run(true, 0, null, ['Hill Giant', 'Grizzly Bears']);
+  if (z.err) return '(X=0) ' + z.err;
+  if (H.zone(z.s, z.graveyard[0]) !== 'graveyard' || H.zone(z.s, z.graveyard[1]) !== 'graveyard') return '(X=0) des cartes ont été exilées';
+  if (H.zone(z.s, z.giant) !== 'battlefield' || H.zone(z.s, z.bears) !== 'battlefield') return '(X=0) des créatures devaient rester en vie';
+  if (!z.log.some((m) => /preuves 0/.test(m))) return '(X=0) journal sans « preuves 0 » : ' + z.log.slice(-5).join(' | ');
+  // 4) plafond : cimetière à 2 → X se choisit de 0 à 2 seulement ; X = 2 exilé, 2 blessures (2/2 meurt, 4/4 survit)
+  const w = run(true, 2, (g) => g, ['Grizzly Bears']);
+  if (w.err) return '(plafond) ' + w.err;
+  if (w.xOpts !== 3) return '(plafond) 3 choix de X attendus (0..2), trouvé ' + w.xOpts;
+  if (H.zone(w.s, w.graveyard[0]) !== 'exile') return '(plafond) Grizzly Bears aurait dû être exilé';
+  if (H.zone(w.s, w.giant) !== 'battlefield') return '(plafond) Hill Giant (4/4, 2 blessures) devait survivre : ' + H.zone(w.s, w.giant);
+  if (H.zone(w.s, w.bears) !== 'graveyard') return '(plafond) Grizzly Bears (2/2, 2 blessures) devait mourir';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

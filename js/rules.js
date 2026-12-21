@@ -10209,7 +10209,7 @@
       // « you may remove a … counter from it » : la description du déclencheur porte le « may » même sans
       // OptionalDecider$ You (Biting-Palm Ninja, Purestrain Genestealer).
       const subCtrCost = seen.size === 1 && fgSubCounterCost(p.Cost) && (sc.trig.some((t) => t.Execute === ref && t.OptionalDecider === 'You') || fgMayCostDesc(sc, ref));
-      if (p.Cost && !sacCost && !sacMixOk && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && (/^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || '')) || (String(sc.svar.X || '') === 'Count$xPaid' && (api0(p) === 'ImmediateTrigger.X' || fgMayCostDesc(sc, ref))))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME|Card)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?ExileAnyGrave<\d+\/[^>]+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^(?:\d+\s+)?Discard<1\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !sacMixOk && !tapXCost && !subCtrCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && (/^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || '')) || (String(sc.svar.X || '') === 'Count$xPaid' && (api0(p) === 'ImmediateTrigger.X' || fgMayCostDesc(sc, ref))))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^PayEnergy<[^>]+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(10, -1)) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/(?:Card\.TriggeredCards|CARDNAME|Card)>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?ExileAnyGrave<\d+\/[^>]+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^(?:\d+\s+)?Discard<1\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || (/^Blight<\d+>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost) || (/^CollectEvidence<X>$/.test(p.Cost) && fgAmountOk(sc, 'X') && fgMayCostDesc(sc, ref)) || (/^Discard<\d+\/Hand>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -11043,6 +11043,17 @@
           const dscBl = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
           addAsk(s, ctrl, `${St().cardName(s, me)} : blight ${nBl} (mettre ${nBl} marqueur(s) -1/-1 sur une de tes créatures) ? (« ${dscBl} »)`,
             { op: 'fgBlightCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, blight: nBl }, it.key);
+          return;
+        }
+        // « you may collect evidence X » (Incinerator of the Guilty) : coût payé à la résolution — le joueur
+        // choisit X (0 autorisé, sans exil), puis exile de son cimetière des cartes de valeur de mana totale ≥ X.
+        const ceC = /^CollectEvidence<([^>]+)>$/.exec(p.Cost || '');
+        if (ceC) {
+          const gyCE = (((s.players[ctrl] || {}).zones || {}).graveyard || []).filter((id) => s.cards[id]);
+          const totCE = gyCE.reduce((a, id) => a + ((s.db[s.cards[id].key] || {}).cmc || 0), 0);
+          const dscCE = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : rassembler des preuves ? (« ${dscCE} »)`,
+            { op: 'fgCollectCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, max: totCE }, it.key);
           return;
         }
         // « you may discard all the cards in your hand. If you do, draw that many cards. » (Forgotten Creation) :
@@ -22810,6 +22821,24 @@
       if (o.rest && o.it) { const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (fe && fe.sc && fe.sc.svar && fe.sc.svar[o.rest]) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
       return;
     }
+    if (o.op === 'fgCollectPick') { // cartes exilées pour « collect evidence X » (Incinerator of the Guilty)
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
+      const gyP = (((s.players[ch.pid] || {}).zones || {}).graveyard || []);
+      const valid = new Set((ch.items || []).map((x) => x.v).filter((id) => gyP.includes(id) && s.cards[id]));
+      const ids = (Array.isArray(values) ? values : (values ? [values] : [])).filter((v) => valid.has(v));
+      const mv = (id) => ((s.db[s.cards[id].key] || {}).cmc || 0);
+      const tot = ids.reduce((a, id) => a + mv(id), 0);
+      const need = o.n || 0;
+      if (tot < need) {
+        warn(s, ch.pid, `Il faut exiler des cartes de valeur de mana totale ${need} ou plus.`, []);
+        addMulti(s, ch.pid, ch.q, (ch.items || []).filter((x) => valid.has(x.v)), ch.op, ch.key);
+        return true;
+      }
+      for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner || ch.pid, id, { zone: 'exile' }, true); L(s, ch.pid, `${pn(s, ch.pid)} exile §0 du cimetière (preuves).`, [cc.key]); }
+      me.fgExCards = ids;
+      forgeRun(s, Object.assign({}, o.it, { x: need, xPaid: need }), fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+      return true;
+    }
     if (o.op === 'fgExileGravePick') { // cartes choisies pour le coût « ExileFromGrave<N/filtre> »
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
       const gyP = (((s.players[ch.pid] || {}).zones || {}).graveyard || []);
@@ -24046,6 +24075,24 @@
       forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
       return true;
     }
+    if (o.op === 'fgCollectX') { // X choisi pour « collect evidence X » (Incinerator of the Guilty)
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
+      const n = Math.max(0, parseInt(value, 10) || 0);
+      const gyC = (((s.players[ch.pid] || {}).zones || {}).graveyard || []).filter((id) => s.cards[id]);
+      if (n > 0 && gyC.reduce((a, id) => a + ((s.db[s.cards[id].key] || {}).cmc || 0), 0) < n) {
+        L(s, ch.pid, `Cimetière insuffisant pour rassembler des preuves ${n} (§0).`, [ch.key], 'sys'); return true;
+      }
+      if (!n) {
+        L(s, ch.pid, `${pn(s, ch.pid)} rassemble des preuves 0 (aucune carte exilée, §0).`, [ch.key]);
+        forgeRun(s, Object.assign({}, o.it, { x: 0, xPaid: 0 }), fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+        return true;
+      }
+      const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
+      addMulti(s, ch.pid, `§0 : choisis les cartes à exiler (valeur de mana totale ≥ ${n}).`,
+        gyC.map((id) => ({ v: id, key: s.cards[id].key, label: nm(id), sel: false })),
+        { op: 'fgCollectPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, n }, ch.key);
+      return true;
+    }
     if (o.op === 'fgExilePick') { // carte exilée du cimetière pour le coût ExileFromGrave
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
       const ec = s.cards[value]; if (!ec || zoneOf(s, value) !== 'graveyard') return false;
@@ -25273,6 +25320,16 @@
       }
       if (canEx) fgForageExileAsk(s, ch.pid, Object.assign({ op: 'fgForageExile' }, base), ch.key);
       else fgForageFoodAsk(s, ch.pid, Object.assign({ op: 'fgForageFood' }, base), ch.key);
+      return;
+    }
+    if (o.op === 'fgCollectCost') { // « you may collect evidence X » (Incinerator of the Guilty) : X choisi, puis cartes exilées
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne rassemble pas de preuves (§0).`, [ch.key]); return; }
+      const mx = Math.max(0, o.max || 0);
+      addPick(s, ch.pid, `§0 : combien de preuves (X) rassembler ? (exiler des cartes du cimetière, valeur de mana totale ≥ X)`,
+        Array.from({ length: mx + 1 }, (_, z) => String(z)),
+        { op: 'fgCollectX', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti }, ch.key,
+        mx + 1, Array.from({ length: mx + 1 }, (_, z) => (z ? `X = ${z}` : 'X = 0 (aucune carte)')));
       return;
     }
     if (o.op === 'fgBlightCost') { // « you may blight N » : choisir la créature qui recevra les marqueurs -1/-1
