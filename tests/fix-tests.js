@@ -46109,5 +46109,65 @@ t('Erestor of the Council : adversaire même vote → Trésor ; vote différent 
   return true;
 });
 
+// Friday — Eumidian Wastewaker : Defined$ TriggeredDefendingPlayer & You sur ChooseCard (un choix par
+// joueur, parmi sa main et ses permanents pouvant être sacrifiés), DiscardValid$ Card.ChosenCard,
+// SacrificeAll ChosenCardStrict, X = terres choisies au cimetière. Chaque joueur défausse une carte de sa
+// main ou sacrifie un permanent ; tu pioches une carte par carte de terrain ainsi mise au cimetière.
+t('Eumidian Wastewaker : chacun défausse ou sacrifie, pioche par terrain mis au cimetière', () => {
+  const key = 'x:eumidian';
+  const forge = 'Name:Eumidian Wastewaker\n' +
+    'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigChoose | TriggerZones$ Battlefield | TriggerDescription$ Whenever this creature attacks, you and defending player each discard a card or sacrifice a permanent. You draw a card for each land card put into a graveyard this way.\n' +
+    'SVar:TrigChoose:DB$ ChooseCard | Defined$ TriggeredDefendingPlayer & You | Mandatory$ True | Choices$ Card.inZoneHand,Permanent.CanBeSacrificedBy | ChoiceZone$ Hand,Battlefield | ControlledByPlayer$ Chooser | ChoiceTitle$ Choose a card or permanent | AILogic$ WorstCard | SubAbility$ DBDiscard\n' +
+    'SVar:DBDiscard:DB$ Discard | Mode$ TgtChoose | Defined$ TriggeredDefendingPlayer & You | DiscardValid$ Card.ChosenCard | SubAbility$ DBSac\n' +
+    'SVar:DBSac:DB$ SacrificeAll | ValidCards$ Card.ChosenCardStrict | SubAbility$ DBDraw\n' +
+    'SVar:DBDraw:DB$ Draw | NumCards$ X | SubAbility$ DBCleanup\n' +
+    'SVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True\n' +
+    'K:Encore:6 B B\n' +
+    'SVar:X:Count$ValidGraveyard Land.ChosenCard';
+  const text = 'Whenever this creature attacks, you and defending player each discard a card or sacrifice a permanent. You draw a card for each land card put into a graveyard this way.';
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Eumidian Wastewaker', type: 'Creature — Insect Cleric', cost: '{2}{B}{B}', cmc: 4, power: '4', toughness: '4', text, forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const run = (setup) => {
+    const s = H.game(db2);
+    s.turn = { pid: 'A', n: 1, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    const atk = H.add(s, 'A', key, 'battlefield');
+    for (let i = 0; i < 4; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    const sp = setup(s), pick = sp.pick || {};
+    H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 80; i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0]; const want = pick[ch.pid];
+        if (ch.op && ch.op.op === 'fgCard' && want && (ch.items || []).some((x) => x.v === want)) MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [want] });
+        else H.answer(s);
+        continue;
+      }
+      if ((s.stack || []).length) { H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' }); continue; }
+      break;
+    }
+    return { s, sp, atk, log: H.log(s, 60) };
+  };
+  // 1. A défausse un terrain de sa main, B sacrifie un terrain : deux terrains au cimetière → A pioche 2.
+  const d = run((s) => { const fa = H.add(s, 'A', k('Forest'), 'hand'); const fb = H.add(s, 'B', k('Forest'), 'battlefield'); return { fa, fb, pick: { A: fa, B: fb } }; });
+  if (d.log.some((l) => /✋/.test(l))) return '(1) ✋ dans le journal : ' + d.log.filter((l) => /✋/.test(l)).join(' | ');
+  if (!d.s.players.A.zones.graveyard.includes(d.sp.fa)) return '(1) A n’a pas défaussé sa forêt';
+  if (!d.s.players.B.zones.graveyard.includes(d.sp.fb)) return '(1) B n’a pas sacrifié sa forêt';
+  if (d.s.players.A.zones.hand.length !== 2) return '(1) A doit piocher 2 cartes (main ' + d.s.players.A.zones.hand.length + ')';
+  // 2. A sacrifie une créature (pas un terrain), B défausse une créature : aucun terrain → A ne pioche rien.
+  const n = run((s) => { const ca = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); const hb = H.add(s, 'B', k('Hill Giant'), 'hand'); return { ca, hb, pick: { A: ca, B: hb } }; });
+  if (n.log.some((l) => /✋/.test(l))) return '(2) ✋ dans le journal : ' + n.log.filter((l) => /✋/.test(l)).join(' | ');
+  if (!n.s.players.A.zones.graveyard.includes(n.sp.ca)) return '(2) la créature de A n’a pas été sacrifiée';
+  if (!n.s.players.B.zones.graveyard.includes(n.sp.hb)) return '(2) la carte de B n’a pas été défaussée';
+  if (n.s.players.A.zones.hand.length !== 0) return '(2) A ne doit rien piocher (main ' + n.s.players.A.zones.hand.length + ')';
+  // 3. Un seul terrain mis au cimetière (B défausse un terrain, A sacrifie une créature) → A pioche 1.
+  const u = run((s) => { const ca = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); const fb = H.add(s, 'B', k('Forest'), 'hand'); return { ca, fb, pick: { A: ca, B: fb } }; });
+  if (u.log.some((l) => /✋/.test(l))) return '(3) ✋ dans le journal : ' + u.log.filter((l) => /✋/.test(l)).join(' | ');
+  if (u.s.players.A.zones.hand.length !== 1) return '(3) A doit piocher 1 carte (main ' + u.s.players.A.zones.hand.length + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

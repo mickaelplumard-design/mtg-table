@@ -407,7 +407,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?)$/; // « Time Lord » : sous-type en deux mots (cartes Doctor Who)
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|sharesAllCardTypesWithOther(?: [A-Za-z]+)?|DamagedBy (?:Equipped|Self|Enchanted|Source)|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard|YourLibrary)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|RememberedPlayerOwn|escaped|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsSaddled|IsMonstrous|IsGoaded|CrewedBySourceThisTurn|AdventureCard|suspended|harnessed|SaddledThisTurn|CrewedThisTurn|inZoneBattlefield|inZoneStack|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DiscardedThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|hadToAttackThisCombat|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy EnchantedController|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|ControlledBy TargetedController|ControlledBy TriggeredSpellAbilityTargetsOrController|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TargetedOrController|ControlledBy TriggeredTarget|ControlledBy Spawner>TriggeredTarget|ControlledBy ParentTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Self|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)(?:X|[A-Z])|totalPT_?(?:GE|LE|EQ|GT|LT)(?:X|\d+)|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|countersReceivedThisTurn_(GE|LE|EQ|GT|LT)\d+_[A-Za-z0-9]+(?:_(?:You|Opponent))?|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|ChosenCardStrict|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|sharesAllCardTypesWithOther(?: [A-Za-z]+)?|DamagedBy (?:Equipped|Self|Enchanted|Source)|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard|YourLibrary)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|RememberedPlayerOwn|escaped|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsSaddled|IsMonstrous|IsGoaded|CrewedBySourceThisTurn|AdventureCard|suspended|harnessed|SaddledThisTurn|CrewedThisTurn|inZoneBattlefield|inZoneStack|CanBeSacrificedBy|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DiscardedThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|hadToAttackThisCombat|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy EnchantedController|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|ControlledBy TargetedController|ControlledBy TriggeredSpellAbilityTargetsOrController|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TargetedOrController|ControlledBy TriggeredTarget|ControlledBy Spawner>TriggeredTarget|ControlledBy ParentTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Self|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)(?:X|[A-Z])|totalPT_?(?:GE|LE|EQ|GT|LT)(?:X|\d+)|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|countersReceivedThisTurn_(GE|LE|EQ|GT|LT)\d+_[A-Za-z0-9]+(?:_(?:You|Opponent))?|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|ChosenCardStrict|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'bobblehead', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const FG_LTYPES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'lair', 'locus', 'cave', 'sphere', 'town', 'tower', 'mine', 'power-plant']); // sous-types de terrain (« Card.Gate », Nine-Fingers Keene)
@@ -838,6 +838,7 @@
           return fgNorm(dd.name || '') === nm || fgNorm(dd.nameFr || '') === nm || fgNorm(c.key) === nm; }
         if (x === 'inZoneBattlefield') return zoneOf(s, c.id) === 'battlefield';
         if (x === 'inZoneHand' || x === 'inZoneLibrary') return (o.lkiZone || zoneOf(s, c.id)) === (x === 'inZoneHand' ? 'hand' : 'library'); // choix « une carte de ta main ou la carte du dessus » (Eladamri, Korvecdal) ; lkiZone : TriggeredCardLKI$Valid Card.inZoneLibrary (Fblthp, the Lost) = zone d'où la carte vient d'arriver
+        if (x === 'CanBeSacrificedBy') return zoneOf(s, c.id) === 'battlefield' && !info(s.db, c).rmods.some((mm) => mm.k === 'cantSac'); // permanent qu'on peut sacrifier
         // « Card.inRealZone Graveyard » (Mimic Vat : la carte du déclencheur est bien au cimetière) :
         // le filtre porte sur la zone RÉELLE de l'objet. La forme collée « inRealZoneBattlefield » reste
         // hors de FG_PROP : la reconnaître basculerait des dizaines de cartes sur leur déclencheur Forge.
@@ -10123,7 +10124,7 @@
       }
       if (api === 'Dig' && p.LibraryPosition && p.DestinationZone === 'Library' && !/^(0|-1)$/.test(p.LibraryPosition)) return 'r15'; // dessus / dessous gérés, milieu non
       if (api === 'Discard' && p.Mode && !/^(TgtChoose|Random|Hand|RevealYouChoose|YouChoose)$/.test(p.Mode)) return 'r15';
-      if (api === 'Discard' && (p.DiscardValid || p.Mode === 'RevealYouChoose') && (p.Mode !== 'RevealYouChoose' || (p.NumCards && p.NumCards !== '1') || p.RememberDiscarded || (p.DiscardValid && !fgKnown(p.DiscardValid)))) return 'r15';
+      if (api === 'Discard' && (p.DiscardValid || p.Mode === 'RevealYouChoose') && !(p.DiscardValid && /ChosenCard/.test(String(p.DiscardValid)) && fgKnown(p.DiscardValid) && !p.RememberDiscarded) && (p.Mode !== 'RevealYouChoose' || (p.NumCards && p.NumCards !== '1') || p.RememberDiscarded || (p.DiscardValid && !fgKnown(p.DiscardValid)))) return 'r15';
       for (const k of ['CheckSVar', 'ConditionCheckSVar']) if (p[k] != null && !fgAmountOk(sc, p[k])) return 'condition ' + p[k];
       for (const k of ['SVarCompare', 'ConditionSVarCompare', 'PresentCompare', 'ConditionCompare', 'RepeatSVarCompare']) if (p[k] != null && !(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p[k]) && (/\d$/.test(p[k]) || fgAmountOk(sc, p[k].slice(2))))) return 'comparaison ' + p[k];
       if (p.RepeatCheckSVar != null && !fgAmountOk(sc, p.RepeatCheckSVar)) return 'condition ' + p.RepeatCheckSVar;
@@ -11964,6 +11965,22 @@
         }
         case 'Discard': {
           const n = p.NumCards ? amt('NumCards') : 1;
+          // « each discard the chosen card » (Eumidian Wastewaker : DiscardValid$ Card.ChosenCard) :
+          // chaque joueur désigné défausse la carte choisie pour lui, si elle est encore dans sa main —
+          // aucune question, le choix a déjà été fait. Une carte choisie sur le champ est sacrifiée par SacrificeAll.
+          if (p.DiscardValid && /ChosenCard/.test(String(p.DiscardValid))) {
+            const chIds = ((cardOf(me.id) || me).chosenCards || []).slice();
+            for (const q of players('You')) {
+              for (const id of chIds) {
+                const c = s.cards[id];
+                if (!c || !(s.players[q].zones.hand || []).includes(id) || !fgValid(s, me, p.DiscardValid, { card: c })) continue;
+                St().moveCard(s, q, id, { zone: 'graveyard' }, true);
+                L(s, q, `${pn(s, q)} défausse §0.`, [c.key]);
+                fire(s, 'oppdiscard', { pid: q, card: c });
+              }
+            }
+            break;
+          }
           if (fgDiscOpt) { // « Chaque adversaire peut se défausser d'une carte… » / « … sa main » (Professor Onyx, Ruin Grinder) : chacun répond pour lui-même
             it.fgOD = { qs: players('You'), i: 0, srcId: me.id, sc, sub: p.SubAbility || null, mode: p.Mode || 'TgtChoose', num: n, mem: p.RememberDiscardingPlayers === 'True', lki: ctx.lki, ti: ctx.ti, last: ctx.last };
             fgOptDiscNext(s, it);
@@ -14391,6 +14408,34 @@
           break;
         }
         case 'ChooseCard': {
+          // « you and defending player each discard a card or sacrifice a permanent » (Eumidian Wastewaker) :
+          // Defined$ A & B = chacun des joueurs désignés choisit pour lui-même, dans ses propres zones
+          // (ChoiceZone$ Hand,Battlefield ; ControlledByPlayer$ Chooser), puis la suite une seule fois.
+          if (/ & /.test(String(p.Defined || ''))) {
+            const pids = [...new Set(String(p.Defined).split(' & ').flatMap((d) => defd(d.trim()).map((o) => o.pid)).filter((q) => q && s.players[q]))];
+            if (!pids.length) break;
+            const zs = String(p.ChoiceZone || 'Battlefield').split(',').map((z) => z.trim()).filter(Boolean);
+            const body0 = cardOf(me.id) || me; body0.chosenCards = [];
+            const opened = fgWait(s, pids, (q, then) => {
+              let pool = [];
+              for (const z of zs) {
+                if (z === 'Battlefield') pool = pool.concat(bfCards(s));
+                else if (z === 'Stack') pool = pool.concat((s.stack || []).filter((x) => x.kind === 'spell' && !x.copy && s.cards[x.cardId]).map((x) => s.cards[x.cardId]));
+                else pool = pool.concat(((s.players[q] || { zones: {} }).zones[z.toLowerCase()] || []).map((id) => s.cards[id]).filter(Boolean));
+              }
+              let cands = pool.filter((c) => c && fgValid(s, me, p.Choices || 'Card', { card: c, cho: q, tp: it.ctxPid }));
+              if (p.ControlledByPlayer === 'Chooser' || p.ControlledByPlayer === 'You') cands = cands.filter((c) => {
+                const zc = zoneOf(s, c.id);
+                return zc === 'battlefield' ? c.ctrl === q : ((s.players[q] || { zones: {} }).zones[zc] || []).includes(c.id);
+              });
+              if (!cands.length) return;
+              const items = cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: p.Mandatory === 'True' && j === 0 }));
+              addMulti(s, q, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis une carte'} (${pn(s, q)})`, items,
+                { op: 'fgCard', n: 1, mand: p.Mandatory === 'True', mem: false, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: null, g: then && then.op === 'fgRest' ? then.g : null }, me.key);
+            }, { it, ref: p.SubAbility || null, srcId: me.id, mem: false, lki: ctx.lki, ti: ctx.ti, last: ctx.last });
+            if (opened) return;
+            break;
+          }
           // « each player may put two +1/+1 counters on a creature they control » (Agitator Ant) :
           // un choix par joueur, chacun parmi SES permanents, puis la suite une seule fois
           if (p.Defined === 'Player') {
