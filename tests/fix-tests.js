@@ -41772,5 +41772,71 @@ t('Raiding Schemes : la conspiration engage deux créatures de couleur partagée
   return true;
 });
 
+// Vedalken Squirrel-Whacker : « As this creature enters, roll a six-sided die twice. Its base power becomes the
+// first result and its base toughness becomes the second result. » puis « If you would roll one or more six-sided
+// dice, instead roll them and you may exchange one result with this creature's base power or base toughness. »
+const VSQ_DB = {
+  vsqT: { key: 'vsqT', name: 'Vedalken Squirrel-Whacker', type: 'Creature — Vedalken Guest', cost: '{3}{U}', cmc: 4, power: '*', toughness: '*',
+    text: "As this creature enters, roll a six-sided die twice. Its base power becomes the first result and its base toughness becomes the second result.\nIf you would roll one or more six-sided dice, instead roll them and you may exchange one result with this creature's base power or base toughness.",
+    forge: `Name:Vedalken Squirrel-Whacker
+K:ETBReplacement:Other:TrigRoll
+SVar:TrigRoll:DB$ RollDice | ResultSVar$ diePwr | SubAbility$ RollTough | SpellDescription$ As CARDNAME enters, roll a six-sided die twice. Its base power becomes the first result and its base toughness becomes the second result.
+SVar:RollTough:DB$ RollDice | ResultSVar$ dieTgn | SubAbility$ DBAnimate
+SVar:DBAnimate:DB$ Animate | Defined$ Self | Power$ diePwr | Toughness$ dieTgn | Duration$ Permanent
+R:Event$ RollDice | ActiveZones$ Battlefield | ValidPlayer$ You | ValidSides$ 6 | ReplaceWith$ SwapRoll | Description$ If you would roll one or more six-sided dice, instead roll them and you may exchange one result with this creature's base power or base toughness.
+SVar:SwapRoll:DB$ ReplaceEffect | VarName$ DicePTExchanges | VarType$ CardSet | VarValue$ Self` },
+};
+t('Lot 844 : Vedalken Squirrel-Whacker — deux d6 à l\'arrivée posent la force et l\'endurance de base (3/5, pas 5/5)', () => {
+  const s = H.game(Object.assign({}, db, VSQ_DB)); s.stack = []; s.choices = [];
+  let i = 0; const orig = Math.random; const seq = [3, 5];
+  Math.random = () => { const v = seq[Math.min(i, seq.length - 1)]; i++; return (v - 1) / 6 + 0.0001; };
+  const id = H.add(s, 'A', 'vsqT', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  Math.random = orig;
+  if (H.zone(s, id) !== 'battlefield') return 'la créature devait rester au champ de bataille (anim effacée par la remise à zéro de l\'entrée ?) : ' + H.zone(s, id);
+  const p = MT.Rules.pt(s, s.cards[id]);
+  if (p.p !== 3 || p.t !== 5) return 'force/endurance de base = ' + p.p + '/' + p.t + ' au lieu de 3/5';
+  return true;
+});
+t('Lot 844 : Vedalken Squirrel-Whacker — un d6 lancé ensuite peut être échangé contre la force de base (dé 6 → 3)', () => {
+  const setup = (choice) => {
+    const s = H.game(Object.assign({}, db, VSQ_DB)); s.stack = []; s.choices = [];
+    let i = 0, seq = [3, 5]; const orig = Math.random;
+    Math.random = () => { const v = seq[Math.min(i, seq.length - 1)]; i++; return (v - 1) / 6 + 0.0001; };
+    const id = H.add(s, 'A', 'vsqT', 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    H.resolve(s);
+    if (MT.Rules.pt(s, s.cards[id]).p !== 3) { Math.random = orig; return { err: 'la pose 3/5 a échoué' }; }
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    i = 0; seq = [6];
+    const sd = H.add(s, 'A', k('Six-Sided Die'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: sd, free: true });
+    H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bear }] });
+    for (let q = 0; q < 10 && s.stack.length && !(s.choices || []).length; q++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    Math.random = orig;
+    const ch = (s.choices || []).find((c) => c.op && c.op.op === 'rollSwapPt');
+    if (!ch) return { err: 'question d\'échange absente pour un d6' };
+    if (choice !== 'none' && !(ch.options || []).includes(id + ':p:0')) return { err: 'option de force de base absente : ' + JSON.stringify(ch.options) };
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: choice === 'none' ? 'none' : id + ':p:0' });
+    H.resolve(s);
+    MT.Rules.sba(s); // destructions dues aux blessures (l'ours 2/2 à 3 blessures)
+    return { s, id, bear };
+  };
+  // Échange : la force de base devient 6, le dé vaut 3 (3 blessures et 3 PV gagnés) au lieu de 6 (exil).
+  const a = setup('p'); if (a.err) return a.err;
+  const pa = MT.Rules.pt(a.s, a.s.cards[a.id]);
+  if (pa.p !== 6 || pa.t !== 5) return 'la force de base devait devenir 6 : ' + pa.p + '/' + pa.t;
+  if (H.zone(a.s, a.bear) !== 'graveyard') return 'le dé échangé (3) devait tuer l\'ours 2/2 : zone ' + H.zone(a.s, a.bear);
+  if (a.s.players.A.life !== 23) return 'Six-Sided Die devait faire gagner 3 PV : ' + a.s.players.A.life;
+  // Refus : le résultat 6 exilie l'ours et la créature reste 3/5.
+  const b = setup('none'); if (b.err) return b.err;
+  const pb = MT.Rules.pt(b.s, b.s.cards[b.id]);
+  if (pb.p !== 3 || pb.t !== 5) return 'sans échange, la créature devait rester 3/5 : ' + pb.p + '/' + pb.t;
+  if (H.zone(b.s, b.bear) !== 'exile') return 'sans échange, le 6 devait exiler l\'ours : zone ' + H.zone(b.s, b.bear);
+  if (b.s.players.A.life !== 20) return 'sans échange, aucun PV gagné : ' + b.s.players.A.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

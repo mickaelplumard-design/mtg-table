@@ -1285,6 +1285,11 @@
     if (p.Event === 'BeginPhase' && p.Phase === 'Draw' && p.Skip === 'True' && only(['ValidPlayer', 'Phase', 'Skip']) && /^(You|Opponent|Player)$/.test(p.ValidPlayer || '')) return { k: 'skipph' };
     // « If you would roll a die, roll an additional die and ignore the lowest » (Barbarian Class)
     if (p.Event === 'RollDice' && only(['ValidPlayer']) && p.ValidPlayer === 'You' && body && body.DB === 'ReplaceEffect' && body.VarName === 'Number' && /Plus\.1$/.test(body.VarValue || '') && body.SubAbility === 'IgnoreLowest') return { k: 'roll' };
+    // « If you would roll one or more six-sided dice, instead roll them and you may exchange one result
+    // with CARDNAME's base power or base toughness » (Vedalken Squirrel-Whacker)
+    if (p.Event === 'RollDice' && only(['ValidPlayer', 'ValidSides']) && p.ValidPlayer === 'You' && /^6$/.test(String(p.ValidSides || ''))
+      && body && body.DB === 'ReplaceEffect' && body.VarName === 'DicePTExchanges' && body.VarType === 'CardSet' && body.VarValue === 'Self'
+      && Object.keys(body).every((k) => ['DB', 'VarName', 'VarType', 'VarValue'].includes(k))) return { k: 'roll', swapPt: true };
     // « The next time target player would roll one or more dice this turn, instead they roll that many dice plus one
     // and you choose one of those rolls to ignore » (Bamboozling Beeble) : remplacement à usage unique porté par
     // un effet, la cible mémorisée (Player.IsRemembered) désigne le lanceur ; la chaîne IgnoreChosen demande le choix.
@@ -12648,9 +12653,25 @@
             if (vp === 'Player.IsRemembered') return (o.fgMemP || []).includes(ctrl);
             return o.ctrl === ctrl;
           });
-          const lowR = rollRs.filter(([, , r]) => !r.choose), chR = rollRs.filter(([, , r]) => r.choose);
+          const lowR = rollRs.filter(([, , r]) => !r.choose && !r.swapPt), chR = rollRs.filter(([, , r]) => r.choose);
           if (lowR.length) { for (let j = 0; j < lowR.length; j++) rolls.push(1 + Math.floor(Math.random() * sides)); rolls.sort((a, b) => b - a); const ig = rolls.splice(k); L(s, ctrl, `🎲 Dé(s) en plus : ${ig.join(', ')} ignoré(s) (le plus faible).`, []); }
           const md = p.Modifier ? amt('Modifier') : 0;
+          // « If you would roll one or more six-sided dice, instead roll them and you may exchange one result
+          // with CARDNAME's base power or base toughness » (Vedalken Squirrel-Whacker) : échange facultatif
+          const swapR = sides === 6 ? rollRs.filter(([, , r]) => r.swapPt) : [];
+          if (swapR.length && !it.dry) {
+            const opts = [], labs = [];
+            for (const so of swapR.map((x) => x[0])) { const bp = basePtOf(s, so); if (!bp || !onBf(so)) continue;
+              rolls.forEach((r, j) => { const w = (rolls.length > 1 ? ` (dé ${j + 1})` : '') + (swapR.length > 1 ? ` [${St().cardName(s, so)}]` : '');
+                if (r !== bp.p) { opts.push(so.id + ':p:' + j); labs.push(`Échanger avec la force de base de ${St().cardName(s, so)} : le dé devient ${bp.p} (${St().cardName(s, so)} devient ${r}/${bp.t})${w}`); }
+                if (r !== bp.t) { opts.push(so.id + ':t:' + j); labs.push(`Échanger avec l'endurance de base de ${St().cardName(s, so)} : le dé devient ${bp.t} (${St().cardName(s, so)} devient ${bp.p}/${r})${w}`); } });
+            }
+            if (opts.length) {
+              addPick(s, ctrl, `🎲 Résultat : ${rolls.join(', ')}. Échanger un résultat avec la force ou l'endurance de base de ${St().cardName(s, me)} ?`, ['none'].concat(opts),
+                { op: 'rollSwapPt', rolls, then: { fg: true, it, p, md, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last } }, me.key, 0, ['Ne rien échanger'].concat(labs));
+              return;
+            }
+          }
           if (chR.length) { // « … roll that many dice plus one. You choose one of those rolls to ignore. » (Bamboozling Beeble)
             for (let j = 0; j < chR.length; j++) rolls.push(1 + Math.floor(Math.random() * sides));
             const em = chR[0][0]; s.fgEmb = (s.fgEmb || []).filter((x) => x !== em.id); // remplacement à usage unique
@@ -20564,7 +20585,7 @@
         addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis une capacité (1/2)`, abs, { op: 'chooseKw', id: c.id, list: abs, second: false }, c.key, 0, abs.map(lab));
       } } }
     // « As CARDNAME enters, choose … » : remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>)
-    let forgeChoseCreatureType = false;
+    let forgeChoseCreatureType = false, etbAnim = null;
     if (s.phase === 'game' && c.ctrl && !c.etbDone) {
       const fm = /^K:ETBReplacement:Other:(\w+)$/m.exec(String((s.db[c.key] || {}).forge || ''));
       if (fm) {
@@ -20574,6 +20595,7 @@
           forgeChoseCreatureType = !!(entry && entry.DB === 'ChooseType' && entry.Type === 'Creature');
           c.etbDone = true;
           forgeRun(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, targets: [], text: '', fgRef: fm[1], x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : 0)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : 0)) }, sc2, fm[1], { me: c, src: c, lki: [], ti: 0 });
+          if (c.anim) etbAnim = c.anim; // « As CARDNAME enters … its base power becomes … » (Animate Permanent) : la remise à zéro ci-dessous ne doit pas l'effacer
         }
       }
     }
@@ -20582,6 +20604,7 @@
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = attachedTo || (from === 'stack' ? c.attachedTo : null);
     if (attachedTo) c.attachRev = (c.attachRev || 0) + 1;
     c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
+    if (etbAnim) c.anim = etbAnim;
     if (c.enterKw) { if (from === 'stack') c.permKw = Object.assign({}, c.permKw, c.enterKw); c.enterKw = null; } // octroi durable reçu comme sort (Animate Keywords$ Permanent)
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
@@ -22801,6 +22824,15 @@
         if (o.first == null) { pickB(value); const ids = s.players[o.gy].zones.graveyard.slice(); return addPick(s, ch.pid, `Entretien cumulatif : deuxième carte du cimetière de ${pn(s, o.gy)}`, ids, Object.assign({}, o, { first: value }), c.key, 0, ids.map((x) => St().cardName(s, s.cards[x]))), true; }
         pickB(value); cuStep(s, ch.pid, c, sp, o.left - 1); return true; }
       cuUnit(s, ch.pid, c, sp, value); cuStep(s, ch.pid, c, sp, o.left - 1); return true; }
+    if (o.op === 'rollSwapPt') { const v = String(value); if (!(ch.options || []).includes(v)) return false; const rolls = o.rolls.slice();
+      if (v !== 'none') { const [cid, st, j0s] = v.split(':'); const j0 = Number(j0s); const sc2 = s.cards[cid]; const bp = sc2 && rolls[j0] != null ? basePtOf(s, sc2) : null;
+        if (bp) { const r0 = rolls[j0];
+          if (st === 'p') { rolls[j0] = bp.p; sc2.anim = Object.assign({}, sc2.anim || {}, { p: r0, t: bp.t }); }
+          else { rolls[j0] = bp.t; sc2.anim = Object.assign({}, sc2.anim || {}, { p: bp.p, t: r0 }); }
+          L(s, ch.pid, `🎲 ${pn(s, ch.pid)} échange le résultat ${r0} contre ${st === 'p' ? 'la force' : "l'endurance"} de base de §0 : le dé devient ${rolls[j0]} et §0 devient ${sc2.anim.p}/${sc2.anim.t}.`, [sc2.key], 'roll'); } }
+      const th = o.then || {};
+      if (th.fg) { const me = s.cards[th.srcId]; const fe = me && fgEntry(s, th.it); if (me && fe) rollFinFg(s, th.it, fe.sc, th.p, ch.pid, rolls, th.md || 0, me, { me, src: me, lki: th.lki || [], ti: th.ti || 0, last: th.last }, true); return true; }
+      return true; }
     if (o.op === 'rollIgnore') { const v = String(value); if (!(ch.options || []).includes(v)) return false; const j0 = Number(v); const rest = o.rolls.filter((_, j) => j !== j0);
       L(s, ch.pid, `🎲 ${pn(s, ch.pid)} ignore le résultat ${o.rolls[j0]} (reste ${rest.join(' + ')}).`, [], 'roll');
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it);
@@ -23933,8 +23965,17 @@
   // ---------- Actions basées sur l'état ----------
   // Ascend : 10 permanents ou plus → bénédiction de la cité (pour toute la partie).
   // « After you roll a die, you may pay 1 life. If you do, increase or decrease the result by 1. Do this only once each turn. »
+  // « As CARDNAME enters, roll … Its base power becomes … » (Vedalken Squirrel-Whacker) : force/endurance de base
+  // numériques (celles posées par Animate Permanent, sinon celles imprimées) ; null tant qu'elles ne le sont pas.
+  function basePtOf(s, c) {
+    if (!c || !c.key) return null;
+    if (c.anim && c.anim.p != null && c.anim.t != null && /^-?[0-9]+$/.test(String(c.anim.p)) && /^-?[0-9]+$/.test(String(c.anim.t))) return { p: +c.anim.p, t: +c.anim.t };
+    const d = s.db[c.key] || {};
+    return /^-?[0-9]+$/.test(String(d.power)) && /^-?[0-9]+$/.test(String(d.toughness)) ? { p: +d.power, t: +d.toughness } : null;
+  }
   function rollFinFg(s, it, sc, p, ctrl, rolls, md, me, ctx, resume) { const k = rolls.length, sides = +(p.Sides || 6);
     const r = rolls.reduce((a, b) => a + b, 0) + md; it.lastRoll = r; it.lastOdd = rolls.filter((x) => x % 2 === 1).length; it.lastEven = rolls.length - it.lastOdd;
+    if (p.ResultSVar && me) { const srcR = s.cards[me.id] || me; srcR.fgSv = Object.assign({}, srcR.fgSv, { [p.ResultSVar]: r }); } // ResultSVar : le résultat est rangé sous son nom (deux lancers successifs : diePwr ≠ dieTgn)
     { const dbl = rolls.length > 1 && new Set(rolls).size < rolls.length; it.doubles = dbl; // NoteDoubles : « if you rolled doubles »
       if (p.NoteDoubles === 'True') { const src = (me && s.cards[me.id]) || me; if (src) src.fgSv = Object.assign({}, src.fgSv, { Doubles: dbl ? 1 : 0 }); }
       if (p.MaxRollsResults === 'True') { const src = (me && s.cards[me.id]) || me; const mx = rolls.filter((x) => x === sides).length; if (src) src.fgSv = Object.assign({}, src.fgSv, { MaxRolls: mx }); } }
