@@ -47042,5 +47042,46 @@ t('Grindstone : meule 2 cartes et recommence tant que deux cartes meulées parta
   if (s.players.B.zones.library.length !== 0) return 'bibliothèque de B : ' + s.players.B.zones.library.length + ' (0 attendue)';
   return true;
 });
+
+// 1329. Gutter Grime : déclencheur Forge Token avec RememberSource$ True (le jeton retient le permanent qui
+// l'a créé) et statique du jeton Remembered$CardCounters.SLIME (force/endurance = marqueurs boue sur Gutter Grime).
+t('Gutter Grime : marqueur boue et jeton Ooze dont la force/endurance suit les marqueurs', () => {
+  const db2 = Object.assign({}, db);
+  db2.tgutter = {
+    key: 'tgutter', name: 'Gutter Grime', type: 'Enchantment', cost: '{4}{G}', cmc: 5,
+    text: `Whenever a nontoken creature you control dies, put a slime counter on this enchantment, then create a green Ooze creature token with "This token's power and toughness are each equal to the number of slime counters on Gutter Grime."`,
+    forge: [
+      `Name:Gutter Grime`,
+      `ManaCost:4 G`,
+      `Types:Enchantment`,
+      `T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.YouCtrl+!token | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever a nontoken creature you control dies, put a slime counter on CARDNAME, then create a green Ooze creature token with "This token's power and toughness are each equal to the number of slime counters on CARDNAME."`,
+      `SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ SLIME | CounterNum$ 1 | SubAbility$ DBToken`,
+      `SVar:DBToken:DB$ Token | TokenScript$ g_x_x_ooze_gutter_grime | TokenOwner$ You | RememberSource$ True`,
+    ].join('\n'),
+  };
+  const cov = MT.Rules.coverage(db2, 'tgutter');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const gg = H.add(s, 'A', 'tgutter', 'battlefield');
+  const kill = (pid, id) => { MT.Rules.dealDamage(s, s.cards[id], pid, s.cards[id], 5, false); MT.Rules.sba(s); H.resolve(s); };
+  const toks = (pid) => s.players[pid].zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  const slime = () => (s.cards[gg].counters || {}).slime || 0;
+  kill('A', H.add(s, 'A', k('Grizzly Bears'), 'battlefield'));
+  if (slime() !== 1) return 'marqueur boue attendu 1, obtenu ' + slime();
+  if (toks('A').length !== 1) return '1 jeton Ooze attendu, obtenu ' + toks('A').length + ' — ' + H.log(s, 8).join(' | ');
+  let q = MT.Rules.pt(s, toks('A')[0]);
+  if (q.p !== 1 || q.t !== 1) return 'Ooze 1/1 attendu (1 marqueur boue), obtenu ' + q.p + '/' + q.t;
+  kill('A', H.add(s, 'A', k('Hill Giant'), 'battlefield'));
+  if (slime() !== 2 || toks('A').length !== 2) return 'après 2e mort : boue ' + slime() + ', jetons ' + toks('A').length;
+  if (!toks('A').every((c) => { const r = MT.Rules.pt(s, c); return r.p === 2 && r.t === 2; })) return 'les deux Oozes doivent être 2/2 (2 marqueurs boue)';
+  // Un jeton qui meurt ne déclenche pas (nontoken seulement) ; une créature adverse non plus.
+  kill('A', toks('A')[0].id);
+  if (slime() !== 2) return 'un jeton mort ne doit pas ajouter de marqueur boue : ' + slime();
+  kill('B', H.add(s, 'B', k('Grizzly Bears'), 'battlefield'));
+  if (slime() !== 2) return 'la mort d’une créature adverse ne doit pas déclencher : ' + slime();
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
