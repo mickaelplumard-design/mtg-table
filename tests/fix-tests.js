@@ -43429,5 +43429,53 @@ t('Widespread Thieving : Dissimulation liée à la source, paiement {W}{U}{B}{R}
   return true;
 });
 
+// Yidaro, Wandering Monster : « When you cycle CARDNAME, shuffle it into your library from your graveyard.
+// If you've cycled a card named CARDNAME four or more times this game, put it onto the battlefield from your graveyard instead. »
+// Forge : T:Mode$ Cycled → DB$ Effect | Name$ Wandering Effect | SubAbility$ Branch (Count$ValidCommand Effect.YouCtrl+namedWandering Effect GE4)
+// → ChangeZone Graveyard→Battlefield (4e cyclage) ou Graveyard→Library (Shuffle$ True).
+t('Yidaro, Wandering Monster : cyclage → bibliothèque, puis champ de bataille au 4e cyclage (effet nommé compté)', () => {
+  const key = 'test:yidaro';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Yidaro, Wandering Monster', nameFr: null, img: null, type: 'Legendary Creature — Dinosaur Turtle',
+    text: "Trample, haste\nCycling {1}{R}\nWhen you cycle this card, shuffle it into your library from your graveyard. If you've cycled a card named Yidaro, Wandering Monster four or more times this game, put it onto the battlefield from your graveyard instead. (Do this before you draw.)",
+    cost: '{5}{R}{R}', cmc: 7, power: '8', toughness: '8', loyalty: null, layout: 'normal', faces: null,
+    forge: "Name:Yidaro, Wandering Monster\nManaCost:{5}{R}{R}\nTypes:Legendary Creature — Dinosaur Turtle\nPT:8/8\nK:Haste\nK:Trample\nK:Cycling:1 R\n" +
+      "T:Mode$ Cycled | ValidCard$ Card.Self | Execute$ DBEffect | TriggerDescription$ When you cycle CARDNAME, shuffle it into your library from your graveyard. If you've cycled a card named Yidaro, Wandering Monster four or more times this game, put it onto the battlefield from your graveyard instead. (Do this before you draw.)\n" +
+      "SVar:DBEffect:DB$ Effect | Duration$ Permanent | Name$ Wandering Effect | SubAbility$ DBBranch\n" +
+      "SVar:DBBranch:DB$ Branch | BranchConditionSVar$ X | BranchConditionSVarCompare$ GE4 | TrueSubAbility$ DBChangeZone1 | FalseSubAbility$ DBChangeZone2\n" +
+      "SVar:DBChangeZone1:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | Defined$ TriggeredCardLKICopy\n" +
+      "SVar:DBChangeZone2:DB$ ChangeZone | Origin$ Graveyard | Destination$ Library | Shuffle$ True | Defined$ TriggeredCardLKICopy\n" +
+      "SVar:X:Count$ValidCommand Effect.YouCtrl+namedWandering Effect",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game';
+  for (let i = 0; i < 12; i++) H.add(s, 'A', k('Island'), 'library');
+  H.lands(s, 'A', k('Mountain'), 10);
+  const yid = []; for (let i = 0; i < 4; i++) yid.push(H.add(s, 'A', key, 'hand'));
+  const combien = (z) => s.players.A.zones[z].filter((id) => s.cards[id] && s.cards[id].key === key).length;
+  const cycler = (i) => {
+    const chk = MT.Rules.specialCheck(s, 'A', yid[i], 'cycling');
+    if (!chk.ok) throw new Error('cyclage refusé : ' + JSON.stringify(chk));
+    H.act(s, 'A', { type: 'special', id: yid[i], kind: 'cycling' });
+    H.resolve(s);
+    if ((s.choices || []).length) throw new Error('question en attente après le cyclage');
+  };
+  for (let i = 1; i <= 3; i++) {
+    cycler(i - 1);
+    // la carte cyclée quitte le cimetière pour la bibliothèque (la pioche du cyclage peut la remettre en main : aléatoire)
+    if (combien('graveyard') !== 0 || combien('battlefield') !== 0) return `cyclage ${i} : Yidaro doit être mélangé dans la bibliothèque, pas rester au cimetière (cimetière ${combien('graveyard')}, champ ${combien('battlefield')})`;
+    if (combien('hand') + combien('library') + combien('battlefield') + combien('graveyard') !== 4) return `cyclage ${i} : les 4 Yidaro doivent rester en jeu`;
+    if ((s.players.A.fgEffNames || {})['Wandering Effect'] !== i) return `cyclage ${i} : compteur d'effet nommé = ${JSON.stringify(s.players.A.fgEffNames)}`;
+  }
+  cycler(3);
+  if (combien('battlefield') !== 1) return 'au 4e cyclage, Yidaro doit arriver sur le champ de bataille : champ ' + combien('battlefield');
+  if (combien('graveyard') !== 0) return 'au 4e cyclage, Yidaro ne doit pas rester au cimetière : cimetière ' + combien('graveyard');
+  if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » dans le journal';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

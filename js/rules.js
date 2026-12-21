@@ -8618,6 +8618,8 @@
     { const m2 = base.match(/^Count\$MostCardName (.+)$/); if (m2) return fgKnown(m2[1]); } // Endless Atlas : terrains du même nom
     if (/^(Count\$YourCounters(Experience|Poison|Energy)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCount(Players|Opponents)\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
     if (/^Count\$CountersRemovedThisTurn [A-Z0-9]+ (?:You|Player)$/.test(base)) return true; // « payé ou perdu au moins 4 {E} ce tour-ci » (Izzet Generatorium)
+    // « Count$ValidCommand Effect.YouCtrl+namedWandering Effect » : effets nommés créés par « DB$ Effect | Name$ … »
+    if (/^Count\$ValidCommand Effect(?:\.[A-Za-z]+)?\+named.+$/.test(base)) return true;
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
     return false;
@@ -9072,6 +9074,11 @@
     }
     else if (fgxOk(base) && !/^PlayerCount(Players|Opponents)\$(Lowest|Highest)LifeTotal$/.test(base)) n = fgxVal(s, it, base, me, you, ctx) || 0;
     else if ((mm = base.match(/^PlayerCount(Players|Opponents)\$(Lowest|Highest)LifeTotal$/))) { const ls = living(s).filter((q) => mm[1] === 'Players' || q !== you).map((q) => s.players[q].life); n = ls.length ? (mm[2] === 'Lowest' ? Math.min(...ls) : Math.max(...ls)) : 0; }
+    else if ((mm = base.match(/^Count\$ValidCommand Effect(?:\.(YouCtrl|OppCtrl))?\+named(.+)$/))) {
+      // Effets nommés de la zone de commandement (DB$ Effect | Name$ …) : Yidaro, Approach of the Second Sun
+      const nm = mm[2].trim();
+      n = s.order.reduce((a, q) => a + ((mm[1] === 'OppCtrl' ? q !== you : q === you) ? (((s.players[q] || {}).fgEffNames || {})[nm] || 0) : 0), 0);
+    }
     else {
       const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(?:\$(Greatest)?Card(Power|Toughness|ManaCost)|\$(Colors)|\$(CardTypes)|\$CardCounters\.([A-Z0-9]+)|\$(DifferentCardNames))?$/);
       const ZN = { Hand: 'hand', Graveyard: 'graveyard', Exile: 'exile', Library: 'library', Battlefield: 'battlefield', Stack: 'stack' }; const zs = !cv[1] ? ['battlefield'] : cv[1] === 'All' ? ['battlefield', 'graveyard', 'hand', 'exile', 'library'] : cv[1].split(',').map((z) => ZN[z]);
@@ -9314,6 +9321,10 @@
       if (!rps) return 'remplacement ' + p.ReplacementEffects;
       if (!names.length && !out.length) return rps.map((rp0) => ({ k: 'repl', rp: rp0 }));
     }
+    // « Effect | Duration$ Permanent | Name$ X » sans statique ni remplacement : opérande nommé de Forge, compté par
+    // « Count$ValidCommand Effect.YouCtrl+namedX » (Yidaro : un par cyclage ; Approach of the Second Sun). Rien à afficher :
+    // un compteur sur le joueur (players[pid].fgEffNames).
+    if (!names.length && !out.length && p.Name && Object.keys(p).every((k) => ['DB', 'Name', 'Duration', 'SubAbility'].includes(k)) && FG_EDUR[dur] === null) return [{ k: 'named' }];
     if (!names.length && !out.length) return 'sans statique';
     const REM = /^(Card|Permanent|Land|Creature)\.(?:IsRemembered|nonLand\+IsRemembered)(?:\+[A-Za-z0-9!]+)*$/; // « Card.IsRemembered+Red+nonLand » (Chandra, Dressed to Kill)
     const only = (st, ks) => Object.keys(st).every((k) => ks.includes(k));
@@ -11798,7 +11809,7 @@
             break;
           }
           // « Defined$ TriggeredCard » : la carte du déclencheur (Tergrid : un permanent adverse sacrifié qui revient sous ton contrôle)
-          if (api === 'ChangeZone' && /^TriggeredCard/.test(String(p.Defined || '')) && to === 'battlefield' && it.ctxId && s.cards[it.ctxId]) {
+          if (api === 'ChangeZone' && /^TriggeredCard/.test(String(p.Defined || '')) && to === 'battlefield' && it.ctxId && s.cards[it.ctxId] && (p.Optional === 'True' || ctx.opt)) {
             const cc = s.cards[it.ctxId];
             if (zoneOf(s, cc.id) === 'graveyard') {
               addAsk(s, ctrl, `Mettre ${St().cardName(s, cc)} sur le champ de bataille sous ton contrôle (${St().cardName(s, me)}) ?`, { op: 'tergrid', id: cc.id }, me.key);
@@ -13260,6 +13271,11 @@
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour", nextUpkeep: "jusqu'à son prochain entretien" };
           const redMay = ef.reduce((a, x) => (x.k === 'fgReduceMay' ? +(x.st.Amount || 1) : a), 0);
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, impHost: impHost0, kws: kws0 } of ef) { const st = st0 || { tp };
+            if (k === 'named') { // « Effect | Name$ … | Duration$ Permanent » : compteur d'effet nommé (Count$ValidCommand Effect.YouCtrl+named…)
+              const nm = String(p.Name || '').trim(); const P0 = s.players[ctrl];
+              if (nm && P0) { P0.fgEffNames = P0.fgEffNames || {}; P0.fgEffNames[nm] = (P0.fgEffNames[nm] || 0) + 1; }
+              continue;
+            }
             if (k === 'gainActsMem') { // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental)
               const host = s.cards[me.id] || me; const ids = rem.map((c) => c.id);
               if (host && ids.length && onBf(host)) {
