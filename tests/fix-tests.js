@@ -45206,5 +45206,48 @@ t("Chandra, Pyromaster : −7 exile 10 cartes, choisit un éphémère et lance j
   return true;
 });
 
+// Friday — Chiss-Goria, Forge Tyrant : « Whenever CARDNAME attacks, exile the top five cards of your library.
+// You may cast an artifact spell from among them this turn. If you do, it has affinity for artifacts. »
+// (DB$ Effect | StaticAbilities$ STPlay,STAffinity : MayPlayLimit 1, AffectedZone Exile,Stack, AddKeyword Affinity:Artifact).
+// Avant : fgEff refusait la statique Continuous (AffectedZone Stack + Affected Card.CastSa Spell.MayPlaySource)
+// → « ✋ À faire à la main », aucune permission posée, aucun artéfact lançable depuis l'exil.
+t('Chiss-Goria, Forge Tyrant : attaque → exil 5 cartes, lance un artéfact parmi elles avec affinité pour les artéfacts', () => {
+  const s = H.game(db);
+  const ch = H.add(s, 'A', k('Chiss-Goria, Forge Tyrant'), 'battlefield');
+  // 3 artefacts contrôlés, ENGAGÉS : ils comptent pour l'affinité mais ne paient pas le sort
+  const arts = ['Sol Ring', 'Arcane Signet', 'Mind Stone'].map((n) => H.add(s, 'A', k(n), 'battlefield'));
+  for (const id of arts) s.cards[id].tapped = true;
+  const m1 = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const m2 = H.add(s, 'A', k('Mountain'), 'battlefield');
+  // bibliothèque : Gilded Lotus ({5}) sur le dessus, puis 5 créatures (une seule reste après l'exil de 5)
+  const lotus = H.add(s, 'A', k('Gilded Lotus'), 'library');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [lotus].concat(s.players.A.zones.library.filter((x) => x !== lotus));
+  const handLotus = H.add(s, 'A', k('Gilded Lotus'), 'hand');
+  s.turn = { pid: 'A', n: 70, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: ch, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (H.zone(s, lotus) !== 'exile') return 'le déclencheur doit exiler Gilded Lotus : ' + H.zone(s, lotus);
+  if (s.players.A.zones.exile.length !== 5) return 'exil de ' + s.players.A.zones.exile.length + ' carte(s) (5 attendues)';
+  if (s.players.A.zones.library.length !== 1) return 'bibliothèque à ' + s.players.A.zones.library.length + ' (1 attendue)';
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  // Contrôle : depuis la MAIN, {5} n'est pas payable avec 2 montagnes → la remise vient bien de l'affinité accordée
+  const cHand = MT.Rules.castCheck(s, 'A', handLotus);
+  if (cHand.ok || cHand.adj !== 0) return 'Gilded Lotus de la main : ' + JSON.stringify({ ok: cHand.ok, adj: cHand.adj, why: cHand.why });
+  const cEx = MT.Rules.castCheck(s, 'A', lotus);
+  if (!cEx.ok) return 'l’artéfact exilé doit être lançable avec l’affinité : ' + cEx.why;
+  if (cEx.adj !== -3) return 'affinité = ' + cEx.adj + ' (attendu -3 pour 3 artéfacts contrôlés)';
+  H.act(s, 'A', { type: 'cast', id: lotus });
+  H.resolve(s);
+  if (H.zone(s, lotus) !== 'battlefield') return 'Gilded Lotus doit arriver en jeu : ' + H.zone(s, lotus);
+  if (!s.cards[m1].tapped || !s.cards[m2].tapped) return 'les deux montagnes doivent payer les {2} restants';
+  if (arts.some((id) => !s.cards[id].tapped)) return 'les artéfacts engagés ne doivent pas être utilisés pour payer';
+  if ((s.choices || []).length || (s.stack || []).length) return 'pile ou choix resté(s) en attente';
+  const m = H.log(s, 20).filter((x) => /À faire à la main/.test(x));
+  return m.length ? '✋ encore signalé : ' + JSON.stringify(m.slice(0, 1)) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -6151,7 +6151,7 @@
       const mpSub = (!mp0 || !mp0.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp0.ifSub + '\\b', 'i').test(info(s.db, o).type)))
         && (!mp0 || !mp0.selfType || new RegExp('\\b' + mp0.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
       const permanentOk = !mp0 || !mp0.permanentSpell || (!land && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type));
-      if (mp0 && mpSub && permanentOk && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey, reduce: mp0.reduce });
+      if (mp0 && mpSub && permanentOk && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey, maySrc: mp0.srcId, reduce: mp0.reduce });
       const fo = rmk('foretell');
       if (c.foretold && c.owner === pid && s.turn && s.turn.n > c.foretold) {
         if (c.foretoldCost) out.push({ alt: 'foretell', via: 'prédite', cost: c.foretoldCost });
@@ -6716,6 +6716,16 @@
     // Affinité accordée par un effet (« The next spell you cast this turn has affinity for artifacts », Saheeli, the Gifted) :
     // le mot-clé Forge « Affinity:X » de l'effet en attente (stkKw) se comporte comme celui imprimé sur la carte.
     for (const t of stkKwOf(s, pid, c)) { const af = /^Affinity for ([A-Za-z ]+?)(?: \(|$)/i.exec(t); if (!af) continue; const kk = countEach(s, pid, af[1].trim().replace(/s$/i, '') + ' you control', c); if (kk) { adj -= kk; adjTxt.push('−' + kk); } }
+    // « If you do, it has affinity for artifacts » (Chiss-Goria, Forge Tyrant) : affinité accordée par l'effet au
+    // sort lancé grâce à SA permission (way.maySrc) — une seule fois par type même si l'effet a été créé deux fois.
+    if (way && way.maySrc != null) {
+      const affSeen = new Set();
+      for (const e of (s.fgEff || [])) if (e.k === 'castAff' && e.srcId === way.maySrc && !affSeen.has(e.what)) {
+        affSeen.add(e.what);
+        const kA = countEach(s, pid, e.what, c);
+        if (kA) { adj -= kA; adjTxt.push('−' + kA + ' (affinité)'); }
+      }
+    }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     // Réduction colorée sur soi-même (Discontinuity : Color$ 2 U U | Condition$ PlayerTurn) : le générique
     // passe dans adj, les symboles colorés sont retirés du coût par colorCut (plus bas).
@@ -9578,8 +9588,14 @@
       // « You choose how those creatures block » (Brutal Hordechief) : le contrôleur de l'effet déclare les bloqueurs
       // des adversaires pour le tour (s.players[q].declBlk, lu à l'étape blockers).
       if (st.Mode === 'Continuous' && /^Player\.Opponent$/.test(st.Affected || '') && /^You$/.test(st.DeclaresBlockers || '') && eot && only(st, ['Mode', 'Affected', 'DeclaresBlockers', 'Description'])) { out.push({ k: 'declBlk', st }); continue; }
-      if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(?:Exile|Graveyard)(?:,(?:Exile|Graveyard))*$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
-        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayPlayer', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
+      // Affected$ peut lister plusieurs filtres de cartes mémorisées avec des qualificatifs (Triple Triad :
+      // Card.IsRemembered+YouOwn, Card.IsRemembered+cmcLTX ; svars Forge explicites hors scripts filtrés).
+      const REMX = /^(?:Card|Permanent|Land|Creature|Instant|Sorcery|Artifact|Enchantment|Planeswalker)\.(?:IsRemembered|nonLand)(?:\+(?:IsRemembered|nonLand|YouOwn|cmcLTX|Artifact|Creature|Enchantment|Instant|Sorcery|Planeswalker|Land|Permanent|nonCreature))*$/;
+      const remAff = (s0) => String(s0 || '').split(',').every((a) => { const t = a.trim(); return REM.test(t) || (REMX.test(t) && /IsRemembered/.test(t)); });
+      // AffectedZone$ Exile,Stack : la permission vaut pour la carte en exil ET sur la pile une fois lancée
+      // (Chiss-Goria, Forge Tyrant : « You may cast an artifact spell from among them this turn »).
+      if (st.Mode === 'Continuous' && st.MayPlay === 'True' && remAff(st.Affected) && /^(?:Exile|Graveyard|Stack)(?:,(?:Exile|Graveyard|Stack))*$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayPlayer', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition', 'EffectZone']))
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
       else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && (/^(?:(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)|Card\.Permanent\+YouOwn)$/.test(st.Affected || '') || /^(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl(?:,(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl)*$/.test(st.Affected || '')) && st.AffectedZone === 'Graveyard'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer ; emblème « paysages et sorts de permanent depuis le cimetière » (Wrenn and Realmbreaker)
@@ -9750,6 +9766,7 @@
       // sorts de la pile (AffectedZone$ Stack, AddKeyword$ X), consommée au prochain sort lancé
       // (ForgetOnCast). L'entrée en attente vit sur le joueur (stkKw), lue par stkKwOf au lancement.
       else if (st.Mode === 'Continuous' && st.AffectedZone === 'Stack' && st.AddKeyword && (!st.EffectZone || st.EffectZone === 'Battlefield')
+        && !/^Card\.CastSa Spell\.MayPlaySource$/.test(String(st.Affected || '')) // « it has affinity … » du sort lancé (Chiss-Goria) : castAff plus bas
         && fgKnown(st.Affected || 'Card.YouCtrl') && String(st.AddKeyword).split(' & ').every((k) => zkwTxt(k.trim()))
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone']))
         out.push({ k: 'stkKw', st, forget: p.ForgetOnCast || forgetT || null });
@@ -9761,6 +9778,11 @@
         && (!p.RememberLKI || p.RememberLKI === 'Targeted' || p.RememberObjects)
         && only(st, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOfDefined', 'Description', 'Secondary']))
         out.push({ k: 'gainActsMem', st });
+      // « If you do, it has affinity for artifacts » (Chiss-Goria, Forge Tyrant) : statique Forge sur la PILE
+      // visant le sort lancé grâce à la permission de l'effet (Card.CastSa Spell.MayPlaySource) et lui
+      // accordant Affinity:<Type> — remise de coût lue par castCheck0.
+      else if (st.Mode === 'Continuous' && /^Card\.CastSa Spell\.MayPlaySource$/.test(String(st.Affected || '')) && /^Stack$/.test(String(st.AffectedZone || ''))
+        && /^Affinity:[A-Z][a-z]+$/.test(String(st.AddKeyword || '')) && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description'])) out.push({ k: 'castAff', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -13632,6 +13654,11 @@
               L(s, ctrl, `${pn(s, ctrl)} peut lancer des sorts depuis sa main sans payer leur coût de mana ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key], 'sys');
               continue;
             }
+            if (k === 'castAff') {
+              // « it has affinity for artifacts » (Chiss-Goria, Forge Tyrant) : remise accordée au sort lancé grâce à
+              // la permission de CET effet (mayPlay.src = embId || me.id) — drapeau temporaire lu par castCheck0.
+              s.fgEff = (s.fgEff || []).concat({ k: 'castAff', what: String(st.AddKeyword || '').replace(/^Affinity:/, '').toLowerCase() + ' you control', srcId: embId || me.id, pid: ctrl, until, n: n0 });
+            }
             if (k === 'may') {
               // Restriction de la permission : « You may cast red spells from among them this turn » (Chandra,
               // Dressed to Kill) → Affected$ Card.IsRemembered+Red+nonLand. Les mots-clés hors IsRemembered/nonLand
@@ -13665,7 +13692,7 @@
                 // la couche temporaire s'ajoute sans écraser la permission permanente.
                 prev.freeT = { n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim, limKey };
               } else {
-                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, zones: zMay, filt: faMay || undefined, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null, impHost: impHost0 ? me.id : undefined };
+                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, zones: zMay, filt: faMay || undefined, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null, impHost: impHost0 ? me.id : undefined, srcId: embId || me.id };
               }
               L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
               }
