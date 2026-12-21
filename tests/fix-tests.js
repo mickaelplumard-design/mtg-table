@@ -50017,5 +50017,38 @@ t('Friday : Shadow Kin — meulage de chaque joueur, exil facultatif d’une cr�
   return true;
 });
 
+t('Shimmerwilds Growth : le terrain enchanté prend la couleur choisie (statique Forge AttachedBy Self + ChosenColor)', () => {
+  const db2 = Object.assign({}, db, {
+    shim: { key: 'shim', name: 'Shimmerwilds Growth', nameFr: null, img: null, type: 'Enchantment — Aura',
+      text: 'Enchant land\nAs this Aura enters, choose a color.\nEnchanted land is the chosen color.\nWhenever enchanted land is tapped for mana, its controller adds an additional one mana of the chosen color.',
+      cost: '{1}{G}', cmc: 2, power: null, toughness: null, layout: 'normal', faces: null,
+      forge: 'Name:Shimmerwilds Growth\nK:Enchant:Land\nSVar:AttachAILogic:Pump\nK:ETBReplacement:Other:ChooseColor\nSVar:ChooseColor:DB$ ChooseColor | Defined$ You | AILogic$ MostProminentInComputerDeckButGreen | SpellDescription$ As this Aura enters, choose a color.\nS:Mode$ Continuous | AffectedDefined$ AttachedBy Self | SetColor$ ChosenColor | Description$ Enchanted land is the chosen color.\nT:Mode$ TapsForMana | ValidCard$ Card.AttachedBy | TriggerZones$ Battlefield | Execute$ TrigMana | Static$ True | TriggerDescription$ Whenever enchanted land is tapped for mana, its controller adds an additional one mana of the chosen color.\nSVar:TrigMana:DB$ Mana | Produced$ Chosen | Defined$ TriggeredCardController' },
+  });
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  const plain = H.add(s, 'A', k('Plains'), 'battlefield');
+  const aura = H.add(s, 'A', 'shim', 'battlefield');
+  const c = s.cards[aura];
+  c.attachedTo = forest;
+  c.chosenColor = 'Red';
+  MT.Rules.sba(s);
+  const cols = MT.Rules.permColors(s, s.cards[forest]);
+  if (cols.length !== 1 || cols[0] !== 'R') return 'couleur du terrain enchanté : ' + JSON.stringify(cols);
+  const colsP = MT.Rules.permColors(s, s.cards[plain]);
+  if (colsP.length) return 'le terrain non enchanté a changé de couleur : ' + JSON.stringify(colsP);
+  // La couleur suit le choix de l'aura, elle n'est pas figée.
+  c.chosenColor = 'Blue';
+  MT.Rules.sba(s);
+  const cols2 = MT.Rules.permColors(s, s.cards[forest]);
+  if (cols2.length !== 1 || cols2[0] !== 'U') return 'couleur après changement de choix : ' + JSON.stringify(cols2);
+  // Détachée, la statique ne s'applique plus : la forêt redevient incolore.
+  c.attachedTo = null;
+  MT.Rules.sba(s);
+  const cols3 = MT.Rules.permColors(s, s.cards[forest]);
+  if (cols3.length) return 'la forêt ne redevient pas incolore une fois l’aura détachée : ' + JSON.stringify(cols3);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
