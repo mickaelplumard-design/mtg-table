@@ -6418,6 +6418,10 @@
     if (opts.free || (way && way.free)) return freeCast({ ok: true, plan: null, tax: 0, via, flashback, way, freeBy: !opts.free && !(way && way.hAlt) });
     // « Vous pouvez lancer des sorts de Dragon sans payer leur coût de mana » (Dracogenèse…) — depuis la main.
     if (loc.zone === 'hand' && rm.free.some((f) => matchF(s, c, f))) return freeCast({ ok: true, plan: null, tax: 0, via, flashback, freeBy: true });
+    // « You may cast spells from your hand this turn without paying their mana costs » (Yusri) : permission
+    // temporaire posée par un effet Forge (s.fgEff, kind 'freeHand'), sans permanent sur le champ.
+    if (loc.zone === 'hand' && (s.fgEff || []).some((e) => e.k === 'freeHand' && e.pid === pid && (!s.turn || e.n === s.turn.n)
+      && fgValid(s, { id: e.srcId, ctrl: pid }, e.fg, { card: c }))) return freeCast({ ok: true, plan: null, tax: 0, via, flashback, freeBy: true });
     // « If you control a commander, you may cast this spell without paying its mana cost » (Bouclier féroce, Riposte mortelle…)
     if (loc.zone === 'hand' && i.rmods.some((m) => m.k === 'freeCmd') && bfCards(s).some((o) => o.ctrl === pid && o.isCmd)) return freeCast({ ok: true, plan: null, tax: 0, via: '(tu contrôles un commandant)', flashback, freeBy: true });
     const tax = loc.zone === 'command' ? 2 * (c.casts || 0) : 0;
@@ -8576,7 +8580,7 @@
     const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); if (!m) return false;
     if (/^\d+$/.test(m[2])) return true;
     if (m[2] === 'VoteNum') return true; // nombre de voix (Vote StoreVoteNum)
-    if (m[2] === 'Wins') return true; // gains d'une série « flip a coin until you lose » (FlipCoin), lu par NumCopies$ Wins
+    if (m[2] === 'Wins' || m[2] === 'Losses') return true; // résultats des pièces (FlipCoin : Wins / Losses)
     // SVar rempli à la résolution par « DealDamage | ExcessSVar$ X » (blessures en trop), relu par LifeAmount$ X
     if (Object.values(sc.svar || {}).some((v) => new RegExp('(^|[|\\s])ExcessSVar\\$ ' + m[2] + '(?=[|\\s]|$)').test(String(v)))) return true;
     if (m[2] === 'OddResults' || m[2] === 'EvenResults') return true; // dés impairs / pairs du dernier RollDice (Clown Car)
@@ -8668,6 +8672,7 @@
       const sv9 = c9 && ((c9.fgSv && c9.fgSv[mm[1]] != null) ? c9.fgSv[mm[1]] : (c9.fgLastSv && c9.fgLastSv[mm[1]]));
       n = sv9 != null ? sv9 : fgAmount(s, it, sc, mm[1], ctx); }
     else if (base === 'SVar$CostCountersRemoved') n = (it && it.costCtrRemoved) || 0; // Coût « SubCounter<All/…> »
+    else if ((mm = base.match(/^SVar\$([A-Za-z]\w*)$/))) n = fgAmount(s, it, sc, mm[1], ctx); // « SVar$Losses/Times.2 » (Yusri) : valeur d'un SVar Forge nommé, puis opérateurs
     else if (base === 'Count$TimesKicked') { // nombre de fois où le sort a été kické (« +1 cible par kick », Comet Storm)
       const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null);
       n = (it && it.kickN) || (cc && cc.kickN) || (it && it.kicked ? 1 : 0); }
@@ -9280,6 +9285,11 @@
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
       else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && (/^(?:(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)|Card\.Permanent\+YouOwn)$/.test(st.Affected || '') || /^(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl(?:,(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl)*$/.test(st.Affected || '')) && st.AffectedZone === 'Graveyard'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer ; emblème « paysages et sorts de permanent depuis le cimetière » (Wrenn and Realmbreaker)
+      // « You may cast spells from your hand this turn without paying their mana costs » (Yusri) : permission
+      // globale de la main pour le tour, sans carte mémorisée (Affected$ Card.nonLand+YouOwn, AffectedZone$ Hand).
+      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && st.MayPlayWithoutManaCost === 'True' && st.AffectedZone === 'Hand'
+        && st.Affected && fgKnown(st.Affected) && !p.RememberObjects && FG_EDUR[dur] !== null
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'Description', 'CheckSVar', 'SVarCompare', 'Condition'])) out.push({ k: 'mayHand', st });
       // « EFFECTSOURCE can't be blocked this turn » : durée implicite quand l'effet est exilé au départ du champ (Jin Sakai)
       else if (st.Mode === 'CantBlockBy' && /^(Card|Creature)\.IsRemembered$/.test(st.ValidAttacker || '') && only(st, ['Mode', 'ValidAttacker', 'Description']) && p.RememberObjects && (eot || p.ExileOnMoved === 'Battlefield')) out.push({ k: 'unb', st });
       // « EFFECTSOURCE can't be blocked this turn except by creatures with haste » (Gingerbrute) : restriction
@@ -13167,6 +13177,11 @@
             if (k === 'noGainT') { const nn = s.turn ? s.turn.n : 0; const ps0 = living(s).filter((q) => q !== ctrl);
               for (const q of ps0) s.players[q].noGainT = nn;
               L(s, ctrl, `Les adversaires de ${pn(s, ctrl)} ne peuvent pas gagner de points de vie ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys'); continue; }
+            if (k === 'mayHand') { // « tu peux lancer des sorts depuis ta main sans payer leur coût de mana ce tour-ci » (Yusri)
+              s.fgEff = (s.fgEff || []).concat({ k: 'freeHand', pid: ctrl, fg: st.Affected, ctrl, srcId: me.id, until, n: n0 });
+              L(s, ctrl, `${pn(s, ctrl)} peut lancer des sorts depuis sa main sans payer leur coût de mana ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key], 'sys');
+              continue;
+            }
             if (k === 'may') {
               // Restriction de la permission : « You may cast red spells from among them this turn » (Chandra,
               // Dressed to Kill) → Affected$ Card.IsRemembered+Red+nonLand. Les mots-clés hors IsRemembered/nonLand
@@ -13515,6 +13530,12 @@
             for (let k = 0; k < n; k++) { const w = coinWin(s, ctrl); if (w) heads++; if (!noCall) fire(s, 'F:FlippedCoin', { pid: ctrl, win: w }); }
             const tails = n - heads;
             const c0 = cardOf(me.id) || me;
+            // « RememberNumber$ Wins|Losses » (Goblin Traprunner, Yusri) : le nombre retenu (Count$RememberedNumber)
+            if (p.RememberNumber && (p.RememberNumber === 'Wins' || p.RememberNumber === 'Losses')) {
+              const remN = p.RememberNumber === 'Losses' ? tails : heads;
+              if (c0) c0.fgSv = Object.assign({}, c0.fgSv, { RememberedNumber: remN });
+              ctx.rememberedNumber = remN; it.rememberedNumber = remN;
+            }
             if (noCall) {
               if (n > 0) L(s, ctrl, `🪙 ${pn(s, ctrl)} lance ${n} pièce(s) : ${heads} face(s), ${tails} pile(s) (§0).`, [me.key], 'roll');
               it.x = heads; if (c0) c0.fgSv = Object.assign({}, c0.fgSv, { X: heads });

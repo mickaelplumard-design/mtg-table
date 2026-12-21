@@ -42585,5 +42585,37 @@ t("Campagne 631 — Yosei, the Morning Star : mort → le joueur ciblé saute so
   return true;
 });
 
+// Yusri, Fortune's Flame : choisir un nombre entre 1 et 5, lancer autant de pièces ; chaque face → pioche,
+// chaque pile → 2 blessures ; 5 faces gagnées → sorts de la main lançables gratuitement ce tour-ci (Forge : ChooseNumber, FlipCoin RememberNumber$ Wins, SVar$Losses/Times.2, Effect MayPlay).
+t("Yusri, Fortune's Flame : pièces (5 gains → 5 pioches + sorts gratuits ; 2 pertes → 4 blessures)", () => {
+  const mk = (n, pick) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 35, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const y = H.add(s, 'A', k("Yusri, Fortune's Flame"), 'battlefield');
+    for (let i = 0; i < 8; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: y, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    if (!(s.stack || []).length) return { err: 'le déclencheur n’est pas sur la pile' };
+    const oldRnd = Math.random;
+    try { H.pickValue = String(pick); Math.random = () => (n === 'win' ? 0.1 : 0.9); H.resolve(s); }
+    finally { Math.random = oldRnd; H.pickValue = null; }
+    if ((s.log || []).some((e) => e.kind === 'manual')) return { err: 'ligne ✋ : ' + H.log(s, 4).join(' | ') };
+    return { s, bolt };
+  };
+  const a = mk('win', 5);
+  if (a.err) return a.err;
+  if (a.s.players.A.zones.hand.length !== 6) return '5 gains : main ' + a.s.players.A.zones.hand.length + ' carte(s) (1 + 5 piochées attendues)';
+  if (a.s.players.A.life !== 20) return '5 gains : A a ' + a.s.players.A.life + ' PV (20 attendus, aucune perte)';
+  const chk = MT.Rules.castCheck(a.s, 'A', a.bolt);
+  if (!chk.ok) return '5 gains : le sort en main n’est pas lançable gratuitement : ' + JSON.stringify(chk);
+  const b = mk('lose', 2);
+  if (b.err) return b.err;
+  if (b.s.players.A.life !== 16) return '2 pertes : A a ' + b.s.players.A.life + ' PV (16 attendus : 2 × 2 blessures)';
+  if (b.s.players.A.zones.hand.length !== 1) return '2 pertes : main ' + b.s.players.A.zones.hand.length + ' carte(s) (1 attendue, aucune pioche)';
+  if (MT.Rules.castCheck(b.s, 'A', b.bolt).ok) return '2 pertes : le sort en main ne devrait pas être gratuit';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
