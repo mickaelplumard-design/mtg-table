@@ -43550,5 +43550,67 @@ t('Accursed Witch : revient transformée (Infectious Curse) attachée au joueur 
   return true;
 });
 
+// Aeve, Progenitor Ooze : « Aeve isn't legendary if it's a token » (Forge : Mode$ Continuous | Affected$ Card.token+Self |
+// RemoveType$ Legendary) et « Aeve enters with a +1/+1 counter on it for each other Ooze you control » (K:etbCounter:P1P1:X
+// + SVar:X:Count$LastStateBattlefield Ooze.YouCtrl+Other) ; Déluge (tempête) crée des jetons copies.
+t("Aeve, Progenitor Ooze : jeton copié non légendaire, marqueurs à l'arrivée pour chaque autre limon, tempête", () => {
+  const key = 'test:aeve';
+  const oozeKey = 'test:ooze';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Aeve, Progenitor Ooze', nameFr: 'Aeve, progéniteur de limon', img: null,
+    type: 'Legendary Creature — Ooze', typeFr: 'Créature légendaire : limon',
+    text: "Storm (When you cast this spell, copy it for each spell cast before it this turn. Copies become tokens.)\nAeve isn't legendary if it's a token.\nAeve enters with a +1/+1 counter on it for each other Ooze you control.",
+    cost: '{2}{G}{G}{G}', cmc: 5, power: '2', toughness: '2', loyalty: null, layout: 'normal', faces: null,
+    forge: "Name:Aeve, Progenitor Ooze\nManaCost:{2}{G}{G}{G}\nTypes:Legendary Creature — Ooze\nPT:2/2\nK:Storm\n" +
+      "S:Mode$ Continuous | Affected$ Card.token+Self | RemoveType$ Legendary | Description$ CARDNAME isn't legendary if it's a token.\n" +
+      "K:etbCounter:P1P1:X:no Condition:NICKNAME enters with a +1/+1 counter on it for each other Ooze you control.\n" +
+      "SVar:X:Count$LastStateBattlefield Ooze.YouCtrl+Other",
+  };
+  db2[oozeKey] = {
+    key: oozeKey, name: 'Test Ooze', nameFr: 'Limon test', img: null,
+    type: 'Creature — Ooze', typeFr: 'Créature — limon', text: '', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2',
+    layout: 'normal', faces: null, forge: "Name:Test Ooze\nManaCost:{1}{G}\nTypes:Creature — Ooze\nPT:2/2\n",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // marqueurs à l'arrivée : un par AUTRE limon que tu contrôles (les limons adverses ne comptent pas)
+  const s = H.game(db2); s.phase = 'game';
+  H.add(s, 'A', oozeKey, 'battlefield');
+  H.add(s, 'A', oozeKey, 'battlefield');
+  H.add(s, 'B', oozeKey, 'battlefield');
+  const aeve = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: aeve, free: true });
+  H.resolve(s);
+  if (H.zone(s, aeve) !== 'battlefield') return 'Aeve doit arriver sur le champ de bataille : ' + H.zone(s, aeve);
+  const ctr = (s.cards[aeve].counters || {})['+1/+1'] || 0;
+  if (ctr !== 2) return 'marqueurs +1/+1 attendus = 2 (deux autres limons contrôlés), vus ' + ctr;
+  if (!/\bLegendary\b/.test(MT.Rules.info(s.db, s.cards[aeve]).type)) return 'Aeve elle-même reste légendaire : ' + MT.Rules.info(s.db, s.cards[aeve]).type;
+  // Déluge : un sort lancé avant Aeve → une copie, qui devient un jeton non légendaire (marqueur pour le limon déjà là)
+  const s2 = H.game(db2); s2.phase = 'game';
+  H.add(s2, 'A', oozeKey, 'battlefield');
+  const bear = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: bear, free: true });
+  H.resolve(s2);
+  const aeve2 = H.add(s2, 'A', key, 'hand');
+  H.act(s2, 'A', { type: 'cast', id: aeve2, free: true });
+  if (!(s2.stack || []).some((x) => x.copy && x.key === key)) return 'la tempête doit copier Aeve : ' + JSON.stringify((s2.stack || []).map((x) => x.key));
+  H.resolve(s2);
+  const bf = s2.players.A.zones.battlefield.map((id) => s2.cards[id]);
+  const tok = bf.find((c) => c.token && c.key.startsWith('tok:copy:'));
+  if (!tok) return 'la copie résolue doit être un jeton : ' + bf.map((c) => c.key).join(',');
+  const tinfo = MT.Rules.info(s2.db, tok);
+  if (/\bLegendary\b/.test(tinfo.type)) return 'le jeton copié ne doit pas être légendaire : ' + tinfo.type;
+  const tokCtr = (tok.counters || {})['+1/+1'] || 0;
+  if (tokCtr !== 1) return 'marqueur du jeton copié attendu = 1 (un autre limon), vu ' + tokCtr;
+  const origCtr = (s2.cards[aeve2].counters || {})['+1/+1'] || 0;
+  if (origCtr !== 2) return 'Aeve attendue = 2 marqueurs (limon + jeton copié), vu ' + origCtr;
+  MT.Rules.sba(s2);
+  if (!s2.players.A.zones.battlefield.includes(tok.id) || !s2.players.A.zones.battlefield.includes(aeve2)) return 'la règle des légendes ne doit pas emporter la copie ni Aeve';
+  if ((s2.choices || []).length) return 'aucune question de légende attendue, vu ' + JSON.stringify(s2.choices.map((c) => c.kind || (c.op && c.op.op)));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

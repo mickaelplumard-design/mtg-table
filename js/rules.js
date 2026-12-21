@@ -1897,7 +1897,7 @@
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
       const tyOk = (p, stk) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor || p.AddAllCreatureTypes === 'True') && (stk ? /^(Battlefield|Stack)(,(Battlefield|Stack))*$/.test(p.AffectedZone || '') : /^(All|Battlefield)?$/.test(p.AffectedZone || '')) && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'AddAllCreatureTypes', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && (!p.AffectedDefined || /^(Self|Card\.Self)$/i.test(String(p.AffectedDefined).trim())) && (!p.AddAbility || String(p.AddAbility).split(' & ').every((n) => { const a = fgParams(sc.svar[String(n).trim()] || ''); return a && a.AB && a.SpellDescription; })) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (p.SetColor && p.EffectZone === 'All'))
-        && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || x.trim() === 'AllBasicLandType' || x.trim() === 'AllNonBasicLandType' || /^[A-Z][a-z]+$/.test(x.trim())) && /^(True)?$/.test(p.AddAllCreatureTypes || '') && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType))
+        && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || x.trim() === 'AllBasicLandType' || x.trim() === 'AllNonBasicLandType' || /^[A-Z][a-z]+$/.test(x.trim())) && /^(True)?$/.test(p.AddAllCreatureTypes || '') && (!p.RemoveType || /^(Creature|Artifact|Enchantment|Legendary|Basic|Snow|World)$/.test(p.RemoveType))
         && /^(True)?$/.test(p.RemoveCardTypes || '') && /^(True)?$/.test(p.RemoveCreatureTypes || '') && /^(True)?$/.test(p.RemoveAllAbilities || '') && (/^(\d+)?$/.test(p.SetPower || '') || fgAmountOk(sc, p.SetPower)) && (/^(\d+)?$/.test(p.SetToughness || '') || fgAmountOk(sc, p.SetToughness))
         && /^((White|Blue|Black|Red|Green|Colorless|All)( & |,)?)*$/.test(p.SetColor || '') && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim())));
       // « Nonland permanents you control and permanent spells you control are enchantments in addition to
@@ -8625,6 +8625,7 @@
     if (/^Count\$ValidCommand Effect(?:\.[A-Za-z]+)?\+named.+$/.test(base)) return true;
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
+    { const m3 = base.match(/^Count\$LastStateBattlefield (.+)$/); if (m3) return fgKnown(m3[1]); } // « au champ de bataille avant l'arrivée » (Aeve)
     return false;
   }
   function fgAmountOk(sc, v, d) {
@@ -8851,6 +8852,18 @@
         const lc = (zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || {}; const q = pt(s, c);
         n += (mm[1] === 'CardPower' ? q.p : q.t) + (lc['+1/+1'] || 0) - (lc['-1/-1'] || 0); }
     }
+    else if ((mm = base.match(/^TriggerObjectsCurrentCastSpells\$Valid (.+)$/))) {
+      // Sorts lancés ce tour-ci jusqu'à celui qui a déclenché inclus (Sentinel Tower : « 1 plus le nombre de
+      // sorts lancés avant celui-ci » = ce compte ; Thousand-Year Storm : « other … before » = ce compte moins 1
+      // par son SVar /Minus.1). s.castsT.ids garde l'ordre de lancement ; on s'arrête à l'entrée du sort
+      // déclencheur (ctxSid/ctxId) pour ne pas compter les sorts lancés en réponse avant la résolution.
+      const T = (s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) || [];
+      const sp0 = it && it.ctxSid && (s.stack || []).find((z) => z.sid === it.ctxSid);
+      const tid = (sp0 && sp0.cardId) || (it && it.ctxId); let stop = T.length;
+      if (tid != null) { const j = T.lastIndexOf(tid); if (j >= 0) stop = j + 1; }
+      n = T.slice(0, stop).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id] })).length;
+    }
+    else if ((mm = base.match(/^Count\$LastStateBattlefield (.+)$/))) n = bfCards(s).filter((c) => fgValid(s, me, mm[1], { card: c })).length; // état du champ avant l'arrivée (Aeve : « for each other Ooze you control »)
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.battlefield)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.zT === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     // « for each creature that left the battlefield under your control this turn » (Kutzil's Flanker) :
@@ -21234,7 +21247,7 @@
       // Le texte de la carte décrit déjà ces marqueurs (ec ci-dessus) : la ligne K: les ajoutait une
       // seconde fois (Zack Fair arrivait avec 2 marqueurs +1/+1 au lieu de 1). Le texte est la référence
       // (il porte le X doublé par Unbound Flourishing) ; K: ne sert que pour ce que le texte ne dit pas.
-      if (km2 && from === 'stack' && !ec) {
+      if (km2 && (from === 'stack' || c.token) && !ec) {
         let n2 = /^\d+$/.test(km2[2]) ? +km2[2] : null;
         if (n2 == null) { // « K:etbCounter:P1P1:Y » : Y est un SVar (Ulamog, the Defiler : plus grande valeur de mana en exil)
           const sc2 = fgScript(s.db[c.key], info(s.db, c).name);
