@@ -47717,5 +47717,63 @@ t('Friday — Amulette joyau : type de mana payé noté, puis rendu par la capac
   return true;
 });
 
+// Friday — Karn, le Grand Créateur : la capacité −2 (Forge Origin$ Sideboard,Exile) lit l'exil face visible
+// et y prend l'artefact possédé (le jeu n'a pas de réserve) ; un souhait « hors de la partie » seul ne fait rien
+// et le journalise (aucun ✋).
+t('Friday — Karn, le Grand Créateur : artefact face visible en exil mis en main (Origin Sideboard,Exile)', () => {
+  const KK = 'test:karn-great-creator';
+  const WK = 'test:burning-wish';
+  const KFORGE = [
+    'Name:Karn, the Great Creator',
+    "S:Mode$ CantBeActivated | AffectedZone$ Battlefield | ValidCard$ Artifact.OppCtrl | ValidSA$ Activated | Description$ Activated abilities of artifacts your opponents control can't be activated.",
+    'SVar:NonStackingEffect:True',
+    "A:AB$ Animate | Cost$ AddCounter<1/LOYALTY> | TargetMin$ 0 | TargetMax$ 1 | Planeswalker$ True | ValidTgts$ Artifact.nonCreature | TgtPrompt$ Select target noncreature artifact | Power$ X | Toughness$ X | Types$ Artifact,Creature | Duration$ UntilYourNextTurn | AILogic$ PTByCMC | SpellDescription$ Until your next turn, up to one target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value.",
+    'SVar:X:Targeted$CardManaCost',
+    "A:AB$ ChangeZone | Cost$ SubCounter<2/LOYALTY> | Planeswalker$ True | Origin$ Sideboard,Exile | Destination$ Hand | ChangeType$ Artifact.YouOwn | ChangeTypeDesc$ artifact they own | ChangeNum$ 1 | Hidden$ True | Reveal$ True | AILogic$ AnyMainPhase | SpellDescription$ You may reveal an artifact card you own from outside the game or choose a face-up artifact card you own in exile. Put that card into your hand.",
+  ].join('\n');
+  const WFORGE = [
+    'Name:Burning Wish',
+    "A:SP$ ChangeZone | Origin$ Sideboard | Destination$ Hand | ChangeType$ Sorcery.YouOwn | ChangeTypeDesc$ sorcery card they own | ChangeNum$ 1 | Hidden$ True | Reveal$ True | SpellDescription$ You may reveal a sorcery card you own from outside the game and put it into your hand.",
+  ].join('\n');
+  db[KK] = { key: KK, name: 'Karn, the Great Creator', type: 'Legendary Planeswalker — Karn', cost: '{4}', cmc: 4, loyalty: '5', layout: 'normal', faces: null,
+    text: "Activated abilities of artifacts your opponents control can't be activated.\n+1: Until your next turn, up to one target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value.\n−2: You may reveal an artifact card you own from outside the game or choose a face-up artifact card you own in exile. Put that card into your hand.", forge: KFORGE };
+  db[WK] = { key: WK, name: 'Burning Wish', type: 'Sorcery', cost: '{1}{R}', cmc: 2, layout: 'normal', faces: null,
+    text: 'You may reveal a sorcery card you own from outside the game and put it into your hand.', forge: WFORGE };
+  db.tkar = { key: 'tkar', name: 'Marteau de test', type: 'Artifact', cost: '{1}', cmc: 1, text: '' };
+  db.tkcr = { key: 'tkcr', name: 'Ours de test', type: 'Creature — Bear', power: '2', toughness: '2', text: '' };
+  db.tkso = { key: 'tkso', name: 'Rituel de test', type: 'Sorcery', cost: '{R}', cmc: 1, text: '' };
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const karn = H.add(s, 'A', KK, 'battlefield');
+  s.cards[karn].counters.loyauté = 4; MT.Rules.sba(s);
+  const art = H.add(s, 'A', 'tkar', 'exile');       // artefact face visible dans SON exil : la carte attendue
+  const cre = H.add(s, 'A', 'tkcr', 'exile');       // créature : hors filtre Artifact.YouOwn
+  const fd = H.add(s, 'A', 'tkar', 'exile'); s.cards[fd].faceDown = true; // face cachée : pas « face visible »
+  const opp = H.add(s, 'B', 'tkar', 'exile');       // appartient à Bob : pas à ce joueur
+  const idx = MT.Rules.info(db, s.cards[karn]).acts.findIndex((a) => a.loyalty === -2);
+  if (idx < 0) return 'capacité −2 introuvable';
+  H.act(s, 'A', { type: 'activate', id: karn, idx });
+  if (!(s.stack || []).length) return 'la capacité −2 n’est pas allée sur la pile';
+  H.resolve(s, 30);
+  if (!s.players.A.searching || !s.players.A.search || s.players.A.search.zone !== 'exile') return 'aucune fenêtre de choix dans l’exil';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: art }, 'A');
+  MT.Rules.action(s, 'A', { type: 'searchDone' }, 'A');
+  if (H.zone(s, art) !== 'hand') return 'l’artefact exilé n’arrive pas en main (' + H.zone(s, art) + ')';
+  if (s.cards[karn].counters.loyauté !== 2) return 'loyauté de Karn = ' + s.cards[karn].counters.loyauté + ' (2 attendu)';
+  if (H.zone(s, cre) !== 'exile') return 'une créature quitte quand même l’exil';
+  if (H.zone(s, fd) !== 'exile') return 'une carte face cachée est proposée';
+  if (H.zone(s, opp) !== 'exile') return 'l’artefact du cimetière adverse est pris';
+  // Second cas : un souhait « hors de la partie » seul (Origin$ Sideboard) ne trouve rien et le dit, sans ✋.
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const w = H.add(s2, 'A', WK, 'hand');
+  const sor = H.add(s2, 'A', 'tkso', 'exile');
+  H.act(s2, 'A', { type: 'cast', id: w, free: true });
+  H.resolve(s2, 30);
+  if (s2.players.A.searching) return 'fenêtre de choix ouverte pour une réserve inexistante';
+  const lg = (s2.log || []).map((x) => String(x.msg || x)).join(' | ');
+  if (/À faire à la main|✋/.test(lg)) return '✋ encore journalisé : ' + lg.slice(-160);
+  if (!/hors de la partie/.test(lg)) return 'le journal n’explique pas l’absence de carte : ' + lg.slice(-160);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
