@@ -25809,6 +25809,8 @@
     if (/^(Convoke|Improvise|Cascade|Storm|Split second|Retrace|Delve|Deathtouch|Lifelink|Demonstrate|Conspire)$/.test(n) && a == null) return n;
     if (n === 'Affinity' && /^[A-Z][a-z]+$/.test(a || '') && b == null) return 'Affinity for ' + a.toLowerCase() + 's';
     if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }
+    if (n === 'TypeCycling' && /^[A-Za-z][A-Za-z ]*$/.test(a || '') && /^[0-9WUBRGCX ]+$/.test(b || ''))
+      return (a.trim().toLowerCase() === 'basic' ? 'basic land' : a.trim().toLowerCase()) + 'cycling ' + fgMc(b); // K:TypeCycling:Sliver:3 (Homing Sliver)
     if (n === 'Unearth' && /^[0-9WUBRGCX ]+$/.test(a || '') && b == null) return 'Unearth ' + fgMc(a); // Solemn Doomguide
     if (n === 'Ninjutsu' && a && /^[0-9WUBRGCX ]+$/.test(a) && b == null) return 'Ninjutsu ' + fgMc(a); // Satoru Umezawa
     if (n === 'Dredge' && /^\d+$/.test(a || '') && b == null) return 'Dredge ' + a; // The Necrobloom : terrains du cimetière

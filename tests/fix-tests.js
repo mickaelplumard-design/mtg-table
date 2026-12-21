@@ -47218,5 +47218,48 @@ t('Hierophant Bio-Titan : coût −{2} par marqueur +1/+1 retiré de TES créatu
   return true;
 });
 
+// 1337. Homing Sliver : « Each Sliver card in each player's hand has slivercycling {3}. » (Forge : statique
+// S:Mode$ Continuous | Affected$ Sliver | EffectZone$ Battlefield | AffectedZone$ Hand |
+// AddKeyword$ TypeCycling:Sliver:3 → scope fgzkw, zkwTxt traduit TypeCycling:<type>:<coût> en
+// « <type>cycling {<coût>} »). Toute carte de slivoïde dans la main de CHAQUE joueur reçoit slivercycling {3} ;
+// une carte non-slivoïde ne l'a pas ; le contrôleur paie {3}, recycle et cherche un slivoïde dans sa bibliothèque.
+t('Homing Sliver : slivercycling {3} accordé aux slivoïdes en main de chaque joueur (pas aux autres cartes)', () => {
+  const HS_TXT = "Each Sliver card in each player's hand has slivercycling {3}.\nSlivercycling {3} ({3}, Discard this card: Search your library for a Sliver card, reveal it, put it into your hand, then shuffle.)";
+  const HS_FORGE = "Name:Homing Sliver\nK:TypeCycling:Sliver:3\nS:Mode$ Continuous | Affected$ Sliver | EffectZone$ Battlefield | AffectedZone$ Hand | AddKeyword$ TypeCycling:Sliver:3 | Description$ Each Sliver card in each player's hand has slivercycling {3}.";
+  const db2 = Object.assign({}, db, {
+    homingsliver: { key: 'homingsliver', name: 'Homing Sliver', nameFr: null, type: 'Creature — Sliver', text: HS_TXT, textFr: null,
+      cost: '{2}{R}', cmc: 3, power: '2', toughness: '2', layout: 'normal', img: null, forge: HS_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'homingsliver');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  H.add(s, 'A', 'homingsliver', 'battlefield');
+  const mySliver = H.add(s, 'A', k('Muscle Sliver'), 'hand');
+  const myBear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const foeSliver = H.add(s, 'B', k('Blur Sliver'), 'hand');
+  MT.Rules.sba(s);
+  const iA = MT.Rules.info(s.db, s.cards[mySliver]);
+  const cyc = iA.rmods.find((m) => m.k === 'cycling');
+  if (!cyc || cyc.find !== 'sliver' || cyc.cost !== '{3}') return 'slivercycling absent ou faux sur le slivoïde en main : ' + JSON.stringify(cyc);
+  if (MT.Rules.info(s.db, s.cards[myBear]).rmods.some((m) => m.k === 'cycling')) return 'un non-slivoïde a reçu le cyclage';
+  const iB = MT.Rules.info(s.db, s.cards[foeSliver]);
+  if (!iB.rmods.some((m) => m.k === 'cycling' && m.find === 'sliver')) return 'le slivoïde dans la main adverse n’a pas reçu slivercycling';
+  // Le contrôleur recycle : {3} payé, la carte part au cimetière, recherche d'un slivoïde dans la bibliothèque
+  const lands = [H.add(s, 'A', k('Mountain'), 'battlefield'), H.add(s, 'A', k('Mountain'), 'battlefield'), H.add(s, 'A', k('Mountain'), 'battlefield')];
+  const libSliver = H.add(s, 'A', k('Sinew Sliver'), 'library');
+  H.add(s, 'A', k('Hill Giant'), 'library');
+  for (const l of lands) H.act(s, 'A', { type: 'tapMana', id: l });
+  const chk = MT.Rules.specialCheck(s, 'A', mySliver, 'cycling');
+  if (!chk.ok) return 'slivercycling refusé avec 3 manas : ' + chk.why;
+  H.act(s, 'A', { type: 'special', id: mySliver, kind: 'cycling' });
+  if (H.zone(s, mySliver) !== 'graveyard') return 'carte non défaussée : ' + H.zone(s, mySliver);
+  H.resolve(s);
+  if (!s.players.A.searching) return 'la recherche de slivoïde ne s’est pas ouverte';
+  H.act(s, 'A', { type: 'searchPick', id: libSliver });
+  if (!s.players.A.zones.hand.includes(libSliver)) return 'le slivoïde trouvé n’est pas arrivé en main';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
