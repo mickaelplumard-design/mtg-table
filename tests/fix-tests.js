@@ -42424,5 +42424,59 @@ t("Campagne 631 — Volo, Itinerant Scholar : journal, types notés au lancement
   return true;
 });
 
+// Campagne 631 — Words of Wind : {1} crée un remplacement pour « la prochaine pioche ce tour-ci » ;
+// quand on pioche, chaque joueur renvoie un permanent qu'il contrôle en main (un choix par joueur),
+// puis le remplacement est consommé (une seule pioche remplacée, la suivante pioche normalement).
+t("Campagne 631 — Words of Wind : prochaine pioche remplacée, chaque joueur renvoie un permanent, à usage unique", () => {
+  const WOW = { key: 'wow:test', name: 'Words of Wind', type: 'Enchantment', cost: '{2}{U}', cmc: 3,
+    text: "{1}: The next time you would draw a card this turn, each player returns a permanent they control to its owner's hand instead.",
+    layout: 'normal', faces: null,
+    forge: ["Name:Words of Wind",
+      "A:AB$ Effect | Cost$ 1 | ReplacementEffects$ DrawReplace | SpellDescription$ The next time you would draw a card this turn, each player returns a permanent they control to its owner's hand instead.",
+      "SVar:DrawReplace:Event$ Draw | ValidPlayer$ You | ReplaceWith$ BounceAll | Description$ The next time you would draw a card this turn, each player returns a permanent they control to its owner's hand instead.",
+      "SVar:BounceAll:DB$ ChangeZone | DefinedPlayer$ Player | Origin$ Battlefield | Destination$ Hand | Mandatory$ True | Hidden$ True | SubAbility$ ExileEffect",
+      "SVar:ExileEffect:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile"].join('\n') };
+  const db2 = Object.assign({}, db, { 'wow:test': WOW });
+  const cov = MT.Rules.coverage(db2, 'wow:test');
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov);
+  const s = H.game(db2);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 40, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const wow = H.add(s, 'A', 'wow:test', 'battlefield');
+  const a1 = H.add(s, 'A', k('Island'), 'battlefield');
+  const a2 = H.add(s, 'A', k('Island'), 'battlefield');
+  const pay = H.add(s, 'A', k('Island'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Island'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Island'), 'battlefield');
+  const libA = []; for (let i = 0; i < 6; i++) libA.push(H.add(s, 'A', k('Island'), 'library'));
+  for (let i = 0; i < 6; i++) H.add(s, 'B', k('Grizzly Bears'), 'library');
+  // activation {1} : engage un terrain, la capacité va sur la pile et crée l'emblème de remplacement
+  H.act(s, 'A', { type: 'tapMana', id: pay });
+  if (!H.act(s, 'A', { type: 'activate', id: wow, idx: 0 })) return 'la capacité {1} devait s’activer';
+  H.resolve(s);
+  if ((s.fgEmb || []).length !== 1) return 'un remplacement en attente attendu : ' + (s.fgEmb || []).length;
+  // pioche : la pioche est remplacée ; A choisit parmi ses permanents, puis B parmi les siens
+  const handA0 = s.players.A.zones.hand.length, handB0 = s.players.B.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[wow].key, targets: [] }, 'Draw a card.', s.cards[wow]);
+  if (!s.choices.length || s.choices[0].op.op !== 'fgEachRet' || s.choices[0].pid !== 'A') return 'question de A attendue : ' + JSON.stringify((s.choices || []).map((c) => c.pid + '/' + (c.op && c.op.op)));
+  if (!s.choices[0].options.includes(a1) || !s.choices[0].options.includes(a2)) return 'les permanents de A devaient être proposés : ' + JSON.stringify(s.choices[0].options);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, value: a1 });
+  if (!s.choices.length || s.choices[0].op.op !== 'fgEachRet' || s.choices[0].pid !== 'B') return 'question de B attendue après A : ' + JSON.stringify((s.choices || []).map((c) => c.pid + '/' + (c.op && c.op.op)));
+  MT.Rules.action(s, 'B', { type: 'choose', cid: s.choices[0].cid, value: b2 });
+  if (s.choices.length) return 'questions restées en attente : ' + JSON.stringify(s.choices.map((c) => c.pid));
+  if (!s.players.A.zones.hand.includes(a1) || !s.players.B.zones.hand.includes(b2)) return 'a1 et b2 devaient revenir en main';
+  if (s.players.A.zones.battlefield.includes(a1) || s.players.B.zones.battlefield.includes(b2)) return 'les permanents choisis sont encore sur le champ de bataille';
+  if (!s.players.A.zones.battlefield.includes(a2) || !s.players.B.zones.battlefield.includes(b1)) return 'un permanent non choisi a été renvoyé';
+  if (s.players.A.zones.hand.length !== handA0 + 1 || s.players.B.zones.hand.length !== handB0 + 1) return 'la main ne doit gagner que le permanent renvoyé (pas de pioche) : A ' + (s.players.A.zones.hand.length - handA0) + ', B ' + (s.players.B.zones.hand.length - handB0);
+  if (s.players.A.zones.library.length !== 6 || s.players.B.zones.library.length !== 6) return 'aucune carte ne devait être piochée';
+  if ((s.fgEmb || []).length !== 0) return 'le remplacement devait être consommé (une seule pioche) : ' + s.fgEmb.length;
+  // 2e pioche du même tour : plus de remplacement, la carte du dessus arrive en main
+  const h1 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[wow].key, targets: [] }, 'Draw a card.', s.cards[wow]);
+  if (s.players.A.zones.hand.length !== h1 + 1 || s.players.A.zones.library.length !== 5) return 'la 2e pioche devait être normale : main ' + (s.players.A.zones.hand.length - h1) + ', bibliothèque ' + s.players.A.zones.library.length;
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  if (s.choices.length) return 'questions en attente à la fin';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
