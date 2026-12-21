@@ -1636,7 +1636,7 @@
     // de texte n'atteint la boucle ci-dessous (palier Station « STATION 1+ … » dont la ligne commence par « At »).
     const grantT0 = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && Object.keys(p).every((k) => ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'].includes(k))
       && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
-      && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
+      && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)))) return null;
       const trs = []; for (const n of String(p.AddTrigger).split(' & ')) { const v = sc.svar[n.trim()]; const tp = v && fgParams(v); if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) return null;
         trs.push({ ev: 'F:' + (tp.Mode === 'SpellCast' && tp.TargetsValid ? 'SpellCastT' : tp.Mode), fg: tp, f: {}, cond: '', eff: tp.TriggerDescription || n, text: tp.TriggerDescription || n, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription }); }
@@ -2298,7 +2298,7 @@
       } continue; }
       const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'AddType', 'SetPower', 'SetToughness', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'])
         && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
-        && safeT(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
+        && safeT(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
         && (p.AddType == null || String(p.AddType).split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || x.trim() === 'ImprintedCreatureType' || /^[A-Z][a-z]+$/.test(x.trim())))
         && (p.SetPower == null || /^\d+$/.test(p.SetPower) || fgAmountOk(sc, p.SetPower)) && (p.SetToughness == null || /^\d+$/.test(p.SetToughness) || fgAmountOk(sc, p.SetToughness))
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && cmp2(p.PresentCompare))) return null;
@@ -2313,7 +2313,8 @@
         const tyP = p.AddType || p.SetPower != null || p.SetToughness != null;
         out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: grantT(p), p: 0, t: 0, kw: [] });
         if (tyP) out.statics.push({ scope: 'fgty', fg: p, sc, p: 0, t: 0, kw: [] });
-        if (p.AddPower || p.AddToughness || (p.AddKeyword && !tyP)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: p.AddKeyword ? String(p.AddKeyword).split(' & ').map(fgKwKey) : [] }); } continue; }
+        if (p.AddPower || p.AddToughness || (p.AddKeyword && !tyP)) { const ksG = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wdG = ksG.map((k) => k.match(FG_WARD)).find(Boolean);
+          out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: ksG.filter((k) => !FG_WARD.test(k) && fgKwKey(k)).map(fgKwKey), ward: wdG ? (wdG[2] ? { life: +wdG[2] } : { cost: '{' + wdG[1] + '}' }) : null }); } } continue; }
       // « Treasures you control are Equipment in addition to their other types and have "Equipped creature gets +2/+0,"
       // equip Pirate {1}, and equip {3}. » (Gemcutter Buccaneer) : statique qui ajoute un type, accorde des capacités
       // d'équipement (AddKeyword$ Equip:…, restrictions comprises) et une statique référencée (AddStaticAbility$).

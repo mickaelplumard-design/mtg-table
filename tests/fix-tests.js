@@ -45523,5 +45523,48 @@ t('Friday — Crown of Doom : {2} donne le contrôle à un autre joueur que le p
   return true;
 });
 
+// Friday — Cultist of the Absolute : statique Forge qui accorde aux créatures Commandant qu'on possède
+// +3/+3, flying, deathtouch, Ward:PayLife<3> et la capacité déclenchée d'entretien « sacrifice a creature »
+// (AddKeyword$ … & Ward:PayLife<3> + AddTrigger$ UpkeepSac) — ward accepté dans les mots-clés accordés.
+t('Friday — Cultist of the Absolute : commandant +3/+3 vol contact mortel ward 3 PV, sacrifice à l’entretien', () => {
+  const key = k('Cultist of the Absolute');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  const cmd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[cmd].isCmd = true;
+  const plain = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const foeCmd = H.add(s, 'B', k('Hill Giant'), 'battlefield'); s.cards[foeCmd].isCmd = true;
+  MT.Rules.sba(s);
+  const p = MT.Rules.pt(s, s.cards[cmd]);
+  if (p.p !== 5 || p.t !== 5) return 'commandant attendu 5/5 (2/2 +3/+3), reçu ' + p.p + '/' + p.t;
+  const kw = MT.Rules.kwOf(s, s.cards[cmd]) || {};
+  if (!kw.flying || !kw.deathtouch) return 'le commandant doit avoir flying et deathtouch : ' + JSON.stringify(kw);
+  const p2 = MT.Rules.pt(s, s.cards[plain]);
+  if (p2.p !== 1 || p2.t !== 1) return 'la créature non-commandant ne doit pas être modifiée : ' + p2.p + '/' + p2.t;
+  const p3 = MT.Rules.pt(s, s.cards[foeCmd]);
+  if (p3.p !== 3 || p3.t !== 3) return 'le commandant que A ne possède pas ne doit pas être modifié : ' + p3.p + '/' + p3.t;
+  // ward — payer 3 PV : un sort adverse qui cible le commandant ouvre la question de la protection
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  if (!s.stack.length) return 'Lightning Bolt n’a pas été lancé';
+  H.act(s, 'B', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: cmd }] });
+  const ask = (s.choices || []).find((c) => c.op && c.op.op === 'ward');
+  if (!ask || ask.op.life !== 3) return 'la protection (ward 3 PV) doit être demandée : ' + JSON.stringify((s.choices || []).map((c) => c.op));
+  // entretien de A : le déclencheur accordé au commandant se déclenche et fait sacrifier une créature
+  const s2 = H.game(db);
+  s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'upkeep' }; s2.prio = { pid: 'A', passed: [] };
+  H.add(s2, 'A', key, 'battlefield');
+  const cmd2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield'); s2.cards[cmd2].isCmd = true;
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  if (!s2.stack.some((x) => x.fgSrcKey === key)) return 'le déclencheur d’entretien accordé n’est pas sur la pile : ' + JSON.stringify(s2.stack.map((x) => x.text || x.key));
+  H.resolve(s2);
+  if (s2.players.A.zones.battlefield.includes(cmd2)) return 'le commandant aurait dû être sacrifié par le déclencheur d’entretien';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
