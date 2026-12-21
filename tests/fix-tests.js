@@ -49793,5 +49793,30 @@ t('Friday : Rampaging Aetherhood — refus de payer ou 0 {E} choisi : aucun marq
   return true;
 });
 
+t('Friday : Ratonhnhaké꞉ton — hexproof et imblocable tant qu’il n’a pas infligé de blessures ; blessures de combat → jeton Assassin et Equipment du cimetière ramené et attaché', () => {
+  const RK = k('Ratonhnhak\u00e9\u{a789}ton');
+  const s = H.game(db); s.turn = { pid: 'A', n: 12, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const rat = H.add(s, 'A', RK, 'battlefield');
+  const clamp = H.add(s, 'A', k('Skullclamp'), 'graveyard');
+  let kw = MT.Rules.kwOf(s, s.cards[rat]);
+  if (!kw.hexproof || !kw.unblockable) return 'avant blessures, attentes hexproof+unblockable : ' + JSON.stringify(kw);
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: rat, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' });
+  MT.Rules._combatDamage(s, false);
+  kw = MT.Rules.kwOf(s, s.cards[rat]);
+  if (kw.hexproof || kw.unblockable) return 'après avoir infligé des blessures, hexproof/imblocable encore actifs : ' + JSON.stringify(kw);
+  H.resolve(s);
+  const P = s.players.A;
+  if (!P.searching) return 'aucune fenêtre de choix du cimetière ouverte';
+  const tok = P.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!tok) return 'pas de jeton Assassin créé';
+  H.act(s, 'A', { type: 'searchPick', id: clamp });
+  if (H.zone(s, clamp) !== 'battlefield') return 'Skullclamp n’est pas revenue sur le champ de bataille : ' + H.zone(s, clamp);
+  if (s.cards[clamp].attachedTo !== tok.id) return 'Skullclamp attachée à ' + s.cards[clamp].attachedTo + ' au lieu du jeton ' + tok.id;
+  const cov = MT.Rules.coverage(db, RK);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'couverture incomplète : ' + JSON.stringify(cov);
+  if (H.log(s, 80).some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 80).filter((l) => /✋/.test(l)));
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

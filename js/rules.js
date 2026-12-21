@@ -3512,6 +3512,12 @@
         out.push({ scope: 'you', pwMore: 1, p: 0, t: 0, kw: [] }); // Wonder Man, Hollywood Hero (702.193c)
       } else if (/^If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/i.test(l)) {
         out.push({ scope: 'self', faceUpDouble: true }); // Panoptic Projektor (appliqué dans le chemin de retournement)
+      } else if ((m = l.match(/^As long as (?:CARDNAME|this creature) hasn['\u2019]t dealt damage yet, it has (.+?)\.?$/i))) {
+        const kws = [];
+        for (const part of m[1].split(/,\s*(?:and\s+)?|\s+and\s+/)) { const x = part.trim().toLowerCase(); if (!x) continue;
+          if (/^can['\u2019]t be blocked$/.test(x)) { if (!kws.includes('unblockable')) kws.push('unblockable'); continue; }
+          for (const q of kwList(x)) if (!kws.includes(q)) kws.push(q); }
+        out.push({ scope: 'self', kw: kws, condNoDmg: true, p: 0, t: 0 }); // Ratonhnhaké꞉ton : « hasn't dealt damage yet »
       } else if ((m = l.match(/^(?:CARDNAME|this creature) has ([a-z]+) as long as it entered this turn\.?$/i))) {
         out.push({ scope: 'self', kw: [m[1].toLowerCase()], condEntered: true }); // Zurgo and Ojutai
       } else if ((m = l.match(/^Equipped creature has ([a-z ]+?) as long as it's blocking or blocked by ([^.]+)\.?$/i))) {
@@ -4021,6 +4027,11 @@
         if (st.condEntered) { // « has hexproof as long as it entered this turn » (Zurgo and Ojutai)
           if (o !== c) continue;
           if (c.enteredN == null || c.enteredN !== (s.turn && s.turn.n)) continue;
+          for (const k of st.kw || []) r.kw[k] = true;
+          continue;
+        }
+        if (st.condNoDmg) { // « As long as CARDNAME hasn't dealt damage yet, it has hexproof and can't be blocked » (Ratonhnhaké꞉ton)
+          if (o !== c || c.dealtDmg) continue;
           for (const k of st.kw || []) r.kw[k] = true;
           continue;
         }
@@ -8729,6 +8740,7 @@
         if (kw.deathtouch) c.dt = true;
       }
     }
+    if (src && src.id && n > 0) src.dealtDmg = true; // « hasn't dealt damage yet » (Ratonhnhaké꞉ton)
     if (kw.lifelink && srcCtrl) gainLife(s, srcCtrl, n);
     if (src) fire(s, 'F:DamageDone', { card: src, other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n, combat: !!combat });
     if (src && !combat) fire(s, 'F:DamageDealtOnce', { card: src, dmg: n, combat: false });
@@ -20243,6 +20255,13 @@
         if (!c || !e || zoneOf(s, e.id) !== 'battlefield' || zoneOf(s, c.id) !== 'battlefield') return false;
         reAttach(s, e, c); e.x = Math.min(0.94, c.x + 0.015); e.y = Math.max(0, c.y - 0.06); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); fgAttachEvent(s, e, c);
       }],
+      [/^attach it to that token$/, () => {
+        // « … , then attach it to that token » (Ratonhnhaké꞉ton) : la carte choisie dans le cimetière arrive attachée au jeton créé juste avant
+        const tokId = it.tokId || (lastTok && lastTok.length ? lastTok[lastTok.length - 1] : null);
+        const P = s.players[ctrl];
+        if (P && P.searching && P.search) { if (tokId) P.search.attachTo = tokId; return; } // la fenêtre de choix est encore ouverte
+        return true; // rien à attacher (carte introuvable ou jeton parti)
+      }],
       [/^attach CARDNAME to target creature(?: you control)?$/, () => {
         const c = tCard(); const e = src && s.cards[src.id];
         if (!c || !e || zoneOf(s, e.id) !== 'battlefield') return false;
@@ -21642,7 +21661,8 @@
         (per ? opps : [null]).forEach((q, k) => {
           const tx = (per ? per[1] + ' an opponent controls' : wyTxt).replace(/\bup to one target\b/i, 'target');
           const tg = (it.targets || []).slice(ti + k, ti + k + 1).filter((t) => !q || ownerTOk(s, { tOwner: q }, t)); const nT = countTargets(tx);
-          pushItem(s, { kind: 'ability', trig: true, srcId: src ? src.id : it.srcId || null, key: it.key, ctrl, text: tx, cond: 'quand vous faites ainsi', needT: nT > tg.length, nT, targets: tg, ctxPid: q, tOwner: q || undefined });
+          const tokId = (lastTok && lastTok.length) ? lastTok[lastTok.length - 1] : ((it.lastTok && it.lastTok.length) ? it.lastTok[it.lastTok.length - 1] : null); // « that token » de la phrase précédente
+          pushItem(s, { kind: 'ability', trig: true, srcId: src ? src.id : it.srcId || null, key: it.key, ctrl, text: tx, cond: 'quand vous faites ainsi', needT: nT > tg.length, nT, targets: tg, ctxPid: q, tOwner: q || undefined, tokId });
           L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} »${q ? ' (permanent de ' + pn(s, q) + ')' : ''}.`, [it.key]);
         });
         continue;
