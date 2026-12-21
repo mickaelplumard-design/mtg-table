@@ -44599,5 +44599,71 @@ t('Friday : Cairn Wanderer — mots-clés partagés avec les cartes de créature
   return true;
 });
 
+// 392. Friday : Canoptek Wraith — coût mixte « Cost$ 3 Sac<1/CARDNAME> » payé à la résolution (mana + sacrifice de la source),
+// puis ChooseCard « Choices$ Land.YouCtrl » et recherche « Land.Basic+sharesNameWith ChosenCard » (ChangeNum$ 2, Tapped$ True)
+const cwKey = 'test-canoptek-wraith';
+const cwForge = ["Name:Canoptek Wraith",
+  "S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | Description$ Wraith Form — CARDNAME can't be blocked.",
+  "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigSearch | TriggerZones$ Battlefield | TriggerDescription$ Transdimensional Scout — Whenever CARDNAME deals combat damage to a player, you may pay {3} and sacrifice it. If you do, choose a land you control. Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.",
+  "SVar:TrigSearch:AB$ ChooseCard | Cost$ 3 Sac<1/CARDNAME> | Choices$ Land.YouCtrl | Mandatory$ True | SubAbility$ DBChange",
+  "SVar:DBChange:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | ChangeType$ Land.Basic+sharesNameWith ChosenCard | ChangeNum$ 2 | Tapped$ True | SubAbility$ DBCleanup",
+  "SVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True"].join('\n');
+const cwDb = { ...db, [cwKey]: { key: cwKey, name: 'Canoptek Wraith', type: 'Artifact Creature — Wraith', cost: '{3}', cmc: 3, power: 2, toughness: 2,
+  text: "Wraith Form — This creature can't be blocked.\nTransdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it. If you do, choose a land you control. Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.", forge: cwForge } };
+
+t('Friday : Canoptek Wraith — payer {3} et sacrifier la source, choisir un terrain, chercher 2 terrains de base du même nom engagés', () => {
+  const cov = MT.Rules.coverage(cwDb, cwKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const run = (yes) => {
+    const s = H.game(cwDb);
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const w = H.add(s, 'A', cwKey, 'battlefield');
+    const lands = [H.add(s, 'A', k('Forest'), 'battlefield'), H.add(s, 'A', k('Forest'), 'battlefield'), H.add(s, 'A', k('Forest'), 'battlefield')];
+    const libF = [H.add(s, 'A', k('Forest'), 'library'), H.add(s, 'A', k('Forest'), 'library')];
+    const libSw = H.add(s, 'A', k('Swamp'), 'library');
+    const libBe = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    s.combat = { attackers: {}, blockers: {}, pw: {} };
+    MT.Rules.action(s, 'A', { type: 'attack', id: w, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+    for (let i = 0; i < 40 && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.op.op !== 'fgSacCost') return { err: 'question du coût attendue, obtenu : ' + JSON.stringify(ch && ch.op && ch.op.op) };
+    MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: yes });
+    if (yes) {
+      const chS = (s.choices || [])[0];
+      if (!chS || chS.op.op !== 'fgSacPick') return { err: 'choix du permanent à sacrifier attendu : ' + JSON.stringify(chS && chS.op && chS.op.op) };
+      MT.Rules.action(s, chS.pid, { type: 'choose', cid: chS.cid, value: w });
+      const ch2 = (s.choices || [])[0];
+      if (!ch2 || ch2.op.op !== 'fgCard') return { err: 'choix du terrain attendu : ' + JSON.stringify(ch2 && ch2.op && ch2.op.op) };
+      MT.Rules.action(s, ch2.pid, { type: 'choose', cid: ch2.cid, values: [lands[0]] });
+      if (s.players.A.searching) {
+        for (const id of [libF[0], libF[1], libSw, libBe]) if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchPick', id }, 'A');
+        if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' }, 'A');
+      }
+    }
+    return { s, w, lands, libF, libSw, libBe };
+  };
+  const a = run(true);
+  if (a.err) return a.err;
+  if (H.zone(a.s, a.w) !== 'graveyard') return 'la créature doit être sacrifiée (zone ' + H.zone(a.s, a.w) + ')';
+  if (!a.lands.every((id) => a.s.cards[id].tapped)) return 'les 3 terrains doivent être engagés pour {3}';
+  const bf = a.s.players.A.zones.battlefield.map((id) => a.s.cards[id]);
+  const newForests = bf.filter((c) => c.key === k('Forest') && a.libF.includes(c.id));
+  if (newForests.length !== 2) return 'deux forêts attendues depuis la bibliothèque : ' + newForests.length;
+  if (!newForests.every((c) => c.tapped)) return 'les terrains cherchés arrivent engagés';
+  const restKeys = a.s.players.A.zones.library.map((id) => a.s.cards[id].key).sort();
+  const wantKeys = [k('Swamp'), k('Grizzly Bears')].sort();
+  if (JSON.stringify(restKeys) !== JSON.stringify(wantKeys)) return 'la bibliothèque doit garder le marais et la créature : ' + JSON.stringify(restKeys) + ' names=' + JSON.stringify(restKeys.map((key) => a.s.db[key].name));
+  if ((a.s.choices || []).length) return 'questions restantes : ' + a.s.choices.length;
+  const b = run(false);
+  if (b.err) return b.err;
+  if (H.zone(b.s, b.w) !== 'battlefield') return 'refus : la créature reste sur le champ de bataille';
+  if (b.lands.some((id) => b.s.cards[id].tapped)) return 'refus : aucun terrain ne doit être engagé';
+  if ((b.s.players.A.zones.library || []).length !== 4) return 'refus : la bibliothèque ne bouge pas (' + b.s.players.A.zones.library.length + ')';
+  if (b.s.players.B.life !== 18) return 'refus : les blessures de combat restent dues (' + b.s.players.B.life + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
