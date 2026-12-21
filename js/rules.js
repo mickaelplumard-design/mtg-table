@@ -10023,6 +10023,16 @@
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'SetPower', 'SetToughness', 'AddKeyword', 'Description'])
         && /^\d+$/.test(st.SetPower || '') && /^\d+$/.test(st.SetToughness || '')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'setPT', st });
+      // « Each of those lands is an 8/8 green Elemental creature for as long as it has an awakening counter on it.
+      // They're still lands. » (Liege of the Tangle) : statique permanente de l'effet sur les cartes mémorisées qui
+      // fixe force/endurance, ajoute le type Créature et un sous-type, retire les sous-types de créature et fixe la
+      // couleur — recalculée par fgTypes (tyMod) et bornée par le marqueur ForgetCounter.
+      else if (st.Mode === 'Continuous' && /^(Card|Permanent|Land|Creature)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && FG_EDUR[dur] === null
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'SetPower', 'SetToughness', 'AddType', 'RemoveCreatureTypes', 'SetColor', 'Description'])
+        && /^\d+$/.test(st.SetPower || '') && /^\d+$/.test(st.SetToughness || '')
+        && st.AddType && String(st.AddType).split(' & ').every((x) => /^[A-Z][a-z]+$/.test(x.trim()))
+        && /^(True)?$/.test(st.RemoveCreatureTypes || '')
+        && /^((White|Blue|Black|Red|Green|Colorless)( & |,)?)*$/.test(st.SetColor || '')) out.push({ k: 'tyCre', st });
       // Emblème « Creatures you control get +2/+2 and have flying » (Elspeth, Sun's Champion) : statique continue de l'emblème (lue par fx)
       else if (st.Mode === 'Continuous' && st.Affected && !/IsRemembered/.test(st.Affected) && fgKnown(st.Affected) && (st.AffectedZone || 'Battlefield') === 'Battlefield'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
@@ -14444,6 +14454,14 @@
                 L(s, ctrl, `Le prochain sort correspondant que ${pn(s, ctrl)} lance a ${noms}${du === null ? '' : ' ' + (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys');
               }
               continue;
+            }
+            if (k === 'tyCre') { // « that land is an 8/8 green Elemental creature for as long as it has an awakening counter » (Liege of the Tangle)
+              const id = 'c' + s.nextId++;
+              const ck = p.ForgetCounter ? (FG_CTR[String(p.ForgetCounter).toUpperCase()] || String(p.ForgetCounter).toLowerCase()) : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], fgMem: rem.map((c) => c.id), fgCtrC: ck, counters: {}, mods: [], kwTemp: {} };
+              s.fgEmb = (s.fgEmb || []).concat(id);
+              const colF = String(st.SetColor || '').split(/ & |,/).map((x) => ({ green: 'verte', white: 'blanche', blue: 'bleue', black: 'noire', red: 'rouge', colorless: 'incolore' }[x.trim().toLowerCase()] || x.trim())).filter(Boolean).join(' ');
+              for (const c of rem.filter(onBf)) L(s, ctrl, `§1 devient une créature ${st.SetPower}/${st.SetToughness} ${colF} ${String(st.AddType).split(' & ').map((x) => x.trim()).filter((x) => x !== 'Creature').join(' ')}${ck ? ` tant qu'il a un marqueur ${CTRL(ck)}` : ''} (il reste un terrain) (§0).`, [me.key, c.key]);
             }
           }
           break;
@@ -21866,7 +21884,7 @@
       // « draw a card, then discard a card. Then … target opponent loses the game », Mirrodin Besieged) —
       // en règle 603.3d les cibles se choisissent quand la capacité est mise sur la pile, donc on suit
       // SubAbility jusqu'au premier nœud qui en décrit.
-      let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false; let tgtTCC = false; let tgtChain = null;
+      let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false; let tgtTCC = false; let tgtChain = null; let optT = false;
       if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false, anyAll = true, anyN = 0, sumT = 0, firstV = true, firstAnyTO = false;
         // Chaîne de « jusqu'à une cible » par nœud (Uldaros Theorix : une carte non-terrain de chaque type du cimetière) :
@@ -21884,6 +21902,9 @@
           // « flip a coin. When you win/lose the flip, … » : les branches Win/Lose sont des déclencheurs immédiats (ImmediateTrigger) — leurs cibles se choisissent à leur mise sur la pile, pas au déclenchement du FlipCoin.
           if (fgApi(nd) === 'FlipCoin' && ['WinSubAbility', 'LoseSubAbility'].some((sx) => { const nb = nd[sx] && fgNode(sc2, nd[sx]); return nb && fgApi(nb) === 'ImmediateTrigger'; })) imm = true;
           if (nd.ValidTgts) {
+            // TargetMin$ 0 = « jusqu'à N cible(s) » / « n'importe quel nombre de cibles » : le déclencheur reste
+            // sur la pile même sans cible légale (603.3b ne vise que les cibles exigées).
+            if (String(nd.TargetMin || '') === '0') optT = true;
             if (optChain) { nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; continue; }
             // « n'importe quel nombre de cibles » (TargetMin$ 0 + TargetMax$ SVar : Thorin, Filigree Vector) : le compte
             // vient de fgAmount, et la cible fixe d'une sous-capacité de la même chaîne s'y ajoute (603.3d — Thorin :
@@ -21921,7 +21942,7 @@
         const hit = cs ? (ctx.ctrs.find((x) => s.cards[x.id] && fgValid(s, c, cs, { card: s.cards[x.id] })) || null) : null;
         if (hit) ctrHit = { id: hit.id, list: ctx.ctrs.filter((x) => x.id === hit.id).map((x) => ({ ctr: x.ctr, n: x.n })) };
       }
-      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, fgOptChain: tgtChain || undefined, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
+      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, optionalTargets: optT || undefined, fgOptChain: tgtChain || undefined, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
         deathAttachments: ev === 'attachmentDeath' ? ctx.death.attachments : undefined,
         ctxDefPid: ev === 'F:Attacks' ? ctx.defPid : undefined,
@@ -21964,7 +21985,7 @@
       if (tgtDefer) item.fgDeferTgt = true;
       // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
       // sinon la fenêtre de ciblage s'ouvre vide (Kamiz sur une créature protégée).
-      if (item && nT > 0 && !(item.targets || []).length) {
+      if (item && nT > 0 && !item.optionalTargets && !(item.targets || []).length) {
         let nC = 1; try { nC = tgtCands(s, c.ctrl, item.sid).length; } catch (e) { nC = 1; }
         if (!nC) { s.stack = s.stack.filter((x) => x !== item); L(s, c.ctrl, `Capacité de §0 ignorée : aucune cible légale.`, [c.key], 'sys'); continue; }
       }
@@ -26786,7 +26807,7 @@
       corpse: 'cadavre', blood: 'sang', gold: 'or', treasure: 'trésor', vitality: 'vitalité', brick: 'brique', page: 'page',
       fuse: 'mèche', flood: 'déluge', mining: 'extraction', wish: 'vœu', ice: 'glace', feather: 'plume', sleep: 'sommeil', slumber: 'sommeil',
       study: 'étude', stash: 'réserve', echo: 'écho', hoard: 'magot', plague: 'peste', shell: 'coquille', spore: 'spore',
-      divinity: 'divinité', ember: 'braise', soul: 'âme', pin: 'épingle', judgment: 'jugement', magnet: 'aimant', omen: 'présage', blight: 'gangrène' };
+      divinity: 'divinité', ember: 'braise', soul: 'âme', pin: 'épingle', judgment: 'jugement', magnet: 'aimant', omen: 'présage', blight: 'gangrène', awakening: 'éveil' };
     const key = String(k || '').toLowerCase();
     return M[key] || String(k || '');
   }

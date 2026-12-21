@@ -47935,9 +47935,6 @@ t('Friday — Knight-Errant of Eos : X = nombre de créatures convoquées, jusqu
   return true;
 });
 
-console.log(`\n${ok} OK, ${ko} échec(s)`);
-process.exit(ko ? 1 : 0);
-
 // Friday — Liar's Pendulum : « {2}, {T}: Choose a card name. Target opponent guesses whether a card with that name
 // is in your hand. You may reveal your hand. If you do and your opponent guessed wrong, draw a card. »
 // Script Forge : NameCard → GenericChoice (Guess$ True, ValidTgts Opponent) → RevealHand (Optional, RememberRevealedPlayer)
@@ -48038,3 +48035,78 @@ t('Friday — Liar\'s Pendulum : la devinette de l’adversaire, la révélation
   }
   return true;
 });
+
+// Friday — Liege of the Tangle : « Whenever this creature deals combat damage to a player, you may choose any
+// number of target lands you control and put an awakening counter on each of them. Each of those lands is an
+// 8/8 green Elemental creature for as long as it has an awakening counter on it. They're still lands. »
+// (Forge : PutCounter AWAKENING sur les terrains ciblés → Effect StaticAbilities$ TangleStatic, Mode$ Continuous
+// | Affected$ Card.IsRemembered | SetPower 8 | SetToughness 8 | AddType Creature & Elemental | RemoveCreatureTypes
+// | SetColor Green, ForgetCounter$ AWAKENING). fgEff refusait cette statique (« effet statique Continuous ») :
+// toute la capacité retombait sur le texte (4 clauses ✋) et le terrain ne devenait jamais une créature.
+const liegeKey = 'x:liege-of-the-tangle';
+const liegeText = "Trample\nWhenever this creature deals combat damage to a player, you may choose any number of target lands you control and put an awakening counter on each of them. Each of those lands is an 8/8 green Elemental creature for as long as it has an awakening counter on it. They're still lands.";
+const liegeForge = [
+  'Name:Liege of the Tangle',
+  'ManaCost:6 G G',
+  'Types:Creature Elemental',
+  'PT:8/8',
+  'K:Trample',
+  'T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | OptionalDecider$ You | Execute$ TrigPutCounter | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, you may choose any number of target lands you control and put an awakening counter on each of them. Each of those lands is an 8/8 green Elemental creature for as long as it has an awakening counter on it. They\'re still lands.',
+  'SVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Land.YouCtrl | TargetMin$ 0 | TargetMax$ X | TgtPrompt$ Select lands you control | CounterType$ AWAKENING | CounterNum$ 1 | SubAbility$ DBEffect',
+  'SVar:X:Count$Valid Land.YouCtrl',
+  'SVar:DBEffect:DB$ Effect | RememberObjects$ Targeted | StaticAbilities$ TangleStatic | ForgetOnMoved$ Battlefield | ForgetCounter$ AWAKENING | Duration$ Permanent',
+  'SVar:TangleStatic:Mode$ Continuous | Affected$ Card.IsRemembered | SetPower$ 8 | SetToughness$ 8 | AddType$ Creature & Elemental | RemoveCreatureTypes$ True | SetColor$ Green | Description$ Each of those lands is an 8/8 green Elemental creature for as long as it has an awakening counter on it. They\'re still lands.'
+].join('\n');
+const liegeDb = Object.assign({}, db, { [liegeKey]: { key: liegeKey, name: 'Liege of the Tangle', nameFr: null, type: 'Creature — Elemental', cost: '{6}{G}{G}', cmc: 8, text: liegeText, textFr: null, power: '8', toughness: '8', layout: 'normal', img: null, forge: liegeForge } });
+
+t('Friday — Liege of the Tangle : terrains ciblés → marqueur éveil + 8/8 vert Elemental créature (redevenu terrain sur au retrait) ; refus → rien', () => {
+  const cov = MT.Rules.coverage(liegeDb, liegeKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const setup = (yes) => {
+    const s = H.game(liegeDb);
+    const liege = H.add(s, 'A', liegeKey, 'battlefield');
+    const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+    const island = H.add(s, 'A', k('Island'), 'battlefield');
+    const oppSwamp = H.add(s, 'B', k('Swamp'), 'battlefield');
+    H.yes = yes;
+    try {
+      MT.Rules.dealDamage(s, s.cards[liege], 'A', { pid: 'B' }, 5, true);
+      const it0 = s.stack[0];
+      if (!it0) return { err: 'aucun déclencheur pour les blessures de combat à un joueur' };
+      if (it0.nT !== 2 || !it0.optionalTargets) return { err: 'cibles du déclencheur : nT=' + it0.nT + ' optionnelles=' + it0.optionalTargets };
+      H.act(s, 'A', { type: 'setTargets', sid: it0.sid, targets: [{ id: forest }, { id: island }] });
+      H.resolve(s);
+    } finally { H.yes = true; }
+    MT.Rules.sba(s);
+    return { s, forest, island, oppSwamp };
+  };
+  // 1) accepté : les deux terrains sont 8/8 verts Elemental créatures et restent des terrains
+  const r = setup(true);
+  if (r.err) return r.err;
+  for (const id of [r.forest, r.island]) {
+    const c = r.s.cards[id];
+    if ((c.counters || {}).awakening !== 1) return 'marqueur éveil attendu sur ' + c.key + ' : ' + JSON.stringify(c.counters);
+    const inf = MT.Rules.info(r.s.db, c);
+    if (!/Land/.test(inf.type) || !/Creature/.test(inf.type) || !/Elemental/.test(inf.type)) return 'type attendu Land Creature — … Elemental : ' + inf.type;
+    const pt = MT.Rules._pt(r.s, c);
+    if (pt.p !== 8 || pt.t !== 8) return 'force/endurance attendues 8/8 : ' + pt.p + '/' + pt.t;
+    if (!MT.Rules.permColors(r.s, c).includes('G')) return 'couleur verte attendue : ' + MT.Rules.permColors(r.s, c).join('');
+  }
+  if ((r.s.cards[r.oppSwamp].counters || {}).awakening) return 'un terrain adverse ne devait pas recevoir de marqueur';
+  if (MT.Rules.isType(r.s, r.s.cards[r.oppSwamp], 'Creature')) return 'le terrain adverse ne devait pas devenir créature';
+  // 2) le marqueur retiré → le terrain redevient un simple terrain
+  r.s.cards[r.forest].counters = {};
+  MT.Rules.sba(r.s);
+  const inf2 = MT.Rules.info(r.s.db, r.s.cards[r.forest]);
+  if (/Creature/.test(inf2.type) || MT.Rules.permColors(r.s, r.s.cards[r.forest]).includes('G')) return 'sans marqueur éveil, le terrain devait reprendre son type : ' + inf2.type;
+  // 3) refus de la capacité facultative : aucun marqueur, aucune créature
+  const n = setup(false);
+  if (n.err) return n.err;
+  if ((n.s.cards[n.forest].counters || {}).awakening) return 'refus : le terrain ne devait pas recevoir de marqueur';
+  if (MT.Rules.isType(n.s, n.s.cards[n.forest], 'Creature')) return 'refus : le terrain ne devait pas devenir créature';
+  return true;
+});
+
+console.log(`\n${ok} OK, ${ko} échec(s)`);
+process.exit(ko ? 1 : 0);
