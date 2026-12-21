@@ -1145,7 +1145,8 @@
         if (sc.abil[k].Activator === 'Player') a.anyPlayer = true;
         if (sc.abil[k].ActivationPhases) a.actPhases = String(sc.abil[k].ActivationPhases).split(',').map((x) => x.trim().replace(/\s+/g, '')).join(',');
         const en = String(sc.abil[k].Cost || '').match(/(?:^|\s)PayEnergy<(\d+)>(?:\s|$)/);
-        if (en) a.payEnergy = +en[1]; }
+        if (en) a.payEnergy = +en[1];
+        if (sc.abil[k].GameActivationLimit === '1') a.gameOnce = true; }
     }
     return acts;
   }
@@ -2605,7 +2606,7 @@
       if (!m) continue;
       const cost = m[1].trim();
       const loy = cost.match(/^([+−-]?)(\d+|X)$/);
-      if (!(cost.includes('{') || loy || /^(sacrifice|discard|pay|remove|exile|tap|return|put)/i.test(cost))) continue;
+      if (!(cost.includes('{') || loy || /^(sacrifice|discard|pay|remove|exile|tap|return|put|reveal the (?:player|creature|card) you chose)/i.test(cost))) continue;
       let effect = m[2].trim();
       const anyP = /any player may activate this ability/i.test(effect); // « Any player may activate this ability. »
       // « Only the player CARDNAME is attacking may activate this ability and only during the declare attackers step. »
@@ -2618,6 +2619,8 @@
       const powerUpTxt = /^Power-up\b/i.test(cost);
       const myTurn = /Activate only during your turn/i.test(effect);
       const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen) ; l'Exhaust (« Exhaust — {4}: … », Bitter Work) est une seule fois par carte, suivi par ab.exhaust
+      const onceGame0 = !onceTurn && /\bactivate\b[^.]*\bonly once(?!\s*each turn)/i.test(effect); // « Activate only once. » (Emissary of Grudges)
+      if (onceGame0) effect = effect.replace(/\s*Activate only once\.?/gi, '').trim();
       const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
       const raidN = (effect.match(/Activate only if you attacked with (two|three|four|five|six|\d+) or more creatures this turn/i) || [])[1]; // Minas Tirith, Frostcliff Siege
       const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent'
@@ -2647,7 +2650,7 @@
       const en = cost.match(/(?:^|,\s*)(?:pay\s+)?(?:(\d+|[a-z]+(?:-[a-z]+)?)\s+)?((?:\{E\})+)(?=\s*(?:,|$))/i);
       const enWords = en && en[1] ? en[1].toLowerCase().split('-') : [];
       const payEnergy = en ? (enWords.length ? enWords.reduce((sum, w) => sum + (ENERGY_NUM[w] ?? +w), 0) : en[2].length / 3) : undefined;
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, exhaust: /^Exhaust\b/i.test(cost), powerUp: powerUpTxt || undefined,
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, onceGame: onceGame0 || undefined, exhaust: /^Exhaust\b/i.test(cost), powerUp: powerUpTxt || undefined,
         // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
         // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
         cost, effect, tap: /\{T\}/.test(cost), mana: !(loy && WALKER_MANA_PER_WALKER.test(effect)) && /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
@@ -5559,6 +5562,29 @@
       return fgValid(s, { ctrl: pid }, spec, { card: c });
     });
   }
+  // Condition de ciblage portée par un script Forge (« Choose new targets for target spell or ability if it's
+  // controlled by the chosen player and if it targets you or a permanent you control », Emissary of Grudges) :
+  // ConditionTargetValidTargeting$ Permanent.YouCtrl+inRealZoneBattlefield,You (cible un joueur ou un permanent)
+  // + ConditionPlayerDefined$ TargetedController / ConditionPlayerContains$ Player.Chosen (le sort doit être
+  // contrôlé par le joueur choisi). `o` est l'objet de pile candidat, `nd` le nœud de la capacité.
+  function condTgtOk(s, it, o, nd) {
+    if (!o || !nd || !nd.ConditionTargetValidTargeting) return true;
+    const src = s.cards[it.srcId || it.cardId]; if (!src) return true;
+    const ctrl = src.ctrl || it.ctrl;
+    if (nd.ConditionPlayerDefined === 'TargetedController' && /^(?:Player\.Chosen|ChosenPlayer)$/.test(String(nd.ConditionPlayerContains || ''))) {
+      if (!src.chosenPlayer || o.ctrl !== src.chosenPlayer) return false;
+    }
+    const specs = String(nd.ConditionTargetValidTargeting).split(',').map((x) => x.trim().replace(/\+inRealZoneBattlefield/g, '')).filter(Boolean);
+    return (o.targets || []).some((t) => {
+      const c = t && t.id && s.cards[t.id];
+      if (c) {
+        if (zoneOf(s, c.id) !== 'battlefield') return false;
+        return specs.some((sp) => /^You$/i.test(sp) ? false : fgValid(s, src, sp, { card: c, ctrl }, it));
+      }
+      if (t && t.pid) return specs.some((sp) => /^You$/i.test(sp)) && t.pid === ctrl;
+      return false;
+    });
+  }
   // Cibles possibles d'un objet de la pile (pour la fenêtre de choix) : mêmes contrôles que setTargets, sans message
   // « TargetsWithDefinedController$ TriggeredTarget » (Chandra's Incinerator) : les cibles du nœud doivent être
   // contrôlées par le joueur désigné par le déclencheur (l'adversaire qui vient de subir les blessures).
@@ -5614,8 +5640,8 @@
     if (bounce) return s.stack.filter((o) => returnSpellTarget(it, o, !!bounce[1])).map((o) => ({ sid: o.sid }));
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
-    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, perP = false;
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); perP = !!(nd0 && nd0.TargetMax === 'OneEach' && nd0.TargetsForEachPlayer === 'True');
+    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, perP = false, condNd = null;
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); condNd = nd0; vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); perP = !!(nd0 && nd0.TargetMax === 'OneEach' && nd0.TargetsForEachPlayer === 'True');
       // Chaque nœud de la chaîne peut décrire SA cible : « target artifact you control becomes a copy of another
       // target artifact or creature you control » (Saheeli) — la 2ᵉ passe filtrée sur le ValidTgts du 1ᵉʳ nœud
       // excluait les créatures qui ne sont pas des artefacts. On suit les SubAbility pour trouver le nœud de la cible n° nPicked.
@@ -5739,6 +5765,7 @@
       // « Counter target spell or ability that targets you or a creature you control » : le sort/la
       // capacité proposé doit viser le joueur ou une de ses créatures (TargetValidTargeting du script).
       if (tvt && !fgTgtOk(s, o, tvt, it.ctrl || pid)) continue;
+      if (condNd && !condTgtOk(s, it, o, condNd)) continue;
       const isSpell = o.kind === 'spell' && !o.copy;
       if (stackOnly) { // cible sur la pile : seuls les types autorisés par TargetType$ (un sort / une capacité activée / déclenchée)
         if (ttP.length && (isSpell ? !(ttP.includes('Spell') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility') || stT.length) : !(o.trig ? (ttP.includes('Triggered') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility')) : (ttP.includes('Activated') || ttP.includes('SpellAbility') || ttP.includes('SpellOrAbility'))))) continue;
@@ -8139,7 +8166,7 @@
     ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
@@ -8152,7 +8179,7 @@
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
-    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
+    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional', 'ConditionTargetValidTargeting', 'ConditionPlayerDefined', 'ConditionPlayerContains'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum', 'Secretly', 'EachVote', 'Defined'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
@@ -13265,7 +13292,7 @@
             // la suite (SubAbility) est enchaînée par la boucle de forgeRun : ne pas l'appeler deux fois
             break;
           }
-          addPick(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un joueur'}`, cands, { op: 'fgPick', what: 'player', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, cands.map((q) => pn(s, q)));
+          addPick(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un joueur'}`, cands, { op: 'fgPick', what: 'player', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, secret: p.Secretly === 'True' }, it.key, 0, cands.map((q) => pn(s, q)));
           return;
         }
         case 'ChooseNumber': {
@@ -22807,7 +22834,7 @@
           L(s, ch.pid, `${pn(s, ch.pid)} choisit la seconde couleur « ${value} » (§0).`, [ch.key]);
         } else { me.chosenColor = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » (§0).`, [ch.key]); }
       }
-      if (o.what === 'player') { if (!s.players[value]) return false; me.chosenPlayer = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit ${pn(s, value)} (§0).`, [ch.key]); }
+      if (o.what === 'player') { if (!s.players[value]) return false; me.chosenPlayer = value; L(s, ch.pid, o.secret ? `${pn(s, ch.pid)} choisit un adversaire en secret (§0).` : `${pn(s, ch.pid)} choisit ${pn(s, value)} (§0).`, [ch.key]); }
       if (o.what === 'prot') { const col = PRO_W[String(value).toLowerCase()]; for (const id of o.ids || []) if (s.cards[id] && zoneOf(s, id) === 'battlefield') giveProt(s.cards[id], [col], o.perm);
         L(s, ch.pid, `Protection contre « ${value} » (§0).`, [ch.key]); }
       if (o.what === 'name') { me.namedCard = value; L(s, ch.pid, `${pn(s, ch.pid)} nomme « ${value} » (§0).`, [ch.key]); }
@@ -25202,6 +25229,7 @@
       if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler (${n} disponible(s)).` }; }
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
+    if (!opts.force && ab.gameOnce && c.gmUsed && c.gmUsed[idx]) return { ok: false, why: '§0 ne peut être activée qu’une seule fois.' };
     // Exhaust (702.177) : une seule activation par objet — jamais réarmée, le compteur repart si la carte
     // quitte le champ de bataille et y revient (nouvel objet, bfVisit). Exception : « During your turn, as
     // long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as
@@ -25651,8 +25679,8 @@
         // ValidTgts du nœud Forge qui décrit CHAQUE cible (Saheeli : la 2ᵉ est « un autre artefact ou créature »,
         // que targetLegal refuse parce que le texte parle d'abord d'un artefact). On l'ajoute en secours de
         // targetLegal quand le filtre du 2ᵉ nœud diffère de celui du 1ᵉʳ — jamais à sa place.
-        let fvt = [], ftw = [], sameT = false, perP = false;
-        try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0;
+        let fvt = [], ftw = [], sameT = false, perP = false, condNdS = null;
+        try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0; condNdS = nd;
           while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : fgTmax(s, it, fe0.sc, nd); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
         const list = (a.targets || []).slice(0, Math.max(10, it.nT || 0)).filter((x, ki) => {
@@ -25670,6 +25698,7 @@
           if (!a.manual && x.pid && playerProtected(s, x.pid, it.ctrl)) { warn(s, pid, `${pn(s, x.pid)} a la protection : pas une cible légale pour §0.`, [it.key]); return false; }
           if (!a.manual && it.op === 'mentor' && x.id && !mentorOk(s, s.cards[it.srcId], s.cards[x.id])) { warn(s, pid, 'Mentor : il faut une créature attaquante de force inférieure.', [it.key]); return false; }
           if (!a.manual && !ownerTOk(s, it, x)) { warn(s, pid, `Il faut cibler un permanent de ${pn(s, it.tOwner)} pour §0.`, [it.key]); return false; }
+          if (x.sid && condNdS && condNdS.ConditionTargetValidTargeting) { const oo = s.stack.find((y) => y.sid === x.sid); if (!oo || !condTgtOk(s, it, oo, condNdS)) { warn(s, pid, `§0 ne cible pas un sort ou une capacité légal(e).`, [it.key]); return false; } }
           if (!x.id) return true;
           const c = s.cards[x.id]; if (!c) return false;
           if (it.flashTgt && (c.ctrl !== it.ctrl || !fgValid(s, { ctrl: it.ctrl }, it.flashTgt, { card: c, spellCtrl: it.ctrl }))) { warn(s, pid, `§0 ne cible qu'un permanent que tu contrôles (flash conditionnel).`, [c.key]); return false; }
@@ -25852,6 +25881,7 @@
         if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }
         // « Activate only once each turn » : marquer l'activation (lu par activateCheck)
         if (ab.onceTurn) { c.actOnce = c.actOnce || {}; c.actOnce[a.idx] = t.n; }
+        if (ab.gameOnce) { c.gmUsed = c.gmUsed || {}; c.gmUsed[a.idx] = true; }
         // Exhaust : une seule activation par objet (jamais réarmée), et le tour retient qu'une capacité
         // Exhaust a été activée par ce joueur (condition de la statique exhPermit d'Elvish Refueler).
         if (ab.exhaust) { c.exhUsed = c.exhUsed || {}; c.exhUsed[a.idx] = c.bfVisit || 0; t.exhPid = t.exhPid || {}; t.exhPid[pid] = true; }

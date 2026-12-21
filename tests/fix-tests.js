@@ -41663,5 +41663,55 @@ t('Havengul Laboratory : 3 Clues sacrifiés transforment, la face verso ramène 
   return true;
 });
 
+
+// Emissary of Grudges : choix SECRET d'un adversaire à l'arrivée (ChoosePlayer Secretly$ True), puis capacité
+// « Reveal the player you chose: Choose new targets for target spell or ability if it's controlled by the
+// chosen player and if it targets you or a permanent you control. Activate only once. » (ChangeTargets,
+// ConditionTargetValidTargeting$ Permanent.YouCtrl+inRealZoneBattlefield,You + ConditionPlayerDefined$
+// TargetedController + ConditionPlayerContains$ Player.Chosen + GameActivationLimit$ 1).
+const EMISSARY_DB = {
+  emissaryT: { key: 'emissaryT', name: 'Emissary of Grudges', type: 'Creature — Efreet', cost: '{5}{R}', cmc: 6, power: '6', toughness: '5',
+    text: "Flying, haste\nAs this creature enters, secretly choose an opponent.\nReveal the player you chose: Choose new targets for target spell or ability if it's controlled by the chosen player and if it targets you or a permanent you control. Activate only once.",
+    forge: "Name:Emissary of Grudges\nK:Flying\nK:Haste\nK:ETBReplacement:Other:ChooseP\nSVar:ChooseP:DB$ ChoosePlayer | Defined$ You | Choices$ Opponent | ChoiceTitle$ Choose an opponent | Secretly$ True | SpellDescription$ As CARDNAME enters, secretly choose an opponent.\nA:AB$ ChangeTargets | Cost$ RevealChosen<Player> | TargetType$ Spell,Activated,Triggered | ValidTgts$ Card,Emblem | ConditionTargetValidTargeting$ Permanent.YouCtrl+inRealZoneBattlefield,You | ConditionPlayerDefined$ TargetedController | ConditionPlayerContains$ Player.Chosen | GameActivationLimit$ 1 | SpellDescription$ Choose new targets for target spell or ability if it's controlled by the chosen player and if it targets you or a permanent you control. Activate only once." },
+};
+t('Emissary of Grudges : choix secret de l’adversaire et changement de cible de ses sorts (une seule fois)', () => {
+  const s = H.game(Object.assign({}, db, EMISSARY_DB)); s.phase = 'game'; s.turn = { pid: 'B', n: 82, step: 'main1' }; s.prio = { pid: 'B', passed: [] }; s.stack = []; s.choices = [];
+  const em = H.add(s, 'A', 'emissaryT', 'hand');
+  MT.State._.moveCard(s, 'A', em, { zone: 'battlefield', pid: 'A' }, true);
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'fgPick' && c.op.what === 'player');
+  if (!ch) return 'aucun choix d’adversaire à l’arrivée : ' + H.log(s, 4).join(' / ');
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'B' });
+  if (s.cards[em].chosenPlayer !== 'B') return 'chosenPlayer=' + s.cards[em].chosenPlayer;
+  if (/choisit Bob/.test(H.log(s, 20).join('\n'))) return 'le choix secret ne doit pas nommer l’adversaire dans le journal';
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bBear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  // Sort de B qui vise NOTRE créature : cible légale de la capacité.
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  const bi = s.stack.find((x) => x.cardId === bolt);
+  H.act(s, 'B', { type: 'setTargets', sid: bi.sid, targets: [{ id: ours }] });
+  // Sort de B qui vise SA créature : ne vise ni nous ni un permanent que nous contrôlons → jamais proposé.
+  const boltSelf = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: boltSelf, free: true });
+  const bs = s.stack.find((x) => x.cardId === boltSelf);
+  H.act(s, 'B', { type: 'setTargets', sid: bs.sid, targets: [{ id: bBear }] });
+  s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(s, 'A', { type: 'activate', id: em, idx: 0 });
+  const act = s.stack.find((x) => x.kind === 'ability' && x.srcId === em);
+  if (!act) return 'capacité non activée : ' + H.log(s, 5).join(' / ');
+  const cands = MT.Rules.tgtCands(s, 'A', act.sid, []);
+  if (cands.length !== 1 || cands[0].sid !== bi.sid) return 'candidats = ' + JSON.stringify(cands) + ' (seul le sort de B visant notre créature attendu)';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: act.sid, targets: [{ sid: bi.sid }] });
+  for (let i = 0; i < 10 && s.stack.includes(bi) && !bi.retarget; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  if (!bi.retarget) return 'retarget non armé';
+  H.act(s, 'A', { type: 'setTargets', sid: bi.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (H.zone(s, ours) !== 'battlefield') return 'notre créature devait survivre (cible changée)';
+  if (s.players.B.life !== 17) return 'Bob devait subir 3 blessures (sa propre Foudre redirigée) : ' + s.players.B.life;
+  const chk2 = MT.Rules.activateCheck(s, 'A', em, 0);
+  if (chk2.ok) return 'la capacité ne devait plus être activable (Activate only once)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
