@@ -45688,5 +45688,63 @@ t('Friday — Death Is Irrelevant : assimile une créature du cimetière (artefa
   return true;
 });
 
+// Friday — Delif's Cone : « {T}, Sacrifice this artifact: This turn, when target creature you control attacks
+// and isn't blocked, you may gain life equal to its power. If you do, it assigns no combat damage this turn. »
+// Le script Forge pose un effet à déclencheur (Triggers$ AttackerUnblocked sur la carte mémorisée), un gain
+// de vie optionnel (OptionalDecider$ You, LifeAmount$ Remembered$CardPower) puis une statique
+// AssignNoCombatDamage (ValidCard$ Card.IsRemembered) que fgEff refusait : la carte sortait en ✋ et ne
+// faisait rien. Test d'effet dans les deux sens : oui → +PV = force et aucune blessure infligée ; non → ni
+// l'un ni l'autre (l'ours blesse B).
+const delifKey = 'test-delifs-cone';
+const delifText = "{T}, Sacrifice this artifact: This turn, when target creature you control attacks and isn't blocked, you may gain life equal to its power. If you do, it assigns no combat damage this turn.";
+const delifForge = [
+  "Name:Delif's Cone",
+  'ManaCost:0',
+  'Types:Artifact',
+  "A:AB$ Effect | Cost$ T Sac<1/CARDNAME> | ValidTgts$ Creature.YouCtrl | Triggers$ TrigAttackerUnblocked | RememberObjects$ Targeted | ForgetOnMoved$ Battlefield | SpellDescription$ This turn, when target creature you control attacks and isn't blocked, you may gain life equal to its power. If you do, it assigns no combat damage this turn.",
+  "SVar:TrigAttackerUnblocked:Mode$ AttackerUnblocked | ValidCard$ Card.IsRemembered | Execute$ GainLife | OptionalDecider$ You | TriggerDescription$ This turn, when that creature attacks and isn't blocked, you may gain life equal to its power. If you do, it assigns no combat damage this turn.",
+  'SVar:GainLife:DB$ GainLife | Defined$ You | LifeAmount$ DelifX | SubAbility$ DBNoCombatDamage',
+  'SVar:DBNoCombatDamage:DB$ Effect | RememberObjects$ Remembered | StaticAbilities$ SNoCombatDamage | ForgetOnMoved$ Battlefield',
+  'SVar:SNoCombatDamage:Mode$ AssignNoCombatDamage | ValidCard$ Card.IsRemembered | Description$ Remembered creature assigns no combat damage this turn.',
+  'SVar:DelifX:Remembered$CardPower'
+].join('\n');
+const delifBase = { key: delifKey, name: "Delif's Cone", nameFr: null, type: 'Artifact', cost: '{0}', cmc: 0, text: delifText, textFr: null, layout: 'normal', img: null };
+const delifDb = { ...db, [delifKey]: Object.assign({}, delifBase, { forge: delifForge }) };
+
+t("Friday — Delif's Cone : attaque non bloquée, gain de PV optionnel égal à la force et aucune blessure de combat", () => {
+  const cov = MT.Rules.coverage(delifDb, delifKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  for (const yes of [true, false]) {
+    const s = H.game(delifDb);
+    const cone = H.add(s, 'A', delifKey, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    // Activation : {T}, sacrifier la source, cible l'ours ; à la résolution l'effet pose un déclencheur différé.
+    MT.Rules.action(s, 'A', { type: 'activate', id: cone, idx: 0 });
+    const it = s.stack[0];
+    if (!it) return 'activation non mise sur la pile : ' + H.log(s, 6);
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    if (H.zone(s, cone) !== 'graveyard') return 'la source n’est pas sacrifiée (' + H.zone(s, cone) + ') : ' + H.log(s, 6);
+    const emb = (s.fgEmb || []).map((id) => s.cards[id]).find((c) => c && c.fgTrig && c.fgTrig.some((x) => x.ev === 'F:AttackerUnblocked'));
+    if (!emb) return 'déclencheur différé « attaque et n’est pas bloquée » absent : ' + H.log(s, 6);
+    // Tour d'attaque : l'ours attaque B sans bloqueur → le déclencheur demande « gagner des PV ? »
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.players.A.life = 20; s.players.B.life = 20;
+    const yes0 = H.yes; H.yes = yes;
+    attackUnblocked(s, bear);
+    H.yes = yes0;
+    if (yes) {
+      if (s.players.A.life !== 22) return 'OUI : vie de A = ' + s.players.A.life + ' (22 attendu) | ' + H.log(s, 6);
+      if (s.players.B.life !== 20) return 'OUI : B subit ' + (20 - s.players.B.life) + ' blessure(s) malgré « assigns no combat damage » | ' + H.log(s, 6);
+    } else {
+      if (s.players.A.life !== 20) return 'NON : vie de A = ' + s.players.A.life + ' (20 attendu) | ' + H.log(s, 6);
+      if (s.players.B.life !== 18) return 'NON : vie de B = ' + s.players.B.life + ' (18 attendu) | ' + H.log(s, 6);
+    }
+    if (/✋/.test(H.log(s, 12).join(' '))) return '✋ dans le journal : ' + H.log(s, 14);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

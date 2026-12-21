@@ -9783,10 +9783,6 @@
       else if (st.Mode === 'Continuous' && st.Goad === 'True' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '')
         && (st.AffectedZone || 'Battlefield') === 'Battlefield' && dur === 'UntilHostLeavesPlay' && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'Goad', 'Description', 'Secondary'])) out.push({ k: 'goadHost', st });
-      // « EFFECTSOURCE assigns no combat damage this turn/combat » (Master of Cruelties) : la source de l'effet
-      // n'assignera pas ses blessures de combat.
-      else if (st.Mode === 'AssignNoCombatDamage' && /^(?:Card|Creature|Permanent)\.EffectSource$/.test(String(st.ValidCard || ''))
-        && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'noDmg', st });
       // « Mode$ CantAttack,CantBlock,CantBeActivated | ValidCard$ Card.IsRemembered » (Linvala, Shield of Sea Gate) :
       // Forge regroupe plusieurs modes dans une même statique ; toutes les clauses visent la carte mémorisée par
       // l'effet, qui ne peut plus attaquer, bloquer ni activer de capacité jusqu'au prochain tour (comme « Detain »).
@@ -9848,6 +9844,18 @@
       // accordant Affinity:<Type> — remise de coût lue par castCheck0.
       else if (st.Mode === 'Continuous' && /^Card\.CastSa Spell\.MayPlaySource$/.test(String(st.Affected || '')) && /^Stack$/.test(String(st.AffectedZone || ''))
         && /^Affinity:[A-Z][a-z]+$/.test(String(st.AddKeyword || '')) && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description'])) out.push({ k: 'castAff', st });
+      // « The next noncreature spell you cast this turn has cascade » (Dark Apostle, Bigger on the Inside) /
+      // « the next instant or sorcery spell you cast this turn has storm » (Storm, Force of Nature) :
+      // statique Continuous sur la PILE qui accorde un mot-clé au PROCHAIN sort éligible du joueur
+      // (ForgetOnCast$ du nœud Effect tient ce « prochain » ; lu et consommé par cast()).
+      else if (st.Mode === 'Continuous' && String(st.AffectedZone || '') === 'Stack' && p.ForgetOnCast && FG_EDUR[dur] === 'turn'
+        && /^(?:Cascade|Storm|Improvise)$/i.test(String(st.AddKeyword || '').trim()) && st.Affected && fgKnown(st.Affected)
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description'])) out.push({ k: 'nextKw', st });
+      // « EFFECTSOURCE / Remembered creature assigns no combat damage this turn » (Bone Dancer, Delif's Cone,
+      // Cloak of Confusion) : statique AssignNoCombatDamage portée par l'effet, sur la source ou la carte mémorisée.
+      else if (st.Mode === 'AssignNoCombatDamage' && /^(?:Card\.EffectSource|Card\.IsRemembered)$/.test(String(st.ValidCard || ''))
+        && (eot || /EffectSource/.test(String(st.ValidCard))) && only(st, ['Mode', 'ValidCard', 'Description'])
+        && (/EffectSource/.test(String(st.ValidCard)) || p.RememberObjects)) out.push({ k: 'noDmg', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -10314,6 +10322,7 @@
       .replace(/\bon top of (?:it|that library)\b/g, 'on top')
       .replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library') // Eladamri : « the top of your library » (Forge) = « the top card of your library » (Oracle)
       .replace(/\buntap that creature\b/g, 'untap it') // Zidane : « Untap it » (Oracle) / « Untap that creature » (Forge)
+      .replace(/\bthat creature\b/g, 'target creature you control') // Delif's Cone : description Forge « that creature » / Oracle « target creature you control »
       .replace(/\bbase power and toughness\b/g, 'base power and base toughness'); // Zur : « base power and toughness » (Forge) / « base power and base toughness » (Oracle)
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
     // La durée est déplacée d'une phrase à l'autre (« Until end of turn, each modified creature … a 7/5 » lu
@@ -10324,12 +10333,12 @@
     // qtyRewrite transforme « damage equal to its power » en « damage = N » : quand le fragment porte un nombre
     // absent du script (Mage Slayer), la quantité vient d'une clause « equal to … » de la description — la comparer
     // sans ce nombre et sans ces clauses, sinon un effet entièrement décrit par Forge reste « à la main ».
-    const noEq = (t) => t.replace(/\bequal to [a-z'’ ]+?(?=\s(?:to|for|and|each|,|\.|$))/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const noEq = (t) => t.replace(/\bequal to [a-z'’ ]+?(?=\s(?:to|for|and|each|,|\.)|$)/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim(); // « equal to its power » en fin de phrase (Delif's Cone) : le lookahead exigeait un espace avant la fin
     const sd = (t) => t.replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
     const A1 = noEq(A);
     const hadEq = A1 !== sd(A); // la description porte bien une quantité « equal to … »
     const qtyOk = (n) => hadEq && /\d/.test(n) && !A.includes(n) && A1.includes(noEq(n));
-    return items.filter((x) => { const n = unifyName(choice(fgNorm(x))).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of').replace(/\bbecome(s)?\b/g, 'become').replace(/\bor greater\b/g, 'or more').replace(/\bshuffles (?:their|his or her|your) library\b/g, 'shuffles').replace(/\bon top of (?:it|that library)\b/g, 'on top').replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library').replace(/\buntap that creature\b/g, 'untap it').replace(/\bbase power and toughness\b/g, 'base power and base toughness'); if (A.includes(n)) return false;
+    return items.filter((x) => { const n = unifyName(choice(fgNorm(x))).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of').replace(/\bbecome(s)?\b/g, 'become').replace(/\bor greater\b/g, 'or more').replace(/\bshuffles (?:their|his or her|your) library\b/g, 'shuffles').replace(/\bon top of (?:it|that library)\b/g, 'on top').replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library').replace(/\buntap that creature\b/g, 'untap it').replace(/\bthat creature\b/g, 'target creature you control').replace(/\bbase power and toughness\b/g, 'base power and base toughness'); if (A.includes(n)) return false;
       // La découpe reporte le sujet sur les clauses suivantes (« each player … , then sacrifices … » devient
       // « each player sacrifices … ») alors que la description Forge ne l'écrit qu'une fois : comparer sans le préfixe.
       const nSub = n.replace(/^(?:each player|each opponent) /, ''); if (nSub !== n && A.includes(nSub)) return false;
@@ -10704,7 +10713,9 @@
             + (hs0 ? ` à ${St().cardName(s, hs0)}` : '');
         }
         if (!thing) thing = String(p.DefinedDesc || '').trim() || 'cette carte';
-        const q = subCtr ? `${St().cardName(s, me)} : retirer ${subCtr.n} marqueur(s) ${CTRL(subCtr.k)} ?`
+        let qLife = ''; // « Delif's Cone : gagner 2 points de vie ? » plutôt que « … cette carte ? »
+        if (p.DB === 'GainLife' && /^(?:You|Player)$/.test(String(p.Defined || ''))) { let na = 0; try { na = fgAmount(s, it, sc, p.LifeAmount, ctx) || 0; } catch (e) { /* montant illisible */ } qLife = `${St().cardName(s, me)} : gagner ${na} points de vie ?`; }
+        const q = qLife ? qLife : subCtr ? `${St().cardName(s, me)} : retirer ${subCtr.n} marqueur(s) ${CTRL(subCtr.k)} ?`
           : /^Discard<\d+\/Hand>$/.test(String(p.Cost || '')) ? `${St().cardName(s, me)} : défausser toute sa main ?`
           : p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Hand' && p.Defined === 'Self'
             ? `${St().cardName(s, me)} : reprendre cette carte en main ?`
@@ -13903,6 +13914,10 @@
               const a = +(st.AddPower || 0), d = +(st.AddToughness || 0); if (a || d) c.mods = (c.mods || []).concat({ p: a, t: d });
               if (st.AddKeyword) grantKw(c, String(st.AddKeyword).split(' & ').join(', ').toLowerCase());
               L(s, ctrl, `§1 gagne ${a || d ? (a < 0 ? '' : '+') + a + '/' + (d < 0 ? '' : '+') + d : ''}${st.AddKeyword ? ' ' + String(st.AddKeyword).toLowerCase() : ''} jusqu'à la fin du tour (§0).`, [me.key, c.key]);
+            }
+            if (k === 'noDmg') { // « EFFECTSOURCE / la créature mémorisée n'assigne aucune blessure de combat ce tour-ci » (Bone Dancer, Delif's Cone)
+              const tgD = /EffectSource/.test(String(st.ValidCard || '')) ? [me].filter(onBf) : rem.filter(onBf);
+              for (const c2 of tgD) { c2.noCombatDmgT = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 n'assigne aucune blessure de combat ce tour-ci (§0).`, [c2.key, me.key]); }
             }
             if (k === 'trig') {
               const id = 'c' + s.nextId++;              const m = String(st.tp.TriggerDescription || '').match(/^((?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
