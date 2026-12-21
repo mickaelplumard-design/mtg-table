@@ -46758,5 +46758,56 @@ t('Gate to the Aether : à l’entretien de B, B choisit de mettre sa carte en j
   return H.zone(s4, gly) === 'battlefield' ? true : 'la créature de A n’est pas arrivée en jeu (' + H.zone(s4, gly) + ')';
 });
 
+// Giant's Amulet : « Equipped creature gets +0/+1 and has "This creature has hexproof as long as it's untapped." »
+// Le script Forge porte AddStaticAbility$ Hexproof (SVar : AffectedDefined$ Self | Affected$ Card.untapped |
+// AddKeyword$ Hexproof) sur une statique d'équipement. Le +0/+1 reste inconditionnel ; le mot-clé n'est accordé
+// que tant que la créature est dégagée (filtre combiné Creature.EquippedBy+untapped).
+const DB_AMULET = Object.assign({}, db, {
+  'test:amulet': {
+    key: 'test:amulet', name: "Giant's Amulet", type: 'Artifact — Equipment', cost: '{1}{U}', cmc: 2,
+    text: 'When this Equipment enters, you may pay {3}{U}. If you do, create a 4/4 blue Giant Wizard creature token, then attach this Equipment to it.\nEquipped creature gets +0/+1 and has "This creature has hexproof as long as it\'s untapped." (It can\'t be the target of spells or abilities your opponents control.)\nEquip {2}',
+    forge: "Name:Giant's Amulet\nK:Equip:2\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddToughness$ 1 | AddStaticAbility$ Hexproof | Description$ Equipped creature gets +0/+1 has \"This creature has hexproof as long as it's untapped.\" (It can't be the target of spells or abilities your opponents control.)\nSVar:Hexproof:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.untapped | AddKeyword$ Hexproof | Description$ This creature has hexproof as long as it's untapped.\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigToken | TriggerZones$ Battlefield | TriggerDescription$ When CARDNAME enters, you may pay {3}{U}. If you do, create a 4/4 blue Giant Wizard creature token, then attach CARDNAME to it.\nSVar:TrigToken:AB$ Token | Cost$ 3 U | TokenScript$ u_4_4_giant_wizard | RememberTokens$ True | SubAbility$ DBAttach\nSVar:DBAttach:DB$ Attach | Object$ TriggeredCardLKICopy | Defined$ Remembered | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True",
+  },
+});
+t('Giant\'s Amulet : +0/+1 et hexproof conditionnel (dégagée) par AddStaticAbility$', () => {
+  const cov = MT.Rules.coverage(DB_AMULET, 'test:amulet');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(DB_AMULET);
+  const am = H.add(s, 'A', 'test:amulet', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[am].attachedTo = bear;
+  MT.Rules.sba(s);
+  const pt0 = MT.Rules.pt(s, s.cards[bear]);
+  if (pt0.t !== 3 || pt0.p !== 2) return 'bonus inconditionnel attendu 2/3, obtenu ' + pt0.p + '/' + pt0.t;
+  if (!MT.Rules.kwOf(s, s.cards[bear]).hexproof) return 'la créature dégagée n\'a pas l\'hexproof';
+  s.cards[bear].tapped = true; MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[bear]).hexproof) return 'la créature engagée garde l\'hexproof';
+  const pt1 = MT.Rules.pt(s, s.cards[bear]);
+  if (pt1.t !== 3) return 'le +0/+1 a disparu avec l\'hexproof (' + pt1.t + ')';
+  // ETB : 8 terrains, coût {1}{U} + paiement facultatif {3}{U} → jeton 4/4 et équipement attaché au jeton
+  const s2 = H.game(DB_AMULET);
+  const isl = k('Island');
+  for (let i = 0; i < 8; i++) { const id = H.add(s2, 'A', isl, 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id }); }
+  const am2 = H.add(s2, 'A', 'test:amulet', 'hand');
+  H.act(s2, 'A', { type: 'cast', id: am2 }); H.resolve(s2);
+  const tok = Object.values(s2.cards).find((c) => c && c.token);
+  if (!tok) return 'aucun jeton créé quand le paiement est accepté';
+  const tokId = Object.keys(s2.cards).find((id) => s2.cards[id] === tok);
+  if (s2.cards[am2].attachedTo !== tokId) return 'l\'équipement n\'est pas attaché au jeton';
+  const tp = MT.Rules.pt(s2, tok);
+  if (tp.p !== 4 || tp.t !== 5) return 'jeton attendu 4/5 (4/4 +0/+1 de l’équipement attaché), obtenu ' + tp.p + '/' + tp.t;
+  if ((s2.players.A.pool.U || 0) !== 2) return 'mana restant attendu 2, obtenu ' + JSON.stringify(s2.players.A.pool);
+  // refus : pas de jeton, pas de paiement, l'équipement reste sur le champ de bataille
+  const s3 = H.game(DB_AMULET);
+  for (let i = 0; i < 8; i++) { const id = H.add(s3, 'A', isl, 'battlefield'); H.act(s3, 'A', { type: 'tapMana', id }); }
+  const am3 = H.add(s3, 'A', 'test:amulet', 'hand');
+  H.act(s3, 'A', { type: 'cast', id: am3 });
+  const yes0 = H.yes; H.yes = false; H.resolve(s3); H.yes = yes0;
+  if (Object.values(s3.cards).some((c) => c && c.token)) return 'jeton créé malgré le refus de payer';
+  if ((s3.players.A.pool.U || 0) !== 6) return 'mana restant après refus attendu 6, obtenu ' + JSON.stringify(s3.players.A.pool);
+  return H.zone(s3, am3) === 'battlefield' ? true : 'l\'équipement n\'est pas resté en jeu (' + H.zone(s3, am3) + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

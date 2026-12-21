@@ -1951,6 +1951,44 @@
         out.statics.push({ scope: 'fgcmd', fg: q, sc, p: 0, t: 0, kw: hp.AddKeyword ? String(hp.AddKeyword).split(' & ').map(fgKwKey).filter(Boolean) : [] });
         delete p.AddStaticAbility; delete p.Station; return hp; };
       for (const p of mine) statGrant(p);
+      // Statique référencée (AddStaticAbility$ <SVar>) qui ne vise que la carte elle-même sous condition
+      // (Giant's Amulet : « Equipped creature gets +0/+1 and has "This creature has hexproof as long as it's untapped." »
+      // → SVar Hexproof : AffectedDefined$ Self | Affected$ Card.untapped | AddKeyword$ Hexproof). Le bonus propre de
+      // l'enveloppe (+0/+1) reste inconditionnel ; la partie référencée garde le filtre combiné (Creature.EquippedBy+untapped).
+      const selfGrant = (p) => { if (!(p.Mode === 'Continuous' && p.AddStaticAbility)) return null;
+        if (!only(p, ['Mode', 'Affected', 'AffectedZone', 'AddStaticAbility', 'AddType', 'AddKeyword', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness', 'Station', 'Description', 'IsPresent', 'PresentCompare', 'Condition', 'EffectZone'])) return null;
+        if (!safe(p.Affected)) return null;
+        const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
+        if (!hp || hp.Mode !== 'Continuous' || !(hp.AddKeyword || hp.AddPower != null || hp.AddToughness != null)) return null;
+        if (!only(hp, ['Mode', 'Affected', 'AffectedDefined', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'Condition'])) return null;
+        const def = String(hp.AffectedDefined || '').trim(); const ha = String(hp.Affected || '').trim();
+        if (def && !/^(Self|Card[.]Self)$/i.test(def)) return null;
+        let comb = String(p.Affected);
+        if (ha && !/^(Card[.])?Self$/i.test(ha)) {
+          const mm = ha.match(/^(Card|([A-Z][a-z]+))[.](.+)$/);
+          if (!mm || mm[1] !== 'Card') return null;
+          const props = mm[3].split('+').filter((x) => x && !/^Self$/i.test(x));
+          if (!props.length) return null;
+          comb = String(p.Affected) + '+' + props.join('+');
+        } else if (!ha && !def) return null;
+        if (!safe(comb) || !fgKnown(comb)) return null;
+        if (hp.AddPower != null && !/^[+-]?[0-9]+$/.test(hp.AddPower)) return null;
+        if (hp.AddToughness != null && !/^[+-]?[0-9]+$/.test(hp.AddToughness)) return null;
+        const ks = hp.AddKeyword ? String(hp.AddKeyword).split(' & ').map((k) => k.trim()).filter(Boolean) : [];
+        if (ks.some((k) => !fgKwKey(k))) return null;
+        const own = p.AddPower != null || p.AddToughness != null || p.AddKeyword || p.AddType || p.SetPower != null || p.SetToughness != null || p.Goad === 'True';
+        const q = Object.assign({}, p); delete q.AffectedDefined; delete q.AddStaticAbility; delete q.Station;
+        if (own) {
+          const hq = Object.assign({}, hp, { Affected: comb }); delete hq.AffectedDefined;
+          out.statics.push({ scope: 'fg', fg: hq, sc, p: 0, t: 0, kw: ks.map(fgKwKey).filter(Boolean) });
+        } else {
+          q.Affected = comb;
+          if (hp.AddPower != null) q.AddPower = hp.AddPower; if (hp.AddToughness != null) q.AddToughness = hp.AddToughness;
+          if (hp.AddKeyword) q.AddKeyword = hp.AddKeyword;
+          if (hp.Condition && !q.Condition) q.Condition = hp.Condition;
+        }
+        return q; };
+      mine = mine.map((p) => selfGrant(p) || p);
       const refPump = (p) => { if (!p.AddStaticAbility || !(p.AddType || p.AddPower || p.AddToughness || p.AddKeyword)) return null;
         if (!only(p, ['Mode', 'Affected', 'AffectedZone', 'AddStaticAbility', 'AddType', 'AddKeyword', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness', 'Station', 'Description', 'IsPresent', 'PresentCompare', 'Condition', 'EffectZone'])) return null;
         const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
