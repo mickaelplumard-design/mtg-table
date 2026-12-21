@@ -4926,6 +4926,7 @@
     const poolUse = emptyPool();
     units.forEach((u, i) => { if (used[i] && u.pool) poolUse[u.pool]++; });
     const leftover = [], leftoverSnow = [], snowColors = new Set(), poolSnowUse = emptyPool();
+    let snowSpent = 0; // nombre de mana provenant d'une source neigeuse réellement dépensés (Count$CastTotalManaSpent Snow)
     // need[src] : couleurs exigées de chaque source (symbole coloré ou mana laissé en réserve) → choix de la capacité de mana (manaRider)
     const need = {};
     const nd = (src, o) => (need[src] = need[src] || []).push(o);
@@ -4934,12 +4935,12 @@
     } });
     units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { leftover.push(u.o[0]); if (u.snow) leftoverSnow.push(u.o[0]); nd(u.src, [u.o[0]]); }
       if (used[i] && u.snow && u.pool) poolSnowUse[u.pool]++; });
-    syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.snow) snowColors.add(sym.o.find((col) => u.o.includes(col)) || u.o[0]); });
-    for (const i of pick) if (units[i].snow) snowColors.add(units[i].o[0]);
+    syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.snow) { snowColors.add(sym.o.find((col) => u.o.includes(col)) || u.o[0]); snowSpent++; } });
+    for (const i of pick) if (units[i].snow) { snowColors.add(units[i].o[0]); snowSpent++; }
     const cols = new Set(); syms.forEach((sym, k) => { const u = units[assign[k]]; if (u) cols.add(sym.o.find((x) => u.o.includes(x)) || u.o[0]); }); units.forEach((u, i) => { if (used[i] && !assign.includes(i)) cols.add(u.o[0]); });
     // Sources à sacrifier (capacité de mana auto-sacrificielle) effectivement employées par ce plan
     const sacs = []; units.forEach((u, i) => { if (used[i] && u.sac && !sacs.includes(u.src)) sacs.push(u.src); });
-    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols], sacs, snowColors: [...snowColors], poolSnowUse, leftoverSnow };
+    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols], sacs, snowColors: [...snowColors], snowSpent, poolSnowUse, leftoverSnow };
   }
   // « Annuler » doit aussi rendre les permanents SACRIFIÉS pour payer (Trésor) : instantané pris AVANT execPay,
   // parce que le jeton a cessé d'exister entre-temps (111.7) et s.cards[id] a été supprimé.
@@ -6946,6 +6947,7 @@
     // Kefka, Dancing Mad : le propriétaire du sort lancé depuis l'exil perd autant de PV que sa valeur de mana
     if (c.kefkaCast) { c.kefkaCast = false; const mv = (s.db[c.key] || {}).cmc || 0; if (mv > 0) { loseLife(s, c.owner, mv); L(s, c.owner, `${pn(s, c.owner)} perd ${mv} point(s) de vie (sort lancé depuis l'exil par ${pn(s, pid)}).`, [], 'life'); } }
     c.castSpent = chk.plan ? (chk.plan.spent || 0) : 0; // « where X is the amount of mana spent to cast this spell » (Memory Deluge)
+    c.castSnow = chk.plan ? (chk.plan.snowSpent || 0) : 0; // « if {S} was spent to cast … » (Berg Strider)
     c.sunN = chk.plan && chk.plan.cols ? chk.plan.cols.filter((x) => x !== 'C').length : 0; // Sunburst
     // Mana effectivement dépensé (Ravenous : « X marqueurs, X = mana dépensé »)
     if (chk.plan && chk.plan.spent) { const tot = Object.values(chk.plan.spent).reduce((a2, b2) => a2 + (+b2 || 0), 0); if (tot > 0) c.spentMana = tot; }
@@ -8562,7 +8564,7 @@
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     { const m = base.match(/^Count\$([A-Za-z]\w*)$/); if (m && sc.svar && sc.svar[m[1]] != null && sc.svar[m[1]] !== base && (d || 0) < 4) return fgAmountOk(sc, m[1], (d || 0) + 1); } // « Count$Aid » : SVar nommé (StoreSVar CountSVar, Elrond)
-    if (base === 'Count$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn' || base === 'Count$TriggerRememberAmount') return true;
+    if (/^(?:Count|TriggeredCard)\$CastTotalManaSpent(?: Snow)?$/.test(base) || base === 'Count$TotalDamageDoneByThisTurn' || base === 'Count$TriggerRememberAmount') return true;
     { const m = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/); if (m) return fgKnown(m[3]); } // Iridescent Hornbeetle
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
     if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
@@ -8817,7 +8819,7 @@
       const c = s.lastSac && s.cards[s.lastSac.id];
       n = (c && (!s.turn || s.lastSac.turn === s.turn.n) && fgValid(s, me, mm[1], { card: c })) ? 1 : 0; }
     else if (base === 'Count$TotalDamageDoneByThisTurn') { const T = s.dmgByTurn; n = (T && s.turn && T.n === s.turn.n && it && it.srcId) ? (T.by[it.srcId] || 0) : 0; }
-    else if (base === 'Count$CastTotalManaSpent') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; } // mana total dépensé pour lancer le sort
+    else if (base === 'Count$CastTotalManaSpent' || base === 'Count$CastTotalManaSpent Snow') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && (base.endsWith(' Snow') ? cc0.castSnow : cc0.castSpent)) || 0; } // mana total (ou neigeux) dépensé pour lancer le sort
     else if ((mm = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/))) {
       // « pour chaque marqueur +1/+1 que vous avez mis sur des créatures que vous contrôlez ce tour » (Iridescent Hornbeetle)
       const ck2 = /^P1P1$/i.test(mm[1]) ? '+1/+1' : /^M1M1$/i.test(mm[1]) ? '-1/-1' : mm[1].toLowerCase();
@@ -8827,7 +8829,7 @@
         && fgValid(s, Object.assign({}, me || {}, { ctrl: by, pid: by }), mm[3].trim(), { card: s.cards[e.id] }))
         .reduce((a, e) => a + e.n, 0);
     }
-    else if (base === 'TriggeredCard$CastTotalManaSpent') n = it.ctxCastSpent || 0;
+    else if (base === 'TriggeredCard$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent Snow') n = (base.endsWith(' Snow') ? it.ctxCastSnow : it.ctxCastSpent) || 0;
     else if (base === 'TriggeredPlayer$NumPowerSurgeLands') { // Power Surge : terrains non engagés contrôlés au début de ce tour (avant le dégagement)
       const tp = it.ctxPid || (ctx && ctx.pid) || (s.turn && s.turn.pid) || you;
       n = (s.turn && s.turn.psLands && s.turn.psLands.pid === tp) ? s.turn.psLands.n : bfCards(s).filter((c) => c.ctrl === tp && isType(s.db, c, 'Land') && !c.tapped).length;
@@ -20930,6 +20932,7 @@
     const castCard = /^(cast|oppcast|F:SpellCast|F:SpellCastT|F:SpellCastOrCopy|F:SpellAbilityCast)$/.test(ev)
       && ctx.item && !ctx.item.copy && s.cards[ctx.item.cardId];
     const ctxCastSpent = castCard ? castCard.castSpent || 0 : undefined;
+    const ctxCastSnow = castCard ? castCard.castSnow || 0 : undefined;
     for (const { c, t, once } of found) {
       // « you may cast target instant or sorcery card from that player's graveyard » (Wrexial) : countTargets
       // retire les cibles « carte dans un cimetière » (choisies par la fenêtre du cimetière ailleurs), mais ici
@@ -21001,7 +21004,7 @@
         gyVisit: (fgGySelfPresent(t.fg) || (t.f && t.f.visitReturn)) ? (c.gyVisit || 0) : undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
-        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : (ctrHit ? ctrHit.id : null), ctxBlocker: ev === 'F:Blocks' && ctx.card ? ctx.card.id : undefined, ctxCtrs: ctrHit ? ctrHit.list : undefined, dmg: ctx.dmg != null ? ctx.dmg : undefined, dmgMax: ctx.dmgMax != null ? ctx.dmgMax : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : (ctrHit ? ctrHit.id : null), ctxBlocker: ev === 'F:Blocks' && ctx.card ? ctx.card.id : undefined, ctxCtrs: ctrHit ? ctrHit.list : undefined, dmg: ctx.dmg != null ? ctx.dmg : undefined, dmgMax: ctx.dmgMax != null ? ctx.dmgMax : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxCastSpent, ctxCastSnow, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
@@ -22247,6 +22250,7 @@
         const spell = s.stack.find((x) => x.cardId === o.cardId && x.kind === 'spell');
         if (spell && s.cards[o.cardId]) {
           s.cards[o.cardId].castSpent = plan.spent;
+          s.cards[o.cardId].castSnow = plan.snowSpent || 0;
           for (const x of s.stack) if (x.ctxSid === spell.sid && x.ctxCastSpent != null) x.ctxCastSpent = plan.spent;
           const c = s.cards[o.cardId];
           snowCreatureCast(s, ch.pid, c, spell, info(s.db, c).type + ' ' + stkAddedTypes(s, c), plan);

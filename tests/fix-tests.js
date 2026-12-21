@@ -44176,5 +44176,50 @@ t('Battlefield Thaumaturge : -{1} par créature ciblée (cibles distinctes, pas 
   return a === 0 ? true : 'sans Thaumaturge, aucune réduction attendue : vu ' + a;
 });
 
+// Friday — Berg Strider : « If {S} was spent to cast this spell, that permanent doesn't untap during its
+// controller's next untap step. » Le script Forge porte ConditionCheckSVar$ S avec SVar S:Count$CastTotalManaSpent Snow :
+// le qualificatif Snow est admis par fgBaseOk et lu par fgAmount ; le plan de paiement compte les unités
+// neigeuses réellement dépensées (plan.snowSpent → c.castSnow), que le sort soit payé d'un coup ou par fouille.
+t('Berg Strider : le mana {S} dépensé empêche le permanent ciblé de se dégager (pas le mana ordinaire)', () => {
+  const key = 'test:bergstrider';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Berg Strider', type: 'Snow Creature — Giant Wizard', cost: '{4}{U}', cmc: 5, power: '4', toughness: '4',
+    text: "When this creature enters, tap target artifact or creature an opponent controls. If {S} was spent to cast this spell, that permanent doesn't untap during its controller's next untap step. ({S} is mana from a snow source.)",
+    layout: 'normal', faces: null,
+    forge: "Name:Berg Strider\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigTap | TriggerDescription$ When CARDNAME enters, tap target artifact or creature an opponent controls. If {S} was spent to cast this spell, that permanent doesn't untap during its controller's next untap step. ({S} is mana from a snow source.)\nSVar:TrigTap:DB$ Tap | ValidTgts$ Artifact.OppCtrl,Creature.OppCtrl | TgtPrompt$ Choose target artifact or creature an opponent controls | SubAbility$ DBPump\nSVar:DBPump:DB$ Pump | Defined$ Targeted | ConditionCheckSVar$ S | KW$ HIDDEN This card doesn't untap during your next untap step. | Duration$ Permanent | ConditionDescription$ If {S} was spent to cast this spell,\nSVar:S:Count$CastTotalManaSpent Snow",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const run = (land) => {
+    const s = H.game(db2);
+    const victim = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    H.lands(s, 'A', land, 5);
+    const id = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id });
+    const spell = (s.stack || []).find((x) => x.cardId === id);
+    if (!spell) return { err: 'lancement refusé (' + land + ')' };
+    for (let i = 0; i < 12; i++) {
+      const it = (s.stack || []).find((x) => x.key === key && x.kind === 'ability' && !(x.targets || []).length);
+      if (it && it.needT) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: victim }] }); continue; }
+      if (!(s.stack || []).length) break;
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    return { s, victim, id };
+  };
+  let r = run(k('Snow-Covered Island'));
+  if (r.err) return r.err;
+  if (r.s.cards[r.id].castSnow < 1) return 'mana neigeux non compté au lancement : castSnow=' + r.s.cards[r.id].castSnow;
+  if (!r.s.cards[r.victim].tapped) return 'la créature adverse ciblée n’est pas engagée';
+  if (!(r.s.cards[r.victim].skipUntap > 0)) return 'mana {S} dépensé : le permanent devrait ne pas se dégager (skipUntap=' + r.s.cards[r.victim].skipUntap + ')';
+  r = run(k('Island'));
+  if (r.err) return r.err;
+  if (r.s.cards[r.id].castSnow) return 'mana ordinaire compté comme neigeux : castSnow=' + r.s.cards[r.id].castSnow;
+  if (!r.s.cards[r.victim].tapped) return 'la créature adverse ciblée n’est pas engagée (mana ordinaire)';
+  if (r.s.cards[r.victim].skipUntap) return 'sans mana {S}, le permanent ne doit pas être bloqué (skipUntap=' + r.s.cards[r.victim].skipUntap + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
