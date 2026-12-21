@@ -48678,5 +48678,50 @@ t('Friday — Miracle imprimé (Terminus) : première carte piochée → coût d
   return true;
 });
 
+// Friday — Muck Drubb : « When this creature enters, change the target of target spell that targets only a
+// single creature to this creature. » (Forge : T:Mode$ ChangesZone → DB$ ChangeTargets | TargetType$
+// Spell.numTargets EQ1 | TargetValidTargeting$ Creature.inRealZoneBattlefield | DefinedMagnet$ Self).
+// La fenêtre ne propose qu'un sort à cible UNIQUE visant une créature du champ, et le sort change de cible.
+t('Friday — Muck Drubb : redirige un sort à cible unique (créature) vers lui-même', () => {
+  const key = 'x:muck-drubb';
+  const card = { key, name: 'Muck Drubb', type: 'Creature — Beast', cost: '{3}{B}{B}', cmc: 5, power: '3', toughness: '3',
+    text: 'Flash\nWhen this creature enters, change the target of target spell that targets only a single creature to this creature.\nMadness {2}{B}',
+    forge: 'Name:Muck Drubb\nK:Flash\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, change the target of target spell that targets only a single creature to CARDNAME.\nSVar:TrigChange:DB$ ChangeTargets | TargetType$ Spell.numTargets EQ1 | TargetValidTargeting$ Creature.inRealZoneBattlefield | ValidTgts$ Card | TgtPrompt$ Select target spell that targets only a single creature | DefinedMagnet$ Self\nK:Madness:2 B' };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'B', n: 900, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  s.stack = []; s.choices = [];
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const muck = H.add(s, 'A', key, 'hand');
+  const murder = H.add(s, 'B', k('Murder'), 'hand');
+  for (const l of H.lands(s, 'B', k('Swamp'), 3)) H.act(s, 'B', { type: 'tapMana', id: l });
+  H.act(s, 'B', { type: 'cast', id: murder, targets: [{ id: bears }] });
+  const item = s.stack.find((x) => x.cardId === murder);
+  if (!item) return 'le Murder n’est pas sur la pile';
+  MT.Rules.action(s, 'B', { type: 'setTargets', sid: item.sid, targets: [{ id: bears }] });
+  MT.Rules.action(s, 'B', { type: 'pass' }); // priorité à A
+  H.act(s, 'A', { type: 'cast', id: muck, free: true }); // flash, gratuit pour le test
+  MT.Rules.action(s, 'A', { type: 'pass' }); MT.Rules.action(s, 'B', { type: 'pass' });
+  const it = s.stack.find((x) => x.kind === 'ability' && x.srcId === muck);
+  if (!it) return 'le déclencheur d’arrivée n’est pas sur la pile';
+  if (it.nT !== 1) return 'le déclencheur demande ' + it.nT + ' cible(s) au lieu de 1';
+  // 1) un sort à DEUX cibles et un sort qui ne vise pas de créature ne sont pas proposés
+  s.stack.push({ kind: 'spell', sid: 'sx1', key: k('Murder'), ctrl: 'B', text: 'Destroy target creature.', targets: [{ id: bears }, { id: muck }] });
+  s.stack.push({ kind: 'spell', sid: 'sx2', key: k('Lightning Bolt'), ctrl: 'B', text: 'Lightning Bolt deals 3 damage to any target.', targets: [{ pid: 'A' }] });
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (cands.some((x) => x.sid === 'sx1')) return 'un sort à deux cibles est proposé';
+  if (cands.some((x) => x.sid === 'sx2')) return 'un sort qui ne vise pas de créature est proposé';
+  if (cands.length !== 1 || cands[0].sid !== item.sid) return 'cibles proposées : ' + JSON.stringify(cands);
+  s.stack = s.stack.filter((x) => x.sid !== 'sx1' && x.sid !== 'sx2');
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ sid: item.sid }] });
+  H.resolve(s);
+  if (!(item.targets || []).some((x) => x.id === muck)) return 'la cible du Murder n’a pas changé : ' + JSON.stringify(item.targets);
+  if (H.zone(s, bears) !== 'battlefield') return 'l’ours visé est parti au cimetière : la cible n’a pas changé';
+  if (H.zone(s, muck) !== 'graveyard') return 'Muck Drubb est en ' + H.zone(s, muck) + ' (le sort devait le détruire)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

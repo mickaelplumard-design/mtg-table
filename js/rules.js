@@ -6070,11 +6070,14 @@
   // lui-même viser le joueur (« You ») ou un permanent correspondant au filtre — on relit SES cibles.
   function fgTgtOk(s, o, spec, pid) {
     if (!o || !spec) return true;
+    // « Creature.inRealZoneBattlefield » (Muck Drubb) : propriété collée hors de FG_PROP ; la zone réelle de la
+    // cible est déjà contrôlée juste en dessous (champ de bataille), donc on retire ce qualificatif du filtre.
+    const sp = String(spec).replace(/\.inRealZoneBattlefield\b/g, '');
     return (o.targets || []).some((t) => {
-      if (t.pid) return fgValid(s, { ctrl: pid }, spec, { pid: t.pid });
+      if (t.pid) return fgValid(s, { ctrl: pid }, sp, { pid: t.pid });
       const c = t.id && s.cards[t.id]; if (!c) return false;
       if (zoneOf(s, c.id) !== 'battlefield') return false;
-      return fgValid(s, { ctrl: pid }, spec, { card: c });
+      return fgValid(s, { ctrl: pid }, sp, { card: c });
     });
   }
   // Condition de ciblage portée par un script Forge (« Choose new targets for target spell or ability if it's
@@ -6198,6 +6201,9 @@
     const changeTargetTxt = /\bchange (?:a |an |the )?target of target\b|\bchoose new targets for target (?:instant or sorcery )?(?:spell|ability)/i.test(String(txt));
     const stackOnly = (ttP.length > 0 && ttP.every((x) => /^(Spell|SpellAbility|SpellOrAbility|Activated|Triggered|Instant|Sorcery)$/.test(x))) || changeTargetTxt;
     const singleT = /\.singleTarget\b|\bsingleTarget\b/.test(ttype) || /\bwith a single target\b/i.test(String(txt));
+    // « TargetType$ Spell.numTargets EQ1 » (Muck Drubb : « target spell that targets only a single creature ») :
+    // la cible sur la pile doit avoir N cibles (comparaison Forge, comme ValidSource$ Ability.numTargets).
+    const nTgtC = []; { const re = /numTargets\s*(GE|LE|EQ|GT|LT|NE)?\s*(\d+)/g; let m; while ((m = re.exec(ttype))) nTgtC.push([m[1] || 'EQ', +m[2]]); }
     const moveFromFirst = /^(?:move a counter from target permanent you control|d[ée]place (?:un|une) marqueur (?:d'un|du) permanent cibl[ée] que tu contr[oô]les)/i.test(String(txt));
     // « cible un artefact qu'un joueur contrôle ET une carte d'artefact dans le cimetière de ce joueur »
     // (Goblin Welder) : deux passes ordonnées — le permanent d'abord, la carte du cimetière ensuite.
@@ -6319,6 +6325,10 @@
         // « Instant.singleTarget » : un sort de ce type, avec UNE seule cible (Hydroelectric Specimen)
         if (isSpell && stT.length) { const oc0 = o.cardId && s.cards[o.cardId]; const ty0 = oc0 ? info(s.db, oc0).type : ''; if (!stT.some((z) => new RegExp('\\b' + z + '\\b').test(ty0))) continue; }
         if (singleT && (o.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length !== 1) continue;
+        // « TargetType$ Spell.numTargets EQ1 » : le sort de la pile doit avoir exactement N cibles (Muck Drubb)
+        if (isSpell && nTgtC.length) { const n0 = (o.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length; if (nTgtC.some(([op, n]) => !fgCmp(n0, op, n))) continue; }
+        // ValidTgts du script (« Card.cmcLE4 », Spell Queller) : le filtre s'applique aussi aux sorts de la pile
+        if (isSpell && vtg && !/^(Card|SpellOrAbility)$/.test(vtg) && !ok({ sid: o.sid })) continue;
         // « Copy target … ability you control from an enchantment source » (Weaver of Harmony) : le
         // ValidTgts du script porte sur la CARTE SOURCE de la capacité, et « .YouCtrl » sur son contrôleur.
         if (!isSpell && api0 === 'CopySpellAbility') {
@@ -9011,7 +9021,7 @@
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
-    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional', 'ConditionTargetValidTargeting', 'ConditionPlayerDefined', 'ConditionPlayerContains'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [], ChaosEnsues: [],
+    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional', 'ConditionTargetValidTargeting', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'TargetValidTargeting'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [], ChaosEnsues: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum', 'Secretly', 'EachVote', 'Defined'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], SkipTurn: ['NumTurns'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
