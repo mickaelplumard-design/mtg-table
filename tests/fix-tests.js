@@ -48840,5 +48840,41 @@ t('Friday — Nahiri, Forged in Fury : équipement exilé lancé sans payer son 
   return true;
 });
 
+// Necrotic Plague : « son contrôleur choisit une créature ciblée qu'un de ses adversaires contrôle » puis l'aura revient attachée
+t("Necrotic Plague : cible chez l'adversaire du contrôleur, aura de retour attachée", () => {
+  const NP = { key: 'test-necrotic-plague', name: 'Necrotic Plague', type: 'Enchantment — Aura', cost: '{B}', cmc: 1,
+    text: 'Enchant creature\nEnchanted creature has "At the beginning of your upkeep, sacrifice this creature."\nWhen enchanted creature dies, its controller chooses target creature one of their opponents controls. Return this card from its owner\'s graveyard to the battlefield attached to that creature.',
+    forge: 'Name:Necrotic Plague\nK:Enchant:Creature\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddTrigger$ NecroticPlagueTrig | AddSVar$ NecroticPlagueSac | Description$ Enchanted creature has "At the beginning of your upkeep, sacrifice this creature."\nSVar:NecroticPlagueTrig:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ NecroticPlagueSac | TriggerDescription$ At the beginning of your upkeep, sacrifice CARDNAME.\nSVar:NecroticPlagueSac:DB$ Sacrifice | SacValid$ Self\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.EnchantedBy | Execute$ TrigChoose | TriggerDescription$ When enchanted creature dies, its controller chooses target creature one of their opponents controls. Return CARDNAME from its owner\'s graveyard to the battlefield attached to that creature.\nSVar:TrigChoose:DB$ TargetOnly | ValidTgts$ Creature | TgtPrompt$ Choose a creature your opponents control | TargetsWithDefinedController$ TriggeredCardOpponent | IsCurse$ True | TargetingPlayer$ TriggeredCardController | SubAbility$ DBChange\nSVar:DBChange:DB$ ChangeZone | Defined$ Self | Origin$ Graveyard | Destination$ Battlefield | AttachedTo$ ParentTarget' };
+  const db2 = Object.assign({}, db, { [NP.key]: NP });
+  const cov = MT.Rules.coverage(db2, NP.key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db2);
+  const bearsB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const aura = H.add(s, 'A', NP.key, 'battlefield');
+  s.cards[aura].attachedTo = bearsB;
+  const mine = H.add(s, 'A', k('Elvish Mystic'), 'battlefield');
+  const mine2 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  MT.Rules.sba(s);
+  MT.Rules.dealDamage(s, s.cards[mine], 'A', s.cards[bearsB], 5, false);
+  MT.Rules.sba(s);
+  let ch = null;
+  for (let i = 0; i < 30 && !ch; i++) {
+    if ((s.choices || []).length) ch = s.choices[0];
+    else if ((s.stack || []).length) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!ch) return 'aucun choix de cible demandé';
+  if (ch.pid !== 'B') return 'le choix n’est pas demandé au contrôleur de la créature enchantée (pid=' + ch.pid + ')';
+  const opts = ch.options || [];
+  if (!opts.includes(mine) || !opts.includes(mine2)) return 'les créatures adverses ne sont pas proposées : ' + JSON.stringify(opts);
+  if (opts.includes(theirs)) return 'une créature du contrôleur du déclencheur est proposée (cible illégale)';
+  H.act(s, ch.pid, { type: 'choose', cid: ch.cid, value: mine2 });
+  H.resolve(s);
+  if (H.zone(s, aura) !== 'battlefield') return 'l’aura n’est pas revenue sur le champ de bataille (' + H.zone(s, aura) + ')';
+  if (s.cards[aura].attachedTo !== mine2) return 'l’aura n’est pas attachée à la créature choisie (' + s.cards[aura].attachedTo + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

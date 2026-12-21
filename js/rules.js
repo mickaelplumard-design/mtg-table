@@ -6119,9 +6119,13 @@
     }
     if (/TriggeredTarget$|TriggeredTargetController/.test(v)) return (it.ctxOtherId && s.cards[it.ctxOtherId]) ? s.cards[it.ctxOtherId].ctrl : (it.ctxPid || null);
     if (/Triggered(Player|Activator)$/.test(v)) return it.ctxPid || null;
+    if (/^TriggeredCardController$/.test(v)) return it.ctxId && s.cards[it.ctxId] ? s.cards[it.ctxId].ctrl : (it.ctxPid || null);
+    if (/^TriggeredCardOpponent$/.test(v)) { const q = it.ctxId && s.cards[it.ctxId] ? s.cards[it.ctxId].ctrl : (it.ctxPid || null); return q ? '!' + q : null; } // « un adversaire du contrôleur de la carte déclencheuse » (Necrotic Plague) : tout joueur sauf lui
     if (/Triggered(Card|CardLKICopy)$/.test(v)) return it.ctxId && s.cards[it.ctxId] ? s.cards[it.ctxId].ctrl : null;
     return null;
   }
+  // '!X' = « n'importe quel joueur sauf X » (TargetsWithDefinedController$ TriggeredCardOpponent) ; sinon le joueur exact X.
+  const twdOk = (twp, pid) => !twp || (twp[0] === '!' ? pid !== twp.slice(1) : pid === twp);
   // « two target creatures … that share a creature type » (Secret Tunnel) : les sous-types de créature de la
   // carte (la partie après le tiret cadratin), comparés sans tenir compte de la casse.
   const creatureTypesOf = (s, c) => {
@@ -6219,7 +6223,7 @@
       // s'il cible un permanent que le lanceur contrôle — le ciblage se limite à ceux-ci.
       if (it.flashTgt && x.id) { const cxF = s.cards[x.id]; if (!cxF || cxF.ctrl !== it.ctrl || !fgValid(s, { ctrl: it.ctrl }, it.flashTgt, { card: cxF, spellCtrl: it.ctrl })) return false; }
       // « …that player controls » (TargetsWithDefinedController du script) : seules les cartes du joueur visé
-      if (twp) { if (x.pid) return false; const tc0 = x.id && s.cards[x.id]; if (tc0 && tc0.ctrl !== twp) return false; }
+      if (twp) { if (x.pid) return false; const tc0 = x.id && s.cards[x.id]; if (tc0 && !twdOk(twp, tc0.ctrl)) return false; }
       // TargetMax$ OneEach + TargetsForEachPlayer$ True : une cible par joueur (Kitesail Larcenist) — on retire les permanents des joueurs déjà servis
       if (perP && chosen.length) { if (x.pid || !x.id || !s.cards[x.id]) return false; const usedP = new Set(chosen.map((t) => t && t.id && s.cards[t.id] && s.cards[t.id].ctrl).filter(Boolean)); if (usedP.has(s.cards[x.id].ctrl)) return false; }
       if (vtg && !(moveFromFirst && nPicked > 0)) { // 2e cible de « déplace un marqueur » : « un second permanent ciblé », sans restriction de contrôle
@@ -9020,7 +9024,7 @@
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
-    Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets', 'ImprintCards'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: ['ChooseFromList', 'ExcludeChosen'], PermanentCreature: ['ManaRestriction'],
+    Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets', 'ImprintCards', 'RememberObjects', 'TargetingPlayer', 'TargetsWithDefinedController'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: ['ChooseFromList', 'ExcludeChosen'], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
@@ -10478,7 +10482,7 @@
       // TargetingPlayer : la cible choisie par l'adversaire (Karplusan Minotaur) ou par le contrôleur de la
       // carte déclencheuse (Pandemonium : « that creature's controller may have it deal damage … ») est
       // exécutée ; les autres formes (TriggeredPlayer…) restent bloquées plutôt que comptées à moitié.
-      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent|TriggeredCardController)$/.test(String(p.TargetingPlayer)))) return 'param ' + api + '.TargetingPlayer';
+      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent|TriggeredCardController)$/.test(String(p.TargetingPlayer))) && !(api === 'TargetOnly' && fgDefOk(p.TargetingPlayer))) return 'param ' + api + '.TargetingPlayer';
       if (api === 'PumpAll' && (p.SharedKeywordsZone != null || p.SharedRestrictions != null)
         && (p.SharedKeywordsZone !== 'Graveyard' || p.SharedRestrictions !== 'Creature.YouCtrl'
           || !p.KW || !p.KW.split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) return 'param PumpAll.SharedKeywordsZone';
@@ -11659,6 +11663,12 @@
               for (const o of defd('Targeted')) if (o.card && !isType(s.db, o.card, 'Vehicle')) add(o);
               break;
             case 'ParentTarget': ((tg.length ? ctx.prevLast : ctx.last) || []).forEach((t) => add(t.pid ? { pid: t.pid } : { card: cardOf(t.id) })); break;
+            // « ParentTargetedController » (Mogg Assassin) : le controleur de la cible du noeud parent
+            case 'ParentTargetedController': {
+              const par = (ctx.prevLast && ctx.prevLast.length ? ctx.prevLast : (ctx.last || []));
+              par.forEach((t) => { const pc = t.id ? cardOf(t.id) : null; if (pc && pc.ctrl && s.players[pc.ctrl]) add({ pid: pc.ctrl }); });
+              break;
+            }
             case 'TargetedPlayer': (tg.length ? tg : ctx.last || []).filter((t) => t.pid).forEach((t) => add({ pid: t.pid })); break;
             // « Defined$ TargetedController » (Pharika, jeton créé par le propriétaire de la carte exilée) :
             // la cible passée par une question (fgGyT, `ctx.last`) est un simple `{ id }`, sans `ctrl` —
@@ -12420,6 +12430,33 @@
             }, { it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last });
             if (opened) return;
             break;
+          }
+          // Cible choisie par un AUTRE joueur (TargetingPlayer$ ParentTargetedController, Mogg Assassin, ou
+          // TriggeredCardController, Necrotic Plague) : elle est demandee a ce joueur a la resolution (addPick),
+          // puis retenue / empreinte avant la suite de la chaine.
+          if (p.TargetingPlayer && !/^(?:You|Activator)$/i.test(String(p.TargetingPlayer))) {
+            const tps = [];
+            try { for (const o of defd(p.TargetingPlayer)) if (o.pid && s.players[o.pid] && !tps.includes(o.pid)) tps.push(o.pid); } catch (e) {}
+            const tp = tps.length === 1 ? tps[0] : null;
+            if (tp && tp !== ctrl) {
+              const tw0 = twdPid(s, p, it);
+              const pool = bfCards(s).filter((c) => c && fgValid(s, me, p.ValidTgts || 'Card', { card: c, tp: it.ctxPid, tgtPid: it.ctxTgt }) && (!tw0 || twdOk(tw0, c.ctrl)));
+              if (!pool.length) break;
+              addPick(s, tp, `${St().cardName(s, me)} : ${pn(s, tp)} choisit la cible${p.ValidTgts ? ' (' + p.ValidTgts + ')' : ''}`,
+                pool.map((c) => c.id),
+                { op: 'fgOppTgt', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, prevLast: ctx.prevLast || [],
+                  imp: !!p.ImprintCards, mem: p.RememberObjects || null }, me.key, 0,
+                pool.map((c) => St().cardName(s, c) + (c.ctrl !== ctrl ? ' (' + pn(s, c.ctrl) + ')' : '')));
+              return;
+            }
+          }
+          if (p.RememberObjects && p.RememberObjects !== 'Remembered') {
+            const ids = defd(p.RememberObjects).map((o) => o.card && o.card.id).filter(Boolean);
+            if (ids.length) me.fgMem = (me.fgMem || []).concat(ids);
+          }
+          if (p.ImprintCards) {
+            const ids = defd(p.ImprintCards).map((o) => o.card && o.card.id).filter(Boolean);
+            if (ids.length) me.fgImp = (me.fgImp || []).concat(ids);
           }
           if (p.RememberTargets === 'True') me.fgMem = (me.fgMem || []).concat((tg || []).map((t) => t.id).filter(Boolean)); // Become Anonymous
           break;
@@ -13230,6 +13267,15 @@
             if (to === 'battlefield') {
               St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: gainP || (p.GainControl === 'True' ? ctrl : c.owner), back: p.Transformed === 'True' && ((s.db[c.key] || {}).faces || []).length > 1 }, true); if (p.Tapped === 'True') c.tapped = true;
               if (attPl) { c.enchPlayer = attPl.pid; L(s, ctrl, `§0 est attaché(e) au joueur ${pn(s, attPl.pid)}.`, [c.key]); }
+              // « Return CARDNAME from its owner's graveyard to the battlefield attached to that creature »
+              // (Necrotic Plague) : AttachedTo$ ParentTarget — l'aura revient attachée à la cible du parent.
+              if (attTo && s.cards[attTo] && zoneOf(s, attTo) === 'battlefield') {
+                const hostA = s.cards[attTo];
+                c.attachedTo = hostA.id;
+                if (MT.State._.fanAttached) MT.State._.fanAttached(s, hostA);
+                fire(s, 'F:Attached', { card: c, other: hostA });
+                L(s, ctrl, `§0 est attaché(e) à §1.`, [c.key, hostA.key]);
+              }
               // Attacking$ True : la carte arrive « engagée et attaquante » (Phoenix Chick revient du cimetière
               // pendant ton attaque). Le défenseur est celui des attaquantes déjà déclarées du même joueur.
               if (p.Attacking === 'True' && s.combat) {
@@ -22100,6 +22146,10 @@
             nd0 = nd0.SubAbility ? fgNode(sc2, nd0.SubAbility) : null; }
           if (!bad0 && ns0.length > 1) optChain = ns0.map((x) => ({ v: x.ValidTgts, z: String(x.TgtZone || ''), mx: Math.max(1, +x.TargetMax) })); }
         while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') { imm = true; if (!nd.ValidTgts) break; } // capacité réflexive : sa cible (celle du nœud Execute) se choisit au déclenchement immédiat, pas ici — sauf si le nœud porte lui-même ValidTgts (Behemoth of Vault 0)
+          // Cible choisie par un AUTRE joueur sur un TargetOnly (TargetingPlayer$ TriggeredCardController, Necrotic
+          // Plague ; ParentTargetedController, Mogg Assassin) : elle se demande à ce joueur à la résolution (bloc
+          // TargetOnly de fgRun), pas dans la fenêtre du contrôleur de la capacité ni par le dispositif retarget.
+          if (nd.DB === 'TargetOnly' && nd.ValidTgts && nd.TargetingPlayer && !/^(?:You|Activator)$/i.test(String(nd.TargetingPlayer))) { deferT = true; break; }
           if (/^(Opponent|Player\.Opponent)$/.test(String(nd.TargetingPlayer || '').trim())) tgtOpp = true;
           else if (/^TriggeredCardController$/.test(String(nd.TargetingPlayer || '').trim())) tgtTCC = true; // la cible est choisie par le contrôleur de la carte déclencheuse (Pandemonium)
           // « flip a coin. When you win/lose the flip, … » : les branches Win/Lose sont des déclencheurs immédiats (ImmediateTrigger) — leurs cibles se choisissent à leur mise sur la pile, pas au déclenchement du FlipCoin.
@@ -23899,6 +23949,16 @@
         L(s, ch.pid, `§0 ne peut pas être lancée pour son coût de miracle (${chk.why}).`, [c.key], 'sys');
       }
       c.miracleOK = null;
+      return true;
+    }
+    if (o.op === 'fgOppTgt') { // cible choisie par un autre joueur (TargetOnly | TargetingPlayer$) : retenue / empreinte puis suite
+      const me = s.cards[o.srcId]; const c2 = s.cards[value];
+      if (!me || !c2 || !(ch.options || []).includes(value)) return false;
+      if (o.imp) me.fgImp = ((me.fgImp || []).filter((x) => x !== value)).concat(value);
+      if (o.mem && /ThisTargetedCard/.test(String(o.mem))) me.fgMem = (me.fgMem || []).concat(value);
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit §0 comme cible (§1).`, [c2.key, me.key], 'sys');
+      const fe = fgEntry(s, o.it);
+      if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: [{ id: value, ctrl: c2.ctrl, owner: c2.owner }], prevLast: o.prevLast || [] });
       return true;
     }
     if (o.op === 'replicateCast') {
@@ -28057,7 +28117,7 @@
           }
         }
         const list = (a.targets || []).slice(0, Math.max(10, it.nT || 0)).filter((x, ki) => {
-          if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
+          if (ftw[ki] && x.id && s.cards[x.id] && !twdOk(ftw[ki], s.cards[x.id].ctrl)) { const ex = ftw[ki][0] === '!' ? ftw[ki].slice(1) : null; if (ex) warn(s, pid, `§0 ne doit pas être contrôlé(e) par ${pn(s, ex)}.`, [s.cards[x.id].key]); else warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
           if (!a.manual && TAP_LOCK_RE.test(String(it.tText || it.text || '').trim()) && !validTapLockTarget(s, it, x)) {
             warn(s, pid, '§0 doit cibler un autre permanent non-terrain.', [it.key]); return false;
           }
