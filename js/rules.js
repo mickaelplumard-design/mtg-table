@@ -2026,7 +2026,7 @@
         WitherDamage: 'ValidCard', InfectDamage: 'ValidTarget', ManaBurn: 'ValidPlayer',
         CantPreventDamage: 'ValidSource', CanAttackDefender: 'ValidCard', MinMaxBlocker: 'ValidCard', AttackRestrict: 'ValidDefender', BlockRestrict: 'ValidCard', UnspentMana: 'ValidPlayer',
         SurveilNum: 'ValidPlayer', GainLifeRadiation: 'ValidPlayer', Devotion: 'ValidPlayer', AttackRequirement: 'ValidCard|ValidAttacker',
-        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget', FlipCoinDoubler: 'ValidPlayer', IgnoreHexproof: 'ValidEntity', FlipCoinMod: 'ValidPlayer' };
+        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget|ValidSource', FlipCoinDoubler: 'ValidPlayer', IgnoreHexproof: 'ValidEntity', FlipCoinMod: 'ValidPlayer' };
       // paramètres propres à certains modes (et leur forme acceptée)
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^(\d+|All)$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
@@ -4098,7 +4098,11 @@
   function coinWin(s, pid) { return coinFlips(s, pid, 1)[0]; }
   // « Enchanted creature can't be the target of spells or abilities your opponents control » (Shielding Plax,
   // Canopy Cover) : statique Forge CantTarget (ValidTarget$ Card.EnchantedBy, Activator$ Opponent), lue au ciblage.
-  function cantTargetStatic(s, c, byPid) {
+  // « can't be the target of black or red spells your opponents control » (Fiendslayer Paladin) : la statique
+  // porte aussi ValidSource$ Card.Black,Card.Red et ValidSA$ Spell — sans la source du ciblage (sa couleur, sort
+  // ou capacité) on ne peut pas trancher, donc on ne bloque pas ici (le refus vient de tgtCands/setTargets qui
+  // connaissent la source) ; src = carte source du ciblage, isSpell = vrai pour un sort (pas une capacité).
+  function cantTargetStatic(s, c, byPid, src, isSpell) {
     if (!c || !c.id || !s.players || !s.order) return false;
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fg:CantTarget') continue;
@@ -4106,6 +4110,8 @@
       if (!fgValid(s, o, p.ValidTarget || 'Card', { card: c })) continue;
       if (p.Activator === 'Opponent' && (byPid == null || byPid === o.ctrl)) continue;
       if (p.Activator === 'You' && byPid != null && byPid !== o.ctrl) continue;
+      if (p.ValidSA === 'Spell' && !isSpell) continue;
+      if (p.ValidSource) { if (!src) continue; if (!fgValid(s, o, p.ValidSource, { card: src })) continue; }
       if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       return true;
     }
@@ -6041,7 +6047,7 @@
       }
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
-      if (legPid && cantTargetStatic(s, c, legPid)) return false;
+      if (legPid && cantTargetStatic(s, c, legPid, src, it.kind === 'spell')) return false;
       return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== legPid && !(fgIgnoreHex(s, c) || ignoresHex(s, legPid, x)))) && !protects(s, c, src);
     };
     // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
@@ -11752,7 +11758,7 @@
           if (perDefined && p.ValidTgts && (!p.Defined || p.Defined === 'Targeted')) {
             // Seulement les cibles de ce nœud encore légales, jamais les cibles du nœud précédent.
             list = tg.filter((target) => target.id && targetOk(s, target, it)).map((target) => cardOf(target.id)).filter((c) => {
-              if (!c || !onBf(c) || cantTargetStatic(s, c, ctrl) || protects(s, c, me)) return false;
+              if (!c || !onBf(c) || cantTargetStatic(s, c, ctrl, me, !!(it && it.kind === 'spell')) || protects(s, c, me)) return false;
               const kw = kwOf(s, c);
               return !kw.shroud && (c.ctrl === ctrl || fgIgnoreHex(s, c) || (!kw.hexproof && !hexFromBlocks(s, kw, me, c)));
             });
@@ -27293,7 +27299,7 @@
           const c = s.cards[x.id]; if (!c) return false;
           if (it.flashTgt && (c.ctrl !== it.ctrl || !fgValid(s, { ctrl: it.ctrl }, it.flashTgt, { card: c, spellCtrl: it.ctrl }))) { warn(s, pid, `§0 ne cible qu'un permanent que tu contrôles (flash conditionnel).`, [c.key]); return false; }
           const k = kwOf(s, c);
-          if (it.ctrl && cantTargetStatic(s, c, it.ctrl)) { warn(s, pid, `§0 ne peut pas être ciblé(e) par un adversaire.`, [c.key]); return false; }
+          if (it.ctrl && cantTargetStatic(s, c, it.ctrl, s.cards[it.cardId || it.srcId], it.kind === 'spell')) { warn(s, pid, `§0 ne peut pas être ciblé(e) par un adversaire.`, [c.key]); return false; }
           if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== it.ctrl && !(fgIgnoreHex(s, c) || ignoresHex(s, it.ctrl, x)))) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
           if (protects(s, c, s.cards[it.cardId || it.srcId])) { warn(s, pid, `§0 a la protection contre §1 : pas une cible légale.`, [c.key, it.key]); return false; }
           return true;

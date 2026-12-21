@@ -46362,5 +46362,70 @@ t('Friday : Fear of Impostors — contrecarre un sort, son contrôleur regarde e
   return true;
 });
 
+// Friday : Fiendslayer Paladin — « This creature can't be the target of black or red spells your opponents control. »
+// Statique Forge CantTarget avec ValidSource$ Card.Black,Card.Red + ValidSA$ Spell : il faut lire la COULEUR
+// et la NATURE (sort, pas capacité) de la source qui cible — sinon la statique est refusée (aucun effet) ou
+// bloquerait encore les sorts blancs et les capacités.
+t('Friday : Fiendslayer Paladin — pas ciblable par les sorts noirs ou rouges d’un adversaire (ValidSource + ValidSA)', () => {
+  const pkey = 'test-fiendslayer-paladin';
+  const pforge = [
+    'Name:Fiendslayer Paladin',
+    'K:First Strike',
+    'K:Lifelink',
+    "S:Mode$ CantTarget | ValidTarget$ Card.Self | ValidSource$ Card.Black,Card.Red | ValidSA$ Spell | Activator$ Opponent | Description$ CARDNAME can't be the target of black or red spells your opponents control.",
+  ].join('\n');
+  const db2 = Object.assign({}, db, { [pkey]: { key: pkey, name: 'Fiendslayer Paladin', type: 'Creature — Human Knight', cost: '{1}{W}{W}', cmc: 3, power: '2', toughness: '2',
+    text: "First strike (This creature deals combat damage before creatures without first strike.)\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nThis creature can't be the target of black or red spells your opponents control.",
+    forge: pforge } });
+  const cov = MT.Rules.coverage(db2, pkey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+
+  const s = H.game(db2); s.phase = 'game';
+  s.turn = { pid: 'B', n: 1, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const pal = H.add(s, 'A', pkey, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const candsFor = (pid, nm) => {
+    s.stack = []; s.choices = [];
+    s.turn = { pid, n: pid === 'A' ? 2 : 1, step: 'main1' }; s.prio = { pid, passed: [] };
+    const cid = H.add(s, pid, k(nm), 'hand');
+    H.act(s, pid, { type: 'cast', id: cid, free: true });
+    const it = (s.stack || []).find((x) => x.cardId === cid);
+    if (!it) return { err: nm + ' non lancé' };
+    return { it, ids: (MT.Rules.tgtCands(s, pid, it.sid) || []).map((x) => x.id).filter(Boolean) };
+  };
+  // sort rouge adverse → la créature n'est pas proposée, l'autre créature l'est
+  let r = candsFor('B', 'Lightning Bolt');
+  if (r.err) return r.err;
+  if (r.ids.includes(pal)) return 'Lightning Bolt (rouge, adversaire) proposait Fiendslayer Paladin';
+  if (!r.ids.includes(bear)) return 'Grizzly Bears devait rester ciblable par Lightning Bolt';
+  H.act(s, 'B', { type: 'setTargets', sid: r.it.sid, targets: [{ id: pal }] });
+  if (!s.stack.some((x) => x.sid === r.it.sid && x.needT)) return 'la cible interdite (sort rouge) a été acceptée';
+  // sort noir adverse → refusé
+  r = candsFor('B', 'Murder');
+  if (r.err) return r.err;
+  if (r.ids.includes(pal)) return 'Murder (noir, adversaire) proposait Fiendslayer Paladin';
+  // sort blanc adverse → autorisé (la restriction ne vise que noir et rouge)
+  r = candsFor('B', 'Swords to Plowshares');
+  if (r.err) return r.err;
+  if (!r.ids.includes(pal)) return 'Swords to Plowshares (blanc) devait pouvoir cibler Fiendslayer Paladin';
+  // sort noir du contrôleur → autorisé
+  r = candsFor('A', 'Murder');
+  if (r.err) return r.err;
+  if (!r.ids.includes(pal)) return 'le contrôleur devait pouvoir cibler sa créature avec un sort noir';
+  // capacité activée noire adverse → autorisée (ValidSA$ Spell : seuls les sorts sont bloqués)
+  s.stack = []; s.choices = [];
+  s.turn = { pid: 'B', n: 1, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  s.cards[pal].tapped = true;
+  const ra = H.add(s, 'B', k('Royal Assassin'), 'battlefield');
+  for (const l of H.lands(s, 'B', k('Swamp'), 3)) H.act(s, 'B', { type: 'tapMana', id: l });
+  H.act(s, 'B', { type: 'activate', id: ra, idx: 0 });
+  const act = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === ra);
+  if (!act) return 'Royal Assassin : la capacité ne s’est pas activée';
+  const ac = (MT.Rules.tgtCands(s, 'B', act.sid, 0) || []).map((x) => x.id).filter(Boolean);
+  if (!ac.includes(pal)) return 'une capacité noire adverse ne devait pas être bloquée par ValidSA$ Spell';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
