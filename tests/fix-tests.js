@@ -48723,5 +48723,39 @@ t('Friday — Muck Drubb : redirige un sort à cible unique (créature) vers lui
   return true;
 });
 
+t('Friday — Myr Welder : artefact exilé empreinté, capacités activées recopiées, coût {T} payé par l’hôte', () => {
+  const key = k('Myr Welder');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db);
+  const w = H.add(s, 'A', key, 'battlefield');
+  const sol = H.add(s, 'A', k('Sol Ring'), 'graveyard');
+  const idx = (MT.Rules.info(s.db, s.cards[w]).acts || []).findIndex((a) => a.fgx);
+  if (idx < 0) return 'capacité d’empreinte absente';
+  H.act(s, 'A', { type: 'activate', id: w, idx });
+  const it = (s.stack || []).find((x) => x.srcId === w);
+  if (!it) return 'la capacité d’empreinte n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: sol }] });
+  H.resolve(s);
+  if (H.zone(s, sol) !== 'exile') return 'la carte d’artefact n’est pas exilée (zone : ' + H.zone(s, sol) + ')';
+  if ((s.cards[w].fgImp || []).indexOf(sol) < 0 || s.cards[sol].exBy !== w) return 'la carte exilée n’est pas empreinte sur Myr Welder';
+  s.cards[w].tapped = false; // on désengage l’hôte pour éprouver la capacité recopiée
+  MT.Rules.sba(s);
+  const acts = MT.Rules.info(s.db, s.cards[w]).acts || [];
+  const gain = acts.findIndex((a) => a.gainKey === k('Sol Ring'));
+  if (gain < 0) return 'les capacités activées de la carte exilée ne sont pas recopiées (' + acts.length + ')';
+  H.act(s, 'A', { type: 'activate', id: w, idx: gain });
+  H.resolve(s);
+  if ((s.players.A.pool || {}).C !== 2) return 'mana produit : ' + JSON.stringify(s.players.A.pool) + ' ({C}: 2 attendu)';
+  if (!s.cards[w].tapped) return 'Myr Welder n’a pas payé le coût {T}';
+  // cas négatif : une carte exilée par une autre source ne prête pas ses capacités
+  const s2 = H.game(db); const w2 = H.add(s2, 'A', key, 'battlefield');
+  const sol2 = H.add(s2, 'A', k('Sol Ring'), 'exile'); s2.cards[sol2].exBy = 'autre';
+  MT.Rules.sba(s2);
+  if ((MT.Rules.info(s2.db, s2.cards[w2]).acts || []).some((a) => a.gainKey)) return 'une carte exilée par une autre source prête quand même sa capacité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

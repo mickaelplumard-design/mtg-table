@@ -2025,10 +2025,12 @@
           || (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs && /^[A-Z][A-Za-z]+\.TopLibrary\+YouCtrl$/.test(String(p.GainsAbilitiesOf || '').trim()) && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Planeswalker.Other' && p.GainsValidAbilities === 'Activated.Loyalty' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
-          || (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim())));
+          || (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
+          // Myr Welder : « CARDNAME has all activated abilities of all cards exiled with it. » (toute carte exilée avec la source)
+          || (p.GainsAbilitiesOf === 'Card.IsImprinted+ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : (p.GainsAbilitiesOf === 'Card.counters_GE1_BRAIN' && p.GainsAbilitiesOfZones === 'Exile') ? 'exileCtr' : (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl') ? 'legendaryYouCtrl' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Card.IsImprinted+ExiledWithSource' ? 'selfExile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : (p.GainsAbilitiesOf === 'Card.counters_GE1_BRAIN' && p.GainsAbilitiesOfZones === 'Exile') ? 'exileCtr' : (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl') ? 'legendaryYouCtrl' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -3134,7 +3136,7 @@
           }
           continue;
         }
-        if (st.gainFrom === 'craft') { // Locus of Enlightenment : chaque capacité activée des cartes exilées pour le Craft (exBy === source)
+        if (st.gainFrom === 'craft' || st.gainFrom === 'selfExile') { // Locus of Enlightenment / Myr Welder : chaque capacité activée des cartes exilées avec la source (exBy === source)
           const ex = [];
           for (const q of s.order) for (const id of (s.players[q].zones.exile || [])) {
             const o = s.cards[id]; if (o && o.exBy === c.id && !o.token) ex.push(o);
@@ -10741,7 +10743,7 @@
     }
     else { const a = i.acts.find((x) => x.effect === it.text && x.fgx); if (a) ref = a.fgx; }
     // Carte qui « se souvient » (Fiend Hunter : exile, puis rend la carte exilée) : toutes ses capacités passent par Forge
-    const mem = Object.values(sc.svar).some((v) => /Remember/.test(v)) || sc.abil.some((p) => Object.keys(p).some((k) => /Remember/.test(k)));
+    const mem = Object.values(sc.svar).some((v) => /Remember/.test(v)) || sc.abil.some((p) => Object.keys(p).some((k) => /Remember/.test(k)) || /ChosenCard/.test(String(p.Defined || '')) || p.Imprint === 'True'); // ChosenCard : la carte désignée peut venir de chosenCards/lkiChosen, le texte ne la connaît pas (Dauntless Bodyguard) ; Imprint$ True : la carte exilée est empreintée sur la source (Myr Welder, Duplicant…), le texte ne le pose pas
     return ref && fgChainOk(sc, ref) ? { sc, ref, opt, desc, mem, card: c } : null;
   }
   // Un adversaire distinct par mode : ne pas adopter les variantes à cibles multiples ou facultatives.
@@ -18995,10 +18997,13 @@
         // cimetière, pas sur le champ de bataille — seule une phrase qui parle de cimetière l'accepte ici
         // (sinon une cible d'une autre zone, main ou bibliothèque, resterait à un autre motif).
         const zT = t0 && t0.id ? zoneOf(s, t0.id) : null;
-        const c0 = t0 && t0.id && (zT === 'battlefield' || (zT === 'graveyard' && /graveyard/i.test(String(text || '')))) ? s.cards[t0.id] : null;
-        if (c0) { lastC = c0; lastPow = pt(s, c0).p; }
+        const fromGy = zT === 'graveyard' && /graveyard/i.test(String(text || ''));
+        const c0 = t0 && t0.id && (zT === 'battlefield' || fromGy) ? s.cards[t0.id] : null;
+        if (c0 && zT === 'battlefield') { lastC = c0; lastPow = pt(s, c0).p; }
         const c = c0; if (!c) return; // « up to » : aucune cible choisie = effet vide
-        St().moveCard(s, ctrl, c.id, { zone: 'exile' }); lastEx = [c.id];
+        St().moveCard(s, ctrl, c.id, { zone: 'exile' });
+        if (zT !== 'battlefield') { L(s, ctrl, `§0 est exilé(e).`, [c.key]); return; }
+        lastEx = [c.id];
         // « … until CARDNAME leaves the battlefield » (Banishing Light, Ossification) : la carte revient au départ de la source
         if (/until (?:CARDNAME|this \w+) leaves the battlefield/i.test(String(text || ''))) { const sr = self() || (src && s.cards[src.id]); if (sr) (sr.linkedExile = sr.linkedExile || []).push(c.id); }
       }],
