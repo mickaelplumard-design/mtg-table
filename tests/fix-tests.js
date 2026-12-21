@@ -41995,5 +41995,58 @@ t('Campagne 631 — Uldaros Theorix : exil par type du cimetière, copies lancé
   return true;
 });
 
+// Campagne 631 — Timothar, Baron de Bats : coût mixte « payez {1} et exilez-le » (ExileAnyGrave<1/Card.TriggeredNewCard>),
+// jeton qui retient la carte exilée (TokenRemembered$ ExiledCards) et déclencheur accordé par Animate dont le
+// script est celui de Timothar (fgGrant) : « return the exiled card to the battlefield tapped » (Defined$ Remembered).
+const TIMOTHAR_DB = {
+  timT: { key: 'timT', name: 'Timothar, Baron of Bats', type: 'Legendary Creature — Vampire Noble', cost: '{4}{B}{B}', cmc: 6, power: '4', toughness: '4',
+    text: "Ward—Discard a card.\nWhenever another nontoken Vampire you control dies, you may pay {1} and exile it. If you do, create a 1/1 black Bat creature token with flying. It gains \"When this token deals combat damage to a player, sacrifice it and return the exiled card to the battlefield tapped.\"",
+    forge: ['Name:Timothar, Baron of Bats', 'K:Ward:Discard<1/Card>',
+      'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Vampire.Other+!token+YouCtrl | TriggerZones$ Battlefield | Execute$ TrigToken | TriggerDescription$ Whenever another nontoken Vampire you control dies, you may pay {1} and exile it. If you do, create a 1/1 black Bat creature token with flying. It gains "When this creature deals combat damage to a player, sacrifice it and return the exiled card to the battlefield tapped."',
+      'SVar:TrigToken:AB$ Token | Cost$ 1 ExileAnyGrave<1/Card.TriggeredNewCard> | TokenRemembered$ ExiledCards | TokenScript$ b_1_1_bat_flying | ImprintTokens$ True | SubAbility$ DBAnimate',
+      'SVar:DBAnimate:DB$ Animate | Defined$ Imprinted | Duration$ Permanent | Triggers$ CDTrigger',
+      'SVar:CDTrigger:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigSac | TriggerZones$ Battlefield | TriggerDescription$ When this creature deals combat damage to a player, sacrifice it and return the exiled card to the battlefield tapped.',
+      'SVar:TrigSac:DB$ Sacrifice | SubAbility$ DBReturn',
+      'SVar:DBReturn:DB$ ChangeZone | Defined$ Remembered | Origin$ Exile | Destination$ Battlefield | Tapped$ True | GainControl$ True'].join('\n') },
+};
+const timotharRun = (payer) => {
+  const s = H.game(Object.assign({}, db, TIMOTHAR_DB)); H.yes = true;
+  const tim = H.add(s, 'A', 'timT', 'battlefield');
+  const vamp = H.add(s, 'A', k('Sangromancer'), 'battlefield');
+  if (payer) { const f1 = H.add(s, 'A', k('Forest'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: f1 }); }
+  MT.Rules.dealDamage(s, s.cards[vamp], 'B', s.cards[vamp], 5, false);
+  MT.Rules.sba(s);
+  for (let i = 0; i < 30 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => /^tok:/.test(c.key)) || null;
+  return { s, tim, vamp, tok };
+};
+t('Campagne 631 — Timothar, Baron of Bats : coût payé, jeton retient l’exilé, combat → retour engagé', () => {
+  const r = timotharRun(true); const s = r.s;
+  if (H.zone(s, r.vamp) !== 'exile') return 'le vampire devait être exilé pour payer le coût : ' + H.zone(s, r.vamp);
+  if (!r.tok) return 'le jeton Chauve-souris 1/1 vol devait être créé';
+  if (!(r.tok.fgMem || []).includes(r.vamp)) return 'le jeton devait retenir la carte exilée (TokenRemembered) : ' + JSON.stringify(r.tok.fgMem);
+  if (!(r.tok.fgTrig || []).length) return 'le déclencheur accordé (Animate Triggers$) manque sur le jeton';
+  s.combat = { attackers: { [r.tok.id]: 'B' }, pw: {}, blockers: {}, declared: true };
+  r.tok.atkTurn = s.turn.n;
+  MT.Rules._combatDamage(s, false); H.resolve(s);
+  if (s.players.B.life !== 19) return 'vie de B = ' + s.players.B.life + ' (19 attendu)';
+  if (H.zone(s, r.tok.id)) return 'la chauve-souris devait être sacrifiée : ' + H.zone(s, r.tok.id);
+  if (H.zone(s, r.vamp) !== 'battlefield') return 'le vampire exilé devait revenir sur le champ de bataille : ' + H.zone(s, r.vamp);
+  if (s.cards[r.vamp].ctrl !== 'A') return 'contrôle du vampire = ' + s.cards[r.vamp].ctrl + ' (A attendu)';
+  if (!s.cards[r.vamp].tapped) return 'le vampire devait revenir engagé';
+  if ((s.log || []).some((e) => e.kind === 'manual')) return 'aucune ligne « à faire à la main » attendue';
+  return true;
+});
+t('Campagne 631 — Timothar, Baron of Bats : sans mana, le coût n’est pas proposé et rien n’est créé', () => {
+  const r = timotharRun(false); const s = r.s;
+  if (H.zone(s, r.vamp) !== 'graveyard') return 'le vampire devait rester au cimetière : ' + H.zone(s, r.vamp);
+  if (r.tok) return 'aucun jeton attendu sans paiement';
+  if ((s.choices || []).length) return 'aucune question attendue sans mana : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
