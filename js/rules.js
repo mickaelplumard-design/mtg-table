@@ -8899,6 +8899,7 @@
     if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Cait Sith : valeur de mana de la carte retenue par le déclencheur immédiat
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
     if (base === 'TriggeredDefendingPlayer$LifeTotal' || base === 'Count$OppGreatestLifeTotal') return true; // « aucun adversaire n'a plus de PV que ce joueur » (Guild Artisan et Backgrounds)
+    if (/^TriggeredPlayersOpponentVoted(Same|Diff)\$Amount$/.test(base)) return true; // Erestor : adversaires ayant voté comme toi / autrement
     if (base === 'TriggerObjectsAttackers$Amount') return true; // Rabble Rousing : « create that many » (attaquantes du lot de déclenchement)
     if (/^TriggerObjectsAttackers\$(Greatest)?Card(Power|Toughness)$/.test(base)) return true; // Shriekwood Devourer : plus grande force (ou endurance) parmi les attaquantes du lot
     { const m = base.match(/^TriggerObjectsCurrentCastSpells\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Sentinel Tower, Thousand-Year Storm : sorts lancés ce tour-ci (celui en cours compris)
@@ -9239,6 +9240,10 @@
     else if (base === 'TriggeredPlayersTargets$Amount') { // Malcolm, Keen-Eyed Navigator : « for each opponent dealt damage » (lot du déclencheur groupé)
       const b0 = (it.dmgGen != null && s.dmgHist && s.dmgHist[it.dmgGen]) ? s.dmgHist[it.dmgGen] : null;
       n = b0 && b0.pids ? b0.pids.filter((q) => q !== you).length : (it.ctxPid && it.ctxPid !== you ? 1 : 0);
+    }
+    else if ((mm = base.match(/^TriggeredPlayersOpponentVoted(Same|Diff)\$Amount$/))) { // Erestor of the Council
+      const vs = (it && it.votes) || []; const mine = new Set(vs.filter(([q]) => q === you).map(([, x]) => x)); const sameV = mm[1] === 'Same';
+      n = living(s).filter((q) => q !== you && vs.some(([q2, x]) => q2 === q && (sameV ? mine.has(x) : !mine.has(x)))).length;
     }
     else if (base === 'TriggerObjectsAttackers$Amount') // Rabble Rousing : nombre d'attaquantes du lot de déclenchement
       n = (it && it.ctxN != null) ? it.ctxN : (((it && it.ctxIds) || []).length);

@@ -46051,5 +46051,63 @@ t('Friday : Endless Whispers — une créature qui meurt revient en jeu sous le 
   return true;
 });
 
+// Friday — Erestor of the Council : déclencheur de vote Forge (TokenOwner$ TriggeredOpponentVotedSame,
+// Scry X = TriggeredPlayersOpponentVotedDiff$Amount). Chaque adversaire ayant voté comme toi crée un Trésor ;
+// tu appliques regard X (adversaires ayant voté autrement) puis tu pioches une carte.
+t('Erestor of the Council : adversaire même vote → Trésor ; vote différent → regard X puis pioche', () => {
+  const key = 'x:erestor';
+  const forge = 'Name:Erestor of the Council\n' +
+    'T:Mode$ Vote | TriggerZones$ Battlefield | Execute$ TrigTreasure | List$ OppVotedSame,OppVotedDiff | TriggerDescription$ Whenever players finish voting, each opponent who voted for a choice you voted for creates a Treasure token. You scry X, where X is the number of opponents who voted for a choice you didn\'t vote for. Draw a card.\n' +
+    'SVar:TrigTreasure:DB$ Token | TokenScript$ c_a_treasure_sac | TokenOwner$ TriggeredOpponentVotedSame | SubAbility$ DBScry\n' +
+    'SVar:DBScry:DB$ Scry | ScryNum$ X | SubAbility$ DBDraw\n' +
+    'SVar:DBDraw:DB$ Draw\n' +
+    'SVar:X:TriggeredPlayersOpponentVotedDiff$Amount';
+  const text = "Whenever players finish voting, each opponent who voted for a choice you voted for creates a Treasure token. You scry X, where X is the number of opponents who voted for a choice you didn't vote for. Draw a card.";
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Erestor of the Council', type: 'Creature — Elf Noble', cost: '{1}{G}{U}', cmc: 3, power: '2', toughness: '4', text, forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const run = (votes) => {
+    const s = H.game(db2);
+    H.add(s, 'A', key, 'battlefield');
+    const mariner = H.add(s, 'A', k('Elvish Mariner'), 'battlefield'); // « Whenever you scry » : observe le regard X
+    H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Island'), 'library');
+    for (let i = 0; i < 4; i++) H.add(s, 'B', k('Forest'), 'library');
+    const tiv = H.add(s, 'A', k('Tivit, Seller of Secrets'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: tiv, free: true });
+    const scryN = [];
+    for (let i = 0; i < 200; i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.op && ch.op.op === 'fgVote') { MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: votes[ch.pid] }); continue; }
+        H.answer(s); continue;
+      }
+      if ((s.stack || []).length) {
+        for (const it of s.stack) if (it.key === s.cards[mariner].key && /scry/i.test(String(it.cond || ''))) scryN.push(it.scryN);
+        MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' }); continue;
+      }
+      break;
+    }
+    const treasures = (pid) => bfCardsOf(s, pid).filter((c) => /Token/.test(String((s.db[c.key] || {}).type || '')) && /Treasure/.test(String((s.db[c.key] || {}).type || ''))).length;
+    return { s, treasureA: treasures('A'), treasureB: treasures('B'), handA: s.players.A.zones.hand.length, scryN, log: H.log(s, 80) };
+  };
+  // 1. A (contrôleur d'Erestor) vote Evidence, B vote Bribery : aucun adversaire n'a voté comme A → pas de Trésor
+  //    pour B ; X = 1 (B a voté autrement) → regard 1 puis pioche.
+  const d = run({ A: 'DBEvidence', B: 'DBBribery' });
+  if (d.log.some((l) => /✋/.test(l))) return 'vote différent : ✋ dans le journal : ' + d.log.filter((l) => /✋/.test(l)).join(' | ');
+  if (d.treasureB !== 0) return 'vote différent : B ne doit pas créer de Trésor (' + d.treasureB + ')';
+  if (d.treasureA !== 1) return 'vote différent : le Trésor de Tivit pour A manque (' + d.treasureA + ')';
+  if (d.handA !== 1) return 'vote différent : A doit piocher 1 carte (main ' + d.handA + ')';
+  if (!d.scryN.includes(1)) return 'vote différent : regard X=1 attendu (scryN observés : ' + JSON.stringify(d.scryN) + ')';
+  // 2. A et B votent Evidence : B a voté comme A → B crée 1 Trésor ; X = 0 → regard 0 puis pioche.
+  const m = run({ A: 'DBEvidence', B: 'DBEvidence' });
+  if (m.log.some((l) => /✋/.test(l))) return 'même vote : ✋ dans le journal : ' + m.log.filter((l) => /✋/.test(l)).join(' | ');
+  if (m.treasureB !== 1 || m.treasureA !== 0) return 'même vote : B doit créer 1 Trésor (B=' + m.treasureB + ', A=' + m.treasureA + ')';
+  if (m.handA !== 1) return 'même vote : A doit piocher 1 carte (main ' + m.handA + ')';
+  if (!m.scryN.includes(0) || m.scryN.some((n) => n > 0)) return 'même vote : regard 0 attendu (scryN observés : ' + JSON.stringify(m.scryN) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
