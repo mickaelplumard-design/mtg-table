@@ -46831,5 +46831,44 @@ t('Glacial Plating : +3/+3 par marqueur âge sur l’aura', () => {
   return v.p === 5 && v.t === 5 ? true : `1 marqueur âge : ${v.p}/${v.t} (5/5 attendu)`;
 });
 
+// 1323. Glowspore Shaman : meule trois cartes, puis un terrain du cimetière peut remonter sur le dessus de la bibliothèque
+// (Forge : Mill → ChangeZone Origin$ Graveyard | Destination$ Library | ChangeType$ Land.YouOwn | Hidden$ True | Optional$ True)
+t('Glowspore Shaman : meule 3 puis un terrain du cimetière sur le dessus de la bibliothèque (Forge ChangeZone Graveyard→Library)', () => {
+  const key = 'test:glowsporeshaman';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Glowspore Shaman', type: 'Creature — Elf Shaman', cost: '{B}{G}', cmc: 2, power: '3', toughness: '1',
+    text: "When this creature enters, mill three cards. You may put a land card from your graveyard on top of your library. (To mill a card, put the top card of your library into your graveyard.)",
+    layout: 'normal', faces: null,
+    forge: "Name:Glowspore Shaman\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When CARDNAME enters, mill three cards. You may put a land card from your graveyard on top of your library.\nSVar:TrigMill:DB$ Mill | NumCards$ 3 | Defined$ You | SubAbility$ DBChangeZone\nSVar:DBChangeZone:DB$ ChangeZone | Origin$ Graveyard | Destination$ Library | ChangeType$ Land.YouOwn | ChangeNum$ 1 | Hidden$ True | Optional$ True",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2);
+    H.add(s, 'A', k('Hill Giant'), 'library');
+    const forest = H.add(s, 'A', k('Forest'), 'library'); // terrain, meulé
+    H.add(s, 'A', k('Grizzly Bears'), 'library'); // dessus de la bibliothèque
+    const id = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    H.resolve(s);
+    return { s, id, forest };
+  };
+  // 1) le terrain meulé choisi remonte sur le dessus de la bibliothèque
+  let r = setup();
+  if (!r.s.players.A.search) return 'aucune fenêtre de choix dans le cimetière : ' + H.log(r.s, 6).join(' | ');
+  H.act(r.s, 'A', { type: 'searchPick', id: r.forest });
+  if (H.zone(r.s, r.forest) !== 'library') return 'le terrain doit être dans la bibliothèque : ' + H.zone(r.s, r.forest);
+  if (r.s.players.A.zones.library[0] !== r.forest) return 'le terrain doit être AU-DESSUS de la bibliothèque (index ' + r.s.players.A.zones.library.indexOf(r.forest) + ')';
+  if (r.s.players.A.search) return 'la fenêtre de choix reste ouverte';
+  // 2) refus : le terrain reste au cimetière
+  r = setup();
+  H.act(r.s, 'A', { type: 'endLook' });
+  if (H.zone(r.s, r.forest) !== 'graveyard') return 'refus : le terrain doit rester au cimetière : ' + H.zone(r.s, r.forest);
+  if (r.s.players.A.search) return 'la fenêtre de choix reste ouverte après refus';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
