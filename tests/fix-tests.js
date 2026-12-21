@@ -49382,5 +49382,85 @@ t('Friday : Proctor of Potential — retour du cimetière avec marqueur finitude
   return true;
 });
 
+// Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type » (R:Event$ Attached)
+// et statique SetName$ ChosenName / RemoveCreatureTypes / AddType$ ChosenType + Ward:1 + CantBlockBy.
+t('Psychic Paper : nom + type choisis à l’attache, ward {1} et imblocable', () => {
+  const key = 't-psychic-paper';
+  const forge = 'Name:Psychic Paper\n' +
+    'R:Event$ Attached | ValidCard$ Card.Self | ValidTarget$ Creature | ReplaceWith$ ChooseName | ActiveZones$ Battlefield | Description$ As CARDNAME becomes attached to a creature, choose a creature card name and a creature type.\n' +
+    'SVar:ChooseName:DB$ NameCard | Defined$ You | ValidCards$ Creature | ValidDescription$ creature card | SubAbility$ ChooseCT | SpellDescription$ Choose a creature card name.\n' +
+    'SVar:ChooseCT:DB$ ChooseType | Defined$ You | Type$ Creature | SpellDescription$ Choose a creature type.\n' +
+    "S:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddKeyword$ Ward:1 | SetName$ ChosenName | RemoveCreatureTypes$ True | AddType$ ChosenType | Description$ Equipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.\n" +
+    'S:Mode$ CantBlockBy | ValidAttacker$ Creature.EquippedBy\n' +
+    'K:Equip:2';
+  const text = "As this Equipment becomes attached to a creature, choose a creature card name and a creature type.\nEquipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.\nEquip {2}";
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Psychic Paper', type: 'Artifact — Equipment', cost: '{2}', cmc: 2, power: null, toughness: null, text, forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length)
+    return 'couverture non vide : ' + JSON.stringify([cov.manual, cov.trigUnknown, cov.other]);
+  // 1) l'équiper : nom de carte (parmi les créatures de la partie) puis type de créature choisis
+  const s = H.game(db2); s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  if (!MT.Rules.canBlockAtt(s, s.cards[giant], s.cards[bears])) return 'témoin : Hill Giant devrait pouvoir bloquer Grizzly Bears sans équipement';
+  const pp = H.add(s, 'A', key, 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: pp, idx: 0 });
+  const it1 = (s.stack || []).find((x) => x.srcId === pp);
+  if (!it1) return 'capacité d’équipement non mise sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it1.sid, targets: [{ id: bears }] });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  const chN = (s.choices || [])[0];
+  if (!chN || !chN.op || chN.op.op !== 'fgPick') return 'aucun choix de nom de carte à l’attache : ' + JSON.stringify((s.choices || []).map((x) => x.op && x.op.op));
+  if ((chN.options || []).length !== 2) return 'le choix du nom doit se limiter aux créatures de la partie : ' + JSON.stringify(chN.options);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: chN.cid, value: 'Hill Giant' });
+  const chT = (s.choices || [])[0];
+  if (!chT || !chT.op || chT.op.op !== 'fgType') return 'aucun choix de type de créature après le nom : ' + JSON.stringify((s.choices || []).map((x) => x.op && x.op.op));
+  MT.Rules.action(s, 'A', { type: 'choose', cid: chT.cid, value: 'Elf' });
+  MT.Rules.sba(s);
+  const i1 = MT.Rules.info(s.db, s.cards[bears]);
+  if (i1.name !== 'Hill Giant') return 'nom de l’équipé = ' + i1.name + ' (Hill Giant attendu)';
+  if (!/\bElf\b/.test(i1.type) || /\bBear\b/.test(i1.type)) return 'type de l’équipé = ' + i1.type + ' (Elf seul attendu)';
+  if (MT.Rules.canBlockAtt(s, s.cards[giant], s.cards[bears])) return 'la créature équipée reste blocable';
+  if (H.log(s, 20).some((l) => /À faire à la main/.test(l))) return 'ligne ✋ alors que la carte est gérée : ' + JSON.stringify(H.log(s, 20));
+  // 2) ward {1} : un sort qui cible la créature équipée demande bien {1}
+  const sw = H.game(db2); sw.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  const hw = H.add(sw, 'A', k('Grizzly Bears'), 'battlefield');
+  const pw = H.add(sw, 'A', key, 'battlefield');
+  H.act(sw, 'A', { type: 'activate', id: pw, idx: 0 });
+  const itw = (sw.stack || []).find((x) => x.srcId === pw);
+  H.act(sw, 'A', { type: 'setTargets', sid: itw.sid, targets: [{ id: hw }] });
+  H.act(sw, 'A', { type: 'pass' }); H.act(sw, 'B', { type: 'pass' });
+  MT.Rules.action(sw, 'A', { type: 'choose', cid: sw.choices[0].cid, value: 'Hill Giant' });
+  MT.Rules.action(sw, 'A', { type: 'choose', cid: sw.choices[0].cid, value: 'Elf' });
+  MT.Rules.sba(sw);
+  const bolt = H.add(sw, 'B', k('Lightning Bolt'), 'hand');
+  sw.players.B.pool = { W: 0, U: 0, B: 0, R: 1, G: 0, C: 0 }; sw.prio = { pid: 'B', passed: [] };
+  H.act(sw, 'B', { type: 'cast', id: bolt });
+  const stk = (sw.stack || []).slice(-1)[0];
+  if (stk && stk.kind === 'spell') H.act(sw, 'B', { type: 'setTargets', sid: stk.sid, targets: [{ id: hw }] });
+  const wq = (sw.choices || []).find((x) => x.kind === 'ask' && x.op && x.op.op === 'ward');
+  if (!wq || wq.op.cost !== '{1}') return 'ward {1} non demandé : ' + JSON.stringify((sw.choices || []).map((x) => x.op && x.op.op));
+  // 3) ré-équiper ailleurs : le premier hôte perd tout, le second reçoit le dernier choix
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  H.act(s, 'A', { type: 'activate', id: pp, idx: 0 });
+  const it2 = (s.stack || []).find((x) => x.srcId === pp);
+  if (!it2) return '2e capacité d’équipement non mise sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: giant }] });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  const chN2 = (s.choices || [])[0];
+  if (!chN2 || !chN2.op || chN2.op.op !== 'fgPick') return 'aucun choix de nom au 2e attachement : ' + JSON.stringify((s.choices || []).map((x) => x.op && x.op.op));
+  MT.Rules.action(s, 'A', { type: 'choose', cid: chN2.cid, value: 'Grizzly Bears' });
+  MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, value: 'Goblin' });
+  MT.Rules.sba(s);
+  const ib = MT.Rules.info(s.db, s.cards[bears]), ig = MT.Rules.info(s.db, s.cards[giant]);
+  if (ib.name !== 'Grizzly Bears' || !/\bBear\b/.test(ib.type)) return 'le premier hôte n’est pas revenu à son nom/type : ' + ib.name + ' / ' + ib.type;
+  if (ig.name !== 'Grizzly Bears' || !/\bGoblin\b/.test(ig.type) || /\bGiant\b/.test(ig.type)) return 'second hôte : ' + ig.name + ' / ' + ig.type + ' (Grizzly Bears / Goblin attendu)';
+  if (MT.Rules.canBlockAtt(s, s.cards[bears], s.cards[giant])) return 'le premier hôte est resté imblocable après le détachement';
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
