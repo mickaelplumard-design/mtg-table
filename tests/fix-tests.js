@@ -46994,5 +46994,53 @@ t('Gorbag of Minas Morgul : sacrifice réflexif de la source (Gobelin/Orque) pui
   return true;
 });
 
+// Lot 744. Grindstone : « Target player mills two cards. If two cards that share a color were milled this way,
+// repeat this process. » (Forge Repeat : RepeatSubAbility, MaxRepeat$ MaxRepeats [TargetedPlayer$CardsInLibrary],
+// RepeatCheckSVar$ MilledSharesColor + RepeatSVarCompare$ GE2 ; filtre Remembered$Valid Card.SharesColorWithOther Remembered)
+t('Grindstone : meule 2 cartes et recommence tant que deux cartes meulées partagent une couleur', () => {
+  const db2 = Object.assign({}, db, {
+    tgrind: {
+      key: 'tgrind', name: 'Grindstone', type: 'Artifact', cost: '{1}', cmc: 1,
+      text: '{3}, {T}: Target player mills two cards. If two cards that share a color were milled this way, repeat this process.',
+      forge: 'Name:Grindstone\nManaCost:1\nTypes:Artifact\nA:AB$ Repeat | Cost$ 3 T | ValidTgts$ Player | RepeatSubAbility$ DBCleanAndGrind | MaxRepeat$ MaxRepeats | RepeatCheckSVar$ MilledSharesColor | RepeatSVarCompare$ GE2 | SubAbility$ DBCleanup | SpellDescription$ Target player mills two cards. If two cards that share a color were milled this way, repeat this process.\nSVar:DBCleanAndGrind:DB$ Cleanup | ClearRemembered$ True | SubAbility$ DBGrind\nSVar:DBGrind:DB$ Mill | NumCards$ 2 | Defined$ Targeted | RememberMilled$ True\nSVar:MaxRepeats:TargetedPlayer$CardsInLibrary\nSVar:MilledSharesColor:Remembered$Valid Card.SharesColorWithOther Remembered\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+    },
+  });
+  const cov = MT.Rules.coverage(db2, 'tgrind');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const setup = (top) => {
+    const s = H.game(db2); s.phase = 'game';
+    const gr = H.add(s, 'A', 'tgrind', 'battlefield');
+    s.players.A.pool = { W: 0, U: 3, B: 0, R: 0, G: 0, C: 0 };
+    for (const n of top) H.add(s, 'B', k(n), 'library');
+    MT.Rules.action(s, 'A', { type: 'activate', id: gr, idx: 0 }, 'A');
+    const it = s.stack.find((x) => x.srcId === gr);
+    if (!it) throw new Error('la capacité n’est pas allée sur la pile : ' + H.log(s, 8).join(' | '));
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+    H.resolve(s);
+    return s;
+  };
+  const gyNames = (s) => s.players.B.zones.graveyard.map((id) => (db2[s.cards[id] && s.cards[id].key] || {}).name);
+  // 1) les deux premières partagent le rouge → seconde passe (forêt + île, incolores) → arrêt
+  let s = setup(['Lightning Bolt', 'Shock', 'Forest', 'Island']);
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  let gy = gyNames(s);
+  if (gy.length !== 4) return '4 cartes meulées attendues, obtenu ' + gy.length + ' (' + gy.join(', ') + ') — ' + H.log(s, 12).join(' | ');
+  if (!['Lightning Bolt', 'Shock', 'Forest', 'Island'].every((n) => gy.includes(n))) return 'cartes meulées inattendues : ' + gy.join(', ');
+  if (s.players.B.zones.library.length !== 0) return 'bibliothèque de B : ' + s.players.B.zones.library.length + ' (0 attendu)';
+  if (H.log(s, 60).some((l) => l.includes('✋'))) return 'ligne ✋ : ' + H.log(s, 60).filter((l) => l.includes('✋')).join(' | ');
+  // 2) rouge + vert ne partagent aucune couleur → une seule passe, les deux suivantes restent en bibliothèque
+  s = setup(['Lightning Bolt', 'Grizzly Bears', 'Shock', 'Shock']);
+  gy = gyNames(s);
+  if (gy.length !== 2) return '2 cartes meulées attendues (pas de répétition), obtenu ' + gy.length + ' (' + gy.join(', ') + ')';
+  if (!gy.includes('Lightning Bolt') || !gy.includes('Grizzly Bears')) return 'cartes meulées inattendues : ' + gy.join(', ');
+  if (s.players.B.zones.library.length !== 2) return 'bibliothèque de B : ' + s.players.B.zones.library.length + ' (2 attendues)';
+  // 3) deux cartes seulement : MaxRepeat$ CardsInLibrary = 2 borne la boucle, la partie ne tourne pas en rond
+  s = setup(['Lightning Bolt', 'Shock']);
+  gy = gyNames(s);
+  if (gy.length !== 2) return '2 cartes meulées attendues (borne MaxRepeat), obtenu ' + gy.length;
+  if (s.players.B.zones.library.length !== 0) return 'bibliothèque de B : ' + s.players.B.zones.library.length + ' (0 attendue)';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
