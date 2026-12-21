@@ -43477,5 +43477,78 @@ t('Yidaro, Wandering Monster : cyclage → bibliothèque, puis champ de bataille
   return true;
 });
 
+// Accursed Witch // Infectious Curse : « When this creature dies, return it to the battlefield transformed under your
+// control attached to target opponent » (Forge : TargetOnly | ValidTgts$ Opponent | IsCurse$ True → ChangeZone |
+// Defined$ TriggeredNewCardLKICopy | AttachedToPlayer$ ParentTarget | Transformed$ True | GainControl$ True) et
+// statique « Spells your opponents cast that target CARDNAME cost {1} less to cast. »
+t('Accursed Witch : revient transformée (Infectious Curse) attachée au joueur adverse ciblé, sorts adverses ciblant la sorcière à {1} de moins', () => {
+  const key = 'test:accursedwitch';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Accursed Witch // Infectious Curse', nameFr: null, img: null,
+    type: 'Creature — Human Shaman // Enchantment — Aura Curse',
+    text: "Spells your opponents cast that target this creature cost {1} less to cast.\nWhen this creature dies, return it to the battlefield transformed under your control attached to target opponent.\n//\nEnchant player\nSpells you cast that target enchanted player cost {1} less to cast.\nAt the beginning of enchanted player's upkeep, that player loses 1 life and you gain 1 life.",
+    cost: '{3}{B}', cmc: 4, power: '4', toughness: '2', loyalty: null, layout: 'transform',
+    faces: [
+      { name: 'Accursed Witch', type: 'Creature — Human Shaman', cost: '{3}{B}', text: "Spells your opponents cast that target this creature cost {1} less to cast.\nWhen this creature dies, return it to the battlefield transformed under your control attached to target opponent.", power: '4', toughness: '2' },
+      { name: 'Infectious Curse', type: 'Enchantment — Aura Curse', cost: '', text: "Enchant player\nSpells you cast that target enchanted player cost {1} less to cast.\nAt the beginning of enchanted player's upkeep, that player loses 1 life and you gain 1 life." },
+    ],
+    forge: "Name:Accursed Witch\nManaCost:{3}{B}\nTypes:Creature — Human Shaman\nPT:4/2\n" +
+      "S:Mode$ ReduceCost | ValidTarget$ Card.Self | Activator$ Player.Opponent | Type$ Spell | Amount$ 1 | Description$ Spells your opponents cast that target CARDNAME cost {1} less to cast.\n" +
+      "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigChoose | TriggerDescription$ When CARDNAME dies, return it to the battlefield transformed under your control attached to target opponent.\n" +
+      "SVar:TrigChoose:DB$ TargetOnly | ValidTgts$ Opponent | IsCurse$ True | SubAbility$ DBChange\n" +
+      "SVar:DBChange:DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Battlefield | AttachedToPlayer$ ParentTarget | Transformed$ True | GainControl$ True | AILogic$ Curse\n" +
+      "AlternateMode:DoubleFaced\nALTERNATE\nName:Infectious Curse\nK:Enchant:Player\n" +
+      "S:Mode$ ReduceCost | ValidTarget$ Player.EnchantedBy | Activator$ You | Type$ Spell | Amount$ 1 | Description$ Spells you cast that target enchanted player cost {1} less to cast.\n" +
+      "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player.EnchantedBy | TriggerZones$ Battlefield | Execute$ TrigDrain | TriggerDescription$ At the beginning of enchanted player's upkeep, that player loses 1 life and you gain 1 life.\n" +
+      "SVar:TrigDrain:DB$ LoseLife | Defined$ TriggeredPlayer | LifeAmount$ 1 | SubAbility$ DBGainLife\n" +
+      "SVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 1",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // statique : les sorts de l'adversaire qui ciblent la sorcière coûtent {1} de moins (pas les autres cibles, pas les tiens)
+  const s0 = H.game(db2); s0.phase = 'game'; s0.turn = Object.assign({}, s0.turn, { pid: 'B', n: 3, step: 'main1' }); s0.prio = { pid: 'B', passed: [] };
+  const w0 = H.add(s0, 'A', key, 'battlefield');
+  const bear = H.add(s0, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s0, 'B', k('Swamp'), 'battlefield');
+  const spellB = H.add(s0, 'B', k('Feed the Swarm'), 'hand');
+  const c1 = MT.Rules.castCheck(s0, 'B', spellB, { targets: [{ id: w0 }] });
+  if (!c1.ok || c1.adj !== -1) return 'remise attendue pour le sort adverse ciblant la sorcière : ok=' + c1.ok + ' adj=' + c1.adj + ' why=' + (c1.why || '');
+  const c2 = MT.Rules.castCheck(s0, 'B', spellB, { targets: [{ id: bear }] });
+  if (c2.ok || (c2.adj || 0) !== 0) return 'aucune remise attendue sur une autre créature : ok=' + c2.ok + ' adj=' + c2.adj;
+  s0.turn = Object.assign({}, s0.turn, { pid: 'A', n: 3, step: 'main1' }); s0.prio = { pid: 'A', passed: [] };
+  H.add(s0, 'A', k('Swamp'), 'battlefield');
+  const spellA = H.add(s0, 'A', k('Feed the Swarm'), 'hand');
+  const c3 = MT.Rules.castCheck(s0, 'A', spellA, { targets: [{ id: w0 }] });
+  if ((c3.adj || 0) !== 0) return 'aucune remise pour le contrôleur de la sorcière : adj=' + c3.adj;
+  // mort → déclencheur qui cible un adversaire → retour transformé, attaché à ce joueur
+  const s = H.game(db2); s.phase = 'game';
+  const witch = H.add(s, 'A', key, 'battlefield');
+  const killer = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[killer], 'A', s.cards[witch], 10, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, witch) !== 'graveyard') return 'la sorcière doit mourir : ' + H.zone(s, witch);
+  const it = (s.stack || []).find((x) => x.srcId === witch);
+  if (!it) return 'déclencheur de mort attendu sur la pile : ' + JSON.stringify((s.stack || []).map((x) => x.text));
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.pid);
+  if (!cands.includes('B') || cands.includes('A')) return 'cibles attendues : l’adversaire seulement, vu ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (H.zone(s, witch) !== 'battlefield') return 'la sorcière doit revenir sur le champ de bataille : ' + H.zone(s, witch);
+  if (!s.cards[witch].back) return 'elle doit revenir sur sa face verso (Infectious Curse)';
+  if (s.cards[witch].ctrl !== 'A') return 'elle doit revenir sous le contrôle de son propriétaire : ' + s.cards[witch].ctrl;
+  if (s.cards[witch].enchPlayer !== 'B') return 'Infectious Curse doit être attachée au joueur B : ' + s.cards[witch].enchPlayer;
+  // entretien du joueur enchanté : il perd 1 PV, tu en gagnes 1
+  s.players.A.skipTurn = s.turn.n;
+  for (let i = 0; i < 200; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    if (s.turn.pid === 'B' && s.turn.step === 'main1' && !(s.stack || []).length && s.turn.n >= 4) break;
+    H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+  }
+  if (s.players.B.life !== 19 || s.players.A.life !== 21) return 'entretien : A=' + s.players.A.life + ' B=' + s.players.B.life + ' (21/19 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

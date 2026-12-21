@@ -3122,6 +3122,8 @@
         out.push({ scope: 'self', taxCmdr: +m[1] }); // Esior, Wardwing Familiar
       } else if ((m = l.match(/^Spells your opponents cast that target CARDNAME cost \{(\d+)\} more to cast\.?$/i))) {
         out.push({ scope: 'self', taxSelf: +m[1] }); // Charix, the Raging Isle…
+      } else if ((m = l.match(/^Spells your opponents cast that target (?:CARDNAME|this creature) cost \{(\d+)\} less to cast\.?$/i))) {
+        out.push({ scope: 'self', costLessSelf: +m[1] }); // Accursed Witch
       } else if ((m = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+), has "([^"]+)",? and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'att', p: +m[1], t: +m[2], kw: [], grantTxt: m[3], addType: m[4] }); // Black Mage's Rod (Job select)
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
@@ -6549,6 +6551,7 @@
           if (st.taxSelf && tgs.some((t) => t.id === o.id)) { adj += st.taxSelf; adjTxt.push('+' + st.taxSelf); }
           // Capacité accordée à la créature affectée (Jubilant Skybonder) : « Spells your opponents cast that target this creature cost {2} more to cast »
           if (st.raiseTax && st.raiseAff && st.fg && st.fg.ValidTarget && tgs.some((t) => fgValid(s, o, st.raiseAff, { card: t }) && fgValid(s, t, st.fg.ValidTarget, { card: t }))) { const n0 = +(st.fg.Amount || 1); adj += n0; adjTxt.push('+' + n0); }
+          if (st.costLessSelf && tgs.some((t) => t.id === o.id)) { adj -= st.costLessSelf; adjTxt.push('−' + st.costLessSelf); }
         } } }
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     // Affinité accordée par un effet (« The next spell you cast this turn has affinity for artifacts », Saheeli, the Gifted) :
@@ -8311,7 +8314,7 @@
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'NoReveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DifferentNames', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'AttachedToPlayer', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'NoReveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DifferentNames', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed', 'ShowSacrificedCards'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber', 'UnlessType'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted', 'ClearNamedCard'],
@@ -9678,6 +9681,8 @@
       if (api === 'PumpAll' && (p.SharedKeywordsZone != null || p.SharedRestrictions != null)
         && (p.SharedKeywordsZone !== 'Graveyard' || p.SharedRestrictions !== 'Creature.YouCtrl'
           || !p.KW || !p.KW.split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) return 'param PumpAll.SharedKeywordsZone';
+      // Accursed Witch : AttachedToPlayer$ ParentTarget (l'aura revient attachée au joueur ciblé par le nœud parent)
+      if (api === 'ChangeZone' && p.AttachedToPlayer != null && p.AttachedToPlayer !== 'ParentTarget') return 'param ChangeZone.AttachedToPlayer';
       if ((api === 'ControlSpell' && !/^(Gain|Exchange)$/.test(p.Mode || '')) || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
       // « Any player may activate this ability » (Xantcha) : Activator$ Player = la capacité est ouverte à tous
       // (activée par le texte, anyPlayer) ; les valeurs restreintes (Opponent…) ne sont pas exécutées.
@@ -12188,8 +12193,13 @@
           }
           for (const c of list) {
             if (p.RememberLKI === 'True') { c.lkiCtrl = c.ctrl; if (!(me.fgMem || []).includes(c.id)) me.fgMem = (me.fgMem || []).concat(c.id); }
+            // « return it to the battlefield transformed under your control attached to target opponent »
+            // (Accursed Witch) : AttachedToPlayer$ ParentTarget — l'aura revient attachée au joueur ciblé par le nœud parent.
+            const attPl = p.AttachedToPlayer === 'ParentTarget' ? ((tg.length ? ctx.prevLast : ctx.last) || []).find((t) => t && t.pid && s.players[t.pid]) : null;
+            if (p.AttachedToPlayer === 'ParentTarget' && !attPl) continue;
             if (to === 'battlefield') {
               St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: gainP || (p.GainControl === 'True' ? ctrl : c.owner), back: p.Transformed === 'True' && ((s.db[c.key] || {}).faces || []).length > 1 }, true); if (p.Tapped === 'True') c.tapped = true;
+              if (attPl) { c.enchPlayer = attPl.pid; L(s, ctrl, `§0 est attaché(e) au joueur ${pn(s, attPl.pid)}.`, [c.key]); }
               // Attacking$ True : la carte arrive « engagée et attaquante » (Phoenix Chick revient du cimetière
               // pendant ton attaque). Le défenseur est celui des attaquantes déjà déclarées du même joueur.
               if (p.Attacking === 'True' && s.combat) {
