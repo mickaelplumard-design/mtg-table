@@ -3547,6 +3547,8 @@
       if ((m = l.match(/^Spells you cast from (?:anywhere other than|outside) your hand cost \{(\d+)\} less to cast/i))) out.push({ k: 'reduce', n: +m[1], f: '', notHand: true });
       if ((m = l.match(/^([a-z ]*?)spells (your opponents cast )?cost \{(\d+)\} more to cast/i))) out.push({ k: 'tax', n: +m[3], f: m[1].trim(), opp: !!m[2] });
       if (/^You may cast CARDNAME from your graveyard/i.test(l)) out.push({ k: 'selfGy' });
+      // « While you're searching your library, you may cast this card from your library » (Panglacial Wurm)
+      if (/^While you['’]re searching your library, you may cast (?:CARDNAME|this card) from your library$/i.test(l)) out.push({ k: 'searchCast' });
       if (/^You may choose not to untap CARDNAME during your untap step\.?$/i.test(l)) out.push({ k: 'optUntap' }); // 502.4
       if (/^All creatures able to block (?:CARDNAME|this creature) do so$/i.test(l)) out.push({ k: 'lureAll' });
       if ((m = l.match(/^You may cast ([a-z ]*?)spells(?: from your hand)? without paying their mana costs?/i))) out.push({ k: 'free', f: m[1].trim() });
@@ -6483,6 +6485,18 @@
     }
     return out;
   }
+  // Permission « While you're searching your library, you may cast this card from your library » (Panglacial Wurm) :
+  // la carte est dans la bibliothèque du joueur qui cherche, pendant une recherche (pas un simple regard au sommet).
+  function searchCastOk(s, pid, c, loc, i) {
+    if (!c || !loc || loc.zone !== 'library' || loc.pid !== pid) return false;
+    const P = s.players && s.players[pid];
+    if (!P || !P.searching || !P.search) return false;
+    const sp = P.search;
+    if (sp.libPid && sp.libPid !== pid) return false;
+    if (sp.zone && sp.zone !== 'library') return false;
+    if (sp.kind ? sp.kind !== 'search' : (sp.top && !sp.limit)) return false;
+    return ((i || info(s.db, c)).rmods || []).some((m) => m.k === 'searchCast');
+  }
 
   // Cartes doubles (« Dusk // Dawn ») : quelle moitié ? Aftermath : 1re moitié depuis la main, 2e depuis le cimetière.
   const isVeng = (d) => !!(d && d.layout === 'adventure' && d.faces && d.faces[1] && (/\bVengeance\b/.test(d.faces[1].type || '') || /Cast only from your graveyard/i.test(d.faces[1].text || '')));
@@ -6963,6 +6977,8 @@
     // Coût alternatif imposé par un effet Forge : « You may cast the copy by paying {3} rather than paying its mana cost »
     // (PlayCost$ 3) — le coût remplace celui de la carte, le mana est réellement payé.
     if (opts.altCost) way = { alt: 'altCost', via: ' en payant ' + opts.altCost, cost: opts.altCost, free: false };
+    if (!way && searchCastOk(s, pid, c, loc, i)) way = { alt: 'searchCast', via: 'depuis sa bibliothèque (recherche)' };
+    const inSearchCast = !!(way && way.alt === 'searchCast');
     if (loc.zone === 'hand' && opts.alt === 'miracle') {
       const mcs = miracleCosts(s, pid, c);
       if (!mcs.length) return { ok: false, why: 'Cette carte n’a pas de miracle.' };
@@ -7014,7 +7030,7 @@
       else if (loc.zone !== 'hand' && loc.zone !== 'command' && !way) return { ok: false, why: 'Depuis cette zone, il faut un effet de carte.' };
       if (!s.turn || s.turn.step === 'mulligan') return { ok: false, why: 'Attends la fin des mulligans.' };
       if (pending(s)) return { ok: false, why: 'Un choix (défausse/sacrifice) est en attente.' };
-      if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
+      if (!inSearchCast && (!s.prio || s.prio.pid !== pid)) return { ok: false, why: 'Tu n’as pas la priorité.' };
       if (!land && splitSec(s)) return { ok: false, why: 'Un sort à « split second » est sur la pile : aucun sort ne peut être lancé.' };
       if (!land && s.turn.pid !== pid && bfCards(s).some((o) => o.ctrl === s.turn.pid && !o.faceDown && info(s.db, o).rmods.some((m) => m.k === 'noOppCast'))) return { ok: false, why: 'Un permanent adverse t’interdit de lancer des sorts pendant son tour.' };
       sfFlash = !land ? fgSelfFlash(s, c, pid) : null;
@@ -7023,7 +7039,7 @@
       || !!sfFlash
       || !!fgStat(s, 'CastWithFlash', { card: c, pid });
       const sorc = land || !flash;
-      if (sorc && !sorceryTime(s, pid) && !(way && way.hAlt && way.hAlt.sneak)) return { ok: false, why: land ? 'Un terrain se joue pendant ta phase principale, pile vide.' : 'Ce sort se lance seulement pendant ta phase principale, pile vide (ce n’est pas un éphémère).' };
+      if (!inSearchCast && sorc && !sorceryTime(s, pid) && !(way && way.hAlt && way.hAlt.sneak)) return { ok: false, why: land ? 'Un terrain se joue pendant ta phase principale, pile vide.' : 'Ce sort se lance seulement pendant ta phase principale, pile vide (ce n’est pas un éphémère).' };
       if (land && fgStat(s, 'CantPlayLand', { pid })) return { ok: false, why: 'Tu ne peux pas jouer de terrain (effet de carte).' };
       if (land && (s.players[pid].landsPlayed || 0) >= rm.lands) return { ok: false, why: rm.lands > 1 ? `Tu as déjà joué tes ${rm.lands} terrains ce tour-ci.` : 'Tu as déjà joué un terrain ce tour-ci.' };
     } else if (loc.zone === 'graveyard' && fb && !land && !way) flashback = true;
@@ -12806,7 +12822,7 @@
               const pl = s.players[q]; const n = p.ChangeNum ? amt('ChangeNum') : 1;
               const dest = to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : to === 'hand' ? 'hand' : to === 'library' ? (p.LibraryPosition === '-1' ? 'bottom' : 'top') : 'bft';
               pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: q });
-              pl.search = { n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl: q }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: true };
+              pl.search = { kind: 'search', n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl: q }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: true };
               applySearchLimit(s, pl.search, q);
               pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : dest === 'top' ? 'sur le dessus de ta bibliothèque' : dest === 'bottom' ? 'au-dessous de ta bibliothèque' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
               L(s, q, `🔎 ${pn(s, q)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys');
@@ -13282,7 +13298,7 @@
             const mark = to === 'library' && p.RememberChanged; // carte trouvée laissée en place mais retenue (« search … Put both cards onto the battlefield »)
             const dest = mark ? 'mark' : to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : to === 'exile' ? 'exile' : 'hand';
             pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: ctrl });
-            pl.search = { attachTo: attTo, n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl, remP: ctx.remP }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: p.Mandatory !== 'True', dn: p.DifferentNames === 'True', srcId: me.id };
+            pl.search = { kind: 'search', attachTo: attTo, n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl, remP: ctx.remP }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: p.Mandatory !== 'True', dn: p.DifferentNames === 'True', srcId: me.id };
             applySearchLimit(s, pl.search, ctrl);
             pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'}${p.DifferentNames === 'True' ? ' aux noms différents' : ''} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : dest === 'exile' ? 'en exil' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
             if (mark) Object.assign(pl.search, { reveal: true, mem: me.id, fgThen: { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti, remP: ctx.remP, reAfter: ctx.reAfter || null }, label: `une carte « ${p.ChangeTypeDesc || p.ChangeType} »` });
@@ -21753,7 +21769,7 @@
     else if (/exile (?:it|that card|them)/i.test(rest)) dests = ['exile'];
     else dests = ['hand'];
     p.searching = true; p.peek = []; fire(s, 'F:SearchedLibrary', { pid });
-    p.search = { n, filter, name, mv, dests, picked: 0, reveal: /reveal/i.test(rest) || dests[0] !== 'hand', key: it.key, toTop: [], optional: /^you may/i.test(sent) || /up to/i.test(body) };
+    p.search = { kind: 'search', n, filter, name, mv, dests, picked: 0, reveal: /reveal/i.test(rest) || dests[0] !== 'hand', key: it.key, toTop: [], optional: /^you may/i.test(sent) || /up to/i.test(body) };
     if (/^Room$/i.test(filter) && /^ that doesn['’]t have the same name as a Room you control\b/i.test(rest)) p.search.distinctRoomNamesOf = pid;
     applySearchLimit(s, p.search, pid);
     // Opposition Agent : sa capacité s'active, c'est son contrôleur qui mène la recherche
@@ -21813,7 +21829,7 @@
     const p = s.players[pid];
     const spec = cardSpec(o.what);
     p.searching = true; p.peek = top.slice();
-    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null, remRest: o.remRest || null, atkPid: o.atkPid || null, libPid: o.libPid || null, fd: !!o.fd, withCtr: o.withCtr || null }, spec);
+    p.search = Object.assign({ kind: 'dig', n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null, remRest: o.remRest || null, atkPid: o.atkPid || null, libPid: o.libPid || null, fd: !!o.fd, withCtr: o.withCtr || null }, spec);
     if (o.dp) Object.assign(p.search, { dp: true, powP: [] }); // forces différentes : forces déjà choisies
     if (o.srcId) p.search.srcId = o.srcId; // « cards exiled with CARDNAME » (Urianger) : la carte exilée garde sa source
     if (o.mayLook) p.search.mayLook = true; // WithMayLook$ True (Urianger) : le propriétaire peut regarder la carte exilée face cachée

@@ -49110,5 +49110,68 @@ t('Friday — Osteomancer Adept : fourrage refusé sans matériel, payé en sacr
   return true;
 });
 
+// Friday : Panglacial Wurm — « While you're searching your library, you may cast this card from your library. »
+// Permission lue par parseRuleMods (rmod searchCast) et accordée seulement pendant une recherche de SA bibliothèque
+// (pas un simple regard), même avec une autre carte sur la pile (résolution en cours, sans priorité normale).
+t('Friday : Panglacial Wurm — lancement depuis la bibliothèque pendant une recherche', () => {
+  const key = 't-panglacial-wurm';
+  const forge = "Name:Panglacial Wurm\nK:Trample\nK:While you're searching your library, you may cast CARDNAME from your library.";
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Panglacial Wurm', type: 'Creature — Wurm', cost: '{5}{G}{G}', cmc: 7, power: '9', toughness: '5',
+      text: "Trample\nWhile you're searching your library, you may cast this card from your library.", forge },
+  });
+  const cov = MT.Rules.coverage(db2, key);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length)
+    return 'couverture non vide : ' + JSON.stringify([cov.manual, cov.trigUnknown, cov.other]);
+  if (!MT.Rules.info(db2, db2[key]).rmods.some((m) => m.k === 'searchCast')) return 'permission searchCast non reconnue';
+  const s = H.game(db2);
+  const probe = H.add(s, 'A', k('Gitaxian Probe'), 'hand');
+  const tutor = H.add(s, 'A', k('Vampiric Tutor'), 'hand');
+  const forest = H.add(s, 'A', k('Forest'), 'library');
+  H.add(s, 'A', k('Forest'), 'library');
+  const wurm = H.add(s, 'A', key, 'library');
+  s.players.A.pool = { C: 5, G: 2, U: 1, B: 1 };
+  const noSearch = MT.Rules.castCheck(s, 'A', wurm, {});
+  if (noSearch.ok) return 'lancement possible sans recherche';
+  if (!H.act(s, 'A', { type: 'cast', id: probe })) return 'Gitaxian Probe non lancé';
+  if (!H.act(s, 'A', { type: 'cast', id: tutor })) return 'Vampiric Tutor non lancé';
+  for (let i = 0; i < 8 && !s.players.A.searching && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  if (!s.players.A.searching) return 'recherche non ouverte';
+  if (s.stack.length !== 1) return 'pile inattendue pendant la recherche : ' + s.stack.length;
+  const chk = MT.Rules.castCheck(s, 'A', wurm, {});
+  if (!chk.ok || !chk.way || chk.way.alt !== 'searchCast') return 'castCheck : ' + JSON.stringify(chk);
+  if (!H.act(s, 'A', { type: 'cast', id: wurm })) return 'lancement du Wurm refusé';
+  if (!s.stack.some((x) => x.key === key)) return 'Wurm pas sur la pile';
+  if (H.zone(s, wurm) === 'library') return 'Wurm toujours dans la bibliothèque';
+  if (!H.act(s, 'A', { type: 'searchPick', id: forest })) return 'recherche non terminée';
+  if (s.players.A.searching) return 'la recherche reste ouverte';
+  H.resolve(s);
+  if (H.zone(s, wurm) !== 'battlefield') return 'Wurm pas sur le champ de bataille : ' + H.zone(s, wurm);
+  if (s.players.A.life !== 18) return 'Vampiric Tutor doit faire perdre 2 PV : ' + s.players.A.life;
+  return true;
+});
+
+// Friday : Panglacial Wurm — les cas sans permission restent refusés (hors recherche, carte sans capacité, autre joueur).
+t('Friday : Panglacial Wurm — refus hors recherche et pour une carte ordinaire', () => {
+  const key = 't-panglacial-wurm';
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Panglacial Wurm', type: 'Creature — Wurm', cost: '{5}{G}{G}', cmc: 7, power: '9', toughness: '5',
+      text: "Trample\nWhile you're searching your library, you may cast this card from your library." },
+  });
+  const s = H.game(db2);
+  const tutor = H.add(s, 'A', k('Vampiric Tutor'), 'hand');
+  H.add(s, 'A', k('Forest'), 'library');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.pool = { B: 1 };
+  H.act(s, 'A', { type: 'cast', id: tutor });
+  for (let i = 0; i < 8 && !s.players.A.searching && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  if (!s.players.A.searching) return 'recherche non ouverte';
+  if (MT.Rules.castCheck(s, 'A', bear, {}).ok) return 'une créature sans capacité ne doit pas se lancer depuis la bibliothèque';
+  const wb = H.add(s, 'B', key, 'library');
+  if (MT.Rules.castCheck(s, 'B', wb, {}).ok) return 'B ne cherche pas : lancement refusé attendu';
+  if (MT.Rules.castCheck(s, 'A', wb, {}).ok) return 'A ne peut pas lancer une carte de la bibliothèque de B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
