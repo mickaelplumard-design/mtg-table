@@ -47083,5 +47083,71 @@ t('Gutter Grime : marqueur boue et jeton Ooze dont la force/endurance suit les m
   return true;
 });
 
+// 1331. Hansk, Slayer Zealot (sans script Forge) : « At the beginning of your upkeep, target opponent creates three
+// Walker tokens » (jeton nommé du corpus Forge), « {T}: deals 2 damage to target creature » et le déclencheur
+// « Whenever a Zombie an opponent controls dies, draw a card. »
+t('Hansk, Slayer Zealot : cible adverse → trois jetons Walker ; un Zombie adverse qui meurt fait piocher', () => {
+  const db2 = Object.assign({}, db, {
+    thanks: {
+      key: 'thanks', name: 'Hansk, Slayer Zealot', type: 'Legendary Creature — Human Archer', cost: '{2}{R}{G}', cmc: 4, power: '4', toughness: '4',
+      text: "At the beginning of your upkeep, target opponent creates three Walker tokens. (They're 2/2 black Zombie creatures.)\n{T}: Hansk, Slayer Zealot deals 2 damage to target creature.\nWhenever a Zombie an opponent controls dies, draw a card.",
+    },
+  });
+  const cov = MT.Rules.coverage(db2, 'thanks');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const hansk = H.add(s, 'A', 'thanks', 'battlefield');
+  for (const n of ['Forest', 'Island', 'Mountain']) H.add(s, 'A', k(n), 'library');
+  s.turn = { pid: 'A', n: 2, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.enter(s, 'upkeep');
+  const it = (s.stack || []).find((x) => x.srcId === hansk);
+  if (!it) return 'aucun déclencheur d’entretien sur la pile : ' + H.log(s, 10).join(' | ');
+  if (!it.needT) return 'le déclencheur « target opponent » ne demande pas de cible';
+  {
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid).map((x) => x.pid || x.id);
+    if (cands.includes('A')) return '« target opponent » propose le contrôleur lui-même : ' + JSON.stringify(cands);
+    if (!cands.includes('B')) return 'B n’est pas proposé comme « target opponent » : ' + JSON.stringify(cands);
+  }
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+  H.resolve(s);
+  const toks = (pid) => s.players[pid].zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (toks('B').length !== 3) return '3 jetons Walker attendus chez B, obtenu ' + toks('B').length + ' — ' + H.log(s, 12).join(' | ');
+  if (toks('A').length !== 0) return 'des jetons ont été créés chez A : ' + toks('A').length;
+  for (const tk of toks('B')) {
+    const i = MT.Rules.info(s.db, tk); const q = MT.Rules.pt(s, tk);
+    if (i.name !== 'Walker' || !/\bZombie\b/.test(String(i.type || ''))) return 'jeton inattendu : ' + i.name + ' / ' + i.type;
+    if (q.p !== 2 || q.t !== 2) return 'Walker doit être 2/2, obtenu ' + q.p + '/' + q.t;
+    if (String((s.db[tk.key] || {}).colors || '') !== 'B') return 'Walker doit être noir, obtenu ' + (s.db[tk.key] || {}).colors;
+  }
+  const hand = s.players.A.zones.hand.length;
+  // Un Zombie adverse qui meurt (un jeton Walker) fait piocher A.
+  const w0 = toks('B')[0];
+  MT.Rules.dealDamage(s, w0, 'B', w0, 2, false); MT.Rules.sba(s); H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand + 1) return 'la mort du Zombie adverse n’a pas fait piocher (' + hand + ' → ' + s.players.A.zones.hand.length + ') — ' + H.log(s, 12).join(' | ');
+  // Un non-Zombie adverse qui meurt ne fait pas piocher.
+  const hand2 = s.players.A.zones.hand.length;
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, bear, 'B', bear, 5, false); MT.Rules.sba(s); H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand2) return 'la mort d’un Ours adverse (non-Zombie) a fait piocher';
+  // Un Zombie que A contrôle ne fait pas piocher A.
+  const ownZ = H.add(s, 'A', k("Stitcher's Supplier"), 'battlefield');
+  MT.Rules.dealDamage(s, ownZ, 'A', ownZ, 5, false); MT.Rules.sba(s); H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand2) return 'la mort d’un Zombie de A a fait piocher A';
+  // Capacité {T} : 2 blessures à une créature ciblée.
+  const s2 = H.game(db2); const h2 = H.add(s2, 'A', 'thanks', 'battlefield');
+  const foe = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  const acts = MT.Rules.info(s2.db, s2.cards[h2]).acts;
+  const idx = acts.findIndex((a) => /deals 2 damage to target creature/i.test(String(a.effect || '')) && /T/.test(String(a.cost || '')));
+  if (idx < 0) return 'capacité {T} : 2 blessures introuvable : ' + JSON.stringify(acts.map((a) => a.cost + ' ' + a.effect));
+  MT.Rules.action(s2, 'A', { type: 'activate', id: h2, idx }, 'A');
+  const ait = (s2.stack || []).find((x) => x.srcId === h2);
+  if (!ait) return 'la capacité {T} n’est pas allée sur la pile';
+  MT.Rules.action(s2, 'A', { type: 'setTargets', sid: ait.sid, targets: [{ id: foe }] }, 'A');
+  H.resolve(s2);
+  if ((s2.cards[foe].damage || 0) !== 2) return 'blessures attendues 2, obtenu ' + (s2.cards[foe].damage || 0);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -292,6 +292,8 @@
       if (/^whenever (a|an|another|one or more)( other)?( nontoken)? creatures?( you control)? dies?/.test(cond)) {
         evs.push('creatureDies'); f.another = /another|other/.test(cond); f.you = /you control/.test(cond); f.nontoken = /nontoken/.test(cond);
       }
+      // « Whenever a Zombie an opponent controls dies, draw a card. » (Hansk, Slayer Zealot) : type précis + contrôle adverse
+      if ((w = cond.match(/^whenever (?:a|an|another) ([a-z]+) an opponent controls dies?$/))) { evs.push('creatureDies'); f.filter = w[1]; f.oppCtl = true; }
       // « Whenever a Dragon you control attacks », « Whenever one or more creatures you control attack », « Whenever you attack »
       if (!self && (w = cond.match(/^whenever (a|an|another|one or more) (other )?(nontoken )?(.*?)\s*you control attacks?\b/))) {
         const fl = w[4].replace(/\bcreatures?\b/, '').trim();
@@ -8547,6 +8549,20 @@
     const CL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
     const colors = (desc.toLowerCase().match(/\b(white|blue|black|red|green)\b/g) || []).map((x) => CL[x]).join('') || (/colorless/i.test(desc) ? 'c' : '');
     return { key: 'tok:gen:' + (p + '/' + t + ' ' + desc + ' ' + (extra || '')).toLowerCase(), name, nameFr: name, colors, type: (/\bartifact\b/i.test(desc) ? 'Token Artifact Creature — ' : 'Token Creature — ') + name, typeFr: (/\bartifact\b/i.test(desc) ? 'Jeton créature artefact — ' : 'Jeton créature — ') + name, text: extra ? extra.replace(/^with /i, '').replace(/^["“'«]\s*|\s*["”'»]$/g, '').replace(/^./, (m) => m.toUpperCase()) : '', power: String(p), toughness: String(t), img: null };
+  }
+  // Jeton NOMMÉ sans couleur ni force/endurance dans la phrase (« target opponent creates three Walker tokens »,
+  // Hansk, Slayer Zealot) : FG_NAMED_TOKENS, puis le corpus Forge (MT.FG_TOKENS, nom ou clé), puis les jetons usuels.
+  function namedTokenData(name) {
+    const want = fgNorm(name); if (!want) return null;
+    const k1 = Object.keys(FG_NAMED_TOKENS).find((k) => fgNorm(FG_NAMED_TOKENS[k].name || k) === want || fgNorm(k) === want);
+    if (k1) return fgToken(k1);
+    if (MT.FG_TOKENS) {
+      const k2 = Object.keys(MT.FG_TOKENS).find((k) => fgNorm(MT.FG_TOKENS[k].name || '') === want || fgNorm(k) === want);
+      if (k2) return fgToken(k2);
+    }
+    const k3 = Object.keys(NAMED_TOKENS).find((k) => k === want || fgNorm(NAMED_TOKENS[k].name || '') === want);
+    if (k3) return Object.assign({ key: 'tok:named:' + k3, power: null, toughness: null, img: null }, NAMED_TOKENS[k3]);
+    return null;
   }
   const TOKFR = { food: 'jeton Nourriture', treasure: 'jeton Trésor', clue: 'jeton Indice', blood: 'jeton Sang' };
   const NAMED_TOKENS = {
@@ -18936,6 +18952,22 @@
       [/^(?:you )?create NW (tapped )?(treasure|food|clue|blood|map|powerstone|gold) tokens?$/, (m) => {
         const d = NAMED_TOKENS[m[3].toLowerCase()]; makeTokens(s, ctrl, Object.assign({ key: 'tok:named:' + m[3].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it), !!m[2]);
       }],
+      // Jeton NOMMÉ du corpus Forge sans description chiffrée dans la phrase (« target opponent creates three Walker
+      // tokens », Hansk, Slayer Zealot) : le nom est résolu par namedTokenData, le créateur est la cible/joueur désigné.
+      [/^(you|each opponent|target opponent|target player|that player|its controller|defending player) creates? NW (tapped )?([A-Z][A-Za-z'’]*(?: [A-Z][A-Za-z'’]*)*) tokens?$/, (m) => {
+        const data = namedTokenData(m[4]); if (!data) return false;
+        const n = N(m[2], it); if (!n) return false;
+        let who;
+        if (m[1] === 'you') who = [ctrl];
+        else if (m[1] === 'each opponent') who = opps;
+        else if (m[1] === 'that player') who = [it.ctxPid || (lastC && lastC.ctrl)];
+        else if (m[1] === 'its controller') who = [(lastC || src) && (lastC || src).ctrl];
+        else if (m[1] === 'defending player') who = [it.ctxPid || (s.combat && it.ctxTgt)];
+        else who = [tPlayer()];
+        const qs = who.filter((q) => q && s.players[q]);
+        if (!qs.length) return false;
+        for (const q of qs) { makeTokens(s, q, data, n, !!m[3]); L(s, q, `${pn(s, q)} crée ${n} jeton(s) ${data.nameFr || data.name}.`, []); }
+      }],
       [/^the next time an? (?:(white|blue|black|red|green|colorless) )?source of your choice would deal damage to you this turn, prevent (half )?that damage(?:, rounded (down|up))?$/, (m) => {
         const col = m[1] ? ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: '' })[m[1]] : null; const me2 = src || { id: null, key: it.key, ctrl };
         const keep = m[2] ? (m[3] === 'down' ? 'up' : 'down') : null; // « prevent half that damage, rounded down » : moitié prévenue arrondie au bas → reste ceil
@@ -21839,6 +21871,8 @@
         if (f.maxPow != null && pt(s, o).p > f.maxPow) return false;
         if (f.you && o.ctrl !== c.ctrl) return false;
         if (f.nontoken && o.token) return false;
+        // « a Zombie an opponent controls dies » : le contrôleur à la mort (gyCtrl, posé avant la réinitialisation à l'owner)
+        if (f.oppCtl && ((o.gyCtrl != null ? o.gyCtrl : o.ctrl) === c.ctrl)) return false;
         return true;
       }
       case 'allyBlocks': { const o = ctx.card; return !!o && o.ctrl === c.ctrl && !(f.withKw && !kwOf(s, o)[f.withKw]); }
