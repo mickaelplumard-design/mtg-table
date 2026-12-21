@@ -45420,5 +45420,57 @@ t('Friday — Cosmos Charger : prédire coûte {1} et se fait au tour de l’adv
   return true;
 });
 
+// Friday — Crafty Cutpurse : « When Crafty Cutpurse enters, each token that would be created under
+// an opponent's control this turn is created under your control instead. » — remplacement Forge
+// (Effect ReplacementEffects$ OppCreatEnters : CreateToken ValidToken$ Card.OppCtrl + ReplaceToken
+// Type$ ReplaceController) appliqué dans makeTokens (le contrôleur du jeton change avant les autres
+// remplacements, une seule fois par événement).
+t('Friday — Crafty Cutpurse : les jetons créés par un adversaire ce tour-ci passent sous votre contrôle', () => {
+  const CC = [
+    'Name:Crafty Cutpurse',
+    'ManaCost:3 U',
+    'Types:Creature Human Pirate',
+    'PT:2/2',
+    'K:Flash',
+    "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigEffect | TriggerDescription$ When CARDNAME enters, each token that would be created under an opponent's control this turn is created under your control instead.",
+    'SVar:TrigEffect:DB$ Effect | ReplacementEffects$ OppCreatEnters',
+    "SVar:OppCreatEnters:Event$ CreateToken | ActiveZones$ Command | ValidToken$ Card.OppCtrl | ReplaceWith$ ETBYourCtrl | Layer$ Control | Description$ Each token that would be created under an opponent's control this turn is created under your control instead.",
+    'SVar:ETBYourCtrl:DB$ ReplaceToken | Type$ ReplaceController | NewController$ You',
+    "Oracle:Flash\\nWhen Crafty Cutpurse enters, each token that would be created under an opponent's control this turn is created under your control instead.",
+  ].join('\n');
+  const TXT = "Flash\nWhen Crafty Cutpurse enters, each token that would be created under an opponent's control this turn is created under your control instead.";
+  const db2 = Object.assign({}, db, {
+    cutpurse: { key: 'cutpurse', name: 'Crafty Cutpurse', type: 'Creature — Human Pirate', cost: '{3}{U}', cmc: 4,
+      power: '2', toughness: '2', loyalty: null, layout: 'normal', text: TXT, forge: CC },
+  });
+  const cov = MT.Rules.coverage(db2, 'cutpurse');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const cc = H.add(s, 'A', 'cutpurse', 'hand');
+  H.act(s, 'A', { type: 'cast', id: cc, free: true });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(cc)) return 'Crafty Cutpurse doit entrer sur le champ de bataille';
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  // 1) B crée un jeton : il arrive sous le contrôle de A
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: k('Grizzly Bears'), targets: [] }, 'Create a 1/1 white Soldier creature token.', s.cards[bearB]);
+  const toksA = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  const toksB = s.players.B.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toksA.length !== 1) return 'le jeton de B doit être créé sous le contrôle de A (jetons de A=' + toksA.length + ')';
+  if (toksB.length !== 0) return 'B ne doit plus contrôler le jeton (jetons de B=' + toksB.length + ')';
+  // 2) A crée son propre jeton : le remplacement ne vise que les jetons adverses, il reste à A
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'Create a 1/1 white Soldier creature token.', s.cards[cc]);
+  const toksA2 = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toksA2.length !== 2) return 'le jeton créé par A doit rester à A (jetons de A=' + toksA2.length + ')';
+  // 3) Témoin : sans Crafty Cutpurse, le jeton de B reste à B
+  const s2 = H.game(db2);
+  s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const bearB2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s2, { kind: 'ability', ctrl: 'B', key: k('Grizzly Bears'), targets: [] }, 'Create a 1/1 white Soldier creature token.', s2.cards[bearB2]);
+  if (s2.players.B.zones.battlefield.map((id) => s2.cards[id]).filter((c) => c && c.token).length !== 1) return 'témoin : sans Crafty Cutpurse, le jeton de B reste à B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

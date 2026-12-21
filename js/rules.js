@@ -1486,6 +1486,11 @@
       && Object.keys(body).every((k) => ['DB', 'Type', 'ValidChoices', 'TokenScript'].includes(k))
       && fgAmountOk(sc, p.CheckSVar))
       return { k: 'tokCopy', ench: body.ValidChoices === 'Card.EnchantedBy', cond: { sc, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, PlayerTurn: p.PlayerTurn || undefined } };
+    // « each token that would be created under an opponent's control this turn is created under your control instead »
+    // (Crafty Cutpurse) : remplacement du CONTRÔLEUR, porté par un effet (ActiveZones$ Command).
+    if (p.Event === 'CreateToken' && only(['ValidToken', 'Layer']) && p.ValidToken === 'Card.OppCtrl' && /^Control$/.test(p.Layer || '')
+      && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceController' && body.NewController === 'You'
+      && Object.keys(body).every((k) => ['DB', 'Type', 'NewController'].includes(k))) return { k: 'tokCtrl' };
     if (p.Event === 'CreateToken' && only(['ValidToken']) && okSpec(p.ValidToken)) r = body ? (body.DB === 'ReplaceToken' && body.Type === 'Amount' && (!body.Amount || val(body.Amount)) ? (body.Amount ? val(body.Amount) : { mult: 2 }) : null) : FG_RNAME[p.ReplaceWith];
     else if (p.Event === 'AddCounter' && only(['ValidCard', 'ValidObject', 'ValidCounterType', 'ValidSource', 'ValidPlayer']) && okSpec(p.ValidCard) && okSpec(p.ValidObject) && /^(You|Opponent)?$/.test(p.ValidSource || '') && /^(You|Opponent|Player)?$/.test(p.ValidPlayer || '') && /^[A-Z0-9]*$/.test(p.ValidCounterType || ''))
       r = body ? (body.DB === 'ReplaceCounter' && (!body.ValidSource || body.ValidSource === p.ValidSource) && Object.keys(body).every((k) => ['DB', 'ValidCounterType', 'ValidSource', 'ChooseCounter', 'Amount', 'SpellDescription', 'Description', 'StackDescription'].includes(k)) ? val(body.Amount) : null) : FG_RNAME[p.ReplaceWith];
@@ -8366,6 +8371,16 @@
   function makeTokens(s, pid, data, n, tapped, noEach, rdone) {
     if (!s.db[data.key]) { s.db[data.key] = data; s.dbRev++; }
     const tokOk = (o, p, key) => (!p.ValidPlayer || fgValid(s, o, p.ValidPlayer, { pid })) && (!p.ValidToken || fgValid(s, o, p.ValidToken, { card: { id: null, key, ctrl: pid, owner: pid, token: true } }));
+    // « each token that would be created under an opponent's control this turn is created under your control instead »
+    // (Crafty Cutpurse) : le contrôleur change avant tout autre remplacement ; un même remplacement ne s'applique qu'une fois (616.1).
+    const rd0 = rdone || [];
+    if (n > 0) {
+      const tc = fgRepls(s, 'tokCtrl').find(([o, p]) => !rd0.includes(o.id) && o.ctrl !== pid && tokOk(o, p, data.key));
+      if (tc) {
+        L(s, tc[0].ctrl, `§0 : les jetons qui seraient créés sous le contrôle d'un adversaire sont créés sous le contrôle de ${pn(s, tc[0].ctrl)} à la place.`, [tc[0].key]);
+        return makeTokens(s, tc[0].ctrl, data, n, tapped, noEach, rd0.concat(tc[0].id));
+      }
+    }
     // Academy Manufactor : chaque remplacement « un de chaque » s'applique à tout l'événement (deux Manufactor → 3 de chaque)
     const eachR = noEach || !(n > 0) ? [] : fgRepls(s, 'tok').filter(([o, p, r]) => r.each && (!r.you || o.ctrl === pid));
     if (eachR.length) {
