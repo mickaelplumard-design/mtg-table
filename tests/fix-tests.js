@@ -44571,5 +44571,33 @@ t('Anticausal Vestige : départ du champ → permanente de vm ≤ terrains depui
   return true;
 });
 
+// 390. Cairn Wanderer : une statique Forge « SharedKeywordsZone$ Graveyard | SharedRestrictions$ Creature » —
+// chaque mot-clé de AddKeyword$ est accordé si une carte de créature du cimetière (n'importe quel joueur) le porte ;
+// « landwalk » et « protection » sont des classes (qualités reprises de la carte du cimetière).
+const cairnKey = 'test-cairn-wanderer';
+const cairnText = 'Changeling (This card is every creature type.)\nAs long as a creature card with flying is in a graveyard, this creature has flying. The same is true for fear, first strike, double strike, deathtouch, haste, landwalk, lifelink, protection, reach, trample, shroud, and vigilance.';
+const cairnForge = 'Name:Cairn Wanderer\nK:Changeling\nS:Mode$ Continuous | EffectZone$ Battlefield | AffectedDefined$ Self | AddKeyword$ Flying & Fear & First Strike & Double Strike & Deathtouch & Haste & Landwalk & Lifelink & Protection & Reach & Trample & Shroud & Vigilance | SharedKeywordsZone$ Graveyard | SharedRestrictions$ Creature | Description$ As long as a creature card with flying is in a graveyard, CARDNAME has flying. The same is true for fear, first strike, double strike, deathtouch, haste, landwalk, lifelink, protection, reach, trample, shroud, and vigilance.';
+const cairnDb = { ...db, [cairnKey]: { key: cairnKey, name: 'Cairn Wanderer', type: 'Creature — Shapeshifter', cost: '{4}{B}', cmc: 5, text: cairnText, power: '4', toughness: '4', forge: cairnForge } };
+
+t('Friday : Cairn Wanderer — mots-clés partagés avec les cartes de créature du cimetière (vol, protection, traversée de forêt)', () => {
+  const s = H.game(cairnDb), id = H.add(s, 'A', cairnKey, 'battlefield');
+  const kw0 = MT.Rules.kwOf(s, s.cards[id]);
+  if (kw0.flying || kw0.trample || kw0['walk:forest'] || kw0['pro:B']) return 'sans carte au cimetière, aucun mot-clé partagé : ' + JSON.stringify(kw0);
+  H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const kw1 = MT.Rules.kwOf(s, s.cards[id]);
+  if (kw1.flying || kw1.trample) return 'une créature sans mot-clé ne doit rien accorder : ' + JSON.stringify(kw1);
+  H.add(s, 'B', k('Karmic Guide'), 'graveyard');   // Flying, protection from black
+  const kw2 = MT.Rules.kwOf(s, s.cards[id]);
+  if (!kw2.flying || !kw2['pro:B']) return 'Karmic Guide au cimetière → flying + protection from black attendus : ' + JSON.stringify(kw2);
+  if (kw2.trample || kw2.hexproof) return 'un mot-clé non partagé est accordé : ' + JSON.stringify(kw2);
+  H.add(s, 'A', k('Zodiac Monkey'), 'graveyard'); // Forestwalk
+  const kw3 = MT.Rules.kwOf(s, s.cards[id]);
+  if (!kw3['walk:forest']) return 'traversée de forêt attendue depuis Zodiac Monkey : ' + JSON.stringify(kw3);
+  const cov = MT.Rules.coverage(cairnDb, cairnKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
