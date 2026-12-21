@@ -45300,5 +45300,40 @@ t('Coercive Portal : vote carnage (sacrifice + destruction des non-terrains) / h
   return true;
 });
 
+// Friday : Colossus of Akros — filtre Forge « Card.IsMonstrous » (statique Continuous + CanAttackDefender) :
+// tant que la créature n'est pas monstrueuse elle garde Défenseur, une fois monstrueuse elle a Piétinement et peut attaquer.
+const colKey = 'test-colossus-of-akros';
+const colText = "Defender, indestructible\n{10}: Monstrosity 10. (If this creature isn't monstrous, put ten +1/+1 counters on it and it becomes monstrous.)\nAs long as this creature is monstrous, it has trample and can attack as though it didn't have defender.";
+const colForge = [
+  'Name:Colossus of Akros',
+  'ManaCost:7',
+  'Types:Artifact Creature — Giant',
+  'PT:10/10',
+  'K:Defender',
+  'K:Indestructible',
+  'A:AB$ PutCounter | Cost$ 10 | Monstrosity$ 10',
+  "S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.IsMonstrous | AddKeyword$ Trample | Description$ As long as CARDNAME is monstrous, it has trample and can attack as though it didn't have defender.",
+  'S:Mode$ CanAttackDefender | ValidCard$ Card.Self+IsMonstrous | Secondary$ True'].join('\n');
+const colDb = { ...db, [colKey]: { key: colKey, name: 'Colossus of Akros', type: 'Artifact Creature — Giant', cost: '{7}', cmc: 7, text: colText, power: '10', toughness: '10', forge: colForge } };
+
+t('Friday : Colossus of Akros — monstrueuse : piétinement et peut attaquer malgré Défenseur', () => {
+  const s = H.game(colDb), id = H.add(s, 'A', colKey, 'battlefield'), c = s.cards[id];
+  const k0 = MT.Rules.kwOf(s, c);
+  if (!k0.defender) return 'Défenseur attendu au départ : ' + JSON.stringify(k0);
+  if (k0.trample) return 'piétinement inattendu avant monstruosité';
+  if (MT.Rules.canAttack(s, c)) return 'une créature avec Défenseur ne doit pas pouvoir attaquer';
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 10 };
+  H.act(s, 'A', { type: 'activate', id, idx: 0 });
+  H.resolve(s);
+  if (!c.monstrous) return 'la créature n’est pas devenue monstrueuse';
+  const k1 = MT.Rules.kwOf(s, c);
+  if (!k1.trample) return 'piétinement attendu une fois monstrueuse : ' + JSON.stringify(k1);
+  if (!MT.Rules.canAttack(s, c)) return 'une créature monstrueuse doit pouvoir attaquer malgré Défenseur';
+  const cov = MT.Rules.coverage(colDb, colKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
