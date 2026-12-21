@@ -46305,5 +46305,62 @@ t('Friday : Eye of Duskmantle — carte surveillée ce tour lancée du cimetièr
   return true;
 });
 
+// Friday : Fear of Impostors — « When this creature enters, counter target spell. Its controller manifests dread. »
+// Le script Forge enchaîne Counter (cible : un sort sur la pile) puis ManifestDread avec DefinedPlayer$ TargetedController.
+// Deux pièces manquaient : ManifestDread refusait DefinedPlayer, et le contrôleur du sort contrecarré n'était plus
+// lisible sur la pile (le sort l'avait quittée) — il est désormais gardé sur la cible. L'effroi se joue chez le
+// contrôleur du sort contrecarré, pas chez le contrôleur de la créature.
+t('Friday : Fear of Impostors — contrecarre un sort, son contrôleur regarde et manifeste (DefinedPlayer TargetedController)', () => {
+  const key = 'test-fear-of-impostors';
+  const text = "Flash\nWhen this creature enters, counter target spell. Its controller manifests dread. (That player looks at the top two cards of their library, then puts one onto the battlefield face down as a 2/2 creature and the other into their graveyard. If it's a creature card, it can be turned face up any time for its mana cost.)";
+  const forge = [
+    'Name:Fear of Impostors',
+    'K:Flash',
+    'T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigCounter | TriggerDescription$ When CARDNAME enters, counter target spell. Its controller manifests dread.',
+    'SVar:TrigCounter:DB$ Counter | TargetType$ Spell | ValidTgts$ Card | SubAbility$ DBDread | TgtPrompt$ Select target spell',
+    'SVar:DBDread:DB$ ManifestDread | DefinedPlayer$ TargetedController',
+  ].join('\n');
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Fear of Impostors', type: 'Enchantment Creature — Nightmare', cost: '{1}{U}{U}', cmc: 3, power: '3', toughness: '2', text, forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+
+  const s = H.game(db2);
+  s.turn = { pid: 'B', n: 2, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const l1 = H.add(s, 'B', k('Forest'), 'library');
+  const l2 = H.add(s, 'B', k('Hill Giant'), 'library');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Forest'), 'library');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  s.players.B.pool = { G: 2 };
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: bear });
+  const sp = s.stack.find((x) => x.kind === 'spell' && x.cardId === bear);
+  if (!sp) return 'le sort de B devait être sur la pile';
+  s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { U: 2, C: 1 };
+  const fear = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: fear });
+  // Passer jusqu'à ce que la capacité d'arrivée soit sur la pile (elle attend une cible : un sort).
+  for (let i = 0; i < 8 && !s.stack.some((x) => x.trig && x.needT && !(x.targets || []).length); i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const tr = s.stack.find((x) => x.trig && x.needT && !(x.targets || []).length);
+  if (!tr) return 'la capacité déclenchée devait être sur la pile avec une cible à choisir';
+  const cands = MT.Rules.tgtCands(s, 'A', tr.sid, 0);
+  if (cands.length !== 1 || cands[0].sid !== sp.sid) return 'la cible devait être uniquement le sort sur la pile : ' + JSON.stringify(cands.map((x) => ({ sid: x.sid, id: x.id })));
+  H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ sid: sp.sid }] });
+  H.pickValue = null; // 1re option = première carte du dessus (l1)
+  H.resolve(s);
+  const logs = H.log(s, 40);
+  if (logs.some((l) => /✋|À faire à la main/.test(l))) return '✋ dans le journal : ' + logs.filter((l) => /✋|À faire à la main/.test(l)).join(' | ');
+  if (H.zone(s, bear) !== 'graveyard') return 'le sort de B devait être contrecarré (cimetière) : ' + H.zone(s, bear);
+  const bTo = s.players.B.zones.battlefield.map((id) => s.cards[id]);
+  const man = bTo.find((c) => c && c.manifested);
+  if (!man || man.key !== k('Forest') || !man.faceDown || man.ctrl !== 'B') return 'B devait manifester l1 face cachée (2/2) sur son champ : ' + JSON.stringify(bTo.map((c) => ({ n: s.db[c.key].name, m: !!c.manifested, fd: !!c.faceDown, ctrl: c.ctrl })));
+  if (H.zone(s, l2) !== 'graveyard') return 'l2 (l\'autre carte regardée) devait aller au cimetière de B : ' + H.zone(s, l2);
+  const aMan = s.players.A.zones.battlefield.map((id) => s.cards[id]).some((c) => c && c.manifested);
+  if (aMan) return 'A ne devait pas manifester : l\'effroi est chez le contrôleur du sort contrecarré';
+  if (H.zone(s, fear) !== 'battlefield') return 'Fear of Impostors devait rester sur le champ de bataille : ' + H.zone(s, fear);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
