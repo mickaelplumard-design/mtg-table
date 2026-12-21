@@ -43690,5 +43690,92 @@ t('Anrakyr the Traveller : attaque → lancer un artefact de la main ou du cimet
   return true;
 });
 
+// 1229. Archelos, Lagoon Mystic : les autres permanents arrivent engagés tant qu'il est engagé, dégagés tant qu'il est dégagé
+t('Archelos, Lagoon Mystic : autres permanents engagés/dégagés selon son état', () => {
+  const FG = 'Name:Archelos, Lagoon Mystic\n' +
+    'R:Event$ Moved | ValidCard$ Permanent | Destination$ Battlefield | IsPresent$ Card.Self+tapped | ReplaceWith$ ETBTapped | ReplacementResult$ Updated | ActiveZones$ Battlefield | Description$ As long as CARDNAME is tapped, other permanents enter tapped.\n' +
+    'SVar:ETBTapped:DB$ Tap | ETB$ True | Defined$ ReplacedCard\n' +
+    'R:Event$ Moved | ValidCard$ Permanent | Destination$ Battlefield | IsPresent$ Card.Self+untapped | ReplaceWith$ ETBUntapped | ReplacementResult$ Updated | ActiveZones$ Battlefield | Description$ As long as NICKNAME is untapped, other permanents enter untapped.\n' +
+    'SVar:ETBUntapped:DB$ Untap | ETB$ True | Defined$ ReplacedCard';
+  const db2 = Object.assign({}, db, {
+    farch: { key: 'farch', name: 'Archelos, Lagoon Mystic', type: 'Legendary Creature — Turtle Druid', cost: '{1}{B}{G}{U}', cmc: 4, power: '2', toughness: '4', text: 'As long as Archelos, Lagoon Mystic is tapped, other permanents enter tapped.\nAs long as Archelos, Lagoon Mystic is untapped, other permanents enter untapped.', forge: FG },
+    fours: { key: 'fours', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    fterre: { key: 'fterre', name: 'Test Terre', type: 'Land', text: 'This land enters tapped.' },
+  });
+  const entrer = (etat, ckey) => {
+    const s = H.game(db2);
+    const arch = H.add(s, 'A', 'farch', 'battlefield'); MT.Rules.sba(s);
+    if (etat === 'engagee') s.cards[arch].tapped = true;
+    const cid = H.add(s, 'A', ckey, 'hand');
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'cast', id: cid, free: true });
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(cid)) return { err: 'la carte n’est pas arrivée sur le champ de bataille' };
+    return { tapped: !!s.cards[cid].tapped };
+  };
+  // 1) Archelos engagé : une créature jouée arrive engagée
+  const r1 = entrer('engagee', 'fours');
+  if (r1.err) return 'Archelos engagé, créature : ' + r1.err;
+  if (!r1.tapped) return 'Archelos engagé : la créature arrive dégagée (engagée attendue)';
+  // 2) Archelos dégagé : la même créature arrive dégagée
+  const r2 = entrer('degagee', 'fours');
+  if (r2.err) return 'Archelos dégagé, créature : ' + r2.err;
+  if (r2.tapped) return 'Archelos dégagé : la créature arrive engagée (dégagée attendue)';
+  // 3) Archelos dégagé : un terrain « arrive engagé » arrive dégagé
+  const r3 = entrer('degagee', 'fterre');
+  if (r3.err) return 'Archelos dégagé, terrain : ' + r3.err;
+  if (r3.tapped) return 'Archelos dégagé : le terrain qui entre engagé reste engagé (dégagé attendu)';
+  return true;
+});
+
+// 1230. Archmage's Newt : blessures de combat → la carte d'éphémère/rituel ciblée du cimetière gagne flashback (coût = coût de mana),
+// ou flashback {0} si la monture est sellée (Branch | BranchConditionSVar$ Count$Valid Card.Self+IsSaddled, Pump | KW$ Flashback)
+t('Archmage\'s Newt : flashback au coût de mana, ou flashback {0} si la monture est sellée', () => {
+  const FG = "Name:Archmage's Newt\n" +
+    "K:Saddle:3\n" +
+    "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigBranch | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. That card gains flashback {0} until end of turn instead if CARDNAME is saddled. (You may cast that card from your graveyard for its flashback cost. Then exile it.)\n" +
+    "SVar:TrigBranch:DB$ Branch | ValidTgts$ Instant.YouCtrl,Sorcery.YouCtrl | TgtZone$ Graveyard | TgtPrompt$ Select target instant or sorcery card in your graveyard | BranchConditionSVar$ Count$Valid Card.Self+IsSaddled | TrueSubAbility$ TrigFlashbackSaddled | FalseSubAbility$ TrigFlashbackUnsaddled\n" +
+    "SVar:TrigFlashbackSaddled:DB$ Pump | Defined$ Targeted | KW$ Flashback:0 | PumpZone$ Graveyard | AILogic$ ReplaySpell\n" +
+    "SVar:TrigFlashbackUnsaddled:DB$ Pump | Defined$ Targeted | KW$ Flashback | PumpZone$ Graveyard | AILogic$ ReplaySpell";
+  const db2 = Object.assign({}, db, {
+    fnewt: { key: 'fnewt', name: "Archmage's Newt", type: 'Creature — Salamander Mount', cost: '{1}{U}', cmc: 2, power: '2', toughness: '2',
+      text: "Whenever this creature deals combat damage to a player, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. That card gains flashback {0} until end of turn instead if this creature is saddled. (You may cast that card from your graveyard for its flashback cost. Then exile it.)\nSaddle 3", forge: FG },
+  });
+  const frappe = (saddled) => {
+    const s = H.game(db2);
+    const newt = H.add(s, 'A', 'fnewt', 'battlefield');
+    if (saddled) s.cards[newt].saddled = true;
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+    s.turn.pid = 'A'; s.turn.n = 3; s.turn.step = 'damage'; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: { [newt]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+    MT.Rules._combatDamage(s, false);
+    for (const it of s.stack) if (it.trig && !(it.targets || []).length) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bolt }] });
+    H.resolve(s);
+    return { s, bolt };
+  };
+  // 1) non sellée : flashback au coût de mana ({R}), pas lançable sans mana
+  const r1 = frappe(false);
+  if (!r1.s.cards[r1.bolt].mayPlay || r1.s.cards[r1.bolt].mayPlay.cost !== '{R}') return 'flashback au coût de mana attendu : ' + JSON.stringify(r1.s.cards[r1.bolt].mayPlay);
+  r1.s.turn.step = 'main1'; r1.s.prio = { pid: 'A', passed: [] }; r1.s.players.A.pool = { R: 0, U: 0, W: 0, B: 0, G: 0, C: 0 };
+  const c1 = MT.Rules.castCheck(r1.s, 'A', r1.bolt, { force: true });
+  if (c1.ok) return 'sans mana, le flashback au coût de mana ne doit pas être lançable';
+  r1.s.players.A.pool = { R: 1, U: 0, W: 0, B: 0, G: 0, C: 0 };
+  const c1b = MT.Rules.castCheck(r1.s, 'A', r1.bolt, { force: true });
+  if (!c1b.ok || !/flashback/.test(String(c1b.via || ''))) return 'avec {R}, le flashback doit être lançable : ' + (c1b.why || c1b.via);
+  // 2) sellée : flashback {0}, lançable sans mana, la carte part en exil après résolution
+  const r2 = frappe(true);
+  if (!r2.s.cards[r2.bolt].mayPlay || r2.s.cards[r2.bolt].mayPlay.cost !== '{0}') return 'flashback {0} attendu une fois sellée : ' + JSON.stringify(r2.s.cards[r2.bolt].mayPlay);
+  r2.s.turn.step = 'main1'; r2.s.prio = { pid: 'A', passed: [] }; r2.s.players.A.pool = { R: 0, U: 0, W: 0, B: 0, G: 0, C: 0 };
+  const vie0 = r2.s.players.B.life;
+  H.act(r2.s, 'A', { type: 'cast', id: r2.bolt });
+  const it = r2.s.stack[r2.s.stack.length - 1];
+  if (!it || !it.flashback) return 'le sort doit être lancé avec flashback';
+  if (it.needT) H.act(r2.s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(r2.s);
+  if (r2.s.players.B.life !== vie0 - 3) return 'dégâts attendus : ' + r2.s.players.B.life + ' au lieu de ' + (vie0 - 3);
+  if (H.zone(r2.s, r2.bolt) !== 'exile') return 'la carte lancée avec flashback doit être exilée : ' + H.zone(r2.s, r2.bolt);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

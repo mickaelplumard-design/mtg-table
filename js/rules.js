@@ -9734,8 +9734,8 @@
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
-      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber', 'RevealNumber']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
-      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (/^(?:Pump|PumpAll)$/.test(api) && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())) || (api === 'Pump' && /Graveyard/i.test(String(p.PumpZone || '')) && /^Encore:/i.test(k.trim()) && !!zkwTxt(k.trim())))) return 'r9';
+      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber', 'RevealNumber', 'ChoiceAmount', 'MaxTotalTargetCMC']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
+      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (/^(?:Pump|PumpAll)$/.test(api) && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())) || (api === 'Pump' && /Graveyard/i.test(String(p.PumpZone || '')) && /^Encore:/i.test(k.trim()) && !!zkwTxt(k.trim())) || (/^(?:Pump|PumpAll)$/.test(api) && /Graveyard/i.test(String(p.PumpZone || '')) && /^Flashback(?::.+)?$/i.test(k.trim())))) return 'r9';
       if (p.CounterNumPerDefined != null && (!fgAmountOk(sc, p.CounterNumPerDefined) || p.CounterTypes || !p.CounterType || !/^[A-Za-z0-9 ]+$/.test(p.CounterType) || /^(EachFromSource|Experience|Energy)$/i.test(p.CounterType))) return 'qte CounterNumPerDefined';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (['CounterType', 'CounterType2', 'CounterType3', 'CounterTypes'].some((k) => p[k] && !String(p[k]).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase())))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
@@ -11276,6 +11276,25 @@
             break;
           }
           const list = api === 'PumpAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
+          // « Target instant or sorcery card in your graveyard gains flashback [coût] until end of turn »
+          // (Archmage's Newt, Snapcaster Mage, Past in Flames) : PumpZone$ Graveyard + KW$ Flashback[:coût].
+          // La carte reste au cimetière ; la permission est un mayPlay.flashback (comme le chemin texte).
+          if (/Graveyard/i.test(String(p.PumpZone || ''))) {
+            const fbSpec = String(kwP || '').split(' & ').map((x) => x.trim()).find((x) => /^Flashback(?::.+)?$/i.test(x));
+            const gyPool = api === 'PumpAll'
+              ? [].concat(...s.order.map((q) => ((s.players[q] || {}).zones ? s.players[q].zones.graveyard : []).map((id) => cardOf(id)))).filter((c) => c && fgValid(s, allSrc, p.ValidCards, { card: c, dp: dpT, tp: it.ctxPid, x: it.x, trigId: it.ctxId, tgs: (it.targets || []).map((t) => t && t.id).filter(Boolean) }))
+              : cards('Self').filter((c) => c && zoneOf(s, c.id) === 'graveyard');
+            if (fbSpec && gyPool.length) {
+              const rawCost = fbSpec.replace(/^Flashback:?/i, '').trim();
+              const sym = rawCost ? fgManaCostSym(rawCost) : null;
+              for (const c of gyPool) {
+                const fcost = rawCost ? (sym || rawCost) : ((s.db[c.key] || {}).cost || '');
+                c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: fcost });
+                L(s, ctrl, `§1 gagne flashback${sym ? ' ' + sym : ''} jusqu'à la fin du tour (§0).`, [me.key, c.key]);
+              }
+              break;
+            }
+          }
           // Mots-clés accordés, avec leur valeur : « Toxic:2 » garde le nombre, « Hexproof:ChosenColor »
           // (Skrelv, Defector Mite) prend la couleur choisie à la source avant d'être traduit en clé.
           const kwTxt = kwP ? String(kwP).replace(/\bChosenColor\b/g, (cardOf(me.id) || me).chosenColor || '') : '';
