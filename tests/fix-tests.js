@@ -45864,5 +45864,37 @@ t('Friday : Dokuchi Silencer — blessures de combat : défausser une carte de c
   return true;
 });
 
+// 1299. Eater of Days : « When CARDNAME enters, you skip your next two turns » (Forge DB$ SkipTurn | NumTurns$ 2)
+// était refusé : le moteur ne connaissait pas l'op SkipTurn. Les tours sautés sont retirés de la séquence
+// (aucune phase, aucun déclencheur de début de tour) ; le joueur suivant enchaîne ses tours.
+t('Eater of Days : SkipTurn fait sauter les deux prochains tours du contrôleur', () => {
+  const dbE = Object.assign({}, db, {
+    eater: { key: 'eater', name: 'Eater of Days', type: 'Artifact Creature — Leviathan', power: '9', toughness: '8', cost: '{4}', cmc: 4, layout: 'normal',
+      text: 'Flying, trample\nWhen this creature enters, you skip your next two turns.',
+      forge: "Name:Eater of Days\nK:Flying\nK:Trample\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ EatSomeDays | TriggerDescription$ When CARDNAME enters, you skip your next two turns.\nSVar:EatSomeDays:DB$ SkipTurn | Defined$ You | NumTurns$ 2" },
+  });
+  const cov = MT.Rules.coverage(dbE, 'eater');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(dbE);
+  const id = H.add(s, 'A', 'eater', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Eater of Days non arrivé : ' + H.zone(s, id);
+  if ((s.players.A.skipTurns || 0) !== 2) return 'compteur de tours sautés A = ' + s.players.A.skipTurns + ' (2 attendu)';
+  H.nextTurn(s); // A termine son tour → B joue
+  if (s.turn.pid !== 'B') return 'après le tour de A : ' + s.turn.pid + ' (B attendu)';
+  const n1 = s.turn.n;
+  H.nextTurn(s); // B termine → le 1er tour de A est sauté, B rejoue
+  if (s.turn.pid !== 'B' || s.turn.n === n1) return '1er tour de A non sauté : ' + s.turn.pid + ' n=' + s.turn.n;
+  if ((s.players.A.skipTurns || 0) !== 1) return 'compteur après 1 saut = ' + s.players.A.skipTurns + ' (1 attendu)';
+  H.nextTurn(s); // B termine → le 2e tour de A est sauté, B rejoue encore
+  if (s.turn.pid !== 'B') return '2e tour de A non sauté : ' + s.turn.pid;
+  if ((s.players.A.skipTurns || 0) !== 0) return 'compteur après 2 sauts = ' + s.players.A.skipTurns + ' (0 attendu)';
+  H.nextTurn(s); // les deux tours sautés, A rejoue
+  if (s.turn.pid !== 'A') return 'A ne rejoue pas après ses deux tours sautés : ' + s.turn.pid;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

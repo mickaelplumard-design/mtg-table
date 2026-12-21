@@ -8628,7 +8628,7 @@
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional', 'ConditionTargetValidTargeting', 'ConditionPlayerDefined', 'ConditionPlayerContains'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum', 'Secretly', 'EachVote', 'Defined'],
-    Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
+    Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], SkipTurn: ['NumTurns'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
@@ -10072,7 +10072,7 @@
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
-      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber', 'RevealNumber', 'ChoiceAmount', 'MaxTotalTargetCMC']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
+      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin', 'SetChosenNumber', 'RevealNumber', 'ChoiceAmount', 'MaxTotalTargetCMC', 'NumTurns']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (/^(?:Pump|PumpAll)$/.test(api) && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())) || (api === 'Pump' && /Graveyard/i.test(String(p.PumpZone || '')) && /^Encore:/i.test(k.trim()) && !!zkwTxt(k.trim())) || (/^(?:Pump|PumpAll)$/.test(api) && /Graveyard/i.test(String(p.PumpZone || '')) && /^Flashback(?::.+)?$/i.test(k.trim())))) return 'r9';
       if (p.CounterNumPerDefined != null && (!fgAmountOk(sc, p.CounterNumPerDefined) || p.CounterTypes || !p.CounterType || !/^[A-Za-z0-9 ]+$/.test(p.CounterType) || /^(EachFromSource|Experience|Energy)$/i.test(p.CounterType))) return 'qte CounterNumPerDefined';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
@@ -14134,6 +14134,7 @@
           if (srcPick(s, ctrl, me, ids, { op: 'fgSrc', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null })) return; break; }
         case 'ControlPlayer': for (const q of players('Targeted')) mindAdd(s, ctrl, q, p.Combat === 'True' ? 'combat' : 'turn', me.key); break;
         case 'AddTurn': for (const q of (p.Defined ? players(p.Defined) : players('You'))) { const n = p.NumTurns ? amt('NumTurns') : 1; for (let j = 0; j < n; j++) s.extraTurns = (s.extraTurns || []).concat(q); if (p.ExtraTurnDelayedTrigger) { const dt = sc && sc.svar ? sc.svar[p.ExtraTurnDelayedTrigger] : null; const dtx = dt ? (typeof dt === 'string' ? dt : JSON.stringify(dt)) : ''; if (/power-up/i.test(dtx) || /power-up/i.test(String(p.ExtraTurnDelayedTriggerExecute || ''))) s.players[q].pwBanX = (s.players[q].pwBanX || 0) + n; } L(s, q, `${pn(s, q)} jouera ${n} tour(s) supplémentaire(s) après celui-ci (§0).`, [me.key]); } break;
+        case 'SkipTurn': for (const q of [...new Set(p.Defined ? players(p.Defined) : players('You'))]) { if (!q || !s.players[q]) continue; const n = p.NumTurns ? amt('NumTurns') : 1; if (!(n > 0)) break; const P = s.players[q]; P.skipTurns = (P.skipTurns || 0) + n; L(s, q, `${pn(s, q)} passera ${n > 1 ? 'ses ' + n + ' prochains tours' : 'son prochain tour'} (§0).`, [me.key]); } break;
         case 'EndTurn': { // Sundial of the Infinite : fin du tour immédiate (701.?? / 513.1) — exil de la pile, défausse jusqu'au maximum, nettoyage
           if (p.PlayerTurn === 'True' && s.turn && s.turn.pid !== ctrl) break;
           const stk = (s.stack || []).slice();
@@ -26075,8 +26076,19 @@
     const noXT = (q) => fgRepls(s, 'xturn').some(([o, fg, rp]) => fgValid(s, o, rp.ValidPlayer || fg.ValidPlayer || 'Player', { pid: q })); // fgRepls rend [carte, params, rp]
     while ((s.extraTurns || []).length && (!L2.includes(s.extraTurns[s.extraTurns.length - 1]) || noXT(s.extraTurns[s.extraTurns.length - 1]))) { const q = s.extraTurns.pop(); if (L2.includes(q)) L(s, q, `${pn(s, q)} ne peut pas jouer de tour supplémentaire.`, [], 'sys'); }
     if (s.dayTime && s.turn) { const P0 = s.players[s.turn.pid]; const k0 = P0 && P0.castT && P0.castT.n === s.turn.n ? P0.castT.k : 0; if (s.dayTime === 'Day' && !k0) setDay(s, 'Night'); else if (s.dayTime === 'Night' && k0 >= 2) setDay(s, 'Day'); }
-    const xtraTurn = (s.extraTurns || []).length > 0; // tour supplémentaire (Medomai, Condition$ ExtraTurn)
-    const next = (s.extraTurns || []).length ? s.extraTurns.pop() : nextLiving(s, s.turn.pid);
+    // Tours sautés (Forge SkipTurn, 500.11) : un tour qui appartient à un joueur qui doit en sauter un
+    // n'a pas lieu (aucune phase, aucun déclencheur de début de tour) — il est retiré de la séquence.
+    let next = null, xtraNext = false;
+    for (let guard = 0; guard < 100; guard++) {
+      while ((s.extraTurns || []).length && (!L2.includes(s.extraTurns[s.extraTurns.length - 1]) || noXT(s.extraTurns[s.extraTurns.length - 1]))) { const q = s.extraTurns.pop(); if (L2.includes(q)) L(s, q, `${pn(s, q)} ne peut pas jouer de tour supplémentaire.`, [], 'sys'); }
+      const isX = (s.extraTurns || []).length > 0;
+      next = isX ? s.extraTurns.pop() : nextLiving(s, next || s.turn.pid);
+      if (!next || !s.players[next]) return;
+      if (!(s.players[next].skipTurns > 0)) { xtraNext = isX; break; }
+      s.players[next].skipTurns--;
+      L(s, null, `⏭ ${pn(s, next)} saute son tour${s.players[next].skipTurns > 0 ? ' (' + s.players[next].skipTurns + ' tour(s) encore sauté(s))' : ''}.`, [], 'sys');
+    }
+    const xtraTurn = xtraNext;
     for (const pid of s.order) if (s.players[pid].skipTurn) s.players[pid].skipTurn = 0;
     for (const c of bfCards(s)) if (c.unearthed) { St().moveCard(s, c.ctrl, c.id, { zone: 'exile' }, true); L(s, c.ctrl, `§0 (exhumé) est exilé.`, [c.key]); }
     // Fin des permissions « ce tour-ci » / « jusqu'à la fin de ton prochain tour »
@@ -28046,7 +28058,7 @@
   function begin(s) {
     s.stack = []; s.prio = null; s.combat = null; s.keep = []; s.winner = null; s.choices = []; s.monarch = null; s.initiative = null;
     for (const pid of s.order) {
-      const p = s.players[pid]; p.lost = false; p.blessing = false; p.story = false; p.dungeon = null; p.dungeonsDone = 0; p.landsPlayed = 0; p.extraLands = 0; p.skipTurn = 0; p.pool = emptyPool(); p.drewEmpty = false;
+      const p = s.players[pid]; p.lost = false; p.blessing = false; p.story = false; p.dungeon = null; p.dungeonsDone = 0; p.landsPlayed = 0; p.extraLands = 0; p.skipTurn = 0; p.skipTurns = 0; p.pool = emptyPool(); p.drewEmpty = false;
       for (const id of p.zones.command) s.cards[id].isCmd = true;
     }
     s.turn.step = 'mulligan';
