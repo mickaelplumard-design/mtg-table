@@ -46427,5 +46427,49 @@ t('Friday : Fiendslayer Paladin — pas ciblable par les sorts noirs ou rouges d
   return true;
 });
 
+// Friday : Figure of Fable — « … it becomes a Kithkin Avatar with base power and toughness 7/8 and protection
+// from each of your opponents. » Le mot-clé Forge `Protection:Player.Opponent:each of your opponents` n'était
+// ni accepté par fgWhy (Animate.Keywords) ni normalisé en clé `pro:opponents`, et `protects()` ne lisait pas
+// cette clé : la 3e capacité tombait en « ✋ à faire à la main ».
+t('Friday : Figure of Fable — protection contre chacun de vos adversaires (Animate Keywords Protection:Player.Opponent)', () => {
+  const fKey = 'test-figure-of-fable';
+  const fForge = [
+    'Name:Figure of Fable',
+    'A:AB$ Animate | Cost$ GW | Types$ Kithkin,Scout | RemoveCreatureTypes$ True | Duration$ Permanent | Power$ 2 | Toughness$ 3 | SpellDescription$ This creature becomes a Kithkin Scout with base power and toughness 2/3.',
+    'A:AB$ Animate | Cost$ 1 GW GW | ConditionPresent$ Card.Self+Scout | Types$ Kithkin,Soldier | RemoveCreatureTypes$ True | Duration$ Permanent | Power$ 4 | Toughness$ 5 | SpellDescription$ If this creature is a Scout, it becomes a Kithkin Soldier with base power and toughness 4/5.',
+    'A:AB$ Animate | Cost$ 3 GW GW GW | ConditionPresent$ Card.Self+Soldier | Types$ Kithkin,Avatar | RemoveCreatureTypes$ True | Duration$ Permanent | Power$ 7 | Toughness$ 8 | Keywords$ Protection:Player.Opponent:each of your opponents | SpellDescription$ If this creature is a Soldier, it becomes a Kithkin Avatar with base power and toughness 7/8 and protection from each of your opponents.',
+  ].join('\n');
+  const db2 = Object.assign({}, db, { [fKey]: { key: fKey, name: 'Figure of Fable', type: 'Creature — Kithkin', cost: '{G/W}', cmc: 1, power: '1', toughness: '1',
+    text: '{G/W}: This creature becomes a Kithkin Scout with base power and toughness 2/3.\n{1}{G/W}{G/W}: If this creature is a Scout, it becomes a Kithkin Soldier with base power and toughness 4/5.\n{3}{G/W}{G/W}{G/W}: If this creature is a Soldier, it becomes a Kithkin Avatar with base power and toughness 7/8 and protection from each of your opponents.',
+    forge: fForge } });
+  const cov = MT.Rules.coverage(db2, fKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+
+  const s = H.game(db2); s.phase = 'game';
+  s.turn = { pid: 'A', n: 1, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const f = H.add(s, 'A', fKey, 'battlefield');
+  const ally = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const run = (idx, pool) => {
+    s.players.A.pool = pool; s.prio = { pid: 'A', passed: [] };
+    MT.Rules.action(s, 'A', { type: 'activate', id: f, idx }, 'A');
+    H.resolve(s);
+  };
+  run(0, { G: 1 });
+  if (!MT.Rules.isType(s, s.cards[f], 'Scout') || MT.Rules.pt(s, s.cards[f]).p !== 2 || MT.Rules.pt(s, s.cards[f]).t !== 3) return 'cap. 1 : devait devenir Kithkin Scout 2/3';
+  run(1, { G: 2, C: 1 });
+  if (!MT.Rules.isType(s, s.cards[f], 'Soldier') || MT.Rules.pt(s, s.cards[f]).p !== 4 || MT.Rules.pt(s, s.cards[f]).t !== 5) return 'cap. 2 : devait devenir Kithkin Soldier 4/5';
+  run(2, { G: 3, C: 3 });
+  const cf = s.cards[f];
+  if (!MT.Rules.isType(s, cf, 'Avatar') || MT.Rules.pt(s, cf).p !== 7 || MT.Rules.pt(s, cf).t !== 8) return 'cap. 3 : devait devenir Kithkin Avatar 7/8, obtenu ' + MT.Rules.pt(s, cf).p + '/' + MT.Rules.pt(s, cf).t;
+  if (!MT.Rules.kwOf(s, cf)['pro:opponents']) return 'cap. 3 : mot-clé pro:opponents absent';
+  if (!MT.Rules.protects(s, cf, s.cards[foe])) return 'cap. 3 : une créature adverse ne devait pas pouvoir la cibler / la blesser / la bloquer';
+  if (MT.Rules.protects(s, cf, s.cards[ally])) return 'cap. 3 : pas de protection contre les sources de son propre contrôleur';
+  const logs = H.log(s, 40);
+  if (logs.some((l) => /✋|À faire à la main/.test(l))) return '✋ dans le journal : ' + logs.filter((l) => /✋|À faire à la main/.test(l)).join(' | ');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

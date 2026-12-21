@@ -4241,6 +4241,7 @@
       && fgValid(s, o, st.fg.Affected, { card: c }) && isType(s.db, src, o.chosenType)) return true;
     const k = kwOf(s, c); if (!Object.keys(k).some((x) => /^pro:/.test(x))) return false;
     if (k['pro:all'] || (k['pro:creatures'] && isCreature(s.db, src))) return true;
+    if (k['pro:opponents'] && src.ctrl != null && c.ctrl != null && src.ctrl !== c.ctrl) return true; // protection contre chacun de ses adversaires (Figure of Fable)
     const cols = permColors(s, src);
     if (Object.keys(k).some((x) => k[x] && /^pro:t:/.test(x) && isType(s.db, src, x.slice(6)))) return true;
     return (k['pro:C'] && !cols.length) || (k['pro:multi'] && cols.length > 1) || (k['pro:colors'] && cols.length > 0) || cols.some((x) => k['pro:' + x]);
@@ -10297,7 +10298,7 @@
         && !(/^Valid\s+/i.test(String(p.Object).trim()) && fgKnown(String(p.Object).trim().replace(/^Valid\s+/i, '')))) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TriggeredTarget|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
-      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^(?:Enchant|Bloodthirst):/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
+      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^(?:Enchant|Bloodthirst):/i.test(k.trim()) || fgKwKey(k))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
@@ -13068,8 +13069,11 @@
               const kws = adur ? (c.anim.kws = []) : null;
               for (const k0 of String(p.Keywords).split(' & ')) { const k = k0.trim();
                 if (/^Enchant:/i.test(k)) { c.asAura = true; c.auraType = String(p.Types || '').includes('Aura') ? c.auraType : c.auraType; continue; }
-                const kl = k.toLowerCase();
-                if (kws) kws.push(kl); else grantKw(c, kl);
+                const kfk = fgKwKey(k); // « Protection:Player.Opponent:… » → clé « pro:opponents » (Figure of Fable)
+                const kl = kfk || k.toLowerCase();
+                if (kws) kws.push(kl);
+                else if (kfk) { c.kwTemp = c.kwTemp || {}; c.kwTemp[kfk] = true; }
+                else grantKw(c, kl);
                 if (p.Duration === 'Permanent') { // octroi durable : conservé au passage sur le champ (pas seulement ce tour)
                   if ((s.stack || []).some((x) => x && x.cardId === c.id)) c.enterKw = Object.assign({}, c.enterKw, { [kl]: true });
                   else c.permKw = Object.assign({}, c.permKw, { [kl]: true });
