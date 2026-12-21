@@ -18585,7 +18585,7 @@
       [/^(?:CARDNAME|this spell) can['’]t be copied(?: by .+)?\.?$/, () => {}], // appliqué par cantBeCopied (copySpell)
       [/^as an additional cost to cast CARDNAME, .+$/, () => {}],
       [/^this ability triggers only once each turn$/, () => {}],
-      [/^this ability costs \{\d+\} less to activate for each .+ you control$/, () => {}],
+      [/^this ability costs \{[^}]+\} less to activate\b.*$/, () => {}],
       [/^if you control a commander, you may cast CARDNAME without paying its mana cost$/, () => {}],
       // « Its controller creates two Treasure tokens » (Offre que vous ne pouvez refuser)
       [/^(?:its controller|that player|its owner) creates? NW (treasure|food|clue|blood|map) tokens?$/, (m) => {
@@ -26304,8 +26304,23 @@
       }
     }
     let plan = null;
-    // « This ability costs {1} less to activate for each legendary creature you control » (Boseiju, Otawara…)
     let red = 0;
+    // Réduction portée par le nœud Forge de la capacité (« ReduceCost$ X » : Baru, Wurmspeaker
+    // Count$Valid Wurm.YouCtrl$GreatestCardPower ; Boseiju/Otawara : Count$Valid Creature.Legendary+YouCtrl) :
+    // la valeur passe par fgAmount, donc un montant variable (« where X is … ») se lit comme le reste du moteur.
+    // Le texte reste le repli si le script est absent ou porte un montant que fgAmount ne sait pas lire.
+    let fgRed = null;
+    if (ab.fgx) {
+      try {
+        const sdR = txtDb(s.db, c) || s.db[c.key] || {}; const scR = fgScript(sdR, sdR.name);
+        const ndR = scR && fgNode(scR, ab.fgx);
+        if (ndR && ndR.ReduceCost != null && fgAmountOk(scR, ndR.ReduceCost))
+          fgRed = Math.max(0, fgAmount(s, { ctrl: pid, targets: [], key: c.key, x: opts.x || 0 }, scR, ndR.ReduceCost, { me: c, src: c, lki: [] }) || 0);
+      } catch (e) { fgRed = null; }
+    }
+    if (fgRed != null) red = fgRed;
+    else {
+    // « This ability costs {1} less to activate for each legendary creature you control » (Boseiju, Otawara…)
     const rmc = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each ([+-]?\d+\/[+-]?\d+|[A-Za-z]+) counters? on (.+?) you control/i);
     if (rmc) {
       const ck0 = /^\+1\/\+1$/.test(rmc[2]) ? '+1/+1' : /^-1\/-1$/.test(rmc[2]) ? '-1/-1' : rmc[2].toLowerCase();
@@ -26320,6 +26335,7 @@
     { const rc = ab.effect.match(/This ability costs \{(\d+)\} less to activate if an opponent controls (\w+) or more nonbasic lands/i);
       if (rc) { const nb = living(s).filter((q) => q !== pid).map((q) => bfCards(s).filter((o) => o.ctrl === q && isType(s.db, o, 'Land') && !/\bBasic\b/i.test(info(s.db, o).type || '')).length);
         if (Math.max(0, ...nb) >= ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[String(rc[2]).toLowerCase()] || +rc[2] || 4)) red += Math.min(+rc[1], parseCost(manaPart || '').generic || 0); } } // Razorlash Transmogrant
+    }
     // Strong Back : le générique d'une capacité d'équipement peut descendre à {0} (aucun plancher sur un équipement).
     if (eqLess) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(eqLess, g0); }
     // Power-up : remise de la valeur de mana (702.193b) puis « Power-up abilities of other creatures you control

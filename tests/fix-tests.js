@@ -44087,5 +44087,34 @@ t('Azula, Cunning Usurper : l’adversaire exil une créature puis une carte non
   return true;
 });
 
+// Baru, Wurmspeaker : « {7}{G}, {T} : créez un jeton Wurm 4/4. Cette capacité coûte {X} de moins à activer,
+// où X est la plus grande force parmi les Wurms que vous contrôlez. » — le paramètre Forge ReduceCost$ X est
+// lu par fgAmount (Count$Valid Wurm.YouCtrl$GreatestCardPower) et retranché du générique dans activateCheck.
+t('Baru, Wurmspeaker : coût d’activation réduit par la plus grande force des Wurms (ReduceCost$ Forge)', () => {
+  const run = (wurm, gen, green) => {
+    const s = H.game(db);
+    const baru = H.add(s, 'A', k('Baru, Wurmspeaker'), 'battlefield');
+    if (wurm) H.add(s, 'A', k(wurm), 'battlefield');
+    s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: green, C: gen };
+    s.players.A.zones.hand = [];
+    MT.Rules.action(s, 'A', { type: 'activate', id: baru, idx: 0 }, 'A');
+    H.resolve(s);
+    const toks = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c.token).length;
+    const manual = (s.log || []).filter((e) => String((e && e.t) || e).includes('✋')).length;
+    return { toks, tapped: !!s.cards[baru].tapped, manual };
+  };
+  // Ouroboroid 1/3 → 3/5 avec le +2/+2 de Baru : X = 3, il faut {4}{G}
+  let r = run('Ouroboroid', 4, 1);
+  if (r.manual) return 'ligne ✋ dans le journal lors de l’activation';
+  if (r.toks !== 1 || !r.tapped) return 'jeton non créé avec {4}{G} et un Wurm de force 3 (jetons=' + r.toks + ')';
+  r = run('Ouroboroid', 3, 1);
+  if (r.toks) return 'activation acceptée avec un seul mana de moins que le coût réduit';
+  // sans Wurm : X = 0, il faut {7}{G}
+  r = run(null, 7, 1);
+  if (r.toks !== 1) return 'jeton non créé avec {7}{G} sans Wurm (jetons=' + r.toks + ')';
+  r = run(null, 6, 1);
+  return r.toks ? 'activation acceptée avec {6}{G} sans Wurm' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
