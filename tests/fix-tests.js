@@ -45006,5 +45006,47 @@ t("Soulfire Grand Master : le prochain éphémère/rituel lançé depuis la main
   }
   return true;
 });
+// Friday — Balthier and Fran : « Whenever a Vehicle crewed by CARDNAME this turn attacks, if it's the first
+// combat phase of the turn, you may pay {1}{R}{G}. If you do, after this phase, there is an additional combat
+// phase. » Le filtre Forge « Vehicle.CrewedBySourceThisTurn » n'était pas connu (fgKnown) : la ligne entière
+// restait en « ✋ à faire à la main » et la phase de combat supplémentaire n'existait jamais. Le véhicule
+// retient maintenant les créatures qui l'ont piloté ce tour-ci (c.crewBy, remis à zéro au nettoyage du tour).
+t('Balthier and Fran : véhicule piloté par lui attaquant → combat supplémentaire si {1}{R}{G} payé', () => {
+  const dbB = Object.assign({}, db, {
+    fridayVeh: { key: 'fridayVeh', name: 'Véhicule témoin', type: 'Artifact — Vehicle', cost: '{3}', cmc: 3, power: '3', toughness: '3', text: 'Crew 2' },
+  });
+  const run = (pilot, yes) => {
+    const s = H.game(dbB); s.phase = 'game'; s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const bal = H.add(s, 'A', k('Balthier and Fran'), 'battlefield');
+    const veh = H.add(s, 'A', 'fridayVeh', 'battlefield');
+    H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+    if (pilot === 'bear') H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Mountain'), 'battlefield');
+    MT.Rules.action(s, 'A', { type: 'special', id: veh, kind: 'crew', x: 0 });
+    if (!s.cards[veh].crewed) return { err: 'le véhicule n’a pas été piloté' };
+    const att = s.cards[veh].crewBy || [];
+    if (pilot === 'bal' ? !att.includes(bal) : att.includes(bal)) return { err: 'pilote mémorisé incorrect : ' + JSON.stringify(att) };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: veh, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.yes = yes;
+    try { H.resolve(s, 8); } finally { H.yes = true; }
+    return { s, err: null };
+  };
+  // piloté par Balthier, coût payé : une phase de combat supplémentaire
+  let r = run('bal', true);
+  if (r.err) return r.err;
+  if (!r.s.turn.extraCombat) return 'aucune phase de combat supplémentaire malgré le paiement (✋ : ' + JSON.stringify((MT.Rules.info(r.s.db, r.s.cards[k('Balthier and Fran')]).trig || []).map((x) => x.ev)) + ')';
+  // piloté par Balthier mais refus : rien
+  r = run('bal', false);
+  if (r.err) return r.err;
+  if (r.s.turn.extraCombat) return 'combat supplémentaire sans payer';
+  // piloté par une autre créature : le déclencheur ne se déclenche pas
+  r = run('bear', false);
+  if (r.err) return r.err;
+  if (r.s.turn.extraCombat) return 'combat supplémentaire alors que le véhicule n’a pas été piloté par Balthier';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
