@@ -45928,5 +45928,69 @@ t("Elder Arthur Maxson : les jetons de créature que tu contrôles ont entraîne
   return true;
 });
 
+// 1301. Embalmer's Tools : statique Forge ReduceCost | ValidCard$ Creature.YouOwn+inZoneGraveyard | Type$ Ability
+// « Activated abilities of creature cards in your graveyard cost {1} less to activate. » — la capacité Renouveau
+// {2}{B} de Qarsi Revenant coûte {1}{B} ; un terrain au cimetière (Drownyard Temple) n'est pas une carte de créature.
+t("Embalmer's Tools : capacités des cartes de créature au cimetière {1} de moins (Renouveau de Qarsi Revenant)", () => {
+  const TK = 'test:embalmers-tools';
+  const TText = "Activated abilities of creature cards in your graveyard cost {1} less to activate.\nTap an untapped Zombie you control: Target player mills a card.";
+  const TForge = "Name:Embalmer's Tools\nManaCost:2\nTypes:Artifact\n" +
+    "S:Mode$ ReduceCost | ValidCard$ Creature.YouOwn+inZoneGraveyard | Type$ Ability | Amount$ 1 | Description$ Activated abilities of creature cards in your graveyard cost {1} less to activate.\n" +
+    "A:AB$ Mill | Cost$ tapXType<1/Zombie> | NumCards$ 1 | ValidTgts$ Player | AILogic$ AtOppEOT | SpellDescription$ Target player mills a card.\n" +
+    "Oracle:Activated abilities of creature cards in your graveyard cost {1} less to activate.\\nTap an untapped Zombie you control: Target player mills a card.";
+  const db2 = Object.assign({}, db, { [TK]: { key: TK, name: "Embalmer's Tools", nameFr: null, type: 'Artifact', text: TText, textFr: null, cost: '{2}', cmc: 2, power: null, toughness: null, layout: 'normal', faces: null, img: null, forge: TForge } });
+  const cov = MT.Rules.coverage(db2, TK);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const mk = (withTools, lands) => {
+    const s = H.game(db2);
+    const q = H.add(s, 'A', k('Qarsi Revenant'), 'graveyard');
+    const target = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    for (let i = 0; i < lands; i++) H.add(s, 'A', i === 0 ? k('Swamp') : k('Forest'), 'battlefield');
+    if (withTools) H.add(s, 'A', TK, 'battlefield');
+    s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main';
+    const idx = (MT.Rules.info(s.db, s.cards[q]).acts || []).findIndex((a) => /Exile CARDNAME from your graveyard/.test(String(a.cost || '')));
+    return { s, q, target, idx };
+  };
+  // Sans l'artefact : {2}{B} exige trois terrains (témoin négatif).
+  {
+    const { s, q, idx } = mk(false, 2);
+    if (idx < 0) return 'capacité Renouveau introuvable sur Qarsi Revenant';
+    const chk = MT.Rules.activateCheck(s, 'A', q, idx, { force: true });
+    if (chk.ok) return 'sans Embalmer’s Tools, {2}{B} est activé avec 2 terrains';
+  }
+  // Avec l'artefact : coût ramené à {1}{B} ; paiement réel (2 terrains) puis résolution sur la cible.
+  {
+    const { s, q, target, idx } = mk(true, 2);
+    if (idx < 0) return 'capacité Renouveau introuvable sur Qarsi Revenant';
+    const chk = MT.Rules.activateCheck(s, 'A', q, idx, { force: true });
+    if (!chk.ok) return 'avec Embalmer’s Tools, l’activation reste refusée : ' + chk.why;
+    H.act(s, 'A', { type: 'activate', id: q, idx });
+    const it = (s.stack || [])[0];
+    if (!it) return 'capacité non mise sur la pile : ' + H.log(s, 6);
+    if (H.zone(s, q) !== 'exile') return 'Qarsi Revenant n’est pas exilée en coût (' + H.zone(s, q) + ')';
+    const tapped = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.tapped).length;
+    if (tapped !== 2) return tapped + ' terrain(s) engagé(s) (2 attendus pour {1}{B})';
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: target }] });
+    H.resolve(s);
+    const ctr = s.cards[target].counters || {};
+    if (!(ctr.flying && ctr.deathtouch && ctr.lifelink)) return 'la cible n’a pas reçu ses marqueurs : ' + JSON.stringify(ctr) + ' | ' + H.log(s, 8);
+    if (/✋/.test(H.log(s, 12).join(' '))) return '✋ dans le journal : ' + H.log(s, 14);
+  }
+  // Un terrain au cimetière (Drownyard Temple, {3}) n'est pas une carte de créature : aucune remise.
+  {
+    const s = H.game(db2);
+    const t = H.add(s, 'A', k('Drownyard Temple'), 'graveyard');
+    H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield');
+    H.add(s, 'A', TK, 'battlefield');
+    s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main';
+    const idx = (MT.Rules.info(s.db, s.cards[t]).acts || []).findIndex((a) => /\{3\}/.test(String(a.cost || '')));
+    if (idx < 0) return 'capacité {3} de Drownyard Temple introuvable';
+    const chk = MT.Rules.activateCheck(s, 'A', t, idx, { force: true });
+    if (chk.ok) return 'un terrain au cimetière profite à tort de la remise (2 terrains pour {3})';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

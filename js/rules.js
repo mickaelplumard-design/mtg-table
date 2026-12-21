@@ -1821,19 +1821,25 @@
       // réduction appliquée dans activateCheck, avec le plancher MinMana$ 1 (le générique ne descend pas sous 1).
       // « Activated abilities of creatures cost {1} less to activate » (Heartstone) : sans « .YouCtrl » ni
       // « Activator$ You », la réduction s'applique aux capacités de TOUTES les créatures, quel que soit leur contrôleur.
-      const abF = (v) => String(v || '').split(',').every((x) => /^[A-Z][a-z]+(?:\.(?:YouCtrl|token|nonToken))*(?:\+(?:YouCtrl|token|nonToken))*$/.test(x.trim()));
+      // « Activated abilities of creature cards in your graveyard cost {1} less » (Embalmer's Tools) :
+      // ValidCard$ Creature.YouOwn+inZoneGraveyard, lu plus bas avec actReduceZone.
+      const abF = (v) => { const xs = String(v || '').split(',').map((x) => x.trim());
+        return xs.length > 0 && xs.every((x) => /^[A-Z][a-z]+(?:\.(?:YouCtrl|token|nonToken))*(?:\+(?:YouCtrl|token|nonToken|inZoneGraveyard))*$/.test(x) || /^[A-Z][a-z]+\.YouOwn\+inZoneGraveyard$/.test(x))
+          && xs.every((x) => !/inZoneGraveyard$/.test(x) || /\.YouOwn\+inZoneGraveyard$/.test(x)); };
       const costAb = (p) => p.Mode === 'ReduceCost' && p.Type === 'Ability' && abF(p.ValidCard) && (/^\d+$/.test(p.Amount || '1') || fgAmountOk(sc, p.Amount))
         && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'MinMana', 'Description', 'AffectedZone', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k))
         && costC(p)
         && (p.Activator == null || p.Activator === 'You')
         // réduction globale (Heartstone) : aucune mention « .YouCtrl » ET aucun « Activator$ You »exigé ;
         // si un Activator est écrit sans .YouCtrl, on ne sait pas l'appliquer proprement → refus.
-        && (/\.YouCtrl/.test(String(p.ValidCard)) || p.Activator == null)
+        && (/\.YouCtrl|inZoneGraveyard/.test(String(p.ValidCard)) || p.Activator == null)
         && /^(Battlefield)?$/.test(p.AffectedZone || '') && /^(Battlefield)?$/.test(p.EffectZone || '');
       if (mine.length && mine.every(costAb)) {
         out.lines.push(l);
         for (const p of mine) { const num = /^\d+$/.test(p.Amount || '1');
-          out.statics.push({ scope: 'player', fg: p, sc, actReduce: num ? +(p.Amount || 1) : 0, actReduceAmt: num ? null : (p.Amount || '1'), actReduceF: String(p.ValidCard).split(',').map((x) => x.trim().replace(/[.+]YouCtrl$/, '').replace(/[.+]/g, ' ')).join(','), actReduceAll: !/\.YouCtrl/.test(String(p.ValidCard)), actReduceYou: /(?:\.|\+)YouCtrl/.test(String(p.ValidCard)), actReduceMin: p.MinMana ? +(p.MinMana) : 0, p: 0, t: 0, kw: [] }); }
+          const xs = String(p.ValidCard).split(',').map((x) => x.trim());
+          const gy = xs.length > 0 && xs.every((x) => /\.YouOwn\+inZoneGraveyard$/.test(x));
+          out.statics.push({ scope: 'player', fg: p, sc, actReduce: num ? +(p.Amount || 1) : 0, actReduceAmt: num ? null : (p.Amount || '1'), actReduceF: gy ? xs.map((x) => x.replace(/\.YouOwn\+inZoneGraveyard$/, '')).join(',') : xs.map((x) => x.replace(/[.+]YouCtrl$/, '').replace(/[.+]/g, ' ')).join(','), actReduceAll: gy ? false : !/\.YouCtrl/.test(String(p.ValidCard)), actReduceYou: gy ? false : /(?:\.|\+)YouCtrl/.test(String(p.ValidCard)), actReduceMin: p.MinMana ? +(p.MinMana) : 0, actReduceZone: gy ? 'graveyard' : null, p: 0, t: 0, kw: [] }); }
         continue;
       }
       const only = (p, ks) => Object.keys(p).every((k) => ks.includes(k)); const cmp2 = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v);
@@ -3274,6 +3280,8 @@
         out.push({ scope: 'player', equipOverride: +m[1], needArtifacts: m[2] ? (NA[m[2].toLowerCase()] || +m[2] || 0) : null }); // Puresteel Paladin
       } else if ((m = l.match(/^Activated abilities of creatures you control cost \{(\d+)\} less to activate/i))) {
         out.push({ scope: 'player', actReduce: +m[1], actReduceMin: 1 }); // Training Grounds (plancher : 1 mana, géré par planPay)
+      } else if ((m = l.match(/^Activated abilities of creature cards in your graveyard cost \{(\d+)\} less to activate/i))) {
+        out.push({ scope: 'player', actReduce: +m[1], actReduceF: 'Creature', actReduceZone: 'graveyard', p: 0, t: 0, kw: [] }); // Embalmer's Tools
       } else if ((m = l.match(/^Cycling abilities you activate cost \{(\d+)\} less to activate\.?$/i))) {
         out.push({ scope: 'player', p: 0, t: 0, kw: [], cycLess: +m[1] }); // Fluctuator (remise sans plancher : appliquée dans specialCheck)
       } else if (/^You may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
@@ -7567,6 +7575,9 @@
       for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessAbil) abilRed -= st.costLessAbil;
       // « ne peut pas réduire le coût à moins d'un mana » : le générique reste ≥ 1
       if (kind === 'ninjutsu') for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessNinjutsu) abilRed -= st.costLessNinjutsu;
+      // « Activated abilities of creature cards in your graveyard cost {N} less » (Embalmer's Tools) : exhumer, etc.
+      if (loc.zone === 'graveyard' && c.owner === pid && isCreature(s.db, c))
+        for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.actReduce && st.actReduceZone === 'graveyard' && (!st.actReduceF || matchF(s, c, st.actReduceF))) abilRed -= st.actReduce;
       if (abilRed < 0) { const g0 = parseCost(cost).generic || 0; if (g0 > 0) abilRed = Math.max(abilRed, 1 - g0); }
     }
     // « Cycling abilities you activate cost {N} less to activate » (Fluctuator) : remise sur le générique
@@ -26833,11 +26844,13 @@
       if (pwL) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(pwL, g0); }
     }
     // « Activated abilities of creatures you control cost {N} less to activate » (Training Grounds) ;
-    // « … of artifacts you control » (Forensic Gadgeteer, actReduceF). Le générique ne descend pas sous 1
+    // « … of artifacts you control » (Forensic Gadgeteer, actReduceF) ; « … of creature cards in your graveyard »
+    // (Embalmer's Tools, actReduceZone). Le générique ne descend pas sous 1
     // (« This effect can't reduce the mana in that cost to less than one mana »).
     let abRed = 0, abFloor = 0;
     if (c.ctrl === pid) for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (!(st.actReduce || st.actReduceAmt)) continue;
+      if (st.actReduceZone ? zn !== st.actReduceZone : zn !== 'battlefield') continue;
       if (!st.actReduceAll && o.ctrl !== pid) continue; // réduction globale (Heartstone) : vaut aussi pour l'adversaire
       if (st.actReduceYou && c.ctrl !== pid) continue; // « … que tu contrôles » (artefacts, jetons)
       if (st.actReduceF ? matchF(s, c, st.actReduceF) : isCreature(s.db, c)) { abRed += st.actReduce || Math.max(0, fgAmount(s, { ctrl: pid }, st.sc, st.actReduceAmt, { me: o, src: o, lki: [] })); abFloor = Math.max(abFloor, st.actReduceMin != null ? st.actReduceMin : 1); }
