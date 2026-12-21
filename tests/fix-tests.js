@@ -41838,5 +41838,73 @@ t('Lot 844 : Vedalken Squirrel-Whacker — un d6 lancé ensuite peut être écha
   return true;
 });
 
+// Gollum, Scheming Guide : réordonne le dessus, choisit terrain/non-terrain, l'adversaire devine —
+// devinette juste : retiré du combat ; sinon pioche + imblocable. (sous-texte Forge : ChooseType ValidTypes$ Land,Nonland,
+// Defined$ ChosenPlayer, Count$ValidLibrary Card.TopLibrary+ChosenType, RearrangeTopOfLibrary qui attend son ordre)
+const GOLLUM_DB = {
+  gollumT: { key: 'gollumT', name: 'Gollum, Scheming Guide', type: 'Legendary Creature — Halfling Horror', cost: '{1}{B}', cmc: 2, power: '2', toughness: '1',
+    text: "Whenever Gollum attacks, look at the top two cards of your library, put them back in any order, then choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind. Reveal that card. If they guessed right, remove Gollum from combat. Otherwise, you draw a card and Gollum can't be blocked this turn.",
+    forge: ['Name:Gollum, Scheming Guide',
+      'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigPeek | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME attacks, look at the top two cards of your library, put them back in any order, then choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind. Reveal that card. If they guessed right, remove NICKNAME from combat. Otherwise, you draw a card and NICKNAME can\'t be blocked this turn.',
+      'SVar:TrigPeek:DB$ RearrangeTopOfLibrary | Defined$ You | NumCards$ 2 | SubAbility$ DBChoosePlayer',
+      'SVar:DBChoosePlayer:DB$ ChoosePlayer | Defined$ You | Choices$ Opponent | ChoiceTitle$ Choose an opponent | SubAbility$ DBChoose',
+      'SVar:DBChoose:DB$ ChooseType | Type$ Card | ValidTypes$ Land,Nonland | Defined$ You | SubAbility$ DBChooseBis',
+      'SVar:DBChooseBis:DB$ ChooseType | Defined$ ChosenPlayer | Type$ Card | ValidTypes$ Land,Nonland | SubAbility$ DBBranch',
+      'SVar:DBBranch:DB$ Branch | BranchConditionSVar$ X | BranchConditionSVarCompare$ GE1 | TrueSubAbility$ RemoveCombat | FalseSubAbility$ Draw | SubAbility$ DBCleanup',
+      'SVar:X:Count$ValidLibrary Card.TopLibrary+ChosenType+YouOwn',
+      'SVar:RemoveCombat:DB$ RemoveFromCombat | Defined$ Self',
+      'SVar:Draw:DB$ Draw | SubAbility$ DBEffect',
+      'SVar:DBEffect:DB$ Effect | StaticAbilities$ Unblockable | Duration$ UntilHostLeavesPlayOrEOT',
+      'SVar:Unblockable:Mode$ CantBlockBy | ValidAttacker$ Card.EffectSource | Description$ NICKNAME can\'t be blocked this turn.',
+      'SVar:DBCleanup:DB$ Cleanup | ClearChosenPlayer$ True | ClearChosenType$ True'].join('\n') },
+};
+const gollumAttack = (guess) => {
+  const s = H.game(Object.assign({}, db, GOLLUM_DB)); s.stack = []; s.choices = [];
+  s.phase = 'game'; s.turn = { pid: 'A', n: 845, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const land = H.add(s, 'A', k('Island'), 'library');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [land, cre];
+  const hand0 = s.players.A.zones.hand.length;
+  const go = H.add(s, 'A', 'gollumT', 'battlefield');
+  const bB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: go, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  let guard = 0;
+  while (guard++ < 40 && (s.stack.length || (s.choices || []).length || (s.players.A.searching && s.players.A.search))) {
+    const pa = s.players.A;
+    if (pa.searching && pa.search) { // ordre : la 1re choisie va au-dessus (Island, puis l'ours)
+      MT.Rules.action(s, 'A', { type: 'searchPick', id: pa.search.picked === 0 ? land : cre });
+      if (pa.search && pa.search.picked >= 2) MT.Rules.action(s, 'A', { type: 'endLook' });
+      continue;
+    }
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      if (ch.op && ch.op.op === 'fgPick' && ch.op.what === 'player') { MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: 'B' }); continue; }
+      if (ch.op && ch.op.op === 'fgType') { MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: ch.pid === 'B' ? guess : 'Land' }); continue; }
+      if (ch.kind === 'order') { MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, sid: land }); continue; }
+      H.answer(s); continue;
+    }
+    MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  return { s, go, hand0, bB };
+};
+t('Gollum, Scheming Guide : devinette juste → retiré du combat, pas de pioche', () => {
+  const a = gollumAttack('Land'); // dessus = Island (terrain), l'adversaire devine « Land »
+  if (a.s.combat && a.s.combat.attackers && a.s.combat.attackers[a.go]) return 'devait être retiré du combat';
+  if (a.s.players.A.zones.hand.length !== a.hand0) return 'aucune pioche attendue : ' + (a.s.players.A.zones.hand.length - a.hand0);
+  if ((a.s.fgEff || []).some((e) => e.k === 'cbTmp' && e.srcId === a.go)) return 'ne devait pas devenir imblocable';
+  if (a.s.cards[a.go].chosenType) return 'le type choisi devait être nettoyé (Cleanup)';
+  return true;
+});
+t('Gollum, Scheming Guide : devinette fausse → pioche + imblocable, reste attaquant', () => {
+  const b = gollumAttack('Nonland'); // dessus = Island mais l'adversaire dit « Nonland »
+  if (!b.s.combat || !b.s.combat.attackers || !b.s.combat.attackers[b.go]) return 'devait rester attaquant';
+  if (b.s.players.A.zones.hand.length !== b.hand0 + 1) return 'une pioche attendue : ' + (b.s.players.A.zones.hand.length - b.hand0);
+  if (MT.Rules.canBlockAtt(b.s, b.s.cards[b.bB], b.s.cards[b.go])) return 'ne devait pas pouvoir être bloqué';
+  if (b.s.cards[b.go].chosenType) return 'le type choisi devait être nettoyé (Cleanup)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

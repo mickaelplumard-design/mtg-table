@@ -763,7 +763,10 @@
         if (x === 'HasCounters') return Object.values(c.counters || {}).some((v) => v > 0) || Object.values(c.lastCounters || {}).some((v) => v > 0);
         if (x === 'StrictlySelf') return c.id === src.id;
         if (x === 'greatestPower') { const mx = Math.max(...bfCards(s).filter((o) => isCreature(s.db, o)).map((o) => pt(s, o).p)); return isCreature(s.db, c) && pt(s, c).p >= mx; }
-        if (x === 'ChosenType' || x === 'IsNotChosenType') { const T = src && s.cards[src.id] && s.cards[src.id].chosenType; const has = !!T && (new RegExp('\\b' + T + '\\b', 'i').test(i.type) || !!kwOf(s, c).changeling); return x === 'ChosenType' ? has : !has; }
+        if (x === 'ChosenType' || x === 'IsNotChosenType') { const T = src && s.cards[src.id] && s.cards[src.id].chosenType;
+          // « Nonland » (Gollum, Scheming Guide : « choose land or nonland ») : toute carte qui n'est pas un terrain
+          const tyw = String(i.type || '').toLowerCase().split(/[^a-z]+/);
+          const has = !!T && (/^nonland$/i.test(T) ? !tyw.includes('land') : (tyw.includes(String(T).toLowerCase()) || !!kwOf(s, c).changeling)); return x === 'ChosenType' ? has : !has; }
         // « of the chosen color » (Heraldic Banner) : couleur choisie par la source de la statique
         if (x === 'ChosenColor') { const cc = src && (src.chosenColor || (s.cards[src.id] || {}).chosenColor); const col = cc && (FG_COLOR[cc] || cc); return !!col && permColors(s, c).includes(col); }
         // « Card.AnyChosenColor » (Tablet of the Guilds) : la carte est d'au moins une des deux couleurs choisies
@@ -8209,7 +8212,7 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
-    ChooseType: ['Type', 'AILogic', 'InvalidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
+    ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
@@ -8944,7 +8947,13 @@
     else {
       const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(?:\$(Greatest)?Card(Power|Toughness|ManaCost)|\$(Colors)|\$(CardTypes)|\$CardCounters\.([A-Z0-9]+)|\$(DifferentCardNames))?$/);
       const ZN = { Hand: 'hand', Graveyard: 'graveyard', Exile: 'exile', Library: 'library', Battlefield: 'battlefield', Stack: 'stack' }; const zs = !cv[1] ? ['battlefield'] : cv[1] === 'All' ? ['battlefield', 'graveyard', 'hand', 'exile', 'library'] : cv[1].split(',').map((z) => ZN[z]);
-      const pool = [].concat(...zs.map((z) => z === 'battlefield' ? bfCards(s) : z === 'stack' ? (s.stack || []).filter((o) => o.cardId && s.cards[o.cardId]).map((o) => s.cards[o.cardId]) : [].concat(...s.order.map((q) => s.players[q].zones[z].map((id) => s.cards[id]))).filter(Boolean)));
+      // « Card.TopLibrary » (Gollum, Scheming Guide : « la carte du dessus de ta bibliothèque ») : seule la carte du sommet compte
+      const topOnly = String(cv[2]).split(/[^A-Za-z]+/).includes('TopLibrary');
+      const pool = [].concat(...zs.map((z) => {
+        if (z === 'battlefield') return bfCards(s);
+        if (z === 'stack') return (s.stack || []).filter((o) => o.cardId && s.cards[o.cardId]).map((o) => s.cards[o.cardId]);
+        return [].concat(...s.order.map((q) => (z === 'library' && topOnly ? s.players[q].zones[z].slice(0, 1) : s.players[q].zones[z]).map((id) => s.cards[id]))).filter(Boolean);
+      })).filter(Boolean);
       const dp = (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null) || (me && me.id && s.combat && s.combat.attackers ? s.combat.attackers[me.id] : null);
       // « Creature.attacking RememberedPlayer » (Within Range) : créatures qui attaquent le joueur retenu par RepeatEach
       const rpF = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); const fltF = rpF ? rpF[1] : cv[2];
@@ -9673,7 +9682,11 @@
         if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount) && !fgAmountOk(sc, p.Amount))) return 'dé';
         for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const m = e.match(/^(?:\d+(?:-\d+)?|Else):(\w+)$/); if (!m) return 'dé résultat'; const w = fgWhy(sc, m[1]); if (w) return 'dé: ' + w; }
       }
-      if (api === 'ChooseType' && (!/^(Creature|Card|Planeswalker)$/.test(p.Type) || (p.Defined && p.Defined !== 'You') || (p.InvalidTypes && !/^[A-Za-z][A-Za-z' -]*(,[A-Za-z][A-Za-z' -]*)*$/.test(p.InvalidTypes)))) return 'type ' + p.Type;
+      // ChooseType : « ValidTypes$ Land,Nonland » (Gollum, Scheming Guide) et le pari du joueur choisi (Defined$ ChosenPlayer)
+      if (api === 'ChooseType' && (!/^(Creature|Card|Planeswalker)$/.test(p.Type)
+        || (p.Defined && p.Defined !== 'You' && !(p.ValidTypes && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.Defined))))
+        || (p.ValidTypes && !String(p.ValidTypes).split(',').every((x) => /^(Land|Nonland)$/i.test(x.trim()) || /^[A-Za-z][A-Za-z' -]*$/.test(x.trim())))
+        || (p.InvalidTypes && !/^[A-Za-z][A-Za-z' -]*(,[A-Za-z][A-Za-z' -]*)*$/.test(p.InvalidTypes)))) return 'type ' + p.Type;
       if (api === 'Effect') { const e = fgEff(sc, p); if (typeof e === 'string') return 'effet ' + e; }
       if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard|Hand|Exile)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All|Any)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
       // « tu peux la mettre sur le champ de bataille engagée » : l'engagement et l'invite ne sont écrits que vers
@@ -11340,6 +11353,7 @@
           if (p.ClearChosenColor === 'True') { const cc0 = cardOf(me.id) || me; cc0.chosenColor = null; cc0.chosenColors = null; } // Skrelv : la couleur choisie ne sert plus
           if (p.ClearNamedCard === 'True') { (cardOf(me.id) || me).namedCard = null; } // Sphinx Ambassador : le nom choisi ne sert plus
           if (p.ClearChosenPlayer === 'True') { const cc1 = cardOf(me.id) || me; cc1.chosenPlayer = null; if (me.chosenPlayer !== undefined) me.chosenPlayer = null; it.chosenPlayer = null; } // Territorial Hellkite : plus de joueur choisi (tirage au hasard suivant)
+          if (p.ClearChosenType === 'True') { const cc2 = cardOf(me.id) || me; cc2.chosenType = null; it.chosenType = null; } // Gollum, Scheming Guide : le type choisi ne sert plus
           break;
         case 'Bookkeeping': // « ForgetImprinted$ TriggeredCard » : la carte empreinte a quitté l'exil
           if (p.ForgetImprinted && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.ForgetImprinted))) {
@@ -12689,6 +12703,20 @@
         case 'ChooseType': { // « Choose a creature type. … » : la suite de la chaîne attend le choix
           const invT = String(p.InvalidTypes || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
           const okT = (x) => !invT.includes(String(x).toLowerCase());
+          // « Choose land or nonland » (Gollum, Scheming Guide) : deux catégories, pas un type imprimé.
+          // Defined$ ChosenPlayer : c'est le joueur choisi (l'adversaire) qui répond — son pari.
+          if (p.ValidTypes && /^Card$/.test(String(p.Type || ''))) {
+            const vt = String(p.ValidTypes).split(',').map((x) => x.trim()).filter(Boolean);
+            if (vt.length && vt.every((x) => /^(Land|Nonland)$/i.test(x))) {
+              const byChosen = /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.Defined || ''));
+              const cp = byChosen ? (((cardOf(me.id) || me).chosenPlayer) || ctrl) : (players('You')[0] || ctrl);
+              const opts = vt.map((x) => (/^nonland$/i.test(x) ? 'Nonland' : 'Land'));
+              addPick(s, cp, `${St().cardName(s, me)} : ${byChosen ? 'devine' : 'choisis'} terrain ou non-terrain`, opts,
+                { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, null,
+                opts.map((x) => (x === 'Land' ? 'terrain' : 'non-terrain')));
+              return;
+            }
+          }
           if (p.Type === 'Planeswalker') { // « As CARDNAME enters, choose a planeswalker type » (Deification, Leori)
             const cnt = {};
             for (const pid2 of Object.keys(s.cards || {})) {
@@ -13596,7 +13624,7 @@
         case 'RearrangeTopOfLibrary': for (const q of players('You')) { // remettre dans l'ordre choisi ; MayShuffle : « you may shuffle instead »
           const top = s.players[q].zones.library.slice(0, amt('NumCards'));
           if (p.MayShuffle === 'True') addAsk(s, q, `${St().cardName(s, me)} : mélanger ta bibliothèque au lieu de réordonner ces ${top.length} cartes ?`, { op: 'fgShufOrDig', top, it }, it.key);
-          else if (top.length > 1) startDig(s, q, top, { dest: 'top', n: top.length }, it);
+          else if (top.length > 1) { startDig(s, q, top, { dest: 'top', n: top.length, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it); return; }
         } break;
         case 'NameCard': { const q = players('You')[0] || ctrl; // nommer une carte : parmi les cartes de la partie
           const names = [...new Set(Object.values(s.cards).filter((c) => c && c.key && !/^tok:/.test(c.key)).map((c) => info(s.db, c).name).filter(Boolean))].sort();
@@ -19765,7 +19793,7 @@
     // les deux formes, et le nom de la carte, à un même jeton avant de comparer.
     const nmRe = nm ? new RegExp('\\b' + nm.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + '\\b', 'g') : null;
     const nrm = (t) => {
-      let x = String(t).toLowerCase().replace(/^[a-zà-ÿ' -]{1,30}\s*—\s*/, '').replace(/\bcardname\b/g, 'selfref')
+      let x = String(t).toLowerCase().replace(/^[a-zà-ÿ' -]{1,30}\s*—\s*/, '').replace(/\bcardname\b/g, 'selfref').replace(/\bnickname\b/g, 'selfref').replace(/~/g, ' selfref ')
         .replace(/\bthis (?:creature|permanent|artifact|enchantment|land|spell|card|vehicle)\b/g, 'selfref');
       if (nmRe) x = x.replace(nmRe, 'selfref');
       return x.replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -22970,7 +22998,8 @@
     if (o.op === 'fgType') {
       const v = String(value || '').trim(); const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!v || !fe) return false;
       me.chosenType = v.charAt(0).toUpperCase() + v.slice(1);
-      L(s, ch.pid, `${pn(s, ch.pid)} choisit le type « ${me.chosenType} » (§0).`, [ch.key]);
+      const li = (ch.options || []).indexOf(v); const lab = li >= 0 && ch.labels && ch.labels[li] ? ch.labels[li] : null;
+      L(s, ch.pid, lab ? `${pn(s, ch.pid)} choisit « ${lab} » (§0).` : `${pn(s, ch.pid)} choisit le type « ${me.chosenType} » (§0).`, [ch.key]);
       if (o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
