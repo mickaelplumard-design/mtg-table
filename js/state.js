@@ -245,6 +245,11 @@
     if (from.zone === 'battlefield' && c.unearthed && to.zone !== 'exile') { c.unearthed = false; log(s, actor, `§0 (exhumée) est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
     // « If it would leave the battlefield, exile it instead of putting it anywhere else » (Whip of Erebos)
     if (from.zone === 'battlefield' && c.leaveExile && to.zone !== 'exile') { c.leaveExile = false; log(s, actor, `§0 est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
+    // « If a creature with a finality counter on it would die, exile it instead » (122.3 ; Osteomancer Adept)
+    if (from.zone === 'battlefield' && to.zone === 'graveyard' && s.phase === 'game' && (((c.counters || {}).finality) || 0) > 0 && MT.Rules && MT.Rules.isCreature && MT.Rules.isCreature(s.db, c)) {
+      log(s, actor, `§0 est exilée au lieu d'aller au cimetière (marqueur « finitude »).`, [c.key], 'warn');
+      return moveCard(s, actor, id, { zone: 'exile' }, true);
+    }
     // Folie (702.35) : une carte défaussée avec folie part en exil au lieu du cimetière.
     if (from.zone === 'hand' && to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.madnessInfo) {
       const md = MT.Rules.madnessInfo(s, c);

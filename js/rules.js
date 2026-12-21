@@ -6557,7 +6557,7 @@
       const hz = rmk('harmonize'); if (hz) out.push({ alt: 'harmonize', via: 'avec harmonisation', cost: hz.cost, exileAfter: true });
       // « you may cast spells from your graveyard this turn » (Walk-In Closet) : effet temporaire, pas une statique de carte
       { const gyP = (o) => !!o && (!o.f || (o.f === 'creature' ? isCreature(s.db, c) : o.f === 'permanent' ? !/\b(Land|Instant|Sorcery)\b/.test(i.type) : matchF(s, c, o.f)));
-        if (p.gyCastTmp && p.gyCastTmp.n === (s.turn ? s.turn.n : -1) && !land && gyP(p.gyCastTmp) && !(p.gyCastTmp.lim && (p.gyCastTmp.used || 0) >= p.gyCastTmp.lim)) out.push({ alt: 'gyCast', via: 'depuis son cimetière (ce tour-ci)', maySrc: p.gyCastTmp.srcId });
+        if (p.gyCastTmp && p.gyCastTmp.n === (s.turn ? s.turn.n : -1) && !land && gyP(p.gyCastTmp) && !(p.gyCastTmp.lim && (p.gyCastTmp.used || 0) >= p.gyCastTmp.lim)) out.push({ alt: 'gyCast', via: p.gyCastTmp.forage ? 'depuis son cimetière en fourrageant (ce tour-ci)' : 'depuis son cimetière (ce tour-ci)', forage: !!p.gyCastTmp.forage, ctrs: p.gyCastTmp.ctrs || null, maySrc: p.gyCastTmp.maySrc != null ? p.gyCastTmp.maySrc : p.gyCastTmp.srcId });
         // Permission permanente (emblème de Wrenn and Realmbreaker : terrains et sorts de permanent depuis le cimetière)
         if (p.gyCastPerm && !land && gyP(p.gyCastPerm)) out.push({ alt: 'gyCast', via: 'depuis son cimetière', maySrc: p.gyCastPerm.srcId }); }
       for (const g of rm.gyCast) {
@@ -6993,6 +6993,11 @@
     if (way && way.exileLand) { // évasion avec exil d'un terrain que tu contrôles (Lunar Hatchling)
       const nL = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land')).length;
       if (nL < way.exileLand) return { ok: false, why: `Il faut exiler ${way.exileLand > 1 ? way.exileLand + ' terrains' : 'un terrain'} que tu contrôles pour l'évasion.` };
+    }
+    if (way && way.forage) { // coût additionnel « by foraging » (Osteomancer Adept) : exiler 3 cartes du cimetière ou sacrifier un Nourriture
+      const gyN = ((s.players[pid] || {}).zones.graveyard || []).filter((x) => x !== id && s.cards[x]).length;
+      const foodN = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Food')).length;
+      if (gyN < 3 && !foodN) return { ok: false, why: 'Pour fourrager, il faut exiler 3 cartes de ton cimetière ou sacrifier un Nourriture.' };
     }
     if (loc.pid !== pid && !way && !opts.byEffect) { // byEffect : « cast … from among them » (Vil
       // Carte de l'exil marquée « réserve » (Tinybones) : la vraie raison est la restriction « pendant ton tour »
@@ -7551,11 +7556,13 @@
     if (loc.zone === 'command') c.casts = (c.casts || 0) + 1;
     c.ctrl = pid; c.tapped = false; c.faceDown = false;
     const way = chk.way;
-    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0; c.escaped = false; c.miracleOK = null;
+    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0; c.escaped = false; c.miracleOK = null; c.castCtrs = null;
     if (way) {
       if (way.back) c.back = true; // perturbation : lancée sur sa face arrière
       if (way.gySrc) { p.gyUsed = p.gyUsed || {}; p.gyUsed[way.gySrc] = s.turn.n; }
       if (way.alt === 'gyCast' && p.gyCastTmp && p.gyCastTmp.lim) p.gyCastTmp.used = (p.gyCastTmp.used || 0) + 1; // « MayPlayLimit$ 1 » (Chainer)
+      if (way.forage) payForage(s, pid, c); // coût additionnel « by foraging » (Osteomancer Adept)
+      if (way.ctrs && way.ctrs.length) c.castCtrs = way.ctrs; // « that creature enters with a finality counter on it »
       if (way.exileN || way.exileLand) { // évasion : terrain(s) du champ puis N autres cartes du cimetière
         c.escaped = true;
         const gyAsk = () => {
@@ -10086,7 +10093,12 @@
     const names = String(p.StaticAbilities || '').split(',').map((x) => x.trim()).filter(Boolean); const out = [];
     let forgetT = null; // « next spell … » consommé par un déclencheur statique qui retire l'effet (Saheeli, the Gifted)
     for (const n of String(p.Triggers || '').split(',').map((x) => x.trim()).filter(Boolean)) {
-      if (!sc.svar[n]) return 'déclencheur ' + n; const tp = fgParams(sc.svar[n]);
+      // « Triggers$ Play1,Play2 » : déclencheurs INTERNES de l'effet Forge (retirer la pseudo-carte de la zone de
+      // commandement quand la carte retenue est jouée). Sans effet de jeu propre ici — la permission expire à la
+      // fin du tour par « mayPlay.until » — et absents des scripts du corpus (Fire Lord Ozai, Nashi) ou sans
+      // TriggerDescription dans les scripts récents : les ignorer plutôt que refuser tout l'effet.
+      if (!sc.svar[n]) { if (/^Play\d+$/.test(n)) continue; return 'déclencheur ' + n; }
+      const tp = fgParams(sc.svar[n]);
       // Déclencheur statique d'un effet Forge (Static$ True sans TriggerDescription : nettoyage « quand la carte
       // retenue quitte le champ, exiler cet effet » — The Deck of Many Things) : résolu sans la pile.
       if (tp.Static === 'True' && !tp.TriggerDescription) {
@@ -10095,9 +10107,21 @@
         // ChangeZone Origin$ Command | Destination$ Exile, sans Defined$ Self) : ce n'est pas un déclencheur à
         // jouer, c'est la consommation de l'effet — équivalent Forge de ForgetOnCast$ (Saheeli, the Gifted).
         const ex = tp.Execute && sc.svar[tp.Execute] ? fgParams(sc.svar[tp.Execute]) : null;
-        if (/^SpellCast$/.test(String(tp.Mode || '')) && ex && ex.DB === 'ChangeZone' && ex.Origin === 'Command'
-          && ex.Destination === 'Exile' && !ex.Defined && !ex.ValidTgts && !ex.ChangeType && !ex.Choices) {
-          forgetT = String(tp.ValidCard || 'Card.YouCtrl'); continue;
+        if (/^(?:SpellCast|LandPlayed|SpellCastOrCopy)$/.test(String(tp.Mode || '')) && ex && ex.DB === 'ChangeZone' && /^Command$/.test(String(ex.Origin || '')) && /^Exile$/.test(String(ex.Destination || ''))) {
+          if (/^SpellCast$/.test(String(tp.Mode || '')) && !ex.Defined && !ex.ValidTgts && !ex.ChangeType && !ex.Choices) forgetT = String(tp.ValidCard || 'Card.YouCtrl');
+          continue;
+        }
+        // « If you cast a spell this way, that creature enters with a finality counter on it » (Osteomancer Adept) :
+        // déclencheur statique de l'effet Forge sur le sort lancé par CETTE permission (Spell.MayPlaySource) qui pose
+        // un remplacement « Moved Stack→Battlefield → PutCounter » sur la carte ; le compteur est posé à l'arrivée.
+        if (tp.Mode === 'SpellCast' && /^Card\.CastSa Spell\.MayPlaySource$/.test(String(tp.ValidCard || '')) && ex && ex.DB === 'Effect' && ex.ReplacementEffects) {
+          const rp = fgParams(sc.svar[ex.ReplacementEffects] || '');
+          const b0 = rp.ReplaceWith ? fgParams(sc.svar[rp.ReplaceWith] || '') : null;
+          if (rp.Event === 'Moved' && String(rp.Origin || '') === 'Stack' && String(rp.Destination || '') === 'Battlefield'
+            && b0 && b0.DB === 'PutCounter' && b0.CounterType && /^\d*$/.test(String(b0.CounterNum || ''))) {
+            out.push({ k: 'castCtr', ctr: fgCtrNames(b0.CounterType)[0], num: +(b0.CounterNum || 1) });
+            continue;
+          }
         }
         const chk = Object.assign({}, tp); delete chk.Static;
         if (!fgTOk(sc, chk) || !tp.Execute) return 'déclencheur ' + tp.Mode;
@@ -10165,8 +10189,9 @@
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
       // Affected$ peut porter un TYPE de carte ou de créature (Zombie.YouCtrl — Liliana, Untouched by Death) :
       // le filtre est relu au lancement en garde dans castCheck (« matchF »), pas seulement Creature.
-      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && (/^(?:(?:Card|Creature|Permanent|[A-Z][a-z]+)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)|Card\.Permanent\+YouOwn)$/.test(st.Affected || '') || /^(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl(?:,(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl)*$/.test(st.Affected || '')) && st.AffectedZone === 'Graveyard'
-        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer ; emblème « paysages et sorts de permanent depuis le cimetière » (Wrenn and Realmbreaker) ; type (Liliana, Untouched by Death)
+      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && (/^(?:(?:Card|Creature|Permanent|[A-Z][a-z]+)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand|(?:Permanent|nonLand)\+YouOwn))$/.test(st.Affected || '') || /^(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl(?:,(?:Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Land|Battle)\.YouCtrl)*$/.test(st.Affected || '')) && st.AffectedZone === 'Graveyard'
+        && (!st.RaiseCost || /^Forage$/i.test(st.RaiseCost))
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'RaiseCost', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer ; emblème « paysages et sorts de permanent depuis le cimetière » (Wrenn and Realmbreaker) ; type (Liliana, Untouched by Death) ; Osteomancer Adept (RaiseCost Forage)
       // « You may cast spells from your hand this turn without paying their mana costs » (Yusri) : permission
       // globale de la main pour le tour, sans carte mémorisée (Affected$ Card.nonLand+YouOwn, AffectedZone$ Hand).
       else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && st.MayPlayWithoutManaCost === 'True' && st.AffectedZone === 'Hand'
@@ -14446,6 +14471,7 @@
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour", nextUpkeep: "jusqu'à son prochain entretien" };
           const redMay = ef.reduce((a, x) => (x.k === 'fgReduceMay' ? +(x.st.Amount || 1) : a), 0);
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, impHost: impHost0, kws: kws0 } of ef) { const st = st0 || { tp };
+            if (k === 'castCtr') continue; // compteur posé à l'arrivée des sorts lancés par la permission « gyPlay » de cet effet
             if (k === 'named') { // « Effect | Name$ … | Duration$ Permanent » : compteur d'effet nommé (Count$ValidCommand Effect.YouCtrl+named…)
               const nm = String(p.Name || '').trim();
               // « EffectOwner$ TriggeredTarget » (Gollum) : l'effet appartient au joueur ciblé, pas au contrôleur de la
@@ -14473,7 +14499,7 @@
               const gf = cr ? 'creature' : perm ? 'permanent' : tyf;
               if (du === null) { P2.gyCastPerm = { f: gf, land: perm || /Land/.test(af), srcId: me.id }; // emblème permanent : survit au tour
                 const id = 'c' + s.nextId++; s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgCont: [st], fgTrig: [], counters: {}, mods: [], kwTemp: {} }; s.fgEmb = (s.fgEmb || []).concat(id); } // emblème affiché (pastille) et conservé
-              else P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: gf, land: perm, srcId: me.id, lim: +st.MayPlayLimit || 0, used: 0 };
+              else P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: gf, land: perm, srcId: me.id, lim: +st.MayPlayLimit || 0, used: 0, forage: /^Forage$/i.test(String(st.RaiseCost || '')), ctrs: ef.filter((x) => x.k === 'castCtr').map((x) => ({ ctr: x.ctr, n: x.num })), maySrc: embId || me.id };
               L(s, ctrl, `${pn(s, ctrl)} ${du === null ? 'obtient un emblème : il peut' : 'peut'} ${perm ? 'jouer des terrains et ' : ''}lancer ${cr ? 'des sorts de créature' : perm ? 'des sorts de permanent' : tyf ? `des sorts (${tyf.replace('instant', 'éphémère').replace('sorcery', 'rituel').replace(/,/g, ' ou ')})` : 'des sorts'} depuis son cimetière${du === null ? '' : ' ce tour-ci'}${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, du === null ? [me.key] : [], 'sys'); } continue; }
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
             // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
@@ -22583,6 +22609,8 @@
       for (const q0 of ((sc0 && sc0.repl) || [])) { const r0 = fgRepl(sc0, q0); if (r0 && r0.k === 'etbDay') { setDay(s, r0.to); break; } }
     }
     if (extraP1P1) addCtr(s, c, '+1/+1', extraP1P1);
+    // « that creature enters with a finality counter on it » (Osteomancer Adept) : compteur posé au lancement (castCtrs).
+    if (c.castCtrs) { if (from === 'stack') { for (const x of c.castCtrs) { const got = addCtr(s, c, x.ctr, x.n); if (got) L(s, c.ctrl, `§0 arrive avec ${got} marqueur(s) ${CTRL(x.ctr)} (lancé ainsi).`, [c.key]); } } c.castCtrs = null; }
     // « that creature enters with X additional counters » (Communal Brewing, Torgal) : remplacement porté par un effet
     if (s.phase === 'game' && c.ctrl && fgRepls(s, 'etbCtr').length) for (const [o, p, r] of fgRepls(s, 'etbCtr')) {
       if (o.id === c.id || !fgValid(s, o, p.ValidCard, { card: c })) continue;
@@ -22898,6 +22926,37 @@
     for (const x of ids) { const c = s.cards[x]; if (!c) continue;
       St().moveCard(s, pid, x, { zone: 'exile' }, true);
       L(s, pid, `${pn(s, pid)} exile §0 du champ de bataille (évasion).`, [c.key]); }
+  }
+  // Fourrage (Osteomancer Adept) : coût additionnel payé au lancement — exiler trois cartes du cimetière ou sacrifier un Nourriture.
+  function forageExile(s, pid, ids) {
+    const pick = (ids || []).filter((x) => s.cards[x] && zoneOf(s, x) === 'graveyard').slice(0, 3);
+    for (const x of pick) St().moveCard(s, s.cards[x].owner, x, { zone: 'exile' }, true);
+    if (pick.length) L(s, pid, `${pn(s, pid)} fourrage : exile ${pick.length} carte(s) de son cimetière (${pick.map((_, k) => '§' + k).join(', ')}).`, pick.map((x) => s.cards[x].key));
+    fire(s, 'F:Forage', { pid });
+  }
+  function forageSac(s, pid, o) {
+    if (!o || zoneOf(s, o.id) !== 'battlefield') return;
+    St().moveCard(s, pid, o.id, { zone: 'graveyard' }, true);
+    L(s, pid, `${pn(s, pid)} fourrage : sacrifie §0.`, [o.key]);
+    fire(s, 'F:Sacrificed', { pid, card: o });
+    fire(s, 'F:Forage', { pid });
+  }
+  function payForage(s, pid, c) {
+    const P = s.players[pid]; if (!P) return;
+    const gy = (P.zones.graveyard || []).filter((x) => x !== c.id && s.cards[x]);
+    const foods = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Food'));
+    const gyGo = () => {
+      if (gy.length <= 3) forageExile(s, pid, gy);
+      else addMulti(s, pid, `Fourrage de ${St().cardName(s, c)} : choisis 3 cartes de ton cimetière à exiler.`,
+        gy.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < 3 })), { op: 'forageExile' }, c.key);
+    };
+    const foodGo = () => {
+      if (foods.length === 1) forageSac(s, pid, foods[0]);
+      else if (foods.length > 1) addPick(s, pid, `Fourrage de ${St().cardName(s, c)} : quel Nourriture sacrifier ?`, foods.map((o) => o.id), { op: 'forageFood' }, c.key, 0, foods.map((o) => St().cardName(s, o)));
+    };
+    if (gy.length >= 3 && foods.length) addPick(s, pid, `Fourrage de ${St().cardName(s, c)} : exiler 3 cartes du cimetière ou sacrifier un Nourriture ?`, ['gy', 'food'], { op: 'forageMode', cardId: c.id }, c.key, 0, ['Exiler 3 cartes du cimetière', 'Sacrifier un Nourriture']);
+    else if (gy.length >= 3) gyGo();
+    else if (foods.length) foodGo();
   }
   // Don d'un permanent à un adversaire (Stiltzkin, Iroh, Coveted Falcon) : choix des permanents,
   // puis de l'adversaire s'il y en a plusieurs. Le texte qui suit la phrase reprend après la réponse.
@@ -23619,6 +23678,13 @@
       escExile(s, ch.pid, pick);
       return;
     }
+    if (o.op === 'forageExile') { // fourrage : exactement 3 cartes du cimetière à exiler
+      const gy = s.players[ch.pid].zones.graveyard;
+      const pick = values.filter((x) => ch.items.some((y) => y.v === x) && gy.includes(x)).slice(0, 3);
+      for (const y of ch.items) if (pick.length < 3 && !pick.includes(y.v) && gy.includes(y.v)) pick.push(y.v);
+      forageExile(s, ch.pid, pick);
+      return;
+    }
     if (o.op === 'fgRemPick') { // cartes retenues (Danse Macabre) → champ de bataille / main
       let got = values.filter((x) => ch.items.some((y) => y.v === x));
       if (o.each) { const out = []; for (const grp of o.each) { const v = got.find((x) => grp.includes(x) && !out.includes(x)); if (v) out.push(v); } got = out; } // « EACH A & B » : au plus une carte par filtre
@@ -24143,6 +24209,25 @@
       const items = (o.items || []).filter((x) => s.cards[x.v] && zoneOf(s, x.v) === 'battlefield' && s.cards[x.v].ctrl === ch.pid);
       if (!items.length) return true;
       addMulti(s, ch.pid, `Quels permanents ${pn(s, q)} reçoit-il ?`, items, { op: 'giveMulti', to: q, it: o.it, srcId: o.srcId, resume: true }, o.srcId);
+      return true;
+    }
+    if (o.op === 'forageMode') { // fourrage : exiler 3 cartes du cimetière ou sacrifier un Nourriture
+      const c0 = s.cards[o.cardId] || { id: o.cardId, key: ch.key };
+      if (value === 'food') {
+        const foods = bfCards(s).filter((x) => x.ctrl === ch.pid && isType(s.db, x, 'Food'));
+        if (foods.length === 1) forageSac(s, ch.pid, foods[0]);
+        else if (foods.length > 1) addPick(s, ch.pid, `Fourrage de ${St().cardName(s, c0)} : quel Nourriture sacrifier ?`, foods.map((x) => x.id), { op: 'forageFood' }, c0.key, 0, foods.map((x) => St().cardName(s, x)));
+      } else {
+        const gy = (s.players[ch.pid].zones.graveyard || []).filter((x) => x !== o.cardId && s.cards[x]);
+        if (gy.length <= 3) forageExile(s, ch.pid, gy);
+        else addMulti(s, ch.pid, `Fourrage de ${St().cardName(s, c0)} : choisis 3 cartes de ton cimetière à exiler.`,
+          gy.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < 3 })), { op: 'forageExile' }, c0.key);
+      }
+      return true;
+    }
+    if (o.op === 'forageFood') { // Nourriture choisie à sacrifier
+      const f0 = s.cards[value];
+      if (f0 && zoneOf(s, value) === 'battlefield' && f0.ctrl === ch.pid && isType(s.db, f0, 'Food')) forageSac(s, ch.pid, f0);
       return true;
     }
     if (o.op === 'pucaMine') { // Puca's Mischief : ton permanent, puis celui que tu prends

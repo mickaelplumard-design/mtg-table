@@ -49030,5 +49030,85 @@ t('Friday — Omen Machine : exil à l’étape de pioche, terrain posé ou sort
   return true;
 });
 
+t('Friday — Osteomancer Adept : lancer depuis le cimetière en fourrageant, marqueur finitude, exil à la mort', () => {
+  const key = 'test:osteomancer-adept';
+  const SCRIPT = "Name:Osteomancer Adept\nK:Deathtouch\nA:AB$ Effect | Cost$ T | StaticAbilities$ MayCast | Triggers$ StaticCast | SpellDescription$ Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast a spell this way, that creature enters with a finality counter on it. (To forage, exile three cards from your graveyard or sacrifice a Food. If a creature with a finality counter on it would die, exile it instead.)\nSVar:MayCast:Mode$ Continuous | Affected$ Creature.nonLand+YouOwn | MayPlay$ True | AffectedZone$ Graveyard | RaiseCost$ Forage | Description$ Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast a spell this way, that creature enters with a finality counter on it. (To forage, exile three cards from your graveyard or sacrifice a Food. If a creature with a finality counter on it would die, exile it instead.)\nSVar:StaticCast:Mode$ SpellCast | ValidCard$ Card.CastSa Spell.MayPlaySource | Execute$ TrigEffect | Static$ True | TriggerZones$ Command\nSVar:TrigEffect:DB$ Effect | ReplacementEffects$ ReMoved | RememberObjects$ TriggeredCard\nSVar:ReMoved:Event$ Moved | Origin$ Stack | ValidCard$ Card.IsRemembered | Destination$ Battlefield | ReplacementResult$ Updated | ReplaceWith$ ETBCounter\nSVar:ETBCounter:DB$ PutCounter | ETB$ True | Defined$ ReplacedCard | CounterType$ FINALITY | CounterNum$ 1 | SubAbility$ RemoveSelf\nSVar:RemoveSelf:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile";
+  const card = { key, name: 'Osteomancer Adept', type: 'Creature — Squirrel Warlock', cost: '{1}{B}', cmc: 2, power: '2', toughness: '2',
+    text: "{T}: Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast a spell this way, that creature enters with a finality counter on it. (To forage, exile three cards from your graveyard or sacrifice a Food. If a creature with a finality counter on it would die, exile it instead.)\nDeathtouch",
+    forge: SCRIPT };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const adept = H.add(s, 'A', key, 'battlefield');
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'graveyard');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Swamp'), 'graveyard');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  // avant la capacité : rien depuis le cimetière
+  if (MT.Rules.castCheck(s, 'A', elf).ok) return 'un sort du cimetière ne devait pas être jouable avant la capacité';
+  const acts = MT.Rules.info(db2, s.cards[adept]).acts || [];
+  const idx = acts.findIndex((a) => /fourrage|foraging/i.test(a.effect || a.text || ''));
+  if (idx < 0) return 'capacité de fourrage absente : ' + JSON.stringify(acts.map((a) => a.effect));
+  H.act(s, 'A', { type: 'activate', id: adept, idx });
+  H.resolve(s);
+  const tmp = s.players.A.gyCastTmp;
+  if (!tmp || tmp.n !== s.turn.n || tmp.f !== 'creature' || !tmp.forage) return 'permission du cimetière : ' + JSON.stringify(tmp);
+  // mana : {G} pour Llanowar Elves
+  H.act(s, 'A', { type: 'tapMana', id: land });
+  s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', elf);
+  if (!chk.ok) return 'le sort du cimetière reste refusé : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: elf });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(elf)) return 'Llanowar Elves n’est pas arrivé sur le champ de bataille';
+  if (((s.cards[elf].counters || {}).finality || 0) !== 1) return 'marqueur finitude à l’arrivée = ' + JSON.stringify(s.cards[elf].counters);
+  if (s.players.A.zones.exile.length !== 3) return 'cartes exilées pour le fourrage = ' + s.players.A.zones.exile.length + ' (3 attendues)';
+  if ((s.players.A.zones.graveyard || []).length) return 'cimetière restant = ' + s.players.A.zones.graveyard.length + ' (0 attendu)';
+  // la créature marquée finitude qui meurt est exilée à la place
+  MT.Rules.dealDamage(s, s.cards[elf], 'B', s.cards[elf], 5, false);
+  MT.Rules.sba(s);
+  if (s.players.A.zones.graveyard.includes(elf)) return 'la créature avec marqueur finitude est allée au cimetière';
+  if (!s.players.A.zones.exile.includes(elf)) return 'la créature avec marqueur finitude n’est pas en exil';
+  return true;
+});
+
+t('Friday — Osteomancer Adept : fourrage refusé sans matériel, payé en sacrifiant un Nourriture', () => {
+  const key = 'test:osteomancer-adept-2';
+  const SCRIPT = "Name:Osteomancer Adept\nA:AB$ Effect | Cost$ T | StaticAbilities$ MayCast | Triggers$ StaticCast | SpellDescription$ Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast a spell this way, that creature enters with a finality counter on it.\nSVar:MayCast:Mode$ Continuous | Affected$ Creature.nonLand+YouOwn | MayPlay$ True | AffectedZone$ Graveyard | RaiseCost$ Forage | Description$ Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast a spell this way, that creature enters with a finality counter on it.\nSVar:StaticCast:Mode$ SpellCast | ValidCard$ Card.CastSa Spell.MayPlaySource | Execute$ TrigEffect | Static$ True | TriggerZones$ Command\nSVar:TrigEffect:DB$ Effect | ReplacementEffects$ ReMoved | RememberObjects$ TriggeredCard\nSVar:ReMoved:Event$ Moved | Origin$ Stack | ValidCard$ Card.IsRemembered | Destination$ Battlefield | ReplacementResult$ Updated | ReplaceWith$ ETBCounter\nSVar:ETBCounter:DB$ PutCounter | ETB$ True | Defined$ ReplacedCard | CounterType$ FINALITY | CounterNum$ 1 | SubAbility$ RemoveSelf\nSVar:RemoveSelf:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile";
+  const card = { key, name: 'Osteomancer Adept', type: 'Creature — Squirrel Warlock', cost: '{1}{B}', cmc: 2, power: '2', toughness: '2',
+    text: "{T}: Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast a spell this way, that creature enters with a finality counter on it.",
+    forge: SCRIPT };
+  const foodKey = 'test:food-token';
+  const food = { key: foodKey, name: 'Food', type: 'Artifact — Food', text: '{2}, {T}, Sacrifice this artifact: You gain 3 life.', cost: '', cmc: 0 };
+  const db2 = Object.assign({}, db, { [key]: card, [foodKey]: food });
+  const s = H.game(db2);
+  const adept = H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const lands = H.lands(s, 'A', k('Forest'), 2);
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: adept, idx: 0 });
+  H.resolve(s);
+  for (const l of lands) H.act(s, 'A', { type: 'tapMana', id: l });
+  s.prio = { pid: 'A', passed: [] };
+  // ni 3 cartes au cimetière ni Nourriture : le lancement est refusé
+  const chk0 = MT.Rules.castCheck(s, 'A', bear);
+  if (chk0.ok) return 'le fourrage était possible sans matériel';
+  if (!/fourrag/i.test(chk0.why || '')) return 'refus sans la raison du fourrage : ' + chk0.why;
+  if ((s.players.A.zones.exile || []).length) return 'des cartes ont été exilées pour un lancement refusé';
+  // un Nourriture sur le champ : le lancement passe, le Nourriture est sacrifié
+  const f1 = H.add(s, 'A', foodKey, 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', bear);
+  if (!chk.ok) return 'le lancement avec Nourriture est refusé : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: bear });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'Grizzly Bears n’est pas arrivé';
+  if (!s.players.A.zones.graveyard.includes(f1)) return 'le Nourriture n’a pas été sacrifié (zone : ' + H.zone(s, f1) + ')';
+  if (((s.cards[bear].counters || {}).finality || 0) !== 1) return 'marqueur finitude manquant : ' + JSON.stringify(s.cards[bear].counters);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
