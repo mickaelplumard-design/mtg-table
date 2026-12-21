@@ -954,7 +954,7 @@
           return [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id])))
             .filter(Boolean).some((a) => a.attachedTo === c.id && isType(s.db, a, t));
         }
-        if ((m = x.match(/^AttachedTo (.+)$/))) { const h = c.attachedTo && s.cards[c.attachedTo]; return !!h && fgValid(s, src, m[1], { card: h }); }
+        if ((m = x.match(/^AttachedTo (.+)$/))) { if (/^Player(?:\.|$)/.test(m[1])) { if (c.enchPlayer == null) return false; return fgValid(s, src, m[1], { pid: c.enchPlayer }); } const h = c.attachedTo && s.cards[c.attachedTo]; return !!h && fgValid(s, src, m[1], { card: h }); } // « Curse.AttachedTo Player.EnchantedBy » : aura attachée à un joueur (enchPlayer), pas à une carte
         if (x === 'sharesNameWith') { const S = src && s.cards[src.id]; return !!S && info(s.db, S).name === i.name; }
         // « …+sharesNameWith Targeted / RememberedCard / ChosenCard » (Echoing Return, Rat King, Canoptek Wraith)
         if ((m = x.match(/^sharesNameWith (.+)$/))) {

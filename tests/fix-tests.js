@@ -45607,5 +45607,46 @@ t('Friday — Curator of Destinies : l’adversaire choisit le tas, l’un en ma
   return true;
 });
 
+// Friday — Curse of Thirst : « At the beginning of enchanted player's upkeep, CARDNAME deals damage to that player
+// equal to the number of Curses attached to them. » Forge : T:Mode$ Phase (ValidPlayer$ Player.EnchantedBy) →
+// DB$ DealDamage | Defined$ EnchantedPlayer | NumDmg$ X ; SVar:X:Count$Valid Curse.AttachedTo Player.EnchantedBy.
+// Le filtre AttachedTo doit lire l'aura attachée à un JOUEUR (enchPlayer), pas à une carte.
+const cotKey = 'test-curse-of-thirst';
+const cotText = "Enchant player\nAt the beginning of enchanted player's upkeep, this Aura deals damage to that player equal to the number of Curses attached to them.";
+const cotForge = [
+  'Name:Curse of Thirst',
+  'ManaCost:4 B',
+  'Types:Enchantment — Aura Curse',
+  'K:Enchant:Player',
+  "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player.EnchantedBy | TriggerZones$ Battlefield | Execute$ TrigDamage | TriggerDescription$ At the beginning of enchanted player's upkeep, CARDNAME deals damage to that player equal to the number of Curses attached to them.",
+  'SVar:TrigDamage:DB$ DealDamage | Defined$ EnchantedPlayer | NumDmg$ X',
+  'SVar:X:Count$Valid Curse.AttachedTo Player.EnchantedBy'].join('\n');
+const cotDb = { ...db, [cotKey]: { key: cotKey, name: 'Curse of Thirst', nameFr: null, type: 'Enchantment — Aura Curse', cost: '{4}{B}', cmc: 5, text: cotText, textFr: null, power: null, toughness: null, layout: 'normal', img: null, forge: cotForge } };
+
+t('Friday — Curse of Thirst : blessures au joueur enchanté = nombre de malédictions qui lui sont attachées', () => {
+  const cov = MT.Rules.coverage(cotDb, cotKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(cotDb); s.phase = 'game'; s.turn = { pid: 'B', n: 3, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  const ct = H.add(s, 'A', cotKey, 'battlefield'); s.cards[ct].enchPlayer = 'B';
+  // deux autres malédictions sur B, une sur A (hors compte), et une aura non-Curse sur B (hors compte)
+  for (let i = 0; i < 2; i++) { const o = H.add(s, 'A', k('Curse of Opulence'), 'battlefield'); s.cards[o].enchPlayer = 'B'; }
+  const autre = H.add(s, 'A', k('Curse of Opulence'), 'battlefield'); s.cards[autre].enchPlayer = 'A';
+  const haze = H.add(s, 'A', k('Paradox Haze'), 'battlefield'); s.cards[haze].enchPlayer = 'B';
+  const lA = s.players.A.life;
+  // entretien du joueur enchanté (B) : 3 malédictions retenues → 3 blessures, A intact
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  if (s.players.B.life !== 17) return 'Bob devrait avoir 17 PV (20 − 3 malédictions) : ' + s.players.B.life;
+  if (s.players.A.life !== lA) return 'A ne doit pas subir ces blessures : ' + s.players.A.life;
+  if (H.log(s, 30).some((l) => /À faire à la main/.test(l))) return 'ligne ✋ alors que la carte doit être entièrement gérée';
+  // entretien de l'autre joueur : le déclencheur ne se lève pas (ValidPlayer$ Player.EnchantedBy)
+  s.stack = []; s.turn = { pid: 'A', n: 4, step: 'upkeep' };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  if (s.stack.length) return 'le déclencheur ne doit pas se lever à l’entretien de A';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
