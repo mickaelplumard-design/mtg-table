@@ -47937,3 +47937,104 @@ t('Friday — Knight-Errant of Eos : X = nombre de créatures convoquées, jusqu
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
+
+// Friday — Liar's Pendulum : « {2}, {T}: Choose a card name. Target opponent guesses whether a card with that name
+// is in your hand. You may reveal your hand. If you do and your opponent guessed wrong, draw a card. »
+// Script Forge : NameCard → GenericChoice (Guess$ True, ValidTgts Opponent) → RevealHand (Optional, RememberRevealedPlayer)
+// → Draw conditionné (ConditionPlayerDefined$ Remembered | ConditionPlayerContains$ You | ConditionCheckSVar$ X EQ0).
+// Ajouté : ces deux conditions de joueur, l'attente du joueur retenu par RevealHand, et « Count$ValidHand » = TA main
+// (le filtre sans qualificatif comptait auparavant les mains de tous les joueurs).
+t('Friday — Liar\'s Pendulum : la devinette de l’adversaire, la révélation facultative et la pioche seulement si la devinette est fausse', () => {
+  const FORGE = [
+    "Name:Liar's Pendulum", 'ManaCost:1', 'Types:Artifact',
+    "A:AB$ NameCard | Cost$ 2 T | Defined$ You | SubAbility$ DBGuess | SpellDescription$ Choose a card name. Target opponent guesses whether a card with that name is in your hand. You may reveal your hand. If you do and your opponent guessed wrong, draw a card.",
+    'SVar:DBGuess:DB$ GenericChoice | ValidTgts$ Opponent | Choices$ GuessInHand,GuessNotInHand | AILogic$ Random | ShowChoice$ True | Guess$ True',
+    "SVar:GuessInHand:DB$ RevealHand | Defined$ You | Optional$ True | RememberRevealedPlayer$ True | SubAbility$ DBInHandDraw | SpellDescription$ A card with the chosen name is in that player's hand.",
+    "SVar:GuessNotInHand:DB$ RevealHand | Defined$ You | Optional$ True | RememberRevealedPlayer$ True | SubAbility$ DBNotInHandDraw | SpellDescription$ A card with the chosen name is not in that player's hand.",
+    'SVar:DBInHandDraw:DB$ Draw | Defined$ You | ConditionPlayerDefined$ Remembered | ConditionPlayerContains$ You | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ0 | SubAbility$ DBCleanup',
+    'SVar:DBNotInHandDraw:DB$ Draw | Defined$ You | ConditionPlayerDefined$ Remembered | ConditionPlayerContains$ You | ConditionCheckSVar$ X | SubAbility$ DBCleanup',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+    'SVar:X:Count$ValidHand Card.NamedCard',
+  ].join('\n');
+  const dbK = Object.assign({}, db, { tpends: { key: 'tpends', name: "Liar's Pendulum", nameFr: null, type: 'Artifact', cost: '{1}', cmc: 1,
+    power: null, toughness: null, layout: 'normal', faces: null, img: null,
+    text: "{2}, {T}: Choose a card name. Target opponent guesses whether a card with that name is in your hand. You may reveal your hand. If you do and your opponent guessed wrong, draw a card.", forge: FORGE } });
+  const cov = MT.Rules.coverage(dbK, 'tpends');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // inHand : la carte nommée (Grizzly Bears) est dans la main de A ; oppHand : elle est dans la main de B
+  const play = ({ inHand, oppHand, guess, reveal }) => {
+    const s = H.game(dbK);
+    const art = H.add(s, 'A', 'tpends', 'battlefield');
+    H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Island'), 'battlefield');
+    if (inHand) H.add(s, 'A', k('Grizzly Bears'), 'hand'); else H.add(s, 'A', k('Forest'), 'hand');
+    if (oppHand) H.add(s, 'B', k('Grizzly Bears'), 'hand'); else H.add(s, 'B', k('Hill Giant'), 'hand');
+    if (!inHand && !oppHand) H.add(s, 'A', k('Grizzly Bears'), 'graveyard'); // nommable, mais hors de la main de A
+    H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+    const idx = (MT.Rules.info(s.db, s.cards[art]).acts || []).findIndex((a) => a.fgx === 'A#0');
+    if (idx < 0) return { err: 'capacité {2},{T} absente' };
+    H.act(s, 'A', { type: 'activate', id: art, idx, targets: [] });
+    const st = s.stack[0];
+    if (!st || !st.needT) return { err: 'la capacité devait demander un adversaire ciblé' };
+    H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ pid: 'B' }] });
+    for (let i = 0; i < 6 && (s.stack || []).length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    // 1) contrôleur : nomme une carte ; 2) adversaire ciblé : devine ; 3) contrôleur : révéler sa main ?
+    let ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'pick' || ch.pid !== 'A' || !(ch.options || []).includes('Grizzly Bears')) return { err: 'choix du nom attendu pour A : ' + JSON.stringify(ch) };
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Grizzly Bears' });
+    ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'pick' || ch.pid !== 'B') return { err: 'la devinette devait être demandée à l’adversaire ciblé B : ' + JSON.stringify(ch && { pid: ch.pid, kind: ch.kind }) };
+    if (JSON.stringify(ch.options) !== JSON.stringify(['GuessInHand', 'GuessNotInHand'])) return { err: 'options de devinette : ' + JSON.stringify(ch.options) };
+    if (!(ch.labels || []).some((x) => /Non/.test(x))) return { err: 'libellés français de la devinette absents : ' + JSON.stringify(ch.labels) };
+    MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, value: guess === 'in' ? 'GuessInHand' : 'GuessNotInHand' });
+    ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'ask' || ch.pid !== 'A' || !/révéler ta main/.test(ch.q || '')) return { err: 'question de révélation attendue pour A : ' + JSON.stringify(ch && { pid: ch.pid, kind: ch.kind, q: ch.q }) };
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: !!reveal });
+    const hand = s.players.A.zones.hand.length, lib = s.players.A.zones.library.length;
+    const manual = (s.log || []).filter((l) => l.kind === 'manual').length;
+    return { s, hand, lib, manual, left: (s.choices || []).length + (s.stack || []).length, art };
+  };
+  // 1) carte en main, devine « dans la main » (juste), révèle → aucune pioche
+  {
+    const r = play({ inHand: true, guess: 'in', reveal: true });
+    if (r.err) return r.err;
+    if (r.hand !== 1 || r.lib !== 2) return 'devinette juste : ni pioche ni perte attendue, main ' + r.hand + ' biblio ' + r.lib;
+    if (r.left) return 'pile ou question restante : ' + r.left;
+    if (r.manual) return 'ligne ✋ dans le journal';
+    if (r.s.cards[r.art].namedCard !== 'Grizzly Bears') return 'nom choisi non retenu : ' + r.s.cards[r.art].namedCard;
+  }
+  // 2) carte en main, devine « pas dans la main » (faux), révèle → pioche 1 carte
+  {
+    const r = play({ inHand: true, guess: 'notin', reveal: true });
+    if (r.err) return r.err;
+    if (r.hand !== 2 || r.lib !== 1) return 'devinette fausse (carte en main, révélée) : pioche attendue, main ' + r.hand + ' biblio ' + r.lib;
+    if (r.manual) return 'ligne ✋ dans le journal';
+  }
+  // 3) carte absente, devine « dans la main » (faux), révèle → pioche 1 carte (X = 0)
+  {
+    const r = play({ inHand: false, guess: 'in', reveal: true });
+    if (r.err) return r.err;
+    if (r.hand !== 2 || r.lib !== 1) return 'devinette fausse (carte absente, révélée) : pioche attendue, main ' + r.hand + ' biblio ' + r.lib;
+  }
+  // 4) carte absente, devine « pas dans la main » (juste), révèle → aucune pioche
+  {
+    const r = play({ inHand: false, guess: 'notin', reveal: true });
+    if (r.err) return r.err;
+    if (r.hand !== 1 || r.lib !== 2) return 'devinette juste (carte absente) : aucune pioche attendue, main ' + r.hand + ' biblio ' + r.lib;
+  }
+  // 5) le joueur choisit de NE PAS révéler → aucune pioche, même avec une devinette fausse
+  {
+    const r = play({ inHand: true, guess: 'notin', reveal: false });
+    if (r.err) return r.err;
+    if (r.hand !== 1 || r.lib !== 2) return 'sans révélation : aucune pioche attendue, main ' + r.hand + ' biblio ' + r.lib;
+    if (r.s.cards[r.art].fgMemP && r.s.cards[r.art].fgMemP.length) return 'sans révélation, le joueur ne devait pas être retenu';
+  }
+  // 6) la carte nommée n'est que dans la main de l'ADVERSAIRE : « Count$ValidHand » ne compte que TA main
+  //    (devinette « pas dans la main » = juste → aucune pioche, alors que l'ancien pool comptait 1 carte).
+  {
+    const r = play({ inHand: false, oppHand: true, guess: 'notin', reveal: true });
+    if (r.err) return r.err;
+    if (r.hand !== 1 || r.lib !== 2) return 'la main de l’adversaire ne devait pas compter dans X : main ' + r.hand + ' biblio ' + r.lib;
+  }
+  return true;
+});

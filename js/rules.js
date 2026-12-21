@@ -2632,6 +2632,25 @@
         if (/^Opponent\./i.test(cdp) && s.monarch === who) return false;
       } else return false;
     }
+    // « ConditionPlayerDefined$ Remembered | ConditionPlayerContains$ You » (Liar's Pendulum) : le joueur
+    // retenu par RevealHand (RememberRevealedPlayer$ True) est bien le contrôleur.
+    const cpd = pre ? k('PlayerDefined') : p.PlayerDefined;
+    const cpc = pre ? k('PlayerContains') : p.PlayerContains;
+    if (cpd != null || cpc != null) {
+      // « ConditionPlayerDefined$ TargetedController | ConditionPlayerContains$ Player.Chosen » (Emissary of
+      // Grudges) : condition de ciblage du sort, vérifiée par condTgtOk sur chaque objet de la pile.
+      if (!(/^TargetedController$/i.test(String(cpd == null ? '' : cpd).trim()) && /^(?:Player[.])?Chosen(?:Player)?$/i.test(String(cpc == null ? '' : cpc).trim()))) {
+      if (cpd != null && !/^(?:Remembered|RememberedPlayer)$/i.test(String(cpd).trim())) return false;
+      const remPs = (ctx && ctx.me && ctx.me.fgMemP) || (c && c.fgMemP) || (it && it.fgMemP) || [];
+      if (!remPs.length) return false;
+      const ctrlP = (c && c.ctrl) || (it && it.ctrl);
+      for (const w of String(cpc == null ? '' : cpc).split(/[ ,&;]+/).filter(Boolean)) {
+        if (/^You$/i.test(w)) { if (!remPs.includes(ctrlP)) return false; }
+        else if (/^Opponent$/i.test(w)) { if (!remPs.some((q) => q !== ctrlP)) return false; }
+        else return false;
+      }
+      }
+    }
     return true;
   }
   function fgMatch(s, c, t, ctx) {
@@ -8792,7 +8811,7 @@
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
   const FG_BASE = ['ModeCost', 'ActivationZone', 'ThisDefinedAndTgts', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'UnlessAI', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
-    'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionNotPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerTurn', 'CheckSVar', 'SVarCompare', 'IsPresent',
+    'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionNotPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerTurn', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentDefined', 'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'PlayerTurn', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation', 'ReduceCost', 'Boast'];
   // >>> ATTRACTIONS-DEBUT (généré par tools/forge-attractions.js depuis Forge, GPLv3 — ne pas éditer à la main)
   const FG_ATTRACTIONS = {
@@ -8851,7 +8870,7 @@
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'Unique', 'SetChosenNumber', 'ImprintCards', 'TargetType', 'Description'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
-    ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
+    ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed', 'RememberRevealedPlayer'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
@@ -9665,10 +9684,14 @@
       const ZN = { Hand: 'hand', Graveyard: 'graveyard', Exile: 'exile', Library: 'library', Battlefield: 'battlefield', Stack: 'stack' }; const zs = !cv[1] ? ['battlefield'] : cv[1] === 'All' ? ['battlefield', 'graveyard', 'hand', 'exile', 'library'] : cv[1].split(',').map((z) => ZN[z]);
       // « Card.TopLibrary » (Gollum, Scheming Guide : « la carte du dessus de ta bibliothèque ») : seule la carte du sommet compte
       const topOnly = String(cv[2]).split(/[^A-Za-z]+/).includes('TopLibrary');
+      // « Count$ValidHand Card.NamedCard » (Liar's Pendulum) : « Hand » sans qualificatif de joueur désigne TA main
+      // en Forge, pas celles de tous les joueurs.
+      const handYou = cv[1] === 'Hand' && !/Own|Ctrl|Player|Remembered|Triggered|Targeted|Chosen|Defender|Enchanted|Source/i.test(String(cv[2]));
       const pool = [].concat(...zs.map((z) => {
         if (z === 'battlefield') return bfCards(s);
         if (z === 'stack') return (s.stack || []).filter((o) => o.cardId && s.cards[o.cardId]).map((o) => s.cards[o.cardId]);
-        return [].concat(...s.order.map((q) => (z === 'library' && topOnly ? s.players[q].zones[z].slice(0, 1) : s.players[q].zones[z]).map((id) => s.cards[id]))).filter(Boolean);
+        const qs = z === 'hand' && handYou ? [you] : s.order;
+        return [].concat(...qs.map((q) => (z === 'library' && topOnly ? s.players[q].zones[z].slice(0, 1) : s.players[q].zones[z]).map((id) => s.cards[id]))).filter(Boolean);
       })).filter(Boolean);
       const dp = (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null) || (me && me.id && s.combat && s.combat.attackers ? s.combat.attackers[me.id] : null);
       // « Creature.attacking RememberedPlayer » (Within Range) : créatures qui attaquent le joueur retenu par RepeatEach
@@ -10993,7 +11016,7 @@
               : impCd2 ? ((d) => (/^Imprinted(\.ExiledWithSource)?$/.test(String(d).trim()) ? fgImpSet(s, me, /ExiledWithSource$/.test(d)).map((x) => ({ card: x })) : undefined))
               : tgCd2 ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it2.ctxId] }] : undefined)) : undefined;
             if (p.Condition && !fgCond(s, me, sc, p, it2, ctx2)) condOk = false;
-            else if ((p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition', defs0)) condOk = false;
+            else if ((p.ConditionPresent || p.ConditionNotPresent || p.ConditionCheckSVar || p.ConditionCompare || p.ConditionPlayerDefined || p.ConditionPlayerContains) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition', defs0)) condOk = false;
             else if (p.IsPresent != null && p.PresentDefined != null && !fgCond(s, me, sc, { IsPresent: p.IsPresent, PresentDefined: p.PresentDefined, PresentZone: p.PresentZone, PresentCompare: p.PresentCompare }, it2, ctx2)) condOk = false;
           } catch (e) { /* condition illisible : on demande comme avant */ }
           if (!condOk) { ctx.ok = false; continue; }
@@ -11032,6 +11055,7 @@
         if (p.DB === 'GainLife' && /^(?:You|Player)$/.test(String(p.Defined || ''))) { let na = 0; try { na = fgAmount(s, it, sc, p.LifeAmount, ctx) || 0; } catch (e) { /* montant illisible */ } qLife = `${St().cardName(s, me)} : gagner ${na} points de vie ?`; }
         const q = qLife ? qLife : subCtr ? `${St().cardName(s, me)} : retirer ${subCtr.n} marqueur(s) ${CTRL(subCtr.k)} ?`
           : /^Discard<\d+\/Hand>$/.test(String(p.Cost || '')) ? `${St().cardName(s, me)} : défausser toute sa main ?`
+          : p.DB === 'RevealHand' ? `${St().cardName(s, me)} : révéler ta main ?`
           : p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Hand' && p.Defined === 'Self'
             ? `${St().cardName(s, me)} : reprendre cette carte en main ?`
           : fgSelfExiledClone(p) ? `${St().cardName(s, me)} : devenir une copie d'une carte de créature exilée avec lui ?`
@@ -11281,7 +11305,7 @@
       // Condition portée par le nœud lui-même (« Draw | ConditionCheckSVar$ X | ConditionSVarCompare$ GE1 »,
       // Sandstone Oracle) : fausse, l'effet n'a pas lieu et la chaîne continue (sémantique Forge). Sans cette
       // garde, un NumCards négatif ferait piocher « tout sauf la dernière ».
-      if (p.Condition || p.ConditionPresent || p.ConditionNotPresent || p.ConditionCheckSVar || p.ConditionCompare || p.ConditionOpponentTurn || p.ConditionPlayerTurn) {
+      if (p.Condition || p.ConditionPresent || p.ConditionNotPresent || p.ConditionCheckSVar || p.ConditionCompare || p.ConditionOpponentTurn || p.ConditionPlayerTurn || p.ConditionPlayerDefined || p.ConditionPlayerContains) {
         let cOk = true;
         try {
           // « ConditionDefined$ Remembered | ConditionPresent$ Land » (Bonehoard Dracosaur) : la condition porte
@@ -15025,6 +15049,7 @@
             break;
           }
           const lab = (r) => { const nd = fgNode(sc, r) || {}; const uc1 = String(nd.UnlessCost || '');
+            if (p.Guess === 'True') return /not[- ]?in/i.test(String(nd.SpellDescription || '')) ? 'Non, elle n’y est pas' : 'Oui, elle y est'; // devinette (Liar's Pendulum)
             const p1 = /^PayLife<(\d+)>$/.exec(uc1); if (p1) return `Payer ${p1[1]} point(s) de vie`;
             const d1 = /^Discard<(\d+)\/Card>$/.exec(uc1); if (d1) return `Défausser ${d1[1]} carte(s)`;
             const s1 = /^Sac<(\d+)\/([^/>]+)/.exec(uc1); if (s1) return `Sacrifier ${/^Creature$/i.test(s1[2]) ? 'une créature' : s1[2].replace(/\./g, ' ').toLowerCase()}`;
@@ -15044,7 +15069,8 @@
               if (q && s.players[q]) { chPid = q; break; }
             }
           }
-          addPick(s, chPid || (/Opponent/i.test(String(p.Defined || '')) ? (opps[0] || ctrl) : (players('You')[0] || ctrl)), `${St().cardName(s, me)} : choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: tg, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
+          const gq = p.Guess === 'True' ? `${St().cardName(s, me)} : la carte nommée est-elle dans la main de ${pn(s, ctrl)} ?` : `${St().cardName(s, me)} : choisis`;
+          addPick(s, chPid || (/Opponent/i.test(String(p.Defined || '')) ? (opps[0] || ctrl) : (players('You')[0] || ctrl)), gq, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: tg, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
           return;
         }
         case 'CopySpellAbility': {
@@ -15400,7 +15426,7 @@
           const li0 = p.Defined ? defd(p.Defined).map((o) => o.card).filter(Boolean).filter(onBf) : cards('Self').filter(onBf);
           for (const c of li0) connive(s, c.ctrl, c, p.ConniveNum ? amt('ConniveNum') : 1); break; }
         case 'Discover': revealUntil(s, players('You')[0] || ctrl, amt('Num'), me.key, 'discover'); break;
-        case 'RevealHand': for (const q of players('You')) { const h = s.players[q].zones.hand; if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(h); L(s, q, `👁 ${pn(s, q)} révèle sa main (§0) : ${h.map((_, j) => '§' + (j + 1)).join(', ') || 'vide'}.`, [me.key].concat(h.map((id) => s.cards[id].key))); } break;
+        case 'RevealHand': for (const q of players('You')) { const h = s.players[q].zones.hand; if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(h); if (p.RememberRevealedPlayer === 'True') { it.fgMemP = (it.fgMemP || []).concat([q]); me.fgMemP = it.fgMemP; } L(s, q, `👁 ${pn(s, q)} révèle sa main (§0) : ${h.map((_, j) => '§' + (j + 1)).join(', ') || 'vide'}.`, [me.key].concat(h.map((id) => s.cards[id].key))); } break;
         case 'TapOrUntap': for (const c of cards('Self').filter(onBf)) addAsk(s, ctrl, `${St().cardName(s, me)} : engager ${St().cardName(s, c)} ? (Non → le dégager)`, { op: 'fgTapUntap', id: c.id }, c.key); break;
         case 'BecomeMonarch': setMonarch(s, players('You')[0]); break;
         case 'TakeInitiative': takeInitiative(s, players('You')[0]); break;
@@ -24493,7 +24519,10 @@
       // capacité — le script de la source suffit pour lancer la sous-capacité choisie.
       if (me && (!fe || !fe.sc.svar[value])) { const sc0 = fgScript(txtDb(s.db, me), info(s.db, me).name); if (sc0 && sc0.svar[value]) fe = { sc: sc0 }; }
       if (!fe || !fe.sc.svar[value]) return false;
-      L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${String((fgNode(fe.sc, value) || {}).SpellDescription || value).replace(/CARDNAME/g, '~')} » (§0).`, [ch.key]);
+      const ndV = fgNode(fe.sc, value) || {};
+      const parG = /^RevealHand$/.test(String(ndV.DB || '')) && Object.keys(fe.sc.svar || {}).some((r) => { const q0 = fgParams(fe.sc.svar[r] || ''); return q0.Guess === 'True' && String(q0.Choices || '').split(',').map((x) => x.trim()).includes(value); });
+      L(s, ch.pid, parG ? `${pn(s, ch.pid)} devine : ${/not[- ]?in/i.test(String(ndV.SpellDescription || '')) ? 'la carte nommée n’est pas dans la main' : 'la carte nommée est dans la main'} (§0).`
+        : `${pn(s, ch.pid)} choisit : « ${String(ndV.SpellDescription || value).replace(/CARDNAME/g, '~')} » (§0).`, [ch.key]);
       const cx = { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last || [], remP: ch.pid }; forgeRun(s, o.it, fe.sc, value, cx);
       if (o.vcLeft > 0) { // « they face that choice an additional time » (The Valeyard) : le même choix est reposé une fois de plus
         L(s, ch.pid, `${pn(s, ch.pid)} affronte à nouveau le choix crapuleux (§0).`, [ch.key]);
