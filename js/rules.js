@@ -6249,6 +6249,11 @@
         if (!def || cb.ctrl !== def) return false;
         if (!canBlockAny(s, cb, cb.ctrl)) return false;
       }
+      // « TargetUnique$ True » (Hulk's Thunderclap : « an another target creature ») : une cible déjà choisie
+      // pour ce sort n'est pas proposée une seconde fois.
+      if (uniqT && x.id && chosen.some((t) => t && t.id === x.id)) return false;
+      // « another target creature » (Nessian Wilds Ravager, Identity Thief) : la source n'est jamais sa propre cible.
+      if (x.id && /\banother\s+target\b/i.test(String(txt || '')) && (x.id === it.srcId || (it.cardId && x.id === it.cardId))) return false;
       // 2ᵉ cible de « deux créatures qui partagent un type de créature » (Secret Tunnel) : même sous-type que la 1ʳᵉ
       if (sameT && nPicked > 0 && x.id) {
         const first = chosen[0] && chosen[0].id && s.cards[chosen[0].id];
@@ -16910,6 +16915,17 @@
         const who = m[1] === 'each opponent' ? opps : /^target/.test(m[1]) ? [tPlayer()] : [it.ctxPid];
         if (!who[0]) return false;
         for (const q of who) { const n = fgPcN(s, q, 'POISON', N(m[2], it)); s.players[q].poison = (s.players[q].poison || 0) + n; pctr(s, q, n); L(s, q, `${pn(s, q)} reçoit ${n} marqueur(s) poison.`, [], 'life'); }
+      }],
+      // « you may have CARDNAME fight another target creature » (Nessian Wilds Ravager), « have it fight target creature
+      // you don't control » (Frontier Siege, Temur War Shaman, Ulrich) : même échange de blessures, le sujet est
+      // CARDNAME / « it » (la créature arrivée, it.ctxId) ou « target creature you control ».
+      [/^(?:have )?(CARDNAME|this creature|it|that creature|target creature you control) fight (?:another |up to one )?(target creature(?: you don't control| an opponent controls)?|it|that creature)$/, (m) => {
+        const a = m[1] === 'target creature you control' ? tCard() : (m[1] === 'CARDNAME' || m[1] === 'this creature') ? self() : itCard();
+        const b = /^target/.test(m[2]) ? tCard() : itCard();
+        if (!a || !b || a.id === b.id) return false;
+        const pa = pt(s, a).p, pb = pt(s, b).p;
+        dealDamage(s, a, a.ctrl, { id: b.id }, pa); dealDamage(s, b, b.ctrl, { id: a.id }, pb);
+        L(s, ctrl, `§0 et §1 se battent (${pa} / ${pb}).`, [a.key, b.key]);
       }],
       // Combat : « Target creature you control fights target creature you don't control »
       [/^(target creature you control|CARDNAME|it|that creature) fights (?:another |up to one )?(target creature(?: you don't control| an opponent controls)?|it|that creature)$/, (m) => {

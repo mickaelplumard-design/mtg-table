@@ -48876,5 +48876,50 @@ t("Necrotic Plague : cible chez l'adversaire du contrôleur, aura de retour atta
   return true;
 });
 
+// Nessian Wilds Ravager : « tribute non payé → you may have CARDNAME fight another target creature » (échange de blessures)
+t('Nessian Wilds Ravager : tribute refusé puis combat contre une autre cible ; tribute payé → rien', () => {
+  const NW = { key: 'test-nessian-wilds-ravager', name: 'Nessian Wilds Ravager', type: 'Creature — Hydra', cost: '{4}{G}{G}', cmc: 6, power: '6', toughness: '6',
+    text: "Tribute 6 (As this creature enters, an opponent of your choice may put six +1/+1 counters on it.)\nWhen this creature enters, if tribute wasn't paid, you may have this creature fight another target creature. (Each deals damage equal to the power of the other.)",
+    forge: "Name:Nessian Wilds Ravager\nK:Tribute:6\nSVar:TrigNotTribute:DB$ Fight | Optional$ True | Defined$ Self | ValidTgts$ Creature.Other | TgtPrompt$ Select another target creature | SpellDescription$ When CARDNAME enters, if tribute wasn't paid, you may have CARDNAME fight another target creature.\nSVar:TributeAILogic:Never" };
+  const db2 = Object.assign({}, db, { [NW.key]: NW });
+  const cov = MT.Rules.coverage(db2, NW.key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const setup = () => {
+    const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+    st.stack = st.stack || []; st.choices = st.choices || [];
+    const prey = H.add(st, 'B', k('Hill Giant'), 'battlefield');
+    const id = H.add(st, 'A', NW.key, 'hand');
+    st.players.A.zones.hand.splice(st.players.A.zones.hand.indexOf(id), 1); st.players.A.zones.battlefield.push(id); // déjà sur le champ quand onMove déclenche
+    MT.Rules.onMove(st, st.cards[id], 'stack', 'battlefield');
+    return { st, id, prey, ch: (st.choices || []).find((x) => x.op && x.op.op === 'tribute'), it: (st.stack || []).find((x) => x.key === NW.key) };
+  };
+  // A) tribute refusé : la créature n’est pas sa propre cible ; le combat a lieu (6 blessures infligées / 3 subies)
+  const A = setup();
+  if (!A.ch) return 'aucune question de tribute posée';
+  if (!A.it || !A.it.needT) return 'le déclencheur du combat n’est pas sur la pile (' + JSON.stringify((A.st.stack || []).map((x) => x.key)) + ')';
+  const cands = MT.Rules.tgtCands(A.st, 'A', A.it.sid).map((x) => x.id);
+  if (cands.includes(A.id)) return 'la créature se propose elle-même pour « another target creature »';
+  if (!cands.includes(A.prey)) return 'la créature adverse n’est pas proposée (' + JSON.stringify(cands) + ')';
+  MT.Rules.action(A.st, 'B', { type: 'choose', cid: A.ch.cid, answer: false });
+  MT.Rules.action(A.st, 'A', { type: 'setTargets', sid: A.it.sid, targets: [{ id: A.prey }] });
+  H.resolve(A.st); MT.Rules.sba(A.st);
+  if ((A.st.cards[A.id].damage || 0) !== 3) return 'la créature ne subit pas 3 blessures (' + (A.st.cards[A.id].damage || 0) + ')';
+  if (H.zone(A.st, A.prey) !== 'graveyard') return 'la créature 3/3 touchée par 6 blessures ne meurt pas (' + H.zone(A.st, A.prey) + ')';
+  // B) tribute payé : six marqueurs, aucun combat
+  const B = setup();
+  MT.Rules.action(B.st, 'B', { type: 'choose', cid: B.ch.cid, answer: true });
+  MT.Rules.action(B.st, 'A', { type: 'setTargets', sid: B.it.sid, targets: [{ id: B.prey }] });
+  H.resolve(B.st); MT.Rules.sba(B.st);
+  if (((B.st.cards[B.id].counters || {})['+1/+1'] || 0) !== 6) return 'les six marqueurs du tribute ne sont pas posés';
+  if ((B.st.cards[B.id].damage || 0) || (B.st.cards[B.prey].damage || 0)) return 'un combat a eu lieu alors que le tribute a été payé';
+  if (H.zone(B.st, B.prey) !== 'battlefield') return 'la cible a quitté le champ de bataille sans combat';
+  // C) « have it fight target creature you don’t control » (Frontier Siege, Temur War Shaman) : même échange
+  const s3 = H.game(db); const ent = H.add(s3, 'A', k('Hill Giant'), 'battlefield'); const foe = H.add(s3, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s3, { kind: 'ability', ctrl: 'A', key: s3.cards[ent].key, srcId: ent, ctxId: ent, targets: [{ id: foe }] }, "have it fight target creature you don't control.", s3.cards[ent]);
+  if ((s3.cards[foe].damage || 0) !== 3 || (s3.cards[ent].damage || 0) !== 2) return 'le combat « have it fight » est faux (' + (s3.cards[foe].damage || 0) + ' / ' + (s3.cards[ent].damage || 0) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
