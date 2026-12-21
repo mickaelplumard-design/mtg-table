@@ -4043,7 +4043,14 @@
     // « You can't cast CARDNAME unless … » (Rakdos, Lord of Riots) s'applique depuis la main.
     const srcs = bfCards(s);
     if (c && c.key && zoneOf(s, c.id) !== 'battlefield') srcs.push(Object.assign({}, c, { ctrl: (c.ctrl || pid) }));
-    for (const e of s.fgEff || []) if (e.k === 'noCast' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.fg, { card: c })) return `Un effet empêche de lancer ce sort.`; // Hope of Ghirapur
+    for (const e of s.fgEff || []) {
+      if (e.k === 'noCast' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.fg, { card: c })) {
+        // « during that player's next turn » (Azor, the Lawbringer ; Sphinx's Decree) : la restriction ne s'applique
+        // que pendant le prochain tour de ce joueur — pas avant, ni sur les tours des autres.
+        if (e.nextOnly && !(s.turn && s.turn.pid === e.pid && s.turn.n > e.n)) continue;
+        return `Un effet empêche de lancer ce sort.`; // Hope of Ghirapur
+      }
+    }
     for (const o of srcs) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgnc') continue; const p = st.fg; const cs = p.Caster || 'Player';
       // Une restriction statique vaut par défaut sur le champ de bataille, pas dans la main de sa source.
@@ -8349,7 +8356,7 @@
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
-    RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage'],
+    RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage', 'NextTurnForEachPlayer'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
@@ -9495,6 +9502,12 @@
         && only(st, ['Mode', 'ValidCard', 'Caster', 'Description'])) out.push({ k: 'noCast', st });
       else if (st.Mode === 'CantBeCast' && /^(?:Opponent|Player\.Opponent|Player\.Other)$/.test(String(st.Caster || '')) && !p.RememberObjects && fgKnown(st.ValidCard || 'Card')
         && only(st, ['Mode', 'ValidCard', 'Caster', 'Description'])) out.push({ k: 'noCastOpp', st });
+      // « each opponent can't cast instant or sorcery spells during that player's next turn » (Azor, the Lawbringer ;
+      // Sphinx's Decree) : l'effet appartient au joueur retenu par RepeatEach (EffectOwner$ Remembered), et
+      // Caster$ You désigne ce propriétaire de l'effet — pas le contrôleur de la source.
+      else if (st.Mode === 'CantBeCast' && /^You$/.test(String(st.Caster || '')) && /^Remembered$/.test(String(p.EffectOwner || ''))
+        && fgKnown(st.ValidCard || 'Card')
+        && only(st, ['Mode', 'ValidCard', 'Caster', 'Description'])) out.push({ k: 'noCastRem', st });
       // « For each planeswalker you control, you may activate one of its loyalty abilities once this turn » (The Chain Veil)
       else if (st.Mode === 'NumLoyaltyAct' && /^(?:1|True)$/.test(st.Additional || '') && only(st, ['Mode', 'ValidCard', 'Additional', 'Description'])) out.push({ k: 'loyX', st });
       // « You may activate CARDNAME's loyalty ability two more times this turn » (Comet, Stellar Pup) :
@@ -12675,6 +12688,7 @@
           if (p.ClearRemembered === 'True') me.fgMem = [];
           if (!each.length) { if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: ctx.ti || 0, last: ctx.last }); return; }
           const bodyCh = cardOf(me.id) || me;
+          if (p.NextTurnForEachPlayer === 'True') for (const e of each) e.ntf = true;
           it.fgRE = { each, i: 0, sc, sub: p.RepeatSubAbility, main: p.SubAbility || null, ctx, me, src: me, lki: ctx.lki || [], ti: ctx.ti || 0, last: ctx.last,
             optEach: p.RepeatOptionalForEachPlayer === 'True', optMsg: p.RepeatOptionalMessage || '',
             hadCh: Object.prototype.hasOwnProperty.call(bodyCh, 'chosenType'), oldCh: bodyCh.chosenType };
@@ -13567,6 +13581,14 @@
             if (k === 'noCastOpp') for (const q of living(s).filter((x) => x !== ctrl)) {
               s.fgEff = (s.fgEff || []).concat({ k: 'noCast', pid: q, fg: st.ValidCard || 'Card', ctrl, srcId: me.id, until, exp: ctrl, n: n0 });
               L(s, ctrl, `${pn(s, q)} ne peut pas lancer de sorts ${/nonCreature/i.test(String(st.ValidCard)) ? 'non-créature ' : ''}${until ? DUR[until] : 'ce tour-ci'} (§0).`, [me.key], 'sys');
+            }
+            if (k === 'noCastRem') { // « each opponent can't cast … during that player's next turn » (Azor, the Lawbringer ; Sphinx's Decree)
+              const q = ctx.remP != null ? ctx.remP : ((it.fgMemP || [])[0] != null ? it.fgMemP[0] : null);
+              if (q != null && s.players[q]) {
+                const ntf = !!ctx.ntf;
+                s.fgEff = (s.fgEff || []).concat({ k: 'noCast', pid: q, fg: st.ValidCard || 'Card', ctrl, srcId: me.id, until: ntf ? 'next' : until, exp: ctrl, n: n0, nextOnly: ntf });
+                L(s, ctrl, `${pn(s, q)} ne peut pas lancer de sorts${/nonCreature/i.test(String(st.ValidCard)) ? ' non-créature' : ''} ${ntf ? 'lors de son prochain tour' : (until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci')} (§0).`, [me.key], 'sys');
+              }
             }
             if (k === 'tyRem') { // « for as long as that land has a counter on it, it loses all land types and abilities and has "…" » (Ultima)
               const id = 'c' + s.nextId++;

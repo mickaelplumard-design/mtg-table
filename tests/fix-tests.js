@@ -43907,5 +43907,136 @@ t('Aven Heartstabber : cinq valeurs de mana différentes dans votre cimetière �
   return true;
 });
 
+// 1236. Avenger of the Fallen : « Mobilize X, where X is the number of creature cards in your graveyard » —
+// le mot-clé à X est converti en texte de règles relu par parseTriggers, et X est évalué à la résolution
+// (qtyRewrite + qtyOf) : X jetons 1/1 rouges Guerrier engagés et attaquants, sacrifiés à la prochaine étape de fin.
+// Seules les cartes de créature de VOTRE cimetière comptent (ni les éphémères, ni celles de l'adversaire).
+t('Avenger of the Fallen : Mobilize X — X jetons selon les cartes de créature dans votre cimetière', () => {
+  const forgeAvenger = ['Name:Avenger of the Fallen', 'K:Deathtouch', 'K:Mobilize:X', 'SVar:X:Count$ValidGraveyard Creature.YouOwn'].join('\n');
+  const dbA = Object.assign({}, db, {
+    avenger: { key: 'avenger', name: 'Avenger of the Fallen', type: 'Creature — Human Warrior', power: '2', toughness: '4', cmc: 3,
+      text: 'Deathtouch\nMobilize X, where X is the number of creature cards in your graveyard. (Whenever this creature attacks, create X tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)',
+      forge: forgeAvenger },
+    av_cre1: { key: 'av_cre1', name: 'Créature au cimetière 1', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    av_cre2: { key: 'av_cre2', name: 'Créature au cimetière 2', type: 'Creature — Elf', power: '1', toughness: '1', cmc: 1, text: '' },
+    av_ins: { key: 'av_ins', name: 'Éphémère au cimetière', type: 'Instant', cmc: 1, text: '' },
+    av_cre_foe: { key: 'av_cre_foe', name: 'Créature adverse au cimetière', type: 'Creature — Goblin', power: '2', toughness: '2', cmc: 2, text: '' },
+  });
+  const attaquer = (s, av) => {
+    s.turn = { pid: 'A', n: 36, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: av, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    for (let i = 0; i < 8 && ((s.stack || []).length || (s.choices || []).length); i++) H.act(s, 'A', { type: 'pass' });
+    H.resolve(s, 6);
+  };
+  const jetons = (s, n0) => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && +c.id.slice(1) >= n0);
+  // deux créatures + un éphémère dans le cimetière de A, une créature dans celui de B : X = 2
+  const s = H.game(dbA); s.players.A.deck = {}; s.players.B.deck = {};
+  const av = H.add(s, 'A', 'avenger', 'battlefield');
+  H.add(s, 'A', 'av_cre1', 'graveyard'); H.add(s, 'A', 'av_cre2', 'graveyard'); H.add(s, 'A', 'av_ins', 'graveyard');
+  H.add(s, 'B', 'av_cre_foe', 'graveyard');
+  const i0 = MT.Rules.info(s.db, s.cards[av]);
+  if (!i0.trig.some((x) => x.ev === 'attacks')) return 'le mot-clé Mobilize X doit produire un déclencheur d’attaque : ' + JSON.stringify(i0.trig);
+  const n0 = s.nextId;
+  attaquer(s, av);
+  let tk = jetons(s, n0);
+  if (tk.length !== 2) return `deux cartes de créature dans votre cimetière : 2 jetons attendus, ${tk.length} obtenu(s) — ${H.log(s, 8).join(' | ')}`;
+  const t0 = tk[0];
+  if (String(t0.key).indexOf('1/1 red warrior') < 0) return 'jeton attendu 1/1 rouge Guerrier : ' + t0.key;
+  if (!t0.tapped) return 'les jetons de Mobilize doivent arriver engagés';
+  if (!s.combat || s.combat.attackers[t0.id] !== 'B') return 'les jetons doivent arriver attaquants (défenseur B) : ' + JSON.stringify(s.combat && s.combat.attackers);
+  const sac = (s.delayed || []).filter((d) => d.end && tk.some((x) => x.id === d.id));
+  if (sac.length !== 2) return 'les deux jetons doivent être programmés pour être sacrifiés à la prochaine étape de fin : ' + JSON.stringify(s.delayed);
+  // aucun cimetière garni : X = 0, aucun jeton
+  const s0 = H.game(dbA); s0.players.A.deck = {}; s0.players.B.deck = {};
+  const av0 = H.add(s0, 'A', 'avenger', 'battlefield');
+  const n00 = s0.nextId;
+  attaquer(s0, av0);
+  if (jetons(s0, n00).length !== 0) return 'cimetière sans créature : X = 0, aucun jeton attendu : ' + jetons(s0, n00).length;
+  return true;
+});
+
+// 1237. Azor, the Lawbringer : « When Azor enters, each opponent can't cast instant or sorcery spells during
+// that player's next turn » (Forge RepeatEach NextTurnForEachPlayer$ True + EffectOwner$ Remembered + CantBeCast
+// Caster$ You) et « Whenever Azor attacks, you may pay {X}{W}{U}{U}. If you do, you gain X life and draw X cards ».
+// La restriction ne s'applique qu'au joueur visé et seulement pendant SON prochain tour ; le coût {X} se choisit.
+t("Azor, the Lawbringer : chaque adversaire ne lance plus d'éphémère/rituel à son prochain tour, et le paiement {X}{W}{U}{U} à l'attaque", () => {
+  const forgeAzor = [
+    'Name:Azor, the Lawbringer',
+    'K:Flying',
+    "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChange | TriggerDescription$ When CARDNAME enters, each opponent can't cast instant or sorcery spells during that player's next turn.",
+    "SVar:TrigChange:DB$ RepeatEach | RepeatPlayers$ Player.Opponent | NextTurnForEachPlayer$ True | RepeatSubAbility$ DBEffect | SpellDescription$ Each opponent can't cast instant or sorcery spells during that player's next turn.",
+    'SVar:DBEffect:DB$ Effect | StaticAbilities$ STCantBeCast | EffectOwner$ Remembered',
+    "SVar:STCantBeCast:Mode$ CantBeCast | ValidCard$ Instant,Sorcery | Caster$ You | Description$ You can't cast instant or sorcery spells.",
+    "T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigDraw | TriggerDescription$ Whenever NICKNAME attacks, you may pay {X}{W}{U}{U}. If you do, you gain X life and draw X cards.",
+    'SVar:TrigDraw:AB$ GainLife | Cost$ X W U U | Defined$ You | LifeAmount$ X | SubAbility$ DBDraw | SpellDescription$ You gain X life and draw X cards.',
+    'SVar:DBDraw:DB$ Draw | NumCards$ X',
+    'SVar:X:Count$xPaid',
+  ].join('\n');
+  const dbA = Object.assign({}, db, {
+    azor: { key: 'azor', name: 'Azor, the Lawbringer', type: 'Legendary Creature — Sphinx', power: '6', toughness: '6', cmc: 6,
+      text: "Flying\nWhen Azor, the Lawbringer enters, each opponent can't cast instant or sorcery spells during that player's next turn.\nWhenever Azor, the Lawbringer attacks, you may pay {X}{W}{U}{U}. If you do, you gain X life and draw X cards.",
+      forge: forgeAzor },
+  });
+  const cov = MT.Rules.coverage(dbA, 'azor');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  // --- déclencheur d'entrée : « chaque adversaire … pendant SON prochain tour » ---
+  const s = H.game(dbA);
+  for (let i = 0; i < 8; i++) { H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'B', k('Forest'), 'library'); }
+  s.turn = { pid: 'A', n: 1, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 2; i++) H.add(s, 'B', k('Forest'), 'battlefield');
+  H.add(s, 'B', k('Mountain'), 'battlefield');
+  H.add(s, 'A', k('Mountain'), 'battlefield');
+  const boltB = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const bearsB = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  const boltA = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const az = H.add(s, 'A', 'azor', 'hand');
+  H.act(s, 'A', { type: 'cast', id: az, free: true }); H.resolve(s);
+  if (H.zone(s, az) !== 'battlefield') return 'Azor n’est pas arrivé sur le champ de bataille : ' + H.zone(s, az);
+  // avant le prochain tour de B, B peut encore lancer son éphémère (la restriction n'est pas encore active)
+  const avant = MT.Rules.castCheck(s, 'B', boltB, { force: true });
+  if (!avant.ok) return 'B doit pouvoir lancer son éphémère avant son prochain tour : ' + avant.why;
+  // au tour suivant de B : éphémère bloqué, créature toujours lançable, A (non visé) libre
+  H.nextTurn(s);
+  if (!s.turn || s.turn.pid !== 'B') return 'tour de B attendu, tour de ' + (s.turn && s.turn.pid);
+  const pendant = MT.Rules.castCheck(s, 'B', boltB, { force: true });
+  if (pendant.ok !== false || !/empêche de lancer/.test(String(pendant.why || ''))) return 'B devrait être bloqué pendant SON prochain tour : ' + pendant.ok + ' ' + pendant.why;
+  const cre = MT.Rules.castCheck(s, 'B', bearsB, { force: true });
+  if (!cre.ok) return 'la créature doit rester lançable : ' + cre.why;
+  const aOk = MT.Rules.castCheck(s, 'A', boltA, { force: true });
+  if (!aOk.ok) return 'A ne doit pas être touché par la restriction : ' + aOk.why;
+  // après le tour de B, la restriction est tombée
+  H.nextTurn(s);
+  const apres = MT.Rules.castCheck(s, 'B', boltB, { force: true });
+  if (!apres.ok) return 'la restriction devrait être tombée après le tour de B : ' + apres.why;
+  // --- déclencheur d'attaque : payer {X}{W}{U}{U} avec X choisi (2) ---
+  const s2 = H.game(dbA);
+  for (let i = 0; i < 10; i++) H.add(s2, 'A', k('Forest'), 'library');
+  s2.turn = { pid: 'A', n: 5, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const az2 = H.add(s2, 'A', 'azor', 'battlefield');
+  const lands = [].concat(H.lands(s2, 'A', k('Plains'), 2), H.lands(s2, 'A', k('Island'), 3));
+  const hand0 = s2.players.A.zones.hand.length, lib0 = s2.players.A.zones.library.length, life0 = s2.players.A.life;
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: az2, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  let ch = null;
+  for (let i = 0; i < 12 && !ch; i++) {
+    ch = (s2.choices || []).find((c) => c.op && (c.op.op === 'fgXCost' || c.op.op === 'fgXGen'));
+    if (!ch) H.act(s2, (s2.prio && s2.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!ch) return 'aucune question de paiement {X}{W}{U}{U} à l’attaque : ' + JSON.stringify((s2.log || []).slice(-4).map((l) => l.msg));
+  if (JSON.stringify(ch.options) !== JSON.stringify(['0', '1', '2'])) return 'montants proposés = ' + JSON.stringify(ch.options) + ' (2 attendant, 5 terrains : 2 blancs, 3 bleus)';
+  MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, value: '2' });
+  H.resolve(s2);
+  if (s2.players.A.life !== life0 + 2) return 'A doit gagner 2 PV : ' + life0 + ' → ' + s2.players.A.life;
+  if (s2.players.A.zones.hand.length !== hand0 + 2) return 'A doit piocher 2 cartes : ' + hand0 + ' → ' + s2.players.A.zones.hand.length;
+  if (s2.players.A.zones.library.length !== lib0 - 2) return 'bibliothèque de A : ' + lib0 + ' → ' + s2.players.A.zones.library.length;
+  const tapped = lands.filter((id) => s2.cards[id].tapped).length;
+  if (tapped !== 5) return tapped + ' terrain(s) engagé(s) au lieu de 5 ({2}{W}{U}{U})';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
