@@ -42663,5 +42663,73 @@ t('Iron Mastiff : un d20 par joueur attaqué, seul le plus haut compte, puis tab
   return true;
 });
 
+// 1094. Krenko's Buzzcrusher : « for each player, destroy up to one nonbasic land that player controls. For each
+//       land destroyed this way, its controller may search their library for a basic land card, put it onto the
+//       battlefield tapped, then shuffle. » — RepeatEach sur les joueurs + ChooseCard Optional/ImprintChosen,
+//       Destroy RememberDestroyed, ChangeZone DefinedPlayer$ RememberedController.
+t("Krenko's Buzzcrusher : un terrain non-base détruit par joueur, chaque contrôleur cherche une base engagée", () => {
+  const FB = `Name:Krenko's Buzzcrusher
+ManaCost:2 R R
+Types:Artifact Creature Insect Thopter
+PT:4/4
+K:Flying
+K:Trample
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ DBForEach | TriggerDescription$ When CARDNAME enters, for each player, destroy up to one nonbasic land that player controls. For each land destroyed this way, its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.
+SVar:DBForEach:DB$ RepeatEach | RepeatPlayers$ Player | RepeatSubAbility$ DBChoose | SubAbility$ DBDestroy
+SVar:DBChoose:DB$ ChooseCard | ChoiceZone$ Battlefield | Amount$ 1 | Choices$ Land.nonBasic+RememberedPlayerCtrl | Optional$ True | ImprintChosen$ True | ChoiceTitle$ Choose up to one nonbasic land this player controls
+SVar:DBDestroy:DB$ Destroy | Defined$ Imprinted | RememberDestroyed$ True | SubAbility$ DBSearch
+SVar:DBSearch:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | Tapped$ True | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land | DefinedPlayer$ RememberedController | Optional$ True | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True`;
+  const KB = 'test:buzzcrusher';
+  const db2 = Object.assign({}, db, {
+    [KB]: { key: KB, name: "Krenko's Buzzcrusher", type: 'Artifact Creature — Insect Thopter', power: '4', toughness: '4', cmc: 4, cost: '{2}{R}{R}', layout: 'normal',
+      text: "Flying, trample\nWhen this creature enters, for each player, destroy up to one nonbasic land that player controls. For each land destroyed this way, its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+      forge: FB },
+  });
+  const cov = MT.Rules.coverage(db2, KB);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) Les deux joueurs ont un terrain non-base : un seul choix par joueur, puis destruction et recherche.
+  let s = H.game(db2);
+  const cr = H.add(s, 'A', KB, 'battlefield');
+  const ct = H.add(s, 'A', k('Command Tower'), 'battlefield');
+  const rt = H.add(s, 'B', k('Reliquary Tower'), 'battlefield');
+  const fA = H.add(s, 'A', k('Forest'), 'library');
+  const iB = H.add(s, 'B', k('Island'), 'library');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[cr], pid: 'A', from: 'hand', to: 'battlefield' });
+  for (let i = 0; i < 30 && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  let q = (s.choices || [])[0];
+  if (!q || q.kind !== 'multi' || !q.items.some((x) => x.v === ct)) return 'premier choix (terrain de A) : ' + JSON.stringify(q && q.items && q.items.map((x) => x.label));
+  H.multiValues = [ct]; H.answer(s); H.multiValues = null;
+  q = (s.choices || [])[0];
+  if (!q || q.kind !== 'multi' || !q.items.some((x) => x.v === rt)) return 'second choix (terrain de B) : ' + JSON.stringify(q && q.items && q.items.map((x) => x.label));
+  H.multiValues = [rt]; H.answer(s); H.multiValues = null;
+  if (H.zone(s, ct) !== 'graveyard' || H.zone(s, rt) !== 'graveyard') return 'terrains non détruits : Command Tower ' + H.zone(s, ct) + ', Reliquary Tower ' + H.zone(s, rt);
+  if (!s.players.A.search || !s.players.B.search) return 'fenêtres de recherche absentes (A ' + !!s.players.A.search + ', B ' + !!s.players.B.search + ')';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: fA });
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: iB });
+  if (H.zone(s, fA) !== 'battlefield' || !s.cards[fA].tapped) return 'Forest de A : ' + H.zone(s, fA) + ', engagé=' + (s.cards[fA] || {}).tapped;
+  if (H.zone(s, iB) !== 'battlefield' || !s.cards[iB].tapped) return 'Island de B : ' + H.zone(s, iB) + ', engagé=' + (s.cards[iB] || {}).tapped;
+  // 2) « jusqu'à un » : A ne choisit rien, garde son terrain et ne cherche pas ; B est détruit et cherche.
+  s = H.game(db2);
+  const cr2 = H.add(s, 'A', KB, 'battlefield');
+  const ct2 = H.add(s, 'A', k('Command Tower'), 'battlefield');
+  const rt2 = H.add(s, 'B', k('Reliquary Tower'), 'battlefield');
+  const iB2 = H.add(s, 'B', k('Island'), 'library');
+  H.add(s, 'A', k('Forest'), 'library');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[cr2], pid: 'A', from: 'hand', to: 'battlefield' });
+  for (let i = 0; i < 30 && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  H.multiValues = ['none']; H.answer(s); H.multiValues = null;
+  q = (s.choices || [])[0];
+  if (!q || !q.items.some((x) => x.v === rt2)) return 'second choix attendu pour B : ' + JSON.stringify(q && q.items && q.items.map((x) => x.label));
+  H.multiValues = [rt2]; H.answer(s); H.multiValues = null;
+  if (H.zone(s, ct2) !== 'battlefield') return 'Command Tower de A détruit alors que A a refusé : ' + H.zone(s, ct2);
+  if (H.zone(s, rt2) !== 'graveyard') return 'Reliquary Tower de B non détruit : ' + H.zone(s, rt2);
+  if (s.players.A.search) return 'A a une fenêtre de recherche sans avoir eu de terrain détruit';
+  if (!s.players.B.search) return 'B n’a pas de fenêtre de recherche';
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: iB2 });
+  if (H.zone(s, iB2) !== 'battlefield' || !s.cards[iB2].tapped) return 'Island de B : ' + H.zone(s, iB2) + ', engagé=' + (s.cards[iB2] || {}).tapped;
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
