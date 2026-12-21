@@ -1457,6 +1457,9 @@
     if (p.Event === 'LifeReduced' && only(['ValidPlayer', 'PlayerTurn']) && p.PlayerTurn === 'True' && /^(Opponent|Player)$/.test(p.ValidPlayer || '') && body && body.DB === 'ReplaceEffect' && body.VarName === 'Amount' && /\/Twice$/.test(body.VarValue || '')) return { k: 'lifered' };
     // « If you would proliferate, proliferate twice instead » (Tekuthal)
     if (p.Event === 'Proliferate' && only(['ValidPlayer']) && p.ValidPlayer === 'You' && body && body.DB === 'ReplaceEffect' && body.VarName === 'Num' && /\/Twice$/.test(body.VarValue || '') && !body.SubAbility) return { k: 'prolif' };
+    // « If you would scry a number of cards, scry that many cards plus one instead » (Kenessos) : remplacement
+    // porté par une statique Forge (Event$ Scry, VarName$ Num, ReplaceCount$Num/Plus.N) lu par fgRepls('scry')
+    if (p.Event === 'Scry' && only(['ValidPlayer']) && /^(You|Player)$/.test(p.ValidPlayer || 'You') && body && body.DB === 'ReplaceEffect' && body.VarName === 'Num' && !body.SubAbility && val(body.VarValue)) return Object.assign({ k: 'scry' }, val(body.VarValue));
     // « Stun counters can't be removed from permanents your opponents control » (Fear of Sleep Paralysis)
     if (p.Event === 'RemoveCounter' && p.Layer === 'CantHappen' && !p.ReplaceWith && only(['ValidCard', 'ValidCounterType', 'Layer']) && okSpec(p.ValidCard) && /^[A-Z0-9]+$/.test(p.ValidCounterType || '')) return { k: 'rmctr' };
     // « As long as you control a creature, if damage dealt to a planeswalker you control of the chosen type
@@ -8822,7 +8825,7 @@
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'RememberSource', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden', 'ValidDescription'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'AttachedToPlayer', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'ChoiceZone', 'Amount', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'NoReveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DifferentNames', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust', 'MaxTotalTargetCMC'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'AttachedToPlayer', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'ChoiceZone', 'Amount', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'NoReveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DifferentNames', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust', 'MaxTotalTargetCMC', 'OptionalPrompt'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect', 'ExileFaceDown'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed', 'ShowSacrificedCards'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber', 'UnlessType'],
     Tap: ['ETB', 'Defined', 'Tapper', 'CardChoices', 'AnyNumber', 'ChoiceAmount', 'RememberTapped'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'RememberCounteredSA', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted', 'ClearNamedCard'],
@@ -8835,7 +8838,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'], Assimilate: ['TgtZone', 'ValidTgts', 'ValidTgtsDesc'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage', 'NextTurnForEachPlayer'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair', 'Choser'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'RememberMovedToZone', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair', 'Choser'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll', 'StoreResults', 'RerollResults'],
@@ -10912,7 +10915,7 @@
       // « You may … » (Optional, ou OptionalDecider du déclencheur pour le premier effet) — sauf « you may choose new targets ».
       // Sauf aussi le Dig « regarde la carte du dessus, tu peux la mettre en jeu engagée » : le cas `Dig` pose sa
       // propre question courte et gère le refus (DestinationZone2), une question générique en plus ferait doublon.
-      const fgDigLand1 = p.DB === 'Dig' && p.Optional === 'True' && p.DestinationZone === 'Battlefield'
+      const fgDigLand1 = fgApi(p) === 'Dig' && p.Optional === 'True' && p.DestinationZone === 'Battlefield'
         && (!p.DigNum || p.DigNum === '1') && (!p.ChangeNum || p.ChangeNum === '1' || p.ChangeNum === 'All');
       // `Play` avec Optional porte sa propre question et reprend la suite lui-même (Sunbird's Invocation : le
       // reste des cartes révélées part au fond que le joueur accepte ou non) — la question générique ferait doublon.
@@ -13990,14 +13993,16 @@
             if (n === 1 && m === 1 && !libTop && !libBot && p.Optional === 'True' && p.DestinationZone === 'Battlefield' && q === chs) {
               const id0 = top[0]; const c0 = s.cards[id0];
               const ok0 = fgValid(s, me, p.ChangeValid || 'Card', { card: c0 });
+              const rem2 = p.RememberMovedToZone === '2'; // « RememberMovedToZone$ 2 » : les cartes restées dans la zone 2 (le reste) sont retenues
               L(s, chs, `🔎 ${pn(s, chs)} regarde la carte du dessus de sa bibliothèque.`, [], 'sys');
               if (ok0 && p.Reveal === 'True') L(s, chs, `👁 ${pn(s, chs)} révèle §0.`, [c0.key]);
-              if (ok0) addAsk(s, chs, `Mettre ${St().cardName(s, c0)} sur le champ de bataille${p.Tapped === 'True' ? ' engagée' : ''} ?`, { op: 'fgDigLand', id: id0, tapped: p.Tapped === 'True', rest, it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, me.key);
+              if (ok0) addAsk(s, chs, `Mettre ${St().cardName(s, c0)} sur le champ de bataille${p.Tapped === 'True' ? ' engagée' : ''} ?`, { op: 'fgDigLand', id: id0, tapped: p.Tapped === 'True', rest, rem: rem2, it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, me.key);
               else {
                 const pasT = /^Land$/i.test(String(p.ChangeValid || '')) ? 'Ce n’est pas un terrain' : 'La carte ne correspond pas';
                 if (rest === 'hand') { St().moveCard(s, q, id0, { zone: 'hand' }, true); L(s, chs, `${pasT} : ${pn(s, chs)} met la carte dans sa main.`, [], 'sys'); }
                 else if (rest === 'gy') { St().moveCard(s, q, id0, { zone: 'graveyard' }, true); L(s, chs, `${pasT} : la carte va au cimetière.`, [], 'sys'); }
                 else L(s, chs, `${pasT} : la carte reste sur le dessus de sa bibliothèque.`, [], 'sys');
+                if (rem2 && me) me.fgMem = (me.fgMem || []).concat([id0]);
                 if (p.SubAbility) { const fe0 = fgEntry(s, it); if (fe0) forgeRun(s, it, fe0.sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti, cpaid: p.SubAbility }); }
               }
               break;
@@ -14047,12 +14052,14 @@
                 const quoi = `${top.length > 1 ? 'les ' + top.length + ' cartes' : 'la carte'} du dessus`;
                 L(s, ctrl, `${pn(s, ctrl)} ${verb} ${quoi}${q !== ctrl ? ' de la bibliothèque de ' + pn(s, q) : ''}${got.length && !libTop && !libBot && p.DestinationZone !== 'Exile' ? ' et prend ' + keys.map((_, k) => '§' + k).join(', ') : libTop ? ' (elles restent dessus, dans le même ordre)' : libBot ? ' (au-dessous, dans le même ordre)' : p.DestinationZone === 'Exile' ? '' : ' (aucune carte prise)'}.`, libTop || libBot ? [] : keys);
               }
-              digRest(s, ctrl, top, rest, q); continue;
+              digRest(s, ctrl, top, rest, q);
+              if (p.RememberMovedToZone === '2' && me) me.fgMem = (me.fgMem || []).concat(top.filter((id) => !got.includes(id)));
+              continue;
             }
             if (libPids.length > 1 && qi > 0) break; // fouille AVEC choix : une fenêtre par joueur n'existe pas (aucune carte du corpus)
             const wait = !!p.RememberChanged || (!!p.SubAbility && (libTop || libBot)); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
             if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top);
-            startDig(s, chs, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, mayLook: p.WithMayLook === 'True' && p.DestinationZone === 'Exile' && p.ExileFaceDown === 'True', srcId: (p.DestinationZone === 'Exile' || p.ExileFaceDown === 'True') && /ExiledWithEffectSource/.test(String((s.db[me.key] || {}).forge || '')) ? me.id : undefined, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startDig(s, chs, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, remRest: p.RememberMovedToZone === '2' ? me.id : null, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, mayLook: p.WithMayLook === 'True' && p.DestinationZone === 'Exile' && p.ExileFaceDown === 'True', srcId: (p.DestinationZone === 'Exile' || p.ExileFaceDown === 'True') && /ExiledWithEffectSource/.test(String((s.db[me.key] || {}).forge || '')) ? me.id : undefined, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
           }
           break;
@@ -19194,7 +19201,7 @@
         const d = NAMED_TOKENS[m[2].toLowerCase()]; makeTokens(s, it.ctxPid || ctrl, Object.assign({ key: 'tok:named:' + m[2].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it));
       }],
       // « Scry 2 » mais aussi « … and you scry X » (Alibou, The Scarab God) : la clause arrive avec son sujet
-      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; const sv = /surveil/i.test(m[0]); p.peek = p.zones.library.slice(0, N(m[1], it) + (sv ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0)); p.survIds = sv ? p.peek.slice() : null; fire(s, sv ? 'F:Surveil' : 'F:Scry', { pid: ctrl, scryN: p.peek.length }); }],
+      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; const sv = /surveil/i.test(m[0]); const n0 = N(m[1], it) + (sv ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0); const nScry = sv ? n0 : fgApplyN(n0, fgRepls(s, 'scry').filter(([o, q]) => fgValid(s, o, q.ValidPlayer || 'You', { pid: ctrl }))); if (!sv && nScry > n0) L(s, ctrl, `${pn(s, ctrl)} scry ${nScry} au lieu de ${n0} (remplacement).`, [], 'sys'); p.peek = p.zones.library.slice(0, nScry); p.survIds = sv ? p.peek.slice() : null; fire(s, sv ? 'F:Surveil' : 'F:Scry', { pid: ctrl, scryN: p.peek.length }); }],
       [/^look at the top NW cards of your library(.*)$/, (m) => {
         const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it)); lastLook = it.look = { pid: ctrl, top: p.peek.slice() };
         if (/^,? then put them back in any order$/.test(m[2])) { if (lastLook.top.length > 1) { startDig(s, ctrl, lastLook.top, { what: 'card', n: lastLook.top.length, dest: 'top' }, it); s.players[ctrl].search.hold = true; } }
@@ -21408,7 +21415,7 @@
     const p = s.players[pid];
     const spec = cardSpec(o.what);
     p.searching = true; p.peek = top.slice();
-    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null, atkPid: o.atkPid || null, libPid: o.libPid || null, fd: !!o.fd, withCtr: o.withCtr || null }, spec);
+    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null, remRest: o.remRest || null, atkPid: o.atkPid || null, libPid: o.libPid || null, fd: !!o.fd, withCtr: o.withCtr || null }, spec);
     if (o.dp) Object.assign(p.search, { dp: true, powP: [] }); // forces différentes : forces déjà choisies
     if (o.srcId) p.search.srcId = o.srcId; // « cards exiled with CARDNAME » (Urianger) : la carte exilée garde sa source
     if (o.mayLook) p.search.mayLook = true; // WithMayLook$ True (Urianger) : le propriétaire peut regarder la carte exilée face cachée
@@ -21600,7 +21607,9 @@
       const kt = sp.toTop.filter((id) => s.cards[id]); for (const id of kt.slice().reverse()) s.players[LQ].zones.library.unshift(id); // remis dessus dans l'ordre choisi
       if (kt.length) L(s, pid, `${pn(s, pid)} remet ${kt.length} carte(s) sur sa bibliothèque dans l’ordre choisi.`);
       else if (!sp.picked) L(s, pid, `${pn(s, pid)} ne prend rien.`, [], 'sys');
-      digRest(s, pid, sp.top.filter((id) => !kt.includes(id)), sp.rest, LQ); // les cartes remises sur le dessus ne repartent pas au-dessous
+      const restIds0 = sp.top.filter((id) => !kt.includes(id) && s.cards[id] && zoneOf(s, id) === 'library');
+      digRest(s, pid, restIds0, sp.rest, LQ); // les cartes remises sur le dessus ne repartent pas au-dessous
+      if (sp.remRest && s.cards[sp.remRest]) s.cards[sp.remRest].fgMem = (s.cards[sp.remRest].fgMem || []).concat(restIds0);
       if (sp.then) applyEffects(s, sp.then.it, sp.then.text, s.cards[sp.then.srcId] || null);
       if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen);
       return;
@@ -24901,6 +24910,7 @@
       } else if (c0 && o.rest === 'hand') { St().moveCard(s, ch.pid, c0.id, { zone: 'hand' }, true); L(s, ch.pid, `${pn(s, ch.pid)} ne la met pas en jeu : §0 va dans sa main.`, [c0.key]); }
       else if (c0 && o.rest === 'gy') { St().moveCard(s, ch.pid, c0.id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 au cimetière.`, [c0.key]); }
       else if (c0) L(s, ch.pid, `${pn(s, ch.pid)} laisse §0 sur le dessus de sa bibliothèque.`, [c0.key], 'sys');
+      if (c0 && me && o.rem && !yes) me.fgMem = (me.fgMem || []).concat([c0.id]); // RememberMovedToZone$ 2 : la carte restée hors du champ de bataille est retenue
       const fe = me && fgEntry(s, o.it);
       if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
       return true;

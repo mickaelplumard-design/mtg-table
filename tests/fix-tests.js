@@ -47775,5 +47775,75 @@ t('Friday — Karn, le Grand Créateur : artefact face visible en exil mis en ma
   return true;
 });
 
+// Friday — Kenessos, prêtre de Thassa : remplacement « scry N+1 » (Forge Event$ Scry, ReplaceCount$Num/Plus.1)
+// et Dig facultatif RememberMovedToZone$ 2 (la carte laissée sur le dessus est mémorisée pour le ChangeZone facultatif du dessous).
+t('Friday — Kenessos, prêtre de Thassa : scry +1 et carte Kraken mise en jeu ou au-dessous', () => {
+  const KK = 'test:kenessos-priest';
+  const KR = 'test:kraken-test';
+  const OURS = 'test:ours-test';
+  const KFORGE = [
+    'Name:Kenessos, Priest of Thassa',
+    "R:Event$ Scry | ActiveZones$ Battlefield | ValidPlayer$ You | ReplaceWith$ ScryP1 | Description$ If you would scry a number of cards, scry that many cards plus one instead.",
+    'SVar:ScryP1:DB$ ReplaceEffect | VarName$ Num | VarValue$ X',
+    'SVar:X:ReplaceCount$Num/Plus.1',
+    "A:AB$ Dig | Cost$ 3 GU | DigNum$ 1 | ChangeNum$ 1 | Optional$ True | ChangeValid$ Creature.Kraken,Creature.Leviathan,Creature.Octopus,Creature.Serpent | AILogic$ AlwaysConfirm | DestinationZone$ Battlefield | LibraryPosition2$ 0 | RememberMovedToZone$ 2 | SubAbility$ DBBottom | StackDescription$ {p:You} looks at the top card of their library. If it's a Kraken, Leviathan, Octopus, or Serpent creature card, they may put it onto the battlefield. | SpellDescription$ Look at the top card of your library. If it's a Kraken, Leviathan, Octopus, or Serpent creature card, you may put it onto the battlefield.",
+    "SVar:DBBottom:DB$ ChangeZone | ConditionDefined$ Remembered | ConditionPresent$ Card | Defined$ Remembered | Origin$ Library | Destination$ Library | LibraryPosition$ -1 | Optional$ True | OptionalPrompt$ Put that card on the bottom of your library? | SubAbility$ DBCleanup | StackDescription$ If they don't put the card onto the battlefield, they may put it on the bottom of their library. | SpellDescription$ If you don't put the card onto the battlefield, you may put it on the bottom of your library.",
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+  ].join('\n');
+  db[KK] = { key: KK, name: 'Kenessos, Priest of Thassa', type: 'Legendary Creature — Merfolk Cleric', cost: '{1}{U}', cmc: 2, power: '1', toughness: '2', layout: 'normal', faces: null,
+    text: "If you would scry a number of cards, scry that many cards plus one instead.\n{3}{G}{U}, {T}: Look at the top card of your library. If it's a Kraken, Leviathan, Octopus, or Serpent creature card, you may put it onto the battlefield.\nIf you don't put the card onto the battlefield, you may put it on the bottom of your library.", forge: KFORGE };
+  db[KR] = { key: KR, name: 'Kraken de test', type: 'Creature — Kraken', cost: '{2}{U}', cmc: 3, power: '4', toughness: '4', layout: 'normal', faces: null, text: '' };
+  db[OURS] = { key: OURS, name: 'Ours de test', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', layout: 'normal', faces: null, text: '' };
+  const setup = () => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.players.A.zones.library = [];
+    const ken = H.add(s, 'A', KK, 'battlefield');
+    const kr = H.add(s, 'A', KR, 'library');
+    const filler = H.add(s, 'A', OURS, 'library');
+    H.add(s, 'A', OURS, 'library');
+    for (const lk of ['Island', 'Island', 'Forest', 'Forest', 'Forest']) { const l = H.add(s, 'A', k(lk), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+    return { s, ken, kr, filler };
+  };
+  // 1. Remplacement Scry +1 (statique Forge Event$ Scry lue par fgRepls('scry')).
+  {
+    const { s, ken } = setup();
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: KK, targets: [] }, 'Scry 2.', s.cards[ken]);
+    if ((s.players.A.peek || []).length !== 3) return 'scry 2 non remplacé par scry 3 : ' + (s.players.A.peek || []).length;
+    s.players.A.peek = [];
+  }
+  // 2. Kraken : mise sur le champ de bataille acceptée → carte en jeu, pas de question du dessous.
+  {
+    const { s, ken, kr } = setup();
+    H.yes = true;
+    if (!MT.Rules.info(db, s.cards[ken]).acts.length) return 'capacité absente';
+    H.act(s, 'A', { type: 'activate', id: ken, idx: 0 });
+    H.resolve(s);
+    if (H.zone(s, kr) !== 'battlefield') return 'Kraken non mis sur le champ de bataille : ' + H.zone(s, kr);
+    const lg = (s.log || []).map((x) => String(x.msg || x)).join(' | ');
+    if (/À faire à la main|✋/.test(lg)) return '✋ journalisé : ' + lg.slice(-160);
+  }
+  // 3. Refus de la mise en jeu puis oui au-dessous : la carte part sous la bibliothèque.
+  {
+    const { s, ken, kr, filler } = setup();
+    H.act(s, 'A', { type: 'activate', id: ken, idx: 0 });
+    for (let i = 0; i < 30 && !(s.choices || []).length && s.stack.length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    if (!(s.choices || []).length) return 'aucune question posée';
+    const ch1 = s.choices[0];
+    MT.Rules.action(s, ch1.pid, { type: 'choose', cid: ch1.cid, answer: false });
+    for (let i = 0; i < 30 && !(s.choices || []).length && s.stack.length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    if (!(s.choices || []).length) return 'aucune question « au-dessous »';
+    const ch2 = s.choices[0];
+    MT.Rules.action(s, ch2.pid, { type: 'choose', cid: ch2.cid, answer: true });
+    H.resolve(s);
+    if (H.zone(s, kr) !== 'library') return 'Kraken n’est plus dans la bibliothèque : ' + H.zone(s, kr);
+    const lib = s.players.A.zones.library;
+    if (lib[lib.length - 1] !== kr) return 'Kraken pas au-dessous : ordre=' + lib.map((id) => (s.cards[id] || {}).key).join(',');
+    if (lib[0] !== filler) return 'la carte du dessus n’est plus l’Ours : ' + (s.cards[lib[0]] || {}).key;
+    const lg = (s.log || []).map((x) => String(x.msg || x)).join(' | ');
+    if (/À faire à la main|✋/.test(lg)) return '✋ journalisé : ' + lg.slice(-160);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
