@@ -49226,5 +49226,69 @@ t('Parallel Thoughts : 7 cartes exilées face cachée, pile mélangée, remplace
   return true;
 });
 
+// Friday : Phyrexian Portal — « {3} : If your library has ten or more cards in it, target opponent looks at the top ten
+// cards of your library and separates them into two face-down piles. Exile one of those piles. Search the other pile
+// for a card, put it into your hand, then shuffle the rest of that pile into your library. »
+// Forge : AB$ PeekAndReveal (RememberPeeked, NoPeek/NoReveal) → TwoPiles (Separator$ Targeted, FaceDown$ True, Chooser
+// par défaut = le contrôleur) → DBHand (ChangeZone | ChooseFromDefined$ Remembered | Shuffle) et DBExile (Defined$ Remembered).
+t('Friday : Phyrexian Portal — l’adversaire sépare les dix cartes, un tas exilé, l’autre cherché', () => {
+  const key = 't-phyrexian-portal';
+  const forge = 'Name:Phyrexian Portal\n' +
+    'A:AB$ PeekAndReveal | Cost$ 3 | ValidTgts$ Opponent | Defined$ You | PeekAmount$ 10 | RememberPeeked$ True | NoPeek$ True | NoReveal$ True | ConditionCheckSVar$ X | ConditionSVarCompare$ GE10 | SubAbility$ DBTwoPiles | SpellDescription$ If your library has ten or more cards in it, target opponent looks at the top ten cards of your library and separates them into two face-down piles. Exile one of those piles. Search the other pile for a card, put it into your hand, then shuffle the rest of that pile into your library.\n' +
+    'SVar:DBTwoPiles:DB$ TwoPiles | Defined$ You | DefinedCards$ Remembered | Separator$ Targeted | FaceDown$ True | ConditionCheckSVar$ X | ConditionSVarCompare$ GE10 | ChosenPile$ DBHand | UnchosenPile$ DBExile\n' +
+    'SVar:DBHand:DB$ ChangeZone | Origin$ Library | Destination$ Hand | ChangeType$ Card | ChangeNum$ 1 | ChooseFromDefined$ Remembered | Mandatory$ True | Shuffle$ True\n' +
+    'SVar:DBExile:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Exile\n' +
+    'SVar:X:Count$ValidLibrary Card.YouOwn';
+  const text = '{3}: If your library has ten or more cards in it, target opponent looks at the top ten cards of your library and separates them into two face-down piles. Exile one of those piles. Search the other pile for a card, put it into your hand, then shuffle the rest of that pile into your library.';
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Phyrexian Portal', type: 'Artifact', cost: '{3}', cmc: 3, power: null, toughness: null, text, forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length)
+    return 'couverture non vide : ' + JSON.stringify([cov.manual, cov.trigUnknown, cov.other]);
+  const s = H.game(db2); s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 3 };
+  const ph = H.add(s, 'A', key, 'battlefield');
+  const top10 = ['Forest', 'Island', 'Grizzly Bears', 'Swamp', 'Plains', 'Hill Giant', 'Island', 'Forest', 'Swamp', 'Grizzly Bears'].map((n) => H.add(s, 'A', k(n), 'library'));
+  const fillers = ['Mountain', 'Mountain'].map((n) => H.add(s, 'A', k(n), 'library'));
+  H.act(s, 'A', { type: 'activate', id: ph, idx: 0 });
+  const it = (s.stack || []).find((x) => x.needT && x.srcId === ph);
+  if (!it) return 'capacité activée sans attente de cible (pile : ' + JSON.stringify((s.stack || []).map((x) => x.kind)) + ')';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  // 1) l'adversaire ciblé (Bob) sépare les dix cartes en deux tas
+  const chSep = (s.choices || [])[0];
+  if (!chSep || chSep.kind !== 'multi' || chSep.pid !== 'B') return 'la séparation doit être demandée à l’adversaire ciblé (Bob) : ' + JSON.stringify((s.choices || []).map((x) => ({ k: x.kind, pid: x.pid })));
+  if ((chSep.items || []).length !== 10) return 'la séparation doit porter sur 10 cartes : ' + (chSep.items || []).length;
+  if (s.players.A.peek && s.players.A.peek.length) return 'NoPeek$ True : A ne doit pas regarder les cartes';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: chSep.cid, values: [top10[0], top10[1]] });
+  // 2) le contrôleur choisit le tas : les deux tas sont face cachée (aucun nom dévoilé)
+  const chPile = (s.choices || [])[0];
+  if (!chPile || chPile.kind !== 'pick' || chPile.pid !== 'A') return 'le choix du tas doit revenir au contrôleur (A) : ' + JSON.stringify((s.choices || []).map((x) => ({ k: x.kind, pid: x.pid })));
+  if (!(chPile.labels || []).every((l) => /face cachée/.test(l))) return 'piles face cachée : libellés = ' + JSON.stringify(chPile.labels);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: chPile.cid, value: '1' });
+  // 3) le tas choisi (2 cartes) : A en cherche une (la 2e : Island), l'autre reste dans la bibliothèque (mélangée)
+  const chCard = (s.choices || [])[0];
+  if (!chCard || chCard.kind !== 'multi' || chCard.pid !== 'A' || (chCard.items || []).length !== 2) return 'le choix parmi les 2 cartes du tas choisi : ' + JSON.stringify((s.choices || []).map((x) => ({ k: x.kind, pid: x.pid, n: (x.items || []).length })));
+  MT.Rules.action(s, 'A', { type: 'choose', cid: chCard.cid, values: [top10[1]] });
+  H.resolve(s);
+  const hand = s.players.A.zones.hand, ex = s.players.A.zones.exile, lib = s.players.A.zones.library;
+  if (hand.length !== 1 || hand[0] !== top10[1]) return 'la carte cherchée doit aller en main : main=' + JSON.stringify(hand.map((id) => (s.db[s.cards[id].key] || {}).name));
+  const exAtt = top10.slice(2);
+  if (ex.length !== 8 || !exAtt.every((id) => ex.includes(id))) return 'le tas non choisi (8 cartes) doit être exilé : exil=' + JSON.stringify(ex.map((id) => (s.db[s.cards[id].key] || {}).name));
+  if (lib.length !== 3 || lib.filter((id) => s.cards[id].key === k('Forest')).length !== 1 || lib.filter((id) => s.cards[id].key === k('Mountain')).length !== 2)
+    return 'le reste du tas choisi (Forest) + le fond de bibliothèque (2 Mountain) doivent rester en bibliothèque : ' + JSON.stringify(lib.map((id) => (s.db[s.cards[id].key] || {}).name));
+  if (H.log(s, 60).some((l) => /À faire à la main/.test(l))) return 'ligne ✋ alors que la carte doit être entièrement gérée : ' + JSON.stringify(H.log(s, 60));
+  // 4) moins de dix cartes dans la bibliothèque : la capacité ne fait rien
+  const s2 = H.game(db2); s2.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 3 };
+  const ph2 = H.add(s2, 'A', key, 'battlefield');
+  const few = ['Forest', 'Island', 'Mountain', 'Plains', 'Swamp'].map((n) => H.add(s2, 'A', k(n), 'library'));
+  H.act(s2, 'A', { type: 'activate', id: ph2, idx: 0 });
+  const it2 = (s2.stack || []).find((x) => x.needT && x.srcId === ph2);
+  if (!it2) return 'capacité activée sans attente de cible (2e essai)';
+  H.act(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s2);
+  if (s2.players.A.zones.library.length !== 5 || s2.players.A.zones.hand.length || s2.players.A.zones.exile.length)
+    return 'bibliothèque < 10 : rien ne doit bouger (bib=' + s2.players.A.zones.library.length + ' main=' + s2.players.A.zones.hand.length + ' exil=' + s2.players.A.zones.exile.length + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

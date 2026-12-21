@@ -8048,7 +8048,7 @@
   // Choix du tas par le chooser (un adversaire peut d'abord être désigné par le contrôleur, Chooser$ Opponent)
   function pilePick(s, st) { const me = s.cards[st.srcId]; if (!me) return;
     const nm = (l) => l.map((x) => St().cardName(s, s.cards[x])).join(', ') || '(vide)';
-    addPick(s, st.chooser, `${St().cardName(s, me)} : quel tas choisis-tu ?`, ['1', '2'], { op: 'fgPick', what: 'pile', st, it: st.it, srcId: st.srcId, lki: st.lki, ti: st.ti, rest: st.rest }, st.it.key, 0, [st.faceDown ? `Tas 1 : ${st.p1.length} carte(s) face cachée` : 'Tas 1 : ' + nm(st.p1), 'Tas 2 : ' + nm(st.p2)]); }
+    addPick(s, st.chooser, `${St().cardName(s, me)} : quel tas choisis-tu ?`, ['1', '2'], { op: 'fgPick', what: 'pile', st, it: st.it, srcId: st.srcId, lki: st.lki, ti: st.ti, rest: st.rest }, st.it.key, 0, [st.faceDown ? `Tas 1 : ${st.p1.length} carte(s) face cachée` : 'Tas 1 : ' + nm(st.p1), st.faceDown === 'True' ? `Tas 2 : ${st.p2.length} carte(s) face cachée` : 'Tas 2 : ' + nm(st.p2)]); }
   function unlockDoor(s, pid, c, i, paid) {
     c.doors = c.doors || [false, false]; if (c.doors[i]) return; c.doors[i] = true;
     const fc = ((s.db[c.key] || {}).faces || [])[i] || {}; L(s, pid, `🚪 ${pn(s, pid)} déverrouille « ${fc.name} » (§0)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key]);
@@ -10646,7 +10646,7 @@
       for (const k of ['DigNum', 'Num', 'ScryNum', 'Multiplier', 'WithCountersAmount']) if (!fgAmountOk(sc, p[k])) return 'qte ' + p[k];
       if (api === 'Charm') { const ch = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean); if (ch.length < 2) return 'charm'; for (const x of ch) { const w = fgWhy(sc, x); if (w) return 'mode: ' + w; } if (p.CharmNum && !/^\d+$/.test(p.CharmNum) && !fgUniqueModes(sc, p) && !fgAmountOk(sc, p.CharmNum)) return 'charm num'; }
       if (api === 'TwoPiles') {
-        const lib = p.Zone === 'Library' && p.Defined === 'You' && p.DefinedCards === 'Remembered' && p.FaceDown === 'One';
+        const lib = (p.Zone === 'Library' || p.Zone == null) && p.Defined === 'You' && p.DefinedCards === 'Remembered' && /^(One|True)$/.test(String(p.FaceDown || ''));
         if (p.Zone && p.Zone !== 'Battlefield' && !lib) return 'tas ' + p.Zone;
         if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards;
         if (!(/^(You|Opponent)?$/.test(p.Separator || '') || (lib && p.Separator === 'Targeted')) || !/^(You|Opponent)?$/.test(p.Chooser || '')) return 'tas: qui';
@@ -12908,6 +12908,21 @@
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${n > 1 ? 'jusqu’à ' + n + ' cartes' : 'une carte'} à mettre ${to === 'battlefield' ? 'sur le champ de bataille' : 'dans la zone « ' + to + ' »'}.`, items, op, me.key);
             break;
           }
+          // « ChooseFromDefined$ Remembered » (Phyrexian Portal : « search the other pile for a card ») : choisir parmi
+          // les cartes retenues qui sont encore dans la zone d'origine (un tas resté au-dessus de la bibliothèque),
+          // puis les déplacer ; « Shuffle$ True » mélange ensuite la bibliothèque du chercheur.
+          { const cfm = /^Remembered(?:\.(.+))?$/.exec(String(p.ChooseFromDefined || '').trim());
+            if (api === 'ChangeZone' && cfm && from && to) {
+              const n = p.ChangeNum ? Math.max(1, amt('ChangeNum')) : 1;
+              const flt = (p.ChangeType || 'Card') + (cfm[1] ? '.' + cfm[1] : '');
+              const ids = (me.fgMem || []).filter((id) => { const c0 = s.cards[id]; return c0 && zoneOf(s, id) === from && fgValid(s, me, flt, { card: c0 }); });
+              if (!ids.length) { if (p.Shuffle === 'True') St().shuffleLib(s, ctrl); L(s, ctrl, `Aucune carte à choisir parmi les cartes retenues (§0).`, [me.key], 'sys'); break; }
+              const op = { op: 'fgRemPick', n, to, zones: [from], tapped: p.Tapped === 'True', ctrl, gain: p.GainControl === 'True', shuffle: p.Shuffle === 'True', shufWho: ctrl, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null };
+              const items = ids.map((id, j) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: ids.length <= n && j < n }));
+              if (ids.length <= n) { answerMulti(s, { pid: ctrl, items, op }, ids); break; }
+              addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${n > 1 ? 'jusqu’à ' + n + ' cartes' : 'une carte'} parmi les ${ids.length} cartes retenues (tas) → ${to === 'hand' ? 'dans ta main' : to === 'exile' ? 'en exil' : to === 'battlefield' ? 'sur le champ de bataille' : to === 'library' ? 'dans la bibliothèque' : to}.`, items, op, me.key);
+              break;
+            } }
           // « Defined$ TriggeredCard » : la carte du déclencheur (Tergrid : un permanent adverse sacrifié qui revient sous ton contrôle)
           if (api === 'ChangeZone' && /^TriggeredCard/.test(String(p.Defined || '')) && to === 'battlefield' && it.ctxId && s.cards[it.ctxId] && (p.Optional === 'True' || ctx.opt)) {
             const cc = s.cards[it.ctxId];
@@ -15650,7 +15665,11 @@
           addPick(s, ctrl, `${St().cardName(s, me)} : quelle porte ?`, opts, { op: 'fgPick', what: 'door', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, labels);
           return; }
         case 'TwoPiles': { // Fact or Fiction, Liliana of the Veil, Sauron's Ransom
-          const tp = p.Separator === 'Targeted' ? defd('Targeted').find((o) => o.pid)?.pid : players('Targeted')[0]; let pool;
+          // « Separator$ Targeted » (Phyrexian Portal, Atris) : l'adversaire ciblé par le nœud parent — la cible vit dans
+          // ctx.lki / ctx.last (les nœuds de la chaîne n'ont pas leur propre ValidTgts), pas dans players('Targeted')
+          // (que « Defined$ You » du nœud détournerait vers le contrôleur).
+          const tgtP2 = [...(ctx.lki || []), ...(ctx.last || [])].find((t) => t && t.pid && s.players[t.pid]);
+          const tp = p.Separator === 'Targeted' ? (defd('Targeted').find((o) => o.pid)?.pid || (tgtP2 && tgtP2.pid)) : players('Targeted')[0]; let pool;
           const top = /^Top_(\d+)_OfLibrary$/.exec(p.DefinedCards || '');
           if (top) pool = s.players[ctrl].zones.library.slice(0, +top[1]);
           else if (p.Zone === 'Library' && ctx.pilePeek) pool = ctx.pilePeek.filter((id) => s.players[ctrl].zones.library.includes(id));
@@ -15658,9 +15677,9 @@
           else pool = bfCards(s).filter((c) => c.ctrl === (tp || ctrl) && fgValid(s, me, p.ValidCards || 'Card', { card: c })).map((c) => c.id);
           const isOpp = p.Chooser === 'Opponent';
           const chooser = isOpp ? (opps.length === 1 ? opps[0] : null) : p.Chooser === 'You' ? ctrl : p.Defined ? players('You')[0] : tp || ctrl;
-          const seps = p.Separator === 'Targeted' ? opps.filter((q) => q === tp) : p.Separator === 'Opponent' ? opps : [ctrl];
+          const seps = p.Separator === 'Opponent' ? opps : p.Separator === 'Targeted' ? (tp && s.players[tp] ? [tp] : []) : [ctrl];
           if (!pool.length || !seps.length || (isOpp && !opps.length)) break;
-          const st = { pool, chooser, chooserCands: isOpp && opps.length > 1 ? opps : null, sep: seps.length === 1 ? seps[0] : null, seps, chosen: p.ChosenPile || null, unchosen: p.UnchosenPile || null, faceDown: p.FaceDown === 'One', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, ctrl };
+          const st = { pool, chooser, chooserCands: isOpp && opps.length > 1 ? opps : null, sep: seps.length === 1 ? seps[0] : null, seps, chosen: p.ChosenPile || null, unchosen: p.UnchosenPile || null, faceDown: p.FaceDown === 'One' ? 'One' : p.FaceDown === 'True' ? 'True' : '', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, ctrl };
           pilesNext(s, st); return; }
         case 'Incubate': { const n = p.Amount ? amt('Amount') : 1; const times = p.Times ? amt('Times') : 1;
           for (let j = 0; j < times; j++) { const before = new Set(Object.keys(s.cards)); makeTokens(s, ctrl, INCUBATOR, 1, false);
@@ -23629,7 +23648,7 @@
     }
     if (o.op === 'fgPiles') { const st = o.st; const me = s.cards[st.srcId]; if (!me) return; st.p1 = st.pool.filter((x) => values.includes(x)); st.p2 = st.pool.filter((x) => !values.includes(x));
       const nm = (l) => l.map((x) => St().cardName(s, s.cards[x])).join(', ') || '(vide)';
-      L(s, ch.pid, `${pn(s, ch.pid)} sépare en deux tas : ${st.faceDown ? st.p1.length + ' carte(s) face cachée' : nm(st.p1)} / ${nm(st.p2)}.`, [], 'sys');
+      L(s, ch.pid, `${pn(s, ch.pid)} sépare en deux tas : ${st.faceDown ? st.p1.length + ' carte(s) face cachée' : nm(st.p1)} / ${st.faceDown === 'True' ? st.p2.length + ' carte(s) face cachée' : nm(st.p2)}.`, [], 'sys');
       if (!st.chooser && st.chooserCands && st.chooserCands.length) { addPick(s, st.ctrl, `${St().cardName(s, me)} : quel adversaire choisit le tas ?`, st.chooserCands, { op: 'fgPick', what: 'pilechooser', st, it: st.it, srcId: st.srcId, lki: st.lki, ti: st.ti, rest: st.rest }, st.it.key, 0, st.chooserCands.map((q) => pn(s, q))); return; }
       pilePick(s, st); return; }
     if (o.op === 'devour') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return; let k = 0;
@@ -23734,6 +23753,7 @@
       // « … search your graveyard and library …, exile them, then shuffle » (Chandra, Heart of Fire) : changer de
       // zone depuis la bibliothèque mélange celle-ci (Forge ChangeZone le fait par défaut, comme nos recherches).
       if ((o.zones || []).includes('library') && o.to !== 'library') { St().shuffleLib(s, o.ctrl); L(s, o.ctrl, `${pn(s, o.ctrl)} mélange sa bibliothèque.`, [], 'sys'); }
+      if (o.shuffle) St().shuffleLib(s, o.shufWho || ch.pid);
       if (o.rest && o.it) { const me = s.cards[o.srcId]; const fe = fgEntry(s, o.it); if (me && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
       return;
     }
@@ -25233,7 +25253,7 @@
         const sc0 = sagaSc(s, me); if (sc0 && sc0.chap.text) chapterTrig(s, me, k - 1, k); } // saga sans script : le chapitre choisi se déclenche ici
       if (o.what === 'pile') { if (value !== '1' && value !== '2') return false;
         const st = o.st; const ch1 = value === '1' ? st.p1 : st.p2, ch2 = value === '1' ? st.p2 : st.p1;
-        const hiddenPile = st.faceDown && value === '1';
+        const hiddenPile = st.faceDown === 'True' || (st.faceDown === 'One' && value === '1');
         L(s, ch.pid, `${pn(s, ch.pid)} choisit le tas ${value} (${ch1.length} carte(s)).`, hiddenPile ? [] : ch1.map((x) => (s.cards[x] || {}).key).filter(Boolean));
         if (fe && st.chosen) { me.fgMem = ch1.slice(); forgeRun(s, o.it, fe.sc, st.chosen, { me, src: me, lki: o.lki || [], ti: o.ti || 0, hiddenPile }); }
         if (fe && st.unchosen) { me.fgMem = ch2.slice(); forgeRun(s, o.it, fe.sc, st.unchosen, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
