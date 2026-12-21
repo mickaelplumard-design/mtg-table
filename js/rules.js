@@ -487,7 +487,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -626,6 +626,16 @@
           const actP = (it0 && it0.ctxPid != null) ? it0.ctxPid : (o.tp != null ? o.tp : null);
           if (props.includes('TriggeredActivator') || props.includes('TriggeredPlayer')) { if (actP == null || o.pid !== actP) return false; }
           if (props.includes('!TriggeredActivator') || props.includes('!TriggeredPlayer')) { if (actP != null && o.pid === actP) return false; }
+        }
+        // « Attacked$ Player.isMonarch » (Okoye) / « Player.Opponent+isMonarch » : ce joueur est le monarque
+        if (props.some((x) => /^!?isMonarch$/.test(x))) {
+          const mon = o.pid === s.monarch;
+          if (props.includes('isMonarch') && !mon) return false;
+          if (props.includes('!isMonarch') && mon) return false;
+          if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
+          if (props.includes('Opponent') && you) return false;
+          if (props.includes('You') && !you) return false;
+          return true;
         }
         return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x)).every((x) => (x === 'You' ? you : !you));
       }
@@ -840,6 +850,7 @@
           if (!P || !s.turn) return false;
           if (w === 'wasDealtCombatDamageThisTurnBySource') return !!(src && src.id && P.cmbT && P.cmbT.n === s.turn.n && P.cmbT.by && P.cmbT.by[src.id]);
           if (w === 'IsRemembered') return !!(src && (src.fgMemP || []).includes(c.ctrl)); // « Permanent.ControlledBy Player.IsRemembered » (Lightning, Army of One)
+          if (w === 'isMonarch') return c.ctrl === s.monarch; // « Creature.ControlledBy Player.isMonarch » (Azure Fleet Admiral)
           return false;
         }
         { const m = x.match(/^ControlledBy ((?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?)$/); if (m) return fgValid(s, src, m[1], { pid: c.ctrl }); }

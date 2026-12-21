@@ -42819,5 +42819,55 @@ t('Nimble Trapfinder : imblocable si un autre membre du groupe est arrivé ce to
   if (s2.players.A.zones.hand.length !== h1 + 1 || s2.players.A.zones.library.length !== l1 - 1) return 'les blessures de combat n’ont pas fait piocher une carte : main ' + (s2.players.A.zones.hand.length - h1) + ', bibliothèque ' + (s2.players.A.zones.library.length - l1);
   return true;
 });
+// 1104. Okoye, Mighty and Adored : « Whenever that creature attacks the monarch this turn, it gains
+// double strike and trample until end of turn » (Forge Effect | Triggers$ TrigAttacks | Attacked$ Player.isMonarch).
+// Player.isMonarch manquait dans fgKnown et fgValid : le déclencheur de début de combat était refusé
+// (« effet déclencheur Attacks »), le marqueur tombait mais l'effet différé n'était jamais créé.
+t("Okoye, Mighty and Adored : Attacked$ Player.isMonarch déclenche double initiative et piétinement", () => {
+  const dbN = Object.assign({}, db, {
+    okoye: { key: 'okoye', name: 'Okoye, Mighty and Adored', type: 'Legendary Creature — Human Warrior Hero', cost: '{2}{G}{W}', cmc: 4, power: '3', toughness: '3', layout: 'normal',
+      text: 'When Okoye enters, you become the monarch.\nAt the beginning of combat on your turn, put a +1/+1 counter on target creature. Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn.',
+      forge: 'Name:Okoye, Mighty and Adored\nManaCost:2 G W\nTypes:Legendary Creature Human Warrior Hero\nPT:3/3\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMonarch | TriggerDescription$ When NICKNAME enters, you become the monarch.\nSVar:TrigMonarch:DB$ BecomeMonarch\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ At the beginning of combat on your turn, put a +1/+1 counter on target creature. Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn.\nSVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature | CounterType$ P1P1 | CounterNum$ 1 | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | Triggers$ TrigAttacks | RememberObjects$ Targeted | SpellDescription$ Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn.\nSVar:TrigAttacks:Mode$ Attacks | ValidCard$ Creature.IsRemembered | Attacked$ Player.isMonarch | TriggerZones$ Battlefield | Execute$ TrigPump | TriggerDescription$ Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn.\nSVar:TrigPump:DB$ Pump | Defined$ TriggeredAttackerLKICopy | KW$ Double Strike & Trample' },
+  });
+  const cov = MT.Rules.coverage(dbN, 'okoye');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mk = (targetPid) => {
+    const s = H.game(dbN); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const ok = H.add(s, 'A', 'okoye', 'hand');
+    H.act(s, 'A', { type: 'cast', id: ok, free: true }); H.resolve(s);
+    const bear = H.add(s, targetPid, k('Grizzly Bears'), 'battlefield');
+    s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    const it = s.stack[s.stack.length - 1];
+    if (!it || !it.nT) return { s, bear, err: 'le déclencheur de début de combat ne demande aucune cible' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    return { s, bear };
+  };
+  // 1) le monarque est A : sa créature attaque B (pas le monarque) → rien ne se déclenche
+  let r = mk('A'); if (r.err) return r.err;
+  if (r.s.monarch !== 'A') return 'A n’est pas le monarque après l’arrivée : ' + r.s.monarch;
+  if ((r.s.cards[r.bear].counters || {})['+1/+1'] !== 1) return 'pas de marqueur +1/+1 sur la créature ciblée';
+  r.s.turn = { pid: 'A', n: 3, step: 'attackers' }; r.s.prio = { pid: 'A', passed: [] };
+  r.s.cards[r.bear].sick = false; r.s.combat = { attackers: {}, pw: {}, blockers: {}, blocked: {}, declared: false };
+  H.act(r.s, 'A', { type: 'attack', id: r.bear, def: 'B' }); H.act(r.s, 'A', { type: 'confirmAttack' }); H.resolve(r.s);
+  if (MT.Rules.kwOf(r.s, r.s.cards[r.bear])['double strike']) return 'déclenché alors que la créature n’attaque pas le monarque';
+  // 2) B est le monarque : la même créature l’attaque → double initiative et piétinement
+  r = mk('A'); if (r.err) return r.err;
+  r.s.monarch = 'B';
+  r.s.turn = { pid: 'A', n: 3, step: 'attackers' }; r.s.prio = { pid: 'A', passed: [] };
+  r.s.cards[r.bear].sick = false; r.s.combat = { attackers: {}, pw: {}, blockers: {}, blocked: {}, declared: false };
+  H.act(r.s, 'A', { type: 'attack', id: r.bear, def: 'B' }); H.act(r.s, 'A', { type: 'confirmAttack' }); H.resolve(r.s);
+  if (!MT.Rules.kwOf(r.s, r.s.cards[r.bear])['double strike']) return 'pas de double initiative en attaquant le monarque';
+  if (!MT.Rules.kwOf(r.s, r.s.cards[r.bear]).trample) return 'pas de piétinement en attaquant le monarque';
+  // 3) la créature ciblée appartient à l’adversaire et attaque le monarque (vous) → elle est boostée
+  r = mk('B'); if (r.err) return r.err;
+  r.s.turn = { pid: 'B', n: 4, step: 'attackers' }; r.s.prio = { pid: 'B', passed: [] };
+  r.s.cards[r.bear].sick = false; r.s.combat = { attackers: {}, pw: {}, blockers: {}, blocked: {}, declared: false };
+  H.act(r.s, 'B', { type: 'attack', id: r.bear, def: 'A' }); H.act(r.s, 'B', { type: 'confirmAttack' }); H.resolve(r.s);
+  if (!MT.Rules.kwOf(r.s, r.s.cards[r.bear])['double strike'] || !MT.Rules.kwOf(r.s, r.s.cards[r.bear]).trample) return 'la créature adverse attaquant le monarque n’est pas boostée';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
