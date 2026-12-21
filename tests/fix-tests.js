@@ -46169,5 +46169,89 @@ t('Eumidian Wastewaker : chacun défausse ou sacrifie, pioche par terrain mis au
   return true;
 });
 
+// Friday — Experimental Lab // Staff Room (déclencheur) : « turn that creature face up or put a +1/+1 counter on it ».
+// Forge : GenericChoice dont les options portent une condition IsPresent$ sur un objet désigné
+// (PresentDefined$ TriggeredSourceLKICopy) — « Turn it face up » seulement si la créature est face cachée —,
+// SetState Mode$ TurnFaceUp avec Defined$, PutCounter avec Defined$. C'est le contrôleur du déclencheur qui
+// choisit (pas le joueur blessé). Face visible : une seule option légale, appliquée sans question.
+t('Experimental Lab // Staff Room : face visible → marqueur +1/+1 ; face cachée → retourner ou marqueur', () => {
+  const key = 'x:staff-room';
+  const forge = [
+    'Name:Experimental Lab',
+    'T:Mode$ UnlockDoor | ValidPlayer$ You | ValidCard$ Card.Self | ThisDoor$ True | Execute$ TrigManifest | TriggerDescription$ When you unlock this door, manifest dread, then put two +1/+1 counters and a trample counter on that creature.',
+    'SVar:TrigManifest:DB$ ManifestDread | Amount$ 1 | RememberManifested$ True | SubAbility$ DBPutCounters',
+    'SVar:DBPutCounters:DB$ PutCounterAll | ValidCards$ Card.IsRemembered | CounterType$ P1P1 | CounterNum$ 2 | CounterType2$ Trample | CounterNum2$ 1 | SubAbility$ DBCleanup',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+    'AlternateMode:Split',
+    'ALTERNATE',
+    'Name:Staff Room',
+    'T:Mode$ DamageDone | ValidSource$ Creature.YouCtrl | ValidTarget$ Player | CombatDamage$ True | TriggerZones$ Battlefield | Execute$ TrigChoose | TriggerDescription$ Whenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1 counter on it.',
+    'SVar:TrigChoose:DB$ GenericChoice | Choices$ DBPutCounter,DBTurnFaceUp',
+    'SVar:DBTurnFaceUp:DB$ SetState | Defined$ TriggeredSourceLKICopy | Mode$ TurnFaceUp | IsPresent$ Card.canBeTurnedFaceUp+faceDown | PresentDefined$ TriggeredSourceLKICopy | SpellDescription$ Turn it face up',
+    'SVar:DBPutCounter:DB$ PutCounter | Defined$ TriggeredSourceLKICopy | CounterType$ P1P1 | CounterNum$ 1 | IsPresent$ Card.canReceiveCounters P1P1 | PresentDefined$ TriggeredSourceLKICopy | SpellDescription$ Put a +1/+1 counter on it',
+  ].join('\n');
+  const text = 'When you unlock this door, manifest dread, then put two +1/+1 counters and a trample counter on that creature.\n//\nWhenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1 counter on it.';
+  const faces = [
+    { name: 'Experimental Lab', type: 'Enchantment — Room', cost: '{3}{G}', text: 'When you unlock this door, manifest dread, then put two +1/+1 counters and a trample counter on that creature.' },
+    { name: 'Staff Room', type: 'Enchantment — Room', cost: '{2}{G}', text: 'Whenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1 counter on it.' },
+  ];
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Experimental Lab // Staff Room', type: 'Enchantment — Room // Enchantment — Room', cost: '{3}{G} // {2}{G}', cmc: 7, text, faces, layout: 'split', forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const run = (o) => {
+    const s = H.game(db2);
+    const room = H.add(s, 'A', key, 'battlefield');
+    s.cards[room].doors = o.doors || [false, true];
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Island'), 'library');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    if (o.faceDown) { s.cards[bear].faceDown = true; s.cards[bear].manifested = true; }
+    s.turn = { pid: 'A', n: 3, step: 'combat' };
+    s.combat = { attackers: { [bear]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+    MT.Rules._combatDamage(s, false);
+    let picks = 0, err = null;
+    for (let i = 0; i < 40; i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.kind === 'pick' && ch.op && ch.op.op === 'fgChoice') {
+          picks++;
+          if (ch.pid !== 'A') { err = 'le joueur blessé (B) ne doit pas choisir : ' + ch.pid; break; }
+          const idx = o.want ? (ch.labels || []).indexOf(o.want) : 0;
+          if (idx < 0) { err = 'option absente : ' + JSON.stringify(ch.labels); break; }
+          MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options[idx] });
+        } else H.answer(s);
+        continue;
+      }
+      if ((s.stack || []).length) { H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); continue; }
+      break;
+    }
+    return { s, bear, picks, err, counters: s.cards[bear].counters || {}, faceDown: !!s.cards[bear].faceDown, log: H.log(s, 40) };
+  };
+  // 1. Face visible : le choix « Turn it face up » n'existe pas (la créature n'est pas face cachée) → marqueur
+  //    +1/+1 appliqué directement, sans question.
+  const a = run({});
+  if (a.err) return '(1) ' + a.err;
+  if (a.log.some((l) => /✋/.test(l))) return '(1) ✋ dans le journal : ' + a.log.filter((l) => /✋/.test(l)).join(' | ');
+  if (a.picks !== 0) return '(1) face visible : aucune question attendue (' + a.picks + ')';
+  if ((a.counters['+1/+1'] || 0) !== 1) return '(1) marqueur +1/+1 attendu : ' + JSON.stringify(a.counters) + ' / ' + a.log.join(' | ');
+  // 2. Face cachée, option « Turn it face up » : la créature est retournée face visible, aucun marqueur.
+  const b = run({ faceDown: true, want: 'Turn it face up' });
+  if (b.err) return '(2) ' + b.err;
+  if (b.log.some((l) => /✋/.test(l))) return '(2) ✋ dans le journal : ' + b.log.filter((l) => /✋/.test(l)).join(' | ');
+  if (b.picks !== 1) return '(2) une question attendue (' + b.picks + ')';
+  if (b.faceDown) return '(2) la créature n’est pas retournée face visible : ' + b.log.join(' | ');
+  if (b.counters['+1/+1']) return '(2) aucun marqueur attendu : ' + JSON.stringify(b.counters);
+  // 3. Face cachée, option « Put a +1/+1 counter on it » : marqueur posé, la créature reste face cachée.
+  const c = run({ faceDown: true, want: 'Put a +1/+1 counter on it' });
+  if (c.err) return '(3) ' + c.err;
+  if (!c.faceDown) return '(3) la créature doit rester face cachée';
+  if ((c.counters['+1/+1'] || 0) !== 1) return '(3) marqueur +1/+1 attendu : ' + JSON.stringify(c.counters);
+  // 4. Porte « Experimental Lab » seule déverrouillée : le déclencheur de Staff Room ne s'applique pas.
+  const d = run({ doors: [true, false] });
+  if (d.err) return '(4) ' + d.err;
+  if (d.picks || d.counters['+1/+1'] || d.log.some((l) => /Capacité déclenchée/.test(l))) return '(4) porte fermée : aucun déclencheur attendu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
