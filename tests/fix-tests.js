@@ -43777,5 +43777,31 @@ t('Archmage\'s Newt : flashback au coût de mana, ou flashback {0} si la monture
   return true;
 });
 
+// 1233. Ashes of the Fallen : statique Forge « Each creature card in your graveyard has the chosen creature type in
+// addition to its other types » (AffectedZone$ Graveyard + AddType$ ChosenType) → type ajouté aux cartes de créature
+// de VOTRE cimetière, retiré dès que la statique quitte le champ.
+t('Ashes of the Fallen : le type choisi s’ajoute aux créatures de votre cimetière (pas aux autres) et disparaît avec la source', () => {
+  const s = H.game(db);
+  const ashes = H.add(s, 'A', k('Ashes of the Fallen'), 'hand');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  s.turn = { pid: 'A', n: 7, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: ashes, free: true });
+  H.resolve(s);
+  if (H.zone(s, ashes) !== 'battlefield') return 'Ashes of the Fallen doit arriver sur le champ de bataille';
+  if (!s.cards[ashes].chosenType) return 'le type de créature doit être choisi à l’arrivée';
+  s.cards[ashes].chosenType = 'Cleric';
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[giant], 'Cleric')) return 'la carte de créature de votre cimetière doit avoir le type choisi (Clerc) : ' + MT.Rules.info(s.db, s.cards[giant]).type;
+  if (!/— Giant Cleric$/.test(MT.Rules.info(s.db, s.cards[giant]).type)) return 'le type s’ajoute aux types existants : ' + MT.Rules.info(s.db, s.cards[giant]).type;
+  if (MT.Rules.isType(s, s.cards[bearB], 'Cleric')) return 'une créature du cimetière d’un autre joueur ne doit pas recevoir le type choisi';
+  if (MT.Rules.isType(s, s.cards[bolt], 'Cleric')) return 'une carte non-créature ne doit pas recevoir le type choisi';
+  MT.State._.moveCard(s, 'A', ashes, { zone: 'graveyard' }, true);
+  MT.Rules.sba(s);
+  if (MT.Rules.isType(s, s.cards[giant], 'Cleric')) return 'quand Ashes of the Fallen quitte le champ, le type choisi doit disparaître';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

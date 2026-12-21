@@ -1894,6 +1894,12 @@
         if (!safe(p.Affected)) return null;
         const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
         return hp && (ok(hp) || may(hp)) ? hp : null; };
+      // « Each creature card in your graveyard has the chosen creature type in addition to its other types »
+      // (Ashes of the Fallen) : types accordés hors du champ (card.zTypes, fgZoneTypes), recalculés en sba.
+      const zty = (p) => p.Mode === 'Continuous' && /^(Graveyard|Exile)$/.test(p.AffectedZone || '') && p.AddType
+        && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddType', 'Description', 'EffectZone', 'Condition', 'CharacteristicDefining'])
+        && fgKnown(p.Affected || 'Card') && String(p.AddType).split(' & ').every((x) => x.trim() === 'ChosenType' || /^[A-Z][a-z]+$/.test(x.trim()))
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '');
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
       const tyOk = (p, stk) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor || p.AddAllCreatureTypes === 'True') && (stk ? /^(Battlefield|Stack)(,(Battlefield|Stack))*$/.test(p.AffectedZone || '') : /^(All|Battlefield)?$/.test(p.AffectedZone || '')) && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AffectedZone', 'AddAbility', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'AddAllCreatureTypes', 'Description', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && (!p.AffectedDefined || /^(Self|Card\.Self)$/i.test(String(p.AffectedDefined).trim())) && (!p.AddAbility || String(p.AddAbility).split(' & ').every((n) => { const a = fgParams(sc.svar[String(n).trim()] || ''); return a && a.AB && a.SpellDescription; })) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (p.SetColor && p.EffectZone === 'All'))
@@ -2058,7 +2064,7 @@
         && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar))
         && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && (p.EffectZone == null || p.EffectZone === 'Battlefield');
-      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : dcl(p) ? 'fg:DeclaresBlockers' : adjLand(p) ? 'fg:AdjustLandPlays' : null);
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : zty(p) ? 'fgzty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cbc(p) ? 'fgcbc' : dcl(p) ? 'fg:DeclaresBlockers' : adjLand(p) ? 'fg:AdjustLandPlays' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
           let fgActs0 = null;
@@ -3396,7 +3402,7 @@
     if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
     if (c.faceDown && !c.exileLook) return { type: c.fdType || 'Creature', name: '', text: '', power: String(c.fdP != null ? c.fdP : 2), toughness: String(c.fdT != null ? c.fdT : 2), kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.copyName ? '#cn' + c.copyName : '') + (c.copyTy ? '#cy' + c.copyTy : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '') + (c.etbTypes && c.etbTypes.length ? '#et' + c.etbTypes.join(',') : '');
+    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.copyName ? '#cn' + c.copyName : '') + (c.copyTy ? '#cy' + c.copyTy : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '') + (c.etbTypes && c.etbTypes.length ? '#et' + c.etbTypes.join(',') : '') + (c.zTypes && c.zTypes.length ? '#zt' + c.zTypes.join(',') : '');
     const kt = k + (c.foreignPermNotCre ? '#fnc' : '') + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '') + (c.proto ? '#pt' + c.proto.cost + ':' + c.proto.p + '/' + c.proto.t : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -3461,6 +3467,11 @@
     if (c.etbTypes && c.etbTypes.length) { // types gagnés à l'arrivée (Master Biomancer : « as a Mutant in addition »)
       let [sup, sub] = String(f.type || '').split(/\s+—\s+/); sub = sub || '';
       for (const x of c.etbTypes) if (!sub.split(' ').includes(x)) sub = (sub + ' ' + x).trim();
+      f.type = sup + (sub ? ' — ' + sub : '');
+    }
+    if (c.zTypes && c.zTypes.length) { // types accordés hors du champ (fgZoneTypes : Ashes of the Fallen)
+      let [sup, sub] = String(f.type || '').split(/\s+—\s+/); sub = sub || '';
+      for (const x of c.zTypes) if (!sub.split(' ').includes(x)) sub = (sub + ' ' + x).trim();
       f.type = sup + (sub ? ' — ' + sub : '');
     }
     if (c.copyName) f.name = c.copyName; // Clone NewName$ (Taskmaster)
@@ -21193,9 +21204,8 @@
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }) && fgReplCond(s, o, p));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = attachedTo || (from === 'stack' ? c.attachedTo : null);
     if (attachedTo) c.attachRev = (c.attachRev || 0) + 1;
-    c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
-    if (etbAnim) c.anim = etbAnim;
-    if (c.enterKw) { if (from === 'stack') c.permKw = Object.assign({}, c.permKw, c.enterKw); c.enterKw = null; } // octroi durable reçu comme sort (Animate Keywords$ Permanent)
+    c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.zTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
+    if (etbAnim) c.anim = etbAnim;    if (c.enterKw) { if (from === 'stack') c.permKw = Object.assign({}, c.permKw, c.enterKw); c.enterKw = null; } // octroi durable reçu comme sort (Animate Keywords$ Permanent)
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
     // « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types » (Displaced Dinosaurs)
@@ -24850,6 +24860,25 @@
         for (const k of String(p.AddKeyword).split(' & ')) { const l = zkwTxt(k); if (l) out.push(l.replace('%C', String(d.cost || '').split('//')[0].trim() || '{0}').replace('%MV', String(d.cmc == null ? 0 : d.cmc))); } }
       const v = out.length ? out : null; if (JSON.stringify(v) !== JSON.stringify(c.zKw || null)) c.zKw = v; }
   }
+  // Types accordés hors du champ (« Each creature card in your graveyard has the chosen creature type in addition »,
+  // Ashes of the Fallen) : recalculés en sba comme les mots-clés de zone, lus par info() via c.zTypes.
+  const ZTY_Z = { graveyard: 'Graveyard', exile: 'Exile' };
+  function fgZoneTypes(s) {
+    const src = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgzty') src.push([o, st]);
+    if (!src.length) { for (const c of Object.values(s.cards)) if (c && c.zTypes) c.zTypes = null; return; }
+    const seen = new Set();
+    for (const q of s.order || []) for (const z of ['graveyard', 'exile']) for (const id of (s.players[q].zones[z] || [])) {
+      const c = s.cards[id]; if (!c || !c.key) continue; seen.add(id);
+      const out = [];
+      for (const [o, st] of src) { const p = st.fg;
+        if (p.AffectedZone !== ZTY_Z[z] || (p.Condition === 'PlayerTurn' && (!s.turn || s.turn.pid !== o.ctrl))) continue;
+        const own = Object.assign({}, c, { ctrl: c.owner });
+        if (!fgValid(s, o, p.Affected || 'Card', { card: own }) || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        for (const x of String(p.AddType || '').split(' & ').map((y) => y.trim()).filter(Boolean)) { const T = x === 'ChosenType' ? o.chosenType : x; if (T && !out.includes(T)) out.push(T); } }
+      const v = out.length ? out : null; if (JSON.stringify(v) !== JSON.stringify(c.zTypes || null)) c.zTypes = v;
+    }
+    for (const c of Object.values(s.cards)) if (c && c.zTypes && !seen.has(c.id)) c.zTypes = null;
+  }
   function fgTypes(s) {
     const src = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgty' || (st.scope === 'fgsty' && /Battlefield/.test(String((st.fg || {}).AffectedZone || '')))) src.push([o, st]);
     // Statiques permanentes portées par un effet et visant la carte mémorisée (Ultima : « for as long as that
@@ -24965,6 +24994,7 @@
       const off = !!st && battlefield.filter((o) => o.ctrl === c.ctrl && o.owner !== c.ctrl).length < st.foreignPermMin;
       if (!!c.foreignPermNotCre !== off) c.foreignPermNotCre = off;
     }
+    fgZoneTypes(s); // « Each creature card in your graveyard has the chosen creature type in addition… »
     for (const pid of living(s)) { const p = s.players[pid]; if (p.lifeSeen != null && p.life < p.lifeSeen) {
       fire(s, 'F:LifeLost', { pid, dmg: p.lifeSeen - p.life }); fire(s, 'F:LifeLostAll', { pid, dmg: p.lifeSeen - p.life }); } p.lifeSeen = p.life; }
     for (const c of bfCards(s)) { const sg = c.counters && c.counters.lore && sagaSc(s, c); // 714.4 : dernier chapitre atteint et résolu → sacrifiée
