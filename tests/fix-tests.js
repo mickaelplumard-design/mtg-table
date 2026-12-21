@@ -48397,5 +48397,47 @@ t('Friday — Lunar Hatchling : évasion — un terrain que tu contrôles + cinq
   return true;
 });
 
+const jabariKey = 'jabari-chieftain-test';
+const jabariCard = {
+  name: "M'Baku, Jabari Chieftain", type: 'Legendary Creature — Human Noble Warrior', power: '4', toughness: '3', cost: '{1}{G}{G}',
+  text: 'At the beginning of your end step, if there is no monarch, target opponent becomes the monarch.\nWhenever a creature attacks one of your opponents, if that player is the monarch, that creature gets +1/+1 and gains trample until end of turn.',
+  forge: [
+    "Name:M'Baku, Jabari Chieftain",
+    'T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | Execute$ TrigMonarch | TriggerZones$ Battlefield | CheckSVar$ NoMonarch | SVarCompare$ EQ0 | TriggerDescription$ At the beginning of your end step, if there is no monarch, target opponent becomes the monarch.',
+    'SVar:TrigMonarch:DB$ BecomeMonarch | ValidTgts$ Opponent',
+    'SVar:NoMonarch:PlayerCountPlayers$HasPropertyisMonarch',
+    'T:Mode$ Attacks | ValidCard$ Creature | Attacked$ Player.Opponent+isMonarch | TriggerZones$ Battlefield | Execute$ TrigPump | TriggerDescription$ Whenever a creature attacks one of your opponents, if that player is the monarch, that creature gets +1/+1 and gains trample until end of turn.',
+    'SVar:TrigPump:DB$ Pump | Defined$ TriggeredAttackerLKICopy | ConditionPlayerDefined$ TriggeredDefendingPlayer | ConditionPlayerContains$ Player.isMonarch | NumAtt$ +1 | NumDef$ +1 | KW$ Trample',
+  ].join('\n'),
+};
+
+t('M’Baku : le joueur ciblé devient monarque seulement si le trône reste vacant', () => {
+  for (const scripted of [true, false]) {
+    for (const monarch of ['absent', 'before', 'response']) {
+      const card = { ...jabariCard, forge: scripted ? jabariCard.forge : undefined };
+      const s = H.game({ ...db, [jabariKey]: card });
+      H.add(s, 'A', jabariKey, 'battlefield');
+      H.add(s, 'A', k('Forest'), 'library');
+      if (monarch === 'before') s.monarch = 'A';
+      MT.Rules._fg.enter(s, 'end');
+      const it = s.stack.find((x) => x.key === jabariKey);
+      if (monarch === 'before') {
+        if (it) return `un monarque existe déjà (${scripted})`;
+        continue;
+      }
+      if (!it || !it.needT) return `aucun choix d’adversaire à l’étape de fin (${scripted})`;
+      if (it.fgEv !== (scripted ? 'F:Phase' : 'end')) return `mauvais chemin de déclenchement (${scripted}) : ${it.fgEv}`;
+      const candidates = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+      if (candidates.length !== 1 || candidates[0].pid !== 'B') return `seul B doit être proposé : ${JSON.stringify(candidates)}`;
+      H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+      if (monarch === 'response') s.monarch = 'A';
+      H.resolve(s);
+      if (s.monarch !== (monarch === 'response' ? 'A' : 'B')) return `mauvais monarque (${scripted}, ${monarch}) : ${s.monarch}`;
+      if (s.log.some((x) => x.kind === 'manual')) return 'la couronne ne doit pas nécessiter de manipulation manuelle';
+    }
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

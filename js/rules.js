@@ -5418,6 +5418,7 @@
 
   // ---------- Outils ----------
   const living = (s) => s.order.filter((pid) => s.players[pid].deck && !s.players[pid].lost);
+  const hasMonarch = (s) => living(s).includes(s.monarch);
   function nextLiving(s, pid) {
     const L2 = living(s); if (!L2.length) return pid;
     const i = s.order.indexOf(pid);
@@ -9166,6 +9167,7 @@
     if (/^ReplacedCardLKI\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Ravenous Slime : force de la créature remplacée (exilée au lieu de mourir)
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/); if (m) return true; } // X: Count$Blessing.3.2
+    if (base === 'PlayerCountPlayers$HasPropertyisMonarch') return true;
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
     { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon ; Lost Monarch : un joueur blessé par un Zombie
     if (/^PlayerCountOpponents\$Condition(GE|LE|EQ|GT|LT)\d+ (CardsDrawn|ThisTurnEntered_Battlefield_Land(?:\.YouCtrl)?)$/.test(base)) return true; // Smuggler's Share : adversaires ayant pioché / fait arriver des terrains ce tour-ci
@@ -9508,6 +9510,7 @@
     // d'un cimetière ce tour-ci, propriétaire figé au départ (YouOwn / YouCtrl se lisent sur `owner`).
     else if ((mm = base.match(/^Count\$LeftGraveyardThisTurn (.+)$/))) n = (s.leftGyT && s.turn && s.leftGyT.n === s.turn.n ? s.leftGyT.list : []).filter((e, i) => fgValid(s, me, mm[1], { card: { id: 'lgyT' + i, key: e.key, ctrl: null, owner: e.owner, token: e.token } })).length;
     else if ((mm = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/))) n = (me && s.players[me.ctrl] && s.players[me.ctrl].blessing) ? +mm[1] : +mm[2];
+    else if (base === 'PlayerCountPlayers$HasPropertyisMonarch') n = hasMonarch(s) ? 1 : 0;
     else if ((mm = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/))) n = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= +mm[1]).length;
     else if (base === 'PlayerCountDefinedTriggeredPlayer$HasPropertyattackedYouTheirCurrentTurn') { // Faramir : le joueur du déclencheur différé (ctxPid) t'a-t-il attaqué ce tour ?
       const q = it.ctxPid != null ? [it.ctxPid] : (it.fgMemP || []);
@@ -15898,7 +15901,12 @@
       { ...o, op: 'deathAttachments', aura }, o.key);
     else if (aura) askDeathAttachments(s, pid, o, false);
   }
+  const NO_MONARCH_CLAUSE = /^if there is no monarch,\s*/i;
   function applyEffects(s, it, text, src) {
+    if (NO_MONARCH_CLAUSE.test(String(text || '').trim())) {
+      if (!it.dry && hasMonarch(s)) return;
+      text = String(text).trim().replace(NO_MONARCH_CLAUSE, '');
+    }
     // Garder les deux clauses ensemble : le joueur actif choisit après la répartition.
     if (/^separate all creatures that player controls into two piles\.\s+only creatures in the pile of their choice can attack this turn\.?$/i.test(String(text || '').trim())) {
       if (!it.dry) {
@@ -22026,7 +22034,7 @@
         const hit = cs ? (ctx.ctrs.find((x) => s.cards[x.id] && fgValid(s, c, cs, { card: s.cards[x.id] })) || null) : null;
         if (hit) ctrHit = { id: hit.id, list: ctx.ctrs.filter((x) => x.id === hit.id).map((x) => ({ ctr: x.ctr, n: x.n })) };
       }
-      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, optionalTargets: optT || undefined, fgOptChain: tgtChain || undefined, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
+      const item = pushItem(s, { kind: 'ability', trig: true, fgEv: ev, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, optionalTargets: optT || undefined, fgOptChain: tgtChain || undefined, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         srcBfEntry: c.bfEntry || 0,
         deathAttachments: ev === 'attachmentDeath' ? ctx.death.attachments : undefined,
         ctxDefPid: ev === 'F:Attacks' ? ctx.defPid : undefined,
@@ -22134,6 +22142,7 @@
   function match(s, c, t, ctx) {
     const f = t.f || {}; const act = s.turn.pid;
     if (t.fg) return fgMatch(s, c, t, ctx);
+    if (NO_MONARCH_CLAUSE.test(t.eff || '') && hasMonarch(s)) return false;
     switch (t.ev) {
       case 'F:UnlockDoor': {
         if (ctx.card?.id !== c.id || ctx.pid !== c.ctrl || !c.doors?.[ctx.door]) return false;
