@@ -46504,5 +46504,49 @@ t('Friday — Fleecemane Lion : monstruosité en rituel seulement, puis hexproof
   return true;
 });
 
+// Friday — Fortune Thief : « Damage that would reduce your life total to less than 1 reduces it to 1 instead »
+// (Forge R:Event$ LifeReduced | ValidPlayer$ You.lifeGE1 | Result$ LT1 | IsDamage$ True | ReplaceWith$ ReduceLoss ;
+// SVar:X:ReplaceCount$Amount/LimitMax.Difference, Difference compte YourLifeTotal - 1). Remplacement sur les BLESSURES
+// seulement : seule la quantité nécessaire pour rester à 1 est infligée, et une perte de vie hors blessures n'est pas plafonnée.
+const ftKey = 'x:fortune-thief';
+const ftText = "Damage that would reduce your life total to less than 1 reduces it to 1 instead.\nMorph {R}{R}";
+const ftForge = [
+  'Name:Fortune Thief',
+  'ManaCost:4 R',
+  'Types:Creature Human Rogue',
+  'PT:0/1',
+  'R:Event$ LifeReduced | ActiveZones$ Battlefield | ValidPlayer$ You.lifeGE1 | Result$ LT1 | IsDamage$ True | ReplaceWith$ ReduceLoss | Description$ Damage that would reduce your life total to less than 1 reduces it to 1 instead.',
+  'K:Morph:R R',
+  'SVar:ReduceLoss:DB$ ReplaceEffect | VarName$ Amount | VarValue$ X',
+  'SVar:X:ReplaceCount$Amount/LimitMax.Difference',
+  'SVar:Difference:Count$YourLifeTotal/Minus.1'
+].join('\n');
+const ftDb = Object.assign({}, db, { [ftKey]: { key: ftKey, name: 'Fortune Thief', nameFr: null, type: 'Creature — Human Rogue', cost: '{4}{R}', cmc: 5, text: ftText, textFr: null, power: '0', toughness: '1', layout: 'normal', img: null, forge: ftForge } });
+
+t('Friday — Fortune Thief : les blessures s’arrêtent à 1 PV, pas une perte de vie hors blessures', () => {
+  const cov = MT.Rules.coverage(ftDb, ftKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(ftDb); s.phase = 'game';
+  const ft = H.add(s, 'A', ftKey, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.players.A.life = 5;
+  MT.Rules.dealDamage(s, s.cards[giant], 'B', { pid: 'A' }, 7, false);
+  if (s.players.A.life !== 1) return 'A devait rester à 1 PV après 7 blessures (5 PV de départ) : ' + s.players.A.life;
+  if (!H.log(s, 20).some((l) => /réduites/.test(l))) return 'journal : réduction des blessures attendue';
+  // déjà à 1 PV : les blessures sont réduites à 0, les PV restent à 1
+  MT.Rules.dealDamage(s, s.cards[giant], 'B', { pid: 'A' }, 3, false);
+  if (s.players.A.life !== 1) return 'A devait rester à 1 PV (blessures réduites à 0) : ' + s.players.A.life;
+  // une perte de vie qui n'est pas des blessures n'est pas plafonnée
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: ftKey, targets: [] }, 'You lose 4 life.', s.cards[ft]);
+  if (s.players.A.life !== -3) return 'perte de vie hors blessures : A devait tomber à -3 PV : ' + s.players.A.life;
+  // un adversaire n'est pas protégé par le remplacement
+  s.players.B.life = 5;
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 7, false);
+  if (s.players.B.life !== -2) return 'B (adversaire) devait prendre 7 blessures : ' + s.players.B.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

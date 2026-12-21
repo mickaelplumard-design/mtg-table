@@ -1265,6 +1265,16 @@
     if (p.Event === 'Counter' && p.Layer === 'CantHappen' && !p.ReplaceWith && only(['ValidCard', 'ValidSA', 'Layer', 'Secondary']) && p.ValidCard && p.ValidCard !== 'Card.Self' && fgKnown(p.ValidCard) && /^Spell$/.test(p.ValidSA || 'Spell')) return { k: 'nocounter' };
     // « As long as you're the monarch, damage doesn't cause you to lose life » (Archon of Coronation)
     if (p.Event === 'LifeReduced' && p.Layer === 'CantHappen' && p.IsDamage === 'True' && !p.ReplaceWith && only(['ValidPlayer', 'IsDamage', 'Monarch', 'Layer']) && /^(You|Player)$/.test(p.ValidPlayer || 'You') && /^(True)?$/.test(p.Monarch || '')) return { k: 'nodmgloss' };
+    // « Damage that would reduce your life total to less than 1 reduces it to 1 instead » (Fortune Thief, Serra the Benevolent)
+    if (p.Event === 'LifeReduced' && p.Result === 'LT1' && p.IsDamage === 'True' && p.ReplaceWith
+      && only(['ValidPlayer', 'Result', 'IsDamage', 'IsPresent', 'PresentCompare'])
+      && /^(You|Player|Opponent)(?:\.lifeGE\d+)?$/.test(p.ValidPlayer || 'You')
+      && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Amount' && !b0.SubAbility && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue'].includes(k))
+      && String(sc.svar[b0.VarValue] || b0.VarValue) === 'ReplaceCount$Amount/LimitMax.Difference'
+      && String(sc.svar.Difference || '') === 'Count$YourLifeTotal/Minus.1') {
+      const pm = String(p.ValidPlayer || 'You').match(/^(You|Player|Opponent)(?:\.lifeGE(\d+))?$/);
+      return { k: 'lifeMin', who: pm[1], lifeGE: pm[2] != null ? +pm[2] : null, cond: p.IsPresent ? { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare } : null };
+    }
     // « All damage that would be dealt to you … is dealt to ~ / enchanted creature / equipped creature instead » (Ancient Adamantoise, With Great Power, Pariah's Shield)
     if (p.Event === 'DamageDone' && /^(Self|Enchanted|Equipped)$/.test(p.DamageTarget || '') && only(['ValidTarget', 'DamageTarget', 'IsPresent', 'PresentDefined']) && p.ValidTarget && fgKnown(String(p.ValidTarget).split(',').filter((a) => !/^(You|Opponent|Player)$/.test(a.trim())).join(',') || 'Card')
       && (!p.IsPresent || (p.IsPresent === 'Card.equipping' && p.PresentDefined === 'Self')) && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === p.DamageTarget && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType'].includes(k))) return { k: 'dmgRedir', to: p.DamageTarget };
@@ -8217,6 +8227,17 @@
       mill(s, tgt.pid, m);
     };
     if (millRepls.length && !noPrev) { prev(); millDamage(millRepls[0]); return 0; }
+    // « Damage that would reduce your life total to less than 1 reduces it to 1 instead » (Fortune Thief, Serra the Benevolent)
+    if (!noPrev && tgt.pid && n > 0 && s.players[tgt.pid]) {
+      for (const [o, , r] of fgRepls(s, 'lifeMin')) {
+        const P = s.players[tgt.pid];
+        if (r.who === 'You' && o.ctrl !== tgt.pid) continue;
+        if (r.who === 'Opponent' && o.ctrl === tgt.pid) continue;
+        if (r.lifeGE != null && P.life < r.lifeGE) continue;
+        if (r.cond && !fgCond(s, o, null, r.cond, {}, { me: o, src: o, lki: [] })) continue;
+        if (P.life >= 1 && n > P.life - 1) { const n0 = n; n = P.life - 1; L(s, tgt.pid, `Les blessures sont réduites de ${n0} à ${n} : ${pn(s, tgt.pid)} reste à 1 point de vie.`, [o.key], 'life'); }
+      }
+    }
     const kw = src ? kwOf(s, src) : {}; let excess = 0;
     if (tgt.pid) {
       const p = s.players[tgt.pid]; if (!p) return 0; if (n > 0 && s.turn) p.dmgT = s.turn.n;
