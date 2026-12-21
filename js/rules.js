@@ -230,6 +230,10 @@
       if (self && /\bmutates\b/.test(cond)) evs.push('mutates');
       if (self && (/\bdies\b/.test(cond) || /put into a graveyard from the battlefield/.test(cond))) evs.push('dies');
       if (self && /leaves the battlefield/.test(cond) && !/until .* leaves/.test(cond)) evs.push('selfLeaves'); // Champions of the Perfect
+      // Havengul Laboratory / Havengul Mystery : « When this land transforms into Havengul Mystery, … »
+      if (self && /transforms into\b/.test(cond)) { evs.push('F:Transformed'); f.self = true; }
+      // « When the creature put onto the battlefield with CARDNAME leaves the battlefield, … » (Havengul Mystery)
+      if (/^when the creature put onto the battlefield with CARDNAME leaves the battlefield$/.test(cond)) evs.push('putBfLeaves');
       if (self && /deals combat damage to a player/.test(cond)) evs.push('cdmg');
       if (!self && /^whenever equipped creature deals combat damage to a player/.test(cond)) { evs.push('cdmg'); f.equipped = true; } // Orcrist, Vorpal Sword
       if (!self && /^whenever equipped creature attacks\b/.test(cond)) { evs.push('allyAttacks'); f.equipped = true; } // Gisa's Favorite Shovel
@@ -14692,6 +14696,13 @@
       }
     }
 
+    // Havengul Mystery : « When the creature put onto the battlefield with CARDNAME leaves the battlefield… » :
+    // la carte renvoyée par cette source garde le lien (elle la retransformera en quittant le champ de bataille).
+    const putWithOf = (s, src, it) => {
+      const sb = (src && s.cards[src.id]) || (it && it.srcId && s.cards[it.srcId]);
+      return sb && /the creature put onto the battlefield with/i.test(String(info(s.db, sb).text || '')) ? sb.id : null;
+    };
+
     const P = [
       // Odric, Master Tactician : « tu choisis quelles créatures bloquent ce combat et comment » — le défenseur
       // ne déclare plus ses bloqueurs, c'est ce joueur qui les déclare (s.combat.chooser, lu à l'étape blockers).
@@ -14836,7 +14847,7 @@
       }],
       // Cimetière : « Return target Dragon creature card from your graveyard to your hand » (choix dans une fenêtre filtrée)
       [/^(?:return|put) (?!all )(up to (?:one|two|three|\d+) )?(?:another )?(?:target )?(?:a |an |one |two |three )?((?:[a-z-]+ )*?cards?(?: with [^,]+?)?|[a-z ]+? card or [a-z ]+? card) from (?:your|a) graveyard (?:to|onto) (your hand|the battlefield(?: tapped)?)(?: under your control)?$/, (m) => {
-        startZonePick(s, ctrl, { what: m[2], n: m[1] ? N(m[1].replace(/^up to /, '').trim(), it) : 1, dest: /hand/.test(m[3]) ? 'hand' : /tapped/.test(m[3]) ? 'bft' : 'bf', optional: !!m[1] }, it);
+        startZonePick(s, ctrl, { what: m[2], n: m[1] ? N(m[1].replace(/^up to /, '').trim(), it) : 1, dest: /hand/.test(m[3]) ? 'hand' : /tapped/.test(m[3]) ? 'bft' : 'bf', optional: !!m[1], putWith: putWithOf(s, src, it) }, it);
       }],
       [/^return all ((?:[a-z-]+ )*?cards?(?: with [^,]+?)?) from your graveyard to (your hand|the battlefield)( tapped)?$/, (m) => {
         const spec = cardSpec(m[1]); const ids = s.players[ctrl].zones.graveyard.filter((id) => matchSearch(s, s.cards[id], spec));
@@ -16078,6 +16089,17 @@
       [/^if you have (NW) or more life, (.+)$/, (m) => {
         if (s.players[ctrl].life >= N(m[1], it)) applyEffects(s, it, m[2], src);
         else L(s, ctrl, `Condition de vie non remplie (${s.players[ctrl].life} PV).`, [it.key], 'sys');
+      }],
+      // « if you sacrificed three or more Clues this turn, transform CARDNAME » (Havengul Laboratory)
+      [/^if you sacrificed NW or more ([a-z]+)s this turn, (.+)$/, (m) => {
+        const n = N(m[1], it), ty = m[2], P = s.players[ctrl];
+        const list = (P && s.turn && P.sacTn === s.turn.n && P.sacL) ? P.sacL : [];
+        const cnt = list.filter((e, i) => {
+          if (e.type) return new RegExp('\\b' + ty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?\\b', 'i').test(String(e.type));
+          return matchF(s, { id: 'sac' + i, key: e.key, ctrl, owner: e.owner, token: e.token }, ty);
+        }).length;
+        if (cnt >= n) applyEffects(s, it, m[3], src);
+        else L(s, ctrl, `Seulement ${cnt} ${ty}(s) sacrifié(s) ce tour : rien ne se passe.`, [it.key], 'sys');
       }],
       // « it deals N damage to target creature it's blocking » (Tinder Wall)
       [/^(?:it|CARDNAME) deals (NW) damage to target creature (?:it's blocking|blocking it)$/, (m) => {
@@ -17926,7 +17948,7 @@
       // Terrains « karoo » : « return a land you control to its owner's hand »
       [/^return (a|an|one|two) (land|creature|artifact|enchantment|permanent|nonland permanent)s? you control to (?:its|their) owner's hand$/, (m) => addChoice(s, ctrl, 'bounce', N(m[1], it), m[2], reason)],
       // « Transform CARDNAME »
-      [/^transform CARDNAME$/, () => { const c = self(); if (!c) return false; c.back = !c.back; L(s, ctrl, `§0 se transforme.`, [c.key]); }],
+      [/^transform CARDNAME$/, () => { const c = self(); if (!c) return false; c.back = !c.back; L(s, ctrl, `§0 se transforme.`, [c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); }],
       // « you lose life equal to … » déjà réécrit ; « target player / each opponent gains/loses » couverts plus bas
       // « exile it from their graveyard with a stash counter on it » (Tinybones)
       [/^exile (?:it|that card) from (?:their|its owner's|that player's|your) graveyard(?: with an? (\w+) counter on it)?$/, (m) => {
@@ -19770,6 +19792,7 @@
     if (o.attachTo) p.search.attachTo = o.attachTo;                       // la carte choisie arrive attachée
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     if (o.srcId) p.search.srcId = o.srcId; // exilée AU NOM de cette source (« exiled with CARDNAME », empreinte)
+    if (o.putWith) p.search.putWith = o.putWith; // Havengul Mystery : lien avec la source qui l'a ramenée
     const DFR = { ex: 'exilée', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', bottom: 'au-dessous de ta bibliothèque', fb: 'gagne flashback ce tour-ci', hz: 'gagne harmonisation ce tour-ci', cast: 'lancée sans payer son coût' };
     p.search.label = `${p.search.n > 1 ? p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${spec.mv ? ` (valeur de mana ${spec.mv.op === 'less' ? '≤' : '≥'} ${spec.mv.n})` : ''} de ton cimetière → ${DFR[o.dest]}`;
     const ZN = p.search.zone === 'hand' ? 'ta main' : p.search.zone === 'exile' ? 'ton exil' : 'ton cimetière';
@@ -19916,7 +19939,7 @@
     else if (dest === 'top' && sp.zone === 'hand') { St().moveCard(s, pid, id, { zone: 'library' }, true); L(s, pid, `${pn(s, pid)} met une carte de sa main sur le dessus de sa bibliothèque.`); }
     else if (dest === 'top') { s.players[LQ].zones.library.splice(loc.i, 1); sp.toTop.push(id); }
     else if (dest === 'bottom') { St().moveCard(s, pid, id, { zone: 'library', pos: 'bottom' }, true); L(s, pid, `${pn(s, pid)} met ${sp.zone === 'hand' ? 'une carte de sa main' : 'une carte'} au-dessous de sa bibliothèque.`); }
-    else if (dest === 'bf' || dest === 'bft') { St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); if (sp.attachTo && s.cards[sp.attachTo] && zoneOf(s, sp.attachTo) === 'battlefield') { c.attachedTo = sp.attachTo; L(s, pid, `§0 arrive attaché(e) à §1.`, [c.key, s.cards[sp.attachTo].key]); } if (dest === 'bft') c.tapped = !(sp.untap4 && p.zones.battlefield.filter((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')).length >= 4); L(s, pid, `${pn(s, pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé(e)' : ''}.`, [c.key]); if (sp.withCtr) { const ck = FG_CTR[sp.withCtr] || String(sp.withCtr).toLowerCase(); const got = addCtr(s, c, ck, 1); L(s, pid, `§0 arrive avec ${got} marqueur(s) ${CTRL(ck)}.`, [c.key]); }
+    else if (dest === 'bf' || dest === 'bft') { St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); if (sp.putWith && s.cards[sp.putWith] && zoneOf(s, sp.putWith) === 'battlefield') c.putWith = sp.putWith; if (sp.attachTo && s.cards[sp.attachTo] && zoneOf(s, sp.attachTo) === 'battlefield') { c.attachedTo = sp.attachTo; L(s, pid, `§0 arrive attaché(e) à §1.`, [c.key, s.cards[sp.attachTo].key]); } if (dest === 'bft') c.tapped = !(sp.untap4 && p.zones.battlefield.filter((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')).length >= 4); L(s, pid, `${pn(s, pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé(e)' : ''}.`, [c.key]); if (sp.withCtr) { const ck = FG_CTR[sp.withCtr] || String(sp.withCtr).toLowerCase(); const got = addCtr(s, c, ck, 1); L(s, pid, `§0 arrive avec ${got} marqueur(s) ${CTRL(ck)}.`, [c.key]); }
       if (sp.eotHome) { c.eotHome = c.owner; L(s, pid, `§0 retournera dans la main de son propriétaire à la fin du tour.`, [c.key], 'sys'); } if (sp.eotSac) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: sp.key }); L(s, pid, `§0 sera sacrifié(e) à la fin du tour.`, [c.key], 'sys'); } if (sp.atkPid && s.combat && s.players[sp.atkPid]) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[id] = sp.atkPid; if (isCreature(s.db, c)) L(s, pid, `§0 arrive engagé(e) et **attaquant ${pn(s, sp.atkPid)}**.`, [c.key]); } }
     else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) hs.hideId = id; if (sp.permSelf) { c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid, until: 'forever', n: 0, selfType: sp.permSelf }); L(s, pid, `§0 reste exilée : tu peux la lancer si c'est un sort de ${sp.permSelf === 'Creature' ? 'créature' : sp.permSelf}.`, [c.key], 'sys'); } L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
     else if (dest === 'mark') { /* reste dans la bibliothèque, retenue (sp.mem) */ }
@@ -20068,8 +20091,9 @@
     if (ev === 'youAttack' && s.combat) { const by = {}; for (const id of ctx.ids || []) { const tg = (s.combat.pw && s.combat.pw[id]) || s.combat.attackers[id]; (by[tg] = by[tg] || []).push(id); }
       for (const tg in by) fire(s, 'F:AttackersDeclaredOneTarget', { pid: ctx.pid, ids: by[tg], tgt: tg }); }
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
-    const SELF = { etb: 1, dies: 1, selfLeaves: 1, selfFaceUp: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
+    const SELF = { etb: 1, dies: 1, selfLeaves: 1, selfFaceUp: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1, 'F:Transformed': 1 };
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
+    if (ev === 'putBfLeaves' && ctx.putSrc) cands = [s.cards[ctx.putSrc]].filter(Boolean);
     if (ev === 'attachmentDeath') cands = ctx.death.sources;
     if (ev === 'cdmg' && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o) || o.attachedTo !== ctx.card.id) continue;
@@ -20342,6 +20366,8 @@
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
       case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
       case 'selfLeaves': return !!(ctx.card && ctx.card.id === c.id);
+      case 'F:Transformed': return !!(ctx.card && ctx.card.id === c.id);
+      case 'putBfLeaves': return ctx.putSrc === c.id && !!(ctx.card && ctx.card.id !== c.id);
       case 'selfFaceUp': return ctx.card?.id === c.id;
       case 'permFaceUp': return ctx.card?.ctrl === c.ctrl;
       case 'leavesBf': {
@@ -23719,6 +23745,8 @@
       // The Ozolith : on garde une trace des marqueurs de la carte qui quitte le champ de bataille
       if (from === 'battlefield' && c && c.counters && Object.keys(c.counters).length) { c.lkiCounters = Object.assign({}, c.counters); fire(s, 'leavesBf', { card: c }); }
       if (from === 'battlefield' && c) fire(s, 'selfLeaves', { card: c, to: to.zone }); // « quand il quitte le champ de bataille »
+      // Havengul Mystery : « When the creature put onto the battlefield with CARDNAME leaves the battlefield, transform CARDNAME. »
+      if (from === 'battlefield' && c && c.putWith) { const pw = c.putWith; delete c.putWith; fire(s, 'putBfLeaves', { card: c, putSrc: pw }); }
       // Unstable Amulet (ImprintOnHost) : la permission de jouer accordée par l'empreinte de l'hôte tombe avec lui.
       if (from === 'battlefield' && c && c.fgImp && c.fgImp.length) { for (const iid of c.fgImp) { const oc = s.cards[iid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === c.id) oc.mayPlay = null; } c.fgImp = []; }
       // Ugin, the Ineffable : le jeton Esprit rend la carte exilée à son contrôleur quand il quitte le champ de bataille

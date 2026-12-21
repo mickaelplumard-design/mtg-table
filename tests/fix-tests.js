@@ -41626,5 +41626,42 @@ t('Jaya Ballard : emblème — lancer un éphémère depuis le cimetière l’ex
   return true;
 });
 
+// Havengul Laboratory / Havengul Mystery : condition « if you sacrificed three or more Clues this turn »,
+// transformation (F:Transformed), déclencheur « When this land transforms into … » qui renvoie une créature
+// du cimetière, puis « When the creature put onto the battlefield with … leaves the battlefield, transform … ».
+const HAVENGUL_DB = {
+  havengulT: { key: 'havengulT', name: 'Havengul Laboratory', type: 'Legendary Land // Legendary Land', cost: '', cmc: 0, layout: 'transform',
+    text: '{T}: Add {C}.\n{4}, {T}: Investigate. (Create a colorless Clue artifact token with "{2}, Sacrifice this artifact: Draw a card.")\nAt the beginning of your end step, if you sacrificed three or more Clues this turn, transform Havengul Laboratory.\n//\nWhen this land transforms into Havengul Mystery, return target creature card from your graveyard to the battlefield.\nWhen the creature put onto the battlefield with Havengul Mystery leaves the battlefield, transform Havengul Mystery.\n{T}, Pay 1 life: Add {B}.',
+    faces: [
+      { name: 'Havengul Laboratory', type: 'Legendary Land', cost: '', text: '{T}: Add {C}.\n{4}, {T}: Investigate. (Create a colorless Clue artifact token with "{2}, Sacrifice this artifact: Draw a card.")\nAt the beginning of your end step, if you sacrificed three or more Clues this turn, transform Havengul Laboratory.' },
+      { name: 'Havengul Mystery', type: 'Legendary Land', cost: '', text: 'When this land transforms into Havengul Mystery, return target creature card from your graveyard to the battlefield.\nWhen the creature put onto the battlefield with Havengul Mystery leaves the battlefield, transform Havengul Mystery.\n{T}, Pay 1 life: Add {B}.' },
+    ] },
+};
+t('Havengul Laboratory : 3 Clues sacrifiés transforment, la face verso ramène la créature et la retransforme à sa sortie', () => {
+  const s = H.game(Object.assign({}, db, HAVENGUL_DB));
+  const lab = H.add(s, 'A', 'havengulT', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (let i = 0; i < 3; i++) MT.Rules._apply(s, { kind: 'effect', ctrl: 'A', key: 'havengulT', srcId: lab, targets: [] }, 'Investigate.', s.cards[lab]);
+  const clues = s.players.A.zones.battlefield.filter((id) => s.cards[id].key === 'tok:named:clue');
+  if (clues.length !== 3) return '3 jetons Clue attendus : ' + clues.length;
+  const eff = 'if you sacrificed three or more Clues this turn, transform CARDNAME.';
+  for (let i = 0; i < 2; i++) MT.Rules._fg.fire(s, 'F:Sacrificed', { pid: 'A', card: s.cards[clues[i]] });
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: 'havengulT', srcId: lab, targets: [] }, eff, s.cards[lab]);
+  if (s.cards[lab].back) return 'avec 2 Clues sacrifiés, la carte ne devait pas se transformer';
+  MT.Rules._fg.fire(s, 'F:Sacrificed', { pid: 'A', card: s.cards[clues[2]] });
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: 'havengulT', srcId: lab, targets: [] }, eff, s.cards[lab]);
+  if (!s.cards[lab].back) return 'avec 3 Clues sacrifiés, la carte devait se transformer';
+  if (!s.stack.length) return 'le déclencheur « transforms into » devait aller sur la pile';
+  H.resolve(s);
+  if (s.players.A.searching) { MT.Rules.action(s, 'A', { type: 'searchPick', id: bear }); H.resolve(s); }
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature devait revenir du cimetière sur le champ de bataille : ' + H.zone(s, bear);
+  if (s.cards[bear].putWith !== lab) return 'la créature ramenée devait rester liée à Havengul Mystery';
+  MT.Rules.dealDamage(s, s.cards[lab], 'A', s.cards[bear], 5, false); MT.Rules.sba(s);
+  if (!s.stack.length) return 'la sortie de la créature devait déclencher « transform Havengul Mystery »';
+  H.resolve(s);
+  if (s.cards[lab].back) return 'Havengul Mystery devait reprendre sa face recto quand la créature quitte le champ de bataille';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
