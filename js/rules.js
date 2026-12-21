@@ -8844,7 +8844,7 @@
     return { onlyNonland: sac.UnlessCost === 'Sac<1/Permanent.nonLand>', n: /^\d+$/.test(n) ? +n : null };
   }
   // Quantité : nombre, X payé, puissance de la cible, compte de permanents… (null si non compris)
-  const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|NMinus\.\d+|DivideEvenlyDown\.\d+|DivideEvenlyUp\.\d+|Twice|HalfUp|HalfDown|Negative|Abs|LimitMax\.\d+|LimitMin\.\d+)$/;
+  const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|NMinus\.\d+|DivideEvenlyDown\.\d+|DivideEvenlyUp\.\d+|Twice|Thrice|HalfUp|HalfDown|Negative|Abs|LimitMax\.\d+|LimitMin\.\d+)$/;
   // Statistiques du tour par joueur (PV perdus / gagnés, cartes défaussées…)
   const pst = (s, q) => { const P = s.players[q]; if (!P || !s.turn) return {}; if (!P.tst || P.tst.n !== s.turn.n) P.tst = { n: s.turn.n }; return P.tst; };
   function pstAdd(s, q, k, v) { const T = pst(s, q); if (T.n != null) T[k] = (T[k] || 0) + (v == null ? 1 : v); }
@@ -9563,7 +9563,7 @@
     }
     for (const o of ops) {
       const k = /^[A-Za-z]/.test(o.split('.')[1] || '') ? fgAmount(s, it, sc, o.split('.')[1], ctx) : +(o.split('.')[1] || 0);
-      if (/^Times/.test(o)) n *= k; else if (/^Plus/.test(o)) n += k; else if (/^Minus/.test(o)) n -= k; else if (/^NMinus/.test(o)) n = Math.max(0, k - n); else if (/^DivideEvenlyDown/.test(o)) n = k ? Math.floor(n / k) : 0; else if (/^DivideEvenlyUp/.test(o)) n = k ? Math.ceil(n / k) : 0; else if (o === 'Twice') n *= 2;
+      if (/^Times/.test(o)) n *= k; else if (/^Plus/.test(o)) n += k; else if (/^Minus/.test(o)) n -= k; else if (/^NMinus/.test(o)) n = Math.max(0, k - n); else if (/^DivideEvenlyDown/.test(o)) n = k ? Math.floor(n / k) : 0; else if (/^DivideEvenlyUp/.test(o)) n = k ? Math.ceil(n / k) : 0; else if (o === 'Twice') n *= 2; else if (o === 'Thrice') n *= 3;
       else if (o === 'HalfUp') n = Math.ceil(n / 2); else if (o === 'HalfDown') n = Math.floor(n / 2); else if (o === 'Negative') n = -n;
       else if (o === 'Abs') n = Math.abs(n);
       else if (/^LimitMax/.test(o)) n = Math.min(n, k); else if (/^LimitMin/.test(o)) n = Math.max(n, k);

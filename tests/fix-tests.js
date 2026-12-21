@@ -46809,5 +46809,27 @@ t('Giant\'s Amulet : +0/+1 et hexproof conditionnel (dégagée) par AddStaticAbi
   return H.zone(s3, am3) === 'battlefield' ? true : 'l\'équipement n\'est pas resté en jeu (' + H.zone(s3, am3) + ')';
 });
 
+// 1321. Glacial Plating : +3/+3 par marqueur âge sur l'aura (Count$CardCounters.AGE/Thrice)
+t('Glacial Plating : +3/+3 par marqueur âge sur l’aura', () => {
+  const db2 = Object.assign({}, db, {
+    'test-glacial': { key: 'test-glacial', name: 'Glacial Plating', nameFr: 'Blindage glacial', type: 'Snow Enchantment — Aura', typeFr: null,
+      text: 'Enchant creature\nCumulative upkeep {S}\nEnchanted creature gets +3/+3 for each age counter on this Aura.',
+      cost: '{2}{W}{W}', cmc: 4, layout: 'normal', faces: null,
+      forge: 'Name:Glacial Plating\nK:Enchant:Creature\nK:Cumulative upkeep:S\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddPower$ X | AddToughness$ X | Description$ Enchanted creature gets +3/+3 for each age counter on CARDNAME.\nSVar:X:Count$CardCounters.AGE/Thrice' },
+  });
+  const s = H.game(db2);
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const gp = H.add(s, 'A', 'test-glacial', 'battlefield');
+  s.cards[gp].attachedTo = cre;
+  let v = MT.Rules.pt(s, s.cards[cre]);
+  if (v.p !== 2 || v.t !== 2) return `sans marqueur : ${v.p}/${v.t} (2/2 attendu)`;
+  s.cards[gp].counters = { 'âge': 2 };
+  v = MT.Rules.pt(s, s.cards[cre]);
+  if (v.p !== 8 || v.t !== 8) return `2 marqueurs âge : ${v.p}/${v.t} (8/8 attendu)`;
+  s.cards[gp].counters = { 'âge': 1 };
+  v = MT.Rules.pt(s, s.cards[cre]);
+  return v.p === 5 && v.t === 5 ? true : `1 marqueur âge : ${v.p}/${v.t} (5/5 attendu)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
