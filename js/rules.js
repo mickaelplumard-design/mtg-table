@@ -1053,7 +1053,7 @@
   }
   // Déclencheurs d'une carte : ceux de parseTriggers (trig), sauf pour les lignes que le script Forge décrit entièrement (Forge l'emporte).
   // Déclencheur Forge entièrement compris (modes / paramètres / filtres connus)
-  function fgTOk(sc, p) {
+  function fgTOk(sc, p, eff) {
     const cmpOk = (v) => { if (v == null) return true; const m = String(v).match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/); return !!m && (/^\d+$/.test(m[2]) || fgAmountOk(sc, m[2])); }; // GECount$OppGreatestLifeTotal (Guild Artisan)
     // « if the amount of mana spent to cast that spell is greater than CARDNAME's power » (Liberator) :
     // Spell.ManaSpent GTX, X désignant un SVar de la carte source (Count$CardPower).
@@ -1064,7 +1064,7 @@
       && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmpOk(p.SVarCompare) && cmpOk(p.PresentCompare)
       && (p.PresentZone == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.PresentZone)) && (p.PresentDefined == null || p.PresentDefined === 'Self')
       && (p.CounterType == null || /^[A-Z0-9]+$/.test(p.CounterType)) && (p.CounterAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.CounterAmount)) && (p.Number == null || /^\d+$/.test(p.Number)) && (p.OneOff == null || p.OneOff === 'True')
-      && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded' || !p.TriggerDescription || (p.Mode === 'Attached' && fgChosenAttachClone(fgNode(sc, p.Execute)))) && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
+      && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || eff || p.Mode === 'TapsForMana' || p.Mode === 'ManaAdded' || !p.TriggerDescription || (p.Mode === 'Attached' && fgChosenAttachClone(fgNode(sc, p.Execute)))) && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(fgRealHead(x.trim()).replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$|^Chosen(Color)?$/.test(p.Produced))
       && (p.ValidResult == null || (/^FlippedCoin$/.test(p.Mode) ? /^(Win|Lose)$/.test(p.ValidResult) : /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult)))
       && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu|Exhaust))?(\+!?(?:ManaAbility|Exhaust))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
@@ -1438,6 +1438,13 @@
       && body && body.DB === 'ChangeZone' && /^(Exile|Library)$/.test(body.Destination) && body.Defined === 'ReplacedCard' && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'WithCountersType', 'Reveal', 'Shuffle', 'SubAbility', 'RememberChanged', 'ExiledWithEffectSource'].includes(k))
       && /^[A-Z0-9]*$/.test(body.WithCountersType || '') && (!body.SubAbility || fgChainOk(sc, body.SubAbility)))
       return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null, rem: body.RememberChanged === 'True' || undefined, cyc: p.Cycling === 'False' ? false : p.Cycling === 'True' ? true : null, exWith: body.ExiledWithEffectSource === 'True' };
+    // « Put that card into your hand instead of into your graveyard as it resolves » (Soulfire Grand Master) :
+    // le sort mémorisé (Card.IsRemembered) qui se résout repart en main de son propriétaire (pile → main).
+    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && p.Origin === 'Stack' && only(['ValidCard', 'Origin', 'Destination', 'Fizzle', 'ActiveZones'])
+      && p.ValidCard && /IsRemembered/.test(String(p.ValidCard)) && okSpec(p.ValidCard)
+      && body && body.DB === 'ChangeZone' && /^Remembered$/.test(String(body.Defined || '')) && /^Stack$/.test(String(body.Origin || '')) && body.Destination === 'Hand'
+      && Object.keys(body).every((k) => ['DB', 'Defined', 'Origin', 'Destination', 'SubAbility'].includes(k)))
+      return { k: 'gy', zone: 'hand' };
     // « If you would create a Clue, Food, or Treasure token, instead create one of each » (Academy Manufactor)
     if (p.Event === 'CreateToken' && only(['ValidToken', 'ValidPlayer']) && /^(You)?$/.test(p.ValidPlayer || '') && okSpec(p.ValidToken) && body && body.DB === 'ReplaceToken' && body.Type === 'ReplaceToken' && body.TokenScript
       && Object.keys(body).every((k) => ['DB', 'Type', 'TokenScript', 'SpellDescription'].includes(k))) {
@@ -9507,7 +9514,8 @@
       // EFFECTSOURCE leaves the battlefield. », Mysterio) : elle ne commence pas par When, mais le Mode$
       // ChangesZone et le ValidCard$ EffectSource portent bien le déclenchement.
       const effSrcTr = /\bEffectSource\b/.test(String(tp.ValidCard || '')) && /\bwhen\b[^.,]*\bleaves the battlefield\b/i.test(String(tp.TriggerDescription || ''));
-      if (!fgTOk(sc, tp) || !tp.Execute || !tp.TriggerDescription || !(effSrcTr || /^(?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*,/i.test(tp.TriggerDescription))) return 'déclencheur ' + tp.Mode;
+      // « The next time you cast …, … » : déclencheur STATIQUE de l'effet Forge (une seule fois — l'effet s'exile lui-même ensuite ; la forme « The next time … » n'est pas un « When/Whenever/At »).
+      if (!fgTOk(sc, tp, true) || !tp.Execute || !tp.TriggerDescription || !(effSrcTr || /^(?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*,|^The next time\b[^,]*,/i.test(tp.TriggerDescription))) return 'déclencheur ' + tp.Mode;
       if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'déclencheur: ' + w;
       out.push({ k: 'trig', tp });
     }
@@ -11889,6 +11897,14 @@
           if (api === 'ChangeZone' && fgAnyGraveExile(p)) { chooseGraveExile(s, it, me.id, p, ctx); break; }
           if (api === 'ChangeZone' && p.Amount && !p.ChangeNum) p = Object.assign({}, p, { ChangeNum: p.Amount }); // alias Forge (Broodcaller Scourge, Candela, Emergency Powers)
           if (p.Unimprint === 'True' && me) me.fgImp = []; // Duplicant : oublie les cartes empreintes précédentes
+          // « ExileSelf » : l'effet Forge s'exile lui-même (ChangeZone | Origin$ Command | Destination$ Exile |
+          // Defined$ Self) — il cesse alors d'exister : un « the next time … » ne se déclenche qu'une fois
+          // (Soulfire Grand Master, Idol of Endurance, Kotose…). La pseudo-carte emblème quitte s.fgEmb.
+          if (api === 'ChangeZone' && p.Origin === 'Command' && ZN[p.Destination] === 'exile' && /^(?:Self)?$/.test(String(p.Defined || ''))
+            && me && me.emblem && (s.fgEmb || []).includes(me.id)) {
+            s.fgEmb = (s.fgEmb || []).filter((x) => x !== me.id); if (s.cards[me.id]) { s.cards[me.id].fgTrig = []; s.cards[me.id].fgRepl = []; }
+            L(s, ctrl, `L’effet de §0 prend fin.`, [me.key]); break;
+          }
           const from = ZN[p.Origin];
           let to = ZN[p.Destination];
           // Effet Forge « en zone de commandement » (DB$ Effect + ReplacementEffects$ …) consommé par sa

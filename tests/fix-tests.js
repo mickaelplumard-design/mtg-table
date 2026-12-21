@@ -44953,5 +44953,58 @@ SVar:X:ExiledWith$Amount`,
   if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
   return true;
 });
+// Soulfire Grand Master : « {2}{U/R}{U/R} : The next time you cast an instant or sorcery spell from your hand this turn,
+// put that card into your hand instead of into your graveyard as it resolves. » (Forge : AB$ Effect | Triggers$ SpellCastTrig
+// avec Static$ True + Execute$ Buybacked → Effect ReplacementEffects$ MoveToHandReplace + ExileSelf).
+t("Soulfire Grand Master : le prochain éphémère/rituel lançé depuis la main revient en main ; le suivant va au cimetière", () => {
+  const key = 'test:soulfire';
+  const db2 = Object.assign({}, db); db2[key] = {
+    key, name: 'Soulfire Grand Master', nameFr: null, img: null, type: 'Creature — Human Monk',
+    text: "Lifelink\nInstant and sorcery spells you control have lifelink.\n{2}{U/R}{U/R}: The next time you cast an instant or sorcery spell from your hand this turn, put that card into your hand instead of into your graveyard as it resolves.",
+    cost: '{1}{W}', cmc: 2, power: '2', toughness: '2', layout: 'normal', faces: null,
+    forge: "Name:Soulfire Grand Master\nManaCost:1 W\nTypes:Creature Human Monk\nPT:2/2\nK:Lifelink\nS:Mode$ Continuous | AddKeyword$ Lifelink | Affected$ Instant.YouCtrl,Sorcery.YouCtrl | AffectedZone$ Stack | Description$ Instant and sorcery spells you control have lifelink.\nA:AB$ Effect | Cost$ 2 UR UR | Triggers$ SpellCastTrig | SpellDescription$ The next time you cast an instant or sorcery spell from your hand this turn, put that card into your hand instead of into your graveyard as it resolves.\nSVar:SpellCastTrig:Mode$ SpellCast | ValidCard$ Sorcery.YouOwn+wasCastFromYourHand,Instant.YouOwn+wasCastFromYourHand | ValidActivatingPlayer$ You | Execute$ Buybacked | Static$ True | TriggerDescription$ The next time you cast an instant or sorcery spell from your hand this turn, put that card into your hand instead of into your graveyard as it resolves.\nSVar:Buybacked:DB$ Effect | ReplacementEffects$ MoveToHandReplace | RememberObjects$ TriggeredCard | SubAbility$ ExileSelf\nSVar:MoveToHandReplace:Event$ Moved | ValidCard$ Card.IsRemembered | Origin$ Stack | Destination$ Graveyard | Fizzle$ False | ReplaceWith$ ReplaceHand | Description$ Put that card into your hand instead of into your graveyard as it resolves.\nSVar:ReplaceHand:DB$ ChangeZone | Defined$ Remembered | Origin$ Stack | Destination$ Hand | SubAbility$ ExileSelf\nSVar:ExileSelf:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile\nOracle:Lifelink\\nInstant and sorcery spells you control have lifelink.\\n{2}{U/R}{U/R}: The next time you cast an instant or sorcery spell from your hand this turn, put that card into your hand instead of into your graveyard as it resolves.",
+  };
+  const setup = (activer) => {
+    const s = H.game(db2); s.phase = 'game';
+    const gm = H.add(s, 'A', key, 'battlefield');
+    for (let i = 0; i < 4; i++) { const l = H.add(s, 'A', k('Island'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+    for (let i = 0; i < 8; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    if (activer) { H.act(s, 'A', { type: 'activate', id: gm, idx: 0 }); H.resolve(s); }
+    return { s, gm };
+  };
+  const jouer = (s, nom) => {
+    const id = H.add(s, 'A', k(nom), 'hand');
+    MT.Rules.action(s, 'A', { type: 'cast', id, free: true }, 'A'); H.resolve(s);
+    return id;
+  };
+  // 1) Capacité activée : le prochain éphémère/rituel lançé depuis la main revient en main au lieu du cimetière.
+  {
+    const { s } = setup(true);
+    if (!(s.fgEmb || []).length) return 'la capacité ne pose pas l’effet « the next time »';
+    const id = jouer(s, 'Tune the Narrative');
+    if (H.zone(s, id) !== 'hand') return 'premier sort résolu : zone = ' + H.zone(s, id) + ' (main attendue)';
+    if ((s.players.A.zones.graveyard || []).includes(id)) return 'premier sort au cimetière malgré le remplacement';
+    // 2) « the next time » ne vaut qu'une fois : le sort suivant va au cimetière.
+    const id2 = jouer(s, 'Tune the Narrative');
+    if (H.zone(s, id2) !== 'graveyard') return 'second sort résolu : zone = ' + H.zone(s, id2) + ' (cimetière attendu)';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 3) Un sort de créature ne déclenche pas l'effet (ni ne le consomme).
+  {
+    const { s } = setup(true);
+    const bear = jouer(s, 'Grizzly Bears');
+    if (H.zone(s, bear) !== 'battlefield') return 'créature : zone = ' + H.zone(s, bear);
+    if (!(s.fgEmb || []).length) return 'l’effet a été consommé par un sort de créature';
+    const id = jouer(s, 'Tune the Narrative');
+    if (H.zone(s, id) !== 'hand') return 'après une créature, l’éphémère suivant : zone = ' + H.zone(s, id);
+  }
+  // 4) Sans activation, le sort résolu va au cimetière normalement.
+  {
+    const { s } = setup(false);
+    const id = jouer(s, 'Tune the Narrative');
+    if (H.zone(s, id) !== 'graveyard') return 'sans activation : zone = ' + H.zone(s, id) + ' (cimetière attendu)';
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
