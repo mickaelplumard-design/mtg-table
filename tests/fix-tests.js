@@ -47527,5 +47527,48 @@ t('Friday — Incinerator of the Guilty : collect evidence X (coût à la résol
   return true;
 });
 
+// 1342. Friday — Inverter of Truth : « When this creature enters, exile all cards from your library face down,
+// then shuffle all cards from your graveyard into your library. » Forge : ChangeZoneAll Origin$ Library
+// Destination$ Exile ExileFaceDown$ True + SubAbility ChangeZoneAll Graveyard → Library Shuffle$ True.
+// Prouve que la bibliothèque part en exil face cachée, que le cimetière revient dans la bibliothèque
+// et que la bibliothèque adverse n'est pas touchée.
+const invKey = 'x:inverter-truth';
+const invForge = [
+  'Name:Inverter of Truth', 'ManaCost:2 B B', 'Types:Creature Eldrazi', 'PT:6/6', 'K:Devoid', 'K:Flying',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExileYourLibrary | TriggerDescription$ When CARDNAME enters, exile all cards from your library face down, then shuffle all cards from your graveyard into your library.',
+  'SVar:TrigExileYourLibrary:DB$ ChangeZoneAll | ChangeType$ Card.YouOwn | Origin$ Library | Destination$ Exile | ExileFaceDown$ True | SubAbility$ DBShuffle',
+  'SVar:DBShuffle:DB$ ChangeZoneAll | ChangeType$ Card.YouOwn | Origin$ Graveyard | Destination$ Library | Shuffle$ True',
+].join('\n');
+const invText = 'Devoid (This card has no color.)\nFlying\nWhen this creature enters, exile all cards from your library face down, then shuffle all cards from your graveyard into your library.';
+const invDb = Object.assign({}, db, {
+  [invKey]: { key: invKey, name: 'Inverter of Truth', nameFr: null, type: 'Creature — Eldrazi', cost: '{2}{B}{B}', cmc: 4, power: '6', toughness: '6', text: invText, textFr: null, layout: 'normal', img: null, forge: invForge },
+});
+
+t('Friday — Inverter of Truth : bibliothèque exilée face cachée puis cimetière mélangé dans la bibliothèque', () => {
+  const cov = MT.Rules.coverage(invDb, invKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(invDb); s.phase = 'game';
+  const lib = [H.add(s, 'A', k('Island'), 'library'), H.add(s, 'A', k('Island'), 'library'), H.add(s, 'A', k('Island'), 'library')];
+  const gy = [H.add(s, 'A', k('Hill Giant'), 'graveyard'), H.add(s, 'A', k('Grizzly Bears'), 'graveyard')];
+  const libB = [H.add(s, 'B', k('Island'), 'library'), H.add(s, 'B', k('Island'), 'library')];
+  const inv = H.add(s, 'A', invKey, 'hand');
+  H.act(s, 'A', { type: 'cast', id: inv, free: true }); H.resolve(s);
+  const log = H.log(s, 30);
+  if (log.some((m) => /✋/.test(m))) return '✋ dans le journal : ' + log.filter((m) => /✋/.test(m)).join(' | ');
+  if (H.zone(s, inv) !== 'battlefield') return 'Inverter devrait être sur le champ de bataille : ' + H.zone(s, inv);
+  for (const id of lib) {
+    if (H.zone(s, id) !== 'exile') return 'carte de bibliothèque non exilée : ' + H.zone(s, id);
+    if (!s.cards[id].faceDown) return 'carte exilée mais pas face cachée';
+  }
+  if (s.players.A.zones.library.length !== 2) return 'bibliothèque de A après mélange : ' + s.players.A.zones.library.length + ' (2 attendues)';
+  const inLib = s.players.A.zones.library.map((id) => s.cards[id].key).sort();
+  const want = [k('Hill Giant'), k('Grizzly Bears')].sort();
+  if (JSON.stringify(inLib) !== JSON.stringify(want)) return 'bibliothèque de A après mélange : ' + JSON.stringify(inLib.map((x) => (db[x] || {}).name));
+  for (const id of libB) if (H.zone(s, id) !== 'library') return 'bibliothèque de B touchée : ' + H.zone(s, id);
+  if (s.players.B.zones.library.length !== 2) return 'bibliothèque de B : ' + s.players.B.zones.library.length + ' (2 attendues)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
