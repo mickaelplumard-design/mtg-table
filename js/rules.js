@@ -1298,6 +1298,11 @@
     { const b = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null; // « If it's neither day nor night, it becomes day as CARDNAME enters » (The Celestus, Brimstone Vandal…)
       if (p.Event === 'Moved' && p.ValidCard === 'Card.Self' && p.Destination === 'Battlefield' && p.DayTime === 'Neither' && only(['ValidCard', 'Destination', 'DayTime'])
         && b && b.DB === 'DayTime' && /^(Day|Night)$/.test(b.Value || '') && Object.keys(b).every((k) => ['DB', 'Value'].includes(k))) return { k: 'etbDay', to: b.Value }; }
+    { const b = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null; // « If a nontoken creature would enter and it wasn't cast, exile it instead » (Containment Priest)
+      if (p.Event === 'Moved' && p.Destination === 'Battlefield' && p.ValidCard && !/\bSelf\b/.test(p.ValidCard) && fgKnown(p.ValidCard)
+        && Object.keys(p).every((k) => ['Event', 'ActiveZones', 'Destination', 'ValidCard', 'ReplaceWith', 'Description'].includes(k))
+        && b && b.DB === 'ChangeZone' && b.Destination === 'Exile' && b.Defined === 'ReplacedCard'
+        && Object.keys(b).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined'].includes(k))) return { k: 'etbExile' }; }
     const body = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null;
     // « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types » (Displaced Dinosaurs)
     if (p.Event === 'Moved' && p.Destination === 'Battlefield' && p.ValidCard && p.ValidCard !== 'Card.Self' && !/\bSelf\b/.test(p.ValidCard) && fgKnown(p.ValidCard)
@@ -28151,6 +28156,11 @@
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${CTRL(rp.ctr)}.`, [c.key]); }
       for (const ev of ['permFaceUp', 'selfFaceUp', 'F:TurnFaceUp']) fire(s, ev, { card: c, pid }); },
+    // « If a nontoken creature would enter and it wasn't cast, exile it instead » (Containment Priest) :
+    // remplacement d'arrivée lu à l'entrée sur le champ de bataille (state.moveCard).
+    etbExile: (s, c) => { if (!c || c.token) return false;
+      for (const [o, p] of fgRepls(s, 'etbExile')) { if (o === c || !fgReplCond(s, o, p)) continue; if (fgValid(s, o, p.ValidCard || 'Creature', { card: c })) return true; }
+      return false; },
     cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
     // « … cards in graveyards (and libraries) can't enter the battlefield » (Soulless Jailer, Grafdigger's Cage, Weathered Runestone)
     cantGyEnter: (s, c, fromZone) => { if (!c || !c.key) return false; const ty = info(s.db, c).type || '';

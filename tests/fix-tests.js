@@ -45335,5 +45335,50 @@ t('Friday : Colossus of Akros — monstrueuse : piétinement et peut attaquer ma
   return true;
 });
 
+// Friday : Containment Priest — remplacement Forge d'arrivée (R: Moved | Destination$ Battlefield |
+// ValidCard$ Creature.!token+!wasCast) : une créature non lancée qui devrait entrer est exilée à la place,
+// un jeton créature entre (nontoken), une créature lancée entre, et sans la carte la réanimation entre.
+const cpKey = 'test-containment-priest';
+const cpText = "Flash\nIf a nontoken creature would enter and it wasn't cast, exile it instead.";
+const cpForge = [
+  'Name:Containment Priest',
+  'ManaCost:1 W',
+  'Types:Creature — Human Cleric',
+  'PT:2/2',
+  'K:Flash',
+  "R:Event$ Moved | ActiveZones$ Battlefield | Destination$ Battlefield | ValidCard$ Creature.!token+!wasCast | ReplaceWith$ Exile | Description$ If a nontoken creature would enter and it wasn't cast, exile it instead.",
+  'SVar:Exile:DB$ ChangeZone | Hidden$ True | Origin$ All | Destination$ Exile | Defined$ ReplacedCard'].join('\n');
+const cpDb = { ...db, [cpKey]: { key: cpKey, name: 'Containment Priest', type: 'Creature — Human Cleric', cost: '{1}{W}', cmc: 2, text: cpText, power: '2', toughness: '2', forge: cpForge } };
+
+t('Friday : Containment Priest — créature non lancée exilée à l’entrée ; jeton et créature lancée intacts', () => {
+  const s = H.game(cpDb);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const cp = H.add(s, 'A', cpKey, 'battlefield');
+  // 1) créature ramenée du cimetière (non lancée) : exilée à la place de l'arrivée
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.State._.moveCard(s, 'A', bear, { zone: 'battlefield', pid: 'A' }, true);
+  if (!s.players.A.zones.exile.includes(bear)) return 'créature non lancée : elle doit être exilée';
+  if (s.players.A.zones.battlefield.includes(bear)) return 'créature non lancée : elle ne doit pas entrer sur le champ de bataille';
+  // 2) jeton créature : le filtre !token l'épargne
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: cpKey, targets: [] }, 'Create a 1/1 white Soldier creature token.', s.cards[cp]);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 1) return 'un jeton créature doit entrer (jetons en jeu=' + toks.length + ')';
+  // 3) créature lancée depuis la main : elle entre
+  const casted = H.add(s, 'A', k('Hill Giant'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: casted, free: true });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(casted)) return 'créature lancée : elle doit entrer sur le champ de bataille';
+  // 4) témoin : sans Containment Priest, la même réanimation entre bien
+  const s2 = H.game(cpDb);
+  s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.State._.moveCard(s2, 'A', bear2, { zone: 'battlefield', pid: 'A' }, true);
+  if (!s2.players.A.zones.battlefield.includes(bear2)) return 'témoin : sans Containment Priest, la créature doit entrer';
+  const cov = MT.Rules.coverage(cpDb, cpKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
