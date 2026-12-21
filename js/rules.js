@@ -8278,7 +8278,7 @@
     CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
-    RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions'],
+    RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes', 'TypesFromDefined', 'Note'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'SetChosenNumber', 'ImprintCards', 'TargetType'],
@@ -8303,7 +8303,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|Player\.attackedBySourceThisCombat)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -8494,6 +8494,7 @@
     if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost|DifferentCardManaCost)$/.test(base)) return true; // Craft : cartes exilées avec la source ; Azor's Gateway : valeurs de mana distinctes
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
+    if (base === 'PlayerCountOpponents$HasPropertyDefending') return true;    // Iron Mastiff : un dé par joueur attaqué
     if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') return true; // Great Unclean One : adversaires ayant moins de PV que vous
     if (base === 'PlayerCountHasLost$Amount') return true;                   // Hot Pursuit : « if two or more players have lost the game »
     if (base === 'PlayerCountDefinedTriggeredSourceController$LifeTotal') return true; // Celestial Mantle : « double its controller's life total »
@@ -8910,6 +8911,14 @@
       n = living(s).filter((q) => (grp === 'Players' || grp === 'DefinedRegistered' || q !== you) && (pst(s, q).lost || 0) > 0).length;
     }
     else if (base === 'PlayerCountOpponents$Amount') n = living(s).filter((q) => q !== you).length;
+    else if (base === 'PlayerCountOpponents$HasPropertyDefending') { // Iron Mastiff : adversaires actuellement attaqués (joueurs, pas planeswalkers)
+      const defs = new Set();
+      if (s.combat && s.combat.attackers) for (const id of Object.keys(s.combat.attackers)) {
+        if (s.combat.pw && s.combat.pw[id]) continue;
+        const q = s.combat.attackers[id]; if (q && q !== you && s.players[q]) defs.add(q);
+      }
+      n = defs.size;
+    }
     else if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') { // Great Unclean One : « for each opponent who has less life than you »
       const myLife = (s.players[you] || {}).life || 0;
       n = living(s).filter((q) => q !== you && ((s.players[q] || {}).life || 0) < myLife).length;
@@ -10037,7 +10046,10 @@
         || (() => { let nd2 = spec, gg = 0; while (nd2 && gg++ < 8) {
           if (/\b(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)[A-Z]\b/.test(String(nd2.ChangeType || '') + ' ' + String(nd2.ValidTgts || '') + ' ' + String(nd2.ValidCard || ''))) return true;
           nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; })();
-      if (dry.dryOut.length || fe.mem || precise) {
+      // RollDice Forge avec un nombre dynamique de dés (un dé par joueur attaqué) ou « garde le plus haut » :
+      // le motif de texte générique « roll a d20 » ne pose que it.roll et ferait écran au script, qui seul porte la table.
+      if (dry.dryOut.length || fe.mem || precise
+        || (fgApi(spec) === 'RollDice' && (spec.UseHighestRoll === 'True' || (spec.Amount && !/^\d+$/.test(String(spec.Amount)))))) {
         const lki = (it.targets || []).map((x) => { const c = x.id && s.cards[x.id]; return c ? { id: c.id, ctrl: c.ctrl, owner: c.owner, pow: pt(s, c).p, tou: pt(s, c).t, mv: (s.db[c.key] || {}).cmc || 0 } : x; });
         // Le texte Oracle n'est pas utilisé pour cette carte : pas de note ✋ sur ses clauses non modélisées.
 
@@ -10778,6 +10790,8 @@
             case 'TriggeredSourceController': { const s0 = tc || s.cards[(it.ctxSrcs || [])[0]]; add(s0 && s0.ctrl && s.players[s0.ctrl] ? { pid: s0.ctrl } : null); break; }
             case 'TopOfLibrary': { const t0 = s.players[ctrl].zones.library[0]; add(t0 && s.cards[t0] ? { card: s.cards[t0] } : null); break; }
             case 'TriggeredDefendingPlayer': { const dq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; add(dq && s.players[dq] ? { pid: dq } : null); break; } // joueur attaqué par la créature déclencheuse
+            // « Defined$ Player.attackedBySourceThisCombat » (Iron Mastiff) : le joueur attaqué par cette créature ce combat
+            case 'Player.attackedBySourceThisCombat': { const sid0 = (me && me.id) || it.ctxId; const dq0 = sid0 && s.combat && s.combat.attackers ? s.combat.attackers[sid0] : null; add(dq0 && s.players[dq0] ? { pid: dq0 } : null); break; }
             // « Defined$ TriggeredAttackingPlayer » : le joueur qui a déclaré l'attaque (Cunning Rhetoric, The Ruinous Powers)
             case 'TriggeredAttackingPlayer': { const aq0 = it.ctxPid || (it.ctxIds || []).map((id) => (s.cards[id] || {}).ctrl).find((q) => q && s.players[q]); add(aq0 && s.players[aq0] ? { pid: aq0 } : null); break; }
             // « le joueur ou le planeswalker qu'elle attaque » (Hellrider, Myr Battlesphere, Cavalcade of Calamity) :
@@ -24398,13 +24412,16 @@
     return /^-?[0-9]+$/.test(String(d.power)) && /^-?[0-9]+$/.test(String(d.toughness)) ? { p: +d.power, t: +d.toughness } : null;
   }
   function rollFinFg(s, it, sc, p, ctrl, rolls, md, me, ctx, resume) { const k = rolls.length, sides = +(p.Sides || 6);
-    const r = rolls.reduce((a, b) => a + b, 0) + md; it.lastRoll = r; it.lastOdd = rolls.filter((x) => x % 2 === 1).length; it.lastEven = rolls.length - it.lastOdd;
+    const hi = p.UseHighestRoll === 'True'; // « roll a d20 for each player being attacked and ignore all but the highest roll » (Iron Mastiff)
+    const r = (rolls.length ? (hi ? Math.max(...rolls) : rolls.reduce((a, b) => a + b, 0)) : 0) + md; it.lastRoll = r; it.lastOdd = rolls.filter((x) => x % 2 === 1).length; it.lastEven = rolls.length - it.lastOdd;
     if (p.ResultSVar && me) { const srcR = s.cards[me.id] || me; srcR.fgSv = Object.assign({}, srcR.fgSv, { [p.ResultSVar]: r }); } // ResultSVar : le résultat est rangé sous son nom (deux lancers successifs : diePwr ≠ dieTgn)
     { const dbl = rolls.length > 1 && new Set(rolls).size < rolls.length; it.doubles = dbl; // NoteDoubles : « if you rolled doubles »
       if (p.NoteDoubles === 'True') { const src = (me && s.cards[me.id]) || me; if (src) src.fgSv = Object.assign({}, src.fgSv, { Doubles: dbl ? 1 : 0 }); }
       if (p.MaxRollsResults === 'True') { const src = (me && s.cards[me.id]) || me; const mx = rolls.filter((x) => x === sides).length; if (src) src.fgSv = Object.assign({}, src.fgSv, { MaxRolls: mx }); } }
-    for (const x of rolls) fire(s, 'F:RolledDie', { pid: ctrl, dmg: x + md }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r, dmgMax: Math.max(...rolls.map((x) => x + md)) });
-    L(s, ctrl, `🎲 ${pn(s, ctrl)} lance ${k > 1 ? k + ' ' : 'un '}d${sides} : ${rolls.join(' + ')}${md ? ' ' + (md > 0 ? '+ ' : '− ') + Math.abs(md) : ''}${k > 1 || md ? ' = ' + r : ''} (§0).`, [me.key], 'roll');
+    for (const x of rolls) fire(s, 'F:RolledDie', { pid: ctrl, dmg: x + md }); fire(s, 'F:RolledDieOnce', { pid: ctrl, dmg: r, dmgMax: rolls.length ? Math.max(...rolls.map((x) => x + md)) : md });
+    L(s, ctrl, hi && k > 1
+      ? `🎲 ${pn(s, ctrl)} lance ${k} d${sides} : ${rolls.join(', ')} (garde ${Math.max(...rolls)})${md ? ' ' + (md > 0 ? '+ ' : '− ') + Math.abs(md) : ''}${md ? ' = ' + r : ''} (§0).`
+      : `🎲 ${pn(s, ctrl)} lance ${k > 1 ? k + ' ' : 'un '}d${sides} : ${rolls.join(' + ')}${md ? ' ' + (md > 0 ? '+ ' : '− ') + Math.abs(md) : ''}${k > 1 || md ? ' = ' + r : ''} (§0).`, [me.key], 'roll');
     if (p.SubsForEach === 'True') { // « for each result … » : une sous-capacité par dé, d'après SON résultat
       const subs = String(p.ResultSubAbilities || '').split(',').filter(Boolean).map((e) => { const [rg, ref] = e.split(':'); if (rg === 'Else') return { ref, els: true }; const [a, b] = rg.split('-').map(Number); return { ref, a, b: b == null || isNaN(b) ? a : b }; });
       const els = (subs.find((e) => e.els) || {}).ref || null;

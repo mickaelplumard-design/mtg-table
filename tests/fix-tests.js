@@ -42617,5 +42617,51 @@ t("Yusri, Fortune's Flame : pièces (5 gains → 5 pioches + sorts gratuits ; 2 
   return true;
 });
 
+// Iron Mastiff : « Whenever this creature attacks, roll a d20 for each player being attacked and ignore all but
+// the highest roll. 1—9 | deals damage equal to its power to you. 10—19 | … to defending player. 20 | … to each
+// opponent. » (Forge RollDice Amount$ NbAttackedPlayers UseHighestRoll$ True, PlayerCountOpponents$HasPropertyDefending,
+// Defined$ Player.attackedBySourceThisCombat)
+t('Iron Mastiff : un d20 par joueur attaqué, seul le plus haut compte, puis table 1—9 / 10—19 / 20', () => {
+  const key = k('Iron Mastiff');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const run = (rolls, multi) => {
+    const s = multi ? H.game3(db) : H.game(db);
+    const mast = H.add(s, 'A', key, 'battlefield');
+    s.turn = { pid: 'A', n: 7, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    const rnd = Math.random; let i = 0;
+    Math.random = () => { const v = rolls[Math.min(i, rolls.length - 1)]; i++; return (v - 1) / 20 + 0.0001; };
+    try {
+      H.act(s, 'A', { type: 'attack', id: mast, def: 'B' });
+      if (multi) H.act(s, 'A', { type: 'attack', id: H.add(s, 'A', k('Grizzly Bears'), 'battlefield'), def: 'C' });
+      H.act(s, 'A', { type: 'confirmAttack' });
+      H.resolve(s);
+    } finally { Math.random = rnd; }
+    return { s, A: s.players.A.life, B: s.players.B.life, C: s.players.C ? s.players.C.life : null, logs: (s.log || []).map((l) => l.msg) };
+  };
+  // duel, 1—9 : les blessures vont au contrôleur
+  let r = run([5], false);
+  if (r.A !== 16 || r.B !== 20) return '1—9 : A=' + r.A + ' B=' + r.B + ' (16/20 attendu)';
+  // duel, 10—19 : au joueur défenseur
+  r = run([12], false);
+  if (r.A !== 20 || r.B !== 16) return '10—19 : A=' + r.A + ' B=' + r.B + ' (20/16 attendu)';
+  // duel, 20 : à chaque adversaire
+  r = run([20], false);
+  if (r.A !== 20 || r.B !== 16) return '20 : A=' + r.A + ' B=' + r.B + ' (20/16 attendu)';
+  // 3 joueurs, deux joueurs attaqués : deux dés, on ignore le plus bas (5 puis 20 → 20, chaque adversaire)
+  r = run([5, 20], true);
+  if (!r.logs.some((m) => /lance 2 d20 : 5, 20 \(garde 20\)/.test(m))) return 'journal des deux dés absent : ' + JSON.stringify(r.logs.slice(-4));
+  if (r.A !== 20 || r.B !== 16 || r.C !== 16) return 'deux dés (garde 20) : A=' + r.A + ' B=' + r.B + ' C=' + r.C + ' (20/16/16 attendu)';
+  // deux dés 5 et 12 → garde 12 : seul le défenseur de l'Iron Mastiff (B) est blessé, pas C
+  r = run([5, 12], true);
+  if (r.A !== 20 || r.B !== 16 || r.C !== 20) return 'deux dés (garde 12) : A=' + r.A + ' B=' + r.B + ' C=' + r.C + ' (20/16/20 attendu)';
+  // deux dés 5 et 8 → garde 8 (1—9) : les blessures reviennent au contrôleur
+  r = run([5, 8], true);
+  if (r.A !== 16 || r.B !== 20 || r.C !== 20) return 'deux dés (garde 8) : A=' + r.A + ' B=' + r.B + ' C=' + r.C + ' (16/20/20 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
