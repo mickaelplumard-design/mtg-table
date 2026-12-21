@@ -44116,5 +44116,65 @@ t('Baru, Wurmspeaker : coût d’activation réduit par la plus grande force des
   return r.toks ? 'activation acceptée avec {6}{G} sans Wurm' : true;
 });
 
+// Friday — Battlefield Thaumaturge : « Each instant and sorcery spell you cast costs {1} less to cast for each
+// creature it targets. » Le script Forge porte une statique ReduceCost | Relative$ True | Amount$ ReduceCost avec
+// SVar:ReduceCost:TargetedObjectsDistinct$Valid Creature.inZoneBattlefield. Rien n'était lu : EffectZone$ All
+// refusé par cost(p), le SVar inconnu de fgBaseOk et amtOk bloquait tout SVar « Targeted… ». fgAmount compte
+// désormais les cibles DISTINCTES du sort (it.targets, cartes et joueurs) et castCheck0 les passe à fgRc.
+t('Battlefield Thaumaturge : -{1} par créature ciblée (cibles distinctes, pas l\'adversaire ni les artefacts)', () => {
+  const key = 'test:battlefieldthaumaturge';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Battlefield Thaumaturge', type: 'Creature — Human Wizard',
+    text: 'Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets.\nHeroic — Whenever you cast a spell that targets this creature, this creature gains hexproof until end of turn.',
+    cost: '{1}{U}', cmc: 2, power: '2', toughness: '1', layout: 'normal', faces: null,
+    forge: 'Name:Battlefield Thaumaturge\nS:Mode$ ReduceCost | ValidCard$ Instant.YouCtrl,Sorcery.YouCtrl | Relative$ True | Type$ Spell | Amount$ ReduceCost | EffectZone$ All | Description$ Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets.\nSVar:ReduceCost:TargetedObjectsDistinct$Valid Creature.inZoneBattlefield\nT:Mode$ SpellCast | ValidActivatingPlayer$ You | TargetsValid$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigPump | TriggerDescription$ Heroic — Whenever you cast a spell that targets CARDNAME, CARDNAME gains hexproof until end of turn.\nSVar:TrigPump:DB$ Pump | Defined$ Self | KW$ Hexproof',
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const mk = (withT) => {
+    const s = H.game(db2);
+    if (withT) H.add(s, 'A', key, 'battlefield');
+    const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const c2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const art = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    return { s, c1, c2, art };
+  };
+  let { s, c1, c2, art } = mk(true);
+  const step = H.add(s, 'A', k('Step Through'), 'hand'); // {3}{U}{U} : « Return two target creatures… »
+  let a = MT.Rules.castCheck(s, 'A', step, { force: true, targets: [{ id: c1 }, { id: c2 }] }).adj;
+  if (a !== -2) return 'deux créatures ciblées : -2 attendu, vu ' + a;
+  a = MT.Rules.castCheck(s, 'A', step, { force: true, targets: [{ id: c1 }, { id: c1 }] }).adj;
+  if (a !== -1) return 'même créature ciblée deux fois : -1 seulement (cibles distinctes), vu ' + a;
+  a = MT.Rules.castCheck(s, 'A', step, { force: true, targets: [{ id: c1 }] }).adj;
+  if (a !== -1) return 'une créature ciblée : -1 attendu, vu ' + a;
+  a = MT.Rules.castCheck(s, 'A', step, { force: true }).adj || 0;
+  if (a !== 0) return 'sans cible : aucune réduction attendue, vu ' + a;
+  const spit = H.add(s, 'A', k('Spit Flame'), 'hand'); // {2}{R}, une créature
+  a = MT.Rules.castCheck(s, 'A', spit, { force: true, targets: [{ id: art }] }).adj || 0;
+  if (a !== 0) return 'cibler un artefact non-créature ne réduit pas : vu ' + a;
+  a = MT.Rules.castCheck(s, 'A', spit, { force: true, targets: [{ id: c1 }] }).adj;
+  if (a !== -1) return 'Spit Flame sur une créature : -1 attendu, vu ' + a;
+  // Lancement réel avec {1}{U}{U} ({3}{U}{U} imprimés) et deux cibles
+  s.players.A.pool = { W: 0, U: 2, B: 0, R: 0, G: 0, C: 1 };
+  H.act(s, 'A', { type: 'cast', id: step, targets: [{ id: c1 }, { id: c2 }] });
+  const it = (s.stack || []).find((x) => x.cardId === step);
+  if (!it) return 'Step Through non lancé avec {1}{U}{U} malgré la réduction de 2';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: c1 }, { id: c2 }] });
+  H.resolve(s);
+  if (H.zone(s, c1) !== 'hand' || H.zone(s, c2) !== 'hand') return 'les deux créatures ciblées doivent revenir en main : ' + H.zone(s, c1) + '/' + H.zone(s, c2);
+  // Adversaire : le Thaumaturge de A ne réduit pas les sorts de B
+  ({ s, c1, c2, art } = mk(true));
+  const spitB = H.add(s, 'B', k('Spit Flame'), 'hand');
+  a = MT.Rules.castCheck(s, 'B', spitB, { force: true, targets: [{ id: c1 }] }).adj || 0;
+  if (a !== 0) return 'aucune réduction pour les sorts de l\'adversaire : vu ' + a;
+  // Sans Thaumaturge : plein tarif
+  ({ s, c1, c2, art } = mk(false));
+  const step0 = H.add(s, 'A', k('Step Through'), 'hand');
+  a = MT.Rules.castCheck(s, 'A', step0, { force: true, targets: [{ id: c1 }, { id: c2 }] }).adj || 0;
+  return a === 0 ? true : 'sans Thaumaturge, aucune réduction attendue : vu ' + a;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

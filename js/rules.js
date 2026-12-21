@@ -1531,7 +1531,7 @@
     const safeC = (spec) => spec == null || (fgKnown(String(spec).replace(/^Card\.Self$/, 'Card')) && (!/(power|toughness)(GE|LE|EQ|GT|LT)|Power|Toughness/.test(spec) || /^Creature\.powerLTtoughness$/.test(String(spec))));
     // Filtre avec seuil de valeur de mana (« cmcGE4 », Bello) : la valeur de mana est un fait imprimé, sans récursion fx → pt.
     const safeT = (spec) => spec == null || (fgKnown(String(spec).replace(/^Card\.Self$/, 'Card')) && !/(power|toughness)(GE|LE|EQ|GT|LT)|Power|Toughness/.test(spec));
-    const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN
+    const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted(?!ObjectsDistinct)|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN (sauf TargetedObjectsDistinct : cibles du sort, Battlefield Thaumaturge)
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && (p.Affected === 'You' || safe(p.Affected)) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
       && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^(Ward:X|Annihilator:X|Read ahead)$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Protection:Card\.ChosenColor(?::.*)?$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
@@ -1680,7 +1680,7 @@
       const cmpV = (v) => v == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(v) && (/^\d+$/.test(v.slice(2)) || fgAmountOk(sc, v.slice(2))));
       const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmpV(p.SVarCompare) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
       const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell', 'Color', 'IgnoreGeneric'].includes(k))
-        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && (p.Color == null || /^[WUBRG ]+$/.test(String(p.Color))) && (p.IgnoreGeneric == null || p.IgnoreGeneric === 'True') && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player|Player\.Opponent)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount) || linkedTypeCost(p)) && (p.Color == null || /^[WUBRG ]+$/.test(String(p.Color))) && (p.IgnoreGeneric == null || p.IgnoreGeneric === 'True') && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player|Player\.Opponent)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || p.EffectZone === 'All')
         // « … that target enchanted creature » (Strong Back) : la cible de la réduction est la créature enchantée
         // par la source. La réduction est alors subordonnée à la cible choisie (voir castCheck0, tgtOk).
         && (!p.ValidTarget || /^(?:Creature|Permanent)\.EnchantedBy$/.test(p.ValidTarget) || (p.Mode === 'RaiseCost' && safeC(p.ValidTarget))); // Kopala : « … that target a Merfolk you control »
@@ -6522,7 +6522,7 @@
         if (T) { const flt = m.fp.ValidCard || 'Card'; if ((T.ids || []).some((x, j) => (T.by || [])[j] === pid && s.cards[x] && fgValid(s, o, flt, { card: s.cards[x] }))) return false; }
         else if (!firstSp) return false;
       }
-      const ok = fgCond(s, o, m.sc, m.fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); if (ok && m.amt) m.n = Math.max(0, fgAmount(s, { ctrl: o.ctrl }, m.sc, m.amt, { me: o, src: o, lki: [], castCard: c })); return ok; }
+      const ok = fgCond(s, o, m.sc, m.fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); if (ok && m.amt) m.n = Math.max(0, fgAmount(s, { ctrl: o.ctrl, targets: opts.targets || [] }, m.sc, m.amt, { me: o, src: o, lki: [], castCard: c })); return ok; }
     // « Aura spells you cast that target enchanted creature cost {3} less » (Strong Back, vt) : la réduction
     // ne vaut que si la cible est la créature enchantée par la source. Le paiement précède le choix des
     // cibles : quand la cible n'est pas encore connue (opts.targets absent), la réduction est accordée —
@@ -8618,6 +8618,7 @@
     { const m = base.match(/^TriggeredCardLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Fblthp, the Lost : « if it enters from your library » (LKI = zone d'où la carte vient d'arriver)
     { const m = base.match(/^TriggeredAttacker\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Andúril, Flame of the West : « if that creature is legendary » (SVar:X:TriggeredAttacker$Valid Card.Legendary)
     { const m = base.match(/^TriggeredObject\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Captain Marvel, Apex Avenger
+    if (base === 'TargetedObjectsDistinct$Amount' || /^TargetedObjectsDistinct\$Valid (.+)$/.test(base)) { const m = base.match(/^TargetedObjectsDistinct\$Valid (.+)$/); return !m || fgKnown(m[1]); } // cibles distinctes d'un sort (Battlefield Thaumaturge, Hinata)
     if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
@@ -8872,6 +8873,21 @@
     else if ((mm = base.match(/^TriggeredCard\$Valid (.+)$/))) { const id0 = it && (it.ctxId || it.cardId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0 })) ? 1 : 0; }
     else if ((mm = base.match(/^TriggeredCardLKI\$Valid (.+)$/))) { const id0 = it && (it.ctxId || it.cardId || it.srcId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0, lkiZone: c0.zFrom })) ? 1 : 0; } // Fblthp, the Lost : « enters from your library » → LKI = zone d'origine (zFrom)
     else if ((mm = base.match(/^TriggeredObject\$Valid (.+)$/))) { const id0 = it && (it.ctxOtherId || it.ctxId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0 })) ? 1 : 0; } // Captain Marvel : « if it's not a Kree »
+    else if (base === 'TargetedObjectsDistinct$Amount' || /^TargetedObjectsDistinct\$Valid /.test(base)) {
+      // Cibles DISTINCTES du sort en cours de lancement (Battlefield Thaumaturge : « pour chaque créature qu'il cible » ;
+      // Hinata : « pour chaque cible »). Les cibles arrivent par it.targets (opts.targets du lancement) : cartes ({id}) et joueurs ({pid}).
+      const tSpec = /^TargetedObjectsDistinct\$Valid (.+)$/.exec(base);
+      const seen0 = new Set();
+      for (const tg of ((it && it.targets) || [])) {
+        if (!tg) continue;
+        if (tg.id != null && s.cards[tg.id]) {
+          if (seen0.has('c' + tg.id)) continue; seen0.add('c' + tg.id);
+          if (!tSpec || fgValid(s, me, tSpec[1], { card: s.cards[tg.id] })) n++;
+        } else if (!tSpec && tg.pid && s.players[tg.pid]) {
+          if (seen0.has('p' + tg.pid)) continue; seen0.add('p' + tg.pid); n++;
+        }
+      }
+    }
     else if ((mm = base.match(/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/))) {
       // lot « un ou plusieurs … » (s.czAll, gardé par it.czGen) : force totale des créatures mortes (The Skullspore
       // Nexus), plus grande valeur de mana (Amzu, Diabolic Formula) ou nombre de types de carte (Polluted Cistern)
