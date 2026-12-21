@@ -45115,5 +45115,96 @@ t("Chandra, Flame's Catalyst : −2 relance un rituel rouge du cimetière et l'e
   return true;
 });
 
+// 1268. Chandra, Pyromaster : « −7 : Exilez les dix cartes du dessus de votre bibliothèque. Choisissez une carte
+// d'éphémère ou de rituel exilée de cette manière et copiez-la trois fois. Vous pouvez lancer les copies sans payer
+// leur coût de mana. » → Play | CopyCard$ True | Amount$ 3 | AllowRepeats$ True : une question par copie, la carte
+// physique reste en exil ; avant, la ligne tombait en « ✋ À faire à la main » (param Play.AllowRepeats) et aucune
+// copie n'était lancée.
+t("Chandra, Pyromaster : −7 exile 10 cartes, choisit un éphémère et lance jusqu'à 3 copies gratuites sans déplacer la carte", () => {
+  const key = 'chandra-pyromaster';
+  const TXT = "+1: Chandra deals 1 damage to target player or planeswalker and 1 damage to up to one target creature that player or that planeswalker's controller controls. That creature can't block this turn.\n0: Exile the top card of your library. You may play it this turn.\n−7: Exile the top ten cards of your library. Choose an instant or sorcery card exiled this way and copy it three times. You may cast the copies without paying their mana costs.";
+  const db2 = Object.assign({}, db);
+  db2[key] = { key, name: 'Chandra, Pyromaster', nameFr: null, img: null, type: 'Legendary Planeswalker — Chandra', text: TXT,
+    cost: '{2}{R}{R}', cmc: 4, power: null, toughness: null, loyalty: '4', layout: 'normal',
+    forge: 'Name:Chandra, Pyromaster\n' +
+      'ManaCost:2 R R\n' +
+      'Types:Legendary Planeswalker — Chandra\n' +
+      'Loyalty:4\n' +
+      "A:AB$ DealDamage | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | ValidTgts$ Player,Planeswalker | TgtPrompt$ Select target player or planeswalker | NumDmg$ 1 | DamageMap$ True | SubAbility$ ChandraDamage | SpellDescription$ CARDNAME deals 1 damage to target player or planeswalker and 1 damage to up to one target creature that player or that planeswalker's controller controls. That creature can't block this turn.\n" +
+      "SVar:ChandraDamage:DB$ DealDamage | ValidTgts$ Creature.ControlledBy TargetedOrController | TgtPrompt$ Select up to one target creature that player or that planeswalker's controller controls | TargetMin$ 0 | TargetMax$ 1 | NumDmg$ 1 | SubAbility$ DBDamageResolve\n" +
+      'SVar:DBDamageResolve:DB$ DamageResolve | SubAbility$ DBPump\n' +
+      "SVar:DBPump:DB$ Pump | Defined$ Targeted | IsCurse$ True | KW$ HIDDEN CARDNAME can't block. | ConditionDefined$ Targeted | ConditionPresent$ Creature | ConditionCompare$ GE1\n" +
+      'A:AB$ Dig | Cost$ AddCounter<0/LOYALTY> | Planeswalker$ True | Defined$ You | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect | SpellDescription$ Exile the top card of your library. You may play it this turn.\n' +
+      'SVar:DBEffect:DB$ Effect | RememberObjects$ RememberedCard | StaticAbilities$ Play | SubAbility$ DBCleanup | ExileOnMoved$ Exile\n' +
+      'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\n' +
+      'A:AB$ Dig | Cost$ SubCounter<7/LOYALTY> | Planeswalker$ True | Ultimate$ True | Defined$ You | DigNum$ 10 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBChoose | SpellDescription$ Exile the top ten cards of your library. Choose an instant or sorcery card exiled this way and copy it three times. You may cast the copies without paying their mana costs.\n' +
+      'SVar:DBChoose:DB$ ChooseCard | Choices$ Instant.IsRemembered,Sorcery.IsRemembered | Mandatory$ True | ChoiceZone$ Exile | Defined$ You | SubAbility$ DBPlay\n' +
+      'SVar:DBPlay:DB$ Play | Defined$ ChosenCard | ValidSA$ Spell | WithoutManaCost$ True | CopyCard$ True | Amount$ 3 | AllowRepeats$ True | Controller$ You | Optional$ True | SubAbility$ DBCleanup\n' +
+      'Oracle:' + TXT };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const mk = (first) => { const s = H.game(db2); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 9, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+    const id = H.add(s, 'A', key, 'battlefield'); s.cards[id].counters = { 'loyauté': 20 }; MT.Rules.sba(s);
+    const lib = [H.add(s, 'A', k(first), 'library')];
+    for (let i = 0; i < 15; i++) lib.push(H.add(s, 'A', k('Grizzly Bears'), 'library'));
+    return { s, id, top: lib[0] }; };
+  const go = (s, id, idx) => { H.act(s, 'A', { type: 'activate', id, idx });
+    for (let i = 0; i < 30 && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'multi') return null;
+    return ch; };
+  // (a) Tune the Narrative : trois copies (pioche 3 + 6 énergie), la carte reste en exil
+  { const { s, id, top } = mk('Tune the Narrative');
+    const idx = MT.Rules.info(db2, s.cards[id]).acts.findIndex((a) => a.loyalty === -7);
+    if (idx < 0) return '−7 introuvable';
+    const ch = go(s, id, idx);
+    if (!ch) return '−7 : pas de choix de carte parmi les cartes exilées';
+    const labs = ch.items.map((x) => x.label);
+    if (labs.length !== 1 || labs[0] !== 'Tune the Narrative') return '−7 : choix proposé = ' + JSON.stringify(labs) + ' (1 éphémère seulement attendu)';
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [top] });
+    for (let i = 0; i < 30 && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ask = (s.choices || [])[0];
+    if (!ask || ask.kind !== 'ask') return '−7 : pas de question « lancer une copie ? » (' + (ask && ask.kind) + ')';
+    H.yes = true; H.resolve(s);
+    if (s.players.A.zones.hand.length !== 3) return '−7 : main à ' + s.players.A.zones.hand.length + ' (3 copies doivent piocher 3)';
+    if (((s.players.A.pc || {}).energy || 0) !== 6) return '−7 : énergie = ' + ((s.players.A.pc || {}).energy || 0) + ' (6 attendue, 3 copies × 2)';
+    if (H.zone(s, top) !== 'exile') return '−7 : la carte copiée est en ' + H.zone(s, top) + ' (elle doit rester en exil)';
+    const copies = H.log(s, 40).filter((x) => /lance une copie de/.test(x));
+    if (copies.length !== 3) return '−7 : ' + copies.length + ' copie(s) lancée(s) (3 attendues)';
+    if ((s.choices || []).length) return '−7 : question restée en attente';
+    const m = H.log(s, 40).filter((x) => /À faire à la main/.test(x));
+    if (m.length) return '✋ notes restantes : ' + JSON.stringify(m.slice(0, 2)); }
+  // (b) Lightning Bolt : trois copies ciblent B, 9 blessures, la carte reste en exil
+  { const { s, id, top } = mk('Lightning Bolt');
+    const idx = MT.Rules.info(db2, s.cards[id]).acts.findIndex((a) => a.loyalty === -7);
+    const ch = go(s, id, idx);
+    if (!ch) return '−7 Bolt : pas de choix de carte';
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [top] });
+    for (let i = 0; i < 30 && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    for (let n = 0; n < 3; n++) {
+      const a = (s.choices || []).find((c) => c.kind === 'ask');
+      if (!a) return '−7 Bolt : question de copie n°' + (n + 1) + ' absente';
+      H.act(s, 'A', { type: 'choose', cid: a.cid, answer: true });
+    }
+    const copies = (s.stack || []).filter((x) => x.copy && x.key === s.cards[top].key);
+    if (copies.length !== 3) return '−7 Bolt : ' + copies.length + ' copie(s) sur la pile (3 attendues)';
+    for (const it of copies) if (it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    H.resolve(s);
+    if (s.players.B.life !== 11) return '−7 Bolt : vie de B = ' + s.players.B.life + ' (11 attendue, 3 × 3 blessures)';
+    if (H.zone(s, top) !== 'exile') return '−7 Bolt : la carte copiée est en ' + H.zone(s, top) + ' (elle doit rester en exil)'; }
+  // (c) « You may » : refuser ne lance aucune copie
+  { const { s, id, top } = mk('Tune the Narrative');
+    const idx = MT.Rules.info(db2, s.cards[id]).acts.findIndex((a) => a.loyalty === -7);
+    const ch = go(s, id, idx);
+    H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [top] });
+    for (let i = 0; i < 30 && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    H.yes = false; H.resolve(s); H.yes = true;
+    if (s.players.A.zones.hand.length !== 0) return 'refus : main à ' + s.players.A.zones.hand.length + ' (aucune copie ne doit se résoudre)';
+    if (H.zone(s, top) !== 'exile') return 'refus : la carte est en ' + H.zone(s, top) + ' (exil attendu)';
+    if ((s.choices || []).length) return 'refus : question restée en attente'; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

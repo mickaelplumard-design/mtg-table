@@ -5294,6 +5294,27 @@
     }
     addPick(s, pid, `${St().cardName(s, me)} : quelle carte défausser pour lancer §0 ? (coût)`, hand, { op: 'fgPlayDiscPick', id: op.id, pay: op.pay, it: op.it, srcId: op.srcId, lki: op.lki, ti: op.ti, rest: op.rest }, me ? me.key : c0.key, null, hand.map(nm));
   }
+  // « copy it N times. You may cast the copies without paying their mana costs » (Play | CopyCard$ True |
+  // AllowRepeats$ True | Amount$ N : Chandra, Pyromaster −7, Mnemonic Deluge, Infinite Diversity) : une
+  // question par copie, sur la MÊME carte (AllowRepeats$), et la carte physique reste dans sa zone.
+  function fgCopyAsk(s, pid, ids, left, o, ex) {
+    if (!ids || !ids.length || !(left > 0)) return false;
+    const me = ex.srcId && s.cards[ex.srcId];
+    addAsk(s, pid, `${St().cardName(s, me)} : lancer une copie de §0${o.free ? ' sans payer son coût' : ''} ?${left > 1 ? ` (${left} copies possibles)` : ''}`,
+      { op: 'fgCopyAsk', ids, left, o, it: ex.it, srcId: ex.srcId, lki: ex.lki, ti: ex.ti, rest: ex.rest }, me && me.key);
+    return true;
+  }
+  // Lance une COPIE de la carte sans la déplacer : un sort sans carte (kind:'spell', copy:true, cardId:null),
+  // résolu par la branche « copie de sort » de resolveTop ; les cibles se choisissent comme pour un sort.
+  function fgCastCopy(s, pid, id, o) {
+    const c = s.cards[id]; if (!c || !St().locate(s, id)) return null;
+    if (cantBeCopied(s, c)) { L(s, pid, `§0 ne peut pas être copié(e).`, [c.key], 'sys'); return null; }
+    const i = info(s.db, c); const tx = i.text || '';
+    const nT = /any number of (?:other )?target/i.test(tx) ? Math.max(2, (s.stack || []).length + 1) : countTargets(tx);
+    const item = pushItem(s, { kind: 'spell', copy: true, cardId: null, key: c.key, ctrl: pid, text: tx, x: 0, nT, needT: nT > 0, targets: [], from: 'copy' });
+    L(s, pid, `${pn(s, pid)} lance une copie de §0${o && o.free ? ' sans payer son coût' : ''}.`, [c.key], 'cast');
+    return item;
+  }
   // Manifester (701.40) : la carte arrive face cachée en créature 2/2
   function cloak(s, pid, id, src) { manifest(s, pid, id, src); const c = s.cards[id]; if (c) c.cloaked = true; L(s, pid, '(Voilé : protection (ward) {2}.)', [], 'sys'); }
   function manifest(s, pid, id, src) {
@@ -8491,7 +8512,7 @@
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
-    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed'],
+    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
@@ -14140,7 +14161,7 @@
           const pcg0 = p.PlayCost && !pce && !pdc && !pl ? String(p.PlayCost).trim() : null;
           const pcg = pcg0 && (/^\d+$/.test(pcg0) ? '{' + pcg0 + '}' : /^\{[0-9WUBRGC]+\}$/i.test(pcg0) ? pcg0 : null);
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce || pdc || !!pl, disc: !!pdc, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True', it, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti };
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce || pdc || !!pl, disc: !!pdc, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True', repeats: (p.CopyCard === 'True' && p.AllowRepeats === 'True') ? n : 0, it, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti };
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
@@ -14149,6 +14170,15 @@
           }
           if (pce) { o.payExpr = 'PayEnergy<' + pce[1] + '>'; if (cands.length === 1) o.energy = fgAmount(s, it, sc, pce[1], Object.assign({}, ctx, { payCard: cands[0] })); }
           if (pl) { o.payLifeExpr = pl[1]; if (cands.length === 1) o.payLife = fgAmount(s, it, sc, pl[1], Object.assign({}, ctx, { payCard: cands[0] })); }
+          if (o.repeats > 0) { // CopyCard + AllowRepeats : « copy it N times. You may cast the copies without paying their mana costs »
+            if (cands.length > 1) { // plusieurs cartes possibles : en choisir une à copier (« copy it »)
+              addMulti(s, whoP, `${St().cardName(s, me)} : choisis la carte à copier.`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: j === 0 })), Object.assign({}, o, { repeats: 0, copyRepeat: n }), me.key);
+              if (p.SubAbility) return;
+              break;
+            }
+            fgCopyAsk(s, whoP, [cands[0].id], o.repeats, o, { it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null });
+            return;
+          }
           if (cands.length === 1 && n >= 1) {
             // Optional$ True : « you may cast … without paying its mana cost » (Sunbird's Invocation). La question est
             // posée ici et la suite de la chaîne repart à la réponse (acceptée ou refusée) : le reste des cartes révélées
@@ -22390,7 +22420,13 @@
       if (it && v && s.cards[v]) { it.targets = [{ id: v }]; L(s, ch.pid, `🎯 Cible de §0 : §1 (cimetière).`, [it.key, s.cards[v].key]); }
       return;
     }
-    if (o.op === 'fgPlay') { fgPlay(s, ch.pid, values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n), o);
+    if (o.op === 'fgPlay') {
+      const ids = values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n);
+      if (o.copyRepeat > 0) { // Play CopyCard + AllowRepeats : la carte choisie est copiée N fois (une question par copie)
+        if (ids.length) fgCopyAsk(s, ch.pid, [ids[0]], o.copyRepeat, o, { it: o.it, srcId: o.srcId, lki: o.lki, ti: o.ti, rest: o.rest });
+        return;
+      }
+      fgPlay(s, ch.pid, ids, o);
       // La chaîne Forge continue après le choix (Cleanup : ClearRemembered$ True — Uldaros Theorix, Invoke Calamity) :
       // sans cela la sous-capacité n'était jamais exécutée quand le Play passait par le choix du budget.
       if (o.rest && o.it) { const meP = s.cards[o.srcId]; const feP = meP && fgEntry(s, o.it); if (feP) forgeRun(s, o.it, feP.sc, o.rest, { me: meP, src: meP, lki: o.lki || [], ti: o.ti || 0 }); }
@@ -24200,6 +24236,20 @@
         fgPlay(s, ch.pid, [c0.id], ch.op.pay);
       }
       else if (c0) L(s, ch.pid, `${pn(s, ch.pid)} ne lance pas §0.`, [c0.key], 'sys');
+      const fe = me && fgEntry(s, ch.op.it);
+      if (fe && ch.op.rest) forgeRun(s, ch.op.it, fe.sc, ch.op.rest, { me, src: me, lki: ch.op.lki || [], ti: ch.op.ti || 0 });
+      return true;
+    }
+    if (ch.op && ch.op.op === 'fgCopyAsk') { // Play CopyCard + AllowRepeats : « copy it N times. You may cast the copies… »
+      const o = ch.op.o; const me = s.cards[ch.op.srcId];
+      const ids = (ch.op.ids || []).slice(); const c0 = ids.length && s.cards[ids[0]];
+      if (yes && c0 && St().locate(s, c0.id)) {
+        fgCastCopy(s, ch.pid, c0.id, o);
+        let left = (ch.op.left || 1) - 1;
+        if (left > 0) { fgCopyAsk(s, ch.pid, ids, left, o, { it: ch.op.it, srcId: ch.op.srcId, lki: ch.op.lki, ti: ch.op.ti, rest: ch.op.rest }); return true; }
+        ids.shift();
+        if (ids.length) { fgCopyAsk(s, ch.pid, ids, o.repeats || 1, o, { it: ch.op.it, srcId: ch.op.srcId, lki: ch.op.lki, ti: ch.op.ti, rest: ch.op.rest }); return true; }
+      } else if (c0 && !yes) L(s, ch.pid, `${pn(s, ch.pid)} ne lance pas de copie de §0.`, [c0.key], 'sys');
       const fe = me && fgEntry(s, ch.op.it);
       if (fe && ch.op.rest) forgeRun(s, ch.op.it, fe.sc, ch.op.rest, { me, src: me, lki: ch.op.lki || [], ti: ch.op.ti || 0 });
       return true;
