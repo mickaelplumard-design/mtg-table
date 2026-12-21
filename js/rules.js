@@ -120,6 +120,7 @@
     if (/CARDNAME can't be countered/i.test(text)) kw.uncounterable = true;
     if (/^Freerunning \{[^}]+\}/im.test(text)) kw.freerunning = true; // coût alternatif : la ligne de mot-clé n'est pas un effet, le coût vit dans handAlts
     if (/^Changeling(?: \(|$)/im.test(text)) kw.changeling = true;
+    if (/^Haunt(?:\s*\(|$)/im.test(text)) kw.haunt = true; // Hantise (702.55)
     return kw;
   }
   // Lignes logiques : les puces « • » d'un « choose one — » restent avec leur ligne.
@@ -229,6 +230,7 @@
       if (self && /becomes blocked/.test(cond)) evs.push('blocked');
       if (self && /\bmutates\b/.test(cond)) evs.push('mutates');
       if (self && (/\bdies\b/.test(cond) || /put into a graveyard from the battlefield/.test(cond))) evs.push('dies');
+      if (!self && /\bthe creature (?:CARDNAME|it|this card) haunts dies\b/i.test(cond)) evs.push('dies'); // Hantise : mort de la créature hantée
       if (self && /leaves the battlefield/.test(cond) && !/until .* leaves/.test(cond)) evs.push('selfLeaves'); // Champions of the Perfect
       // Havengul Laboratory / Havengul Mystery : « When this land transforms into Havengul Mystery, … »
       if (self && /transforms into\b/.test(cond)) { evs.push('F:Transformed'); f.self = true; }
@@ -7638,6 +7640,7 @@
           if (/^Paradigm\b/m.test(i.text) && !it.flashback) { St().placeCard(s, it.cardId, c.owner, 'exile'); c.paradigm = true; L(s, it.ctrl, `§0 est exilé(e) (paradigme) : une copie pourra être lancée au début de chacune de tes phases principales précombat.`, [c.key]); return; } // 702.183
           St().placeCard(s, it.cardId, c.owner, rb || it.adventure || it.flashback || /exile CARDNAME/i.test(i.text) ? 'exile' : 'graveyard');
           if (it.cardId) fgCleanExMoved(s, it.cardId);
+          if (it.kind === 'spell' && zoneOf(s, c.id) === 'graveyard') pushHaunt(s, c); // 702.55 : sort avec Hantise mis au cimetière après résolution
           if (rb) { c.rebound = true; L(s, it.ctrl, `§0 est exilé(e) (rebond) : il pourra être relancé gratuitement à ton prochain entretien.`, [c.key]); }
           if (it.adventure) { c.onAdventure = true; L(s, it.ctrl, `§0 part à l'aventure (exil) : la créature pourra être lancée depuis l'exil.`, [c.key]); }
         }
@@ -7658,6 +7661,15 @@
         const own = src.owner || it.ctrl;
         St().moveCard(s, own, src.id, { zone: 'battlefield', pid: own, back: true }, true);
         if (s.cards[src.id]) { const backName = info(s.db, s.cards[src.id]).name; L(s, it.ctrl, `§0 revient transformé : ${backName}.`, [src.key]); fire(s, 'F:Transformed', { card: s.cards[src.id], pid: own }); }
+        return;
+      }
+      if (it.op === 'haunt') { // Hantise : la carte au cimetière est exilée et hante la créature ciblée
+        const c = s.cards[it.srcId], tid = it.targets[0] && it.targets[0].id, t = tid && s.cards[tid];
+        if (!c || zoneOf(s, c.id) !== 'graveyard') { if (c) L(s, it.ctrl, `Hantise : §0 n'est plus au cimetière.`, [c.key], 'sys'); return; }
+        if (!t || zoneOf(s, t.id) !== 'battlefield' || !isCreature(s.db, t)) { L(s, it.ctrl, `Hantise de §0 : la cible n'est plus une créature en jeu, la carte reste au cimetière.`, [c.key], 'sys'); return; }
+        St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true);
+        if (s.cards[c.id]) s.cards[c.id].haunting = t.id;
+        L(s, c.owner, `§0 est exilée et hante §1.`, [c.key, t.key]);
         return;
       }
       if (it.op === 'replicate') {
@@ -20855,6 +20867,13 @@
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
     if (ev === 'putBfLeaves' && ctx.putSrc) cands = [s.cards[ctx.putSrc]].filter(Boolean);
     if (ev === 'attachmentDeath') cands = ctx.death.sources;
+    // Hantise (702.55) : une carte en exil qui hante la créature qui meurt déclenche sa capacité depuis l'exil.
+    if (ev === 'dies' && ctx.card) for (const q of Object.keys(s.players || {})) {
+      for (const id of ((s.players[q].zones || {}).exile || [])) {
+        const o = s.cards[id];
+        if (o && o.key && o.haunting === ctx.card.id && !cands.includes(o)) cands = cands.concat([o]);
+      }
+    }
     if (ev === 'cdmg' && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o) || o.attachedTo !== ctx.card.id) continue;
       if (info(s.db, o).trig.some((t) => t.ev === 'cdmg' && t.f && t.f.equipped)) cands = cands.concat([o]);
@@ -21147,6 +21166,9 @@
         return !!(o.lkiCounters && Object.keys(o.lkiCounters).length);
       }
       case 'dies': {
+        // Hantise : « When CARDNAME enters or the creature it haunts dies » / « When the creature CARDNAME haunts dies »
+        // ne se déclenche que sur la mort de la créature que la carte en exil hante.
+        if (/creature (?:it|cardname|this card) haunts dies/i.test(String(t.cond || t.text || ''))) return !!(ctx.card && c.haunting === ctx.card.id && zoneOf(s, c.id) === 'exile');
         if (!f.shelob) return true; // comportement inchangé pour les déclencheurs « quand il meurt »
         const o = ctx.card; if (!o || o.id === c.id) return false; // « another creature »
         return (o.dmgBy || []).some((e) => e.spider && e.ctrl === c.ctrl && (!s.turn || e.turn === s.turn.n));
@@ -24627,6 +24649,22 @@
     makeTokens(s, c.ctrl, Object.assign({}, d, { key: 'tok:offspring:' + c.key, typeFr: null, faces: null, power: '1', toughness: '1' }), 1);
     L(s, c.ctrl, `Offspring : un jeton 1/1 copie de §0 arrive.`, [c.key]);
   }
+  // Hantise (702.55) : mot-clé reconnu par le texte Oracle ou par le script Forge (K:Haunt).
+  function isHauntCard(s, c) {
+    if (!c || c.token) return false;
+    try { if (info(s.db, c).kw && info(s.db, c).kw.haunt) return true; } catch (e) {}
+    const d = (s.db && s.db[c.key]) || {};
+    return /^Haunt\b/im.test(String(d.text || '')) || /^K:Haunt\b/im.test(String(d.forge || ''));
+  }
+  // Capacité de Hantise à la mort (créature) ou après résolution (sort) : « exile it haunting target creature ».
+  function pushHaunt(s, c) {
+    if (!isHauntCard(s, c)) return;
+    const cands = bfCards(s).filter((o) => isCreature(s.db, o));
+    if (!cands.length) { L(s, c.owner, `Hantise de §0 : aucune créature à hanter.`, [c.key], 'sys'); return; }
+    pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.owner, text: 'Exile it haunting target creature.', cond: 'Hantise', op: 'haunt', needT: true, nT: 1, targets: [] });
+    L(s, c.owner, `⚡ Capacité déclenchée de §0 (Hantise).`, [c.key], 'trigger');
+    if (s.prio) startPrio(s, c.owner);
+  }
   function onMove(s, c, from, to, attachedTo, death) {
     if (s.phase !== 'game') return;
     if (from !== to) delete c.noActWhileTapped;
@@ -24708,6 +24746,7 @@
         { const tn = s.turn ? s.turn.n : 0; if (!s.diedT || s.diedT.n !== tn) s.diedT = { n: tn, c: 0 }; s.diedT.c++; } // « five or more creatures died this turn » (Lagomos)
         fire(s, 'dies', { card: c }); fire(s, 'creatureDies', { card: c, wasCreature });
         if (death) fire(s, 'attachmentDeath', { card: c, from, to, death });
+        if (wasCreature) pushHaunt(s, c); // 702.55 : la créature avec Hantise s'exile en hantant une créature
         { const sf = String((s.db[c.key] || {}).text || '').match(/^Soulshift (\d+)/m); // 702.62 : un esprit revient en main
           if (sf) { const lim = +sf[1], me = s.players[c.owner];
             const cands = ((me && me.zones.graveyard) || []).filter((id) => { const o = s.cards[id], d = o && s.db[o.key]; return d && /Spirit/i.test(String(d.type || '')) && (d.cmc || 0) <= lim; });
@@ -24739,6 +24778,15 @@
     if (c.isCmd && (to === 'graveyard' || to === 'exile') && s.cards[c.id] && zoneOf(s, c.id) === to && s.players[c.owner] && !s.players[c.owner].lost) {
       if ((s.choices || []).some((x) => x.op && x.op.op === 'cmdZone' && x.op.id === c.id)) return;
       addAsk(s, c.owner, `Ton commandant ${St().cardName(s, c)} va ${to === 'exile' ? 'en exil' : 'au cimetière'}. Le remettre dans la zone de commandement ?`, { op: 'cmdZone', id: c.id, from: to }, c.key);
+    }
+    // Hantise : un lien de hantise se perd dès que la créature hantée quitte le champ de bataille,
+    // ou dès que la carte qui hante quitte l'exil (702.55c-d). Le déclencheur de mort, lui, est déjà posé.
+    if (from === 'exile' && c && c.haunting) delete c.haunting;
+    if (from === 'battlefield' && to !== 'battlefield' && c) for (const q of Object.keys(s.players || {})) {
+      for (const id of ((s.players[q].zones || {}).exile || [])) {
+        const o = s.cards[id];
+        if (o && o.haunting === c.id) delete o.haunting;
+      }
     }
   }
 

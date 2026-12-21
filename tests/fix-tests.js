@@ -44263,5 +44263,36 @@ t('Bismuth Mindrender : refus du lancement → la carte non-terrain reste en exi
   return true;
 });
 
+// Friday — Hantise (Blind Hunter, 702.55) : à sa mort la créature s'exile en hantant une créature ciblée ;
+// quand la créature hantée meurt, la capacité de la carte en exil se déclenche (ici cible perd 2 PV, +2 PV au contrôleur).
+t('Blind Hunter : Hantise — exilée en hantant une créature à sa mort, puis déclenchement à la mort de la créature hantée', () => {
+  const KH = 'test-blind-hunter';
+  const db2 = Object.assign({}, db);
+  db2[KH] = { key: KH, name: 'Blind Hunter', nameFr: null, img: null, type: 'Creature — Bat', typeFr: null,
+    text: 'Flying\nHaunt (When this creature dies, exile it haunting target creature.)\nWhen this creature enters or the creature it haunts dies, target player loses 2 life and you gain 2 life.',
+    textFr: null, cost: '{2}{W}{B}', cmc: 4, power: '2', toughness: '2', loyalty: null, layout: 'normal', faces: null,
+    forge: 'Name:Blind Hunter\nK:Flying\nK:Haunt:TrigDrain\nSVar:TrigDrain:DB$ LoseLife | ValidTgts$ Player | LifeAmount$ 2 | SubAbility$ DBGainLife\nSVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 2' };
+  const s = H.game(db2); s.players.A.life = 40; s.players.B.life = 40;
+  const hunter = H.add(s, 'A', KH, 'battlefield');
+  const prey = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const killer = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[killer], 'A', s.cards[hunter], 5, false); MT.Rules.sba(s);
+  // la mort de la créature qui porte Hantise ne déclenche pas « la créature qu'elle hante meurt »
+  if (s.players.B.life !== 40 || s.players.A.life !== 40) return 'déclenchement à tort sur sa propre mort : A=' + s.players.A.life + ' B=' + s.players.B.life;
+  const it = s.stack.find((x) => x.op === 'haunt');
+  if (!it) return 'aucun déclencheur Haunt sur la pile : ' + JSON.stringify(s.stack.map((x) => x.text || x.op));
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: prey }] });
+  H.resolve(s);
+  if (H.zone(s, hunter) !== 'exile' || s.cards[hunter].haunting !== prey) return 'après Hantise : zone=' + H.zone(s, hunter) + ' hante=' + s.cards[hunter].haunting;
+  // mort de la créature hantée : la carte en exil déclenche « target player loses 2 life and you gain 2 life »
+  MT.Rules.dealDamage(s, s.cards[killer], 'A', s.cards[prey], 5, false); MT.Rules.sba(s);
+  const it2 = s.stack.find((x) => x.trig && /loses 2 life/i.test(String(x.text || '')));
+  if (!it2) return 'aucun déclencheur à la mort de la créature hantée : ' + JSON.stringify(s.stack.map((x) => x.text || x.op));
+  if ((it2.targets || []).length) return 'les cibles du déclencheur doivent être choisies par setTargets';
+  H.act(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  return s.players.B.life === 38 && s.players.A.life === 42 ? true : 'vie A=' + s.players.A.life + ' (42 attendu) B=' + s.players.B.life + ' (38 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
