@@ -495,7 +495,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?isMonarch|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -604,6 +604,12 @@
           const cnt = cn === 'RAD' ? (+P.rad || 0) + (+pc.rad || 0) : cn === 'POISON' ? (+P.poison || 0) : cn === 'ENERGY' ? (+pc.energy || 0) : cn === 'EXPERIENCE' ? (+pc.xp || 0) : 0;
           if (!(cnt > 0)) return false;
         }
+        // « Player.Opponent+withMoreLandsThanYou » (Boreas Charger) : ce joueur contrôle plus de terrains que le contrôleur de la source
+        if (props.includes('withMoreLandsThanYou')) {
+          if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
+          const nL = (q) => bfCards(s).filter((cc) => cc && cc.ctrl === q && isType(s.db, cc, 'Land')).length;
+          if (!(nL(o.pid) > nL(src.ctrl))) return false;
+        }
         if (props.includes('NonActive')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; return !!(s.turn && o.pid !== s.turn.pid); }
         // « Player.Opponent+!Active » (Zurzoth : « if it's not their turn ») : tour du joueur concerné ou non
         if (props.some((x) => /^!?Active$/.test(x))) {
@@ -654,7 +660,7 @@
           if (props.includes('You') && !you) return false;
           return true;
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x) && !/^wasAttackedThisTurnBy\s/.test(x)).every((x) => (x === 'You' ? you : !you));
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active|castSpellThisTurn|attackedWithCreaturesThisTurn|TriggeredActivator|TriggeredPlayer|IsRemembered)$/.test(x) && !/^LostLifeThisTurn (?:GE|LE|EQ|GT|LT)[0-9]+$/.test(x) && !/^life(?:GE|LE|EQ|GT|LT)(?:X|[0-9]+)$/.test(x) && !/^Condition Counters\./.test(x) && !/^wasAttackedThisTurnBy\s/.test(x) && x !== 'withMoreLandsThanYou').every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);

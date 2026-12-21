@@ -44445,5 +44445,72 @@ SVar:X:Spawner>Sacrificed$CardPower` };
   return true;
 });
 
+// Friday — Boreas Charger : « When this creature leaves the battlefield, choose an opponent who controls
+// more lands than you. Search your library for a number of Plains cards equal to the difference, reveal
+// those cards, put one of them onto the battlefield tapped and the rest into your hand, then shuffle. »
+// Le filtre Forge « Player.Opponent+withMoreLandsThanYou » (ChoosePlayer) n'était pas reconnu : le
+// déclencheur entier finissait en ✋ « choose an opponent who controls more lands than you ».
+t('Boreas Charger : adversaire qui contrôle plus de terrains, recherche de plaines égale à la différence', () => {
+  const KB = 'test-boreas-charger';
+  const db2 = Object.assign({}, db);
+  db2[KB] = { key: KB, name: 'Boreas Charger', nameFr: 'Batailleur de borée', img: null, type: 'Creature — Pegasus', typeFr: null,
+    text: "Flying\nWhen this creature leaves the battlefield, choose an opponent who controls more lands than you. Search your library for a number of Plains cards equal to the difference, reveal those cards, put one of them onto the battlefield tapped and the rest into your hand, then shuffle.",
+    textFr: null, cost: '{2}{W}', cmc: 3, power: '2', toughness: '1', loyalty: null, layout: 'normal', faces: null,
+    forge: `Name:Boreas Charger
+K:Flying
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigChooseOpp | TriggerDescription$ When CARDNAME leaves the battlefield, choose an opponent who controls more lands than you. Search your library for a number of Plains cards equal to the difference, reveal those cards, put one of them onto the battlefield tapped and the rest into your hand, then shuffle.
+SVar:TrigChooseOpp:DB$ ChoosePlayer | Defined$ You | Choices$ Player.Opponent+withMoreLandsThanYou | SubAbility$ TrigSearchHand
+SVar:TrigSearchHand:DB$ ChangeZone | Origin$ Library | Destination$ Hand | ChangeType$ Plains.YouCtrl | ChangeNum$ Z | NoShuffle$ True | ConditionCheckSVar$ X | ConditionSVarCompare$ GE2 | StackDescription$ None | SubAbility$ TrigSearchPlay
+SVar:TrigSearchPlay:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | ChangeType$ Plains.YouCtrl | ChangeNum$ 1 | StackDescription$ None | NoLooking$ True | Tapped$ True | ConditionCheckSVar$ X
+SVar:X:Count$Valid Land.ChosenCtrl/Minus.Y
+SVar:Y:Count$Valid Land.YouCtrl
+SVar:Z:SVar$X/Minus.1` };
+  const setup = (bLands) => {
+    const s = H.game(db2);
+    const charger = H.add(s, 'A', KB, 'battlefield');
+    H.add(s, 'A', k('Forest'), 'battlefield'); // 1 terrain chez A
+    for (let i = 0; i < bLands; i++) H.add(s, 'B', k('Forest'), 'battlefield');
+    H.add(s, 'A', k('Plains'), 'library'); // bibliothèque : 2 plaines + 1 forêt
+    H.add(s, 'A', k('Plains'), 'library');
+    H.add(s, 'A', k('Forest'), 'library');
+    return { s, charger };
+  };
+  const pump = (s) => { for (let i = 0; i < 30 && (s.stack || []).length && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); };
+  // 1) B contrôle 3 terrains contre 1 : éligible ; différence 2 → 1 plaine engagée au champ, 1 en main
+  const a = setup(3);
+  MT.Rules.dealDamage(a.s, a.s.cards[a.charger], 'A', a.s.cards[a.charger], 2, false);
+  MT.Rules.sba(a.s);
+  if (H.zone(a.s, a.charger) !== 'graveyard') return 'Boreas Charger devrait mourir (2 blessures sur 2/1) : ' + H.zone(a.s, a.charger);
+  pump(a.s);
+  const ch0 = (a.s.choices || [])[0];
+  if (!ch0 || ch0.kind !== 'pick') return 'choix de l’adversaire absent : ' + JSON.stringify((a.s.choices || []).map((x) => x.kind));
+  if (JSON.stringify(ch0.options) !== JSON.stringify(['B'])) return 'seul B (3 terrains contre 1) doit être proposé : ' + JSON.stringify(ch0.options);
+  MT.Rules.action(a.s, 'A', { type: 'choose', cid: ch0.cid, value: 'B' });
+  // Fouille : 1 plaine en main puis 1 plaine engagée sur le champ de bataille (X = 3 − 1 = 2)
+  for (let j = 0; j < 6 && a.s.players.A.searching; j++) {
+    const sp = a.s.players.A.search;
+    const id = a.s.players.A.zones.library.find((x) => (a.s.db[a.s.cards[x].key] || {}).name === 'Plains' && MT.Rules.matchSearch(a.s, a.s.cards[x], sp));
+    if (id == null) break;
+    MT.Rules.action(a.s, 'A', { type: 'searchPick', id });
+  }
+  H.resolve(a.s);
+  const bfP = a.s.players.A.zones.battlefield.map((id) => a.s.cards[id]).filter((c) => c.key === k('Plains'));
+  const handP = a.s.players.A.zones.hand.map((id) => a.s.cards[id]).filter((c) => c.key === k('Plains'));
+  if (bfP.length !== 1 || handP.length !== 1) return 'recherche attendue : 1 plaine au champ + 1 en main, vu ' + bfP.length + ' / ' + handP.length + ' (recherche ouverte=' + !!a.s.players.A.searching + ')';
+  if (!bfP[0].tapped) return 'la plaine mise sur le champ de bataille doit être engagée';
+  if (a.s.players.A.zones.library.length !== 1) return 'la bibliothèque doit garder 1 carte (la forêt) : ' + a.s.players.A.zones.library.length;
+  if (H.log(a.s, 80).some((l) => l.includes('✋'))) return 'ligne ✋ alors que la carte est entièrement gérée : ' + H.log(a.s, 80).join(' | ').slice(-300);
+  // 2) Aucun adversaire avec plus de terrains → aucune question, aucune recherche
+  const b = setup(1);
+  MT.Rules.dealDamage(b.s, b.s.cards[b.charger], 'A', b.s.cards[b.charger], 2, false);
+  MT.Rules.sba(b.s);
+  pump(b.s);
+  H.resolve(b.s);
+  if ((b.s.choices || []).length) return 'aucune question attendue sans adversaire éligible';
+  if (b.s.players.A.zones.hand.length || b.s.players.A.zones.battlefield.length !== 1) return 'aucune plaine ne doit être cherchée : main ' + b.s.players.A.zones.hand.length + ', champ ' + b.s.players.A.zones.battlefield.length;
+  if (b.s.players.A.zones.library.length !== 3) return 'la bibliothèque doit rester intacte (3 cartes) : ' + b.s.players.A.zones.library.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
