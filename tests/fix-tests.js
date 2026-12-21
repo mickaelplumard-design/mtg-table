@@ -50083,5 +50083,64 @@ t('Show of Confidence : copie le sort une fois par autre éphémère/rituel lanc
   return true;
 });
 
+// Smelting Vat : « Reveal the top eight cards of your library. Put up to two noncreature artifact cards with total
+// mana value less than or equal to the sacrificed artifact's mana value from among them onto the battlefield and
+// the rest on the bottom of your library in a random order. » — Forge Dig WithTotalCMC$ X (SVar X:Sacrificed$CardManaCost).
+t('Smelting Vat : Dig WithTotalCMC — plafond de valeur de mana totale du sacrifice', () => {
+  const dbN = Object.assign({}, db, {
+    vat: { key: 'vat', name: 'Smelting Vat', type: 'Artifact', cost: '{4}', cmc: 4,
+      text: "{1}, {T}, Sacrifice another artifact: Reveal the top eight cards of your library. Put up to two noncreature artifact cards with total mana value less than or equal to the sacrificed artifact's mana value from among them onto the battlefield and the rest on the bottom of your library in a random order.",
+      forge: "Name:Smelting Vat\nA:AB$ Dig | Cost$ 1 T Sac<1/Artifact.Other/another artifact> | DigNum$ 8 | Reveal$ True | ChangeNum$ 2 | ChangeValid$ Artifact.nonCreature+YouOwn | WithTotalCMC$ X | Optional$ True | DestinationZone$ Battlefield | DestinationZone2$ Library | RestRandomOrder$ True | SpellDescription$ Reveal the top eight cards of your library. Put up to two noncreature artifact cards with total mana value less than or equal to the sacrificed artifact's mana value from among them onto the battlefield, and the rest on the bottom of your library in a random order.\nSVar:X:Sacrificed$CardManaCost" },
+    art3: { key: 'art3', name: 'Artefact 3', type: 'Artifact', cost: '{3}', cmc: 3, text: '' },
+    artA: { key: 'artA', name: 'Artefact A', type: 'Artifact', cost: '{2}', cmc: 2, text: '' },
+    artB: { key: 'artB', name: 'Artefact B', type: 'Artifact', cost: '{2}', cmc: 2, text: '' },
+    artC: { key: 'artC', name: 'Artefact C', type: 'Artifact', cost: '{1}', cmc: 1, text: '' },
+    artCre: { key: 'artCre', name: 'Créature-artefact', type: 'Artifact Creature — Golem', cost: '{1}', cmc: 1, power: '1', toughness: '1', text: '' },
+  });
+  const cov = MT.Rules.coverage(dbN, 'vat');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(dbN); s.phase = 'game'; s.turn = { pid: 'A', n: 70, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const vat = H.add(s, 'A', 'vat', 'battlefield');
+    const sac = H.add(s, 'A', 'art3', 'battlefield');
+    H.add(s, 'A', k('Plains'), 'battlefield');
+    const top = ['artA', 'artB', 'artCre', 'artC'].map((key) => H.add(s, 'A', key, 'library'));
+    for (let i = 0; i < 4; i++) top.push(H.add(s, 'A', k('Island'), 'library'));
+    s.players.A.zones.library = top.slice();
+    return { s, vat, sac, top };
+  };
+  // 1) artefact sacrifié de valeur 3 : artA (2) + artC (1) = 3 acceptés, artB (2) refusé au-delà du total
+  const a = mk();
+  MT.Rules.action(a.s, 'A', { type: 'activate', id: a.vat, idx: 0 });
+  if (!a.s.stack.length && !(a.s.choices || []).length) return 'capacité non posée (ni pile ni choix) : ' + JSON.stringify(H.log(a.s, 3));
+  H.resolve(a.s);
+  const sp = a.s.players.A.search;
+  if (!sp) return 'aucune fenêtre de recherche : ' + JSON.stringify(H.log(a.s, 5));
+  if (sp.maxMv !== 3) return 'plafond maxMv = ' + sp.maxMv + ' (3 attendu)';
+  MT.Rules.action(a.s, 'A', { type: 'searchPick', id: a.top[2] });
+  if (H.zone(a.s, a.top[2]) !== 'library') return 'créature-artefact acceptée (non-créature attendue)';
+  MT.Rules.action(a.s, 'A', { type: 'searchPick', id: a.top[0] });
+  if (H.zone(a.s, a.top[0]) !== 'battlefield') return 'artA (2) refusé : ' + JSON.stringify(H.log(a.s, 4));
+  MT.Rules.action(a.s, 'A', { type: 'searchPick', id: a.top[1] });
+  if (H.zone(a.s, a.top[1]) !== 'library') return 'artB (2) accepté alors que 2+2 > 3';
+  MT.Rules.action(a.s, 'A', { type: 'searchPick', id: a.top[3] });
+  if (H.zone(a.s, a.top[3]) !== 'battlefield') return 'artC (1) refusé alors que 2+1 = 3 : ' + JSON.stringify(H.log(a.s, 4));
+  if (a.s.players.A.searching) return 'la fenêtre de recherche ne s’est pas refermée après 2 cartes';
+  const lib = a.s.players.A.zones.library;
+  const rest = a.top.filter((id) => id !== a.top[0] && id !== a.top[3]);
+  if (lib.length !== rest.length || !rest.every((id) => lib.includes(id))) return 'le reste n’est pas au-dessous (biblio ' + lib.length + ')';
+  if (H.log(a.s, 30).some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(H.log(a.s, 30).filter((l) => /✋/.test(l)));
+  // 2) « jusqu'à deux » : une seule carte puis terminer — les 7 autres au-dessous
+  const b = mk();
+  MT.Rules.action(b.s, 'A', { type: 'activate', id: b.vat, idx: 0 }); H.resolve(b.s);
+  MT.Rules.action(b.s, 'A', { type: 'searchPick', id: b.top[0] });
+  MT.Rules.action(b.s, 'A', { type: 'searchDone' });
+  if (b.s.players.A.searching) return 'searchDone n’a pas fermé la fenêtre';
+  if (H.zone(b.s, b.top[0]) !== 'battlefield') return 'artA (2) non posé avec 1 seul choix';
+  if (b.s.players.A.zones.library.length !== 7) return 'bibliothèque = ' + b.s.players.A.zones.library.length + ' (7 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

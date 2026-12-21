@@ -9176,7 +9176,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'], Assimilate: ['TgtZone', 'ValidTgts', 'ValidTgtsDesc'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage', 'NextTurnForEachPlayer'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'RememberMovedToZone', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair', 'Choser'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'WithTotalCMC', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'RememberMovedToZone', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair', 'Choser'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll', 'StoreResults', 'RerollResults'],
@@ -9396,7 +9396,7 @@
     if (base === 'PlayerCountPropertyYou$HasPropertyMaxSpeed') return true; // Hazoret, Godseeker : « unless you have max speed »
     if (base === 'Count$LifeOppsLostThisTurn') return true; // Rakdos, Lord of Riots
     if (base === 'Count$YouFlipThisTurn') return true; // Edgar, King of Figaro : pièces lancées ce tour-ci
-    if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
+    if (/^Sacrificed\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Rite of Consumption, Smelting Vat
     if (/^Spawner>Sacrificed\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Bolg of the North : la créature sacrifiée au coût du déclencheur qui a engendré celui-ci
     if (base === 'Discarded$Amount') return true; // cartes défaussées par le coût « Discard<N/Hand> » (Forgotten Creation)
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
@@ -14619,7 +14619,8 @@
             if (libPids.length > 1 && qi > 0) break; // fouille AVEC choix : une fenêtre par joueur n'existe pas (aucune carte du corpus)
             const wait = !!p.RememberChanged || (!!p.SubAbility && ((libTop || libBot) || /^Shuffle$/i.test(String((fgNode(sc, p.SubAbility) || {}).DB || '')))); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
             if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(top);
-            startDig(s, chs, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, remRest: p.RememberMovedToZone === '2' ? me.id : null, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, mayLook: p.WithMayLook === 'True' && p.DestinationZone === 'Exile' && p.ExileFaceDown === 'True', srcId: (p.DestinationZone === 'Exile' || p.ExileFaceDown === 'True') && /ExiledWithEffectSource/.test(String((s.db[me.key] || {}).forge || '')) ? me.id : undefined, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            const maxTot = p.WithTotalCMC ? amt('WithTotalCMC') : null; // « with total mana value less than or equal to X » (Smelting Vat)
+            startDig(s, chs, top, { what: 'card', n: m, maxMv: maxTot, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, remRest: p.RememberMovedToZone === '2' ? me.id : null, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, withCtr: p.WithCounters || null, fgSrc: { id: me.id, ctrl }, atkPid: digAtkPid, mem: wait ? me.id : null, mayLook: p.WithMayLook === 'True' && p.DestinationZone === 'Exile' && p.ExileFaceDown === 'True', srcId: (p.DestinationZone === 'Exile' || p.ExileFaceDown === 'True') && /ExiledWithEffectSource/.test(String((s.db[me.key] || {}).forge || '')) ? me.id : undefined, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
           }
           break;
@@ -22091,6 +22092,7 @@
     const f = String(spec.filter || '').replace(/\b(a|an)\b/gi, '').trim();
     if (f && !matchF(s, c, f)) return false;
     if (spec.mv) { const v = d.cmc || 0; if (spec.mv.op === 'less' ? v > spec.mv.n : spec.mv.op === 'greater' ? v < spec.mv.n : v !== spec.mv.n) return false; }
+    if (spec.maxMv != null && ((spec.mvSum || 0) + (d.cmc || 0)) > spec.maxMv) return false; // plafond de la valeur de mana totale (Smelting Vat)
     if (spec.pw) { const v = parseInt(d.power, 10) || 0; if (spec.pw.op === 'less' ? v > spec.pw.n : v < spec.pw.n) return false; }
     return true;
   }
@@ -22134,9 +22136,11 @@
     if (o.srcId) p.search.srcId = o.srcId; // « cards exiled with CARDNAME » (Urianger) : la carte exilée garde sa source
     if (o.mayLook) p.search.mayLook = true; // WithMayLook$ True (Urianger) : le propriétaire peut regarder la carte exilée face cachée
     if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
+    if (o.maxMv != null) Object.assign(p.search, { maxMv: o.maxMv, mvSum: 0, pickedIds: [] }); // plafond de la valeur de mana totale (Smelting Vat)
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     const DFR = { ex: 'en exil', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', hide: 'exilée face cachée (Dissimulation)', top: 'sur le dessus, dans l’ordre (la 1re choisie au-dessus)', bottom: 'au-dessous de la bibliothèque' };
     if (o.dest === 'top' && !o.reveal) p.search.reveal = false;
+    if (o.maxMv != null) p.search.label += ` (valeur de mana totale ≤ ${o.maxMv})`;
     p.search.label = `${p.search.n > 1 ? 'jusqu’à ' + p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${o.dp ? ' de forces différentes' : ''} parmi les ${top.length} du dessus → ${DFR[o.dest]}`;
     const any = top.some((id) => matchSearch(s, s.cards[id], p.search));
     L(s, pid, `🔎 ${pn(s, pid)} regarde les ${top.length} cartes du dessus ${o.libPid && o.libPid !== pid ? 'de la bibliothèque de ' + pn(s, o.libPid) : 'de sa bibliothèque'} : ${p.search.label}${any ? '' : ' (aucune carte valide)'}.`, [], 'sys');
@@ -22238,6 +22242,7 @@
     if (sp.dn && (sp.dnNames || []).includes(String(St().cardName(s, c)).toLowerCase())) { warn(s, pid, `Les cartes choisies doivent avoir des noms différents (${St().cardName(s, c)} déjà choisie).`); return; } // Omenpath Journey : « land cards that have different names »
     if (sp.top && !sp.top.includes(id)) { if (sp.limit) warn(s, pid, `Recherche limitée aux ${sp.limit} premières cartes : ${St().cardName(s, c)} n'est pas accessible.`); return; }
     if (!matchSearch(s, c, sp)) { warn(s, pid, `Cette carte ne correspond pas à la recherche (${sp.label}).`); return; }
+    if (sp.maxMv != null && ((sp.mvSum || 0) + ((s.db[c.key] || {}).cmc || 0)) > sp.maxMv) { warn(s, pid, `Valeur de mana totale limitée à ${sp.maxMv} : ${St().cardName(s, c)} ne peut pas être choisi.`); return; }
     { // Opposition Agent : la carte trouvée est exilée, et son contrôleur peut la jouer
       const oa = oaCtrl(s);
       if (oa && oa !== pid) {
@@ -22253,7 +22258,7 @@
     }
     let dest = sp.dests[Math.min(sp.picked, sp.dests.length - 1)];
     if (sp.putPickedTo && dest === 'hand') dest = 'bf';
-    sp.picked++; if (sp.dp) sp.powP = (sp.powP || []).concat(pt(s, c).p); if (sp.dn) sp.dnNames = (sp.dnNames || []).concat(String(St().cardName(s, c)).toLowerCase()); if (!s.lastSearch || s.lastSearch.key !== sp.key) s.lastSearch = { key: sp.key, pid, ids: [] }; s.lastSearch.ids.push(id);
+    sp.picked++; if (sp.dp) sp.powP = (sp.powP || []).concat(pt(s, c).p); if (sp.maxMv != null) sp.mvSum = (sp.mvSum || 0) + ((s.db[c.key] || {}).cmc || 0); if (sp.dn) sp.dnNames = (sp.dnNames || []).concat(String(St().cardName(s, c)).toLowerCase()); if (!s.lastSearch || s.lastSearch.key !== sp.key) s.lastSearch = { key: sp.key, pid, ids: [] }; s.lastSearch.ids.push(id);
     (sp.pickedIds = sp.pickedIds || []).push(id); // cartes choisies, relues par la suite (fgThen « last » : ConditionDefined$ Targeted, TargetedOwner…)
     if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key], 'reveal');
     if (sp.loseMV && dest !== 'fb') { const mv = (s.db[c.key] || {}).cmc || 0; loseLife(s, pid, mv); L(s, pid, pn(s, pid) + ' perd ' + mv + ' PV (valeur de mana de §0).', [c.key], 'life'); }
