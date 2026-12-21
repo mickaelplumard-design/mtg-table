@@ -5787,15 +5787,18 @@
     const wantsAbilTgt = /\btarget\b\s+(?:(?:instant or sorcery|instant|sorcery|activated or triggered|activated|triggered)\s+)?(?:spells?(?:,\s*(?:(?:instant or sorcery|instant|sorcery|activated or triggered|activated|triggered)\s+)?spells?)*,?\s*(?:or\s+)?(?:(?:activated or triggered|activated|triggered)\s+)?abilit(?:y|ies)|abilit(?:y|ies)|spell or ability)\b/i.test(tgtTxt);
     const vtgAlt = vtg ? String(vtg).split(',').map((x) => x.trim()).filter(Boolean) : [];
     const isStkAlt = (a) => /inZoneStack\b|^Spell\b/i.test(a);
-    const alsoPerm = !stackOnly && (vtg ? (!wantsSpell || vtgAlt.some((a) => !isStkAlt(a))) : (!wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt)));
+    // « Enchant opponent » / « Enchant player » (Overencumbered, Curse of Opulence) : l'aura cible un JOUEUR et non
+    // un permanent — « opponent » écarte le lanceur lui-même de la liste.
+    const enchPl = /^enchant (opponent|player)\b/im.exec(String(txt || ''));
+    const alsoPerm = !stackOnly && !enchPl && (vtg ? (!wantsSpell || vtgAlt.some((a) => !isStkAlt(a))) : (!wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt)));
     const isAuraTgt = /^enchant\b/i.test(String(txt || '').trim()) || /\bAura\b/.test(String((src && info(s.db, src).type) || ''));
     // Un joueur n'est une cible que si le texte le dit (« target player », « target opponent », « or player »),
     // ou si le ValidTgts du script le désigne : sinon le premier candidat proposé était un joueur et la
     // capacité se résolvait sans cible (« target token you control », Caretaker's Talent).
     const wantsPlayerTxt = /\bany target\b|\btarget\s+(?:(?:up to|a|an|the|one|two|three|another)\s+)*(?:player|opponent)\b|\btarget\b[^.;]*\bor\s+(?:player|opponent)\b/i.test(tgtTxt)
       || (vtg && /\b(?:Player|Opponent|Any)\b/.test(String(vtg)));
-    const alsoPlayer = !stackOnly && !isAuraTgt && wantsPlayerTxt && (!wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt));
-    if (alsoPlayer) for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
+    const alsoPlayer = !stackOnly && (enchPl ? true : (!isAuraTgt && wantsPlayerTxt && (!wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt))));
+    if (alsoPlayer) for (const q of living(s)) { if (enchPl && /^opponent$/i.test(enchPl[1]) && q === pid) continue; if (ok({ pid: q })) out.push({ pid: q }); }
     // « target … card in your/a graveyard » : la cible est une CARTE DU CIMETIÈRE, les permanents du plateau ne
     // sont pas des candidates (Shifting Woodland proposait les terrains en jeu) ; Goblin Welder (paire) excepté.
     // TgtZone$ Battlefield,Graveyard (Taskmaster) rouvre les permanents du champ.
@@ -7536,7 +7539,7 @@
         c.zT = s.turn ? s.turn.n : 0; c.zFrom = it.from || 'stack'; // « entered this turn » (ThisTurnEntered) : un sort résolu arrive ce tour-ci
         c.castHand = it.from === 'hand' && !it.copy; // « if you didn't cast it from your hand » (Chainer, Twilight Diviner)
         if (tgt) { c.attachedTo = tgt.id; c.attachRev = (c.attachRev || 0) + 1; if (MT.State._.fanAttached) MT.State._.fanAttached(s, tgt); }
-        { const tp = /enchant player/i.test(i.text) && it.targets[0] && it.targets[0].pid; // « Enchant player » (Curse of Opulence)
+        { const tp = /^enchant (?:player|opponent)\b/mi.test(i.text) && it.targets[0] && it.targets[0].pid; // « Enchant player / opponent » (Curse of Opulence, Overencumbered)
           if (tp && s.players[tp] && s.players[tp].lost !== true) { c.enchPlayer = tp; L(s, it.ctrl, `§0 est attaché(e) au joueur ${pn(s, tp)}.`, [c.key]); } }
         if (it.giftAsk) c.giftP = !!it.giftTo;
         if (it.bestow) { c.bestow = true; L(s, c.ctrl, `Bestow : §0 est une aura tant qu'elle est attachée.`, [c.key]); }
@@ -8314,7 +8317,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|Player\.attackedBySourceThisCombat)$/;
+  const FG_DEF = /^(Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|Exiled|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
@@ -9379,6 +9382,10 @@
         && only(st, ['Mode', 'ValidCard', 'Target', 'Description'])) out.push({ k: 'noAtkTmp', st });
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.nonLand' && dur === 'UntilEndOfCombat' && !p.RememberObjects
         && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'landsOnlyCombat', st });
+      // « Creatures can't attack this combat » (Overencumbered) : statique CantAttack sans cible — AUCUNE créature
+      // (tous camps confondus) ne peut attaquer tant que l'effet dure.
+      else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature' && !st.Target && !p.RememberObjects && eot
+        && only(st, ['Mode', 'ValidCard', 'Description'])) out.push({ k: 'noAtkAny', st });
       else if (st.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(st.Affected || '') && st.SetMaxHandSize === 'Unlimited' && FG_EDUR[dur] === null && only(st, ['Mode', 'Affected', 'SetMaxHandSize', 'Description'])) out.push({ k: 'nomax', st });
       // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis) ;
       // Stigma Lasher retient le joueur blessé par RememberObjects$ TriggeredTarget (déclencheur « deals damage to a player »).
@@ -9737,7 +9744,7 @@
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc) && /^You$/.test(String(p.UnlessPayer || '')))) // « you may pay {X}. When you do, … » (Rose Room Treasurer)
             : (!p.UnlessResolveSubs && unlPayOk);
-        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
+        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|EnchantedPlayer|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -10819,7 +10826,7 @@
             // « Defined$ CardController » (Xantcha) : le contrôleur de la carte source
             case 'CardController': add(me && me.ctrl ? { pid: me.ctrl } : null); break;
             // « Defined$ Player.EnchantedBy » (Maddening Hex) : le joueur enchanté par l'aura source
-            case 'Player.EnchantedBy': { const en = me && (s.cards[me.id] || me); if (en && en.enchPlayer && s.players[en.enchPlayer]) add({ pid: en.enchPlayer }); break; }
+            case 'Player.EnchantedBy': case 'EnchantedPlayer': { const en = me && (s.cards[me.id] || me); if (en && en.enchPlayer != null && s.players[en.enchPlayer]) add({ pid: en.enchPlayer }); break; }
             case 'TriggeredCardLKIController': add(tc ? { pid: tc.ctrl } : null); break; // Charismatic Conqueror : le contrôleur de la carte arrivée paie
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
             case 'TriggeredOpponentVotedSame': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && mine.has(x))) add({ pid: q }); }); break; } // Model of Unity, Erestor of the Council
@@ -13309,6 +13316,11 @@
               // mémorisée, portée sur chaque adversaire — ses créatures ne peuvent plus viser le contrôleur de l'effet.
               s.fgEff = (s.fgEff || []).concat({ k: 'noAtk', pid: q, tgt: st.Target, ctrl, srcId: me.id, until, exp: ctrl, n: n0 });
               L(s, ctrl, `Les créatures de ${pn(s, q)} ne peuvent pas attaquer ${pn(s, ctrl)} ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key]);
+            }
+            if (k === 'noAtkAny') {
+              // « Creatures can't attack this combat » (Overencumbered) : aucune créature ne peut attaquer, tous camps compris.
+              s.fgEff = (s.fgEff || []).concat({ k: 'noAtkAny', ctrl, srcId: me.id, until, n: n0 });
+              L(s, ctrl, `Aucune créature ne peut attaquer ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key]);
             }
             if (k === 'noAtkSelf') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {
               // « CARDNAME ne peut pas attaquer ces joueurs ni les planeswalkers qu'ils contrôlent ce combat »
@@ -26697,6 +26709,9 @@
         const c = s.cards[a.id]; if (!c || c.ctrl !== pid) return true;
         if (cb.attackers[a.id] && !a.def) { delete cb.attackers[a.id]; delete cb.pw[a.id]; return true; }
         if (enchAuraNoAtk(s, c, a.def)) { warn(s, pid, '§0 est enchantée par une aura de ce joueur (Eriette) : elle ne peut pas l’attaquer.', [c.key]); return true; }
+        { // « Creatures can't attack this combat » (Overencumbered) : restriction globale posée par un effet temporaire
+          const noAny = (s.fgEff || []).find((e) => e.k === 'noAtkAny' && (!s.turn || e.n === s.turn.n));
+          if (noAny) { warn(s, pid, `Aucune créature ne peut attaquer ce combat (§0).`, [(s.cards[noAny.srcId] || c).key]); return true; } }
         if (c.counters && c.counters.vow && c.vowBy && a.def === c.vowBy) { warn(s, pid, '§0 a un marqueur « vow » : elle ne peut pas attaquer ce joueur (Promise of Loyalty).', [c.key]); return true; }
         if (a.def && a.def === c.owner && info(s.db, c).rmods.some((mm) => mm.k === 'noAtkOwner')) { warn(s, pid, '§0 ne peut pas attaquer son propriétaire.', [c.key]); return true; }
         if (a.def && s.players[a.def]) { // Reverence : « créatures de force N ou moins ne peuvent pas t'attaquer »

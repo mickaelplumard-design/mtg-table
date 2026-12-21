@@ -42869,5 +42869,70 @@ t("Okoye, Mighty and Adored : Attacked$ Player.isMonarch déclenche double initi
   if (!MT.Rules.kwOf(r.s, r.s.cards[r.bear])['double strike'] || !MT.Rules.kwOf(r.s, r.s.cards[r.bear]).trample) return 'la créature adverse attaquant le monarque n’est pas boostée';
   return true;
 });
+// 1106. Overencumbered : « Enchant opponent » — l'aura cible un JOUEUR adverse (pas un permanent) ; l'adversaire
+// enchanté crée un Clue, un Food et un Junk ; à son début de combat, il peut payer {1} par artefact qu'il contrôle,
+// sinon AUCUNE créature ne peut attaquer ce combat (statique Forge CantAttack sans cible → effet temporaire noAtkAny).
+t("Overencumbered : Enchant opponent, 3 jetons à l'adversaire, sinon creatures can't attack ce combat", () => {
+  const FORGE = "Name:Overencumbered\nK:Enchant:Opponent\nSVar:AttachAILogic:Curse\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When CARDNAME enters, enchanted opponent creates a Clue token, a Food token, and a Junk token.\nSVar:TrigToken:DB$ Token | TokenScript$ c_a_clue_draw,c_a_food_sac,c_a_junk_sac_exileplay | TokenOwner$ EnchantedPlayer\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ Opponent.EnchantedBy | TriggerZones$ Battlefield | Execute$ TrigEffect | TriggerDescription$ At the beginning of combat on enchanted opponent's turn, that player may pay {1} for each artifact they control. If they don't, creatures can't attack this combat.\nSVar:TrigEffect:DB$ Effect | UnlessCost$ Y | UnlessPayer$ EnchantedPlayer | Duration$ UntilEndOfCombat | StaticAbilities$ StaticCantAttack\nSVar:StaticCantAttack:Mode$ CantAttack | ValidCard$ Creature | Description$ Creatures can't attack this turn.\nSVar:Y:Count$Valid Artifact.EnchantedPlayerCtrl";
+  const dbN = Object.assign({}, db, {
+    ovr: { key: 'ovr', name: 'Overencumbered', type: 'Enchantment — Aura', cost: '{1}{W}', cmc: 2, layout: 'normal',
+      text: "Enchant opponent\nWhen this Aura enters, enchanted opponent creates a Clue token, a Food token, and a Junk token.\nAt the beginning of combat on enchanted opponent's turn, that player may pay {1} for each artifact they control. If they don't, creatures can't attack this combat.",
+      forge: FORGE },
+  });
+  const cov = MT.Rules.coverage(dbN, 'ovr');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) lancement : une seule cible légale — le joueur adverse, jamais un permanent
+  const s = H.game(dbN); s.phase = 'game'; s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const id = H.add(s, 'A', 'ovr', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  const it = s.stack.find((x) => x.cardId === id) || s.stack[s.stack.length - 1];
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, []);
+  if (cands.length !== 1 || cands[0].pid !== 'B') return 'cible attendue : le joueur adverse seulement, vu ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'l’aura devait arriver au champ de bataille';
+  if (s.cards[id].enchPlayer !== 'B') return 'enchPlayer attendu B, vu ' + s.cards[id].enchPlayer;
+  const toks = s.players.B.zones.battlefield.map((x) => s.cards[x]).filter((c) => c && c.token).map((c) => (s.db[c.key] || {}).name || '');
+  if (toks.length !== 3 || !toks.some((n) => /^Clue$/.test(n)) || !toks.some((n) => /^Food$/.test(n)) || !toks.some((n) => /^Junk$/.test(n))) return 'jetons attendus Clue+Food+Junk pour B, vu ' + JSON.stringify(toks);
+  if (s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c && c.token).length) return 'le lanceur ne devait pas recevoir les jetons';
+  // 2) début de combat de l'adversaire enchanté, sans mana : {3} (3 artefacts) refusé → aucune créature ne peut attaquer
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bearB].sick = false;
+  const bearA = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bearA].sick = false;
+  s.turn = { pid: 'B', n: 4, step: 'bcombat' }; s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'B' });
+  H.resolve(s);
+  if (!(s.fgEff || []).some((e) => e.k === 'noAtkAny')) return 'l’effet « creatures can’t attack » n’a pas été posé';
+  s.combat = { attackers: {}, pw: {}, blockers: {}, blocked: {}, declared: false }; s.turn.step = 'attackers'; s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'attack', id: bearB, def: 'A' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  if (s.combat && s.combat.attackers && Object.keys(s.combat.attackers).length) return 'aucune créature ne devait pouvoir attaquer ce combat';
+  // 3) avec du mana : refus → restriction ; paiement de {1} par artefact → plus aucune restriction, la créature attaque
+  const mk = (yes) => {
+    const s2 = H.game(dbN); s2.phase = 'game'; s2.turn = { pid: 'A', n: 2, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+    const au = H.add(s2, 'A', 'ovr', 'battlefield'); s2.cards[au].enchPlayer = 'B';
+    for (let i = 0; i < 4; i++) H.add(s2, 'B', k('Forest'), 'battlefield');
+    H.add(s2, 'B', k('Arcane Signet'), 'battlefield');
+    const b = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield'); s2.cards[b].sick = false;
+    s2.turn = { pid: 'B', n: 5, step: 'bcombat' }; s2.prio = { pid: 'B', passed: [] };
+    H.yes = yes;
+    MT.Rules._fg.fire(s2, 'F:Phase', { step: 'bcombat', pid: 'B' });
+    H.resolve(s2);
+    H.yes = true;
+    return { s2, b };
+  };
+  let r = mk(false);
+  if (!(r.s2.log || []).some((e) => /ne paie pas \{1\}/.test(e.text || e.msg || ''))) return 'refus attendu : « ne paie pas {1} »';
+  if (!(r.s2.fgEff || []).some((e) => e.k === 'noAtkAny')) return 'refus de paiement : la restriction devait s’appliquer';
+  r = mk(true);
+  if (!(r.s2.log || []).some((e) => /paie \{1\}/.test(e.text || e.msg || ''))) return 'paiement {1} non journalisé';
+  if ((r.s2.fgEff || []).some((e) => e.k === 'noAtkAny')) return 'paiement : aucune restriction ne devait être posée';
+  r.s2.combat = { attackers: {}, pw: {}, blockers: {}, blocked: {}, declared: false }; r.s2.turn.step = 'attackers'; r.s2.prio = { pid: 'B', passed: [] };
+  H.act(r.s2, 'B', { type: 'attack', id: r.b, def: 'A' });
+  H.act(r.s2, 'B', { type: 'confirmAttack' });
+  if (r.s2.combat.attackers[r.b] !== 'A') return 'après paiement, la créature devait pouvoir attaquer';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
