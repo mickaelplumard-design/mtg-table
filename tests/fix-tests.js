@@ -41501,5 +41501,41 @@ t('Urianger Augurelt : carte exilée jouable ce tour-ci avec {2} de remise', () 
   return true;
 });
 
+// Niv-Mizzet Reborn : à l'arrivée, révèle les dix cartes du dessus et met en main une carte exactement
+// bi-colore par paire de couleurs (Dig | ForEachColorPair$ True), le reste au-dessous en ordre aléatoire.
+const NIV_DB = {
+  nivTest: { key: 'nivTest', name: 'Niv-Mizzet Reborn', type: 'Legendary Creature — Dragon Avatar', cost: '{W}{U}{B}{R}{G}', cmc: 5, power: '6', toughness: '6',
+    text: "Flying\nWhen Niv-Mizzet Reborn enters, reveal the top ten cards of your library. For each color pair, choose a card that's exactly those colors from among them. Put the chosen cards into your hand and the rest on the bottom of your library in a random order.",
+    forge: "Name:Niv-Mizzet Reborn\nManaCost:W U B R G\nTypes:Legendary Creature Dragon Avatar\nPT:6/6\nK:Flying\nT:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigDig | TriggerDescription$ When CARDNAME enters, reveal the top ten cards of your library. For each color pair, choose a card that's exactly those colors from among them. Put the chosen cards into your hand and the rest on the bottom of your library in a random order.\nSVar:TrigDig:DB$ Dig | DigNum$ 10 | Reveal$ True | ForEachColorPair$ True | RestRandomOrder$ True" },
+  nivWuA: { key: 'nivWuA', name: 'Adepte azur', type: 'Creature — Human Wizard', cost: '{W}{U}', cmc: 2, power: '2', toughness: '2', text: '' },
+  nivWuB: { key: 'nivWuB', name: 'Voyante azur', type: 'Creature — Human Wizard', cost: '{U}{W}', cmc: 2, power: '1', toughness: '3', text: '' },
+  nivWb: { key: 'nivWb', name: 'Clerc d’ombre', type: 'Creature — Cleric', cost: '{W}{B}', cmc: 2, power: '2', toughness: '2', text: '' },
+  nivR: { key: 'nivR', name: 'Gobelin rouge', type: 'Creature — Goblin', cost: '{R}', cmc: 1, power: '1', toughness: '1', text: '' },
+  nivWub: { key: 'nivWub', name: 'Trio tricolore', type: 'Creature — Sphinx', cost: '{W}{U}{B}', cmc: 3, power: '3', toughness: '3', text: '' },
+  nivLand: { key: 'nivLand', name: 'Terrain incolore', type: 'Land', cost: '', cmc: 0, text: '{T}: Add {C}.' },
+};
+t('Niv-Mizzet Reborn : une carte exactement bi-colore par paire, le reste au-dessous', () => {
+  const dbN = Object.assign({}, db, NIV_DB);
+  const s = H.game(dbN);
+  for (const land of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.add(s, 'A', k(land), 'battlefield');
+  const niv = H.add(s, 'A', 'nivTest', 'hand');
+  const wuA = H.add(s, 'A', 'nivWuA', 'library'), wuB = H.add(s, 'A', 'nivWuB', 'library'), wb = H.add(s, 'A', 'nivWb', 'library');
+  const rr = H.add(s, 'A', 'nivR', 'library'), wub = H.add(s, 'A', 'nivWub', 'library'), ld = H.add(s, 'A', 'nivLand', 'library');
+  const f = [0, 1, 2, 3].map(() => H.add(s, 'A', k('Forest'), 'library'));
+  const extra = H.add(s, 'A', k('Mountain'), 'library');
+  s.players.A.zones.library = [wuA, wuB, wb, rr, wub, ld, ...f, extra];
+  H.act(s, 'A', { type: 'cast', id: niv });
+  H.pickValue = wuB; H.resolve(s); H.pickValue = null;
+  if (H.zone(s, niv) !== 'battlefield') return 'Niv-Mizzet devait arriver sur le champ de bataille (zone=' + H.zone(s, niv) + ')';
+  if ((s.choices || []).length) return 'la question de choix devait être consommée (' + s.choices.length + ' restante(s))';
+  const hand = s.players.A.zones.hand, lib = s.players.A.zones.library;
+  if (hand.length !== 2) return 'deux cartes attendues en main (une par paire) : ' + hand.length;
+  if (!hand.includes(wuB) || !hand.includes(wb)) return 'la main devait contenir la WU choisie et la WB (unique)';
+  if (hand.includes(wuA)) return 'l’autre carte WU ne devait pas être prise (choix explicite)';
+  if (hand.includes(wub) || hand.includes(rr)) return 'une carte tricolore ou mono-couleur ne devait pas être prise';
+  if (lib.length !== 9 || !lib.includes(wuA) || !lib.includes(wub) || !lib.includes(rr) || !lib.includes(extra)) return 'les 9 autres cartes (dont la carte hors des dix) devaient rester en bibliothèque : ' + lib.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

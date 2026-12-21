@@ -8116,7 +8116,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions'],
@@ -9821,6 +9821,7 @@
         || (fgApi(spec) === 'Tap' && fgNode(fe.sc, spec.SubAbility)?.Duration === 'UntilTargetedUntaps')
         || fgRetargetStack(spec)
         || (fgApi(spec) === 'Dig' && spec.WithMayLook === 'True' && spec.ExileFaceDown === 'True') // Urianger : regarder puis exiler face cachée, pas un simple peek
+        || (fgApi(spec) === 'Dig' && spec.ForEachColorPair === 'True') // Niv-Mizzet Reborn : une carte exactement bi-colore par paire, le texte seul ne révèle que
         || (fgApi(spec) === 'Effect' && String(spec.StaticAbilities || '').split(',').some((r) => /ExiledWithEffectSource/.test(String(fe.sc.svar[(r || '').trim()] || '')))) // Urianger : permission de jouer les cartes exilées avec la source
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
@@ -12643,6 +12644,14 @@
           for (let qi = 0; qi < libPids.length; qi++) {
             const q = libPids[qi];
             const n = amt('DigNum'); const top = s.players[q].zones.library.slice(0, n); if (!top.length) continue;
+            if (p.ForEachColorPair === 'True') { // Niv-Mizzet Reborn : une carte exactement bi-colore par paire de couleurs
+              const ORDER = 'WUBRG', byPair = {}; for (const pr of FG_PAIRS) byPair[pr.join('')] = [];
+              for (const id of top) { const cs = permColors(s, s.cards[id]); if (cs.length !== 2) continue; const pk = cs.slice().sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).join(''); if (byPair[pk]) byPair[pk].push(id); }
+              const groups = FG_PAIRS.map((pr) => ({ cands: byPair[pr.join('')], label: pr.map((c) => ({ W: 'blanc', U: 'bleu', B: 'noir', R: 'rouge', G: 'vert' }[c])).join('/') })).filter((g) => g.cands.length);
+              L(s, ctrl, `🔎 ${pn(s, ctrl)} révèle les ${top.length} cartes du dessus de sa bibliothèque${q !== ctrl ? ' de ' + pn(s, q) : ''}.`, top.map((id) => s.cards[id].key));
+              fgColorPairNext(s, { pid: ctrl, libPid: q, top, groups, qi: 0, sel: [], sub: p.SubAbility || null, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti });
+              return;
+            }
             // « Scry N, puis tu peux révéler la carte du dessus de ta bibliothèque. Si c'est une carte de
             // créature, mets-la sur le champ de bataille engagée et attaquante » (Portes de Durin, Tour de
             // guet isolée, Urza Assembles the Titans) : Dig | RevealOptional$ True | RememberRevealed$ True |
@@ -19796,6 +19805,28 @@
     p.zones.library.push(...left);
     L(s, pid, `${pn(s, pid)} met les ${left.length} autre(s) carte(s) au-dessous ${de}, dans un ordre aléatoire.`);
   }
+  // Dig | ForEachColorPair$ True (Niv-Mizzet Reborn) : « For each color pair, choose a card that's exactly
+  // those colors from among them. Put the chosen cards into your hand and the rest on the bottom of your
+  // library in a random order. » Les dix paires sont indépendantes (une carte bi-colore n'appartient qu'à une
+  // seule), donc on traite chaque paire : automatique s'il n'y a qu'un candidat, question sinon.
+  const FG_PAIRS = [['W', 'U'], ['W', 'B'], ['W', 'R'], ['W', 'G'], ['U', 'B'], ['U', 'R'], ['U', 'G'], ['B', 'R'], ['B', 'G'], ['R', 'G']];
+  function fgColorPairNext(s, st) {
+    const me = s.cards[st.srcId]; const LQ = st.libPid || st.pid;
+    while (st.qi < st.groups.length) {
+      const g = st.groups[st.qi];
+      if (!g.cands.length) { st.qi++; continue; }
+      if (g.cands.length === 1) { st.sel.push(g.cands[0]); st.qi++; continue; }
+      addPick(s, st.pid, `${me ? St().cardName(s, me) : 'Niv-Mizzet'} : choisis une carte ${g.label} parmi les révélées`,
+        g.cands.slice(), { op: 'fgColorPair', st }, me ? me.key : null, 0, g.cands.map((id) => St().cardName(s, s.cards[id])));
+      return;
+    }
+    for (const id of st.sel) St().moveCard(s, LQ, id, { zone: 'hand' }, true);
+    if (st.sel.length) L(s, st.pid, `${pn(s, st.pid)} met ${st.sel.map((_, j) => '§' + j).join(', ')} dans sa main (une carte par paire de couleurs).`, st.sel.map((id) => s.cards[id].key));
+    else L(s, st.pid, `${pn(s, st.pid)} ne met aucune carte dans sa main.`, []);
+    const left = st.top.filter((id) => s.players[LQ].zones.library.includes(id));
+    digRest(s, st.pid, left, 'bottom', LQ);
+    if (st.sub) { const fe = fgEntry(s, st.it); if (fe) forgeRun(s, st.it, fe.sc, st.sub, { me: me || s.cards[st.srcId], src: me || s.cards[st.srcId], lki: st.lki || [], ti: st.ti || 0 }); }
+  }
   // Opposition Agent : « You control your opponents while they're searching their libraries »
   function oaCtrl(s) {
     if (!s || !s.db) return null;
@@ -21620,6 +21651,10 @@
       o.st.picks.push({ pid: ch.pid, id: value });
       drawDiscardCompareNext(s, o.st);
       return true;
+    }
+    if (o.op === 'fgColorPair') { // Niv-Mizzet Reborn : carte choisie pour une paire de couleurs, puis paire suivante
+      const st = o.st; if (!st || !ch.options.includes(value)) return false;
+      st.sel.push(value); st.qi++; fgColorPairNext(s, st); return true;
     }
     if (o.op === 'osPay') {
       if (!o.st || !ch.options.includes(value)) return false;
