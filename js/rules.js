@@ -9778,7 +9778,7 @@
         if (!tp.Execute || !fgTOk(sc, tp0)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && !fgBatchClone(p) && !fgAttachClone(p) && !fgSelfExiledClone(p) && (p.ChoiceZone === 'Exile' || !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && !fgBatchClone(p) && !fgAttachClone(p) && !fgSelfExiledClone(p) && (p.ChoiceZone === 'Exile' || !(p.CloneTarget && /^Valid\b/i.test(String(p.CloneTarget || '')) && (p.Choices || p.Defined)) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && !/^(UntilEndOfTurn|UntilYourNextTurn)$/.test(p.Duration)) || (p.TgtZone && !/^(Graveyard|Battlefield,Graveyard|Graveyard,Battlefield)$/.test(p.TgtZone)) || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && !(((/^A#/.test(ref)) || ((sc.trig || []).some((t) => /this ability/i.test(t.TriggerDescription || '')))) && (p.ValidTgts || p.Defined)))))) return 'clone';
@@ -12815,6 +12815,27 @@
             if (!gpool.length) { L(s, ctrl, `§0 : aucune carte à copier.`, [me.key], 'sys'); break; }
             if (p.ChoiceOptional === 'True') addAsk(s, ctrl, `${St().cardName(s, me)} : choisir une carte à copier ?`, { op: 'fgCloneAsk', srcId: me.id, chSpec, clSpec, zone: gzone, exclude: p.ExcludeChosen === 'True', eot: p.Duration === 'UntilEndOfTurn', nonLeg: p.NonLegendary === 'True', title: p.ChoiceTitle || '' }, me.key);
             else askPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte à copier', (x) => gpool.some((y) => y.id === x.id), gclone, gzone);
+            break;
+          }
+          // « Defined$ Targeted | CloneTarget$ Valid Creature.YouCtrl+NotDefinedTargeted » (Naga Fleshcrafter Renew,
+          // Hall of Mirrors) : la cible désignée (Defined$ Targeted) est le MODÈLE, et chaque permanent du lot
+          // décrit par CloneTarget$ Valid … devient sa copie (NotDefinedTargeted exclut le modèle lui-même).
+          if (!p.Choices && p.Defined && /^Valid\b/i.test(String(p.CloneTarget || ''))) {
+            const model = cards()[0];
+            if (!model) break;
+            const clSpec = String(fgReal(p.CloneTarget)).replace(/^Valid\s+/i, '');
+            const notDef = /NotDefinedTargeted/.test(clSpec);
+            const excl = new Set([model.id].concat(notDef ? ((it.targets || []).map((t) => t && t.id).filter(Boolean)) : []));
+            const mk2 = model.copyOf || model.key;
+            let n2 = 0;
+            for (const c2 of bfCards(s)) {
+              if (!c2 || excl.has(c2.id)) continue;
+              if (!fgValid(s, me, clSpec, { card: c2 })) continue;
+              c2.copyOf = mk2; c2.cloneEot = p.Duration === 'UntilEndOfTurn'; cDur(c2); cTyp(c2);
+              if (p.NonLegendary === 'True') c2.nonLeg = true;
+              n2++;
+            }
+            L(s, ctrl, n2 ? `${pn(s, ctrl)} : ${n2} permanent(s) deviennent une copie de §0.` : `Aucun autre permanent à transformer en copie de §0.`, [mk2], n2 ? undefined : 'sys');
             break;
           }
           if (p.CloneTarget === 'ParentTarget') { // « target artifact you control becomes a copy of another target … » (Saheeli)

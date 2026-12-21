@@ -42731,5 +42731,42 @@ SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True`;
   if (H.zone(s, iB2) !== 'battlefield' || !s.cards[iB2].tapped) return 'Island de B : ' + H.zone(s, iB2) + ', engagé=' + (s.cards[iB2] || {}).tapped;
   return true;
 });
+// 1100. Naga Fleshcrafter : Renew — {2}{U}, exile cette carte depuis le cimetière : marqueur +1/+1 sur une
+// créature non-légendaire ciblée que tu contrôles, puis CHAQUE AUTRE créature que tu contrôles devient une copie
+// d'elle jusqu'à la fin du tour. Forge : AB$ PutCounter | ActivationZone$ Graveyard | SubAbility$ DBClone →
+// DB$ Clone | Defined$ Targeted | CloneTarget$ Valid Creature.YouCtrl+NotDefinedTargeted | Duration$ UntilEndOfTurn.
+t('Naga Fleshcrafter : Renew depuis le cimetière, +1/+1 sur la cible et les autres créatures deviennent sa copie', () => {
+  const dbN = Object.assign({}, db, {
+    naga: { key: 'naga', name: 'Naga Fleshcrafter', type: 'Creature — Snake Shapeshifter', power: '0', toughness: '0', cost: '{3}{U}', cmc: 4,
+      text: "You may have this creature enter as a copy of any creature on the battlefield.\nRenew — {2}{U}, Exile this card from your graveyard: Put a +1/+1 counter on target nonlegendary creature you control. Each other creature you control becomes a copy of that creature until end of turn. Activate only as a sorcery.",
+      forge: "Name:Naga Fleshcrafter\nK:ETBReplacement:Copy:DBCopy:Optional\nSVar:DBCopy:DB$ Clone | Choices$ Creature.Other | SpellDescription$ You may have this creature enter as a copy of any creature on the battlefield.\nA:AB$ PutCounter | Cost$ 2 U ExileFromGrave<1/CARDNAME/this card> | PrecostDesc$ Renew — | ValidTgts$ Creature.nonLegendary+YouCtrl | TgtPrompt$ Select target nonlegendary creature you control | CounterType$ P1P1 | CounterNum$ 1 | ActivationZone$ Graveyard | SorcerySpeed$ True | SubAbility$ DBClone | SpellDescription$ Put a +1/+1 counter on target nonlegendary creature you control. Each other creature you control becomes a copy of that creature until end of turn. Activate only as a sorcery.\nSVar:DBClone:DB$ Clone | Defined$ Targeted | CloneTarget$ Valid Creature.YouCtrl+NotDefinedTargeted | Duration$ UntilEndOfTurn" },
+  });
+  const cov = MT.Rules.coverage(dbN, 'naga');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(dbN);
+  const naga = H.add(s, 'A', 'naga', 'graveyard');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const elves = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.players.A.pool = { W: 0, U: 9, B: 0, R: 0, G: 0, C: 9 };
+  H.act(s, 'A', { type: 'activate', id: naga, idx: 0 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === naga);
+  if (!it) return 'la capacité Renew ne s’active pas depuis le cimetière : ' + JSON.stringify(H.log(s, 4));
+  if (!it.needT) return 'la capacité ne demande pas de cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  if (H.zone(s, naga) !== 'exile') return 'la carte n’est pas exilée (coût) : ' + H.zone(s, naga);
+  const ctr = (s.cards[bears].counters || {})['+1/+1'] || 0;
+  if (ctr !== 1) return 'la cible n’a pas reçu son marqueur +1/+1 : ' + ctr;
+  if (s.cards[elves].copyOf !== s.cards[bears].key) return 'l’autre créature n’est pas une copie de la cible : ' + s.cards[elves].copyOf;
+  if (!s.cards[elves].cloneEot) return 'la copie n’est pas marquée jusqu’à la fin du tour';
+  if (s.cards[theirs].copyOf) return 'la créature adverse a été transformée à tort';
+  const v = MT.Rules.pt(s, s.cards[elves]);
+  if (v.p !== 2 || v.t !== 2) return 'la copie est ' + v.p + '/' + v.t + ' (2/2 attendu, marqueur non copié)';
+  const vb = MT.Rules.pt(s, s.cards[bears]);
+  if (vb.p !== 3 || vb.t !== 3) return 'la cible devrait être 3/3 : ' + vb.p + '/' + vb.t;
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
