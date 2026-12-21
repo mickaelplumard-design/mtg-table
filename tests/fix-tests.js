@@ -41713,5 +41713,64 @@ t('Emissary of Grudges : choix secret de l’adversaire et changement de cible d
   return true;
 });
 
+// Raiding Schemes : « Each noncreature spell you cast has conspire. » — statique Forge
+// S:Mode$ Continuous | AddKeyword$ Conspire | Affected$ Card.nonCreature+YouCtrl+wasCast | AffectedZone$ Stack |
+// EffectZone$ Battlefield. Conspiration (702.47) : coût additionnel facultatif au lancement (engager deux créatures
+// dégagées que tu contrôles partageant une couleur avec le sort), puis le sort est copié.
+const RAIDING_DB = {
+  raidSch: { key: 'raidSch', name: 'Raiding Schemes', type: 'Enchantment', cost: '{3}{R}{G}', cmc: 5,
+    text: 'Each noncreature spell you cast has conspire. (As you cast a noncreature spell, you may tap two untapped creatures you control that share a color with it. When you do, copy it and you may choose new targets for the copy.)',
+    forge: 'Name:Raiding Schemes\nS:Mode$ Continuous | AddKeyword$ Conspire | Affected$ Card.nonCreature+YouCtrl+wasCast | AffectedZone$ Stack | EffectZone$ Battlefield | Description$ Each noncreature spell you cast has conspire.' },
+  gobT: { key: 'gobT', name: 'Gobelin de test', type: 'Creature — Goblin', cost: '{R}', cmc: 1, power: '1', toughness: '1', text: '' },
+  spellT: { key: 'spellT', name: 'Sort de test', type: 'Instant', cost: '{R}', cmc: 1, text: 'Draw a card.' },
+};
+t('Raiding Schemes : la conspiration engage deux créatures de couleur partagée et copie le sort non-créature', () => {
+  const s = H.game(Object.assign({}, db, RAIDING_DB)); s.stack = []; s.choices = [];
+  H.add(s, 'A', 'raidSch', 'battlefield');
+  const g1 = H.add(s, 'A', 'gobT', 'battlefield'); const g2 = H.add(s, 'A', 'gobT', 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // vert : ne partage pas une couleur avec un sort rouge
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: mtn });
+  // Positif : le sort non-créature propose la conspiration, avec seulement les deux gobelins rouges comme candidats.
+  const sp = H.add(s, 'A', 'spellT', 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp });
+  const ask = (s.choices || []).find((c) => c.kind === 'ask' && c.op && c.op.op === 'conspireAsk');
+  if (!ask) return 'question de conspiration absente';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+  const chm = (s.choices || []).find((c) => c.kind === 'multi' && c.op && c.op.op === 'conspireCast');
+  if (!chm) return 'choix des deux créatures absent';
+  const cands = chm.items.map((x) => x.v);
+  if (cands.length !== 2 || !cands.includes(g1) || !cands.includes(g2)) return 'candidats = ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: chm.cid, values: [g1, g2] });
+  const sps = s.stack.filter((x) => x.kind === 'spell' && x.key === 'spellT');
+  if (sps.length !== 2 || !sps.some((x) => x.copy)) return 'pile = ' + JSON.stringify(sps.map((x) => ({ key: x.key, copy: !!x.copy })));
+  if (!s.cards[g1].tapped || !s.cards[g2].tapped) return 'les deux créatures devaient être engagées';
+  H.resolve(s);
+  const drawn = s.players.A.zones.hand.filter((id) => s.cards[id].key === k('Grizzly Bears')).length;
+  if (drawn !== 2) return 'le sort et sa copie devaient piocher chacun une carte : ' + drawn;
+  // Négatif : un sort de CRÉATURE ne conspire pas (Affected$ Card.nonCreature).
+  const s3 = H.game(Object.assign({}, db, RAIDING_DB)); s3.stack = []; s3.choices = [];
+  H.add(s3, 'A', 'raidSch', 'battlefield');
+  H.add(s3, 'A', 'gobT', 'battlefield'); H.add(s3, 'A', 'gobT', 'battlefield');
+  const m0 = H.add(s3, 'A', k('Mountain'), 'battlefield'); H.act(s3, 'A', { type: 'tapMana', id: m0 });
+  const cre = H.add(s3, 'A', 'gobT', 'hand');
+  H.act(s3, 'A', { type: 'cast', id: cre });
+  if ((s3.choices || []).some((c) => c.op && c.op.op === 'conspireAsk')) return 'un sort de créature ne doit pas proposer la conspiration';
+  // Refus : pas de copie, créatures dégagées.
+  const s2 = H.game(Object.assign({}, db, RAIDING_DB)); s2.stack = []; s2.choices = [];
+  H.add(s2, 'A', 'raidSch', 'battlefield');
+  const h1 = H.add(s2, 'A', 'gobT', 'battlefield'); const h2 = H.add(s2, 'A', 'gobT', 'battlefield');
+  const m2 = H.add(s2, 'A', k('Mountain'), 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id: m2 });
+  const sp2 = H.add(s2, 'A', 'spellT', 'hand');
+  H.act(s2, 'A', { type: 'cast', id: sp2 });
+  const ask2 = (s2.choices || []).find((c) => c.kind === 'ask' && c.op && c.op.op === 'conspireAsk');
+  if (!ask2) return 'seconde question de conspiration absente';
+  MT.Rules.action(s2, 'A', { type: 'choose', cid: ask2.cid, answer: false });
+  if (s2.stack.filter((x) => x.kind === 'spell' && x.key === 'spellT').length !== 1) return 'un refus ne doit pas copier le sort';
+  if (s2.cards[h1].tapped || s2.cards[h2].tapped) return 'un refus ne doit pas engager les créatures';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

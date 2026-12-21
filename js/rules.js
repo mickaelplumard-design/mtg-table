@@ -6653,6 +6653,29 @@
     }
     return n;
   }
+  // Conspiration (702.47) : mot-clé imprimé, accordé par une statique Forge de champ de bataille
+  // (Raiding Schemes : « Each noncreature spell you cast has conspire », Affected$ Card.nonCreature+YouCtrl+wasCast,
+  // AffectedZone$ Stack, AddKeyword$ Conspire) ou par un effet (« le prochain sort a conspire »).
+  function conspireOf(s, pid, c) {
+    if (!c || !c.key) return false;
+    try { if (/^Conspire\b/m.test(String(info(s.db, c).text || ''))) return true; } catch (e) {}
+    for (const t of (c.zKw || [])) if (/^Conspire\b/.test(String(t || '').trim())) return true;
+    if (stkKwOf(s, pid, c).some((t) => /^Conspire\b/.test(t))) return true;
+    for (const o of bfCards(s)) {
+      if (o.faceDown) continue;
+      for (const st of (info(s.db, o).statics || [])) {
+        const p = st && st.fg; if (st.scope !== 'fgzkw' || !p || String(p.AffectedZone || '') !== 'Stack' || !/\bConspire\b/i.test(String(p.AddKeyword || ''))) continue;
+        const spec = zkwSpec(p.Affected || 'Card.YouCtrl', 'stack'); if (!spec) continue;
+        const own = Object.assign({}, c, { ctrl: pid, castFrom: c.castFrom || 'hand' });
+        if (!fgValid(s, o, spec, { card: own })) continue;
+        if (p.CheckSVar || p.Condition || p.IsPresent) {
+          try { if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue; } catch (e) { continue; }
+        }
+        return true;
+      }
+    }
+    return false;
+  }
   function replicateAsk(s, pid, id, opts, costs, start) {
     for (let j = start; j < costs.length; j++) {
       const count = opts.replicate[j] || 0, next = costs.map((_, k) => (opts.replicate[k] || 0) + (k === j ? 1 : 0));
@@ -6726,6 +6749,17 @@
           { op: 'casualtyCast', id, opts, n: casN },
           c.key, 0,
           ['Non (lancer sans victimer)'].concat(casC.map((o) => `${St().cardName(s, o)} (${pt(s, o).p}/${pt(s, o).t})`)));
+        return null;
+      }
+    }
+    // Conspiration (702.47) : coût additionnel facultatif décidé au lancement — engager deux créatures dégagées
+    // que tu contrôles partageant une couleur avec ce sort ; le sort est alors copié.
+    if (chk.ok && !opts.free && !opts.copy && !opts.conspireDone && c && c.key && !c.faceDown && conspireOf(s, pid, c)) {
+      const spCols = permColors(s, Object.assign({}, c, { ctrl: pid }));
+      const candsC = bfCards(s).filter((o) => o.ctrl === pid && !o.tapped && isCreature(s.db, o) && permColors(s, o).some((col) => spCols.includes(col)));
+      if (candsC.length >= 2) {
+        addAsk(s, pid, `Conspiration — ${St().cardName(s, c)} : engager deux créatures dégagées partageant une couleur avec ce sort pour le copier ?`,
+          { op: 'conspireAsk', id, opts }, c.key);
         return null;
       }
     }
@@ -6830,6 +6864,13 @@
         const cpV = copySpell(s, pid, item, 1);
         if (cpV && cpV.length) L(s, pid, `Victime : le sort est copié.`, [c.key], 'trigger');
       }
+    }
+    // Conspiration payée : les deux créatures sont déjà engagées ; le sort est copié (702.47a), la copie peut
+    // choisir de nouvelles cibles et, pour un sort de permanent, devient un jeton à la résolution.
+    if (item && opts.conspire) {
+      item.conspire = true;
+      const cpC = copySpell(s, pid, item, 1);
+      if (cpC && cpC.length) L(s, pid, `Conspiration : §0 est copié.`, [c.key], 'trigger');
     }
     // Mercurial Spelldancer : « when you next cast an instant or sorcery spell this turn, copy that spell »
     if (item && s.players[pid] && s.players[pid].copyNextIS === s.turn.n && /\b(instant|sorcery)\b/i.test(String((s.db[c.key] || {}).type || ''))) {
@@ -21066,6 +21107,19 @@
       pushItem(s, oT.item); if (s.prio) startPrio(s, ch.pid);
       return;
     }
+    if (ch.op && ch.op.op === 'conspireCast') { // Conspiration : deux créatures dégagées choisies sont engagées, puis le sort est copié
+      const oC = ch.op; const allowed = new Set(ch.items.map((x) => x.v));
+      const idsC = [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id) && s.cards[id] && s.cards[id].ctrl === ch.pid && !s.cards[id].tapped && zoneOf(s, id) === 'battlefield'))];
+      if (idsC.length !== 2) {
+        warn(s, ch.pid, 'Conspiration : il faut choisir exactement deux créatures dégagées (le sort est lancé sans conspirer).');
+        cast(s, ch.pid, oC.id, Object.assign({}, oC.opts, { conspireDone: true, conspire: null }));
+        return;
+      }
+      for (const id of idsC) tapSet(s, s.cards[id], true);
+      L(s, ch.pid, `${pn(s, ch.pid)} engage §0 et §1 (conspiration).`, idsC.map((id) => s.cards[id].key));
+      cast(s, ch.pid, oC.id, Object.assign({}, oC.opts, { conspireDone: true, conspire: idsC }));
+      return;
+    }
     const o = ch.op || {};
     if (o.op === 'surveilPick') { // Surveil RememberKept / RememberMoved : cartes choisies au cimetière ; RememberKept retient les gardées (Remembered$Amount), RememberMoved celles du cimetière
       const meS = s.cards[o.srcId];
@@ -23014,6 +23068,17 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'conspireAsk') { // Conspiration : oui → choix des deux créatures à engager, non → sort lancé normalement
+      const oC = ch.op; const cC = s.cards[oC.id];
+      if (!yes || !cC) { cast(s, ch.pid, oC.id, Object.assign({}, oC.opts, { conspireDone: true, conspire: null })); return true; }
+      const spCols = permColors(s, Object.assign({}, cC, { ctrl: ch.pid }));
+      const cands = bfCards(s).filter((o) => o.ctrl === ch.pid && !o.tapped && isCreature(s.db, o) && permColors(s, o).some((col) => spCols.includes(col)));
+      if (cands.length < 2) { cast(s, ch.pid, oC.id, Object.assign({}, oC.opts, { conspireDone: true, conspire: null })); return true; }
+      addMulti(s, ch.pid, `Conspiration — ${St().cardName(s, cC)} : choisis deux créatures dégagées à engager (elles partagent une couleur avec le sort).`,
+        cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })),
+        { op: 'conspireCast', id: oC.id, opts: oC.opts }, cC.key);
+      return true;
+    }
     if (ch.op && ch.op.op === 'opponentInvestigate') {
       const op = ch.op;
       if (yes) op.yes.push(ch.pid);
@@ -24053,7 +24118,7 @@
   function zkwTxt(k) {
     const [n, a, b] = String(k).trim().split(':');
     if (n === 'Casualty' && /^\d+$/.test(a || '') && b == null) return 'Casualty ' + a;
-    if (/^(Convoke|Improvise|Cascade|Storm|Split second|Retrace|Delve|Deathtouch|Lifelink|Demonstrate)$/.test(n) && a == null) return n;
+    if (/^(Convoke|Improvise|Cascade|Storm|Split second|Retrace|Delve|Deathtouch|Lifelink|Demonstrate|Conspire)$/.test(n) && a == null) return n;
     if (n === 'Affinity' && /^[A-Z][a-z]+$/.test(a || '') && b == null) return 'Affinity for ' + a.toLowerCase() + 's';
     if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }
     if (n === 'Unearth' && /^[0-9WUBRGCX ]+$/.test(a || '') && b == null) return 'Unearth ' + fgMc(a); // Solemn Doomguide
