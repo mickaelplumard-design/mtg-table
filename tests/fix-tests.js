@@ -46253,5 +46253,57 @@ t('Experimental Lab // Staff Room : face visible → marqueur +1/+1 ; face cach�
   return true;
 });
 
+// Eye of Duskmantle : « You may play lands and cast spells from among cards in your graveyard you've
+// surveilled this turn. If you cast a spell this way, you pay life equal to its mana value… » (Forge
+// MayPlay + MayPlayAltManaCost PayLife<ConvertedManaCost>, Affected$ Card.surveilledThisTurn).
+t('Friday : Eye of Duskmantle — carte surveillée ce tour lancée du cimetière en payant sa valeur de mana en PV (terrain jouable aussi)', () => {
+  const key = k('Eye of Duskmantle');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // Regarde 2 cartes (surveil 2), envoie au cimetière celles des indices demandés, referme le regard.
+  const setup = (libNames, toGy) => {
+    const s = H.game(db); s.players.A.life = 20;
+    const eye = H.add(s, 'A', key, 'battlefield');
+    const lib = libNames.map((n) => H.add(s, 'A', k(n), 'library'));
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key, srcId: eye, targets: [] }, 'Surveil 2.', s.cards[eye]);
+    if (!(s.players.A.peek || []).length) throw new Error('surveil : aucun regard posé');
+    for (const j of toGy) MT.State.apply(s, 'A', { type: 'move', id: lib[j], to: { zone: 'graveyard' } });
+    MT.State.apply(s, 'A', { type: 'endLook' });
+    return { s, eye, lib };
+  };
+  // 1. Créature (valeur de mana 2) surveillée ce tour : lançable SANS mana, en payant 2 PV.
+  const a = setup(['Grizzly Bears', 'Forest', 'Forest'], [0]);
+  const bear = a.lib[0];
+  if (H.zone(a.s, bear) !== 'graveyard') return '(1) la créature devrait être au cimetière : ' + H.zone(a.s, bear);
+  const chk = MT.Rules.castCheck(a.s, 'A', bear);
+  if (!chk.ok) return '(1) castCheck refuse une carte surveillée ce tour : ' + chk.why;
+  if (chk.lifeMV !== 2) return '(1) coût en PV attendu 2 (valeur de mana) : ' + chk.lifeMV;
+  H.act(a.s, 'A', { type: 'cast', id: bear });
+  H.resolve(a.s);
+  if (a.s.players.A.life !== 18) return '(1) 2 PV attendus en moins : ' + a.s.players.A.life;
+  if (H.zone(a.s, bear) !== 'battlefield') return '(1) la créature n’est pas arrivée : ' + H.zone(a.s, bear);
+  if (a.s.log.some((l) => /✋/.test(l.msg))) return '(1) ✋ : ' + a.s.log.filter((l) => /✋/.test(l.msg))[0].msg;
+  // 2. Terrain surveillé ce tour : jouable depuis le cimetière, sans payer de PV.
+  const b = setup(['Forest', 'Forest', 'Forest'], [0]);
+  const land = b.lib[0];
+  const chk2 = MT.Rules.castCheck(b.s, 'A', land);
+  if (!chk2.ok || !chk2.land) return '(2) terrain surveillé : jouable attendu : ' + JSON.stringify(chk2);
+  H.act(b.s, 'A', { type: 'cast', id: land });
+  if (H.zone(b.s, land) !== 'battlefield') return '(2) le terrain n’est pas arrivé : ' + H.zone(b.s, land);
+  if (b.s.players.A.life !== 20) return '(2) un terrain ne doit pas coûter de PV : ' + b.s.players.A.life;
+  // 3. Négatif : une carte arrivée au cimetière sans surveil (défaussée) n’est pas lançable.
+  const c = setup(['Grizzly Bears', 'Forest', 'Forest'], []);
+  const cg = H.add(c.s, 'A', k('Grizzly Bears'), 'graveyard');
+  const chk3 = MT.Rules.castCheck(c.s, 'A', cg);
+  if (chk3.ok) return '(3) une carte non surveillée ne doit pas être lançable : ' + JSON.stringify(chk3);
+  // 4. Négatif : le tour suivant, la carte surveillée n’est plus jouable (surveillé CE tour seulement).
+  const d = setup(['Grizzly Bears', 'Forest', 'Forest'], [0]);
+  d.s.turn = { pid: 'A', n: 4, step: 'main1' }; d.s.prio = { pid: 'A', passed: [] };
+  const chk4 = MT.Rules.castCheck(d.s, 'A', d.lib[0]);
+  if (chk4.ok) return '(4) la permission doit expirer au tour suivant : ' + JSON.stringify(chk4);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -293,6 +293,7 @@
     if (c.exileLook) delete c.exileLook;
     if (from.zone === 'battlefield' && to.zone !== 'battlefield') { c.castHand = false; c.castFrom = null; } // « wasn't cast from your hand / from a graveyard » ne survit pas à un changement de zone
     const p = s.players[from.pid];
+    if (from.zone === 'library' && to.zone === 'graveyard' && s.phase === 'game' && MT.Rules && MT.Rules.onSurveilGy) MT.Rules.onSurveilGy(s, c, from.pid);
     p.peek = p.peek.filter((x) => x !== id);
     if (c.token && to.zone !== 'battlefield') {
       if (!quiet) log(s, actor, `${pn(s, actor)} retire le jeton §0.`, [c.key]);
@@ -878,6 +879,7 @@
       }
       case 'search': p.searching = true; log(s, pid, `${who} cherche dans sa bibliothèque.`); break;
       case 'endLook': {
+        if (MT.Rules && MT.Rules.onSurveilEnd) MT.Rules.onSurveilEnd(s, pid);
         const had = p.searching; p.searching = false; p.peek = [];
         if (a.shuffle) { shuffleLib(s, pid); log(s, pid, `${who} mélange sa bibliothèque.`); }
         else if (had) log(s, pid, `${who} a fini de chercher.`);

@@ -407,7 +407,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?)$/; // « Time Lord » : sous-type en deux mots (cartes Doctor Who)
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|sharesAllCardTypesWithOther(?: [A-Za-z]+)?|DamagedBy (?:Equipped|Self|Enchanted|Source)|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard|YourLibrary)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|RememberedPlayerOwn|escaped|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsSaddled|IsMonstrous|IsGoaded|CrewedBySourceThisTurn|AdventureCard|suspended|harnessed|SaddledThisTurn|CrewedThisTurn|inZoneBattlefield|inZoneStack|CanBeSacrificedBy|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DiscardedThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|hadToAttackThisCombat|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy EnchantedController|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|ControlledBy TargetedController|ControlledBy TriggeredSpellAbilityTargetsOrController|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TargetedOrController|ControlledBy TriggeredTarget|ControlledBy Spawner>TriggeredTarget|ControlledBy ParentTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Self|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)(?:X|[A-Z])|totalPT_?(?:GE|LE|EQ|GT|LT)(?:X|\d+)|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|countersReceivedThisTurn_(GE|LE|EQ|GT|LT)\d+_[A-Za-z0-9]+(?:_(?:You|Opponent))?|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|ChosenCardStrict|canBeTurnedFaceUp|canReceiveCounters [A-Za-z0-9]+|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|sharesAllCardTypesWithOther(?: [A-Za-z]+)?|DamagedBy (?:Equipped|Self|Enchanted|Source)|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard|YourLibrary)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|RememberedPlayerOwn|escaped|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsSaddled|IsMonstrous|IsGoaded|CrewedBySourceThisTurn|AdventureCard|suspended|harnessed|SaddledThisTurn|CrewedThisTurn|inZoneBattlefield|inZoneStack|CanBeSacrificedBy|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DiscardedThisTurn|surveilledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|hadToAttackThisCombat|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy EnchantedController|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|ControlledBy TargetedController|ControlledBy TriggeredSpellAbilityTargetsOrController|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TargetedOrController|ControlledBy TriggeredTarget|ControlledBy Spawner>TriggeredTarget|ControlledBy ParentTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Self|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)(?:X|[A-Z])|totalPT_?(?:GE|LE|EQ|GT|LT)(?:X|\d+)|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|countersReceivedThisTurn_(GE|LE|EQ|GT|LT)\d+_[A-Za-z0-9]+(?:_(?:You|Opponent))?|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|ChosenCardStrict|canBeTurnedFaceUp|canReceiveCounters [A-Za-z0-9]+|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'bobblehead', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const FG_LTYPES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'lair', 'locus', 'cave', 'sphere', 'town', 'tower', 'mine', 'power-plant']); // sous-types de terrain (« Card.Gate », Nine-Fingers Keene)
@@ -937,6 +937,7 @@
         if ((m = x.match(/^ThisTurnEnteredFrom_(\w+)$/))) return !!s.turn && c.zT === s.turn.n && c.zFrom === m[1].toLowerCase();
         if (x === 'milledThisTurn') return !!s.turn && c.millT === s.turn.n && zoneOf(s, c.id) === 'graveyard';
         if (x === 'DiscardedThisTurn') return !!s.turn && c.discT === s.turn.n && zoneOf(s, c.id) === 'graveyard'; // Ghost of Ramirez DePietro : défaussée ce tour-ci
+        if (x === 'surveilledThisTurn') return !!s.turn && c.survT === s.turn.n && zoneOf(s, c.id) === 'graveyard'; // mis au cimetière par un surveil ce tour
         if ((m = x.match(/^hasKeywordLandwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/))) return !!kwOf(s, c)['walk:' + m[1].toLowerCase()]; // traversée de terrain (Stormtide Leviathan)
         if ((m = x.match(/^hasKeyword([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].toLowerCase()];
         if (x === 'hasManaAbility') return (info(s.db, c).acts || []).some((a) => a.mana); // « with a mana ability » (Raggadragga)
@@ -6207,21 +6208,32 @@
     const mpFree = !!(mp && mp.free) || !!(ft && ft.free && (!land || ft.land));
     const mpAny = !!(mp0 && mp0.anyMana) || !!(ft && ft.anyMana);
     const mpMayKey = ft && ft.lim ? ft.limKey : (mp && mp.lim ? mp.limKey : undefined);
+    // Statiques Forge « MayPlay » (Affected$ … | AffectedZone$ …) : un chemin par carte concernée. Appelée
+    // aussi pour un TERRAIN au cimetière (Eye of Duskmantle : « you may play lands and cast spells from
+    // among cards in your graveyard you've surveilled this turn »), qui sort plus bas avant ce bloc.
+    const fgMayWays = () => {
+      const ZN = { graveyard: 'Graveyard', exile: 'Exile', library: 'Library' };
+      if (!(ZN[loc.zone] && !(loc.zone === 'library' && (loc.pid !== pid || loc.i !== 0)))) return;
+      for (const [o, fp, sc, j] of fgMays(s)) {
+        if (!fp.MayPlay || !String(fp.AffectedZone || '').split(',').includes(ZN[loc.zone]) || (fp.Condition === 'PlayerTurn' && !my)) continue;
+        // « During each player's turn, that player may play … » (Share the Spoils : MayPlayPlayer$ ActivePlayer)
+        if (o.ctrl !== pid && !(fp.MayPlayPlayer === 'ActivePlayer' && my)) continue;
+        if (fp.MayPlayDontGrantZonePermissions === 'True') continue; // permission de zone déjà accordée ailleurs (le gratuit est traité par fgMayFree)
+        if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c, liveCounters: loc.zone === 'exile' }))) continue;
+        if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
+        if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
+        const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
+        const anyMana = fp.MayPlayIgnoreColor === 'True' || fp.MayPlayIgnoreType === 'True';
+        // Créatures face cachée que je peux retourner face visible (mue / méga mue / déguisement)
+        out.push({ raiseCtr: (function () { const mm = /RemoveAnyCounter<(\d+)\/Any\/Creature>/i.exec(String(fp.RaiseCost || '')); return mm ? +mm[1] : 0; })(),
+          raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', cost: altCostFg(fp.MayPlayAltManaCost), lifeMV: life, anyMana, spendSnowAsColor: fp.MayPlaySnowIgnoreColor === 'True', anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null, maySrc: o.id });
+      }
+    };
     if (loc.zone === 'graveyard') {
       if (own && land && (rm.gyLands || (p.gyCastPerm && p.gyCastPerm.land))) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
-      if (!own || land) { if (mp0 && (!land || mp0.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter, cost: mp0.cost, mayKey: mpMayKey }); for (const [o, fp, sc0, j] of fgMays(s)) {
-          if (!fp.MayPlay || !String(fp.AffectedZone || '').split(',').includes('Graveyard') || (fp.Condition === 'PlayerTurn' && !my)) continue;
-          if (o.ctrl !== pid && !(fp.MayPlayPlayer === 'ActivePlayer' && my)) continue;
-          if (fp.MayPlayDontGrantZonePermissions === 'True') continue;
-          if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
-          if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
-          if (!fgCond(s, o, sc0, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
-          const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
-          const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
-          const anyMana = fp.MayPlayIgnoreColor === 'True' || fp.MayPlayIgnoreType === 'True';
-          out.push({ alt: 'fgmay', via: `depuis son cimetière (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', cost: altCostFg(fp.MayPlayAltManaCost), lifeMV: life, anyMana, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null, maySrc: o.id });
-        } return out; }
+      if (!own || land) { if (mp0 && (!land || mp0.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter, cost: mp0.cost, mayKey: mpMayKey }); if (land) fgMayWays(); return out; }
       if (rmk('selfGy')) {
         // « You may cast CARDNAME from your graveyard using its warp ability » (Timeline Culler) :
         // la permission ouvre le coût de warp, pas un lancement au coût de mana normal.
@@ -6290,22 +6302,7 @@
       if (rm.topAll || (land ? rm.topLands : rm.topSpells.some((f) => matchF(s, c, f))) || ft.some((m) => !m.lifeMV)) out.push({ alt: 'top', via: 'du dessus de sa bibliothèque', land });
       else if (ft.length) out.push(land ? { alt: 'top', via: 'du dessus de sa bibliothèque', land } : { alt: 'top', via: 'du dessus de sa bibliothèque, en payant des PV', free: true, lifeMV: true, land });
     }
-    const ZN = { graveyard: 'Graveyard', exile: 'Exile', library: 'Library' };
-    if (ZN[loc.zone] && !(loc.zone === 'library' && (loc.pid !== pid || loc.i !== 0))) for (const [o, fp, sc, j] of fgMays(s)) {
-      if (!fp.MayPlay || !String(fp.AffectedZone || '').split(',').includes(ZN[loc.zone]) || (fp.Condition === 'PlayerTurn' && !my)) continue;
-      // « During each player's turn, that player may play … » (Share the Spoils : MayPlayPlayer$ ActivePlayer)
-      if (o.ctrl !== pid && !(fp.MayPlayPlayer === 'ActivePlayer' && my)) continue;
-      if (fp.MayPlayDontGrantZonePermissions === 'True') continue; // permission de zone déjà accordée ailleurs (le gratuit est traité par fgMayFree)
-      if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c, liveCounters: loc.zone === 'exile' }))) continue;
-      if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
-      if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
-      const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
-      const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
-      const anyMana = fp.MayPlayIgnoreColor === 'True' || fp.MayPlayIgnoreType === 'True';
-      // Créatures face cachée que je peux retourner face visible (mue / méga mue / déguisement)
-      out.push({ raiseCtr: (function () { const mm = /RemoveAnyCounter<(\d+)\/Any\/Creature>/i.exec(String(fp.RaiseCost || '')); return mm ? +mm[1] : 0; })(),
-        raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', cost: altCostFg(fp.MayPlayAltManaCost), lifeMV: life, anyMana, spendSnowAsColor: fp.MayPlaySnowIgnoreColor === 'True', anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null, maySrc: o.id });
-    }
+    fgMayWays();
     return out;
   }
   // « for each creature card in your graveyard / artifact you control / opponent you have … » → nombre
@@ -15146,6 +15143,35 @@
     }
   }
 
+  // ---------- Surveil « RememberMoved$ True » (Chandra, Chill of Compliance) ----------
+  // Le surveil pose le regard (p.peek) ; le joueur déplace ensuite lui-même les cartes vues. Celles
+  // qu'il met au cimetière PAR CE surveil sont retenues sur la source (fgMem), et la suite du script
+  // Forge (SubAbility) n'est lancée qu'à la fin du regard (onSurveilEnd) : lancée tout de suite, elle
+  // lirait une mémoire encore vide.
+  function onSurveilGy(s, c, fromPid) {
+    const pl = s.players[fromPid]; if (!pl) return;
+    // « cards in your graveyard you've surveilled this turn » (Eye of Duskmantle) : la carte posée au
+    // cimetière PAR CE surveil porte le numéro du tour (survIds = cartes du regard posé par le surveil).
+    if (pl.survIds && pl.survIds.includes(c.id)) { if (s.turn) c.survT = s.turn.n; pl.survIds = pl.survIds.filter((x) => x !== c.id); }
+    const g = pl.survGy; if (!g) return;
+    if (g.t !== (s.turn ? s.turn.n : 0)) { pl.survGy = null; return; }
+    if (!g.ids || !g.ids.includes(c.id)) return;
+    g.ids = g.ids.filter((x) => x !== c.id);
+    const src = s.cards[g.srcId]; if (src) src.fgMem = (src.fgMem || []).concat(c.id);
+  }
+  function onSurveilEnd(s, pid) {
+    const pl = s.players[pid]; if (!pl) return;
+    pl.survIds = null;
+    const g = pl.survGy; if (!g) return;
+    pl.survGy = null;
+    if (!g.ref || g.t !== (s.turn ? s.turn.n : 0)) return;
+    const me = s.cards[g.srcId]; if (!me) return;
+    const it2 = { kind: g.kind || 'ability', trig: !!g.trig, ctrl: g.ctrl || pid, key: g.key || me.key, srcId: g.srcId,
+      targets: [], text: g.text || '', x: g.x || 0 };
+    const fe = fgEntry(s, it2);
+    if (fe) forgeRun(s, it2, fe.sc, g.ref, { me, src: me, lki: g.lki || [], ti: g.ti || 0 });
+  }
+
   // ---------- « Chaque adversaire peut se défausser d'une carte… » (Professor Onyx, −8) ----------
   // La question est posée à chaque adversaire à tour de rôle ; ceux qui se défaussent sont retenus
   // (RememberDiscardingPlayers → it.fgMemP) pour la suite (Defined$ Opponent.!IsRemembered), puis la
@@ -18811,7 +18837,7 @@
         const d = NAMED_TOKENS[m[2].toLowerCase()]; makeTokens(s, it.ctxPid || ctrl, Object.assign({ key: 'tok:named:' + m[2].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it));
       }],
       // « Scry 2 » mais aussi « … and you scry X » (Alibou, The Scarab God) : la clause arrive avec son sujet
-      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it) + (/surveil/i.test(m[0]) ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0)); fire(s, /scry/i.test(m[0]) ? 'F:Scry' : 'F:Surveil', { pid: ctrl, scryN: p.peek.length }); }],
+      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; const sv = /surveil/i.test(m[0]); p.peek = p.zones.library.slice(0, N(m[1], it) + (sv ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0)); p.survIds = sv ? p.peek.slice() : null; fire(s, sv ? 'F:Surveil' : 'F:Scry', { pid: ctrl, scryN: p.peek.length }); }],
       [/^look at the top NW cards of your library(.*)$/, (m) => {
         const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it)); lastLook = it.look = { pid: ctrl, top: p.peek.slice() };
         if (/^,? then put them back in any order$/.test(m[2])) { if (lastLook.top.length > 1) { startDig(s, ctrl, lastLook.top, { what: 'card', n: lastLook.top.length, dest: 'top' }, it); s.players[ctrl].search.hold = true; } }
@@ -28448,7 +28474,7 @@
       }
       return out;
     },
-    etbExileUnpaid, attachmentDeathContext,
+    etbExileUnpaid, attachmentDeathContext, onSurveilGy, onSurveilEnd,
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, gyReplOpt, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf, goadsOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, castModeChoices, modeSpec, modeCost, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
