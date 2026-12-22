@@ -56807,5 +56807,81 @@ t("Tolarian Contempt : compteurs de rejet, une cible par adversaire, propriétai
   return true;
 });
 
+// Friday — Labyrinth Raptor : « Whenever a creature you control with menace becomes blocked, defending player
+// sacrifices a creature of their choice that's blocking it. » (déclencheur Forge AttackerBlocked + Sacrifice
+// Defined$ TriggeredDefendingPlayer : le filtre Forge SacValid$ Creature.blockingTriggeredAttacker limite les
+// candidats aux créatures qui bloquent réellement l'attaquant déclencheur ; un autre genre de créature du
+// défenseur est refusé).
+t('Friday — Labyrinth Raptor : attaque avec menace bloquée → le défenseur sacrifie la bloqueuse de son choix (candidats limités aux bloqueuses), pas un autre de ses créatures', () => {
+  const dbK = Object.assign({}, db, {
+    tlabraptor: { key: 'tlabraptor', name: 'Labyrinth Raptor', type: 'Creature — Nightmare Dinosaur', cost: '{B}{R}', cmc: 2,
+      power: '2', toughness: '2', layout: 'normal', faces: null,
+      text: "Menace\nWhenever a creature you control with menace becomes blocked, defending player sacrifices a creature of their choice that's blocking it.\n{B}{R}: Creatures you control with menace get +1/+0 until end of turn.",
+      forge: [
+        'Name:Labyrinth Raptor',
+        'K:Menace',
+        'T:Mode$ AttackerBlocked | ValidCard$ Creature.YouCtrl+withMenace | TriggerZones$ Battlefield | Execute$ TrigSac | TriggerDescription$ Whenever a creature you control with menace becomes blocked, defending player sacrifices a creature blocking it.',
+        'SVar:TrigSac:DB$ Sacrifice | Defined$ TriggeredDefendingPlayer | SacValid$ Creature.blockingTriggeredAttacker | Amount$ 1',
+        'A:AB$ PumpAll | Cost$ B R | ValidCards$ Creature.YouCtrl+withMenace | NumAtt$ +1 | SpellDescription$ Creatures you control with menace get +1/+0 until end of turn.',
+      ].join('\n') },
+  });
+  const cov = MT.Rules.coverage(dbK, 'tlabraptor');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const setup = (s, atkKey) => {
+    const rap = H.add(s, 'A', atkKey, 'battlefield');
+    s.turn = { pid: 'A', n: 40, step: 'blockers' };
+    return rap;
+  };
+  const forward = (s) => { for (let i = 0; i < 20 && (s.stack || []).length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); };
+  // 1) une seule bloqueuse : le défenseur la sacrifie (aucun autre choix), l'autre créature reste
+  {
+    const s = H.game(dbK);
+    const rap = setup(s, 'tlabraptor');
+    const blk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const keep = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.combat = { attackers: { [rap]: 'B' }, pw: {}, blockers: { [blk]: rap }, declared: true };
+    MT.Rules._fg.fire(s, 'F:AttackerBlocked', { card: s.cards[rap] });
+    forward(s);
+    if (H.zone(s, blk) !== 'graveyard') return 'la bloqueuse devait être sacrifiée, zone ' + H.zone(s, blk);
+    if (H.zone(s, keep) !== 'battlefield') return 'la créature qui ne bloque pas ne devait pas être sacrifiée';
+    if (H.zone(s, rap) !== 'battlefield') return 'l’attaquant reste au champ';
+    if ((s.choices || []).length) return 'question restante';
+  }
+  // 2) deux bloqueuses + une créature qui ne bloque pas : question au défenseur, seule une bloqueuse est acceptée
+  {
+    const s = H.game(dbK);
+    const rap = setup(s, 'tlabraptor');
+    const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const keep = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.combat = { attackers: { [rap]: 'B' }, pw: {}, blockers: { [b1]: rap, [b2]: rap }, declared: true };
+    MT.Rules._fg.fire(s, 'F:AttackerBlocked', { card: s.cards[rap] });
+    forward(s);
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'sacrifice' || ch.pid !== 'B') return 'le défenseur devait choisir sa bloqueuse : ' + JSON.stringify(s.choices);
+    MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, id: keep });
+    if (!(s.choices || []).includes(ch) || H.zone(s, keep) !== 'battlefield') return 'une créature qui ne bloque pas ne peut pas être sacrifiée';
+    MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, id: b2 });
+    if ((s.choices || []).length) return 'question restante après le choix';
+    if (H.zone(s, b2) !== 'graveyard') return 'la bloqueuse choisie devait aller au cimetière, zone ' + H.zone(s, b2);
+    if (H.zone(s, b1) !== 'battlefield' || H.zone(s, keep) !== 'battlefield') return 'les autres créatures du défenseur restent au champ';
+  }
+  // 3) cas négatif : une créature sans menace bloquée ne déclenche rien
+  {
+    const s = H.game(dbK);
+    H.add(s, 'A', 'tlabraptor', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const blk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.turn = { pid: 'A', n: 40, step: 'blockers' };
+    s.combat = { attackers: { [bear]: 'B' }, pw: {}, blockers: { [blk]: bear }, declared: true };
+    MT.Rules._fg.fire(s, 'F:AttackerBlocked', { card: s.cards[bear] });
+    forward(s);
+    if ((s.stack || []).length || (s.choices || []).length) return 'aucun déclencheur sans menace';
+    if (H.zone(s, blk) !== 'battlefield') return 'la bloqueuse devait rester au champ';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

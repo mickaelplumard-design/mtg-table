@@ -895,7 +895,8 @@
         if (x === 'attacking TriggeredAttackedTarget') { const C = s.combat || {};
           return o.tgtPid != null && (C.attackers || {})[c.id] === o.tgtPid; }
         if (x === 'blocking') return !!(s.combat && s.combat.blockers[c.id]);
-        if (x === 'blockingTriggeredAttacker') return !!(o.trigId && s.combat && s.combat.blockers && blockedBy(s, c.id).includes(o.trigId)); // General Marhault Elsdragon : « pour chaque créature qui le bloque »
+        // « Creature.blockingTriggeredAttacker » (Labyrinth Raptor) : créature qui bloque celle du déclencheur
+        if (x === 'blockingTriggeredAttacker') return !!(o.trigId && s.combat && s.combat.blockers && zoneOf(s, c.id) === 'battlefield' && blockedBy(s, c.id).includes(o.trigId));
         if (x === 'blockingEquipped') return !!(s.combat && src && src.attachedTo && s.combat.blockers[c.id] === src.attachedTo);
         if (x === 'cmcChosenEvenOdd') return !!src && (num((s.db[c.key] || {}).cmc) % 2 === 0) === (src.chosenEvenOdd === 'Even'); // Extinction Event
         if (x === 'RememberedPlayerCtrl') return !!(o.remP && c.ctrl === o.remP); // Deadly Tempest
@@ -5823,6 +5824,8 @@
     if (ch.kind === 'discard') return loc.zone === 'hand' && loc.pid === ch.pid && (ch.filter !== 'land' || isType(s.db, c, 'Land'));
     if (loc.zone !== 'battlefield' || c.ctrl !== ch.pid) return false;
     if (ch.filter === 'nontoken artifact') return !c.token && isType(s.db, c, 'Artifact');
+    // Filtre Forge précis (ch.fgF, ex. « Creature.blockingTriggeredAttacker ») : la carte doit aussi le satisfaire.
+    if (ch.fgF) { const sf = s.cards[ch.fgF.srcId]; if (!sf || !fgValid(s, sf, ch.fgF.spec, { card: c, trigId: ch.fgF.trigId })) return false; }
     if (!ch.filter || ch.filter === 'permanent') return true;
     if (ch.filter === 'nonland permanent') return !isType(s.db, c, 'Land');
     return ch.filter.split(/\s+or\s+|\s*,\s*/).filter(Boolean).some((f) => isType(s.db, c, f.charAt(0).toUpperCase() + f.slice(1))); // « creature or planeswalker », « artifact, creature, … »
@@ -5846,10 +5849,10 @@
   }
   const CHV = { discard: 'défausse', sacrifice: 'sacrifie', bounce: 'renvoie en main' };
   const CHI = { discard: 'défausser', sacrifice: 'sacrifier', bounce: 'renvoyer en main' };
-  function addChoice(s, pid, kind, n, filter, why, then, mark) {
+  function addChoice(s, pid, kind, n, filter, why, then, mark, fgF) {
     s.choices = s.choices || [];
     s.nextCid = (s.nextCid || 0) + 1;
-    const ch = { cid: 'h' + s.nextCid, pid, kind, n, filter: filter || null, why: why || '', then: then || null, trigCtrl: s.resTrig != null ? s.resTrig : null, srcCtrl: s.resCtrl != null ? s.resCtrl : null, mark: mark || null };
+    const ch = { cid: 'h' + s.nextCid, pid, kind, n, filter: filter || null, why: why || '', then: then || null, trigCtrl: s.resTrig != null ? s.resTrig : null, srcCtrl: s.resCtrl != null ? s.resCtrl : null, mark: mark || null, fgF: fgF || null };
     const avail = candidates(s, ch).length;
     ch.n = Math.min(n, avail);
     if (ch.n <= 0) { if (then === 'cleanup') finishCleanup(s); return; }
@@ -13610,7 +13613,7 @@
               { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberSacrificed, modeRest: ctx.modeRest })) { if (ctx.modeRest) ctx.modePaused = true; return; }
             break;
           }
-          if (fgWait(s, players('You'), (q, then) => addChoice(s, q, 'sacrifice', p.Amount ? amt('Amount') : 1, f, `effet de ${St().cardName(s, me)}`, then), { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberSacrificed, modeRest:ctx.modeRest })) { if (ctx.modeRest) ctx.modePaused = true; return; }
+          if (fgWait(s, players('You'), (q, then) => addChoice(s, q, 'sacrifice', p.Amount ? amt('Amount') : 1, f, `effet de ${St().cardName(s, me)}`, then, null, p.SacValid ? { spec: p.SacValid, srcId: me.id, trigId: it.ctxId != null ? it.ctxId : undefined } : null), { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberSacrificed, modeRest: ctx.modeRest })) { if (ctx.modeRest) ctx.modePaused = true; return; }
           break;
         }
         case 'Discard': {
