@@ -20125,7 +20125,7 @@
         if (!rm.length) { L(s, ctrl, 'Aucun sort ni capacité adverse sur la pile.', [], 'sys'); return; }
         let cnt = 0;
         for (const x of rm) { const k2 = s.stack.indexOf(x); if (k2 < 0) continue; s.stack.splice(k2, 1);
-          if (x.kind === 'spell' && x.cardId && s.cards[x.cardId]) St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard');
+          if (x.kind === 'spell' && x.cardId && s.cards[x.cardId]) { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard'); fgCleanExMoved(s, x.cardId); }
           if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
           fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: ctrl, spell: x.kind === 'spell' });
           cnt++; }
@@ -21082,7 +21082,7 @@
         const cost = '{' + m[2] + '}'; const payer = sp.ctrl; const eff = 'counter target ' + m[1] + ' spell';
         if (!(planPay(s, payer, cost, 0, 0) || {}).ok) {
           const k = (s.stack || []).indexOf(sp); if (k >= 0) s.stack.splice(k, 1);
-          if (sp.kind === 'spell' && sp.cardId && s.cards[sp.cardId]) St().placeCard(s, sp.cardId, s.cards[sp.cardId].owner, 'graveyard');
+          if (sp.kind === 'spell' && sp.cardId && s.cards[sp.cardId]) { St().placeCard(s, sp.cardId, s.cards[sp.cardId].owner, 'graveyard'); fgCleanExMoved(s, sp.cardId); }
           L(s, ctrl, `§0 est contrecarré(e) (${pn(s, payer)} ne peut pas payer ${cost}).`, [sp.key]);
           return;
         }

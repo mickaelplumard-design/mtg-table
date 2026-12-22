@@ -52137,5 +52137,66 @@ t("Geth's Summons : ramène une créature de chaque adversaire corrompu (≥ 3 p
   return true;
 });
 
+// Goliath Daydreamer : « Whenever you cast an instant or sorcery spell from your hand, exile that card with a dream
+// counter on it instead of putting it into your graveyard as it resolves. / Whenever this creature attacks, you may
+// cast a spell from among cards you own in exile with dream counters on them without paying its mana cost. »
+// Forge : Effect ReplacementEffects (Moved Stack→Graveyard, Fizzle$ False, ConditionPresent$ Card.inZoneStack,
+// ExileOnMoved$ Stack) + Trigger Attacks → Play Valid$ Card.YouOwn+counters_GE1_DREAM | WithoutManaCost$ True | Optional$ True.
+t('Goliath Daydreamer : sort lancé depuis la main exilé avec un marqueur dream, puis relancé gratuitement à l’attaque', () => {
+  const gk = k('Goliath Daydreamer');
+  const cov = MT.Rules.coverage(db, gk);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const attack = (s, id) => {
+    s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+  };
+  // 1) sort d'éphémère/rituel lancé depuis la main : exilé avec un marqueur dream au lieu du cimetière
+  const s = H.game(db);
+  const day = H.add(s, 'A', gk, 'battlefield');
+  for (const n of ['Island', 'Forest', 'Island']) H.add(s, 'A', k(n), 'library');
+  const pre = H.add(s, 'A', k('Preordain'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: pre, free: true });
+  H.resolve(s);
+  if (H.zone(s, pre) !== 'exile') return 'zone du sort résolu : ' + H.zone(s, pre) + ' (exil attendu)';
+  if (!((s.cards[pre].counters || {}).dream === 1)) return 'marqueurs dream : ' + JSON.stringify(s.cards[pre].counters);
+  if ((s.fgEmb || []).length) return 'effet de remplacement non nettoyé après sortie de la pile : ' + s.fgEmb.join(',');
+  if (!s.players.A.zones.hand.length) return 'Preordain n’a pas pioché (effet résolu attendu)';
+  // 2) attaque : la carte exilée avec marqueur dream est proposée et lancée sans payer ; elle n'est pas ré-exilée
+  s.cards[day].sick = false;
+  attack(s, day);
+  H.resolve(s);
+  if (H.zone(s, pre) !== 'graveyard') return 'zone du sort relancé depuis l’exil : ' + H.zone(s, pre) + ' (cimetière attendu, pas un second exil)';
+  if (!((s.cards[pre].counters || {}).dream == null)) return 'marqueur dream restant : ' + JSON.stringify(s.cards[pre].counters);
+  if (s.players.A.zones.hand.length !== 2) return 'Preordain relancé n’a pas pioché : main ' + s.players.A.zones.hand.length;
+  // 3) une carte en exil SANS marqueur dream n'est jamais proposée ; une créature avec marqueur est lancée gratuitement
+  const s2 = H.game(db);
+  const day2 = H.add(s2, 'A', gk, 'battlefield');
+  const bolt = H.add(s2, 'A', k('Lightning Bolt'), 'exile');
+  s2.cards[day2].sick = false;
+  attack(s2, day2);
+  H.resolve(s2);
+  if (H.zone(s2, bolt) !== 'exile') return 'la carte sans marqueur dream a quitté l’exil';
+  if (s2.log.some((l) => /sans payer son coût/.test(l.msg))) return 'un sort a été lancé sans carte à marqueur dream';
+  const s3 = H.game(db);
+  const day3 = H.add(s3, 'A', gk, 'battlefield');
+  const bear = H.add(s3, 'A', k('Grizzly Bears'), 'exile'); s3.cards[bear].counters = { dream: 1 };
+  const bolt2 = H.add(s3, 'A', k('Lightning Bolt'), 'exile');
+  s3.cards[day3].sick = false;
+  attack(s3, day3);
+  H.resolve(s3);
+  if (H.zone(s3, bear) !== 'battlefield' || s3.cards[bear].ctrl !== 'A') return 'Grizzly Bears non lancée gratuitement : ' + H.zone(s3, bear);
+  if (H.zone(s3, bolt2) !== 'exile') return 'la carte sans marqueur dream a été lancée';
+  // 4) facultatif : refus (H.yes = false) → la carte reste en exil
+  const s4 = H.game(db);
+  const day4 = H.add(s4, 'A', gk, 'battlefield');
+  const bear4 = H.add(s4, 'A', k('Grizzly Bears'), 'exile'); s4.cards[bear4].counters = { dream: 1 };
+  s4.cards[day4].sick = false;
+  H.yes = false; attack(s4, day4); H.resolve(s4); H.yes = true;
+  if (H.zone(s4, bear4) !== 'exile') return 'refus : la carte a quitté l’exil';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
