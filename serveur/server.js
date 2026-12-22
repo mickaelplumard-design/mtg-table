@@ -272,10 +272,43 @@ function sauverSalle(room) {
   }, 700);
 }
 
+// Même calcul que l'écran : en solo, le siège local qui doit agir est affiché tout de suite.
+// Le serveur choisit donc lui-même la vue à envoyer à l'hôte (plus besoin d'un aller-retour /view
+// à chaque changement de priorité, qui retardait l'affichage de chaque action).
+function quiAgitSalle(st) {
+  if (!st) return null;
+  if (st.undoReq) { const q = (st.undoReq.need || []).find((x) => !(st.undoReq.ok || []).includes(x)); if (q) return q; }
+  if (st.roll && !st.roll.done) { const n = (st.roll.need || []).find((q) => (st.roll.vals || {})[q] == null); if (n) return n; if (st.roll.chooser) return st.roll.chooser; }
+  if (st.phase !== 'game' || !st.turn) return null;
+  const ch = (st.choices || [])[0]; if (ch) return ch.pid;
+  if (st.turn.step === 'mulligan') return (st.order || []).find((q) => !(st.keep || []).includes(q)) || null;
+  if (st.combat && st.turn.step === 'blockers' && (st.combat.pending || []).length) return st.combat.pending[0];
+  if (st.prio) return st.prio.pid;
+  return st.turn.pid;
+}
+
+function cleActionSalle(st) {
+  if (!st || !st.turn) return '';
+  return st.turn.n + '|' + st.turn.step + '|' + (st.prio ? st.prio.pid : '-') + '|' + ((st.keep || []).length)
+    + (st.undoReq ? '|u' + (st.undoReq.by || '') + ':' + ((st.undoReq.need || []).join(',')) + ':' + ((st.undoReq.ok || []).length) : '');
+}
+
 function etatPourClient(room, client) {
-  const vue = MT.State.viewFor(room.state, client.viewKey);
+  let vp = client.viewPid;
+  if (client.isHost && room.locals && room.locals.size > 1) {
+    const key = cleActionSalle(room.state);
+    if (client.pinPid && client.pinKey === key && room.locals.has(client.pinPid) && room.state.players[client.pinPid]) {
+      vp = client.pinPid;
+    } else {
+      client.pinPid = null; client.pinKey = null;
+      const w = quiAgitSalle(room.state);
+      if (w && room.locals.has(w) && room.state.players[w]) vp = w;
+    }
+    if (vp && vp !== client.viewPid) { client.viewPid = vp; client.viewKey = vp; }
+  }
+  const vue = MT.State.viewFor(room.state, vp || client.viewKey);
   const db = dbDelta(room.state, client.sent);
-  return { s: vue, db, locals: [...room.locals], viewPid: client.viewPid, hostPid: room.state.hostPid || room.ownerPid };
+  return { s: vue, db, locals: [...room.locals], viewPid: vp, hostPid: room.state.hostPid || room.ownerPid };
 }
 
 function diffuserSalle(room, opts) {
@@ -283,6 +316,7 @@ function diffuserSalle(room, opts) {
   majOnlineSalle(room);
   for (const client of room.clients.values()) {
     if (!client.res) continue;
+    if (opts && opts.sauf && client.cid === opts.sauf) continue;
     try {
       ecrireSSE(client, 'state', JSON.stringify(etatPourClient(room, client)));
     } catch (e) { /* un client en erreur ne bloque pas les autres */ }
@@ -512,7 +546,7 @@ async function traiterSalle(req, res, url) {
     // même si le flux SSE est en retard ou coupé (sinon il continuait de cliquer sur l'ancienne carte).
     let etat = null;
     try { etat = etatPourClient(room, client); } catch (e) { etat = null; }
-    diffuserSalle(room);
+    diffuserSalle(room, etat ? { sauf: client.cid } : undefined);
     return envoyer(res, 200, etat ? Object.assign({ ok: true }, etat) : { ok: true });
   }
 
@@ -558,10 +592,11 @@ async function traiterSalle(req, res, url) {
     for (const q of st.order) if (st.players[q] && st.players[q].local) room.locals.add(q);
     if (!room.locals.has(pid) && pid !== client.pid) return envoyer(res, 200, { ok: false, code: 'pas_local' });
     client.viewPid = pid; client.viewKey = pid;
+    client.pinPid = pid; client.pinKey = cleActionSalle(st);
     room.lastAct = Date.now();
     const view = MT.State.viewFor(st, pid);
-    diffuserSalle(room);
-    return envoyer(res, 200, { ok: true, code: 'ok', view, locals: [...room.locals] });
+    diffuserSalle(room, { sauf: client.cid });
+    return envoyer(res, 200, { ok: true, code: 'ok', view, locals: [...room.locals], viewPid: pid });
   }
 
   if (req.method === 'POST' && action === 'annonce') {

@@ -535,10 +535,10 @@
     function appliquerEtat(m) {
       if (!m || !m.s) return;
       if (m.db) Object.assign(db, m.db);
+      if (Array.isArray(m.locals)) locals = new Set(m.locals);
       if (m.viewPid) viewPid = m.viewPid;
       if (m.s.order) dernierOrdre = m.s.order;
-      views[m.s.me || viewPid] = m.s;
-      if (estHote) { if (Array.isArray(m.locals)) locals = new Set(m.locals); }
+      vues[m.s.me || viewPid] = m.s;
       try { opts.onState(m.s, db); } catch (e) { /* ignore */ }
     }
     function envoyerAction(a, aView) {
@@ -592,6 +592,7 @@
         if (j && j.ok) {
           viewPid = j.viewPid || q; if (Array.isArray(j.locals)) locals = new Set(j.locals);
           if (j.view) { vues[q] = j.view; dernierOrdre = j.view.order || dernierOrdre; }
+          if (j.view) appliquerEtat({ s: j.view, locals: j.locals, viewPid });
           return 'ok';
         }
         return (j && j.code) || 'absent';
@@ -722,6 +723,7 @@
         if (j && j.ok) {
           viewPid = j.viewPid || q; if (Array.isArray(j.locals)) locals = new Set(j.locals);
           if (j.view) { views[q] = j.view; dernierOrdre = j.view.order || dernierOrdre; }
+          if (j.view) appliquerEtat({ s: j.view, locals: j.locals, viewPid });
           return 'ok';
         }
         return (j && j.code) || 'absent';
