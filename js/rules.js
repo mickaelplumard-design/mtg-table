@@ -8979,13 +8979,23 @@
   function umbra(s, c, actor) { const a = bfCards(s).find((o) => o.attachedTo === c.id && (kwOf(s, o)['umbra armor'] || kwOf(s, o)['totem armor']));
     if (!a) return false; c.damage = 0; c.dt = false; St().moveCard(s, a.ctrl, a.id, { zone: 'graveyard' }, true);
     L(s, actor != null ? actor : c.ctrl, `Armure d'umbra : §1 est détruite à la place de §0, ses blessures sont retirées.`, [c.key, a.key]); return true; }
+  // Bouclier de régénération consommé : la carte survit, s'engage, perd ses blessures et quitte le combat.
+  // Compte aussi les régénérations du tour (Count$RegeneratedThisTurn : Spiny Starfish).
+  function regenSave(s, c, actor) {
+    if (!(c.regen > 0)) return false;
+    c.regen--; c.tapped = true; c.damage = 0;
+    const tn = s.turn ? s.turn.n : 0; c.regC = (c.regTurn === tn ? (c.regC || 0) : 0) + 1; c.regTurn = tn;
+    if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
+    L(s, actor, `§0 se régénère (engagé(e), retiré(e) du combat).`, [c.key]);
+    return true;
+  }
   function destroy(s, id, actor) {
     const c = s.cards[id]; if (!c || zoneOf(s, id) !== 'battlefield') return;
     if (kwOf(s, c).indestructible) { L(s, actor, `§0 est indestructible.`, [c.key]); return; }
     if (((c.counters || {}).shield || 0) > 0) { c.counters.shield--; if (!c.counters.shield) delete c.counters.shield; fire(s, 'F:CounterRemoved', { card: c, ctr: 'shield' }); L(s, actor, `🛡 §0 n'est pas détruit(e) : un marqueur bouclier est retiré.`, [c.key], 'sys'); return; } // 732.x
     if (umbra(s, c, actor)) return;
     // Régénération : bouclier posé ce tour-ci
-    if (c.regen > 0) { c.regen--; c.tapped = true; c.damage = 0; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; } L(s, actor, `§0 se régénère (engagé(e), retiré(e) du combat).`, [c.key]); return; }
+    if (regenSave(s, c, actor)) return;
     St().moveCard(s, actor, id, { zone: 'graveyard' }, true);
     L(s, actor, `§0 est détruit(e).`, [c.key]);
   }
@@ -9532,6 +9542,7 @@
     { const m = base.match(/^Count\$LeftGraveyardThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Bonecache Overseer, Essence Anchor : cartes parties d'un cimetière ce tour-ci
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
     if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
+    if (base === 'Count$RegeneratedThisTurn') return true; // Spiny Starfish : nombre de fois que la carte s'est régénérée ce tour-ci
     if (base === 'Count$TotalCommanderCastFromCommandZone') return true; // Thunderclap Drake, Fury Storm : « for each time you've cast your commander »
     if (base === 'Count$CommanderCastFromCommandZone') return true; // Myth Unbound : « for each time it's been cast from the command zone » (le commandant en cours de lancement)
     if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') return true; // Rose : « for each opponent you attacked »
@@ -9784,6 +9795,7 @@
     else if (base === 'Count$OppGreatestLifeTotal') { const ls = living(s).filter((q) => q !== you).map((q) => (s.players[q] && s.players[q].life) || 0); n = ls.length ? Math.max(...ls) : 0; }
     else if (base === 'Count$YouFlipThisTurn') n = pst(s, you).flips || 0; // Edgar, King of Figaro
     else if (base === 'Count$AttackersDeclared') n = atkDeclared(s, you); // Minas Tirith : nombre de créatures avec lesquelles tu as attaqué ce tour-ci
+    else if (base === 'Count$RegeneratedThisTurn') { const c0 = me && (s.cards[me.id] || me); n = (c0 && s.turn && c0.regTurn === s.turn.n) ? (c0.regC || 0) : 0; } // Spiny Starfish : régénérations de la carte ce tour-ci
     // « copy it for each time you've cast your commander from the command zone this game » (Thunderclap Drake, Fury Storm) :
     // c.casts est posé à chaque lancement depuis la zone de commandement (castCheck/cast) et reste sur l'instance de carte.
     else if (base === 'Count$TotalCommanderCastFromCommandZone') n = Object.keys(s.cards).reduce((a, id) => { const c = s.cards[id]; return a + (c && c.isCmd && !c.token && c.owner === you ? (c.casts || 0) : 0); }, 0);
@@ -27247,6 +27259,7 @@
           if (t <= 0) { L(s, c.ctrl, `§0 ${dieWord(s, c)} (endurance ${t}).`, [c.key]); St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); changed = true; continue; }
           if (((c.damage || 0) >= t || (c.dt && c.damage > 0)) && !kwOf(s, c).indestructible) {
             if (umbra(s, c)) { changed = true; continue; }
+            if (regenSave(s, c, c.ctrl)) { changed = true; continue; } // blessures mortelles : le bouclier de régénération remplace la destruction
             L(s, c.ctrl, `§0 ${dieWord(s, c)} (blessures mortelles).`, [c.key]); St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); changed = true; continue;
           }
         }

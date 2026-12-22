@@ -50290,5 +50290,72 @@ t("Spellwild Ouphe : les sorts qui ciblent l'Orphe coûtent {2} de moins pour to
   return true;
 });
 
+// Friday : Spiny Starfish — Count$RegeneratedThisTurn (nombre de fois que la carte s'est régénérée ce tour-ci)
+// + déclencheur de fin de tour conditionnel (CheckSVar$ X) : un jeton 0/1 bleu Starfish par régénération.
+t('Friday : Spiny Starfish — un jeton Starfish par régénération ce tour-ci, au début de chaque étape de fin', () => {
+  const forge = 'Name:Spiny Starfish\nA:AB$ Regenerate | Cost$ U | SpellDescription$ Regenerate CARDNAME.\nT:Mode$ Phase | Phase$ End of Turn | Execute$ TrigToken | CheckSVar$ X | TriggerDescription$ At the beginning of each end step, if CARDNAME regenerated this turn, create a 0/1 blue Starfish creature token for each time it regenerated this turn.\nSVar:TrigToken:DB$ Token | TokenAmount$ X | TokenScript$ u_0_1_starfish | TokenOwner$ You\nSVar:X:Count$RegeneratedThisTurn';
+  const txt = "{U}: Regenerate this creature.\nAt the beginning of each end step, if this creature regenerated this turn, create a 0/1 blue Starfish creature token for each time it regenerated this turn.";
+  const db2 = Object.assign({}, db, {
+    spinystar: { key: 'spinystar', name: 'Spiny Starfish', type: 'Creature — Starfish', cost: '{2}{U}', cmc: 3, power: '0', toughness: '1',
+      text: txt, textFr: txt, img: null, forge },
+  });
+  const cov = MT.Rules.coverage(db2, 'spinystar');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne encore bloquée : ' + JSON.stringify(gaps);
+  const toks = (s) => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token).length;
+  const mkFish = () => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 7, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const fish = H.add(s, 'A', 'spinystar', 'battlefield');
+    H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    return { s, fish };
+  };
+  const acts = (s, fish) => MT.Rules.info(s.db, s.cards[fish]).acts || [];
+  const regen = (s, fish) => {
+    const idx = acts(s, fish).findIndex((a) => /regenerate/i.test(JSON.stringify(a)));
+    if (idx < 0) return 'capacité de régénération introuvable';
+    const isl = H.add(s, 'A', k('Island'), 'battlefield');
+    H.act(s, 'A', { type: 'tapMana', id: isl });
+    MT.Rules.action(s, 'A', { type: 'activate', id: fish, idx }, 'A');
+    H.resolve(s);
+    return null;
+  };
+  const destroy = (s, fish) => {
+    const foe = s.players.B.zones.battlefield.map((id) => s.cards[id]).find((c) => !c.token);
+    MT.Rules.dealDamage(s, foe, 'B', s.cards[fish], 1, false);
+    MT.Rules.sba(s);
+    H.resolve(s);
+  };
+  // 1. Sans régénération : le déclencheur de fin de tour ne crée aucun jeton.
+  let { s, fish } = mkFish();
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (toks(s) !== 0) return 'sans régénération : ' + toks(s) + ' jeton(s) créé(s)';
+  // 2. Une régénération (bouclier consommé) : un jeton 0/1 à la fin du tour.
+  ({ s, fish } = mkFish());
+  let err = regen(s, fish); if (err) return err;
+  destroy(s, fish);
+  if (H.zone(s, fish) !== 'battlefield') return 'la créature régénérée a quitté le champ de bataille';
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (toks(s) !== 1) return 'une régénération : ' + toks(s) + ' jeton(s) (1 attendu)';
+  // 3. Deux régénérations dans le même tour : deux jetons.
+  ({ s, fish } = mkFish());
+  err = regen(s, fish); if (err) return err;
+  err = regen(s, fish); if (err) return err;
+  destroy(s, fish);
+  if (H.zone(s, fish) !== 'battlefield') return '(2) la créature régénérée a quitté le champ de bataille';
+  destroy(s, fish);
+  if (H.zone(s, fish) !== 'battlefield') return '(2) la seconde régénération n’a pas protégé la créature';
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (toks(s) !== 2) return 'deux régénérations : ' + toks(s) + ' jeton(s) (2 attendus)';
+  // 4. Les régénérations du tour précédent ne comptent plus.
+  s.turn.n = 8;
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (toks(s) !== 2) return 'au tour suivant sans régénération : ' + toks(s) + ' jeton(s) créé(s) en trop';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
