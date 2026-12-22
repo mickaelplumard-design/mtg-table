@@ -3439,7 +3439,7 @@
     const bfNow = bfCards(s);
     for (const e of (s.fgEff || [])) {
       if (!e || e.k !== 'stealActs' || !e.srcId) continue;
-      const src = bfNow.find((o) => o.id === e.srcId); if (!src) continue;
+      const src = bfNow.find((o) => o.id === e.srcId) || (e.lki ? s.cards[e.srcId] : null); if (!src) continue;
       for (const hid of (e.hosts || [])) {
         const h = bfNow.find((o) => o.id === hid); if (!h || h.ctrl !== e.ctrl) continue;
         (info(s.db, src).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(h, src, j, x, false, !!e.blueAny); });
@@ -6764,12 +6764,13 @@
     // capacité se résolvait sans cible (« target token you control », Caretaker's Talent).
     const wantsPlayerTxt = /\bany target\b|\btarget\s+(?:(?:up to|a|an|the|one|two|three|another)\s+)*(?:player|opponent)\b|\btarget\b[^.;]*\bor\s+(?:player|opponent)\b/i.test(tgtTxt)
       || (vtg && /\b(?:Player|Opponent|Any)\b/.test(String(vtg)));
-    const alsoPlayer = !stackOnly && (enchPl ? true : (!isAuraTgt && wantsPlayerTxt && (!wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt))));
+    // « target … card in a graveyard » (TgtZone$ Graveyard) : un joueur n'est jamais une cible de cette phrase
+    const tzGy = /Graveyard/.test(tzn), tzBf = /Battlefield/.test(tzn);
+    const alsoPlayer = !stackOnly && !(tzGy && !tzBf) && (enchPl ? true : (!isAuraTgt && wantsPlayerTxt && (!wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt))));
     if (alsoPlayer) for (const q of living(s)) { if (enchPl && /^opponent$/i.test(enchPl[1]) && q === pid) continue; if (ok({ pid: q })) out.push({ pid: q }); }
     // « target … card in your/a graveyard » : la cible est une CARTE DU CIMETIÈRE, les permanents du plateau ne
     // sont pas des candidates (Shifting Woodland proposait les terrains en jeu) ; Goblin Welder (paire) excepté.
     // TgtZone$ Battlefield,Graveyard (Taskmaster) rouvre les permanents du champ.
-    const tzGy = /Graveyard/.test(tzn), tzBf = /Battlefield/.test(tzn);
     const gyOnly = !artPair && !tzBf && /target\b[^.;]{0,60}?\bcards?\b[^.;]{0,20}?\b(?:in|from)\b[^.;]{0,20}?\bgraveyards?\b/i.test(tgtTxt) && !/\bor\b[^.;]*\b(?:permanent|battlefield)\b/i.test(tgtTxt);
     if (alsoPerm) {
       // Goblin Welder : 1re cible = l'artefact sur le champ, 2e = la carte du cimetière (jamais l'inverse)
@@ -11103,8 +11104,15 @@
         && fgKnown(st.Affected || 'Card.YouCtrl') && String(st.AddKeyword).split(' & ').every((k) => zkwTxt(k.trim()))
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone']))
         out.push({ k: 'stkKw', st, forget: p.ForgetOnCast || forgetT || selfExileCast || null });
-      // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental,
-      // Havengul Lich) : statique Continuous portée par l'effet sur sa propre source ; les capacités activées
+      // « CARDNAME gains all activated abilities of that card until end of turn » (Havengul Lich) : statique
+      // continue de l'effet qui prête les capacités activées de la carte du déclencheur (RememberedLKI) à
+      // la SOURCE de l'effet (AffectedDefined$ EffectSource). Placée AVANT gainActsMem, qui capte aussi
+      // AffectedDefined$ EffectSource mais cherche l'hôte sur `me.id` (l'emblème, hors champ) : ici l'hôte
+      // est `me.selfId` (la carte source), même si elle est partie au cimetière entre-temps (LKI).
+      else if (st.Mode === 'Continuous' && /^(?:Card[.])?EffectSource$/.test(String(st.AffectedDefined || '').trim()) && st.GainsAbilitiesOfDefined === 'RememberedLKI'
+        && only(st, ['Mode', 'AffectedDefined', 'Affected', 'GainsAbilitiesOfDefined', 'Description', 'EffectZone']) && p.RememberObjects) out.push({ k: 'stealSrc', st });
+      // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental)
+      // : statique Continuous portée par l'effet sur sa propre source ; les capacités activées
       // de la carte retenue sont recopiées sur l'hôte par fgGainActs (champ gainActsEff) tant que dure l'effet.
       else if (st.Mode === 'Continuous' && (p.RememberObjects || p.RememberLKI) && st.GainsAbilitiesOfDefined === 'RememberedLKI'
         && /^(?:(?:Card|Creature|Permanent)\.)?EffectSource$/.test(String(st.Affected || st.AffectedDefined || ''))
@@ -15878,6 +15886,18 @@
                 s.fgEff = (s.fgEff || []).concat({ k: 'stealActs', srcId: srcS.id, hosts, ctrl, until, n: n0,
                   blueAny: /^Blue->/.test(String(st.ManaConversion || '')) });
                 L(s, ctrl, `Jusqu'à la fin du tour, ${hosts.length > 1 ? 'les ' + hosts.length + ' cartes imprimées' : 'la carte imprimée'} gagnent les capacités activées de §0 (§1).`, [srcS.key, me.key]);
+              }
+              continue;
+            }
+            if (k === 'stealSrc') {
+              // « CARDNAME gains all activated abilities of that card until end of turn » (Havengul Lich) : la
+              // SOURCE de l'effet (me.selfId = la carte qui a créé l'emblème déclencheur) reçoit les capacités
+              // activées de la carte mémorisée — même si elle est encore sur la pile ou repart au cimetière (LKI).
+              const host0 = s.cards[me.selfId || me.id];
+              const src0 = rem[0] || lkiT[0];
+              if (host0 && src0 && zoneOf(s, host0.id) === 'battlefield') {
+                s.fgEff = (s.fgEff || []).concat({ k: 'stealActs', srcId: src0.id, hosts: [host0.id], ctrl, until, n: n0, lki: true });
+                L(s, ctrl, `§0 gagne les capacités activées de §1 ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'}.`, [host0.key, src0.key]);
               }
               continue;
             }

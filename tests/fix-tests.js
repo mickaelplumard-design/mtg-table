@@ -56223,5 +56223,86 @@ t('Grell Philosopher : les Horrors recopient les capacités activées de l’art
   return true;
 });
 
+// 1332. Havengul Lich : « {1}: You may cast target creature card in a graveyard this turn. When you cast it this turn,
+// this creature gains all activated abilities of that card until end of turn. » — cible limitée au cimetière (jamais un
+// joueur), lancement depuis le cimetière, puis capacités activées de la carte prêtées à la source par un effet
+// (STPlay MayPlay Card.IsRemembered / DTCast SpellCast → STSteal EffectSource GainsAbilitiesOfDefined RememberedLKI).
+t('Havengul Lich : {1} → carte de créature du cimetière (pas un joueur), lancée depuis le cimetière, capacités activées prêtées jusqu’à la fin du tour', () => {
+  const FORGE = `Name:Havengul Lich
+ManaCost:3 U B
+Types:Creature Zombie Wizard
+PT:4/4
+A:AB$ Effect | Name$ Havengul Lich's Delayed Trigger | Cost$ 1 | ValidTgts$ Creature | TgtZone$ Graveyard | TgtPrompt$ Select target creature card | StaticAbilities$ STPlay | Triggers$ DTCast | RememberObjects$ Targeted | ExileOnMoved$ Graveyard | SpellDescription$ You may cast target creature card in a graveyard this turn. When you cast it this turn, CARDNAME gains all activated abilities of that card until end of turn.
+SVar:STPlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered | AffectedZone$ Graveyard | Description$ Until end of turn, you may cast a creature card in a graveyard.
+SVar:DTCast:Mode$ SpellCast | ValidCard$ Card.IsRemembered+nonLand | Execute$ StealAbs | TriggerDescription$ When you cast that card this turn, EFFECTSOURCE gains all activated abilities of that card until end of turn.
+SVar:StealAbs:DB$ Effect | RememberObjects$ TriggeredCard | StaticAbilities$ STSteal
+SVar:STSteal:Mode$ Continuous | AffectedDefined$ EffectSource | GainsAbilitiesOfDefined$ RememberedLKI | Description$ EFFECTSOURCE gains all activated abilities of that card until end of turn.
+Oracle:{1}: You may cast target creature card in a graveyard this turn. When you cast it this turn, this creature gains all activated abilities of that card until end of turn.`;
+  const db2 = Object.assign({}, db, {
+    tlich: { key: 'tlich', name: 'Havengul Lich', type: 'Creature — Zombie Wizard', cost: '{3}{U}{B}', cmc: 5, power: '4', toughness: '4',
+      text: '{1}: You may cast target creature card in a graveyard this turn. When you cast it this turn, this creature gains all activated abilities of that card until end of turn.',
+      forge: FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'tlich');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const lich = H.add(s, 'A', 'tlich', 'battlefield');
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'graveyard');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const isl = H.add(s, 'A', k('Island'), 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  const acts0 = MT.Rules.info(s.db, s.cards[lich]).acts;
+  const idx = acts0.findIndex((a) => /cast target creature card/i.test(String(a.effect || '')) && /1/.test(String(a.cost || '')));
+  if (idx < 0) return 'capacité {1} introuvable : ' + JSON.stringify(acts0.map((a) => a.cost + ' ' + a.effect));
+  MT.Rules.action(s, 'A', { type: 'tapMana', id: isl }, 'A');
+  MT.Rules.action(s, 'A', { type: 'activate', id: lich, idx }, 'A');
+  const it = (s.stack || []).find((x) => x.srcId === lich);
+  if (!it) return 'la capacité {1} n’est pas allée sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid).map((x) => x.pid || x.id);
+  if (cands.some((q) => q === 'A' || q === 'B')) return 'la cible « créature dans un cimetière » propose un joueur : ' + JSON.stringify(cands);
+  if (!cands.includes(elf)) return 'la carte de créature du cimetière n’est pas proposée : ' + JSON.stringify(cands);
+  if (cands.some((q) => q !== elf)) return 'cible en trop (le plateau ne doit pas être proposé) : ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: elf }] }, 'A');
+  H.resolve(s);
+  const mp = s.cards[elf].mayPlay;
+  if (!mp || !(mp.zones || []).includes('graveyard')) return 'la carte ciblée n’est pas jouable depuis le cimetière : ' + JSON.stringify(mp) + ' — ' + H.log(s, 12).join(' | ');
+  MT.Rules.action(s, 'A', { type: 'tapMana', id: forest }, 'A');
+  MT.Rules.action(s, 'A', { type: 'cast', id: elf }, 'A');
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(elf)) return 'Llanowar Elves n’est pas arrivée sur le champ de bataille — ' + H.log(s, 12).join(' | ');
+  const acts1 = MT.Rules.info(s.db, s.cards[lich]).acts;
+  const gidx = acts1.findIndex((a) => a.gainKey && /Add \{G\}/i.test(String(a.effect || '')));
+  if (gidx < 0) return 'Havengul Lich ne gagne pas « {T}: Add {G} » de Llanowar Elves : ' + JSON.stringify(acts1.map((a) => a.cost + ' ' + a.effect));
+  MT.Rules.action(s, 'A', { type: 'activate', id: lich, idx: gidx }, 'A');
+  H.resolve(s);
+  if ((s.players.A.pool || {}).G !== 1) return 'la capacité gagnée n’ajoute pas {G} : ' + JSON.stringify(s.players.A.pool);
+  // « until end of turn » : au tour suivant la capacité prêtée a disparu
+  H.nextTurn(s); MT.Rules.sba(s);
+  const acts2 = MT.Rules.info(s.db, s.cards[lich]).acts;
+  if (acts2.some((a) => a.gainKey)) return 'capacité gagnée encore là au tour suivant : ' + JSON.stringify(acts2.map((a) => a.cost + ' ' + a.effect));
+  if (s.cards[elf].mayPlay) return 'mayPlay encore posé au tour suivant';
+  // Cas négatif : lancer une AUTRE créature (non ciblée) ne déclenche pas le gain
+  const s2 = H.game(db2);
+  const l2 = H.add(s2, 'A', 'tlich', 'battlefield');
+  const e2 = H.add(s2, 'A', k('Llanowar Elves'), 'graveyard');
+  const i2 = H.add(s2, 'A', k('Island'), 'battlefield');
+  for (const n of ['Forest', 'Forest']) H.add(s2, 'A', k(n), 'battlefield');
+  MT.Rules.action(s2, 'A', { type: 'tapMana', id: i2 }, 'A');
+  MT.Rules.action(s2, 'A', { type: 'activate', id: l2, idx: 0 }, 'A');
+  const it2 = (s2.stack || []).find((x) => x.srcId === l2);
+  MT.Rules.action(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: e2 }] }, 'A');
+  H.resolve(s2);
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  for (const id of s2.players.A.zones.battlefield.filter((x) => s2.cards[x].key === k('Forest'))) MT.Rules.action(s2, 'A', { type: 'tapMana', id }, 'A');
+  MT.Rules.action(s2, 'A', { type: 'cast', id: bear2 }, 'A');
+  H.resolve(s2);
+  if (!s2.players.A.zones.battlefield.includes(bear2)) return 'Ours n’est pas arrivé sur le champ de bataille (montage du cas négatif) — ' + H.log(s2, 10).join(' | ');
+  const acts3 = MT.Rules.info(s2.db, s2.cards[l2]).acts;
+  if (acts3.some((a) => a.gainKey)) return 'le lancement d’une autre créature a déclenché le gain de capacités : ' + JSON.stringify(acts3.map((a) => a.cost + ' ' + a.effect));
+  return true;
+});
+
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
