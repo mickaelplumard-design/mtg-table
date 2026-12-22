@@ -6322,6 +6322,58 @@
     }
     return false;
   }
+  // Restriction « Enchant … » d'une aura (702.5) : la cible du sort doit y satisfaire. Le script Forge la
+  // donne exactement (K:Enchant:Creature,Artifact:artifact or creature), le texte anglais sert de repli.
+  // Renvoie null quand la carte ne porte aucune restriction connue (le texte seul ne dit pas « target » :
+  // targetLegal laissait donc passer un terrain pour « Enchant artifact or creature »).
+  const ENCH_TY = [['creature', 'Creature'], ['artifact', 'Artifact'], ['enchantment', 'Enchantment'], ['planeswalker', 'Planeswalker'], ['land', 'Land'], ['battle', 'Battle'], ['permanent', 'Permanent'], ['vehicle', 'Vehicle'], ['equipment', 'Equipment'], ['aura', 'Aura'], ['saga', 'Saga']];
+  function enchantSpec(s, c) {
+    if (!c || !c.key) return null;
+    const d = s.db[c.key] || {}, i = info(s.db, c);
+    const fm = String(d.forge || '').match(/^K:Enchant:([^:\r\n]+)/m);
+    if (fm) { const sp = fm[1].trim(); return /^(?:Player|Opponent)$/i.test(sp) ? { player: true, spec: sp } : { spec: sp }; }
+    if (!/\bAura\b/.test(String(i.type || d.type || ''))) return null;
+    // Le texte de la fiche (pas info().text : une ligne peut en être retirée par le script Forge)
+    const tm = String(d.text || i.text || '').match(/^Enchant ([^\r\n(]+)/mi);
+    if (!tm) return null;
+    const desc = tm[1].trim().replace(/\.$/, '');
+    if (/^(?:a |an )?(?:player|opponent)$/i.test(desc)) return { player: true };
+    return { text: desc };
+  }
+  function enchantTextOk(s, desc, c, pid) {
+    const parts = String(desc || '').toLowerCase().replace(/\([^)]*\)/g, ' ').split(/\s+or\s+|,\s*|\s+and\s+/).map((t) => t.trim()).filter(Boolean);
+    let understood = false;
+    for (const part of parts) {
+      let ok = true;
+      if (/\byou don['’]?t control\b/.test(part)) { if (c.ctrl === pid) ok = false; }
+      else if (/\byou control\b/.test(part)) { if (c.ctrl !== pid) ok = false; }
+      else if (/\b(?:an? )?opponent controls\b/.test(part)) { if (c.ctrl === pid) ok = false; }
+      for (const m of part.matchAll(/\bnon-?([a-z]+)\b/g)) {
+        const w = m[1], hit = ENCH_TY.find(([k]) => k === w);
+        if (hit) { understood = true; if (isType(s.db, c, hit[1])) ok = false; }
+        else if (['black', 'white', 'blue', 'red', 'green'].includes(w)) { understood = true; if (permColors(s, c).includes(w[0].toUpperCase())) ok = false; }
+        else if (w === 'token') { understood = true; if (/^Token\b/.test(String(info(s.db, c).type || ''))) ok = false; }
+        else if (w === 'basic') { understood = true; if (isType(s.db, c, 'Basic')) ok = false; }
+      }
+      const tys = ENCH_TY.filter(([k]) => new RegExp('\\b' + k + 's?\\b').test(part) && !new RegExp('\\bnon-?' + k + 's?\\b').test(part)).map(([, T]) => T);
+      if (tys.length) { understood = true; if (!tys.some((T) => isType(s.db, c, T))) ok = false; }
+      if (/\blegendary\b/.test(part)) { understood = true; if (!/Legendary/i.test(String(info(s.db, c).type || ''))) ok = false; }
+      if (/\bbasic\b/.test(part) && !/\bnon-?basic\b/.test(part)) { understood = true; if (!isType(s.db, c, 'Basic')) ok = false; }
+      if (/\bwithout flying\b/.test(part)) { understood = true; if (kwOf(s, c).flying) ok = false; }
+      if (/\btapped\b/.test(part)) { understood = true; if (!c.tapped) ok = false; }
+      const ml = /\bpower (\d+) or less\b/.exec(part); if (ml) { understood = true; if (pt(s, c).p > +ml[1]) ok = false; }
+      const mv = /\bmana value (\d+) or less\b/.exec(part); if (mv) { understood = true; if (((s.db[c.key] || {}).cmc || 0) > +mv[1]) ok = false; }
+      if (ok) return true;
+    }
+    return !understood; // descripteur non compris : ne pas refuser à tort
+  }
+  function enchantLegal(s, src, x, pid) {
+    const sp = enchantSpec(s, src); if (!sp) return null;
+    if (sp.player) return !!x.pid;
+    if (!x.id || !s.cards[x.id]) return false;
+    if (sp.spec && fgKnown(sp.spec)) { try { return fgValid(s, src, sp.spec, { card: s.cards[x.id] }); } catch (e) { /* repli texte */ } }
+    return sp.text != null ? enchantTextOk(s, sp.text, s.cards[x.id], pid) : true;
+  }
   function targetLegal(s, text, x, pid, src) {
     // Le descripteur BRUT garde « you control » / « an opponent controls » : la découpe ci-dessous les
     // retire, et c'était la cause des cibles trop larges (« target creature you control » proposait tout).
@@ -6572,6 +6624,10 @@
           if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo, it)) return false;
         }
       } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, legPid, src)) return false;
+      // Restriction « Enchant … » de l'aura (702.5) : le texte de la carte ne dit pas « target », targetLegal
+      // laissait donc passer n'importe quel permanent (« Enchant artifact or creature » proposait un terrain).
+      // Seulement pour le SORT d'aura lui-même : les capacités d'une aura permanente ciblent autre chose.
+      if (it.kind === 'spell' && src && enchantLegal(s, src, x, legPid) === false) return false;
       // Fighter Class niveau 3 : « up to one target creature blocks it this combat if able » — seules les
       // créatures du joueur ATTAQUÉ qui peuvent réellement bloquer (ni celles d'un autre joueur, ni une
       // créature qui ne peut pas bloquer).
@@ -7249,6 +7305,17 @@
     if (!loc) return { ok: false, why: 'Carte introuvable.' };
     if (loc.zone === 'battlefield') return { ok: false, why: 'Cette carte est déjà en jeu.' };
     const i = info(s.db, c);
+    // Aura « Enchant … » : sans permanent qui satisfait la restriction sur le champ de bataille, le sort
+    // ne peut pas être lancé (601.2c) — « Enchant artifact or creature » s'allumait sur un plateau de terrains.
+    // Les auras qui enchantent une carte d'une autre zone (Animate Dead) sont hors de ce contrôle.
+    if (!opts.force && /\bAura\b/.test(i.type || '')) {
+      const sp = enchantSpec(s, c), tx0 = String((s.db[c.key] || {}).text || i.text || '');
+      const em = tx0.match(/^Enchant [^\r\n]*/mi), tx = em ? em[0] : tx0;
+      if (sp && !sp.player && !GY_AURA.test(tx) && !/\b(?:inZone|graveyard|exile|exiled|library|hand|stack)\b/i.test(tx)
+        && !String(sp.spec || '').includes('inZone')
+        && !bfCards(s).some((o) => o.id !== id && enchantLegal(s, c, { id: o.id }, pid) === true))
+        return { ok: false, why: `Aucune cible légale pour ${i.name || c.key} : rien à enchanter.` };
+    }
     // Coût supplémentaire « blight X » (statique Forge RaiseCost Cost$ Blight<X>) : si X > 0, il faut une créature à toi
     if (!opts.force) { const bc = (i.statics || []).find((st) => st.blightCost != null);
       if (bc) { const bx = String(bc.blightCost).toUpperCase() === 'X' ? (+opts.x || 0) : (+bc.blightCost || 0);
@@ -29726,6 +29793,12 @@
           if (!a.manual && !it.distinctModes && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, it.ctrl, s.cards[it.srcId] || s.cards[it.cardId] || null)) {
             if (x.pid) warn(s, pid, `${pn(s, x.pid)} n'est pas une cible légale pour §0.`, [it.key]);
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
+            return false;
+          }
+          // Restriction « Enchant … » de l'aura (702.5), même quand le texte ne dit pas « target » (sort d'aura seulement)
+          if (!a.manual && it.kind === 'spell' && s.cards[it.cardId] && enchantLegal(s, s.cards[it.cardId], x, pid) === false) {
+            if (x.pid) warn(s, pid, `§0 ne peut pas enchanter ${pn(s, x.pid)}.`, [it.key]);
+            else if (s.cards[x.id]) warn(s, pid, `§0 ne peut pas enchanter §1.`, [it.key, s.cards[x.id].key]);
             return false;
           }
           if (!a.manual && x.pid && playerProtected(s, x.pid, it.ctrl)) { warn(s, pid, `${pn(s, x.pid)} a la protection : pas une cible légale pour §0.`, [it.key]); return false; }

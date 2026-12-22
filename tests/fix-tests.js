@@ -55063,5 +55063,44 @@ t('Confusion in the Ranks : le contrôleur du permanent entré choisit un perman
   return true;
 });
 
+// Friday : Clawing Torment — « Enchant artifact or creature » (702.5) : la cible du sort d'aura doit être un
+// artefact ou une créature (le texte ne dit pas « target », le moteur proposait donc un terrain) ; la créature
+// enchantée a -1/-1 et ne peut pas bloquer, et le contrôleur du permanent enchanté perd 1 vie à son entretien.
+t('Friday : Clawing Torment : enchante un artefact ou une créature (jamais un terrain), -1/-1, ne peut pas bloquer, entretien du contrôleur', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ours = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const forest = H.add(s, 'B', k('Forest'), 'battlefield');
+  const aura = H.add(s, 'A', k('Clawing Torment'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 10, R: 0, G: 0, C: 0 };
+  H.act(s, 'A', { type: 'cast', id: aura });
+  const it = (s.stack || []).find((x) => x.cardId === aura);
+  if (!it) return 'Clawing Torment n’a pas été lancé';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+  if (cands.includes(forest)) return 'un terrain est proposé pour « Enchant artifact or creature »';
+  if (!cands.includes(ours) || !cands.includes(ring)) return 'l’artefact et la créature doivent être proposés';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: forest }] });
+  if ((it.targets || []).length) return 'enchanter un terrain doit être refusé';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ours }] });
+  H.resolve(s);
+  if (s.cards[aura].attachedTo !== ours) return 'l’aura n’est pas attachée à la créature';
+  const pt = MT.Rules.pt(s, s.cards[ours]);
+  if (pt.p !== 1 || pt.t !== 1) return 'la créature enchantée doit être 1/1 : ' + pt.p + '/' + pt.t;
+  if (MT.Rules.canBlockAny(s, s.cards[ours], 'B')) return 'la créature enchantée ne doit pas pouvoir bloquer';
+  s.players.A.life = 20; s.players.B.life = 20;
+  s.turn = { pid: 'B', n: 4, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' }); H.resolve(s);
+  if (s.players.B.life !== 19 || s.players.A.life !== 20) return 'à l’entretien de B : A ' + s.players.A.life + ' / B ' + s.players.B.life;
+  // Sans artefact ni créature sur le champ de bataille, le sort n'est pas lançable (601.2c)
+  const s2 = H.game(db);
+  s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  H.add(s2, 'B', k('Forest'), 'battlefield');
+  const a2 = H.add(s2, 'A', k('Clawing Torment'), 'hand');
+  s2.players.A.pool = { W: 0, U: 0, B: 10, R: 0, G: 0, C: 0 };
+  if (MT.Rules.castCheck(s2, 'A', a2).ok) return 'sans artefact ni créature, le sort ne doit pas être lançable';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
