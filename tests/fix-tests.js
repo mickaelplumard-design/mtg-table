@@ -54830,5 +54830,35 @@ t('Belbe, Corrupted Observer : le joueur actif ajoute {C}{C} par adversaire ayan
   return true;
 });
 
+// 386. Brago's Representative : « While voting, you get an additional vote. » (vote Forge de Tivit)
+t("Brago's Representative : un vote supplémentaire au vote (Tivit)", () => {
+  const run = (withBrago) => {
+    const s = H.game(db);
+    if (withBrago) H.add(s, 'A', k("Brago's Representative"), 'battlefield');
+    const tiv = H.add(s, 'A', k('Tivit, Seller of Secrets'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: tiv, free: true });
+    H.resolve(s);
+    return H.log(s, 200);
+  };
+  const sans = run(false), avec = run(true);
+  const n0 = sans.filter((l) => /vote pour/.test(l)).length;
+  const n1 = avec.filter((l) => /vote pour/.test(l)).length;
+  // Tivit accorde déjà un vote facultatif à son contrôleur (A vote 2 fois, B 1 fois) : 3 voix sans Brago.
+  if (n0 !== 3) return 'sans Brago, 3 votes attendus (A deux fois via Tivit, B une) : ' + n0 + ' | ' + sans.join(' | ').slice(-300);
+  // Brago ajoute un vote supplémentaire à son contrôleur : A vote 3 fois, B 1 fois → 4 voix.
+  if (n1 !== 4) return 'avec Brago, 4 votes attendus (A trois fois, B une) : ' + n1 + ' | ' + avec.join(' | ').slice(-300);
+  const vA = avec.filter((l) => /Micka vote pour/.test(l)).length, vB = avec.filter((l) => /Bob vote pour/.test(l)).length;
+  if (vA !== 3 || vB !== 1) return 'A doit voter 3 fois et B 1 fois : ' + vA + ' / ' + vB;
+  // « you get an additional vote » : le joueur qui contrôle la statique seule en profite (A garde ses 2 votes de Tivit, B passe à 2)
+  const s2 = H.game(db);
+  H.add(s2, 'B', k("Brago's Representative"), 'battlefield');
+  const t2 = H.add(s2, 'A', k('Tivit, Seller of Secrets'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: t2, free: true });
+  H.resolve(s2);
+  const l2 = H.log(s2, 200);
+  const a2 = l2.filter((l) => /Micka vote pour/.test(l)).length, b2 = l2.filter((l) => /Bob vote pour/.test(l)).length;
+  return a2 === 2 && b2 === 2 ? true : 'Brago contrôlé par B : A 2 votes, B 2 votes attendus : ' + a2 + ' / ' + b2;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
