@@ -56303,6 +56303,69 @@ Oracle:{1}: You may cast target creature card in a graveyard this turn. When you
   return true;
 });
 
+// 1333. Hearth Elemental : « This spell costs {X} less to cast, where X is the number of cards in your graveyard
+// that are instant cards, sorcery cards, and/or have an Adventure. » (S:Mode$ ReduceCost | Amount$ X,
+// SVar:X:Count$ValidGraveyard Instant.YouOwn,Sorcery.YouOwn,Card.AdventureCard+YouOwn). La propriété Forge
+// « AdventureCard » doit être connue de fgValid (carte à deux faces d'aventure) et le coût suivi au lancement.
+t('Hearth Elemental : coût réduit de X = instants, rituels et cartes à aventure de TON cimetière seulement', () => {
+  const FORGE = `Name:Hearth Elemental
+ManaCost:5 R
+Types:Creature Elemental
+PT:4/5
+S:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ X | EffectZone$ All | Description$ This spell costs {X} less to cast, where X is the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure.
+SVar:X:Count$ValidGraveyard Instant.YouOwn,Sorcery.YouOwn,Card.AdventureCard+YouOwn
+AlternateMode:Adventure
+ALTERNATE
+Name:Stoke Genius
+ManaCost:1 R
+Types:Sorcery Adventure
+A:SP$ Discard | Mode$ Hand | Defined$ You | SubAbility$ DBDraw | SpellDescription$ Discard your hand, then draw two cards.
+SVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ 2
+Oracle:This spell costs {X} less to cast, where X is the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure.`;
+  const ADV_TXT = 'Discard your hand, then draw two cards. (Then exile this card. You may cast the creature later from exile.)';
+  const db2 = Object.assign({}, db, {
+    thearth: { key: 'thearth', name: 'Hearth Elemental // Stoke Genius', type: 'Creature — Elemental // Sorcery — Adventure',
+      text: 'This spell costs {X} less to cast, where X is the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure.\n//\n' + ADV_TXT,
+      cost: '{5}{R} // {1}{R}', cmc: 6, power: '4', toughness: '5', layout: 'adventure',
+      faces: [
+        { name: 'Hearth Elemental', type: 'Creature — Elemental', cost: '{5}{R}', power: '4', toughness: '5',
+          text: 'This spell costs {X} less to cast, where X is the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure.' },
+        { name: 'Stoke Genius', type: 'Sorcery — Adventure', cost: '{1}{R}', text: ADV_TXT },
+      ],
+      forge: FORGE },
+    tadv: { key: 'tadv', name: 'Aventurier // Épreuve', type: 'Creature — Human // Sorcery — Adventure',
+      text: 'Creature d’aventure de test.\n//\nRituel de test.', cost: '{2}{G} // {1}{G}', cmc: 3, power: '2', toughness: '2', layout: 'adventure',
+      faces: [
+        { name: 'Aventurier', type: 'Creature — Human', cost: '{2}{G}', power: '2', toughness: '2', text: 'Creature d’aventure de test.' },
+        { name: 'Épreuve', type: 'Sorcery — Adventure', cost: '{1}{G}', text: 'Rituel de test.' },
+      ], forge: 'Name:Aventurier\nManaCost:2 G\nTypes:Creature Human\nPT:2/2\nAlternateMode:Adventure\nALTERNATE\nName:Épreuve\nManaCost:1 G\nTypes:Sorcery Adventure\nA:SP$ Draw | Defined$ You | NumCards$ 1 | SpellDescription$ Rituel de test.' },
+  });
+  const cov = MT.Rules.coverage(db2, 'thearth');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const lands = H.lands(s, 'A', k('Mountain'), 6);
+  const id = H.add(s, 'A', 'thearth', 'hand');
+  let chk = MT.Rules.castCheck(s, 'A', id, { force: true });
+  if (!chk.ok || chk.adj) return 'sans cimetière : ' + JSON.stringify({ ok: chk.ok, adj: chk.adj, why: chk.why });
+  // 3 cartes comptent : 1 éphémère (Lightning Bolt), 1 rituel (Rampant Growth), 1 carte à aventure (tadv)
+  H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  H.add(s, 'A', k('Rampant Growth'), 'graveyard');
+  H.add(s, 'A', 'tadv', 'graveyard');
+  // ne comptent pas : une créature ordinaire, et un éphémère appartenant à l'adversaire
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  H.add(s, 'B', k('Lightning Bolt'), 'graveyard');
+  chk = MT.Rules.castCheck(s, 'A', id, { force: true });
+  if (chk.adj !== -3) return 'réduction = ' + chk.adj + ' (attendu −3 : éphémère + rituel + aventure de ton cimetière seulement)';
+  // Lancement réel : {5}{R} → {2}{R}, trois montagnes engagées, la créature arrive en jeu
+  for (const lid of lands.slice(0, 3)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  H.act(s, 'A', { type: 'cast', id });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Hearth Elemental pas sur le champ de bataille : ' + H.zone(s, id) + ' — ' + H.log(s, 10).join(' | ');
+  const tapped = lands.filter((lid) => s.cards[lid].tapped).length;
+  if (tapped !== 3) return tapped + ' montagne(s) engagée(s) (3 attendues pour {2}{R})';
+  return true;
+});
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

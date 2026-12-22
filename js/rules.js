@@ -907,6 +907,9 @@
         if (x === 'untapped') return !c.tapped;
         if (x === 'FullyUnlocked') return !!(c.doors && c.doors[0] && c.doors[1]);
         if (x === 'IsSuspected') return !!c.suspected; if (x === 'IsSolved') return !!c.solved; if (x === 'IsPrepared') return !!c.prepared; if (x === 'IsSaddled') return !!c.saddled;
+        // « Card.AdventureCard » (Forge) : carte dont la fiche porte une aventure (Hearth Elemental : les cartes de
+        // ton cimetière qui sont des éphémères, des rituels et/ou ont une aventure)
+        if (x === 'AdventureCard') { const dd = s.db[c.key] || {}; return dd.layout === 'adventure' || (dd.faces || []).some((f) => /\bAdventure\b/.test(f.type || '')); }
         if (x === 'IsMonstrous') return !!c.monstrous; // « Card.IsMonstrous » (Colossus of Akros)
         if (x === 'CrewedBySourceThisTurn') return !!(src && c.crewBy && c.crewBy.includes(src.id)); // « Vehicle crewed by CARDNAME this turn » (Balthier and Fran)
         if (x === 'IsGoaded') { // provoquée (701.15) : effet ponctuel ou statique « Goad$ True »
