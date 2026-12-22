@@ -311,6 +311,7 @@
   addEventListener('keyup', (e) => { if (e.key === 'Shift') shiftDown = false; });
   addEventListener('blur', () => { shiftDown = false; });
   const inGame = () => V && V.phase === 'game' && V.turn && V.turn.step !== 'mulligan';
+  let reprendreVoulu = false; // clic sur « Reprendre » : entrer directement à la table même si la partie était au salon
   let MIND_AS = null, MIND_SEEN = null; // 722 : joueur contrôlé dont on prend les décisions
   const mindWrap = (a) => (MIND_AS && PID === MIND_AS && a ? Object.assign({ as: MIND_AS }, a) : a);
   const act = (a0) => { const a = mindWrap(a0); if (V && V.mind && V.mind.active && V.mind.q === PID && !MIND_AS && a && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { toast('Un autre joueur prend tes décisions en ce moment.'); return; } return actRaw(a); };
@@ -1278,7 +1279,7 @@
         needState: paused && (!st || playersTip.some((p) => p.bf === null)) });
       return `<li class="mine"><span class="grow"><b class="room-name" data-rtip="${esc(codeCle)}">${esc(g.code)}</b>
         <span class="muted">${who}</span></span>
-        <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
+        <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''}${(paused && !cannotPlay) ? ' data-rrep="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
         ${(estHote || estAdmin) ? `<button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button>` : ''}</li>`;
     });
     // 2) Salles ouvertes par d'autres
@@ -1318,7 +1319,7 @@
         ${inGame
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
-          ? ((inPlayers || hostedByMe ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>` : '')
+          ? ((inPlayers || hostedByMe ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}${inPlayers ? ' data-rrep="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>` : '')
             + (hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
           : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     });
@@ -1441,6 +1442,7 @@
         toast('Personne ne joue cette partie en ce moment : impossible de la regarder.');
         return;
       }
+      if (rs.dataset.rrep === '1') reprendreVoulu = true;
       reprendreSauvegarde(code);
       return;
     }
@@ -1461,6 +1463,7 @@
     }
     const ownCode = (c) => !!(net && net.isHost && net.code && String(net.code).toUpperCase() === String(c || '').toUpperCase());
     if (j) {
+      if (j.dataset.rrep === '1') reprendreVoulu = true;
       if (ownCode(j.dataset.rjoin)) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; } // rejoindre sa salle plantait
       // Salle que j'ai créée : on ne peut pas s'y connecter comme invité (c'est mon propre identifiant réseau).
       // « Reprendre » recharge la sauvegarde locale et rouvre la salle sous le même code.
@@ -1887,6 +1890,12 @@
       if (m && m.active && m.by === me0) { const k = m.q + '#' + m.tn + m.kind; if (MIND_SEEN !== k) { MIND_SEEN = k; MIND_AS = m.q; } if (MIND_AS === m.q) PID = m.q; } else MIND_AS = null; }
     // Deux joueurs sur un écran : le siège qui doit agir passe à l'écran tout seul, comme avant. Un choix
     // fait à la main sur la bulle nom/PV tient jusqu'au prochain point d'action (étape / priorité / tour).
+    if (reprendreVoulu) {
+      reprendreVoulu = false;
+      // « Reprendre » doit mener directement à la table : si la partie était restée au salon
+      // (bouton Quitter ou retour automatique après rechargement), on envoie aussitôt la reprise.
+      if (V.phase === 'game' && V.auSalon) act({ type: 'reprendre' });
+    }
     if (soloOn()) {
       const w = whoActs();
       // Un siège choisi à la main sur sa bulle (soloSwitch) tient tant qu'on est au même point d'action.
