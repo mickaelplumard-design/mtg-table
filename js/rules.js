@@ -28569,7 +28569,7 @@
       study: 'étude', stash: 'réserve', echo: 'écho', hoard: 'magot', plague: 'peste', shell: 'coquille', spore: 'spore',
       divinity: 'divinité', ember: 'braise', soul: 'âme', pin: 'épingle', judgment: 'jugement', magnet: 'aimant', omen: 'présage', blight: 'gangrène', awakening: 'éveil' };
     const key = String(k || '').toLowerCase();
-    return M[key] || String(k || '');
+    return M[key] || KW_FR[key] || String(k || ''); // marqueurs de mot-clé (« flying » → « vol »)
   }
   function shouldAutoPass(s, pid) {
     const p = s.players[pid];

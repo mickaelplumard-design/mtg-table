@@ -33833,7 +33833,7 @@ t('Ferocious Tigorilla : choix à l’arrivée entre marqueur trample et marqueu
   const a = enter('Trample');
   if (!a.ch || a.ch.kind !== 'pick') return 'aucune question de choix de marqueur : ' + JSON.stringify(a.ch && a.ch.kind);
   if ((a.ch.options || []).join(',') !== 'Trample,Menace') return 'options = ' + JSON.stringify(a.ch.options);
-  if (!/trample/i.test(String((a.ch.labels || [])[0] || ''))) return 'libellé français absent : ' + JSON.stringify(a.ch.labels);
+  if (!/piétinement/i.test(String((a.ch.labels || [])[0] || ''))) return 'libellé français absent : ' + JSON.stringify(a.ch.labels);
   const ca = a.s.cards[a.id];
   if ((ca.counters || {}).trample !== 1) return 'marqueur trample absent : ' + JSON.stringify(ca.counters);
   if ((ca.counters || {}).menace) return 'les deux marqueurs ont été posés : ' + JSON.stringify(ca.counters);
@@ -54221,6 +54221,37 @@ t('Zenos yae Galvus : -2/-2 à toutes sauf la créature choisie, transformation 
   s.players.B.life = 0; MT.Rules.sba(s); pump(s, () => []);
   if (s.winner !== 'A') return 'la perte du joueur choisi doit faire gagner Zenos : ' + s.winner;
   return true;
+});
+
+t('Miles "Tails" Prower : véhicule sans vol → marqueur flying ; avec vol → pioche ; véhicule adverse ignoré', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Miles "Tails" Prower'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const pump = () => {
+    for (let i = 0; i < 40 && ((s.stack || []).length || (s.choices || []).length); i++) {
+      if ((s.choices || []).length) { H.answer(s); continue; }
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  const play = (pid, name) => {
+    const id = H.add(s, pid, k(name), 'hand');
+    MT.State._.moveCard(s, pid, id, { zone: 'battlefield', pid });
+    pump();
+    return id;
+  };
+  const sansVol = play('A', "Cultivator's Caravan");
+  if (((s.cards[sansVol].counters || {}).flying || 0) !== 1) return 'marqueur flying attendu : ' + JSON.stringify(s.cards[sansVol].counters);
+  if (!MT.Rules.kwOf(s, s.cards[sansVol]).flying) return 'le marqueur flying doit donner le vol';
+  const lib0 = s.players.A.zones.library.length;
+  const avecVol = play('A', "Smuggler's Copter");
+  if (((s.cards[avecVol].counters || {}).flying || 0) !== 0) return 'aucun marqueur attendu sur un véhicule volant : ' + JSON.stringify(s.cards[avecVol].counters);
+  if (s.players.A.zones.library.length !== lib0 - 1) return 'une pioche attendue : ' + s.players.A.zones.library.length + ' au lieu de ' + (lib0 - 1);
+  const lib1 = s.players.A.zones.library.length;
+  const adverse = play('B', "Cultivator's Caravan");
+  if (((s.cards[adverse].counters || {}).flying || 0) !== 0) return 'le véhicule adverse ne doit rien recevoir : ' + JSON.stringify(s.cards[adverse].counters);
+  if (s.players.A.zones.library.length !== lib1) return 'aucune pioche attendue pour le véhicule adverse';
+  const svc = s.log.map((l) => l.msg).join(' | ');
+  return /marqueur\(s\) vol sur/.test(svc) ? true : 'journal français attendu, vu : ' + svc.slice(-200);
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
