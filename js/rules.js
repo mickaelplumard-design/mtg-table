@@ -1292,7 +1292,14 @@
       const own = (x) => x.replace(/\binto (?:its owner s|your|their) graveyard\b/g, 'into graveyard');
       const e2 = own(e);
       // la description commence parfois par le coût (« +1: … ») : on compare avec et sans
-      const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => own(fgNorm(durN(x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '').replace(/\s*Only the player [^.]*may activate this ability[^.]*\./gi, ''))));
+      const ds = (p) => {
+        let base = String(p.SpellDescription);
+        // Jeton nommé : le script écrit son nom (« Create Mechtitan… »), le texte Oracle normalisé dit CARDNAME
+        const tks = p.TokenScript ? fgTokenList(p.TokenScript) : null;
+        if (tks) for (const tk of tks) if (tk.name) base = base.split(tk.name).join('CARDNAME');
+        if (d.name) base = base.split(d.name).join('CARDNAME');
+        return [base, base.replace(/^[^:]*:\s*/, '')].map((x) => own(fgNorm(durN(x.replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '').replace(/\s*Only the player [^.]*may activate this ability[^.]*\./gi, '')))));
+      };
       let k = sc.abil.findIndex((p) => p.AB && p.SpellDescription && ds(p).some((x) => x === e2));
       // description partielle (la suite est dans les sous-capacités) : début du texte, sans ambiguïté
       // texte reformulé (« you draw a card and lose 1 life » / « … and you lose 1 life ») : le plus proche, sans ambiguïté
@@ -5216,6 +5223,7 @@
     }
     const cost = (o.back && d.faces && d.faces[1] ? d.faces[1].cost : d.cost) || '';
     for (const m of String(cost).matchAll(/\{([^}]+)\}/g)) for (const ch of m[1]) if ('WUBRG'.includes(ch)) out.add(ch);
+    if (typeof d.colors === 'string' && d.colors.trim().toUpperCase() === 'A') return fin(['W', 'U', 'B', 'R', 'G']); // Forge « A » = toutes les couleurs
     if (d.colors && typeof d.colors === 'string') for (const ch of d.colors.toUpperCase()) if ('WUBRG'.includes(ch)) out.add(ch);
     if (Array.isArray(d.colors)) for (const ch of d.colors) if ('WUBRG'.includes(ch)) out.add(ch);
     return fin([...out]);
@@ -11288,6 +11296,36 @@
       if (ctx.modePaused) return;
     }
   }
+  // Coût « Exile<N/filtre> » d'une capacité activée dont le script Forge porte le coût (Mechtitan Core :
+  // CARDNAME + quatre autres). Le choix des permanents à exiler se fait avant le paiement du mana, comme le Craft.
+  function fgExCostSpec(s, c, ab) {
+    if (!ab) return null;
+    let spec = null;
+    if (ab.fgx) {
+      try {
+        const sd = txtDb(s.db, c) || s.db[c.key] || {}; const sc0 = fgScript(sd, sd.name); const nd = sc0 && fgNode(sc0, ab.fgx);
+        const costTxt = nd && nd.Cost ? String(nd.Cost) : '';
+        const parts = []; const re = /(?:^|\s)Exile<(\d+)\/([^/>]+)(?:\/[^>]*)?>/g; let m;
+        while ((m = re.exec(costTxt))) parts.push({ n: +m[1], filter: m[2].trim() });
+        let self = false; const oth = [];
+        for (const x of parts) { if (/^(?:CARDNAME|NICKNAME|Self|This)$/i.test(x.filter)) self = true; else oth.push(x); }
+        if (oth.length === 1 && (self || oth[0].n > 1)) spec = { self, need: oth[0].n, filter: oth[0].filter };
+      } catch (e) { spec = null; }
+    }
+    if (!spec) { // repli sur le texte Oracle de la capacité (carte sans script Forge)
+      const m = String(ab.cost || '').match(/\bexile (?:cardname|~) and (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) other ([^:;]+?) you control\b/i);
+      if (m) {
+        const num = /^\d+$/.test(m[1]) ? +m[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[m[1].toLowerCase()] || 0;
+        const mp = { 'artifact creature': 'Artifact.Creature', 'vehicle': 'Vehicle', 'artifact': 'Artifact', 'creature': 'Creature' };
+        const fl = m[2].split(/\s+and\/or\s+|\s+or\s+|\s+and\s+|,\s*/).map((x) => x.trim().replace(/s$/i, '').toLowerCase()).map((x) => mp[x]).filter(Boolean);
+        if (num > 0 && fl.length) spec = { self: true, need: num, filter: fl.map((x) => (x.includes('.') ? x + '+Other' : x + '.Other')).join(';') };
+      }
+    }
+    return spec;
+  }
+  function fgExCostCands(s, pid, c, spec) {
+    return bfCards(s).filter((o) => o && o.ctrl === pid && o.id !== c.id && fgValid(s, c, spec.filter, { card: o }));
+  }
   // Parties du texte Oracle non comprises que la chaîne Forge ne décrit pas non plus (coût alternatif, tempête, cumul…)
   function fgLeft(sc, ref, desc, items, name) {
     let all = String(desc || '');
@@ -12313,7 +12351,7 @@
             case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer': case 'ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget': case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget': { const q2 = it.ctxPid; add(q2 && s.players[q2] ? { pid: q2 } : null); break; }
             case 'ExiledWith': case 'ExiledWithSource': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
             // « RememberObjects$ ExiledCards » (Conspiracy Theorist) : les cartes exilées par le coût ExileFromGrave
-            case 'ExiledCards': (me.fgExCards || []).forEach((id2) => { const c2 = cardOf(id2); if (c2) add({ card: c2 }); }); break;
+            case 'ExiledCards': case 'ExiledCards.Other': (me.fgExCards || []).forEach((id2) => { if (d0 === 'ExiledCards.Other' && me && id2 === me.id) return; const c2 = cardOf(id2); if (c2) add({ card: c2 }); }); break;
             // « Defined$ Exiled » (Osgir, Dollhouse of Horrors, Curie) : la/les carte(s) exilée(s) par le coût
             // ExileFromGrave / Exile de la capacité activée — ids portés par l'objet de pile (it.exIds)
             case 'Exiled': for (const id2 of (it.exIds || [])) { const c2 = cardOf(id2) || s.cards[id2]; if (c2) add({ card: c2 }); } break;
@@ -15056,6 +15094,7 @@
           const du = FG_EDUR[p.Duration || '']; const n0 = s.turn ? s.turn.n : 0;
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = (p.RememberObjects ? defd(p.RememberObjects) : p.RememberLKI ? defd(p.RememberLKI) : []).map((o) => o.card).filter(Boolean);
+          const imp0 = p.ImprintCards ? defd(p.ImprintCards).map((o) => o.card).filter(Boolean).map((x) => x.id) : null; // ImprintCards$ Remembered (Mechtitan Core)
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour", nextUpkeep: "jusqu'à son prochain entretien", control: 'tant que tu contrôles §0' };
           const redMay = ef.reduce((a, x) => (x.k === 'fgReduceMay' ? +(x.st.Amount || 1) : a), 0);
           for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0, impHost: impHost0, kws: kws0 } of ef) { const st = st0 || { tp };
@@ -15314,7 +15353,7 @@
             if (k === 'trig') {
               const id = 'c' + s.nextId++;              const m = String(st.tp.TriggerDescription || '').match(/^((?:[^,]+,\s*)?(?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
               const tr = { ev: 'F:' + (st.tp.Mode === 'SpellCast' && st.tp.TargetsValid ? 'SpellCastT' : st.tp.Mode), fg: st.tp, f: {}, cond: m ? m[1] : '', eff: m ? m[2] : String(st.tp.TriggerDescription || ''), text: st.tp.TriggerDescription || '', fgx: st.tp.Execute, fgOpt: !!st.tp.OptionalDecider, fgDesc: st.tp.TriggerDescription || '' };
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, once: st.tp.OneOff === 'True' || undefined }, fgTrig: [tr], fgMem: rem.map((c) => c.id), chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), selfId: me.id, counters: {}, mods: [], kwTemp: {} };
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, once: st.tp.OneOff === 'True' || undefined }, fgTrig: [tr], fgMem: rem.map((c) => c.id), fgImp: imp0 && imp0.length ? imp0 : undefined, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), selfId: me.id, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
               if (tr.text) L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${tr.text.replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
             }
@@ -15327,7 +15366,7 @@
             }
             if (k === 'cont') {
               const id = 'c' + s.nextId++;
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], counters: {}, mods: [], kwTemp: {} };
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], fgImp: imp0 && imp0.length ? imp0 : undefined, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
               L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${String(st.Description || '').replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
             }
@@ -24134,6 +24173,20 @@
       action(s, ch.pid, { type: 'activate', id: src.id, idx: o.idx, x: o.x, craftIds: ids });
       return true;
     }
+    if (o.op === 'fgExCost') { // coût Forge « Exile<N/filtre> » (Mechtitan Core) : rappelle l'activation avec les cartes choisies
+      const src = s.cards[o.srcId]; if (!src || zoneOf(s, o.srcId) !== 'battlefield') return true;
+      const ab = (info(s.db, src).acts || [])[o.idx]; if (!ab) return true;
+      const spec = fgExCostSpec(s, src, ab); if (!spec) return true;
+      const cands = fgExCostCands(s, ch.pid, src, spec); const valid = new Map(cands.map((x) => [x.id, x]));
+      const ids = (Array.isArray(values) ? values : (values ? [values] : [])).filter((id) => valid.has(id));
+      if (ids.length !== spec.need) {
+        warn(s, ch.pid, `Il faut choisir exactement ${spec.need} permanent(s) à exiler pour le coût de ${St().cardName(s, src)}.`, [src.key]);
+        addMulti(s, ch.pid, ch.q, cands.map((x) => ({ v: x.id, key: x.key, label: St().cardName(s, x), sel: ids.includes(x.id) })), ch.op, ch.key);
+        return true;
+      }
+      action(s, ch.pid, { type: 'activate', id: src.id, idx: o.idx, x: o.x, fgExIds: ids });
+      return true;
+    }
     if (o.op === 'fgExilePick') { // Bane of Bala Ged / Debt to the Kami : le joueur désigné exile N permanents qu'il contrôle
       const q = o.q || ch.pid; const n = o.n || 1;
       const valid = new Set((ch.items || []).map((x) => x.v).filter((v) => s.cards[v] && zoneOf(s, v) === 'battlefield' && s.cards[v].ctrl === q));
@@ -29451,6 +29504,17 @@
             cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o) + ' (' + (zoneOf(s, o.id) === 'battlefield' ? 'champ de bataille' : 'cimetière') + ')', sel: false })),
             { op: 'craft', srcId: c.id, pid: pid, min: min, idx: a.idx, x: a.x }, c.key); return true;
         }
+        // Coût Forge « Exile<N/filtre> » avec la source (Mechtitan Core : CARDNAME + quatre autres) :
+        // le choix se fait avant le paiement du mana ; répondre rappelle l'activation avec fgExIds.
+        const fgExCost = fgExCostSpec(s, c, ab);
+        if (fgExCost && (fgExCost.self || fgExCost.need > 1) && a.fgExIds == null && (fgExCost.self || fgExCost.need > 0)) {
+          const candsEx = fgExCostCands(s, pid, c, fgExCost);
+          if (candsEx.length < fgExCost.need) { warn(s, pid, `§0 doit exiler ${fgExCost.need} autre(s) permanent(s) valide(s) pour payer ce coût (${candsEx.length} disponible(s)).`, [c.key]); return true; }
+          addMulti(s, pid, `${St().cardName(s, c)} : choisis ${fgExCost.need} permanent(s) à exiler (coût)${fgExCost.self ? ' ; ' + St().cardName(s, c) + ' sera exilé(e) aussi' : ''}.`,
+            candsEx.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })),
+            { op: 'fgExCost', srcId: c.id, idx: a.idx, x: a.x, need: fgExCost.need }, c.key);
+          return true;
+        }
         // Capacité « ∞ — … » (La Pierre de l'Âme, Marvel) : une fois l'aptitude activée, la carte porte ∞
         // sur le plateau (rien d'autre ne rappelait que son effet avait servi)
         if (!ab.mana && /(?:^|\n)\s*(?:\.{1,3}\s*)?∞\s*—/.test(String(info(s.db, c).text || ''))) c.inf = (s.turn && s.turn.n) || 1;
@@ -29510,6 +29574,17 @@
           c.craftEx = (c.craftEx || []).concat(exIds);
           L(s, pid, `Craft de §0 : ${chosen.length} carte(s) exilée(s) (coût).`, [c.key]);
           St().moveCard(s, c.owner || pid, c.id, { zone: 'exile' }, true);
+        }
+        if (fgExCost && (fgExCost.self || fgExCost.need > 1) && Array.isArray(a.fgExIds)) { // paiement du coût Exile<N/filtre>
+          const validEx = new Map(fgExCostCands(s, pid, c, fgExCost).map((x) => [x.id, x]));
+          const chosenEx = a.fgExIds.filter((id) => validEx.has(id)).slice(0, fgExCost.need);
+          if (chosenEx.length !== fgExCost.need) { warn(s, pid, `§0 : choisis ${fgExCost.need} permanent(s) valide(s) à exiler pour payer le coût.`, [c.key]); return true; }
+          const exAll = [];
+          for (const id of chosenEx) { const t2 = s.cards[id]; if (!t2) continue; St().moveCard(s, t2.owner || pid, id, { zone: 'exile' }, true); exAll.push(id); }
+          if (fgExCost.self) { St().moveCard(s, c.owner || pid, c.id, { zone: 'exile' }, true); exAll.push(c.id); }
+          const meEx = s.cards[c.id] || c; meEx.fgExCards = exAll;
+          L(s, pid, `§0 : ${chosenEx.length} permanent(s) exilé(s)${fgExCost.self ? ' avec la source' : ''} (coût).`, [c.key], 'sys');
+          paid.push(`${chosenEx.length + (fgExCost.self ? 1 : 0)} exilé(s)`);
         }
         if (ab.tap) tapSet(s, c, true);
         { // Coût « Tap X untapped <type> you control » : on engage vraiment les X permanents choisis (Hazel, Aryel…)

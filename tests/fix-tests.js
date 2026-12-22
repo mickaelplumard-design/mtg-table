@@ -52497,5 +52497,71 @@ t("Magebane Lizard : dégâts au lanceur du sort non-créature = nombre de ses s
   if (s.players.A.life !== 19 || s.players.B.life !== 17) return 'un sort de créature a déclenché : A=' + s.players.A.life + ' B=' + s.players.B.life;
   return true;
 });
+// 1096. Mechtitan Core : coût « Exile CARDNAME and four other artifact creatures and/or Vehicles » (Exile<1/CARDNAME>
+// + Exile<4/Artifact.Creature+Other;Vehicle.Other>), jeton 10/10 toutes couleurs et retour des exilés quand il quitte le champ
+t('Mechtitan Core : coût Exile (source + 4 autres), jeton 10/10 toutes couleurs, retour des exilés', () => {
+  const coreKey = k('Mechtitan Core');
+  const dbM = Object.assign({}, db, {
+    mccore: Object.assign({}, db[coreKey]),
+    mcac1: { key: 'mcac1', name: 'Golem de test A', type: 'Artifact Creature — Golem', power: '1', toughness: '1', cmc: 1, text: '' },
+    mcac2: { key: 'mcac2', name: 'Golem de test B', type: 'Artifact Creature — Golem', power: '1', toughness: '1', cmc: 1, text: '' },
+    mcveh1: { key: 'mcveh1', name: 'Véhicule de test A', type: 'Artifact — Vehicle', power: '2', toughness: '2', cmc: 1, text: '' },
+    mcveh2: { key: 'mcveh2', name: 'Véhicule de test B', type: 'Artifact — Vehicle', power: '2', toughness: '2', cmc: 1, text: '' },
+    mcart: { key: 'mcart', name: 'Relique de test', type: 'Artifact', cmc: 1, text: '' },
+  });
+  const s = H.game(dbM); s.players.A.pool = { C: 5 };
+  const core = H.add(s, 'A', 'mccore', 'battlefield');
+  const others = [H.add(s, 'A', 'mcac1', 'battlefield'), H.add(s, 'A', 'mcac2', 'battlefield'),
+    H.add(s, 'A', 'mcveh1', 'battlefield'), H.add(s, 'A', 'mcveh2', 'battlefield')];
+  const notValid = H.add(s, 'A', 'mcart', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const oppVeh = H.add(s, 'B', 'mcveh1', 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: core, idx: 0 });
+  const ch = (s.choices || [])[0];
+  if (!ch || ch.kind !== 'multi' || !ch.op || ch.op.op !== 'fgExCost') return 'choix fgExCost attendu, reçu ' + JSON.stringify((s.choices || []).map((c) => [c.kind, c.op]));
+  const vals = ch.items.map((x) => x.v);
+  if (!others.every((id) => vals.includes(id))) return 'candidats valides manquants : ' + JSON.stringify(vals);
+  if (vals.includes(notValid) || vals.includes(bear) || vals.includes(oppVeh) || vals.includes(core)) return 'candidat interdit proposé : ' + JSON.stringify(vals);
+  H.multiValues = others.slice(); H.answer(s); H.multiValues = null;
+  if ((s.choices || []).length) return 'question restée après le choix : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  H.resolve(s);
+  if (H.zone(s, core) !== 'exile') return 'la source n’est pas exilée : ' + H.zone(s, core);
+  for (const id of others) if (H.zone(s, id) !== 'exile') return 'carte du coût non exilée : ' + H.zone(s, id);
+  const tokC = bfCardsOf(s, 'A').find((o) => o.token && /Mechtitan/i.test(String((s.db[o.key] || {}).name || '')));
+  if (!tokC) return 'jeton Mechtitan absent du champ de bataille';
+  const ptT = MT.Rules.pt(s, tokC), kwT = MT.Rules.kwOf(s, tokC), colsT = MT.Rules.permColors(s, tokC);
+  if (ptT.p !== 10 || ptT.t !== 10) return 'jeton ' + ptT.p + '/' + ptT.t + ' (10/10 attendu)';
+  if (['flying', 'vigilance', 'trample', 'lifelink', 'haste'].some((x) => !kwT[x])) return 'mot-clé manquant : ' + JSON.stringify(kwT);
+  if (!['W', 'U', 'B', 'R', 'G'].every((x) => colsT.includes(x))) return 'couleurs du jeton : ' + JSON.stringify(colsT);
+  // Le jeton quitte le champ de bataille : les quatre exilés reviennent engagés, la source reste en exil.
+  const tokId = tokC.id;
+  MT.Rules.dealDamage(s, tokC, 'A', tokC, 10, false); MT.Rules.sba(s);
+  H.resolve(s);
+  for (const id of others) {
+    if (H.zone(s, id) !== 'battlefield') return 'exilé non revenu sur le champ de bataille : ' + H.zone(s, id);
+    if (!s.cards[id].tapped) return 'exilé revenu non engagé';
+  }
+  if (H.zone(s, core) !== 'exile') return 'la source est revenue du mauvais côté : ' + H.zone(s, core);
+  if (H.zone(s, tokId) === 'battlefield') return 'le jeton est toujours sur le champ de bataille';
+  // Refus quand il n'y a pas 4 autres permanents valides : aucun choix, pile vide, mana intact.
+  const sN = H.game(dbM); sN.players.A.pool = { C: 5 };
+  const coreN = H.add(sN, 'A', 'mccore', 'battlefield');
+  H.add(sN, 'A', 'mcac1', 'battlefield'); H.add(sN, 'A', 'mcveh1', 'battlefield'); H.add(sN, 'A', 'mcart', 'battlefield');
+  H.act(sN, 'A', { type: 'activate', id: coreN, idx: 0 });
+  if ((sN.choices || []).length) return 'choix proposé sans 4 permanents valides';
+  if (sN.stack.length) return 'capacité mise sur la pile sans payer le coût';
+  if (H.zone(sN, coreN) !== 'battlefield' || ((sN.players.A.pool || {}).C || 0) !== 5) return 'coût prélevé malgré le refus';
+  // Chemin texte seul (sans script Forge) : le coût Oracle est reconnu et payé pareil.
+  const db2 = Object.assign({}, dbM); db2.mccore = Object.assign({}, dbM.mccore); delete db2.mccore.forge;
+  const s2 = H.game(db2); s2.players.A.pool = { C: 5 };
+  const core2 = H.add(s2, 'A', 'mccore', 'battlefield');
+  const o2 = [H.add(s2, 'A', 'mcac1', 'battlefield'), H.add(s2, 'A', 'mcac2', 'battlefield'), H.add(s2, 'A', 'mcveh1', 'battlefield'), H.add(s2, 'A', 'mcveh2', 'battlefield')];
+  H.act(s2, 'A', { type: 'activate', id: core2, idx: 0 });
+  const ch2 = (s2.choices || [])[0];
+  if (!ch2 || !ch2.op || ch2.op.op !== 'fgExCost') return 'chemin texte : choix fgExCost attendu, reçu ' + JSON.stringify((s2.choices || []).map((c) => c.op));
+  H.multiValues = o2.slice(); H.answer(s2); H.multiValues = null;
+  if (H.zone(s2, core2) !== 'exile' || o2.some((id) => H.zone(s2, id) !== 'exile')) return 'chemin texte : coût non payé (' + [H.zone(s2, core2)].concat(o2.map((id) => H.zone(s2, id))).join(',') + ')';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
