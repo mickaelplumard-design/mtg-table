@@ -51270,5 +51270,39 @@ t('Friday — Vishgraz, the Doomhive : +1/+1 par marqueur poison de tous ses adv
   return true;
 });
 
+// Vizier of Remedies : remplacement Forge AddCounter « ReplaceCounter | Amount$ X » où
+// X = ReplaceCount$CounterNum/Minus.1 → un marqueur -1/-1 de moins sur les créatures qu'on contrôle.
+t('Friday : Vizier of Remedies — un marqueur -1/-1 de moins (remplacement Forge AddCounter, Minus.N)', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'vizier-of-remedies-test';
+  db2[key] = { key, name: 'Vizier of Remedies', nameFr: null, img: null, type: 'Creature — Human Cleric',
+    text: 'If one or more -1/-1 counters would be put on a creature you control, that many -1/-1 counters minus one are put on it instead.',
+    cost: '{1}{W}', cmc: 2, power: 2, toughness: 1, loyalty: null, layout: 'normal', faces: null,
+    forge: 'Name:Vizier of Remedies\nR:Event$ AddCounter | ActiveZones$ Battlefield | ValidCard$ Creature.YouCtrl | ValidCounterType$ M1M1 | ReplaceWith$ AddOneLessCounters | Description$ If one or more -1/-1 counters would be put on a creature you control, that many -1/-1 counters minus one are put on it instead.\nSVar:AddOneLessCounters:DB$ ReplaceCounter | ValidCounterType$ M1M1 | ChooseCounter$ True | Amount$ X\nSVar:X:ReplaceCount$CounterNum/Minus.1' };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const ctr = (id) => (s.cards[id].counters || {})['-1/-1'] || 0;
+  const put = (tgt, txt) => MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: k('Grizzly Bears'), targets: [{ id: tgt }] }, txt, null);
+  // Trois marqueurs annoncés → deux posés.
+  put(bear, 'Put three -1/-1 counters on target creature.');
+  if (ctr(bear) !== 2) return 'trois marqueurs : ' + ctr(bear) + ' posé(s) (2 attendus)';
+  // Un seul marqueur → zéro (jamais négatif).
+  put(bear, 'Put a -1/-1 counter on target creature.');
+  if (ctr(bear) !== 2) return 'un marqueur : ' + ctr(bear) + ' (2 attendus, aucun ajouté)';
+  // Créature adverse : pas de remplacement.
+  put(theirs, 'Put two -1/-1 counters on target creature.');
+  if (ctr(theirs) !== 2) return 'créature adverse : ' + ctr(theirs) + ' (2 attendus)';
+  // Retirer Vizier : le remplacement disparaît.
+  MT.State._.moveCard(s, 'A', s.players.A.zones.battlefield.find((id) => s.cards[id].key === key), { zone: 'graveyard' }, true);
+  put(bear, 'Put two -1/-1 counters on target creature.');
+  if (ctr(bear) !== 4) return 'sans Vizier : ' + ctr(bear) + ' (4 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
