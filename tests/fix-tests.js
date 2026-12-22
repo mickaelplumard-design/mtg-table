@@ -55645,5 +55645,43 @@ t("Dwarven Scorcher : sacrifice en coût, 1 blessure à la cible ou 2 au contrô
   return true;
 });
 
+// 1300. Elven Passage : « You may behold an Elf. If you do, untap that land. » — contempler (behold) :
+// choisir un Elfe que l'on contrôle ou révéler une carte Elfe de sa main ; le terrain cherché n'est
+// dégagé que si l'on contemple, que le choix de la bibliothèque arrive avant ou après celui de l'Elfe.
+t('Elven Passage : contempler un Elfe dégage le terrain cherché (sans Elfe, il reste engagé)', () => {
+  const run = (withElf, order) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Forest'), 'battlefield');
+    const land = H.add(s, 'A', k('Forest'), 'library');
+    H.add(s, 'A', k('Island'), 'library');
+    const elf = withElf === 'hand' ? H.add(s, 'A', k('Llanowar Elves'), 'hand')
+      : withElf === 'bf' ? H.add(s, 'A', k('Llanowar Elves'), 'battlefield') : null;
+    const ep = H.add(s, 'A', k('Elven Passage'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: ep, idx: 0 });
+    for (let i = 0; i < 4 && s.stack.length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ask = (s.choices || [])[0];
+    if (!ask || ask.kind !== 'ask') return 'question « You may behold » absente : ' + JSON.stringify((s.choices || []).map((x) => x.kind + ' ' + x.q));
+    H.act(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+    if (order === 'searchFirst') H.act(s, 'A', { type: 'searchPick', id: land });
+    const pick = (s.choices || [])[0];
+    if (elf && (!pick || pick.kind !== 'pick')) return 'choix de l’Elfe à contempler absent';
+    if (pick && pick.kind === 'pick') {
+      if (!pick.options.includes(elf)) return 'l’Elfe n’est pas proposé : ' + JSON.stringify(pick.labels);
+      H.act(s, 'A', { type: 'choose', cid: pick.cid, value: elf });
+    }
+    if (order === 'searchLast') H.act(s, 'A', { type: 'searchPick', id: land });
+    if (H.zone(s, land) !== 'battlefield') return 'le terrain cherché n’est pas arrivé : ' + H.zone(s, land);
+    if (s.players.A.life !== 19) return 'vie A = ' + s.players.A.life + ' (19 attendu, coût 1 PV)';
+    if (elf && s.cards[land].tapped) return 'le terrain est resté engagé après avoir contemplé un Elfe (' + withElf + ', ' + order + ')';
+    if (!elf && !s.cards[land].tapped) return 'le terrain est dégagé alors qu’aucun Elfe n’a été contemplé';
+    return true;
+  };
+  for (const [w, o] of [['hand', 'searchLast'], ['hand', 'searchFirst'], ['bf', 'searchLast'], [null, 'searchLast']]) {
+    const r = run(w, o);
+    if (r !== true) return r;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

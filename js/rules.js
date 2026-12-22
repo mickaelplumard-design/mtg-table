@@ -21060,6 +21060,28 @@
       }],
       // Fabled Passage :« Then if you control four or more lands, untap that land » (après le choix dans la bibliothèque)
       [/^(?:then )?if you control four or more lands, untap that land$/, () => { const p = s.players[ctrl]; if (!p.search) return false; p.search.untap4 = true; }],
+      // Elven Passage : « You may behold an Elf. If you do, untap that land. » — contempler (behold) : choisir
+      // un Elfe que l'on contrôle ou révéler une carte Elfe de sa main (aucun effet sur la carte choisie).
+      [/^behold (?:a|an|one) ([a-z' -]+?)$/i, (m) => {
+        const f = m[1].trim();
+        const bfc = bfCards(s).filter((c) => c && c.ctrl === ctrl && matchF(s, c, f)).map((c) => c.id);
+        const hd = ((s.players[ctrl] || {}).zones || { hand: [] }).hand.filter((id) => s.cards[id] && matchF(s, s.cards[id], f));
+        const cands = bfc.concat(hd);
+        if (!cands.length) { it.beheld = false; L(s, ctrl, `${pn(s, ctrl)} ne peut pas contempler de ${f} : aucun ${f} contrôlé ni en main.`, [], 'sys'); return; }
+        addPick(s, ctrl, `${pn(s, ctrl)} : quel ${f} contempler (choisi sur le champ de bataille ou révélé de la main) ?`, cands,
+          { op: 'beholdPick', it, flt: f, srcId: src ? src.id : null }, (src && src.key) || it.key, 0, cands.map((id) => St().cardName(s, s.cards[id])));
+      }],
+      // « If you do, untap that land » : le terrain que la recherche vient de mettre sur le champ de bataille.
+      [/^(?:if you do, )?untap that land\.?$/i, () => {
+        if (it.beheld === false) return; // rien de contemplé : « If you do » ne s'applique pas
+        if (it.beheld !== true) return false;
+        const k0 = (src && src.key) || it.key;
+        const ps = s.players[ctrl];
+        if (ps && ps.search && ps.search.key === k0) { ps.search.untapLand = true; return; } // la recherche attend encore son choix
+        const ls = (s.lastSearch && s.lastSearch.pid === ctrl && (!k0 || s.lastSearch.key === k0)) ? s.lastSearch.ids : null;
+        const id = ls && ls[ls.length - 1]; const c = id && s.cards[id];
+        if (c && zoneOf(s, id) === 'battlefield') { c.tapped = false; L(s, ctrl, `§0 est dégagé(e).`, [c.key]); }
+      }],
       // Aclazotz : « When Aclazotz dies, return it to the battlefield tapped and transformed under its owner's control »
       [/^return (?:it|CARDNAME) to the battlefield tapped and transformed under (?:its|their) owner['’]s control\.?$/, () => {
         // la carte est déjà au cimetière : itCard() ne la voit plus, on remonte par srcId
@@ -23320,7 +23342,7 @@
     else if (dest === 'top' && sp.zone && sp.zone !== 'library') { St().moveCard(s, pid, id, { zone: 'library' }, true); L(s, pid, sp.reveal ? `${pn(s, pid)} met §0 sur le dessus de sa bibliothèque.` : `${pn(s, pid)} met une carte de son cimetière sur le dessus de sa bibliothèque.`, sp.reveal ? [c.key] : []); } // cimetière (ou exil) → dessus de la bibliothèque : Glowspore Shaman
     else if (dest === 'top') { s.players[LQ].zones.library.splice(loc.i, 1); sp.toTop.push(id); }
     else if (dest === 'bottom') { St().moveCard(s, pid, id, { zone: 'library', pos: 'bottom' }, true); L(s, pid, `${pn(s, pid)} met ${sp.zone === 'hand' ? 'une carte de sa main' : 'une carte'} au-dessous de sa bibliothèque.`); }
-    else if (dest === 'bf' || dest === 'bft') { St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); if (sp.putWith && s.cards[sp.putWith] && zoneOf(s, sp.putWith) === 'battlefield') c.putWith = sp.putWith; if (sp.attachTo && s.cards[sp.attachTo] && zoneOf(s, sp.attachTo) === 'battlefield') { c.attachedTo = sp.attachTo; L(s, pid, `§0 arrive attaché(e) à §1.`, [c.key, s.cards[sp.attachTo].key]); } if (dest === 'bft') c.tapped = !(sp.untap4 && p.zones.battlefield.filter((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')).length >= 4); L(s, pid, `${pn(s, pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé(e)' : ''}.`, [c.key]); if (sp.withCtr) { const ck = FG_CTR[sp.withCtr] || String(sp.withCtr).toLowerCase(); const got = addCtr(s, c, ck, 1); L(s, pid, `§0 arrive avec ${got} marqueur(s) ${CTRL(ck)}.`, [c.key]); }
+    else if (dest === 'bf' || dest === 'bft') { St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); if (sp.putWith && s.cards[sp.putWith] && zoneOf(s, sp.putWith) === 'battlefield') c.putWith = sp.putWith; if (sp.attachTo && s.cards[sp.attachTo] && zoneOf(s, sp.attachTo) === 'battlefield') { c.attachedTo = sp.attachTo; L(s, pid, `§0 arrive attaché(e) à §1.`, [c.key, s.cards[sp.attachTo].key]); } if (dest === 'bft') c.tapped = !(sp.untap4 && p.zones.battlefield.filter((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')).length >= 4); if (sp.untapLand) c.tapped = false; L(s, pid, `${pn(s, pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé(e)' : ''}.`, [c.key]); if (sp.withCtr) { const ck = FG_CTR[sp.withCtr] || String(sp.withCtr).toLowerCase(); const got = addCtr(s, c, ck, 1); L(s, pid, `§0 arrive avec ${got} marqueur(s) ${CTRL(ck)}.`, [c.key]); }
       if (sp.eotHome) { c.eotHome = c.owner; L(s, pid, `§0 retournera dans la main de son propriétaire à la fin du tour.`, [c.key], 'sys'); } if (sp.eotSac) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: sp.key }); L(s, pid, `§0 sera sacrifié(e) à la fin du tour.`, [c.key], 'sys'); } if (sp.atkPid && s.combat && s.players[sp.atkPid]) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[id] = sp.atkPid; if (isCreature(s.db, c)) L(s, pid, `§0 arrive engagé(e) et **attaquant ${pn(s, sp.atkPid)}**.`, [c.key]); } }
     else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) { hs.hideId = id; c.exBy = sp.hideSrc; } if (sp.permSelf) { c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid, until: 'forever', n: 0, selfType: sp.permSelf }); L(s, pid, `§0 reste exilée : tu peux la lancer si c'est un sort de ${sp.permSelf === 'Creature' ? 'créature' : sp.permSelf}.`, [c.key], 'sys'); } L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
     else if (dest === 'mark') { /* reste dans la bibliothèque, retenue (sp.mem) */ }
@@ -25770,6 +25792,12 @@
       const cc = s.cards[value], sp = s.cards[o.card];
       if (cc && sp) { St().moveCard(s, cc.owner, cc.id, { zone: 'exile' }, true); sp.beheld = cc.id;
         L(s, ch.pid, `§0 est exilé(e) : coût de ${St().cardName(s, sp)}.`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'beholdPick') { // effet « You may behold an Elf » (Elven Passage) : Elfe choisi ou révélé
+      const cc = s.cards[value], sp = o.srcId ? s.cards[o.srcId] : null;
+      if (cc) { if (o.it) o.it.beheld = true;
+        L(s, ch.pid, `${pn(s, ch.pid)} contemple §0${sp ? ' (' + St().cardName(s, sp) + ')' : ''} : ${o.flt || 'Elf'} choisi ou révélé.`, [cc.key]); }
       return true;
     }
     if (o.op === 'evenOdd') { // Extinction Event : le choix « pair / impair » puis la suite Forge
