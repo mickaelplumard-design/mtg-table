@@ -53158,5 +53158,61 @@ t('Righteous Authority : +1/+1 par carte en main du contrôleur de la créature 
   if (s.players.B.zones.hand.length !== hB + 1) return 'B a pioché ' + (s.players.B.zones.hand.length - hB) + ' carte(s) au total (1 attendue)';
   return true;
 });
+// 1185. Rocketeer Boostbuggy : « Exhaust — {3} : … » — préfixe du mot-clé d'aptitude activée (pas un coût),
+// animation permanente (créature-artefact) + marqueur +1/+1, et UNE SEULE activation par permanent.
+t("Rocketeer Boostbuggy : Exhaust payé {3}, créature-artefact + marqueur +1/+1, une seule activation par permanent", () => {
+  const rock = {
+    key: 'test:rock', name: 'Rocketeer Boostbuggy', nameFr: null, img: null,
+    type: 'Artifact — Vehicle',
+    text: "Whenever this Vehicle attacks, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nExhaust — {3}: This Vehicle becomes an artifact creature. Put a +1/+1 counter on it. (Activate each exhaust ability only once.)\nCrew 1",
+    cost: '{R}{G}', cmc: 2, power: 3, toughness: 2, layout: 'normal', faces: null,
+    forge: `Name:Rocketeer Boostbuggy
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ Whenever this Vehicle attacks, create a Treasure token. (It's an artifact with "{T}, Sacrifice this token: Add one mana of any color.")
+SVar:TrigToken:DB$ Token | TokenScript$ c_a_treasure_sac | TokenOwner$ You
+A:AB$ Animate | Cost$ 3 | Defined$ Self | Types$ Artifact,Creature | Duration$ Permanent | Exhaust$ True | SubAbility$ DBPutCounter | SpellDescription$ This Vehicle becomes an artifact creature. Put a +1/+1 counter on it. (Activate each exhaust ability only once.)
+SVar:DBPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1
+K:Crew:1`,
+  };
+  const db2 = Object.assign({}, db); db2[rock.key] = rock;
+  const s = H.game(db2);
+  for (let i = 0; i < 8; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const id = H.add(s, 'A', 'test:rock', 'battlefield');
+  const R = MT.Rules, card = () => s.cards[id];
+  if (R.isCreature(s.db, card())) return 'un véhicule sans équipage ne devrait pas être une créature';
+  const acts = R.info(s.db, card()).acts || [];
+  if (!acts.length) return 'capacité Exhaust non reconnue';
+  if (acts[0].cost !== '{3}') return 'coût lu « ' + acts[0].cost + ' » (le préfixe « Exhaust — » ne doit pas rester dans le coût)';
+  if (!acts[0].exhaust) return 'la capacité n’est pas marquée Exhaust';
+  s.players.A.pool = { R: 5 };
+  const chk = R.activateCheck(s, 'A', id, 0);
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id, idx: 0 });
+  if (s.stack.length !== 1) return 'aucun objet sur la pile après l’activation';
+  H.resolve(s);
+  if (!R.isCreature(s.db, card())) return 'le véhicule n’est pas devenu une créature (type ' + R.info(s.db, card()).type + ')';
+  if (!/Creature/.test(R.info(s.db, card()).type)) return 'la forme animée n’a pas le type Créature : ' + R.info(s.db, card()).type;
+  if ((card().counters || {})['+1/+1'] !== 1) return 'marqueur +1/+1 absent : ' + JSON.stringify(card().counters || {});
+  if (s.players.A.pool.R !== 2) return 'coût {3} non prélevé (réserve R = ' + s.players.A.pool.R + ', 2 attendu)';
+  if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  if (R.activateCheck(s, 'A', id, 0).ok) return 'Exhaust : la capacité peut être activée une deuxième fois';
+  H.act(s, 'A', { type: 'activate', id, idx: 0 });
+  if (s.stack.length) return 'une deuxième activation Exhaust a été posée sur la pile';
+  H.nextTurn(s);
+  if (R.activateCheck(s, 'A', id, 0).ok) return 'Exhaust : l’interdiction est remise à zéro au tour suivant (une seule fois par permanent)';
+  // même mécanique par le seul texte Oracle (carte dont le script Forge est illisible)
+  const rock2 = Object.assign({}, rock); delete rock2.forge; rock2.key = 'test:rock2';
+  const db3 = Object.assign({}, db); db3['test:rock2'] = rock2;
+  const s3 = H.game(db3);
+  const id3 = H.add(s3, 'A', 'test:rock2', 'battlefield');
+  s3.players.A.pool = { R: 5 };
+  H.act(s3, 'A', { type: 'activate', id: id3, idx: 0 });
+  if (s3.stack.length !== 1) return 'sans script Forge : aucune activation posée (coût « Exhaust — {3} » mal lu ?)';
+  H.resolve(s3);
+  if (!R.isCreature(s3.db, s3.cards[id3])) return 'sans script Forge : le véhicule n’est pas devenu une créature';
+  if ((s3.cards[id3].counters || {})['+1/+1'] !== 1) return 'sans script Forge : marqueur +1/+1 absent ' + JSON.stringify(s3.cards[id3].counters || {});
+  if (s3.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'sans script Forge : ligne « à faire à la main » dans le journal';
+  if (R.activateCheck(s3, 'A', id3, 0).ok) return 'sans script Forge : Exhaust activable deux fois';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

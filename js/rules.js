@@ -3078,7 +3078,12 @@
     twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
   function parseActs(text) {
     const out = [];
-    for (const line of lines2(text)) {
+    for (let line of lines2(text)) {
+      // « Exhaust — {3} : … » (mot-clé d'aptitude activée) : le préfixe n'est pas un coût ; la capacité
+      // ne s'active qu'une seule fois par permanent (un nouvel objet redonne un usage).
+      let exhaust = false;
+      const exh = line.match(/^(?:Exhaust|Épuisement)\s*[—–-]\s*/i);
+      if (exh) { exhaust = true; line = line.slice(exh[0].length); }
       if (/^LEVEL\s+\d/i.test(line)) continue; // le mana d'un palier est conditionné par la statique Forge
       // Table de dé rattachée à la capacité activée précédente : « … Roll a d20. » suivi des lignes
       // « 1—9 | … », « 10—19 | … », « 20 | … » (Wizard's Spellbook). Ces lignes appartiennent à l'effet
@@ -3174,7 +3179,7 @@
       const en = cost.match(/(?:^|,\s*)(?:pay\s+)?(?:(\d+|[a-z]+(?:-[a-z]+)?)\s+)?((?:\{E\})+)(?=\s*(?:,|$))/i);
       const enWords = en && en[1] ? en[1].toLowerCase().split('-') : [];
       const payEnergy = en ? (enWords.length ? enWords.reduce((sum, w) => sum + (ENERGY_NUM[w] ?? +w), 0) : en[2].length / 3) : undefined;
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, onceGame: onceGame0 || undefined, exhaust: /^Exhaust\b/i.test(cost), powerUp: powerUpTxt || undefined,
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, onceGame: onceGame0 || undefined, exhaust: exhaust || /^Exhaust\b/i.test(cost), powerUp: powerUpTxt || undefined,
         // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
         // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
         cost, effect, tap: /\{T\}/.test(cost), mana: !(loy && WALKER_MANA_PER_WALKER.test(effect)) && /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
@@ -18399,8 +18404,9 @@
       // restriction d'activation (appliquée au moment d'activer) : reconnue ici pour la mesure
       [/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i, () => {}],
       // « put a -1/-1 counter on it » (Oft-Nabbed Goat) : marqueur sur la carte du déclencheur / la cible
+      // (à défaut, sur la carte source de la capacité : « This Vehicle becomes … Put a +1/+1 counter on it »)
       [/^put (?:a|an|one|\d+) ([+-]\d+\/[+-]\d+) counters? on it\.?$/i, (m) => {
-        const c = itCard() || refCard(); if (!c) return false;
+        const c = itCard() || refCard() || self(); if (!c) return false;
         const got = addCtr(s, c, m[1], 1); L(s, ctrl, `${got} marqueur(s) ${CTRL(m[1])} sur §0.`, [c.key]);
       }],
       [/^target player loses (\d+) life\.?$/i, (m) => {
@@ -18784,6 +18790,13 @@
         const P3 = s.players[ctrl]; if (!P3 || !s.turn) return false;
         P3.improviseT = s.turn.n;
         L(s, ctrl, `${pn(s, ctrl)} : le prochain sort de ce tour a improvise (les artefacts paient {1}).`, [it.key], 'sys');
+      }],
+      // « CARDNAME becomes an artifact creature[ until end of turn] » (pilotage de véhicule, animation d'artefact)
+      [/^CARDNAME becomes an artifact creature(?:( until end of turn))?\.?$/, (m) => {
+        const c = self(); if (!c) return false;
+        const eot = !!m[1];
+        c.anim = { types: 'Artifact,Creature', eot }; c.animT = eot; // eot faux : la forme reste tant que la carte est en jeu
+        L(s, ctrl, `§0 devient une créature-artefact${eot ? ' jusqu’à la fin du tour' : ''}.`, [c.key]);
       }],
       // « CARDNAME becomes a 2/3 white and blue Bird creature with flying until end of turn » (Restless Anchorage)
       [/^CARDNAME becomes an? (\d+)\/(\d+) (.+?) creature with ([a-z ,]+?) until end of turn$/, (m) => {
@@ -20817,7 +20830,7 @@
       [/^put (a|an|one|two|three|X|NW) ([+-]1\/[+-]1|[a-z]+) counters? on (it|that creature|target creature you control|target creature|target attacking creature|target artifact|target permanent|target artifact or creature you control|each other creature you control|each creature you control|a creature you control)$/, (m) => {
         const n = N(m[1], it); const k = m[m.length - 2]; const who = m[m.length - 1];
         if (!(n > 0)) return true;
-        const list = /^each/.test(who) ? creaturesOf(ctrl).filter((c) => !(/other/.test(who) && src && c.id === src.id)) : /^target/.test(who) ? [tCard()] : /^a creature/.test(who) ? [creaturesOf(ctrl)[0]] : [who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : itCard()];
+        const list = /^each/.test(who) ? creaturesOf(ctrl).filter((c) => !(/other/.test(who) && src && c.id === src.id)) : /^target/.test(who) ? [tCard()] : /^a creature/.test(who) ? [creaturesOf(ctrl)[0]] : [who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : (itCard() || self())];
         if (!list.length || !list[0]) return true;
         let got = n; for (const c of list) got = addCtr(s, c, k, n);
         L(s, ctrl, `${list.length > 1 ? list.length + ' créatures reçoivent' : '§0 reçoit'} ${got} marqueur(s) ${CTRL(k)}${got !== n ? (got === 2 * n ? ' (doublés)' : ' (modifiés)') : ''}.`, [list[0].key]);
