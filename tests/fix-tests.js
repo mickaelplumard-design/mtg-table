@@ -50142,5 +50142,58 @@ t('Smelting Vat : Dig WithTotalCMC — plafond de valeur de mana totale du sacri
   return true;
 });
 
+// Sokrates, Athenian Teacher : « Sokratic Dialogue — {T}: Until end of turn, target creature gains "If this creature
+// would deal combat damage to a player, prevent that damage. This creature's controller and that player each draw
+// half that many cards, rounded down." » — Forge Animate Replacements$ RPrevent (Event$ DamageDone | Prevent$ True |
+// IsCombat$ True | ValidSource$ Card.Self | ValidTarget$ Player | ReplaceWith$ Draw) + Draw Defined$ CardController
+// & ReplacedTarget | NumCards$ X (ReplaceCount$DamageAmount/HalfDown).
+t('Sokrates, Athenian Teacher : {T} accorde la prévention du combat qui fait piocher la moitié aux deux joueurs', () => {
+  const dbN = Object.assign({}, db, {
+    sok: { key: 'sok', name: 'Sokrates, Athenian Teacher', type: 'Legendary Creature — Human Advisor', cost: '{1}{W}{U}', cmc: 3, power: '0', toughness: '4',
+      text: "Defender\nSokrates has hexproof as long as it's untapped.\nSokratic Dialogue — {T}: Until end of turn, target creature gains \"If this creature would deal combat damage to a player, prevent that damage. This creature's controller and that player each draw half that many cards, rounded down.\"",
+      forge: "Name:Sokrates, Athenian Teacher\nK:Defender\nS:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.untapped | AddKeyword$ Hexproof | Description$ CARDNAME has hexproof as long as it's untapped.\nA:AB$ Animate | Cost$ T | ValidTgts$ Creature | PrecostDesc$ Sokratic Dialogue | Replacements$ RPrevent | SpellDescription$ Until end of turn, target creature gains \"If this creature would deal combat damage to a player, prevent that damage. This creature's controller and that player each draw half that many cards, rounded down.\"\nSVar:RPrevent:Event$ DamageDone | ValidTarget$ Player | Prevent$ True | IsCombat$ True | ValidSource$ Card.Self | ReplaceWith$ Draw | Description$ If this creature would deal combat damage to a player, prevent that damage. This creature's controller and that player each draw half that many cards, rounded down.\nSVar:Draw:DB$ Draw | Defined$ CardController & ReplacedTarget | NumCards$ X\nSVar:X:ReplaceCount$DamageAmount/HalfDown" },
+  });
+  const cov = MT.Rules.coverage(dbN, 'sok');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(dbN);
+    const sok = H.add(s, 'A', 'sok', 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    for (let i = 0; i < 8; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    return { s, sok, bear, giant };
+  };
+  // 1) Activation : la créature ciblée gagne le remplacement (preuve : gRepl posé, aucun ✋)
+  const a = mk();
+  MT.Rules.action(a.s, 'A', { type: 'activate', id: a.sok, idx: 0 });
+  const it = a.s.stack[a.s.stack.length - 1];
+  if (!it) return 'capacité non posée sur la pile : ' + JSON.stringify(H.log(a.s, 3));
+  MT.Rules.action(a.s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: a.bear }] });
+  H.resolve(a.s);
+  if (!(a.s.cards[a.bear].gRepl || []).length) return 'aucun remplacement accordé : ' + JSON.stringify(H.log(a.s, 5));
+  if (H.log(a.s, 30).some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(H.log(a.s, 30).filter((l) => /✋/.test(l)));
+  // 2) 5 blessures de combat → prévenues, 2 cartes pour chaque joueur (moitié de 5 arrondie au bas)
+  let la = a.s.players.A.zones.library.length, lb = a.s.players.B.zones.library.length;
+  MT.Rules.dealDamage(a.s, a.s.cards[a.bear], 'A', { pid: 'B' }, 5, true);
+  if (a.s.players.B.life !== 20) return 'blessures de combat non prévenues : vie B = ' + a.s.players.B.life;
+  if (la - a.s.players.A.zones.library.length !== 2) return 'A pioche ' + (la - a.s.players.A.zones.library.length) + ' (2 attendues)';
+  if (lb - a.s.players.B.zones.library.length !== 2) return 'B pioche ' + (lb - a.s.players.B.zones.library.length) + ' (2 attendues)';
+  // 3) 3 blessures NON-combat : rien n'est prévenu, personne ne pioche
+  la = a.s.players.A.zones.library.length; lb = a.s.players.B.zones.library.length;
+  MT.Rules.dealDamage(a.s, a.s.cards[a.bear], 'A', { pid: 'B' }, 3, false);
+  if (a.s.players.B.life !== 17) return 'blessures non-combat prévenues à tort : vie B = ' + a.s.players.B.life;
+  if (a.s.players.A.zones.library.length !== la || a.s.players.B.zones.library.length !== lb) return 'pioche sur des blessures non-combat';
+  // 4) Une autre créature (non ciblée) inflige ses blessures de combat normalement
+  MT.Rules.dealDamage(a.s, a.s.cards[a.giant], 'A', { pid: 'B' }, 3, true);
+  if (a.s.players.B.life !== 14) return 'la créature non ciblée a été prévenue : vie B = ' + a.s.players.B.life;
+  // 5) Jusqu'à la fin du tour seulement : après le passage du tour, la créature frappe normalement
+  H.nextTurn(a.s);
+  if ((a.s.cards[a.bear].gRepl || []).length) return 'le remplacement survit à la fin du tour';
+  MT.Rules.dealDamage(a.s, a.s.cards[a.bear], 'A', { pid: 'B' }, 4, true);
+  if (a.s.players.B.life !== 10) return 'fin de tour : blessures encore prévenues, vie B = ' + a.s.players.B.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

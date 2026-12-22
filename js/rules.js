@@ -1449,6 +1449,17 @@
       if (cnv === 'Count$ChosenNumber') return { k: 'etbCtr', ctr: fgCtrNames(body.CounterType)[0], chosen: true };
       return null;
     }
+    // « If this creature would deal combat damage to a player, prevent that damage. This creature's controller
+    // and that player each draw half that many cards, rounded down. » (Sokrates, Athenian Teacher) : prévention du
+    // combat, puis pioche de la moitié pour le contrôleur de la source ET pour le joueur blessé (Forge Prevent$ True
+    // + ReplaceWith$ Draw, Defined$ CardController & ReplacedTarget, NumCards$ ReplaceCount$DamageAmount/HalfDown).
+    if (p.Event === 'DamageDone' && p.Prevent === 'True' && only(['ValidSource', 'ValidTarget', 'IsCombat', 'Prevent'])
+      && okSpec(p.ValidSource) && okSpec(p.ValidTarget) && /^(True|False)?$/.test(p.IsCombat || '')
+      && body && body.DB === 'Draw' && /^(?:CardController & ReplacedTarget|ReplacedTarget & CardController)$/.test(String(body.Defined || '').trim())
+      && Object.keys(body).every((k) => ['DB', 'Defined', 'NumCards'].includes(k))) {
+      const dh = val(body.NumCards);
+      if (dh && dh.keep) return { k: 'dmg', prevent: true, drawBoth: dh.keep };
+    }
     let r = null;
     // « Prevent all damage that would be dealt to … » / « that player gains no life instead » (Prevent$ True, sans ReplaceWith)
     if (p.Prevent === 'True' && !p.ReplaceWith) {
@@ -1679,10 +1690,12 @@
       if (em.src) { const sc0 = s.cards[em.src]; if (!sc0 || zoneOf(s, sc0.id) !== 'battlefield' || sc0.ctrl !== e.ctrl) continue; }
       if (em.forget === 'Battlefield' && e.fgMem) e.fgMem = e.fgMem.filter((i2) => s.cards[i2] && zoneOf(s, i2) === 'battlefield');
       for (const r of (e.fgRepl || [])) if (r.rp && r.rp.k === k) out.push([e, r.fg, r.rp, r.sc]); }
-    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgrep' && st.rp.k === k) {
-      if (st.rp.attachedToCreature && !(o.attachedTo && s.cards[o.attachedTo] && fgValid(s, o, 'Creature', { card: s.cards[o.attachedTo] }))) continue;
-      out.push([o, st.fg, st.rp, st.sc]);
-    } return out; }
+    for (const o of bfCards(s)) { // remplacements accordés par un effet (« It gains “If this creature would deal combat damage…” », Sokrates : Animate Replacements$)
+      for (const g of (o.gRepl || [])) if (g.rp && g.rp.k === k) out.push([o, g.p, g.rp, null]);
+      for (const st of info(s.db, o).statics) if (st.scope === 'fgrep' && st.rp.k === k) {
+        if (st.rp.attachedToCreature && !(o.attachedTo && s.cards[o.attachedTo] && fgValid(s, o, 'Creature', { card: s.cards[o.attachedTo] }))) continue;
+        out.push([o, st.fg, st.rp, st.sc]);
+      } } return out; }
   // Effet Forge « ForgetOnMoved$ Stack » / « ExileOnMoved$ Stack » : l'effet tombe quand la carte mémorisée
   // quitte la pile (Vexing Shusher : « le sort ciblé ne peut pas être contrecarré », jusqu'à ce qu'il quitte la pile).
   function fgCleanExMoved(s, id) {
@@ -8633,7 +8646,14 @@
       n = fgApplyN(n, replD);
     }
     if (n <= 0) { if (tgt.id && zoneOf(s, tgt.id) === 'battlefield') for (const [, , rr] of replD) if (rr.ctr) { const tc = s.cards[tgt.id]; if (tc && !ctrLocked(s, tc, rr.ctr)) addCtr(s, tc, rr.ctr, rr.num != null ? rr.num : nPre); }
-      L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []);
+      // « … prevent that damage. This creature's controller and that player each draw half that many cards, rounded down. » (Sokrates)
+      let drew = false;
+      { const dhR = replD.find(([, , rr]) => rr.prevent && rr.drawBoth);
+        if (dhR && nPre > 0 && s.players) { const k = dhR[2].drawBoth === 'up' ? Math.ceil(nPre / 2) : Math.floor(nPre / 2);
+          const who = [...new Set([(src && src.ctrl) || srcCtrl, tgt.pid])].filter((q) => q && s.players[q] && !s.players[q].lost);
+          if (k > 0 && who.length) { for (const q of who) St().draw(s, q, k); drew = true;
+            L(s, srcCtrl, `Les blessures de §0 sont prévenues : ${who.map((q) => pn(s, q)).join(' et ')} pioche${who.length > 1 ? 'nt chacun' : ''} ${k} carte(s) (moitié de ${nPre}, arrondie au bas).`, src ? [src.key] : []); } } }
+      if (!drew) L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []);
       const reflR = replD.find(([, , rr]) => rr && rr.refl); // « When damage is prevented this way, CARDNAME deals that much damage to any other target »
       if (reflR) { const o0 = reflR[0], rx = reflR[2].refl;
         if (o0 && o0.id && zoneOf(s, o0.id) === 'battlefield') {
@@ -9173,10 +9193,10 @@
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound', 'ForgetOtherRemembered', 'NoMoveRevealed'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
     Attach: ['Object', 'Choices', 'ChoiceTitle', 'RememberAttached'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled', 'PlayerTurn'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
-    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes'],
+    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'Replacements', 'Planeswalker', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes', 'Abilities', 'Planeswalker'],
     Earthbend: ['Num', 'Exhaust', 'PlayerTurn'], Assimilate: ['TgtZone', 'ValidTgts', 'ValidTgtsDesc'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'RepeatTypesFrom', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered', 'DefinedCards', 'UseImprinted', 'Zone', 'ChooseOrder', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage', 'NextTurnForEachPlayer'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'WithTotalCMC', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'RememberMovedToZone', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair', 'Choser'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'DefinedName', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'AddSVars', 'AddTriggers', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription', 'PumpDuration', 'WithCountersType', 'WithCountersAmount', 'AttachedTo', 'TokenRemembered'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'RevealOptional', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder', 'WithCounters', 'WithCountersAmount', 'WithTotalCMC', 'PrimaryPrompt', 'Imprint', 'RememberRevealed', 'RememberMovedToZone', 'GainControl', 'FaceDown', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'WithDifferentPowers', 'ForEachColorPair', 'Choser'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount', 'RememberKept', 'RememberMoved'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['ETB', 'Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer', 'EvenOddResults', 'MaxRollsResults', 'SubsForEach', 'NoteDoubles', 'ToVisitYourAttractions', 'UseHighestRoll', 'StoreResults', 'RerollResults'],
@@ -10917,6 +10937,7 @@
       if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^(?:Enchant|Bloodthirst):/i.test(k.trim()) || fgKwKey(k))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
+      if (api === 'Animate' && p.Replacements && !String(p.Replacements).split(' & ').every((n0) => { const v = sc.svar[n0.trim()], r0 = v && fgParams(v); return r0 && fgRepl(sc, r0); })) return 'param Animate.Replacements';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { const nmodes = [p.RepeatPlayers, p.RepeatCards, p.RepeatTypesFrom, p.DefinedCards].filter(Boolean).length; if (!p.RepeatSubAbility || nmodes !== 1) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|TargetedAndYou|Targeted|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; if (p.DefinedCards && !String(p.DefinedCards).split(' & ').every((x) => /^(?:DirectRemembered|RememberedLKI?|Targeted)$/.test(x.trim()) || /^Remembered\.[A-Za-z0-9_+.-]+$/.test(x.trim()))) return 'repeat ' + p.DefinedCards; if (p.RepeatTypesFrom) { const m = /^Valid(Library|Graveyard|Hand|Exile|Battlefield|Permanent)\s+(.+)$/.exec(String(p.RepeatTypesFrom).trim()); if (!m || !fgKnown(m[2])) return 'filtre ' + p.RepeatTypesFrom; } const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.PumpDuration && p.PumpDuration !== 'EOT') || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
@@ -13871,6 +13892,13 @@
           const gActs = p.Abilities ? fgAnimActs(sc, p.Abilities) : null;
           const gStat = p.staticAbilities ? fgAnimStatics(sc, p.staticAbilities) : null;
           const adur = p.Duration === 'UntilYourNextTurn'; // « jusqu'à ton prochain tour » (Nissa, Wrenn and Realmbreaker) : survit au nettoyage de fin de tour
+          // Replacements$ <SVar> : le script accorde un remplacement à la carte (« It gains “If this creature would
+          // deal combat damage to a player, prevent that damage…” », Sokrates) — lu par fgRepls jusqu'à la fin du tour.
+          const gRepl = [];
+          if (p.Replacements) for (const nmR of String(p.Replacements).split(' & ')) {
+            const v0 = sc.svar[nmR.trim()], r0 = v0 && fgParams(v0), rp0 = r0 && fgRepl(sc, r0);
+            if (rp0) gRepl.push({ p: r0, rp: rp0 });
+          }
           const PT_KEYS = ['DB', 'Defined', 'Power', 'Toughness', 'Duration', 'IfDesc', 'SpellDescription', 'SubAbility'];
           for (const c of list) {
             // Une sous-capacité qui ne fixe que la F/E ne doit pas effacer l'ajout de type du nœud précédent
@@ -13888,6 +13916,7 @@
               if (kwsSt.length) c.anim.stKws = kwsSt;
               if (mdSt.length) c.anim.stModes = mdSt;
             }
+            if (gRepl.length) { c.gRepl = gRepl; c.gReplEot = temp; } // remplacement accordé (Sokrates) : retiré au nettoyage de fin de tour
             c.animT = !adur && p.Duration !== 'Permanent' && !asp; // animation temporaire retirée au nettoyage de fin de tour
             if (durY) c.animDur = { pid: ctrl, n: s.turn ? s.turn.n : 0 }; // « until your next turn » : rendu au début du prochain tour du contrôleur
             if (gActs && gActs.length) c.anim.acts = gActs; // capacités accordées (Abilities$ : trésor « {T}, Sacrifice … »)
@@ -27508,7 +27537,7 @@
       L(s, pen.ctrl, `§0 n'a pas été lancée ce tour-ci : la capacité a infligé ${pen.dmg} blessure(s) à chaque adversaire.`, [pen.ctxKey], 'sys');
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.crewers = null; c.crewBy = null; c.saddled = false; c.saddlers = null; c.bkTxt = null; c.regen = 0; c.prevShield = 0; c.noBlockCol = null; c.noBlockSnow = null; if (c.rdrShield) c.rdrShield = null; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.gReplEot) { c.gRepl = null; c.gReplEot = false; } /* remplacement accordé jusqu'à la fin du tour (Animate Replacements$) : retiré au nettoyage */ if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.crewers = null; c.crewBy = null; c.saddled = false; c.saddlers = null; c.bkTxt = null; c.regen = 0; c.prevShield = 0; c.noBlockCol = null; c.noBlockSnow = null; if (c.rdrShield) c.rdrShield = null; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     // octroi temporaire hors du champ de bataille : « gains encore until end of turn » sur une carte du cimetière (Araumi)
     for (const q of s.order) if (s.players[q]) for (const z of ['hand', 'graveyard', 'exile', 'library']) for (const id of (s.players[q].zones[z] || [])) { const c = s.cards[id]; if (c && c.grantTmp) c.grantTmp = null; }
     for (const q of s.order) if (s.players[q]) { const pp = s.players[q]; pp.prevShield = 0; pp.srcShields = []; if (pp.lifeLock && pp.lifeLock.until === 'turn') { pp.lifeLock = null; L(s, q, `Les points de vie de ${pn(s, q)} peuvent de nouveau changer (fin du tour).`, [], 'sys'); } }
