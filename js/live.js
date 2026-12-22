@@ -126,7 +126,8 @@
   }
   function choisirRadio(key) {
     const st = STATIONS.find((x) => x.key === key);
-    if (!st || !dispo(etat.net)) return;
+    if (!st) return;
+    // Sans salle (salon d'attente), la radio s'écoute en local ; on la partage dès qu'une salle est là.
     // Le clic est un geste utilisateur : on démarre le son tout de suite chez soi.
     etat.radio = { key: st.key, name: st.name, url: st.url, playing: true, by: '', at: Date.now() };
     etat.radioSignalee = false;
@@ -137,14 +138,15 @@
     a.load();
     lancerSon(true);
     onChange();
+    if (!dispo(etat.net)) return;
     const p = etat.net.live({ op: 'radio', station: key });
     if (p && p.catch) p.catch(() => { notifier('Radio : le serveur est injoignable.'); });
   }
   function couperRadio() {
-    if (!dispo(etat.net)) return;
     etat.radio = radioVide();
     arreterAudio();
     onChange();
+    if (!dispo(etat.net)) return;
     const p = etat.net.live({ op: 'radio', station: '' });
     if (p && p.catch) p.catch(() => {});
   }
@@ -426,6 +428,7 @@
   function attacher(n, pseudo) {
     if (etat.net === n) { etat.pseudo = String(pseudo || ''); return; }
     if (etat.net) detacher();
+    else if (etat.radio.playing) { etat.radio = radioVide(); arreterAudio(); } // radio locale du salon : on l'arrête en entrant dans une salle
     etat.net = n || null;
     etat.pseudo = String(pseudo || '');
     etat.radio = radioVide();

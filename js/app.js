@@ -7076,9 +7076,11 @@
     const enJeu = !!(inGame && $('#game') && !$('#game').hidden);
     const fold = (id, label, level, sub) => ({ fold: id, label, level, sub: !!sub, open: optFoldOpen(id) });
     const items = [];
-    // Vocal intégré et radio web commune : uniquement dans une salle serveur (pas en mode pair-à-pair)
-    if (net && MT.Live && typeof net.live === 'function') {
+    // Vocal intégré et radio web commune : visibles aussi dans le salon avant d'entrer dans une salle
+    // (radio écoutable en local ; en mode pair-à-pair sans serveur, on masque comme avant).
+    if (MT.Live && (!net || typeof net.live === 'function')) {
       const live = MT.Live;
+      const liveDispo = !!(net && typeof net.live === 'function');
       const vs = live.etatVocal();
       const rad = live.etatRadio();
       items.push(fold('voice', '🎙 Vocal', 0));
@@ -7090,7 +7092,7 @@
           items.push({ check: vs.muted, label: 'Couper mon micro', hint: vs.muted ? 'Les autres ne t’entendent plus.' : 'Ton micro est ouvert.', fn: () => live.basculerMute() });
           items.push({ label: 'Quitter le vocal', fn: () => live.quitterVocal() });
         } else {
-          items.push({ check: false, label: vs.connecting ? 'Activation du micro…' : 'Rejoindre le vocal', hint: 'Ton micro sera utilisé ; tout le monde dans la salle t’entend.', fn: () => live.rejoindreVocal() });
+          items.push({ check: false, label: vs.connecting ? 'Activation du micro…' : 'Rejoindre le vocal', hint: liveDispo ? 'Ton micro sera utilisé ; tout le monde dans la salle t’entend.' : 'Crée ou rejoins une salle pour utiliser le vocal.', fn: () => live.rejoindreVocal() });
         }
         if (vs.error) items.push({ label: vs.error, cls: 'dim', fn: () => {} });
       }
