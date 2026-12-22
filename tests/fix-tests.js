@@ -51924,5 +51924,51 @@ t('Emeritus of Ideation : à l’attaque, exiler 8 cartes du cimetière pour dev
   return true;
 });
 
+// Ethereal Valkyrie : « Whenever this creature enters or attacks, draw a card, then exile a card from your
+// hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}. » (DB$ Draw →
+// ChangeZone | Origin$ Hand | Destination$ Exile | ExileFaceDown$ True | Mandatory$ True | Foretold$ True |
+// ForetoldCost$ True). La carte exilée est face cachée, marquée foretold, et lançable UNIQUEMENT à un tour
+// ultérieur pour son coût de mana réduit de {2}.
+t('Ethereal Valkyrie : pioche puis exile face cachée une carte de la main, foretold au coût de mana − {2}', () => {
+  const FO = "Name:Ethereal Valkyrie\nK:Flying\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ DBDraw | TriggerDescription$ Whenever CARDNAME enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}. (On a later turn, you may cast it for its foretell cost, even if this creature has left the battlefield.)\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ DBDraw | Secondary$ True | TriggerDescription$ Whenever CARDNAME enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}. (On a later turn, you may cast it for its foretell cost, even if this creature has left the battlefield.)\nSVar:DBDraw:DB$ Draw | SubAbility$ DBExile\nSVar:DBExile:DB$ ChangeZone | Origin$ Hand | Destination$ Exile | ChangeType$ Card | ChangeNum$ 1 | ExileFaceDown$ True | Mandatory$ True | Foretold$ True | ForetoldCost$ True";
+  const TXT = "Flying\nWhenever this creature enters or attacks, draw a card, then exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by {2}. (On a later turn, you may cast it for its foretell cost, even if this creature has left the battlefield.)";
+  const db2 = Object.assign({}, db, {
+    ev: { key: 'ev', name: 'Ethereal Valkyrie', type: 'Creature — Spirit Angel', cost: '{4}{W}{U}', cmc: 6,
+      power: '4', toughness: '4', loyalty: null, layout: 'normal', text: TXT, forge: FO },
+  });
+  const cov = MT.Rules.coverage(db2, 'ev');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const hill = H.add(s, 'A', k('Hill Giant'), 'hand'); // {3}{R} → coût de prédiction {1}{R}
+  const drawn = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const ev = H.add(s, 'A', 'ev', 'hand');
+  H.act(s, 'A', { type: 'cast', id: ev, free: true });
+  H.resolve(s);
+  if (H.zone(s, ev) !== 'battlefield') return 'la Valkyrie n’est pas arrivée en jeu (' + H.zone(s, ev) + ')';
+  if (!s.players.A.zones.hand.includes(drawn)) return 'la carte n’a pas été piochée';
+  if (!s.players.A.search) return 'aucune fenêtre de choix pour exiler une carte de la main';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: hill });
+  if (H.zone(s, hill) !== 'exile') return 'la carte choisie n’est pas en exil (' + H.zone(s, hill) + ')';
+  if (!s.cards[hill].faceDown) return 'la carte exilée n’est pas face cachée';
+  if (s.cards[hill].foretold !== s.turn.n) return 'foretold = ' + s.cards[hill].foretold + ' (tour ' + s.turn.n + ' attendu)';
+  if (s.cards[hill].foretoldCost !== '{1}{R}') return 'coût de prédiction = ' + s.cards[hill].foretoldCost + ' ({1}{R} attendu)';
+  const same = MT.Rules.castCheck(s, 'A', hill, { force: true });
+  if (same.ok && same.way && same.way.alt === 'foretell') return 'prédite lançable le tour même de la prédiction';
+  H.nextTurn(s); // on quitte le tour de la prédiction
+  let g = 0; while (s.turn.pid !== 'A' && g++ < 5) H.nextTurn(s);
+  if (s.turn.n <= 3) return 'le tour n’a pas avancé';
+  H.add(s, 'A', k('Mountain'), 'battlefield');
+  H.add(s, 'A', k('Mountain'), 'battlefield');
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', hill);
+  if (!chk.ok) return 'prédite non lançable au tour suivant : ' + chk.why;
+  if (!(chk.way && chk.way.alt === 'foretell') || chk.way.cost !== '{1}{R}') return 'voie/coût de prédiction : ' + JSON.stringify(chk.way && { alt: chk.way.alt, cost: chk.way.cost });
+  H.act(s, 'A', { type: 'cast', id: hill, alt: 'foretell' });
+  H.resolve(s);
+  if (H.zone(s, hill) !== 'battlefield') return 'la carte prédite n’est pas arrivée en jeu (' + H.zone(s, hill) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
