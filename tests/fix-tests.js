@@ -56883,5 +56883,38 @@ t('Friday — Labyrinth Raptor : attaque avec menace bloquée → le défenseur 
   return true;
 });
 
+// Friday — Lena, Selfless Champion : filtre Forge « Creature.YouCtrl+powerLTY » (SVar Y:Count$CardPower).
+// Le filtre était accepté sans être testé (fgValid rendait true pour tout powerLT*) : la capacité
+// sacrifiait Lena puis donnait l'indestructible à TOUTES les créatures, y compris celles de force ≥ 3.
+t('Friday — Lena, Selfless Champion : indestructible seulement aux créatures de force inférieure ; ETB = 1 jeton par créature non-jeton', () => {
+  // 1) déclencheur d'arrivée : un jeton Soldat par créature non-jeton contrôlée (Lena comprise = 3)
+  let s = H.game(db);
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const lena = H.add(s, 'A', k('Lena, Selfless Champion'), 'hand');
+  MT.State._.moveCard(s, 'A', lena, { zone: 'battlefield', pid: 'A' }, true);
+  if (!(s.stack || []).length) return 'aucun déclencheur d’arrivée pour Lena';
+  H.resolve(s);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token).length;
+  if (tok !== 3) return '3 jetons Soldat attendus (2 créatures + Lena) : ' + tok;
+  // 2) capacité activée : sacrifice de Lena (3/3) → force < 3 seulement
+  s = H.game(db);
+  const l2 = H.add(s, 'A', k('Lena, Selfless Champion'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // 2/2 → oui
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield'); // 3/3 → non (3 n'est pas < 3)
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); // 1/1 → oui
+  const acts = MT.Rules.info(s.db, s.cards[l2]).acts || [];
+  const idx = acts.findIndex((a) => /indestructible/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité indestructible absente : ' + JSON.stringify(acts);
+  H.act(s, 'A', { type: 'activate', id: l2, idx, targets: [] });
+  H.resolve(s);
+  if (H.zone(s, l2) !== 'graveyard') return 'Lena devait être sacrifiée (zone : ' + H.zone(s, l2) + ')';
+  const kw = (id) => !!MT.Rules.kwOf(s, s.cards[id]).indestructible;
+  if (!kw(bear)) return 'Grizzly Bears (2/2) devait gagner l’indestructible';
+  if (!kw(elf)) return 'Llanowar Elves (1/1) devait gagner l’indestructible';
+  if (kw(giant)) return 'Hill Giant (3/3) ne devait PAS gagner l’indestructible (force égale, pas inférieure)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

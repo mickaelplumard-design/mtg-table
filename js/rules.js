@@ -1121,7 +1121,7 @@
         const chCard = (src && (src.chosenCards || src.lkiChosen || (src.selfId && s.cards[src.selfId] && s.cards[src.selfId].chosenCards))) || [];
         if (x === 'nonChosenCard') { return !chCard.includes(c.id); }
         if (x === 'ChosenCard' || x === 'ChosenCardStrict') { return chCard.includes(c.id); }
-        if (x === 'NotDefinedTargeted' || /^powerLT/.test(x)) return true; // filtré plus finement dans ChooseCard (Kamiz)
+        if (x === 'NotDefinedTargeted') return true; // filtré plus finement dans ChooseCard (Kamiz)
         if (x === 'IsTriggerRemembered') { const mem = (src && src.fgMem) || []; return mem.includes(c.id) || (!!src && !!src.selfId && c.id === src.selfId); } // Kelsien : « when that creature dies this turn »
         // types de terrain de base lus comme propriété (« Card.Plains », Knight of the White Orchid)
         if (/^(Plains|Island|Swamp|Mountain|Forest)$/.test(x)) return new RegExp('\\b' + x + '\\b').test(i.type);
@@ -1152,19 +1152,25 @@
         if (x === 'withoutSuspend') return !(c.suspended && zoneOf(s, c.id) === 'exile'); // filtre Forge : « Card.withoutSuspend » (Sinister Concierge, Taigam)
         if ((m = x.match(/^without([A-Z][A-Za-z]+)$/))) return !kwOf(s, c)[m[1].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()]; // « Creature.withoutFlying » (Cloud Dragon)
         if ((m = x.match(/^with([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()];
-        if ((m = x.match(/^(power|toughness|cmc|totalPT)_?(GE|LE|EQ|GT|LT)X$/))) { // « Creature.OppCtrl+powerGTX » (Éowyn) : X = SVar:X du script de la source
-          let xv = null;
-          if (o && o.x != null) xv = +o.x;
-          else {
-            const scard = src && src.key ? src : (src && src.id && s.cards[src.id] ? s.cards[src.id] : null);
-            const d0 = scard && s.db[scard.key] ? s.db[scard.key] : null;
-            const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
-            if (sc0 && sc0.svar && sc0.svar.X != null) { try { xv = fgAmount(s, Object.assign({}, it0 || {}, { ctrl: (scard || src).ctrl, src: scard || src }), sc0, 'X', { me: scard || src, src: scard || src, lki: [] }); } catch (e) { xv = null; } }
-            if (xv == null) xv = (src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0);
-          }
+        if ((m = x.match(/^(power|toughness|cmc|totalPT)_?(GE|LE|EQ|GT|LT)(.+)$/))) { // « Creature.OppCtrl+powerGTX » (Éowyn), « powerLTY » (Lena) : nombre, X ou SVar nommé du script source
+          if (/^(toughness|power)$/.test(m[3])) return true; // « powerLTtoughness » traité plus haut
           const pv0 = pt(s, c);
           const v = m[1] === 'cmc' ? ((s.db[c.key] || {}).cmc || 0) : m[1] === 'power' ? pv0.p : m[1] === 'toughness' ? pv0.t : pv0.p + pv0.t;
-          return fgCmp(v, m[2], xv);
+          if (/^\d+$/.test(m[3])) return fgCmp(v, m[2], +m[3]);
+          let xv = null;
+          if (m[3] === 'X' && o && o.x != null) xv = +o.x;
+          const scard = src && src.key ? src : (src && src.id && s.cards[src.id] ? s.cards[src.id] : null);
+          const d0 = scard && s.db[scard.key] ? s.db[scard.key] : null;
+          const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
+          if (xv == null && sc0 && sc0.svar && sc0.svar[m[3]] != null) {
+            const raw = String(sc0.svar[m[3]]).trim();
+            // dépend d'une cible (Kamiz : Targeted$CardPower) : filtré par ChooseCard, pas ici
+            if (/^(?:Parent)?Targeted\$|^Triggered(?:Card|Attacker|Blocker)?\$/.test(raw)) return true;
+            try { xv = fgAmount(s, Object.assign({}, it0 || {}, { ctrl: (scard || src).ctrl, src: scard || src }), sc0, m[3], { me: scard || src, src: scard || src, lki: [] }); } catch (e) { xv = null; }
+          }
+          if (xv == null && m[3] === 'X') xv = (src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0);
+          if (xv == null) return true; // SVar absent : permissif
+          return fgCmp(v, m[2], +xv);
         }
         if ((m = x.match(/^(power|toughness|cmc|totalPT)_?(GE|LE|EQ|GT|LT)(\d+)$/))) {
           const pv1 = pt(s, c);
