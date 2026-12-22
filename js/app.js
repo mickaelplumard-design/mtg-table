@@ -3747,10 +3747,10 @@
       if (ninOk) pileTag += '<span class="nin-badge" title="Ninjutsu de commandant possible maintenant : renvoie un attaquant non bloqué en main">🥷</span>';
       if (cls.includes('playable')) cls.push('cmd-ok');
     }
-    if (where === 'bf' && myChoice() && (myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) cls.push('targetable');
+    if (where === 'bf' && myChoice() && (((myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) || (myChoice().kind === 'pickBf' && pickBfIds(myChoice()).includes(id)))) cls.push('targetable');
     // Station : la créature à engager se choisit directement sur le plateau
     if (where === 'bf' && myChoice() && myChoice().op && myChoice().op.op === 'station' && (myChoice().options || []).includes(id)) cls.push('targetable');
-    if (where === 'hand' && myChoice() && (myChoice().kind === 'discard' || /[|]disc$/.test(myChoice().filter || ''))) cls.push('targetable');
+    if (where === 'hand' && myChoice() && (myChoice().kind === 'discard' || /[|]disc$/.test(myChoice().filter || '') || (myChoice().kind === 'pickBf' && pickBfIds(myChoice()).includes(id)))) cls.push('targetable');
     // Vu depuis une zone (exil, cimetière) : signaler les cartes réellement jouables MAINTENANT
     // (une carte « réserve » de l'exil adverse n'est jouable que pendant ton tour)
     if (where === 'grid' && V.phase === 'game' && altOf(id)) cls.push('castable');
@@ -4295,6 +4295,24 @@
   let shimCache = null;
   function shim() { if (!shimCache || shimCache.V !== V || shimCache.DB !== DB) shimCache = { V, DB, s: Object.assign({}, V, { db: DB }) }; return shimCache.s; }
   const myChoice = () => V && (V.choices || []).find((ch) => ch.pid === PID);
+  // Choix non destructif sur une carte (askPick : marqueurs, populate, terrain à poser…).
+  // Le moteur envoie la liste exacte `ids` ; les anciennes sauvegardes sans `ids` retombent
+  // sur les cartes visibles de la zone demandée, filtrées par le type cité dans la question.
+  const pickBfIds = (ch) => {
+    if (!ch || ch.kind !== 'pickBf' || !V) return [];
+    if (Array.isArray(ch.ids) && ch.ids.length) return ch.ids;
+    const p = V.players && V.players[ch.pid]; if (!p) return [];
+    const z = ch.zone || 'battlefield';
+    const ids = (((p.zones || {})[z]) || []).slice();
+    const q = String(ch.q || '');
+    return ids.filter((id) => {
+      const c = V.cards && V.cards[id]; if (!c) return false;
+      if (z === 'battlefield' && !ch.anyCtrl && c.ctrl !== ch.pid) return false;
+      if (/créature/i.test(q) && !R().isCreature(DB, c)) return false;
+      if (/terrain/i.test(q) && !R().isType(DB, c, 'Land')) return false;
+      return true;
+    });
+  };
   // Mana disponible : réserve du joueur (p.pool, y compris l'incolore {C}) + sources cochées.
   // Renvoie les symboles colorés manquants et le générique restant à couvrir.
   function manqueMana(sel, srcs, costTxt) {
@@ -5451,6 +5469,14 @@
           try { tx = R().frSentence(V, it.key, tx) || frAbil(tx); } catch (e) { tx = frAbil(tx); }
           tx = String(tx).replace(/CARDNAME|~/g, cname(it.key)).slice(0, 200);
           return `<button ${k >= 0 ? 'disabled' : `data-order="${esc(it.sid)}"`} class="${k >= 0 ? 'primary' : ''}" data-key="${esc(it.key)}">${k >= 0 ? `<b>${k + 1}. ${esc(cname(it.key))}</b>` : `<b>${esc(cname(it.key))}</b>`}<span class="ch-tx">${esc(tx)}</span></button>`; }).join('')}</div>`;
+    } else if (myChoice() && myChoice().kind === 'pickBf') {
+      big = true; const ch = myChoice();
+      const ids = pickBfIds(ch);
+      h = `<div>❓ ${manaTxt(ch.q)}</div><div class="row pick-opts imgs">${ids.map((id) => {
+        const cc = V.cards && V.cards[id]; const dd0 = cc ? (DB[cc.key] || {}) : null;
+        const im = dd0 ? (dd0.img || '') : '';
+        return `<button class="mvopt" data-pickid="${esc(id)}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(cc ? cname(cc.key) : '?')}</span></button>`;
+      }).join('')}</div>`;
     } else if (myChoice() && myChoice().kind === 'pick') {
       big = true; const ch = myChoice();
       // Choix portant sur des cartes (ou étiqueté) : on montre l'image, comme les menus à options multiples
@@ -6604,6 +6630,7 @@
     const c = V.cards[id];
     if (targeting && zone === 'battlefield') { toggleTarget({ id }); return; }
     const ch = myChoice();
+    if (ch && ch.kind === 'pickBf' && pickBfIds(ch).includes(id)) { act({ type: 'choose', cid: ch.cid, id }); return; }
     if (ch && (((ch.kind === 'discard' || /[|]disc$/.test(ch.filter || '')) && zone === 'hand') || ((ch.kind === 'sacrifice' || ch.kind === 'bounce') && zone === 'battlefield' && c.ctrl === PID))) {
       act({ type: 'choose', cid: ch.cid, id }); return;
     }
@@ -6723,6 +6750,8 @@
     }
     const pk = e.target.closest('[data-pick], [data-pickv]');
     if (pk) { const ch = myChoice(); const v = pk.dataset.pickv || ($('#pickVal') && $('#pickVal').value); if (ch && v) act({ type: 'choose', cid: ch.cid, value: v }); return; }
+    const pickId = e.target.closest('[data-pickid]');
+    if (pickId) { const ch = myChoice(); if (ch && ch.kind === 'pickBf') act({ type: 'choose', cid: ch.cid, id: pickId.dataset.pickid }); return; }
     const ab2 = e.target.closest('[data-ask]');
     if (ab2) { const ch = myChoice(); if (ch) act({ type: 'choose', cid: ch.cid, answer: ab2.dataset.ask === '1' }); return; }
     const ub = e.target.closest('[data-unstack]');

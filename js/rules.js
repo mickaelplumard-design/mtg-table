@@ -5664,7 +5664,7 @@
     if (!pool.length) { warn(s, pid, `${q} : aucune carte possible.`); return; }
     if (pool.length === 1) { fn(pool[0].id); return; }
     s.choices = s.choices || []; s.nextCid = (s.nextCid || 0) + 1;
-    const ch = { cid: 'h' + s.nextCid, pid, kind: 'pickBf', q, ok: okFn, zone: z, anyCtrl: !!anyCtrl, then: { op: 'cb', fn } };
+    const ch = { cid: 'h' + s.nextCid, pid, kind: 'pickBf', q, ok: okFn, ids: pool.map((c) => c.id), zone: z, anyCtrl: !!anyCtrl, then: { op: 'cb', fn } };
     s.choices.push(ch);
     L(s, pid, `✋ ${pn(s, pid)} : ${q}`, [], 'manual');
   }
@@ -5699,7 +5699,8 @@
     const c = s.cards[id];
     if (ch.kind === 'pickBf') { // choix non destructif (populate, marqueurs, …)
       const loc0 = St().locate(s, id) || {};
-      if (!c || !ch.ok(c) || loc0.zone !== (ch.zone || 'battlefield') || (loc0.zone === 'battlefield' && c.ctrl !== pid && !ch.anyCtrl)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
+      const okPick = typeof ch.ok === 'function' ? !!ch.ok(c) : (!Array.isArray(ch.ids) || ch.ids.includes(id));
+      if (!c || !okPick || loc0.zone !== (ch.zone || 'battlefield') || (loc0.zone === 'battlefield' && c.ctrl !== pid && !ch.anyCtrl)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
       s.choices = s.choices.filter((x) => x !== ch);
       L(s, pid, `${pn(s, pid)} choisit §0.`, [c.key]);
       if (ch.then && ch.then.op === 'cb') ch.then.fn(id);
