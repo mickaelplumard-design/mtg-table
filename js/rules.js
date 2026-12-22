@@ -667,6 +667,17 @@
           if (!(s.turn && s.castsT && s.castsT.n === s.turn.n && (s.castsT.by || []).includes(o.pid))) return false; }
         if (props.includes('attackedWithCreaturesThisTurn')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
           if (!(s.turn && s.players[o.pid] && s.players[o.pid].atkTurn === s.turn.n)) return false; }
+        // « Player.Opponent+IsCorrupted » (Phyrexian Atlas, Feed the Infection) / « Opponent.IsCorrupted » :
+        // un joueur corrompu a trois marqueurs poison ou plus
+        if (props.some((x) => /^!?IsCorrupted$/.test(x))) {
+          if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
+          if (props.includes('Opponent') && you) return false;
+          if (props.includes('You') && !you) return false;
+          const cor = ((s.players[o.pid] || {}).poison || 0) >= 3;
+          if (props.includes('IsCorrupted') && !cor) return false;
+          if (props.includes('!IsCorrupted') && cor) return false;
+          return true;
+        }
         // « Player.EnchantedBy » (Maddening Hex) : le joueur enchanté par l'aura source
         if (props.includes('EnchantedBy') || props.includes('!EnchantedBy')) {
           const sc0 = src && (s.cards[src.id] || src);
@@ -12146,6 +12157,12 @@
           const mTCD = /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\.(.+)$/.exec(d0);
           if (mTCD) { // « Defined$ TriggeredCardLKICopy.Spider » (Aunt May) : la carte du déclencheur, filtrée
             if (tc && fgValid(s, me, mTCD[1], { card: tc })) add({ card: tc });
+            continue;
+          }
+          const mIC = /^((?:Player\.)?(?:You|Opponent|Other|Player(?:\.(?:Opponent|Other))?))[.+]!?IsCorrupted$/.exec(d0);
+          if (mIC) { // « Player.Opponent+IsCorrupted » (Phyrexian Atlas) / « Opponent.IsCorrupted » (Feed the Infection, Ixhel) : 3+ marqueurs poison
+            const neg = /!IsCorrupted$/.test(d0);
+            for (const o of defd(mIC[1])) if (o.pid && ((((s.players[o.pid] || {}).poison || 0) >= 3) !== neg)) add(o);
             continue;
           }
           if (/^(?:You|Opponent|Player)\.(?:NonActive|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|descended|withMostLife|attackedYouTheirLastTurn|IsCorrupted)$/.test(d0)) {

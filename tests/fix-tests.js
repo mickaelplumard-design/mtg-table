@@ -52767,5 +52767,40 @@ t("Orcus, Prince of Undeath : modes du Charm, plafond de valeur de mana totale X
   if (!MT.Rules.kwOf(r.s, r.s.cards[r.elves]).haste) return 'la carte choisie devait gagner la célérité même en arrêtant la recherche';
   return true;
 });
+// 1107. Phyrexian Atlas : « Corrupted — Whenever this artifact becomes tapped, each opponent who has three or
+// more poison counters loses 1 life ». Le filtre de joueur Forge « IsCorrupted » (3+ marqueurs poison) manquait :
+// fgDefOk/fgKnown/defd refusaient « Player.Opponent+IsCorrupted » (et « Opponent.IsCorrupted »), donc le
+// déclencheur entier partait en ✋ et personne ne perdait de vie. Le contrôleur n'est jamais visé.
+t("Phyrexian Atlas : IsCorrupted — chaque adversaire à 3+ poison perd 1 PV quand l'artefact devient engagé", () => {
+  const FORGE = "Name:Phyrexian Atlas\nManaCost:3\nTypes:Artifact\nA:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.\nT:Mode$ Taps | ValidCard$ Card.Self | Execute$ TrigDrain | TriggerDescription$ Corrupted — Whenever CARDNAME becomes tapped, each opponent with three or more poison counters loses 1 life.\nSVar:TrigDrain:DB$ LoseLife | Defined$ Player.Opponent+IsCorrupted | LifeAmount$ 1";
+  const dbA = Object.assign({}, db, {
+    atlas: { key: 'atlas', name: 'Phyrexian Atlas', type: 'Artifact', cost: '{3}', cmc: 3, layout: 'normal',
+      text: "{T}: Add one mana of any color.\nCorrupted — Whenever this artifact becomes tapped, each opponent who has three or more poison counters loses 1 life.",
+      forge: FORGE },
+  });
+  const cov = MT.Rules.coverage(dbA, 'atlas');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(dbA);
+  const id = H.add(s, 'A', 'atlas', 'battlefield');
+  s.players.A.poison = 4; // le contrôleur corrompu n'est jamais visé
+  s.players.B.poison = 3;
+  s.players.C.poison = 2;
+  H.act(s, 'A', { type: 'tapMana', id, color: 'G' });
+  H.resolve(s);
+  if ((s.log || []).some((e) => /À faire à la main/i.test(String(e.text || e.msg || '')))) return 'le déclencheur devait être joué par Forge, sans ✋ : ' + JSON.stringify((s.log || []).map((e) => e.text || e.msg).filter((x) => /à la main/i.test(String(x))));
+  if (!s.cards[id].tapped) return 'l’artefact devait être engagé';
+  if (s.players.B.life !== 19) return 'B (3 poison) devait perdre 1 PV, vie ' + s.players.B.life;
+  if (s.players.C.life !== 20) return 'C (2 poison) ne devait pas perdre de PV, vie ' + s.players.C.life;
+  if (s.players.A.life !== 20) return 'A (contrôleur) ne devait pas perdre de PV, vie ' + s.players.A.life;
+  // 2) sans adversaire corrompu : aucun effet
+  const s2 = H.game3(dbA);
+  const id2 = H.add(s2, 'A', 'atlas', 'battlefield');
+  s2.players.B.poison = 2; s2.players.C.poison = 0;
+  H.act(s2, 'A', { type: 'tapMana', id: id2, color: 'G' });
+  H.resolve(s2);
+  if (s2.players.B.life !== 20 || s2.players.C.life !== 20) return 'aucun adversaire corrompu : personne ne devait perdre de PV';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
