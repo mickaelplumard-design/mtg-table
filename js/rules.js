@@ -4914,6 +4914,7 @@
       else if (w === 'permanent' || w === 'permanents') ok = !/\b(Instant|Sorcery)\b/.test(i.type);
       else if (w === 'tapped') ok = !!c.tapped;               // « the number of tapped artifacts you control » (Alibou)
       else if (w === 'untapped') ok = !c.tapped;
+      else if (w === 'token' || w === 'tokens') ok = !!c.token;
       else if (w === 'card' || w === 'cards') ok = true;
       else {
         ok = new RegExp('\\b' + w.replace(/s$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?\\b', 'i').test(i.type);
@@ -9675,6 +9676,7 @@
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (base === 'TriggeredPlayer$NumPowerSurgeLands') return true; // Power Surge : terrains non engagés du joueur actif au début du tour
+    { const m = base.match(/^Targeted\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Hazel of the Rootbloom : « Targeted$Valid Squirrel/Plus.1 » (2 copies si la cible est un Écureuil)
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins
     if (/^TriggeredCard\$TotalDamageThisTurn .+$/.test(base)) return fgKnown(base.replace(/^TriggeredCard\$TotalDamageThisTurn /, '')); // Grothama : blessures subies par la carte du déclencheur, par une source donnée
     if (base === 'TriggeredCard$CardSumPT') return true; // Wild Pair : force + endurance de la créature entrante
@@ -10162,7 +10164,8 @@
     else if (/^ParentTargeted\$/.test(base)) { const t = ((ctx.prevLast && ctx.prevLast.length ? ctx.prevLast : ctx.last) || []).find((x) => x.id); const lc = t && s.cards[t.id] && zoneOf(s, t.id) === 'battlefield' ? pt(s, s.cards[t.id]) : null; n = !t ? 0 : /Power$/.test(base) ? (lc ? lc.p : t.pow) : /Toughness$/.test(base) ? (lc ? lc.t : t.tou) : t.mv; } // Master's Rebuke : cible de l'effet précédent
     else if ((mm = base.match(/^Targeted\$Valid (.+)$/))) {
       // « SVar:X:Targeted$Valid Card.IsSuspected » : nombre de cibles du nœud qui correspondent au filtre (Agrus Kos)
-      const tl = (it && it.targets && it.targets.length ? it.targets : (ctx.last || []));
+      // Hazel of the Rootbloom : repli sur ctx.lki quand le nœud ne porte pas de cibles (SVar Y = Targeted$Valid Squirrel/Plus.1)
+      const tl = (it && it.targets && it.targets.length ? it.targets : (ctx.last && ctx.last.length ? ctx.last : (ctx.lki || [])));
       n = tl.filter((t) => t && t.id).filter((t) => { const c0 = s.cards[t.id] || (t.card && s.cards[t.card.id]) || t.card; return c0 && fgValid(s, me || { ctrl: you }, mm[1].trim(), { card: c0 }); }).length;
     }
     else if (/^Targeted\$/.test(base)) { const t = (ctx.lki || []).find((x) => x.id); n = !t ? 0 : /Power$/.test(base) ? t.pow : /Toughness$/.test(base) ? t.tou : t.mv; }
@@ -28587,6 +28590,15 @@
     return own.some((o) => targetLegal(s, eff, { id: o.id }, pid, c));
   }
 
+  // Coût « Tap X untapped <filtre> you control » (Hazel of the Rootbloom, Aryel, Apothecary White…) :
+  // X est choisi à l'activation ; renvoie le filtre et les permanents éligibles (dégagés, contrôlés par pid).
+  function tapXCost(s, pid, cost) {
+    const m = String(cost || '').match(/\btap x untapped ([^,]+?) you control\b/i);
+    if (!m) return null;
+    const flt = m[1].trim();
+    const cands = bfCards(s).filter((o) => o && o.ctrl === pid && !o.tapped && matchF(s, o, flt));
+    return { flt, cands };
+  }
   function activateCheck(s, pid, id, idx, opts) {
     { // Condition d'activation du script Forge (« IsPresent$ Time Lord.YouCtrl » : « Activate only if you control a Time Lord »)
       const abC = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
@@ -28801,6 +28813,12 @@
       if (fgStat(s, 'CantPayLife', { pid }) || fgStat(s, 'CantChangeLife', { pid })) return { ok: false, why: 'Tu ne peux pas payer de points de vie (effet de carte).' };
       if ((s.players[pid] || {}).life < ab.payLife) return { ok: false, why: `Il faut au moins ${ab.payLife} PV pour activer §0.` };
     }
+    { // Coût « Tap X untapped <type> you control » (Hazel of the Rootbloom) : X ne peut pas dépasser les permanents dégagés
+      const txC = tapXCost(s, pid, ab.cost);
+      if (txC && !opts.force && opts.x != null) {
+        const want = Math.max(0, +opts.x || 0);
+        if (want > txC.cands.length) return { ok: false, why: `Il faut ${want} ${txC.flt} dégagé(s) pour payer le coût de §0 (${txC.cands.length} disponible(s)).` };
+      } }
     let loyD = ab.loyalty != null ? ab.loyalty : ab.loyX ? -(opts.x || 0) : 0;
     if (ab.loyalty !== undefined || ab.loyX) {
       // « Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate » (Carth the Lion) :
@@ -29467,6 +29485,14 @@
           St().moveCard(s, c.owner || pid, c.id, { zone: 'exile' }, true);
         }
         if (ab.tap) tapSet(s, c, true);
+        { // Coût « Tap X untapped <type> you control » : on engage vraiment les X permanents choisis (Hazel, Aryel…)
+          const txC = tapXCost(s, pid, ab.cost);
+          if (txC) {
+            const want = a.x != null ? Math.max(0, Math.min(+a.x || 0, txC.cands.length)) : txC.cands.length;
+            for (const o of txC.cands.slice(0, want)) tapSet(s, o, true);
+            if (a.x == null) a.x = want;
+            if (want) { L(s, pid, `${pn(s, pid)} engage ${want} ${txC.flt} pour payer le coût de §0.`, [c.key], 'sys'); paid.push(`${want} ${txC.flt} engagé(s)`); }
+          } }
         if (/\breturn CARDNAME to (?:its|their) owner(?:'|’)?s? hand\b/i.test(ab.cost || '')) { // coût « Return CARDNAME to its owner's hand » (Maze's End)
           St().moveCard(s, c.owner || pid, c.id, { zone: 'hand' }, true);
           L(s, pid, `§0 est renvoyé dans sa main pour payer le coût.`, [c.key], 'sys');
@@ -29500,7 +29526,14 @@
           return true;
         }
         if (ab.mana) {
-          let u = parseManaEffect(ab.effect) || variableMana(s, c, ab.effect);
+          let u, xCombo = false;
+          // « Add X mana in any combination of colors » (Hazel of the Rootbloom) : X = nombre de jetons engagés (a.x)
+          // (à traiter AVANT parseManaEffect, qui ne connaît ce texte que comme un seul mana)
+          if (/^add x mana in any combination of colors?\.?$/i.test(String(ab.effect || '').trim())) {
+            const nx = Math.max(0, +(a.x != null ? a.x : 0));
+            u = Array.from({ length: nx }, () => ALL5.slice()); xCombo = true;
+          }
+          if (!u) u = parseManaEffect(ab.effect) || variableMana(s, c, ab.effect);
           { const imp = manaImprintUnits(s, c, ab.effect); if (imp) u = imp; } // empreinte (« add {C}{C} instead »)
           { const ex = manaExiledColors(s, c, ab.effect); if (ex !== null) u = ex; } // « n'importe laquelle des couleurs de la carte exilée »
           // « Add one mana of this artifact's last noted type » (Amulette joyau) : type noté au paiement de la capacité
@@ -29517,7 +29550,7 @@
           }
           const got = u ? addMana(s, pid, u, a.color || 'W', c) : '';
           L(s, pid, `${p.name} active §0${got ? ' : ' + got : ''}${ab.payLife ? ' (paie ' + ab.payLife + ' PV)' : ''}.`, [c.key], 'tap');
-          if (u && !u.length) L(s, pid, notedNone ? `§0 ne produit aucun mana : aucun type de mana n'a été noté.` : `§0 ne produit aucun mana : aucune carte exilée n'a de couleur.`, [c.key], 'sys');
+          if (u && !u.length && !xCombo) L(s, pid, notedNone ? `§0 ne produit aucun mana : aucun type de mana n'a été noté.` : `§0 ne produit aucun mana : aucune carte exilée n'a de couleur.`, [c.key], 'sys');
           if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid, card: c }); }
           if (!u) L(s, pid, `✋ Mana à ajouter à la main : « ${ab.effect} »`, [], 'manual');
           return true;
@@ -30437,7 +30470,7 @@
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {
       const e = String(effect || '');
-      const any = /any color|any type|^choose a color/i.test(e);
+      const any = /any color|any type|any combination of colors|^choose a color/i.test(e);
       let cols = any ? ['W', 'U', 'B', 'R', 'G'] : / or /i.test(e) ? (e.match(/\{([WUBRGC])\}/g) || []).map((t) => t[1]) : [];
       if (any && /commander['’]s color identity/i.test(e)) { const ci = cmdrIdentity(s, pid); if (ci && ci.length) cols = cols.filter((k) => ci.includes(k)); }
       return cols;

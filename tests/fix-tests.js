@@ -52235,5 +52235,57 @@ t('Guild Summit : engage les portes choisies → pioche autant de cartes', () =>
   return true;
 });
 
+// Hazel of the Rootbloom : capacité de mana « {T}, Pay 2 life, Tap X untapped tokens you control:
+// Add X mana in any combination of colors. » (Forge tapXType<X/Card.token/token>, Produced$ Combo Any)
+// et déclencheur de fin de tour « create a token that's a copy of target token you control. If that
+// token is a Squirrel, instead create two tokens that are copies of it. » (CopyPermanent | NumCopies$ Y,
+// SVar Y = Targeted$Valid Squirrel/Plus.1).
+t('Hazel of the Rootbloom : X jetons engagés → X mana, 2 copies si la cible est un Écureuil', () => {
+  const HK = k('Hazel of the Rootbloom');
+  const cov = MT.Rules.coverage(db, HK);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const mkTok = (s, key, name, type) => { s.db[key] = { key, name, type, text: '', power: '1', toughness: '1', img: null }; return H.add(s, 'A', key, 'battlefield', { token: true }); };
+  // 1. capacité de mana : 2 jetons engagés, la créature non-jeton reste dégagée ; 2 PV payés ; 2 manas {G}
+  const s = H.game(db);
+  const hz = H.add(s, 'A', HK, 'battlefield');
+  const t1 = mkTok(s, 'tok:test:squirrel', 'Squirrel', 'Token Creature — Squirrel');
+  const t2 = mkTok(s, 'tok:test:soldier', 'Soldier', 'Token Creature — Soldier');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: hz, idx: 0, x: 2, color: 'G' });
+  if (s.players.A.life !== 18) return '2 PV non payés (vie=' + s.players.A.life + ')';
+  if ((s.players.A.pool || {}).G !== 2) return '2 manas {G} attendus, pool=' + JSON.stringify(s.players.A.pool);
+  if (!s.cards[hz].tapped || !s.cards[t1].tapped || !s.cards[t2].tapped) return 'source ou jetons non engagés';
+  if (s.cards[bear].tapped) return 'une créature non-jeton a été engagée';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // 2. X > jetons dégagés : refus (rien n'est engagé ni payé)
+  const s3 = H.game(db);
+  const hz3 = H.add(s3, 'A', HK, 'battlefield');
+  const a3 = mkTok(s3, 'tok:test:a', 'A', 'Token Creature — Squirrel');
+  mkTok(s3, 'tok:test:b', 'B', 'Token Creature — Squirrel');
+  H.act(s3, 'A', { type: 'activate', id: hz3, idx: 0, x: 3, color: 'G' });
+  if (s3.players.A.life !== 20 || s3.cards[hz3].tapped || s3.cards[a3].tapped) return 'X=3 avec 2 jetons aurait dû être refusé';
+  // 3. déclencheur de fin de tour : cible Écureuil → 2 copies ; cible Soldat → 1 copie
+  const end = (tokName, tokType) => {
+    const s2 = H.game(db);
+    H.add(s2, 'A', HK, 'battlefield');
+    const tk = mkTok(s2, 'tok:test:tgt', tokName, tokType);
+    MT.Rules.fire(s2, 'F:Phase', { step: 'end', pid: 'A' });
+    const it = (s2.stack || []).find((x) => x.key === HK);
+    if (!it) return { err: 'déclencheur de fin de tour absent de la pile' };
+    if (it.needT) H.act(s2, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: tk }] });
+    H.resolve(s2);
+    const toks = Object.keys(s2.cards).map((id) => s2.cards[id]).filter((c) => c.token && H.zone(s2, c.id) === 'battlefield');
+    if (s2.log.some((l) => l.kind === 'manual')) return { err: '✋ présent : ' + JSON.stringify(s2.log.filter((l) => l.kind === 'manual').map((l) => l.msg)) };
+    return { n: toks.length };
+  };
+  const sq2 = end('Squirrel', 'Token Creature — Squirrel');
+  if (sq2.err) return sq2.err;
+  if (sq2.n !== 3) return 'cible Écureuil : ' + sq2.n + ' jetons sur le champ (3 attendu : original + 2 copies)';
+  const so2 = end('Soldier', 'Token Creature — Soldier');
+  if (so2.err) return so2.err;
+  if (so2.n !== 2) return 'cible Soldat : ' + so2.n + ' jetons sur le champ (2 attendu : original + 1 copie)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
