@@ -494,7 +494,15 @@
     for (const [k, fr] of frDirect) {
       progress(`Cartes en français… (${++done}/${total})`);
       // Les cartes non anglaises de Scryfall contiennent aussi le texte Oracle anglais.
-      const d = toData(fr, goodImage(fr) ? fr : null);
+      let d;
+      if (goodImage(fr)) d = toData(fr, fr);
+      else {
+        // Impression française sans scan : son image est « Localized image not available ».
+        // On récupère la fiche anglaise de la même carte pour prendre une vraie illustration.
+        let enJ = null;
+        try { enJ = await sf(`${API}/cards/oracle/${fr.oracle_id}`); } catch (e) { enJ = null; }
+        d = (enJ && enJ.object === 'card') ? withFr(enJ, fr) : toData(fr, null);
+      }
       if (!d.nameFr) d.nameFr = fr.printed_name || null;
       cache.db[d.key] = d; cache.names[k] = d.key; byName.set(k, d.key);
     }

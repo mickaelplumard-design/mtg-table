@@ -24,7 +24,7 @@ MT.GAME_CHANGERS_CARDS = [
   "ci": [
    "G"
   ],
-  "img": "https://cards.scryfall.io/normal/front/9/1/91dc47be-7ca6-45e7-9eec-f846bc05857c.jpg?1783046512",
+  "img": "https://cards.scryfall.io/normal/front/a/f/af241147-ebf3-4ef6-b8b2-58298e34b6b9.jpg?1783919593",
   "fast": true,
   "key": "7c427c3d-ecd8-45ef-bebd-8f10f4a311db"
  },
@@ -60,7 +60,7 @@ MT.GAME_CHANGERS_CARDS = [
   "t": "Artifact",
   "tf": "Artefact",
   "ci": [],
-  "img": "https://cards.scryfall.io/normal/front/6/0/60f87b73-4baf-4755-8f4c-f07c3f036c2f.jpg?1783056946",
+  "img": "https://cards.scryfall.io/normal/front/7/5/758f95f8-bcb0-43ae-b474-56ebd855951e.jpg?1783939234",
   "fast": true,
   "key": "ee6099b0-fb1f-42f1-b862-7708c6e36d05"
  },
@@ -120,7 +120,7 @@ MT.GAME_CHANGERS_CARDS = [
   "t": "Artifact",
   "tf": "Artefact",
   "ci": [],
-  "img": "https://cards.scryfall.io/normal/front/1/5/156875c0-3435-4dd4-ba6b-e748924c242e.jpg?1783049543",
+  "img": "https://cards.scryfall.io/normal/front/b/f/bf9fecfd-d122-422f-bd0a-5bf69b434dfe.jpg?1783938445",
   "fast": true,
   "key": "f3c5978a-70fa-431f-933b-b954bd0db0ea"
  },
@@ -132,7 +132,7 @@ MT.GAME_CHANGERS_CARDS = [
   "t": "Land",
   "tf": "Terrain",
   "ci": [],
-  "img": "https://cards.scryfall.io/normal/front/4/b/4bafd9b6-1d74-4a09-bad0-5e504e4e441e.jpg?1783059209",
+  "img": "https://cards.scryfall.io/normal/front/c/5/c5d439cb-50bc-4a33-bb1e-7bb2b81bfce7.jpg?1783940441",
   "fast": false,
   "key": "73e7a2ad-d11c-4867-b97d-f971809da778"
  },
@@ -198,7 +198,7 @@ MT.GAME_CHANGERS_CARDS = [
   "ci": [
    "B"
   ],
-  "img": "https://cards.scryfall.io/normal/front/0/1/015be44b-bca4-4060-a33d-ce985d07b6ea.jpg?1783059881",
+  "img": "https://cards.scryfall.io/normal/front/4/f/4f2f0fda-592f-4420-9703-defa07ffa2dc.jpg?1783905117",
   "fast": false,
   "key": "9a1412db-45ad-46ea-8f12-a85d203113d8"
  },
@@ -378,7 +378,7 @@ MT.GAME_CHANGERS_CARDS = [
   "t": "Artifact",
   "tf": "Artefact",
   "ci": [],
-  "img": "https://cards.scryfall.io/normal/front/e/9/e90c57e7-41c6-4881-8c24-2ee8d7735b65.jpg?1783045826",
+  "img": "https://cards.scryfall.io/normal/front/0/c/0c3bc412-689f-4385-807b-ed60d6276d76.jpg?1783936952",
   "fast": true,
   "key": "229d6627-1292-4ae1-8849-b0f956fa6540"
  },
@@ -434,7 +434,7 @@ MT.GAME_CHANGERS_CARDS = [
   "ci": [
    "G"
   ],
-  "img": "https://cards.scryfall.io/normal/front/c/e/ce633d70-26b3-4553-92d7-8abb140b62d9.jpg?1783048909",
+  "img": "https://cards.scryfall.io/normal/front/4/e/4ef0d7f9-ddb9-4e83-a9bf-09bec22fc80d.jpg?1783938453",
   "fast": false,
   "key": "119d719d-e965-45b4-9bc9-ac03211b10c2"
  },
@@ -462,7 +462,7 @@ MT.GAME_CHANGERS_CARDS = [
   "ci": [
    "U"
   ],
-  "img": "https://cards.scryfall.io/normal/front/c/7/c7fa0b4a-096d-49c4-ab3f-91c6339154fa.jpg?1783051550",
+  "img": "https://cards.scryfall.io/normal/front/b/1/b13e73a5-067d-4dbd-9c98-34a0db6140de.jpg?1783938497",
   "fast": false,
   "key": "3c9faba7-f2d3-4978-be94-020dc8003dc0"
  },
@@ -632,7 +632,7 @@ MT.GAME_CHANGERS_CARDS = [
   "ci": [
    "W"
   ],
-  "img": "https://cards.scryfall.io/normal/front/4/3/438b683a-0c3a-4ce4-b671-1b0d74aa52bc.jpg?1783051763",
+  "img": "https://cards.scryfall.io/normal/front/5/5/55ad6a45-a840-45ba-89ad-066e20e983f3.jpg?1783938507",
   "fast": false,
   "key": "ed7bdb3e-5c51-4547-9266-76a791e0b2b0"
  },

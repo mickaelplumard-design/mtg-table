@@ -3324,7 +3324,9 @@
       }).catch(() => {});
     } catch (e) { /* vieux serveur : on garde le cache local */ }
   }
-  const artOf = (pid, key) => { const p = V && V.players[pid]; return (p && p.arts && p.arts[key]) || artCloud(key) || null; };
+  // Mon choix personnel (artCloud, mis à jour tout de suite) passe avant l'état de la partie,
+  // qui peut arriver un court instant après : la carte et son aperçu ne montrent jamais deux images.
+  const artOf = (pid, key) => { const p = V && V.players[pid]; return artCloud(key) || (p && p.arts && p.arts[key]) || null; };
   MT.artOfKey = artCloud; // lu par net.js pour l'annonce des salles
   MT.backOf = backOf; // règle du verso (contrôlable depuis la console)
   // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
@@ -5817,6 +5819,11 @@
   function zoomImg(card) {
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
     if (!key || !DB[key] || (c && c.hidden) || card.classList.contains('ghost')) return null;
+    // La carte affichée à l'écran fait foi : c'est la seule source toujours à jour, y compris quand
+    // on vient de changer son illustration aux flèches (l'état du joueur peut arriver un instant après).
+    const im = card.querySelector && card.querySelector('img');
+    const src = im && im.getAttribute('src');
+    if (src) return src;
     const art = artOf(c ? c.owner : null, key) || {}; const d = DB[key];
     return c && (c.back || c.mdfcB) ? (backOf(d, art) || d.img) : (art.img || d.img);
   }
@@ -6442,20 +6449,63 @@
     LS.set('mt.arts', arts);
     // L'aperçu suit tout de suite : si le rendu déclenché par act/setArt passe avant ce changement,
     // refreshHoverPreview relisait l'ancienne illustration et l'ancienne image restait affichée.
+    // Met à jour sur place tous les endroits qui montrent cette carte : le plateau et la main
+    // (.card[data-id]), les cimetières/exils (.sitem), les listes et vignettes (.dv-card, .dv-th-item,
+    // .gc-art, .gap-art, .cmdart…) et les attributs data-zimg/data-img relus par l'aperçu.
+    function majArtPartout(cle, p, source, owner) {
+      if (!cle || !p || !p.img) return;
+      const oldImgs = new Set();
+      if (source) {
+        if (source.dataset && source.dataset.zimg) oldImgs.add(source.dataset.zimg);
+        const im0 = source.querySelector && source.querySelector('img');
+        if (im0) oldImgs.add(im0.getAttribute('src') || '');
+      }
+      const d = DB[cle] || {};
+      const monElement = (el) => {
+        if (!el.classList || !el.classList.contains('card')) return true;
+        const cc = V && V.cards && V.cards[el.dataset.id];
+        if (!cc) return true;
+        if (owner != null && cc.owner !== owner) return false;
+        return true;
+      };
+      // 1) Cartes en jeu / main / pile : image directe (et verso s'il est affiché)
+      document.querySelectorAll('.card[data-id]').forEach((el) => {
+        const cc = V && V.cards && V.cards[el.dataset.id];
+        if (!cc || cc.key !== cle || !monElement(el)) return;
+        const im = el.querySelector('img'); if (!im) return;
+        const showBack = !!(cc.back || cc.mdfcB);
+        im.src = showBack ? (backOf(d, { img: p.img, imgBack: p.imgBack || '' }) || p.img) : p.img;
+      });
+      // 2) Miniatures, listes, cartes de règles, lignes de deck
+      document.querySelectorAll('[data-zimg], [data-img], .sitem[data-key], .dv-th-item[data-key], .dv-card[data-key], .dv-r[data-key], .cref[data-key], .cmdart[data-key], .gc-art[data-key], .gap-art[data-key]').forEach((el) => {
+        if (el.classList && el.classList.contains('card')) return; // déjà traité au 1)
+        if (!monElement(el)) return;
+        const kEl = el.dataset.key || el.dataset.cmdkey || '';
+        const z = el.dataset.zimg || '';
+        const memeCle = kEl === cle || el.dataset.cmdkey === cle;
+        const memeImage = !kEl && z && oldImgs.has(z);
+        if (!memeCle && !memeImage) return;
+        if (el.dataset.zimg != null) el.dataset.zimg = p.img;
+        if (el.dataset.img != null) el.dataset.img = p.img;
+        const im = el.querySelector('img');
+        if (im) {
+          let src = p.img;
+          // Garder la miniature légère des listes de règles (URL /small/)
+          if (el.closest && el.closest('#gcBanList') && /\/normal\//.test(src) && /\/small\//.test(im.getAttribute('src') || '')) src = src.replace('/normal/', '/small/');
+          im.src = src;
+        }
+        if (el.dataset.back != null) el.dataset.back = p.imgBack || (backOf(d, { img: p.img, imgBack: p.imgBack || '' }) || '');
+      });
+    }
+    majArtPartout(key, p, zoomFor, c ? c.owner : PID);
     if (imgEl && p.img) imgEl.src = p.img;
     if (zoomFor.dataset.zimg != null && p.img) zoomFor.dataset.zimg = p.img;
     if (zoomFor.dataset.back != null && p.img) {
-      const bImg = /\/front\//i.test(p.img) ? p.img.replace('/front/', '/back/') : '';
+      const bImg = p.imgBack || (backOf(DB[key] || {}, { img: p.img, imgBack: p.imgBack || '' }) || (/\/front\//i.test(p.img) ? p.img.replace('/front/', '/back/') : ''));
       zoomFor.dataset.back = bImg;
       const bEl = zoomEl.querySelector('img.zback'); if (bEl && bImg) bEl.src = bImg; else if (bEl) bEl.remove();
     }
     if (zoomFor.dataset.img != null && p.img) zoomFor.dataset.img = p.img;
-    if (zoomFor.classList && (zoomFor.classList.contains('gc-art') || zoomFor.classList.contains('gap-art')) && p.img) {
-      const th = zoomFor.querySelector('img'); if (th) th.src = p.img;
-    }
-    if (zoomFor.classList && zoomFor.classList.contains('dv-th-item') && p.img) {
-      const th = zoomFor.querySelector('.dv-th img'); if (th) th.src = p.img;
-    }
     pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
     if (net) act({ type: 'setArt', key, img: p.def ? null : p.img, imgBack: p.def ? null : p.imgBack });
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`, true);
