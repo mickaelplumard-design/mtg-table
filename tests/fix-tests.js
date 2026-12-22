@@ -50606,5 +50606,73 @@ t('Friday — TARDIS : à l’attaque avec un Time Lord → cascade au prochain 
   return true;
 });
 
+// Friday — Taii Wakeen, Perfect Shot : {X}, {T} → blessures non-combat +X ce tour ; déclencheur « dégâts = endurance »
+const taiiKey = 'test-taii-wakeen';
+const taiiText = "Whenever a source you control deals noncombat damage to a creature equal to that creature's toughness, draw a card.\n{X}, {T}: If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead.";
+const taiiForge = [
+  'Name:Taii Wakeen, Perfect Shot',
+  "T:Mode$ DamageDone | ValidSource$ Card.YouCtrl,Emblem.YouCtrl | ValidTarget$ Creature | DamageAmount$ EQTargetToughness | CombatDamage$ False | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ Whenever a source you control deals noncombat damage to a creature equal to that creature's toughness, draw a card.",
+  'SVar:TrigDraw:DB$ Draw',
+  'A:AB$ Effect | Cost$ X T | ReplacementEffects$ RepDamage | SetChosenNumber$ X | SpellDescription$ If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead.',
+  'SVar:X:Count$xPaid',
+  'SVar:RepDamage:Event$ DamageDone | ActiveZones$ Command | ValidSource$ Card.YouCtrl,Emblem.YouCtrl | ValidTarget$ Permanent,Player | IsCombat$ False | ReplaceWith$ DmgPlusX | Description$ If a source you control would deal noncombat damage to a permanent or player this turn, it deals that much damage plus X instead.',
+  'SVar:DmgPlusX:DB$ ReplaceEffect | VarName$ DamageAmount | VarValue$ ReplaceCount$DamageAmount/Plus.Y',
+  'SVar:Y:Count$ChosenNumber'
+].join('\n');
+const taiiDb = Object.assign({}, db, {
+  [taiiKey]: { key: taiiKey, name: 'Taii Wakeen, Perfect Shot', nameFr: null, type: 'Legendary Creature — Human Mercenary', cost: '{R}{W}', cmc: 2, text: taiiText, textFr: null, power: '2', toughness: '2', layout: 'normal', img: null, forge: taiiForge },
+  'test-bear-taii': { key: 'test-bear-taii', name: 'Test Ours Taii', nameFr: null, type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, text: '', textFr: null, power: '2', toughness: '2', layout: 'normal', img: null },
+  'test-big-taii': { key: 'test-big-taii', name: 'Test Ours 3/3 Taii', nameFr: null, type: 'Creature — Bear', cost: '{2}{G}', cmc: 3, text: '', textFr: null, power: '3', toughness: '3', layout: 'normal', img: null },
+});
+
+t('Friday — Taii Wakeen : {X} au déclencheur, +X aux blessures non-combat ce tour, pioche si dégâts = endurance', () => {
+  const cov = MT.Rules.coverage(taiiDb, taiiKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // 1) déclencheur (sans effet actif) : 3 blessures non-combat à une 3/3 → pioche ; 2 blessures → rien ; combat → rien
+  const s = H.game(taiiDb); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+  const taii = H.add(s, 'A', taiiKey, 'battlefield');
+  const src = H.add(s, 'A', 'test-big-taii', 'battlefield');
+  const v2 = H.add(s, 'B', 'test-big-taii', 'battlefield');
+  const v3 = H.add(s, 'B', 'test-big-taii', 'battlefield');
+  const h0 = s.players.A.zones.hand.length;
+  MT.Rules.dealDamage(s, s.cards[src], 'A', { id: v2 }, 2, false);
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== h0) return 'déclencheur à tort : 2 blessures sur une 3/3';
+  MT.Rules.dealDamage(s, s.cards[src], 'A', { id: v3 }, 3, false);
+  H.resolve(s); H.yes = true;
+  if (s.players.A.zones.hand.length !== h0 + 1) return 'déclencheur manquant : 3 blessures sur une 3/3 (main ' + s.players.A.zones.hand.length + ' au lieu de ' + (h0 + 1) + ')';
+  const v4 = H.add(s, 'B', 'test-big-taii', 'battlefield');
+  const h1 = s.players.A.zones.hand.length;
+  MT.Rules.dealDamage(s, s.cards[src], 'A', { id: v4 }, 3, true);
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== h1) return 'déclencheur à tort sur des blessures de combat';
+  // 2) capacité {X}, {T} : X = 3 → +3 aux blessures non-combat d'une source de A (permanent ou joueur), ce tour-ci
+  const s2 = H.game(taiiDb); s2.phase = 'game'; s2.turn = { pid: 'A', n: 6, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  s2.players.A.deck = s2.players.A.deck || {}; s2.players.B.deck = s2.players.B.deck || {};
+  const tw = H.add(s2, 'A', taiiKey, 'battlefield');
+  for (let i = 0; i < 3; i++) { const m = H.add(s2, 'A', k('Mountain'), 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id: m }); }
+  const srcA = H.add(s2, 'A', 'test-bear-taii', 'battlefield');
+  const srcB = H.add(s2, 'B', 'test-bear-taii', 'battlefield');
+  H.act(s2, 'A', { type: 'activate', id: tw, idx: 0, x: 3 });
+  H.resolve(s2); H.yes = true;
+  if (!(s2.fgEmb || []).length) return 'aucun effet créé par la capacité';
+  const lB0 = s2.players.B.life;
+  MT.Rules.dealDamage(s2, s2.cards[srcA], 'A', { pid: 'B' }, 2, false);
+  if (s2.players.B.life !== lB0 - 5) return 'non-combat vers B : ' + (lB0 - s2.players.B.life) + ' PV perdus (attendu 5 = 2 + 3)';
+  const lB1 = s2.players.B.life;
+  MT.Rules.dealDamage(s2, s2.cards[srcA], 'A', { pid: 'B' }, 2, true);
+  if (s2.players.B.life !== lB1 - 2) return 'combat vers B : ' + (lB1 - s2.players.B.life) + ' PV perdus (attendu 2, pas de bonus)';
+  const lA0 = s2.players.A.life;
+  MT.Rules.dealDamage(s2, s2.cards[srcB], 'B', { pid: 'A' }, 2, false);
+  if (s2.players.A.life !== lA0 - 2) return 'source adverse vers A : ' + (lA0 - s2.players.A.life) + ' PV perdus (attendu 2, pas de bonus)';
+  const vA = H.add(s2, 'B', 'test-big-taii', 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[srcA], 'A', { id: vA }, 2, false);
+  if ((s2.cards[vA].damage || 0) !== 5) return 'non-combat vers une créature : ' + (s2.cards[vA].damage || 0) + ' blessure(s) (attendu 5)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

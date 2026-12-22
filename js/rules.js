@@ -1146,8 +1146,9 @@
       && (p.TriggerController == null || p.TriggerController === 'TriggeredCardController') // contrôleur du permanent déclencheur (= contrôleur de la capacité, déjà le défaut)
       && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated(?:\.Loyalty)?|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.[!]?(?:ManaAbility|MayPlaySource|Ninjutsu|Exhaust))?(\+!?(?:ManaAbility|Exhaust))?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia) ; « Spell.MayPlaySource » (Share the Spoils)
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
-      && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'Alone'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
-      && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
+      && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'Alone'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || p.DamageAmount === 'EQTargetToughness' || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
+      && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount))
+      && (p.FirstTime == null || p.FirstTime === 'True') && (p.Valiant == null || p.Valiant === 'True');
     // Adopter uniquement la famille dont la durée et les modèles sont implémentés.
     return ok(p) && (p.Mode !== 'Attached' || fgAttachClone(fgNode(sc, p.Execute)));
   }
@@ -1426,7 +1427,7 @@
       const cn = String(sc.svar[body.CounterNum] || body.CounterNum || '');
       if (cn === 'ReplaceCount$DamageAmount' || /^\d+$/.test(cn)) return { k: 'dmg', prevent: true, ctr: FG_CTR[body.CounterType], num: /^\d+$/.test(cn) ? +cn : null };
     }
-    const val = (v) => { const x = String(sc.svar[v] || v || ''); let m; if ((m = x.match(/^ReplaceCount\$\w+\/(Twice|Thrice|HalfDown|HalfUp|Plus\.(\d+)|Plus\.([A-Za-z]\w*)|Times\.(\d+))$/))) return /^Half/.test(m[1]) ? { keep: m[1] === 'HalfDown' ? 'down' : 'up' } : m[1] === 'Twice' ? { mult: 2 } : m[1] === 'Thrice' ? { mult: 3 } : m[4] ? { mult: +m[4] } : m[3] ? (String(sc.svar[m[3]] || '') === 'Count$CardPower' ? { plusPow: true } : null) : { plus: +m[2] }; return null; };
+    const val = (v) => { const x = String(sc.svar[v] || v || ''); let m; if ((m = x.match(/^ReplaceCount\$\w+\/(Twice|Thrice|HalfDown|HalfUp|Plus\.(\d+)|Plus\.([A-Za-z]\w*)|Times\.(\d+)|Minus\.(\d+))$/))) return /^Half/.test(m[1]) ? { keep: m[1] === 'HalfDown' ? 'down' : 'up' } : m[1] === 'Twice' ? { mult: 2 } : m[1] === 'Thrice' ? { mult: 3 } : m[4] ? { mult: +m[4] } : m[5] ? { minus: +m[5] } : m[3] ? (String(sc.svar[m[3]] || '') === 'Count$ChosenNumber' ? { plusChosen: true } : String(sc.svar[m[3]] || '') === 'Count$CardPower' ? { plusPow: true } : null) : { plus: +m[2] }; return null; };
     const okSpec = (v) => v == null || fgKnown(String(v).split(',').filter((a) => !/^(Emblem|Player)\b/.test(a.trim())).join(',') || 'Card');
     // « If a creature would deal combat damage to CARDNAME, prevent that damage and put a +1/+1 counter on CARDNAME »
     // (Ironscale Hydra) : prévention avec un nombre FIXE de marqueurs sur la carte elle-même (PreventionEffect$ True,
@@ -1703,7 +1704,7 @@
     if (!s.fgEmb || !s.fgEmb.length) return;
     s.fgEmb = s.fgEmb.filter((eid) => { const e = s.cards[eid]; return !(e && e.fgExMoved === 'Stack' && (e.fgMem || []).includes(id)); });
   }
-  const fgApplyN = (n, list) => { if (list.some(([, , r]) => r.prevent)) return 0; for (const [, , r] of list) if (r.plus) n += r.plus; for (const [, , r] of list) if (r.mult) n *= r.mult;
+  const fgApplyN = (n, list) => { if (list.some(([, , r]) => r.prevent)) return 0; for (const [, , r] of list) if (r.plus) n += r.plus; for (const [o, , r] of list) if (r.plusChosen) n += (o && o.chosenNumber) || 0; for (const [, , r] of list) if (r.mult) n *= r.mult;
     for (const [, , r] of list) { if (r.minus) n = Math.max(0, n - r.minus); if (r.keep) n = r.keep === 'down' ? Math.floor(n / 2) : Math.ceil(n / 2); if (r.cap != null) n = Math.min(n, r.cap); } return n; }; // préventions partielles après les augmentations
   // « As CARDNAME becomes attached to a creature, choose … » (R:Event$ Attached, Psychic Paper) : la chaîne du remplacement
   // (nom de carte + type de créature) joue quand la carte s'attache à un hôte.
@@ -2979,7 +2980,7 @@
     if (r && p.FirstCombat === 'True' && (s.turn.nAtk || 0) > 1) r = false;
     if (r && p.Revolt === 'True' && (s.players[c.ctrl] || {}).revoltT !== s.turn.n) r = false;
     for (const k of ['Threshold', 'Metalcraft', 'Hellbent', 'Delirium']) if (r && p[k] === 'True' && !fgCondKw(s, c.ctrl, k)) r = false;
-    if (r && p.DamageAmount) { const m = p.DamageAmount.match(/^(\w\w)(\d+)$/); r = fgCmp(ctx.dmg || 0, m[1], +m[2]); }
+    if (r && p.DamageAmount) { if (p.DamageAmount === 'EQTargetToughness') r = !!ctx.other && fgCmp(ctx.dmg || 0, 'EQ', pt(s, ctx.other).t); else { const m = p.DamageAmount.match(/^(\w\w)(\d+)$/); r = !!m && fgCmp(ctx.dmg || 0, m[1], +m[2]); } }
     if (r && p.ActivatorThisTurnCast) { const m = p.ActivatorThisTurnCast.match(/^(GE|LE|EQ|GT|LT|NE)(\d+)$/);
       // « leur premier sort multicolore » (Zenith Chronicler) : compter les sorts du tour qui RÉPONDENT au filtre ValidCard,
       // pas tous les sorts du joueur (un terrain ou une créature lancée avant ne consomme pas le « premier »).
