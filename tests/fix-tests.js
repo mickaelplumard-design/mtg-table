@@ -50357,5 +50357,46 @@ t('Friday : Spiny Starfish — un jeton Starfish par régénération ce tour-ci,
   return true;
 });
 
+t('Friday : Stoic Farmer — recherche un Plaines de base retenu après le mélange : champ de bataille engagé si un adversaire a plus de terrains, sinon main', () => {
+  const db2 = Object.assign({}, db, {
+    stoicF: { key: 'stoicF', name: 'Stoic Farmer', type: 'Creature — Dwarf Peasant', cost: '{3}{W}', cmc: 4, power: '3', toughness: '3', layout: 'normal',
+      text: 'When this creature enters, search your library for a basic Plains card and reveal it. If an opponent controls more lands than you, put it onto the battlefield tapped. Otherwise, put it into your hand. Then shuffle.',
+      forge: 'Name:Stoic Farmer\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigSearch | TriggerDescription$ When CARDNAME enters, search your library for a basic Plains card and reveal it. If an opponent controls more lands than you, put it onto the battlefield tapped. Otherwise put it into your hand. Then shuffle.\nSVar:TrigSearch:DB$ ChangeZone | Origin$ Library | Destination$ Library | ChangeType$ Land.Plains+Basic | ChangeNum$ 1 | RememberChanged$ True | Reveal$ True | Shuffle$ False | SubAbility$ DBBranch\nSVar:DBBranch:DB$ Branch | BranchConditionSVar$ X | TrueSubAbility$ ToBattlefieldTapped | FalseSubAbility$ ToHand | SubAbility$ DBCleanup\nSVar:X:PlayerCountOpponents$HasPropertywithMoreLandsThanYou\nSVar:ToBattlefieldTapped:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Battlefield | Tapped$ True | Shuffle$ True\nSVar:ToHand:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Hand | Shuffle$ True\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True' },
+  });
+  const cov = MT.Rules.coverage(db2, 'stoicF');
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'couverture incomplète : ' + JSON.stringify([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).slice(0, 3));
+  const jouer = (oppLands) => {
+    const s = H.game(db2); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.players.A.pool = { W: 10 };
+    for (let i = 0; i < oppLands; i++) H.add(s, 'B', k('Mountain'), 'battlefield');
+    H.add(s, 'A', k('Plains'), 'library');
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Island'), 'library');
+    const id = H.add(s, 'A', 'stoicF', 'hand');
+    H.act(s, 'A', { type: 'cast', id });
+    H.resolve(s);
+    const pa = s.players.A;
+    if (!pa.searching || !pa.search) return { err: 'aucune fenêtre de recherche ouverte' };
+    const plains = pa.zones.library.map((x) => s.cards[x]).find((c) => c && c.key === k('Plains'));
+    if (!plains) return { err: 'Plains absent de la bibliothèque' };
+    H.act(s, 'A', { type: 'searchPick', id: plains.id });
+    H.resolve(s);
+    const pl = Object.values(s.cards).find((c) => c.key === k('Plains'));
+    const loc = pl ? MT.State._.locate(s, pl.id) : null;
+    const log = H.log(s, 80);
+    if (log.some((l) => /✋/.test(l))) return { err: '✋ dans le journal : ' + JSON.stringify(log.filter((l) => /✋/.test(l))) };
+    return { zone: loc ? loc.zone : null, tapped: pl ? !!pl.tapped : false };
+  };
+  const plus = jouer(5);
+  if (plus.err) return plus.err;
+  if (plus.zone !== 'battlefield' || !plus.tapped) return 'adversaire avec plus de terrains : Plains ' + JSON.stringify(plus) + ' (champ de bataille engagé attendu)';
+  const egal = jouer(0);
+  if (egal.err) return egal.err;
+  if (egal.zone !== 'hand') return 'aucun adversaire avec plus de terrains : Plains ' + JSON.stringify(egal) + ' (main attendue)';
+  const un = jouer(1);
+  if (un.err) return un.err;
+  if (un.zone !== 'battlefield' || !un.tapped) return 'adversaire avec un terrain de plus : Plains ' + JSON.stringify(un) + ' (champ de bataille engagé attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

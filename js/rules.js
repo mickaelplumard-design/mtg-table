@@ -9514,6 +9514,7 @@
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'PlayerCountOpponents$HasPropertyDefending') return true;    // Iron Mastiff : un dé par joueur attaqué
     if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') return true; // Great Unclean One : adversaires ayant moins de PV que vous
+    if (base === 'PlayerCountOpponents$HasPropertywithMoreLandsThanYou') return true; // Stoic Farmer : adversaires qui contrôlent plus de terrains que vous
     if (base === 'Count$OppGreatestLifeTotal') return true; // Galactus, Devourer of Worlds : plus haut total de vie parmi ses adversaires
     if (base === 'PlayerCountHasLost$Amount') return true;                   // Hot Pursuit : « if two or more players have lost the game »
     if (base === 'PlayerCountDefinedTriggeredSourceController$LifeTotal') return true; // Celestial Mantle : « double its controller's life total »
@@ -10001,6 +10002,10 @@
     else if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') { // Great Unclean One : « for each opponent who has less life than you »
       const myLife = (s.players[you] || {}).life || 0;
       n = living(s).filter((q) => q !== you && ((s.players[q] || {}).life || 0) < myLife).length;
+    }
+    else if (base === 'PlayerCountOpponents$HasPropertywithMoreLandsThanYou') { // Stoic Farmer : adversaires qui contrôlent plus de terrains que vous
+      const cnt = (q) => bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land')).length;
+      const mine = cnt(you); n = living(s).filter((q) => q !== you && cnt(q) > mine).length;
     }
     else if ((mm = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/))) {
       // Corrupted (Skrelv's Hive) : le plus haut (ou plus bas) nombre de marqueurs du type donné parmi les adversaires
@@ -22460,6 +22465,10 @@
     if (sp.zone === 'graveyard' || sp.zone === 'hand') { if (!sp.picked) { L(s, pid, `${pn(s, pid)} ne prend rien dans ${sp.zone === 'hand' ? 'sa main' : 'son cimetière'}.`, [], 'sys'); if (sp.zone === 'hand' && sp.kellanLand) kellanLand(s, pid, sp.key); } fgNext(); if (sp.after) for (const fn of sp.after) { try { fn(); } catch (e) {} } return; }
     const keep = sp.toTop.filter((id) => s.cards[id]);
     const noShuf = !!(sp.noShuffleNone && !sp.picked); // ShuffleNonMandatory : qui ne prend rien ne mélange pas
+    // Le mélange donne de NOUVEAUX identifiants aux cartes de la bibliothèque : les cartes choisies (« last » de la
+    // suite Forge) doivent suivre (fgShuffleKeep répare déjà fgMem) — Stoic Farmer.
+    const snapPick = (ids) => { const refs = (ids || []).map((id) => s.cards[id] || null); const old = (ids || []).slice(); return () => { const byRef = new Map(); for (const [nid, c] of Object.entries(s.cards)) byRef.set(c, nid); return old.map((id, i) => (refs[i] ? (byRef.get(refs[i]) || id) : id)); }; };
+    const rePick = sp.pickedIds && sp.pickedIds.length ? snapPick(sp.pickedIds) : null;
     if (sp.shufflePile && sp.mem && s.cards[sp.mem] && (sp.pickedIds || []).length) { // « shuffle that pile » : mélange l'ordre de la pile changée (Parallel Thoughts)
       const host = s.cards[sp.mem]; const pile = (sp.pickedIds || []).filter((id) => (host.fgMem || []).includes(id));
       const sl = pile.map((id) => host.fgMem.indexOf(id)).sort((a, b) => a - b);
@@ -22473,6 +22482,7 @@
       return;
     }
     if (!noShuf) fgShuffleKeep(s, LQ);
+    if (!noShuf && rePick) sp.pickedIds = rePick();
     for (const id of keep.reverse()) s.players[LQ].zones.library.unshift(id);
     if (keep.length) L(s, pid, `${pn(s, pid)} mélange et met la carte sur le dessus de sa bibliothèque.`);
     else L(s, pid, noShuf ? `${pn(s, pid)} ne prend rien (bibliothèque non mélangée).` : `${pn(s, pid)} ${sp.picked ? 'mélange sa bibliothèque' : 'ne prend rien et mélange sa bibliothèque'}.`);
