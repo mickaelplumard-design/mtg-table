@@ -10515,7 +10515,8 @@
     return out;
   }
 
-  function fgEff(sc, p) {
+  function fgEff(sc, p, desc) {
+    const dplay = String(desc || '');
     if (p.Duration === 'UntilTargetedUntaps') {
       const st = fgParams(sc.svar[p.StaticAbilities] || '');
       if (p.RememberObjects === 'Targeted' && p.ForgetOnMoved === 'Battlefield' && !p.Triggers && !p.ReplacementEffects
@@ -10606,7 +10607,15 @@
       // Forge numérote les statiques standard d'une même carte en plusieurs exemplaires : Play1, Play2… (le
       // filtre de deck.js/forge-base.js retire les lignes SVar:Play* du script servi, donc « Play2 » arrive sans
       // SVar) — même sens que « Play » (Chandra, Heart of Fire ; Ignite the Future ; Oracle's Vault).
-      if (!sc.svar[n] && /^Play\d*$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null, impHost: p.ImprintOnHost === 'True' }); continue; }
+      if (!sc.svar[n] && /^Play\d*$/.test(n) && p.RememberObjects) {
+        // La ligne SVar:Play (filtrée des scripts par fetchForge/forge-base) porte deux précisions que le
+        // texte de la capacité conserve : « without paying … mana costs » (gratuit) et le filtre « each
+        // other card … with lesser mana value than it » (propre à la carte possédée, X = SetChosenNumber).
+        const st0 = { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' };
+        if (/without paying (?:its|their|the|that card['’]s)? ?mana costs?/i.test(dplay)) st0.MayPlayWithoutManaCost = 'True';
+        if (p.SetChosenNumber && /(?:lesser|less) mana value than it|mana value less than (?:it|that card)/i.test(dplay)) st0.Affected = 'Card.IsRemembered+YouOwn,Card.IsRemembered+cmcLTX';
+        out.push({ k: 'may', st: st0, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null, impHost: p.ImprintOnHost === 'True' }); continue;
+      }
       // Ancien script d'Urabrask (sans SVar:PlayOpp) : même statique, jouée par le PROPRIÉTAIRE de la carte (MayPlayPlayer$ CardOwner).
       if (!sc.svar[n] && /^PlayOpp$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True', MayPlayPlayer: 'CardOwner' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
@@ -15238,7 +15247,10 @@
               }
             }
           }
-          const ef = fgEff(sc, p); if (typeof ef === 'string') break;
+          // « SetChosenNumber$ Y » sur un effet ordinaire (Triple Triad : valeur de mana de la carte possédée
+          // exilée) : le nombre doit être posé AVANT fgEff, car la statique Play le relit (Count$ChosenNumber).
+          if (p.SetChosenNumber != null) { const cnv = amt('SetChosenNumber') || 0; if (me && me.id) { me.chosenNumber = cnv; if (s.cards[me.id]) s.cards[me.id].chosenNumber = cnv; } }
+          const ef = fgEff(sc, p, String(it.fgDesc || it.text || '')); if (typeof ef === 'string') break;
           const du = FG_EDUR[p.Duration || '']; const n0 = s.turn ? s.turn.n : 0;
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = (p.RememberObjects ? defd(p.RememberObjects) : p.RememberLKI ? defd(p.RememberLKI) : []).map((o) => o.card).filter(Boolean);
@@ -15311,10 +15323,11 @@
               // (couleur, type…) restreignent les cartes jouables ; sans ça tout le lot exilé était lançable.
               // Un TYPE porté par la carte mémorisée (Nahiri, Forged in Fury : Equipment.IsRemembered) garde le type
               // et perd seulement IsRemembered — le préfixe Card./Permanent./… est un filtre générique, le type non.
-              const faMay = String(st.Affected || '').split('+').map((x) => x.trim())
-                .filter((x) => x && !/^(?:IsRemembered|nonLand)$/.test(x))
+              const faAlts = String(st.Affected || '').split(',').map((alt) => String(alt).split('+').map((x) => x.trim())
+                .filter((x) => x && !/^(?:IsRemembered|nonLand|YouOwn|OppOwn|cmcLTX)$/.test(x))
                 .map((x) => { const m = /^([A-Za-z][A-Za-z'-]*)\.IsRemembered$/i.exec(x); return m ? (/^(?:Card|Permanent|Land|Creature)$/i.test(m[1]) ? '' : m[1]) : x.replace(/^(?:Card|Permanent|Land|Creature)\./i, ''); })
-                .filter(Boolean).join(' ');
+                .filter(Boolean).join(' '));
+              const faMay = faAlts.some((x) => !x) ? '' : faAlts.filter(Boolean).join(',');
               // Permission sur une carte que l'effet ne mémorise pas encore (Urabrask : la carte est exilée
               // par le remplacement de pioche qui suit) : la statique reste sur l'emblème et runDrawRep la
               // posera sur la carte retenue (MayPlayPlayer$ CardOwner = le propriétaire de la carte).
@@ -15327,13 +15340,19 @@
               // activation d'effet — une seconde activation rouvre son propre quota).
               const mayOne = !+(st.MayPlayLimit || 0) && /\b(?:play|cast)\s+(?:one|1)\s+of\s+(?:those|these)\b/i.test(String(st.Description || ''));
               const limKey0 = (+(st.MayPlayLimit || 0) || mayOne) ? 'ml' + (s.nextId++) : null;
+              const affMay = String(st.Affected || 'Card.IsRemembered');
+              // rem est DÉJÀ l'ensemble retenu : IsRemembered est vrai par construction (Court of Locthwain,
+              // Conspiracy Theorist ne le mettent pas dans me.fgMem) — n'évaluer que les qualificatifs utiles.
+              const cleanAff = (a0) => { let a = a0.trim().replace(/\bIsRemembered\b/i, '').replace(/\.\+/g, '.').replace(/\+\./g, '.').replace(/\.\./g, '.').replace(/\+$/, '').replace(/\.$/, ''); return a || 'Card'; };
+              const affList = affMay.split(',').map((x) => cleanAff(x)).join(',');
+              const affOk = (c) => { if (affList === 'Card') return true; try { return fgValid(s, me, affList, { card: c }); } catch (e) { return true; } };
               for (const c of rem) {
               // « ImprintOnHost$ True » (Unstable Amulet) : l'effet empreint les cartes mémorisées sur l'hôte ; une
               // nouvelle empreinte (ou le départ de l'hôte, qui vide fgImp) annule la permission de jouer les précédentes.
               const hImp = impHost0 ? (cardOf(me.id) || me) : null;
               if (hImp) { for (const oid of (hImp.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id && oid !== c.id) oc.mayPlay = null; } }
               const zMay = String(st.AffectedZone || 'Exile').split(',').map((x) => x.trim().toLowerCase());
-              if (!zMay.includes(zoneOf(s, c.id)) || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
+              if (!zMay.includes(zoneOf(s, c.id)) || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land')) || !affOk(c)) continue;
               if (faMay && !matchF(s, c, faMay)) continue;
               // « its owner may cast it » (EffectOwner$ TargetedOwner) : la permission appartient au
               // PROPRIÉTAIRE de la carte exilée, pas au contrôleur de l'effet (Aerial Extortionist).

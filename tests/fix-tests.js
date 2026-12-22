@@ -53900,5 +53900,46 @@ t("Treefolk Umbra : aura +0/+2, la créature enchantée frappe avec son enduranc
   if (s2.players.B.life !== 38) return 'sans aura : B a ' + s2.players.B.life + ' PV (38 attendus)';
   return true;
 });
+// Triple Triad : « Au début de votre entretien, chaque joueur exile la carte du dessus de sa bibliothèque.
+// Jusqu'à la fin du tour, vous pouvez jouer la carte que vous possédez exilée de cette manière et chaque autre
+// carte exilée de cette manière avec une valeur de mana inférieure à celle que vous avez exilée sans payer son
+// coût de mana. » — le script Forge (ligne SVar:Play filtrée des scripts) est reconnu par sa Description :
+// la carte possédée et les cartes de valeur inférieure (X = SetChosenNumber) sont jouables GRATUITEMENT.
+t("Triple Triad : entretien, exil de chaque bibliothèque, carte possédée et carte de valeur inférieure jouables sans mana", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Triple Triad'), 'battlefield');
+  const own = H.add(s, 'A', k('Grizzly Bears'), 'library'); // valeur 2 : la carte possédée (X = 2)
+  const opp = H.add(s, 'B', k('Llanowar Elves'), 'library'); // valeur 1 < 2 : jouable
+  s.turn.step = 'upkeep'; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s);
+  if (H.zone(s, own) !== 'exile' || H.zone(s, opp) !== 'exile') return 'les deux cartes devaient être exilées : ' + H.zone(s, own) + '/' + H.zone(s, opp);
+  const mpA = s.cards[own].mayPlay, mpB = s.cards[opp].mayPlay;
+  if (!mpA || !mpA.free) return 'la carte possédée n’est pas jouable gratuitement : ' + JSON.stringify(mpA);
+  if (!mpB || !mpB.free) return 'la carte adverse de valeur inférieure n’est pas jouable gratuitement : ' + JSON.stringify(mpB);
+  // Jouer les deux sans aucun terrain : les deux créatures arrivent sur le champ de bataille de A.
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: own });
+  H.resolve(s);
+  if (H.zone(s, own) !== 'battlefield') return 'Grizzly Bears exilé non joué gratuitement : ' + H.zone(s, own);
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: opp });
+  H.resolve(s);
+  if (H.zone(s, opp) !== 'battlefield') return 'Llanowar Elves exilé non joué : ' + H.zone(s, opp);
+  if (Object.keys(s.players.A.pool || {}).length) return 'du mana a été payé';
+  // Carte adverse de valeur SUPÉRIEURE : exclue par le filtre « lesser mana value than it ».
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Triple Triad'), 'battlefield');
+  const own2 = H.add(s2, 'A', k('Lightning Bolt'), 'library'); // valeur 1 (X = 1)
+  const opp2 = H.add(s2, 'B', k('Grizzly Bears'), 'library'); // valeur 2 > 1 : interdite
+  s2.turn.step = 'upkeep'; s2.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s2);
+  if (!s2.cards[own2].mayPlay || !s2.cards[own2].mayPlay.free) return 'la carte possédée (valeur 1) doit rester jouable';
+  if (s2.cards[opp2].mayPlay) return 'Grizzly Bears adverse (valeur 2 > X=1) ne doit pas être jouable';
+  const warned = s.log.concat(s2.log).filter((l) => /✋/.test(l.msg));
+  if (warned.length) return '✋ signalé : ' + warned[0].msg;
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
