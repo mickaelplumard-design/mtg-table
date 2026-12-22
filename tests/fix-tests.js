@@ -53652,5 +53652,46 @@ t('Tellah, Great Sage : jeton Héros, pioche à 4 manas, sacrifice et blessures 
   }
   return true;
 });
+// The Flood of Mars : « Whenever this creature attacks, put a flood counter on another target creature
+// or land. If it's a creature, it becomes a copy of this creature. If it's a land, it becomes an Island
+// in addition to its other types. » — Clone Forge « Defined$ Self | CloneZone$ Battlefield |
+// CloneTarget$ ParentTarget » : aucun ValidTgts sur le Clone, la cible est celle du PutCounter parent.
+t('The Flood of Mars : attaque → marqueur flood ; une créature ciblée devient une copie, un terrain devient une Island', () => {
+  const cov = MT.Rules.coverage(db, k('The Flood of Mars'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // (1) cible créature : marqueur flood + copie de The Flood of Mars.
+  const s = H.game(db);
+  const flood = H.add(s, 'A', k('The Flood of Mars'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, pw: {} };
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[flood], pid: 'A' });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'le déclencheur ne demande pas de cible';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((o) => o.id);
+  if (!cands.includes(bear) || cands.includes(flood)) return 'cibles proposées : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  if ((s.cards[bear].counters || {}).flood !== 1) return 'marqueur flood sur la créature ciblée : ' + JSON.stringify(s.cards[bear].counters);
+  if (s.cards[bear].copyOf !== s.cards[flood].key) return 'la créature ciblée n’est pas une copie de The Flood of Mars (copyOf=' + s.cards[bear].copyOf + ')';
+  // (2) cible terrain : marqueur flood + Island en plus de ses autres types, sans devenir une copie.
+  const s2 = H.game(db);
+  const flood2 = H.add(s2, 'A', k('The Flood of Mars'), 'battlefield');
+  const forest = H.add(s2, 'A', k('Forest'), 'battlefield');
+  const mountain = H.add(s2, 'A', k('Mountain'), 'battlefield');
+  s2.combat = { attackers: {}, pw: {} };
+  MT.Rules._fg.fire(s2, 'F:Attacks', { card: s2.cards[flood2], pid: 'A' });
+  const it2 = s2.stack[s2.stack.length - 1];
+  if (!it2 || !it2.needT) return 'le déclencheur (terrain) ne demande pas de cible';
+  H.act(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: forest }] });
+  H.resolve(s2);
+  if ((s2.cards[forest].counters || {}).flood !== 1) return 'marqueur flood sur le terrain ciblé : ' + JSON.stringify(s2.cards[forest].counters);
+  if (!MT.Rules.isType(s2, s2.cards[forest], 'Island')) return 'le terrain ciblé n’est pas devenu une Island : ' + MT.Rules.info(s2.db, s2.cards[forest]).type;
+  if (!MT.Rules.isType(s2, s2.cards[forest], 'Land')) return 'le terrain ciblé n’est plus un terrain : ' + MT.Rules.info(s2.db, s2.cards[forest]).type;
+  if (s2.cards[forest].copyOf) return 'le terrain ciblé est devenu une copie : ' + s2.cards[forest].copyOf;
+  if (MT.Rules.isType(s2, s2.cards[mountain], 'Island')) return 'un terrain non ciblé est devenu une Island';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

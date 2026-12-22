@@ -2781,6 +2781,10 @@
               for (const t of ((it && it.targets) || [])) if (t && t.id != null && s.cards[t.id]) out.push(s.cards[t.id]);
             } else if (/^(?:Remembered|RememberedCard|RememberedLKI)$/.test(d0)) {
               for (const id of ((ctx && ctx.me === c ? c.fgMem : (c.fgMem || [])) || [])) if (s.cards[id]) out.push(s.cards[id]);
+            } else if (/^ParentTarget$/.test(d0)) {
+              // « ConditionDefined$ ParentTarget | ConditionPresent$ Creature » (The Flood of Mars) : la cible du nœud parent
+              const par = (ctx && (ctx.prevLast && ctx.prevLast.length ? ctx.prevLast : ctx.last)) || [];
+              for (const t of par) if (t && t.id != null && s.cards[t.id]) out.push(s.cards[t.id]);
             }
           }
           pdc = out;
@@ -11549,6 +11553,10 @@
         || (() => { let nd2 = spec, gg = 0; while (nd2 && gg++ < 8) {
           if (/\b(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)[A-Z]\b/.test(String(nd2.ChangeType || '') + ' ' + String(nd2.ValidTgts || '') + ' ' + String(nd2.ValidCard || '') + ' ' + String(nd2.ChangeValid || ''))) return true;
           nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; })()
+        // « put a flood counter … If it's a creature, it becomes a copy of CARDNAME. If it's a land, it becomes an
+        // Island … » (The Flood of Mars) : le motif de texte générique ne pose que le marqueur (les deux « If » ne
+        // laissent aucun manque au dry), seul le script Forge porte le Clone ParentTarget et l'Animate.
+        || (fgApi(spec) === 'PutCounter' && (() => { const n2 = spec.SubAbility && fgNode(fe.sc, spec.SubAbility); if (!n2 || fgApi(n2) !== 'Clone' || n2.CloneTarget !== 'ParentTarget' || !n2.Defined) return false; const n3 = n2.SubAbility && fgNode(fe.sc, n2.SubAbility); return !!n3 && fgApi(n3) === 'Animate' && n3.Defined === 'ParentTarget'; })())
         // Charm dont un mode porte MaxTotalTargetCMC (Orcus, Prince of Undeath) : le texte générique ignore le
         // plafond de valeur de mana totale, seul le script Forge l'applique.
         || (fgApi(spec) === 'Charm' && String(spec.Choices || '').split(',').some((r) => { let nd2 = fgNode(fe.sc, r.trim()), gg = 0; while (nd2 && gg++ < 10) { if (nd2.MaxTotalTargetCMC != null) return true; nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; }));
@@ -12131,7 +12139,7 @@
           // de condition porté par le nœud, pas par un préfixe Condition… — faux, l'effet n'a pas lieu.
           cOk = p.Condition
             ? fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti, resK: ctx.resK })
-            : fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti, resK: ctx.resK }, 'Condition', defs0);
+            : fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti, resK: ctx.resK, last: ctx.last, prevLast: ctx.prevLast }, 'Condition', defs0);
         } catch (e) { cOk = true; }
         if (!cOk) { // la cible choisie au déclenchement reste « Targeted » pour la suite (« … instead … ») même si la condition écarte l'effet
           if (p.ValidTgts && (!ctx.last || !ctx.last.length) && ctx.ti < (ctx.lki || []).length) {
@@ -14853,8 +14861,11 @@
             break;
           }
           if (p.CloneTarget === 'ParentTarget') { // « target artifact you control becomes a copy of another target … » (Saheeli)
-            const rec = ((ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
-            const model = (tg.map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
+            // Sans ValidTgts au nœud (« Defined$ Self | CloneTarget$ ParentTarget », The Flood of Mars), la cible à
+            // transformer est celle du nœud parent (ctx.last) et le modèle est Defined$ (la source elle-même).
+            const par = (ctx.prevLast && ctx.prevLast.length ? ctx.prevLast : (ctx.last || []));
+            const rec = (par.map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
+            const model = p.Defined ? ((defd(p.Defined).map((o) => o.card).filter(Boolean)[0]) || null) : ((tg.map((t) => cardOf(t.id)).filter(Boolean)[0]) || null);
             if (!onBf(rec) || !model) break;
             rec.copyOf = model.copyOf || model.key; rec.cloneEot = p.Duration === 'UntilEndOfTurn'; cDur(rec); cTyp(rec);
             // « except it isn't legendary » (Shuri) : la copie ne déclenche pas la règle des légendes
