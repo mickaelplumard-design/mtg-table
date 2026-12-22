@@ -55899,5 +55899,47 @@ t('Friday — correction : mana de Trésor dépensé pour activer une capacité 
   return true;
 });
 
+// Gideon, Ally of Zendikar : « +1: Until end of turn, CARDNAME becomes a 5/5 Human Soldier Ally creature with
+// indestructible that's still a planeswalker. Prevent all damage that would be dealt to him this turn. »
+// — la chaîne Forge Animate | SubAbility$ GideonPrevent (DB$ Effect | ReplacementEffects$ RPrevent) était refusée :
+// `ValidTarget$ Card.EffectSource` n'était pas un filtre connu (fgKnown) et `Planeswalker$ True` absent de la liste
+// Animate. Résultat : ✋ à la main et aucune animation. Preuve observable : 5/5 indestructible toujours planeswalker,
+// blessures prévenues, puis retour à l'état imprimé à la fin du tour.
+t('Gideon, Ally of Zendikar : +1 → 5/5 Humain Soldat Allié indestructible, toujours planeswalker, blessures prévenues', () => {
+  const db2 = Object.assign({}, db, {
+    gideon: { key: 'gideon', name: 'Gideon, Ally of Zendikar', type: 'Legendary Planeswalker — Gideon', cmc: 4, cost: '{2}{W}{W}', loyalty: '5',
+      text: "+1: Until end of turn, Gideon becomes a 5/5 Human Soldier Ally creature with indestructible that's still a planeswalker. Prevent all damage that would be dealt to him this turn.\n0: Create a 2/2 white Knight Ally creature token.\n−4: You get an emblem with \"Creatures you control get +1/+1.\"",
+      forge: "Name:Gideon, Ally of Zendikar\nA:AB$ Animate | Cost$ AddCounter<1/LOYALTY> | Defined$ Self | Power$ 5 | Toughness$ 5 | Keywords$ Indestructible | Types$ Creature,Human,Soldier,Ally | SubAbility$ GideonPrevent | Planeswalker$ True | SpellDescription$ Until end of turn, CARDNAME becomes a 5/5 Human Soldier Ally creature with indestructible that's still a planeswalker. Prevent all damage that would be dealt to him this turn.\nSVar:GideonPrevent:DB$ Effect | ReplacementEffects$ RPrevent | Duration$ UntilHostLeavesPlayOrEOT\nSVar:RPrevent:Event$ DamageDone | Prevent$ True | ValidTarget$ Card.EffectSource | Description$ Prevent all damage that would be dealt to EFFECTSOURCE.\nA:AB$ Token | Cost$ AddCounter<0/LOYALTY> | TokenScript$ w_2_2_knight_ally | TokenOwner$ You | Planeswalker$ True | SpellDescription$ Create a 2/2 white Knight Ally creature token.\nA:AB$ Effect | Cost$ SubCounter<4/LOYALTY> | Name$ Emblem — Gideon, Ally of Zendikar | StaticAbilities$ STPump | Planeswalker$ True | Ultimate$ True | Duration$ Permanent | SpellDescription$ You get an emblem with \"Creatures you control get +1/+1.\"\nSVar:STPump:Mode$ Continuous | AffectedZone$ Battlefield | Affected$ Creature.YouCtrl | AddPower$ 1 | AddToughness$ 1 | Description$ Creatures you control get +1/+1." } });
+  const cov = MT.Rules.coverage(db2, 'gideon');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const gid = H.add(s, 'A', 'gideon', 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[gid].counters['loyauté'] = 5; // H.add ne passe pas par onEnter (qui pose les marqueurs de loyauté)
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: gid, idx: 0 });
+  if (!s.stack.length) return 'la capacité +1 n’est pas allée sur la pile';
+  H.resolve(s); MT.Rules.sba(s);
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  const i1 = MT.Rules.info(s.db, s.cards[gid]);
+  const p1 = MT.Rules.pt(s, s.cards[gid]);
+  const t1 = String(i1.type);
+  if (!/\bCreature\b/.test(t1)) return 'Gideon n’est pas devenu une créature : « ' + t1 + ' »';
+  if (!/\bPlaneswalker\b/.test(t1)) return 'Gideon n’est plus un planeswalker : « ' + t1 + ' »';
+  if (!/\bHuman\b/.test(t1) || !/\bSoldier\b/.test(t1) || !/\bAlly\b/.test(t1)) return 'sous-types manquants : « ' + t1 + ' »';
+  if (p1.p !== 5 || p1.t !== 5) return `après l’effet : ${p1.p}/${p1.t} (5/5 attendu)`;
+  if (!MT.Rules.kwOf(s, s.cards[gid]).indestructible) return 'Gideon n’a pas l’indestructible';
+  if ((s.cards[gid].counters['loyauté'] || 0) !== 6) return 'marqueurs de loyauté : ' + s.cards[gid].counters['loyauté'] + ' (6 attendu après +1)';
+  MT.Rules.dealDamage(s, s.cards[bear], 'B', s.cards[gid], 5, false);
+  if ((s.cards[gid].damage || 0) !== 0) return 'les 5 blessures n’ont pas été prévenues (marqueur = ' + s.cards[gid].damage + ')';
+  if ((s.cards[gid].counters['loyauté'] || 0) !== 6) return 'la loyauté a été entamée par des blessures : ' + s.cards[gid].counters['loyauté'];
+  H.nextTurn(s); MT.Rules.sba(s);
+  const i2 = MT.Rules.info(s.db, s.cards[gid]);
+  if (/\bCreature\b/.test(String(i2.type))) return 'Gideon est resté une créature après la fin du tour : « ' + i2.type + ' »';
+  if (MT.Rules.kwOf(s, s.cards[gid]).indestructible) return 'l’indestructible est resté après la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
