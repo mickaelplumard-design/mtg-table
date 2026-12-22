@@ -51119,5 +51119,34 @@ SVar:Y:Count$ValidExile Card.ExiledWithSource`;
   return true;
 });
 
+// Timber Paladin : « As long as this creature is enchanted by exactly one Aura, it has base power and toughness 3/3. /
+// As long as this creature is enchanted by exactly two Auras, it has base power and toughness 5/5 and vigilance. /
+// As long as this creature is enchanted by three or more Auras, it has base power and toughness 10/10, vigilance, and
+// trample. » — statiques Forge conditionnelles (CheckSVar / SVarCompare sur Count$Valid Aura.Attached) : base P/T
+// et mots-clés accordés seulement quand le seuil d'auras attachées est atteint.
+t('Timber Paladin : base 3/3, puis 5/5 vigilance, puis 10/10 vigilance et piétinement selon le nombre d’auras', () => {
+  const tpK = 'timber-paladin-test';
+  const SCRIPT = 'Name:Timber Paladin\nS:Mode$ Continuous | AffectedDefined$ Self | SetPower$ 3 | CheckSVar$ X | SVarCompare$ EQ1 | SetToughness$ 3 | Description$ As long as CARDNAME is enchanted by exactly one Aura, it has base power and toughness 3/3.\nS:Mode$ Continuous | AffectedDefined$ Self | SetPower$ 5 | CheckSVar$ X | SVarCompare$ EQ2 | SetToughness$ 5 | AddKeyword$ Vigilance | Description$ As long as CARDNAME is enchanted by exactly two Auras, it has base power and toughness 5/5 and vigilance.\nS:Mode$ Continuous | AffectedDefined$ Self | SetPower$ 10 | CheckSVar$ X | SVarCompare$ GE3 | SetToughness$ 10 | AddKeyword$ Vigilance & Trample | Description$ As long as CARDNAME is enchanted by three or more Auras, it has base power and toughness 10/10, vigilance, and trample.\nSVar:X:Count$Valid Aura.Attached\nSVar:EnchantMe:Multiple';
+  const TXT = 'As long as this creature is enchanted by exactly one Aura, it has base power and toughness 3/3.\nAs long as this creature is enchanted by exactly two Auras, it has base power and toughness 5/5 and vigilance.\nAs long as this creature is enchanted by three or more Auras, it has base power and toughness 10/10, vigilance, and trample.';
+  const db2 = Object.assign({}, db, { [tpK]: { key: tpK, name: 'Timber Paladin', nameFr: null, img: null, type: 'Artifact Creature — Knight', text: TXT, cost: '{1}{G}', cmc: 2, power: '1', toughness: '1', loyalty: null, layout: 'normal', forge: SCRIPT } });
+  const cov = MT.Rules.coverage(db2, tpK);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const pal = H.add(s, 'A', tpK, 'battlefield');
+  const pt0 = MT.Rules.pt(s, s.cards[pal]), kw0 = MT.Rules.kwOf(s, s.cards[pal]);
+  if (pt0.p !== 1 || pt0.t !== 1 || kw0.vigilance || kw0.trample) return `sans aura : ${pt0.p}/${pt0.t}, vigilance=${!!kw0.vigilance}, piétinement=${!!kw0.trample} (1/1 nu attendu)`;
+  const a1 = H.add(s, 'A', k('Curiosity'), 'battlefield'); s.cards[a1].attachedTo = pal;
+  const pt1 = MT.Rules.pt(s, s.cards[pal]), kw1 = MT.Rules.kwOf(s, s.cards[pal]);
+  if (pt1.p !== 3 || pt1.t !== 3 || kw1.vigilance || kw1.trample) return `1 aura : ${pt1.p}/${pt1.t}, vigilance=${!!kw1.vigilance}, piétinement=${!!kw1.trample} (3/3 nu attendu)`;
+  const a2 = H.add(s, 'A', k('Spirit Link'), 'battlefield'); s.cards[a2].attachedTo = pal;
+  const pt2 = MT.Rules.pt(s, s.cards[pal]), kw2 = MT.Rules.kwOf(s, s.cards[pal]);
+  if (pt2.p !== 5 || pt2.t !== 5 || !kw2.vigilance || kw2.trample) return `2 auras : ${pt2.p}/${pt2.t}, vigilance=${!!kw2.vigilance}, piétinement=${!!kw2.trample} (5/5 vigilance attendu)`;
+  const a3 = H.add(s, 'A', k('Whip Silk'), 'battlefield'); s.cards[a3].attachedTo = pal;
+  const pt3 = MT.Rules.pt(s, s.cards[pal]), kw3 = MT.Rules.kwOf(s, s.cards[pal]);
+  if (pt3.p !== 10 || pt3.t !== 10 || !kw3.vigilance || !kw3.trample) return `3 auras : ${pt3.p}/${pt3.t}, vigilance=${!!kw3.vigilance}, piétinement=${!!kw3.trample} (10/10 vigilance et piétinement attendu)`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

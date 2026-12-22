@@ -2239,10 +2239,11 @@
       const styOk = (p) => tyOk(p, true) && p.AddType && !p.RemoveType && !p.RemoveLandTypes && !p.RemoveCardTypes && !p.RemoveCreatureTypes && !p.RemoveAllAbilities && !p.SetColor
         && !p.AddAbility && !p.AddKeyword && !p.AddPower && !p.AddToughness && p.SetPower == null && p.SetToughness == null;
       // « ~'s power and toughness are each equal to … » (CDA) / « Equipped creature has base power and toughness 7/7 »
-      const cda = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && only(p, ['Mode', 'Affected', 'CharacteristicDefining', 'SetPower', 'SetToughness', 'AddKeyword', 'AddType', 'ExcludeZone', 'Description', 'EffectZone'])
-        && (p.ExcludeZone == null || p.ExcludeZone === 'Battlefield') && (p.AddType == null || String(p.AddType).split(' & ').every((x) => /^[A-Z][a-z]+$/.test(x.trim()))) && kwOk(p.AddKeyword)
+      const cda = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && only(p, ['Mode', 'Affected', 'CharacteristicDefining', 'SetPower', 'SetToughness', 'AddKeyword', 'AddType', 'ExcludeZone', 'Description', 'EffectZone', 'CheckSVar', 'SVarCompare']) && kwOk(p.AddKeyword)
+        && (p.ExcludeZone == null || p.ExcludeZone === 'Battlefield') && (p.AddType == null || String(p.AddType).split(' & ').every((x) => /^[A-Z][a-z]+$/.test(x.trim())))
+        && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
         && (p.CharacteristicDefining === 'True' ? (!p.Affected || p.Affected === 'Card.Self') && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))
-          : safe(p.Affected) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))); // « Equipped creature has base power and toughness X/X, where X is your life total » (Aettir and Priwen)
+          : safe(p.Affected) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))); // « Equipped creature has base power and toughness X/X, where X is your life total » (Aettir and Priwen) ; « As long as CARDNAME is enchanted by exactly one Aura, it has base power and toughness 3/3 » (Timber Paladin)
       // « Your opponents can't cast spells during your turn » (CantBeCast)
       const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'NumLimitEachTurn', 'Origin', 'cmcGT', 'CheckSVar', 'SVarCompare', 'Phases']) && String(p.Origin || 'Hand').split(',').every((z) => ['Hand', 'Graveyard', 'Library', 'Exile', 'Command'].includes(z.trim())) && /^(\d+)?$/.test(p.NumLimitEachTurn || '') && (p.Phases == null || fgPhasesOk(p.Phases))
         && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
@@ -4303,7 +4304,7 @@
         if (st.scope === 'fglvl' && o.id === c.id && fgValid(s, o, st.fg.IsPresent, { card: c })) { // palier de leveler
           r = r || {}; if (st.fg.SetPower) r.p = +st.fg.SetPower; if (st.fg.SetToughness) r.t = +st.fg.SetToughness; continue;
         }
-        if (st.scope === 'fgcda' && st.fg.CharacteristicDefining !== 'True' && fgValid(s, o, st.fg.Affected, { card: c })) {
+        if (st.scope === 'fgcda' && st.fg.CharacteristicDefining !== 'True' && fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) {
           const a = (v) => (/^\d+$/.test(String(v)) ? +v : fgAmount(s, { ctrl: o.ctrl }, st.sc, v, { me: c, src: o, lki: [] })); // « base power and toughness X/X » dynamique
           r = r || {}; if (st.fg.SetPower) r.p = a(st.fg.SetPower); if (st.fg.SetToughness) r.t = a(st.fg.SetToughness);
         }
