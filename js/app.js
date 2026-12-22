@@ -796,6 +796,18 @@
         }
       }
       try { enterRoomScreen(); } catch (e) { sessionStorage.setItem('mt.backToRoom', '1'); }
+      // Rechargement (F5, mise à jour) dans la salle d'attente : on réintègre la salle tout seul
+      // pour retrouver le Vocal / la radio dans ⚙ sans avoir à cliquer sur « Rejoindre ».
+      // Une partie en cours n'est pas concernée : on ne retombe pas directement à la table.
+      if (memoire && memoire.ecran === 'room' && !lien && !accueilVoulu && lr && lr.code) {
+        const codeReload = lr.code, roleReload = lr.role;
+        setTimeout(() => {
+          try {
+            if (roleReload === 'guest') joinRoom(codeReload, false);
+            else reprendreSalonApresReload(codeReload);
+          } catch (e) { /* on reste sur le salon */ }
+        }, 50);
+      }
     };
     const lancer = () => setTimeout(entrer, 0); // les déclarations du module ne sont pas encore passées ici
     if (pseudo()) {
@@ -910,6 +922,15 @@
     }
     if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
     toast(videMsg || 'Aucune sauvegarde à reprendre pour cette salle.');
+  }
+  // Rechargement comme hôte dans la salle d'attente : le serveur fait foi. On reprend la main
+  // sur la salle seulement si elle est encore en phase « lobby » (jamais sur une partie en cours).
+  function reprendreSalonApresReload(code) {
+    const cle = String(code || '').toUpperCase();
+    if (!(MT.Srv && MT.Srv.etat)) return;
+    MT.Srv.etat(cle).then((e) => {
+      if (e && e.state && e.state.phase === 'lobby') { clearInterval(roomsTimer); startHost(e.code || cle, e.state); }
+    }).catch(() => { /* serveur injoignable : on reste sur l'écran du salon */ });
   }
   function joinRoom(code, spectator) {
     // Rejoindre sa propre salle faisait planter : on refuse avant tout le reste
@@ -8538,8 +8559,10 @@
     else if (k === 't' && hoverId) act({ type: 'tap', id: hoverId });
     else if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (!spaceValidate()) primaryAction(); }
   });
+  window.addEventListener('pagehide', () => { try { keepPlace(); } catch (e) { /* ignore */ } });
   window.addEventListener('beforeunload', (e) => {
     if (reloadOk) return;
+    try { keepPlace(); } catch (err) { /* ignore */ } // mémorise salon/table pour un simple F5 aussi
     // Fermeture de l'onglet alors que j'héberge un salon : on annonce la salle fermée tout de suite
     // (sinon elle restait listée « salle ouverte » jusqu'à l'expiration de l'annonce).
     try { if (net && net.isHost && net.code && (!V || V.phase !== 'game')) MT.Net.closeRoom(net.code); } catch (err) { /* ignore */ }

@@ -179,17 +179,18 @@ const SALLES_PING = 25000;
 // Radios web communes : le serveur ne diffuse qu'un identifiant de cette liste (jamais une URL libre).
 // Doit rester aligné avec js/live.js (mêmes clés, mêmes libellés).
 const RADIOS = {
-  fip: { name: 'FIP', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
-  fipelectro: { name: 'FIP Electro', url: 'https://icecast.radiofrance.fr/fipelectro-midfi.mp3' },
+  fippop: { name: 'FIP Pop', url: 'https://icecast.radiofrance.fr/fippop-midfi.mp3' },
   fiprock: { name: 'FIP Rock', url: 'https://icecast.radiofrance.fr/fiprock-midfi.mp3' },
+  fiphiphop: { name: 'FIP Hip-Hop', url: 'https://icecast.radiofrance.fr/fiphiphop-midfi.mp3' },
+  fipelectro: { name: 'FIP Electro', url: 'https://icecast.radiofrance.fr/fipelectro-midfi.mp3' },
   fipgroove: { name: 'FIP Groove', url: 'https://icecast.radiofrance.fr/fipgroove-midfi.mp3' },
   fipnouveautes: { name: 'FIP Nouveautés', url: 'https://icecast.radiofrance.fr/fipnouveautes-midfi.mp3' },
-  mouv: { name: 'Mouv’', url: 'https://icecast.radiofrance.fr/mouv-midfi.mp3' },
-  groovesalad: { name: 'SomaFM Groove Salad', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
-  indiepop: { name: 'SomaFM Indie Pop', url: 'https://ice1.somafm.com/indiepop-128-mp3' },
-  beatblender: { name: 'SomaFM Beat Blender', url: 'https://ice1.somafm.com/beatblender-128-mp3' },
-  defcon: { name: 'SomaFM DEF CON', url: 'https://ice1.somafm.com/defcon-128-mp3' },
+  fip: { name: 'FIP', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
   radioparadise: { name: 'Radio Paradise', url: 'https://stream.radioparadise.com/mp3-128' },
+  rpmellow: { name: 'Radio Paradise Mellow', url: 'https://stream.radioparadise.com/mellow-192' },
+  rprock: { name: 'Radio Paradise Rock', url: 'https://stream.radioparadise.com/rock-192' },
+  swisspop: { name: 'Radio Swiss Pop', url: 'https://stream.srg-ssr.ch/srgssr/rsp/mp3/128' },
+  fipmetal: { name: 'FIP Metal', url: 'https://icecast.radiofrance.fr/fipmetal-midfi.mp3' },
 };
 const VOX_MAX = 8; // participants au vocal intégré par salle (joueurs + spectateurs)
 const radioVide = () => ({ key: '', name: '', url: '', playing: false, by: '', at: 0 });

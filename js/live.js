@@ -7,17 +7,18 @@
 
   // Même liste que serveur/server.js (RADIOS) : le serveur refuse toute clé inconnue.
   const STATIONS = [
-    { key: 'fip', name: 'FIP', hint: 'Éclectique · sans pub', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
-    { key: 'fipelectro', name: 'FIP Electro', hint: 'Électro, house, ambient · sans pub', url: 'https://icecast.radiofrance.fr/fipelectro-midfi.mp3' },
+    { key: 'fippop', name: 'FIP Pop', hint: 'Pop, indie rock, brit-pop, scène française · sans pub', url: 'https://icecast.radiofrance.fr/fippop-midfi.mp3' },
     { key: 'fiprock', name: 'FIP Rock', hint: 'Rock, indie, metal · sans pub', url: 'https://icecast.radiofrance.fr/fiprock-midfi.mp3' },
+    { key: 'fiphiphop', name: 'FIP Hip-Hop', hint: 'Rap français et international · sans pub', url: 'https://icecast.radiofrance.fr/fiphiphop-midfi.mp3' },
+    { key: 'fipelectro', name: 'FIP Electro', hint: 'Électro, dance, synthé · sans pub', url: 'https://icecast.radiofrance.fr/fipelectro-midfi.mp3' },
     { key: 'fipgroove', name: 'FIP Groove', hint: 'Funk, soul, disco · sans pub', url: 'https://icecast.radiofrance.fr/fipgroove-midfi.mp3' },
     { key: 'fipnouveautes', name: 'FIP Nouveautés', hint: 'Sorties et découvertes · sans pub', url: 'https://icecast.radiofrance.fr/fipnouveautes-midfi.mp3' },
-    { key: 'mouv', name: 'Mouv’', hint: 'Rap, urbain · sans pub', url: 'https://icecast.radiofrance.fr/mouv-midfi.mp3' },
-    { key: 'groovesalad', name: 'SomaFM Groove Salad', hint: 'Chill, downtempo · sans pub', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
-    { key: 'indiepop', name: 'SomaFM Indie Pop', hint: 'Indie pop et rock · sans pub', url: 'https://ice1.somafm.com/indiepop-128-mp3' },
-    { key: 'beatblender', name: 'SomaFM Beat Blender', hint: 'Deep house, techno douce · sans pub', url: 'https://ice1.somafm.com/beatblender-128-mp3' },
-    { key: 'defcon', name: 'SomaFM DEF CON', hint: 'Électro, cyber · sans pub', url: 'https://ice1.somafm.com/defcon-128-mp3' },
-    { key: 'radioparadise', name: 'Radio Paradise', hint: 'Rock/pop éclectique · sans pub', url: 'https://stream.radioparadise.com/mp3-128' },
+    { key: 'fip', name: 'FIP', hint: 'Éclectique, français et international · sans pub', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
+    { key: 'radioparadise', name: 'Radio Paradise', hint: 'Pop/rock/acoustique éclectique · sans pub', url: 'https://stream.radioparadise.com/mp3-128' },
+    { key: 'rpmellow', name: 'Radio Paradise Mellow', hint: 'Ballades, acoustique, doux · sans pub', url: 'https://stream.radioparadise.com/mellow-192' },
+    { key: 'rprock', name: 'Radio Paradise Rock', hint: 'Rock, classique et moderne · sans pub', url: 'https://stream.radioparadise.com/rock-192' },
+    { key: 'swisspop', name: 'Radio Swiss Pop', hint: 'Pop/rock des années 80 à aujourd’hui · sans pub, sans animateur', url: 'https://stream.srg-ssr.ch/srgssr/rsp/mp3/128' },
+    { key: 'fipmetal', name: 'FIP Metal', hint: 'Métal et hard rock · sans pub', url: 'https://icecast.radiofrance.fr/fipmetal-midfi.mp3' },
   ];
   const radioVide = () => ({ key: '', name: '', url: '', playing: false, by: '', at: 0 });
   const etat = {
