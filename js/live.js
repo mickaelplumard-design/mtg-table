@@ -54,6 +54,25 @@
   function dispo(n) { return !!(n && typeof n.live === 'function'); }
 
   // ---------- Radio ----------
+  // Direct commun à tout le site : un seul flux SSE (radio + vocal), ouvert dès le chargement de la
+  // page et indépendant des salles de jeu. Le serveur relaie les messages à toutes les pages ouvertes.
+  const SITE_CID = (function () {
+    try {
+      const a = new Uint8Array(9);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      return 's' + Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  })();
+  let sourceSite = null;
+  function postLive(body) {
+    try {
+      return fetch('/api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ cid: SITE_CID }, body)) })
+        .then(async (r) => { let j = null; try { j = await r.json(); } catch (e) { /* ignore */ } return { ok: r.ok, status: r.status, j }; })
+        .catch(() => ({ ok: false, status: 0, j: null }));
+    } catch (e) { return Promise.resolve({ ok: false, status: 0, j: null }); }
+  }
+  const siteNet = { cid: SITE_CID, site: true, live: postLive };
+
   function creerAudio() {
     const a = new Audio();
     a.preload = 'none';
@@ -127,8 +146,8 @@
   function choisirRadio(key) {
     const st = STATIONS.find((x) => x.key === key);
     if (!st) return;
-    // Sans salle (salon d'attente), la radio s'écoute en local ; on la partage dès qu'une salle est là.
-    // Le clic est un geste utilisateur : on démarre le son tout de suite chez soi.
+    // Radio commune à tout le site : le clic est un geste utilisateur, le son démarre tout de suite ici
+    // et le serveur relaie la station à toutes les pages ouvertes.
     etat.radio = { key: st.key, name: st.name, url: st.url, playing: true, by: '', at: Date.now() };
     etat.radioSignalee = false;
     const a = assurerAudio();
@@ -140,7 +159,7 @@
     onChange();
     if (!dispo(etat.net)) return;
     const p = etat.net.live({ op: 'radio', station: key });
-    if (p && p.catch) p.catch(() => { notifier('Radio : le serveur est injoignable.'); });
+    if (p && p.then) p.then((rep) => { if (!rep || !rep.ok) notifier('Radio : le serveur est injoignable.'); }).catch(() => notifier('Radio : le serveur est injoignable.'));
   }
   function couperRadio() {
     etat.radio = radioVide();
@@ -148,11 +167,12 @@
     onChange();
     if (!dispo(etat.net)) return;
     const p = etat.net.live({ op: 'radio', station: '' });
-    if (p && p.catch) p.catch(() => {});
+    if (p && p.then) p.then(() => {}).catch(() => {});
   }
   function ecouterRadio() {
     if (!etat.radio.playing) return;
     etat.muetRadio = false;
+    try { localStorage.setItem('mt.radioMuet', '0'); } catch (e) { /* ignore */ }
     const a = assurerAudio();
     if (etat.audioPour !== etat.radio.url) { etat.audioPour = etat.radio.url; a.src = etat.radio.url; a.load(); }
     a.muted = false;
@@ -162,10 +182,18 @@
   }
   function basculerMuetRadio() {
     etat.muetRadio = !etat.muetRadio;
+    try { localStorage.setItem('mt.radioMuet', etat.muetRadio ? '1' : '0'); } catch (e) { /* ignore */ }
     if (etat.audio) etat.audio.muted = !!etat.muetRadio;
     if (!etat.muetRadio && etat.radio.playing && etat.audio && etat.audio.paused) { etat.radioSignalee = false; lancerSon(true); }
     onChange();
   }
+  // Si le navigateur a bloqué le son à l'arrivée de la radio, le premier geste (toucher/clavier) le relance.
+  function debloquerAuGeste() {
+    if (!etat.radio.playing || !etat.radioBloquee) return;
+    ecouterRadio();
+  }
+  window.addEventListener('pointerdown', debloquerAuGeste, { capture: true, passive: true });
+  window.addEventListener('keydown', debloquerAuGeste, { capture: true });
 
   // ---------- Vocal (WebRTC mesh, signalisation via la salle) ----------
   function monId() {
@@ -398,43 +426,49 @@
     onChange();
   }
 
-  // ---------- Cycle de vie ----------
-  function onServeur(type, data) {
+  // ---------- Cycle de vie du direct site ----------
+  function connecterSite() {
+    if (sourceSite || typeof EventSource === 'undefined') return;
+    try {
+      const es = new EventSource('/api/live/stream?cid=' + encodeURIComponent(SITE_CID));
+      sourceSite = es;
+      es.addEventListener('radio', (ev) => { try { appliquerRadio(JSON.parse(ev.data)); } catch (e) { /* ignore */ } });
+      es.addEventListener('voice', (ev) => { try { recevoirVoix(JSON.parse(ev.data)); } catch (e) { /* ignore */ } });
+      es.onopen = () => {
+        if (!etat.voice.active) return;
+        // Reconnexion après coupure/veille : on se remet dans le salon vocal commun.
+        postLive({ op: 'voice', act: 'join', name: etat.pseudo || 'Joueur' }).then((rep) => {
+          if (rep && rep.ok && rep.j && Array.isArray(rep.j.members)) { etat.voice.members = rep.j.members; syntoniser(); onChange(); }
+        });
+      };
+      es.onerror = () => {
+        if (sourceSite !== es || es.readyState !== 2) return;
+        sourceSite = null;
+        try { es.close(); } catch (e) { /* ignore */ }
+        setTimeout(connecterSite, 2000);
+      };
+    } catch (e) { setTimeout(connecterSite, 2000); }
+  }
+  function onServeur(type, data) { // conservé pour compatibilité (les événements live arrivent par connecterSite)
     if (type === 'radio') appliquerRadio(data);
     else if (type === 'voice') recevoirVoix(data);
-    else if (type === 'closed') {
-      quitterVocal(true);
-      etat.radio = radioVide();
-      arreterAudio();
-      onChange();
-    }
   }
   function detacher() {
     quitterVocal(true);
-    etat.net = null;
-    etat.pseudo = '';
     etat.radio = radioVide();
     arreterAudio();
-    if (etat.audio) {
-      try { if (etat.audio.parentNode) etat.audio.parentNode.removeChild(etat.audio); } catch (e) { /* ignore */ }
-      etat.audio = null;
-    }
+    if (sourceSite) { try { sourceSite.close(); } catch (e) { /* ignore */ } sourceSite = null; }
+    etat.pseudo = '';
     etat.muetRadio = false;
     etat.radioBloquee = false;
     etat.voice.error = '';
     etat.voice.members = [];
     onChange();
   }
-  function attacher(n, pseudo) {
-    if (etat.net === n) { etat.pseudo = String(pseudo || ''); return; }
-    if (etat.net) detacher();
-    else if (etat.radio.playing) { etat.radio = radioVide(); arreterAudio(); } // radio locale du salon : on l'arrête en entrant dans une salle
-    etat.net = n || null;
-    etat.pseudo = String(pseudo || '');
-    etat.radio = radioVide();
-    etat.voice.members = [];
-    etat.voice.error = '';
-    onChange();
+  function attacher(_n, pseudo) {
+    if (pseudo) etat.pseudo = String(pseudo);
+    if (!etat.net) etat.net = siteNet;
+    connecterSite();
   }
   function etatVocal() {
     return {
@@ -487,4 +521,9 @@
     // Pour les tests / diagnostics uniquement
     _etat: etat,
   };
+  // Le direct site est disponible tout de suite (même avant de créer/rejoindre une salle).
+  etat.net = siteNet;
+  try { etat.pseudo = String(localStorage.getItem('mt.name') || ''); } catch (e) { /* ignore */ }
+  try { etat.muetRadio = localStorage.getItem('mt.radioMuet') === '1'; } catch (e) { /* ignore */ }
+  connecterSite();
 })();

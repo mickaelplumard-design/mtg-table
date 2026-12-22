@@ -741,6 +741,7 @@
   }
   function enterRoomScreen() {
     if (!saveName()) return;
+    try { if (MT.Live) MT.Live.attacher(null, LS.get('mt.name', '')); } catch (e) { /* ignore */ }
     show('room');
     const rm = $('#roomMe'); if (rm) rm.textContent = pubN(LS.get('mt.name', ''));
     if ($('#codeInput') && $('#codeInput').value.trim()) homeTab('join');
@@ -886,7 +887,7 @@
     const prev = state && state.hostPid && state.players[state.hostPid];
     const name = prev ? prev.name : getName(); if (!name) return;
     // Déjà dans une salle : on la referme avant d'en ouvrir/reprendre une autre
-    if (net) { try { if (MT.Live) MT.Live.detacher(); } catch (e) { /* ignore */ } try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
+    if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
     if (prev) setPid(state.hostPid);
     colFixDone = false; // on réapplique ma couleur actuelle dès la première image de la partie
     // Reprise : on reprend ma couleur ACTUELLE (le pseudo peut être le même, la couleur non)
@@ -894,7 +895,7 @@
     if (prev && myCol && prev.color !== myCol) prev.color = myCol;
     if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
     if (MT.Srv) MT.Srv.garderProfil(name, colorMemo(name) || LS.get('mt.accent', '') || '');
-    net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status, onRefus: (a) => { if (a && a.id) annulerEnVol(a.id); }, onLive: (type, data) => { try { if (MT.Live) MT.Live.onServeur(type, data); } catch (e) { /* ignore */ } } });
+    net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status, onRefus: (a) => { if (a && a.id) annulerEnVol(a.id); } });
     try { if (MT.Live) MT.Live.attacher(net, name); } catch (e) { /* ignore */ }
     LS.set('mt.lastroom', { code, role: 'host' });
     sessionStorage.setItem('mt.backToRoom', '1'); // un F5 ramène ici (et reprend la partie)
@@ -962,18 +963,18 @@
     // Déjà dans une salle (hôte ou joueur) : on la ferme proprement avant d'en rejoindre une autre.
     // C'est aussi ce qui permet de réessayer après une tentative restée en attente. On garde V jusqu'au
     // nouvel état : le mettre à null faisait planter les rendus encore en vol.
-    if (net) { try { if (MT.Live) MT.Live.detacher(); } catch (e) { /* ignore */ } try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; }
+    if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; }
     clearInterval(roomsTimer);
     status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
     // Rejoindre une autre salle alors qu'on est déjà dans une salle plantait : la fermeture de l'ancienne
     // connexion pouvait lever, et l'appli restait figée sur l'ancienne salle sans plus rien recevoir.
     try {
     if (MT.Srv) MT.Srv.garderProfil(name, colorMemo(name) || LS.get('mt.accent', '') || '');
-    net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status, onRefus: (a) => { if (a && a.id) annulerEnVol(a.id); }, onLive: (type, data) => { try { if (MT.Live) MT.Live.onServeur(type, data); } catch (e) { /* ignore */ } },
+    net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status, onRefus: (a) => { if (a && a.id) annulerEnVol(a.id); },
       onPid: (pid) => setPid(pid), // même personne : l'hôte me rend mon siège, j'adopte son identifiant
       // Salle annoncée mais hôte absent (onglet fermé) : on la retire de la liste au lieu de laisser
       // « partie introuvable » à l'écran et de réessayer sans fin.
-      onGone: () => { const g = LS.get('mt.gone', {}); g[code] = Date.now(); LS.set('mt.gone', g); try { if (MT.Live) MT.Live.detacher(); } catch (e) { /* ignore */ } try { net && net.close && net.close(); } catch (e) { /* ignore */ } net = null; toast('Cette salle n’a plus d’hôte : elle est retirée de la liste.'); refreshRooms(); } });
+      onGone: () => { const g = LS.get('mt.gone', {}); g[code] = Date.now(); LS.set('mt.gone', g); try { net && net.close && net.close(); } catch (e) { /* ignore */ } net = null; toast('Cette salle n’a plus d’hôte : elle est retirée de la liste.'); refreshRooms(); } });
     try { if (MT.Live) MT.Live.attacher(net, name); } catch (e) { /* ignore */ }
     } catch (err) {
       net = null;
@@ -2925,7 +2926,6 @@
       if (isHost()) { /* la salle est fermée pour tout le monde, comme « Quitter » */ }
       const codeFerme = (net && net.code) || '';
       const enJeu = !!(V && V.phase === 'game');
-      try { if (MT.Live) MT.Live.detacher(); } catch (e) { /* ignore */ }
       try { if (net) net.close(); } catch (e) { /* ignore */ }
       net = null; V = null;
       // On reste dans le salon : la salle est fermée, mais on ne repasse pas par l'écran de connexion.
@@ -7076,15 +7076,15 @@
     const enJeu = !!(inGame && $('#game') && !$('#game').hidden);
     const fold = (id, label, level, sub) => ({ fold: id, label, level, sub: !!sub, open: optFoldOpen(id) });
     const items = [];
-    // Vocal intégré et radio web commune : visibles aussi dans le salon avant d'entrer dans une salle
-    // (radio écoutable en local ; en mode pair-à-pair sans serveur, on masque comme avant).
+    // Vocal intégré et radio web commune : un seul direct pour TOUT le site, visible dès le salon
+    // (avant même de créer/rejoindre une salle). En mode pair-à-pair sans serveur, on masque comme avant.
     if (MT.Live && (!net || typeof net.live === 'function')) {
       const live = MT.Live;
-      const liveDispo = !!(net && typeof net.live === 'function');
       const vs = live.etatVocal();
       const rad = live.etatRadio();
       items.push(fold('voice', '🎙 Vocal', 0));
       if (optFoldOpen('voice')) {
+        items.push({ label: 'Un seul salon vocal pour tout le site.', cls: 'dim', fn: () => {} });
         if (vs.active) {
           const autres = (vs.members || []).filter((m) => m && m.cid !== live.monId());
           const noms = autres.map((m) => m.name + (m.muted ? ' (muet)' : ''));
@@ -7092,19 +7092,19 @@
           items.push({ check: vs.muted, label: 'Couper mon micro', hint: vs.muted ? 'Les autres ne t’entendent plus.' : 'Ton micro est ouvert.', fn: () => live.basculerMute() });
           items.push({ label: 'Quitter le vocal', fn: () => live.quitterVocal() });
         } else {
-          items.push({ check: false, label: vs.connecting ? 'Activation du micro…' : 'Rejoindre le vocal', hint: liveDispo ? 'Ton micro sera utilisé ; tout le monde dans la salle t’entend.' : 'Crée ou rejoins une salle pour utiliser le vocal.', fn: () => live.rejoindreVocal() });
+          items.push({ check: false, label: vs.connecting ? 'Activation du micro…' : 'Rejoindre le vocal', hint: 'Ton micro sera utilisé ; tout le monde sur le site t’entend.', fn: () => live.rejoindreVocal() });
         }
         if (vs.error) items.push({ label: vs.error, cls: 'dim', fn: () => {} });
       }
       items.push(fold('radio', '📻 Radio', 0));
       if (optFoldOpen('radio')) {
-        items.push({ label: rad.playing ? 'En cours : ' + rad.name : 'Aucune radio lancée', cls: 'dim', fn: () => {} });
+        items.push({ label: rad.playing ? 'En cours : ' + rad.name : 'Aucune radio lancée', hint: 'La radio est commune à tout le site.', cls: 'dim', fn: () => {} });
         if (rad.playing) {
           if (rad.bloquee) items.push({ check: false, label: '▶ Écouter la radio', hint: 'Le navigateur a bloqué le son : touche ici pour l’autoriser.', fn: () => live.ecouterRadio() });
           else items.push({ check: !rad.muet, label: 'Son de la radio', hint: rad.muet ? 'Coupé sur cet appareil.' : 'Actif sur cet appareil.', fn: () => live.basculerMuetRadio() });
         }
         for (const st of live.stations()) items.push({ check: rad.playing && rad.key === st.key, cls: 'radio', label: st.name, hint: st.hint || '', fn: () => live.choisirRadio(st.key) });
-        if (rad.playing) items.push({ label: '⏹ Couper la radio', fn: () => live.couperRadio() });
+        if (rad.playing) items.push({ label: '⏹ Couper la radio (tout le site)', fn: () => live.couperRadio() });
       }
     }
     items.push(fold('aff', '🖼️ Affichage', 0));

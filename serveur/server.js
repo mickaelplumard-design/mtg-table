@@ -205,6 +205,29 @@ function diffuserLive(room, event, data, saufCid) {
     try { ecrireSSE(c, event, txt); } catch (e) { /* connexion fermée */ }
   }
 }
+// Direct « site » : une seule radio et un seul salon vocal communs à tout le site (toutes les pages
+// ouvertes, salle d'attente comme parties). Indépendant des salles de jeu.
+const liveSite = { radio: radioVide(), voice: new Map(), clients: new Map() };
+function listeVoixSite() {
+  return [...liveSite.voice.values()].map((v) => ({ cid: v.cid, name: v.name, muted: !!v.muted, pid: '' }));
+}
+function diffuserSiteLive(event, data, saufCid) {
+  const txt = JSON.stringify(data);
+  for (const c of liveSite.clients.values()) {
+    if (!c || !c.res || (saufCid && c.cid === saufCid)) continue;
+    try { ecrireSSE(c, event, txt); } catch (e) { /* connexion fermée */ }
+  }
+}
+function programmeFermetureLive(c) {
+  if (!c) return;
+  clearTimeout(c.timer);
+  c.timer = setTimeout(() => {
+    if (c.res) return;
+    liveSite.clients.delete(c.cid);
+    if (liveSite.voice.delete(c.cid)) diffuserSiteLive('voice', { t: 'members', members: listeVoixSite() });
+    if (!liveSite.clients.size) liveSite.radio = radioVide();
+  }, 15000);
+}
 const nouveauCid = () => 'c' + require('node:crypto').randomBytes(9).toString('hex');
 const cleNomSalle = (n) => String(n || '').toLowerCase().replace(/\s*\(admin\)\s*$/i, '').replace(/\s+/g, ' ').trim();
 
@@ -504,6 +527,95 @@ function fermerSalle(room, annoncer) {
   room.clients.clear();
   salles.delete(room.code);
   if (annoncer) publierAnnonce({ code: room.code, closed: true });
+}
+
+// Direct commun à tout le site : flux SSE unique (radio + vocal), indépendant des salles de jeu.
+async function traiterLiveSite(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/api/live/stream') {
+    const cid = String(url.searchParams.get('cid') || '').trim();
+    if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid)) return envoyer(res, 400, { ok: false, err: 'identifiant live invalide' });
+    let c = liveSite.clients.get(cid);
+    if (!c) { c = { cid, res: null, timer: null }; liveSite.clients.set(cid, c); }
+    if (c.res) { try { c.res.end(); } catch (e) { /* ignore */ } }
+    clearTimeout(c.timer); c.timer = null;
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.write('retry: 4000\n\n');
+    c.res = res;
+    ecrireSSE(c, 'radio', JSON.stringify(liveSite.radio));
+    ecrireSSE(c, 'voice', JSON.stringify({ t: 'members', members: listeVoixSite() }));
+    const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) { /* fermé */ } }, 25000);
+    let parti = false;
+    const quitter = () => {
+      if (parti) return; parti = true;
+      clearInterval(ping);
+      if (c.res !== res) return;
+      c.res = null;
+      programmeFermetureLive(c);
+    };
+    res.on('close', quitter); res.on('error', quitter);
+    return;
+  }
+  if (req.method !== 'POST' || url.pathname !== '/api/live') return envoyer(res, 404, { ok: false, err: 'route inconnue' });
+  let b; try { b = JSON.parse(await corps(req, 64 * 1024)); } catch (e) { return refus(res, e); }
+  const cid = String((b && b.cid) || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(cid)) return envoyer(res, 400, { ok: false, err: 'identifiant live invalide' });
+  let client = liveSite.clients.get(cid);
+  if (!client) {
+    // Le clic peut précéder l'ouverture du flux SSE : on accepte l'identifiant et on le garde 15 s.
+    client = { cid, res: null, timer: null };
+    liveSite.clients.set(cid, client);
+    programmeFermetureLive(client);
+  }
+  const op = String(b.op || '');
+  if (op === 'radio') {
+    const key = String(b.station || '');
+    if (key) {
+      const st = RADIOS[key];
+      if (!st) return envoyer(res, 400, { ok: false, err: 'radio inconnue' });
+      liveSite.radio = { key, name: st.name, url: st.url, playing: true, by: '', at: Date.now() };
+    } else {
+      liveSite.radio = { key: '', name: '', url: '', playing: false, by: '', at: Date.now() };
+    }
+    diffuserSiteLive('radio', liveSite.radio);
+    return envoyer(res, 200, { ok: true, radio: liveSite.radio });
+  }
+  if (op === 'voice') {
+    const act = String(b.act || '');
+    if (act === 'join') {
+      if (!liveSite.voice.has(cid) && liveSite.voice.size >= VOX_MAX) return envoyer(res, 409, { ok: false, err: 'vocal complet' });
+      const nm = champ(String(b.name || 'Joueur'), 30) || 'Joueur';
+      liveSite.voice.set(cid, { cid, pid: '', name: nm, muted: false });
+      const members = listeVoixSite();
+      diffuserSiteLive('voice', { t: 'members', members });
+      return envoyer(res, 200, { ok: true, cid, members });
+    }
+    if (act === 'leave') {
+      if (liveSite.voice.delete(cid)) diffuserSiteLive('voice', { t: 'members', members: listeVoixSite() });
+      return envoyer(res, 200, { ok: true });
+    }
+    if (act === 'mute') {
+      const v = liveSite.voice.get(cid);
+      if (v) { v.muted = !!b.muted; diffuserSiteLive('voice', { t: 'members', members: listeVoixSite() }); }
+      return envoyer(res, 200, { ok: true });
+    }
+    if (act === 'signal') {
+      const to = String(b.to || '');
+      const cible = liveSite.clients.get(to);
+      if (!cible || !cible.res || !liveSite.voice.has(cid)) return envoyer(res, 200, { ok: false, err: 'pair vocal absent' });
+      if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) return envoyer(res, 400, { ok: false, err: 'signal invalide' });
+      const txt = JSON.stringify({ t: 'signal', from: cid, data: b.data });
+      if (txt.length > 64 * 1024) return envoyer(res, 413, { ok: false, err: 'signal trop volumineux' });
+      try { ecrireSSE(cible, 'voice', txt); } catch (e) { /* connexion fermée */ }
+      return envoyer(res, 200, { ok: true });
+    }
+    return envoyer(res, 400, { ok: false, err: 'action vocale inconnue' });
+  }
+  return envoyer(res, 400, { ok: false, err: 'opération live inconnue' });
 }
 
 async function traiterSalle(req, res, url) {
@@ -1029,6 +1141,8 @@ const traiter = async (req, res) => {
   }
   // Salles « serveur maître » : tout le jeu passe par le serveur (avant le quota general).
   if (url.pathname === '/api/room' || url.pathname.startsWith('/api/room/')) return await traiterSalle(req, res, url);
+  // Direct site (radio + vocal communs à tout le site) : hors quota, comme les messages de salle.
+  if (url.pathname === '/api/live' || url.pathname.startsWith('/api/live/')) return await traiterLiveSite(req, res, url);
   // Derriere Cloudflare puis Caddy, X-Forwarded-For porte l'IP de l'edge : tout le monde partagerait
   // le meme quota. CF-Connecting-IP donne le vrai joueur (Caddy le transmet tel quel).
   const ip = String(req.headers['cf-connecting-ip'] || '').trim()
