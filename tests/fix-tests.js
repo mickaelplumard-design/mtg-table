@@ -55941,5 +55941,72 @@ t('Gideon, Ally of Zendikar : +1 → 5/5 Humain Soldat Allié indestructible, to
   return true;
 });
 
+// 1322. Geist of Saint Traft : jeton Ange 4/4 blanc volant engagé et attaquant, exilé à la fin du combat (Forge)
+t('Geist of Saint Traft : jeton Ange 4/4 blanc volant engagé et attaquant, exilé à la fin du combat', () => {
+  const GT = 'test:geist';
+  const db2 = Object.assign({}, db);
+  db2[GT] = { key: GT, name: 'Geist of Saint Traft', type: 'Legendary Creature — Spirit Cleric', power: '2', toughness: '2', cmc: 3, cost: '{1}{W}{U}', layout: 'normal',
+    text: "Hexproof\nWhenever Geist of Saint Traft attacks, create a 4/4 white Angel creature token with flying that's tapped and attacking. Exile that token at end of combat.",
+    forge: "Name:Geist of Saint Traft\nManaCost:1 W U\nTypes:Legendary Creature Spirit Cleric\nPT:2/2\nK:Hexproof\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ Whenever CARDNAME attacks, create a 4/4 white Angel creature token with flying that's tapped and attacking. Exile that token at end of combat.\nSVar:TrigToken:DB$ Token | TokenScript$ w_4_4_angel_flying | TokenTapped$ True | TokenAttacking$ True | AtEOT$ ExileCombat" };
+  const cov = MT.Rules.coverage(db2, GT);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const gt = H.add(s, 'A', GT, 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: gt, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const ang = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token && c.key === 'tok:fg:w_4_4_angel_flying');
+  if (!ang) return 'aucun jeton Ange créé : ' + s.players.A.zones.battlefield.map((id) => s.cards[id].key).join(', ');
+  const td = s.db[ang.key] || {};
+  const kw = MT.Rules.kwOf(s, ang);
+  if (!/Angel/.test(td.type || '') || (td.colors || '') !== 'W' || td.power !== '4' || td.toughness !== '4') return 'jeton inattendu : ' + JSON.stringify(td).slice(0, 160);
+  if (!kw.flying) return 'mots-clés du jeton : ' + JSON.stringify(kw);
+  if (!ang.tapped) return 'l’Ange n’arrive pas engagé';
+  if (s.combat.attackers[ang.id] !== 'B') return 'l’Ange n’attaque pas (défenseur ' + s.combat.attackers[ang.id] + ')';
+  MT.Rules.enter(s, 'ecombat');
+  if (s.players.A.zones.battlefield.includes(ang.id)) return 'l’Ange reste sur le champ de bataille à la fin du combat';
+  if (!s.players.A.zones.battlefield.includes(gt)) return 'Geist a quitté le champ de bataille';
+  if ((s.delayed || []).some((d) => d.ecombat)) return 'effet de fin de combat non consommé';
+  return true;
+});
+
+// Friday — AtEOT$ SacrificeCombat : le jeton créé engagé et attaquant est sacrifice à la fin du combat
+// (mecanique symetrique de AtEOT$ ExileCombat de Geist of Saint Traft ; Gemini Engine, Kavaron Harrier, Mordor Trebuchet)
+t('Gemini Engine : jeton Twin 3/4 attaquant sacrifié à la fin du combat (Forge AtEOT$ SacrificeCombat)', () => {
+  const GE = 'test:geminiengine';
+  const db2 = Object.assign({}, db);
+  db2[GE] = { key: GE, name: 'Gemini Engine', type: 'Artifact Creature — Construct', power: '3', toughness: '4', cmc: 6, cost: '{6}', layout: 'normal',
+    text: "Whenever Gemini Engine attacks, create a colorless Construct artifact creature token named Twin that's attacking. Its power is equal to Gemini Engine's power and its toughness is equal to Gemini Engine's toughness. Sacrifice the token at end of combat.",
+    forge: "Name:Gemini Engine\nManaCost:6\nTypes:Artifact Creature Construct\nPT:3/4\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ Whenever CARDNAME attacks, create a colorless Construct artifact creature token named Twin that's attacking. Its power is equal to CARDNAME's power and its toughness is equal to CARDNAME's toughness. Sacrifice the token at end of combat.\nSVar:TrigToken:DB$ Token | TokenScript$ twin | TokenOwner$ You | TokenPower$ X | TokenToughness$ Y | TokenAttacking$ True | AtEOT$ SacrificeCombat\nSVar:X:Count$CardPower\nSVar:Y:Count$CardToughness" };
+  const cov = MT.Rules.coverage(db2, GE);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 33, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const ge = H.add(s, 'A', GE, 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: ge, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const tw = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!tw) return 'aucun jeton Twin créé : ' + s.players.A.zones.battlefield.map((id) => s.cards[id].key).join(', ');
+  const td = s.db[tw.key] || {};
+  const p = MT.Rules.pt(s, tw);
+  if (!/Construct/.test(td.type || '') || p.p !== 3 || p.t !== 4) return 'jeton inattendu : ' + JSON.stringify({ type: td.type, p, t: p.t });
+  if (!tw.tapped) return 'le jeton Twin n’arrive pas engagé';
+  if (s.combat.attackers[tw.id] !== 'B') return 'le jeton Twin n’attaque pas (défenseur ' + s.combat.attackers[tw.id] + ')';
+  if (!(s.delayed || []).some((d) => d.ecombat && d.id === tw.id && d.to === 'graveyard')) return 'effet de fin de combat (sacrifice) absent : ' + JSON.stringify(s.delayed || []);
+  MT.Rules.enter(s, 'ecombat');
+  if (s.cards[tw.id]) return 'le jeton Twin n’est pas sacrifié à la fin du combat';
+  if ((s.delayed || []).some((d) => d.ecombat)) return 'effet de fin de combat non consommé';
+  const logs = H.log(s, 12).join(' | ');
+  if (!/Twin est sacrifié\(e\) à la fin du combat/.test(logs)) return 'journal du sacrifice attendu : ' + logs;
+  if (!s.players.A.zones.battlefield.includes(ge)) return 'Gemini Engine a quitté le champ de bataille';
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

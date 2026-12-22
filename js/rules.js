@@ -11261,7 +11261,8 @@
       // (Kari Zev, Skyship Raider ; Geist of Saint Traft) sont exécutés.
       // AtEOT$ Exile avec condition (Tilonalli's Summoner : « exile those tokens unless you have the city's blessing ») :
       // la condition est un SVar évalué à la prochaine étape de fin.
-      if (api === 'Token' && p.AtEOT != null && !/^(Sacrifice|ExileCombat)$/i.test(p.AtEOT) && !(p.AtEOT === 'Exile' && (!p.AtEOTCondition || fgAmountOk(sc, p.AtEOTCondition)))) return 'mode Token.AtEOT';
+      // « sacrifice à la fin du combat » (Kavaron Harrier, Mordor Trebuchet, Gemini Engine) est exécuté.
+      if (api === 'Token' && p.AtEOT != null && !/^(Sacrifice|ExileCombat|SacrificeCombat)$/i.test(p.AtEOT) && !(p.AtEOT === 'Exile' && (!p.AtEOTCondition || fgAmountOk(sc, p.AtEOTCondition)))) return 'mode Token.AtEOT';
       // ChangeZone.AtEOT : seul « Hand » est exécuté (« Return that creature to your hand at the beginning
       // of the next end step » — Ilharg) ; les autres fins de tour restent bloquées plutôt que comptées à moitié.
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
@@ -13405,6 +13406,7 @@
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
           if (p.AtEOT === 'Sacrifice') for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // « Sacrifice them at the beginning of the next end step. » (Chandra, Acolyte of Flame)
           if (/^ExileCombat$/i.test(String(p.AtEOT || ''))) for (const id of made) { s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key }); L(s, ctrl, `§0 sera exilé(e) à la fin du combat (§1).`, [s.cards[id].key, me.key]); } // « Exile that token at end of combat. » (Kari Zev ; Geist of Saint Traft)
+          if (/^SacrificeCombat$/i.test(String(p.AtEOT || ''))) for (const id of made) s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); // « Sacrifice that token at end of combat. » (Kavaron Harrier, Mordor Trebuchet, Gemini Engine)
           if (p.AtEOT === 'Exile' && p.AtEOTCondition) for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: me.key, eotCond: p.AtEOTCondition, srcId: me.id, pid: ctrl }); L(s, ctrl, `§0 sera exilé(e) au début de la prochaine étape de fin, sauf condition remplie (§1).`, [s.cards[id].key, me.key]); } // Tilonalli's Summoner
           if (p.AtEOT === 'Exile' && !p.AtEOTCondition) for (const id of made) s.cards[id].eotExile = true; // « Exile them at the beginning of the next end step. » (Chandra, Flamecaller)
           if (p.WithCountersType) { const cn = amt('WithCountersAmount') || 0;
@@ -14840,6 +14842,7 @@
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
             if (p.TokenAttacking === 'True' && s.combat) { const def = tokenAtkDef(s, ctrl, it); for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; } }
             if (p.AtEOT === 'ExileCombat') for (const id of made) s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key });
+            if (p.AtEOT === 'SacrificeCombat') for (const id of made) s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); // « Sacrifice that token at end of combat. » (Kavaron Harrier)
             break;
           }
           // Populate (701.36) : copier un jeton de créature que tu contrôles — le joueur choisit lequel
@@ -14915,6 +14918,7 @@
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
               if (p.AtEOT === 'Exile') s.cards[id].eotExile = true; // « exile it at the beginning of the next end step » (Molten Echoes)
               if (p.AtEOT === 'ExileCombat') s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key }); // « Exile that token at end of combat. » (Geist of Saint Traft, Flamerush Rider…)
+              if (p.AtEOT === 'SacrificeCombat') s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); // « Sacrifice it at end of combat. » (Phantom Steed)
               if (p.AtEOT === 'Sacrifice') { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // Jaxis
               if (p.SetPower != null) s.cards[id].setP = /^[+-]?\d+$/.test(String(p.SetPower)) ? +p.SetPower : fgAmount(s, it, sc, p.SetPower, { me, src: me, ctrl }); // « c'est un 1/1 » (Nightmare Shepherd) ; Imprinted$CardPower (Benthic Anomaly)
               if (p.SetToughness != null) s.cards[id].setT = /^[+-]?\d+$/.test(String(p.SetToughness)) ? +p.SetToughness : fgAmount(s, it, sc, p.SetToughness, { me, src: me, ctrl });
@@ -28493,6 +28497,21 @@
     if (step !== 'upkeep') fire(s, 'F:Phase', { step, pid: s.turn.pid });
     if (step === 'ecombat' && s.combat && s.combat.myriad) { for (const id of s.combat.myriad) if (s.cards[id] && zoneOf(s, id) === 'battlefield' && !fgStat(s, 'CantExile', { card: s.cards[id], trig: true, trigCtrl: s.cards[id].ctrl })) St().moveCard(s, s.turn.pid, id, { zone: 'exile' }, true); s.combat.myriad = []; }
     if (step === 'ecombat' && s.combat && s.combat.decayed) { for (const id of s.combat.decayed) { const c0 = s.cards[id]; if (!c0 || zoneOf(s, id) !== 'battlefield') continue; const q0 = c0.ctrl; St().moveCard(s, q0, id, { zone: 'graveyard' }, true); L(s, q0, `§0 est sacrifié(e) à la fin du combat (décomposition).`, [c0.key], 'sys'); } s.combat.decayed = []; }
+    // « Exile that token at end of combat » (AtEOT$ ExileCombat) : effet retardé jusqu'à la fin du combat
+    if (step === 'ecombat' && s.delayed && s.delayed.some((d) => d.ecombat)) {
+      const due = s.delayed.filter((d) => d.ecombat); s.delayed = s.delayed.filter((d) => !d.ecombat);
+      for (const d of due) { const c = s.cards[d.id]; if (!c || zoneOf(s, d.id) !== d.from) continue;
+        if (d.to === 'graveyard') { // « Sacrifice that token at end of combat » (AtEOT$ SacrificeCombat)
+          if (fgStat(s, 'CantSacrifice', { card: c, trig: true, trigCtrl: c.ctrl })) continue;
+          const q = c.ctrl, ck = c.key;
+          St().moveCard(s, q, d.id, { zone: 'graveyard' }, true);
+          L(s, q, `§0 est sacrifié(e) à la fin du combat (effet retardé de §1).`, [ck, d.key]);
+          fire(s, 'F:Sacrificed', { pid: q, card: c });
+          continue;
+        }
+        St().moveCard(s, c.owner, d.id, { zone: d.to }, true);
+        L(s, c.owner, `§0 est exilé(e) à la fin du combat (effet retardé de §1).`, [c.key, d.key]); }
+    }
     if (step === 'main1') for (const c of bfCards(s)) if (c.ctrl === s.turn.pid && sagaSc(s, c)) addCtr(s, c, 'lore', 1); // 714.3b : après l'étape de pioche
     if (step === 'main1') for (const id of s.players[s.turn.pid].zones.exile) { const c = s.cards[id]; if (c && c.paradigm && c.owner === s.turn.pid) addAsk(s, s.turn.pid, `Paradigme : lancer une copie de ${St().cardName(s, c)} sans payer son coût ?`, { op: 'paradigm', id }, c.key); }
     const act = s.turn.pid; const p = s.players[act];
