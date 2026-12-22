@@ -1,0 +1,483 @@
+/* Vocal intégré (WebRTC) et radio web commune.
+   La signalisation passe par la salle (POST /api/room/<code>/live + événements SSE radio/voice).
+   Aucun son Discord/Spotify : le micro et les radios sont gérés dans la page. */
+(function () {
+  'use strict';
+  const MT = window.MT = window.MT || {};
+
+  // Même liste que serveur/server.js (RADIOS) : le serveur refuse toute clé inconnue.
+  const STATIONS = [
+    { key: 'fip', name: 'FIP', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
+    { key: 'franceinter', name: 'France Inter', url: 'https://icecast.radiofrance.fr/franceinter-midfi.mp3' },
+    { key: 'franceinfo', name: 'France Info', url: 'https://icecast.radiofrance.fr/franceinfo-midfi.mp3' },
+    { key: 'franceculture', name: 'France Culture', url: 'https://icecast.radiofrance.fr/franceculture-midfi.mp3' },
+    { key: 'francemusique', name: 'France Musique', url: 'https://icecast.radiofrance.fr/francemusique-midfi.mp3' },
+    { key: 'mouv', name: 'Mouv’', url: 'https://icecast.radiofrance.fr/mouv-midfi.mp3' },
+    { key: 'nova', name: 'Nova', url: 'https://novazz.ice.infomaniak.ch/novazz-128.mp3' },
+    { key: 'skyrock', name: 'Skyrock', url: 'https://icecast.skyrock.net/s/natio_mp3_128k' },
+  ];
+  const radioVide = () => ({ key: '', name: '', url: '', playing: false, by: '', at: 0 });
+  const etat = {
+    net: null,
+    pseudo: '',
+    onChange: null,
+    notifier: null,
+    radio: radioVide(),
+    audio: null,
+    audioPour: '',
+    radioBloquee: false,
+    muetRadio: false,
+    radioSignalee: false,
+    voice: {
+      active: false,
+      connecting: false,
+      muted: false,
+      localStream: null,
+      peers: new Map(),
+      members: [],
+      error: '',
+    },
+  };
+
+  function onChange() {
+    if (!etat.onChange) return;
+    try { etat.onChange(); } catch (e) { /* le menu n'est pas ouvert */ }
+  }
+  function notifier(msg) {
+    if (!etat.notifier) return;
+    try { etat.notifier(msg); } catch (e) { /* ignore */ }
+  }
+  function dispo(n) { return !!(n && typeof n.live === 'function'); }
+
+  // ---------- Radio ----------
+  function creerAudio() {
+    const a = new Audio();
+    a.preload = 'none';
+    a.autoplay = true;
+    try { a.setAttribute('playsinline', ''); } catch (e) { /* ignore */ }
+    a.style.display = 'none';
+    try { document.body.appendChild(a); } catch (e) { /* ignore */ }
+    a.addEventListener('error', () => { /* flux indisponible : on laisse l'interface le montrer */ });
+    return a;
+  }
+  function assurerAudio() {
+    if (!etat.audio) etat.audio = creerAudio();
+    return etat.audio;
+  }
+  function normRadio(r) {
+    const x = r && typeof r === 'object' ? r : {};
+    const playing = !!x.playing && !!x.url;
+    return { key: String(x.key || ''), name: String(x.name || ''), url: String(x.url || ''), playing, by: String(x.by || ''), at: Number(x.at) || 0 };
+  }
+  function memeRadio(a, b) {
+    return a && b && a.key === b.key && a.url === b.url && a.playing === b.playing && a.by === b.by && a.at === b.at;
+  }
+  function setBloquee(v) {
+    if (etat.radioBloquee === v) return;
+    etat.radioBloquee = v;
+    onChange();
+  }
+  function lancerSon(geste) {
+    if (!etat.audio || !etat.radio.playing) return;
+    etat.audio.muted = !!etat.muetRadio;
+    let p;
+    try { p = etat.audio.play(); } catch (e) { p = Promise.reject(e); }
+    if (!p || typeof p.then !== 'function') return;
+    p.then(() => { etat.radioSignalee = false; setBloquee(false); }).catch(() => {
+      setBloquee(true);
+      if (!etat.radioSignalee) {
+        etat.radioSignalee = true;
+        notifier('📻 Radio lancée : ouvre ⚙ → Radio pour activer le son.');
+      }
+      void geste;
+    });
+  }
+  function arreterAudio() {
+    if (!etat.audio) return;
+    try { etat.audio.pause(); } catch (e) { /* ignore */ }
+    try { etat.audio.removeAttribute('src'); etat.audio.load(); } catch (e) { /* ignore */ }
+    etat.audioPour = '';
+    etat.radioSignalee = false;
+    setBloquee(false);
+  }
+  function appliquerRadio(r) {
+    const n = normRadio(r);
+    if (!n.playing || !n.url) {
+      if (etat.radio.playing || etat.radio.key) { etat.radio = n; arreterAudio(); onChange(); }
+      else if (!memeRadio(etat.radio, n)) { etat.radio = n; onChange(); }
+      return;
+    }
+    const change = !memeRadio(etat.radio, n);
+    const fluxChange = etat.audioPour !== n.url;
+    etat.radio = n;
+    const a = assurerAudio();
+    if (fluxChange) {
+      etat.audioPour = n.url;
+      a.src = n.url;
+      a.load();
+    }
+    a.muted = !!etat.muetRadio;
+    if (fluxChange || a.paused) lancerSon(false);
+    if (change) onChange();
+  }
+  function choisirRadio(key) {
+    const st = STATIONS.find((x) => x.key === key);
+    if (!st || !dispo(etat.net)) return;
+    // Le clic est un geste utilisateur : on démarre le son tout de suite chez soi.
+    etat.radio = { key: st.key, name: st.name, url: st.url, playing: true, by: '', at: Date.now() };
+    etat.radioSignalee = false;
+    const a = assurerAudio();
+    etat.audioPour = st.url;
+    a.src = st.url;
+    a.muted = !!etat.muetRadio;
+    a.load();
+    lancerSon(true);
+    onChange();
+    const p = etat.net.live({ op: 'radio', station: key });
+    if (p && p.catch) p.catch(() => { notifier('Radio : le serveur est injoignable.'); });
+  }
+  function couperRadio() {
+    if (!dispo(etat.net)) return;
+    etat.radio = radioVide();
+    arreterAudio();
+    onChange();
+    const p = etat.net.live({ op: 'radio', station: '' });
+    if (p && p.catch) p.catch(() => {});
+  }
+  function ecouterRadio() {
+    if (!etat.radio.playing) return;
+    etat.muetRadio = false;
+    const a = assurerAudio();
+    if (etat.audioPour !== etat.radio.url) { etat.audioPour = etat.radio.url; a.src = etat.radio.url; a.load(); }
+    a.muted = false;
+    etat.radioSignalee = false;
+    lancerSon(true);
+    onChange();
+  }
+  function basculerMuetRadio() {
+    etat.muetRadio = !etat.muetRadio;
+    if (etat.audio) etat.audio.muted = !!etat.muetRadio;
+    if (!etat.muetRadio && etat.radio.playing && etat.audio && etat.audio.paused) { etat.radioSignalee = false; lancerSon(true); }
+    onChange();
+  }
+
+  // ---------- Vocal (WebRTC mesh, signalisation via la salle) ----------
+  function monId() {
+    try { return (etat.net && etat.net.cid) || ''; } catch (e) { return ''; }
+  }
+  function creerAudioDistant() {
+    const a = creerAudio();
+    a.preload = 'auto';
+    a.autoplay = true;
+    return a;
+  }
+  function fermerPair(cid) {
+    const pair = etat.voice.peers.get(cid);
+    if (!pair) return;
+    etat.voice.peers.delete(cid);
+    try { pair.pc.onicecandidate = null; pair.pc.ontrack = null; pair.pc.onconnectionstatechange = null; pair.pc.close(); } catch (e) { /* ignore */ }
+    if (pair.audio) {
+      try { pair.audio.pause(); } catch (e) { /* ignore */ }
+      try { pair.audio.srcObject = null; } catch (e) { /* ignore */ }
+      try { if (pair.audio.parentNode) pair.audio.parentNode.removeChild(pair.audio); } catch (e) { /* ignore */ }
+    }
+  }
+  function fermerPairs() {
+    for (const cid of [...etat.voice.peers.keys()]) fermerPair(cid);
+  }
+  function creerPair(cid) {
+    let pc;
+    try {
+      pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+        ],
+      });
+    } catch (e) {
+      etat.voice.error = 'Le vocal n’est pas disponible dans ce navigateur.';
+      return null;
+    }
+    const pair = { pc, audio: null, pending: [], offreEnvoyee: false };
+    etat.voice.peers.set(cid, pair);
+    const flux = etat.voice.localStream;
+    if (flux) for (const tr of flux.getTracks()) { try { pc.addTrack(tr, flux); } catch (e) { /* ignore */ } }
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) envoyerSignal(cid, { type: 'ice', candidate: ev.candidate });
+    };
+    pc.ontrack = (ev) => {
+      if (!pair.audio) pair.audio = creerAudioDistant();
+      const src = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      pair.audio.srcObject = src;
+      const p = pair.audio.play();
+      if (p && p.catch) p.catch(() => { /* le prochain geste utilisateur débloquera */ });
+    };
+    pc.onconnectionstatechange = () => {
+      onChange();
+      if (pc.connectionState === 'failed') {
+        // Coupure (veille iPhone, changement de réseau) : on refait la liaison une seule fois.
+        setTimeout(() => {
+          if (!etat.voice.active || etat.voice.peers.get(cid) !== pair) return;
+          if (!etat.voice.members.some((m) => m && m.cid === cid)) return;
+          fermerPair(cid);
+          syntoniser();
+        }, 1200);
+      }
+    };
+    return pair;
+  }
+  function viderIce(pair) {
+    if (!pair || !pair.pc.remoteDescription) return;
+    while (pair.pending.length) {
+      const c = pair.pending.shift();
+      try { pair.pc.addIceCandidate(c).catch(() => {}); } catch (e) { /* ignore */ }
+    }
+  }
+  function envoyerSignal(to, data) {
+    if (!dispo(etat.net) || !to) return Promise.resolve();
+    const p = etat.net.live({ op: 'voice', act: 'signal', to, data });
+    return p && p.catch ? p.catch(() => {}) : Promise.resolve(p);
+  }
+  async function envoyerOffre(cid, pair) {
+    try {
+      const offer = await pair.pc.createOffer();
+      await pair.pc.setLocalDescription(offer);
+      await envoyerSignal(cid, { type: 'offer', sdp: offer });
+    } catch (e) { /* pair fermé entre-temps */ }
+  }
+  async function recevoirSignal(from, data) {
+    if (!etat.voice.active || !data || typeof data !== 'object' || !data.type) return;
+    let pair = etat.voice.peers.get(from);
+    if (pair) {
+      const pc0 = pair.pc;
+      if (pc0.connectionState === 'failed' || pc0.connectionState === 'closed' || pc0.signalingState === 'closed') {
+        fermerPair(from);
+        pair = null;
+      }
+    }
+    if (!pair) { pair = creerPair(from); if (!pair) return; }
+    const pc = pair.pc;
+    try {
+      if (data.type === 'offer') {
+        if (!data.sdp) return;
+        await pc.setRemoteDescription(data.sdp);
+        viderIce(pair);
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        await envoyerSignal(from, { type: 'answer', sdp: ans });
+      } else if (data.type === 'answer') {
+        if (!data.sdp) return;
+        if (pc.signalingState === 'have-local-offer') await pc.setRemoteDescription(data.sdp);
+        viderIce(pair);
+      } else if (data.type === 'ice') {
+        if (!data.candidate) return;
+        if (pc.remoteDescription && pc.remoteDescription.type) {
+          try { await pc.addIceCandidate(data.candidate); } catch (e) { /* candidat obsolète */ }
+        } else {
+          pair.pending.push(data.candidate);
+        }
+      }
+    } catch (e) { /* signalisation perdue : le pair suivant se reconnectera */ }
+  }
+  function syntoniser() {
+    const my = monId();
+    if (!my || !etat.voice.active) return;
+    const presents = new Set(etat.voice.members.map((m) => m && m.cid).filter(Boolean));
+    for (const cid of [...etat.voice.peers.keys()]) if (!presents.has(cid)) fermerPair(cid);
+    for (const m of etat.voice.members) {
+      if (!m || !m.cid || m.cid === my) continue;
+      let pair = etat.voice.peers.get(m.cid);
+      if (!pair) pair = creerPair(m.cid);
+      if (!pair) continue;
+      // Un seul côté propose : le plus petit identifiant. Évite les offres croisées.
+      if (my < m.cid && !pair.offreEnvoyee && !pair.pc.remoteDescription) {
+        pair.offreEnvoyee = true;
+        envoyerOffre(m.cid, pair);
+      }
+    }
+  }
+  function recevoirVoix(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'members') {
+      etat.voice.members = Array.isArray(msg.members) ? msg.members : [];
+      if (etat.voice.active) syntoniser();
+      onChange();
+    } else if (msg.t === 'signal') {
+      if (!etat.voice.active || !msg.from) return;
+      recevoirSignal(String(msg.from), msg.data);
+    }
+  }
+  function erreurMicro(e) {
+    const n = e && e.name;
+    if (n === 'NotAllowedError' || n === 'SecurityError') return 'Micro refusé : autorise le micro dans ton navigateur puis réessaie.';
+    if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'Aucun micro détecté sur cet appareil.';
+    if (n === 'NotReadableError' || n === 'TrackStartError') return 'Micro indisponible : il est peut-être déjà utilisé par une autre application.';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'Le micro n’est pas disponible ici : ouvre le site en HTTPS dans un navigateur récent.';
+    return 'Impossible d’activer le micro.';
+  }
+  async function rejoindreVocal() {
+    if (!dispo(etat.net)) { notifier('Rejoins une salle pour utiliser le vocal.'); return; }
+    if (etat.voice.active || etat.voice.connecting) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      etat.voice.error = erreurMicro({});
+      notifier(etat.voice.error);
+      onChange();
+      return;
+    }
+    etat.voice.connecting = true;
+    etat.voice.error = '';
+    onChange();
+    let flux;
+    try {
+      flux = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      });
+    } catch (e) {
+      etat.voice.connecting = false;
+      etat.voice.error = erreurMicro(e);
+      notifier(etat.voice.error);
+      onChange();
+      return;
+    }
+    if (!dispo(etat.net)) { try { flux.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ } etat.voice.connecting = false; onChange(); return; }
+    etat.voice.localStream = flux;
+    etat.voice.active = true;
+    etat.voice.connecting = false;
+    etat.voice.muted = false;
+    etat.voice.error = '';
+    for (const t of flux.getAudioTracks()) t.onended = () => { if (etat.voice.active) quitterVocal(); };
+    const rep = await etat.net.live({ op: 'voice', act: 'join', name: etat.pseudo || 'Joueur' });
+    const j = (rep && rep.j) || {};
+    if (!rep || !rep.ok || j.ok === false) {
+      try { flux.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+      etat.voice.localStream = null;
+      etat.voice.active = false;
+      etat.voice.members = [];
+      etat.voice.error = j.err || 'Impossible de rejoindre le vocal.';
+      notifier(etat.voice.error);
+      onChange();
+      return;
+    }
+    if (Array.isArray(j.members)) { etat.voice.members = j.members; syntoniser(); }
+    onChange();
+  }
+  function quitterVocal(silencieux) {
+    if (!etat.voice.active && !etat.voice.connecting) return;
+    const n = etat.net;
+    fermerPairs();
+    if (etat.voice.localStream) {
+      try { etat.voice.localStream.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+    }
+    etat.voice.localStream = null;
+    etat.voice.active = false;
+    etat.voice.connecting = false;
+    etat.voice.muted = false;
+    etat.voice.members = [];
+    etat.voice.error = '';
+    if (dispo(n)) {
+      const p = n.live({ op: 'voice', act: 'leave' });
+      if (p && p.catch) p.catch(() => {});
+    }
+    if (!silencieux) onChange();
+  }
+  function basculerMute() {
+    if (!etat.voice.active) return;
+    etat.voice.muted = !etat.voice.muted;
+    const tr = etat.voice.localStream && etat.voice.localStream.getAudioTracks()[0];
+    if (tr) tr.enabled = !etat.voice.muted;
+    if (dispo(etat.net)) {
+      const p = etat.net.live({ op: 'voice', act: 'mute', muted: etat.voice.muted });
+      if (p && p.catch) p.catch(() => {});
+    }
+    onChange();
+  }
+
+  // ---------- Cycle de vie ----------
+  function onServeur(type, data) {
+    if (type === 'radio') appliquerRadio(data);
+    else if (type === 'voice') recevoirVoix(data);
+    else if (type === 'closed') {
+      quitterVocal(true);
+      etat.radio = radioVide();
+      arreterAudio();
+      onChange();
+    }
+  }
+  function detacher() {
+    quitterVocal(true);
+    etat.net = null;
+    etat.pseudo = '';
+    etat.radio = radioVide();
+    arreterAudio();
+    if (etat.audio) {
+      try { if (etat.audio.parentNode) etat.audio.parentNode.removeChild(etat.audio); } catch (e) { /* ignore */ }
+      etat.audio = null;
+    }
+    etat.muetRadio = false;
+    etat.radioBloquee = false;
+    etat.voice.error = '';
+    etat.voice.members = [];
+    onChange();
+  }
+  function attacher(n, pseudo) {
+    if (etat.net === n) { etat.pseudo = String(pseudo || ''); return; }
+    if (etat.net) detacher();
+    etat.net = n || null;
+    etat.pseudo = String(pseudo || '');
+    etat.radio = radioVide();
+    etat.voice.members = [];
+    etat.voice.error = '';
+    onChange();
+  }
+  function etatVocal() {
+    return {
+      active: etat.voice.active,
+      connecting: etat.voice.connecting,
+      muted: etat.voice.muted,
+      members: etat.voice.members.slice(),
+      error: etat.voice.error,
+      peers: etat.voice.peers.size,
+    };
+  }
+  function etatRadio() {
+    return {
+      key: etat.radio.key,
+      name: etat.radio.name,
+      url: etat.radio.url,
+      playing: etat.radio.playing,
+      bloquee: etat.radioBloquee,
+      muet: etat.muetRadio,
+    };
+  }
+
+  // Retour dans l'onglet (verrouillage iPhone, changement d'appli) : on relance les sons et les liaisons mortes.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (etat.radio.playing && etat.audio && etat.audio.paused) lancerSon(false);
+    if (!etat.voice.active) return;
+    let ouvert = false;
+    for (const [cid, pair] of [...etat.voice.peers.entries()]) {
+      if (pair.audio) {
+        const p = pair.audio.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+      if (pair.pc.connectionState === 'failed' || pair.pc.connectionState === 'closed') {
+        fermerPair(cid);
+        ouvert = true;
+      }
+    }
+    if (ouvert) setTimeout(() => { if (etat.voice.active) syntoniser(); }, 300);
+  });
+
+  MT.Live = {
+    attacher, detacher, onServeur,
+    etatVocal, etatRadio, monId: monId,
+    stations: () => STATIONS.slice(),
+    rejoindreVocal, quitterVocal, basculerMute,
+    choisirRadio, couperRadio, ecouterRadio, basculerMuetRadio,
+    setChangeHandler(fn) { etat.onChange = typeof fn === 'function' ? fn : null; },
+    setNotifier(fn) { etat.notifier = typeof fn === 'function' ? fn : null; },
+    // Pour les tests / diagnostics uniquement
+    _etat: etat,
+  };
+})();

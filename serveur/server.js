@@ -176,6 +176,31 @@ try {
 const salles = new Map();         // code -> salle (état maître + abonnés SSE)
 const SALLES_EXPIRE = 60 * 60000; // salle sans aucun joueur connecté depuis 1 h : retirée de la mémoire (sauvegarde gardée)
 const SALLES_PING = 25000;
+// Radios web communes : le serveur ne diffuse qu'un identifiant de cette liste (jamais une URL libre).
+// Doit rester aligné avec js/live.js (mêmes clés, mêmes libellés).
+const RADIOS = {
+  fip: { name: 'FIP', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
+  franceinter: { name: 'France Inter', url: 'https://icecast.radiofrance.fr/franceinter-midfi.mp3' },
+  franceinfo: { name: 'France Info', url: 'https://icecast.radiofrance.fr/franceinfo-midfi.mp3' },
+  franceculture: { name: 'France Culture', url: 'https://icecast.radiofrance.fr/franceculture-midfi.mp3' },
+  francemusique: { name: 'France Musique', url: 'https://icecast.radiofrance.fr/francemusique-midfi.mp3' },
+  mouv: { name: 'Mouv’', url: 'https://icecast.radiofrance.fr/mouv-midfi.mp3' },
+  nova: { name: 'Nova', url: 'https://novazz.ice.infomaniak.ch/novazz-128.mp3' },
+  skyrock: { name: 'Skyrock', url: 'https://icecast.skyrock.net/s/natio_mp3_128k' },
+};
+const VOX_MAX = 8; // participants au vocal intégré par salle (joueurs + spectateurs)
+const radioVide = () => ({ key: '', name: '', url: '', playing: false, by: '', at: 0 });
+function listeVoix(room) {
+  return [...((room && room.voice) || new Map()).values()].map((v) => ({ cid: v.cid, name: v.name, muted: !!v.muted, pid: v.pid || '' }));
+}
+function diffuserLive(room, event, data, saufCid) {
+  if (!room || room.fermee) return;
+  const txt = JSON.stringify(data);
+  for (const c of room.clients.values()) {
+    if (!c || !c.res || (saufCid && c.cid === saufCid)) continue;
+    try { ecrireSSE(c, event, txt); } catch (e) { /* connexion fermée */ }
+  }
+}
 const nouveauCid = () => 'c' + require('node:crypto').randomBytes(9).toString('hex');
 const cleNomSalle = (n) => String(n || '').toLowerCase().replace(/\s*\(admin\)\s*$/i, '').replace(/\s+/g, ' ').trim();
 
@@ -330,7 +355,8 @@ function diffuserSalle(room, opts) {
 
 function nouvelleSalle(code, st, uid, localsInit) {
   const room = { code, state: st, uid: uid || null, clients: new Map(), locals: new Set(), lastAct: Date.now(),
-    annSig: '', annT: 0, annTimer: null, annHidden: false, saveTimer: null, fermee: false, ownerPid: st.hostPid || null };
+    annSig: '', annT: 0, annTimer: null, annHidden: false, saveTimer: null, fermee: false, ownerPid: st.hostPid || null,
+    radio: radioVide(), voice: new Map() };
   st.spectators = {};
   if (!st.hostPid && st.order && st.order.length) st.hostPid = st.order[0];
   room.ownerPid = st.hostPid || null;
@@ -379,6 +405,7 @@ function attacherClient(room, client, msg) {
       c.closed = true;
       if (c.res) { try { c.res.end(); } catch (e) { /* ignore */ } c.res = null; }
       room.clients.delete(c.cid);
+      if (room.voice) room.voice.delete(c.cid);
     }
   }
   client.lastSeen = Date.now();
@@ -409,6 +436,7 @@ function prendrePlace(room, msg) {
     diffuserSalle(room);
     return { ok: true, code: room.code, cid, pid: spid, viewPid: sk, spectator: true,
       hostPid: st.hostPid || room.ownerPid, locals: [...room.locals],
+      radio: room.radio, voice: listeVoix(room),
       view: S.viewFor(st, sk), db: st.db || {} };
   }
   if (seat) pid = seat;
@@ -444,6 +472,7 @@ function prendrePlace(room, msg) {
   diffuserSalle(room);
   return { ok: true, code: room.code, cid, pid, viewPid: client.viewPid, isHost,
     hostPid: st.hostPid || room.ownerPid, locals: [...room.locals],
+    radio: room.radio, voice: listeVoix(room),
     view: S.viewFor(st, client.viewKey), db: st.db || {} };
 }
 
@@ -451,11 +480,14 @@ function retirerClientSalle(room, client) {
   if (!client || client.closed && !room.clients.has(client.cid)) return;
   client.closed = true;
   room.clients.delete(client.cid);
+  let voixPartie = false;
+  if (room.voice && room.voice.delete(client.cid)) voixPartie = true;
   if (client.spec) {
     const spid = client.pid;
     const encore = [...room.clients.values()].some((c) => c.spec && c.pid === spid);
     if (!encore) { try { MT.State.removeSpectator(room.state, spid); } catch (e) { /* ignore */ } }
   }
+  if (voixPartie) diffuserLive(room, 'voice', { t: 'members', members: listeVoix(room) });
   room.lastAct = Date.now();
   diffuserSalle(room);
 }
@@ -549,6 +581,62 @@ async function traiterSalle(req, res, url) {
 
   const room = trouverSalle(code);
   if (!room) return envoyer(res, 404, { ok: false, err: 'salle inconnue' });
+
+  // Vocal intégré (signalisation WebRTC) et radio web commune : petits messages en direct,
+  // hors état de partie. Chaque message est validé puis relayé aux abonnés SSE de la salle.
+  if (req.method === 'POST' && action === 'live') {
+    let b; try { b = JSON.parse(await corps(req, 64 * 1024)); } catch (e) { return refus(res, e); }
+    const client = room.clients.get(String(b && b.cid || ''));
+    if (!client || client.closed) return envoyer(res, 403, { ok: false, err: 'session de salle expirée' });
+    const op = String(b.op || '');
+    if (op === 'radio') {
+      const key = String(b.station || '');
+      if (key) {
+        const st = RADIOS[key];
+        if (!st) return envoyer(res, 400, { ok: false, err: 'radio inconnue' });
+        room.radio = { key, name: st.name, url: st.url, playing: true, by: client.pid, at: Date.now() };
+      } else {
+        room.radio = { key: '', name: '', url: '', playing: false, by: client.pid, at: Date.now() };
+      }
+      room.lastAct = Date.now();
+      diffuserLive(room, 'radio', room.radio);
+      return envoyer(res, 200, { ok: true, radio: room.radio });
+    }
+    if (op === 'voice') {
+      if (!room.voice) room.voice = new Map();
+      const act = String(b.act || '');
+      if (act === 'join') {
+        if (!room.voice.has(client.cid) && room.voice.size >= VOX_MAX) return envoyer(res, 409, { ok: false, err: 'vocal complet' });
+        const p = room.state.players[client.pid] || {};
+        const nm = champ(String(b.name || p.name || 'Joueur'), 30) || 'Joueur';
+        room.voice.set(client.cid, { cid: client.cid, pid: client.pid, name: nm, muted: false });
+        const members = listeVoix(room);
+        diffuserLive(room, 'voice', { t: 'members', members });
+        return envoyer(res, 200, { ok: true, cid: client.cid, members });
+      }
+      if (act === 'leave') {
+        if (room.voice.delete(client.cid)) diffuserLive(room, 'voice', { t: 'members', members: listeVoix(room) });
+        return envoyer(res, 200, { ok: true });
+      }
+      if (act === 'mute') {
+        const v = room.voice.get(client.cid);
+        if (v) { v.muted = !!b.muted; diffuserLive(room, 'voice', { t: 'members', members: listeVoix(room) }); }
+        return envoyer(res, 200, { ok: true });
+      }
+      if (act === 'signal') {
+        const to = String(b.to || '');
+        const cible = room.clients.get(to);
+        if (!cible || !cible.res || !room.voice.has(client.cid)) return envoyer(res, 200, { ok: false, err: 'pair vocal absent' });
+        if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) return envoyer(res, 400, { ok: false, err: 'signal invalide' });
+        const txt = JSON.stringify({ t: 'signal', from: client.cid, data: b.data });
+        if (txt.length > 64 * 1024) return envoyer(res, 413, { ok: false, err: 'signal trop volumineux' });
+        try { ecrireSSE(cible, 'voice', txt); } catch (e) { /* connexion fermée */ }
+        return envoyer(res, 200, { ok: true });
+      }
+      return envoyer(res, 400, { ok: false, err: 'action vocale inconnue' });
+    }
+    return envoyer(res, 400, { ok: false, err: 'opération live inconnue' });
+  }
 
   if (req.method === 'POST' && action === 'action') {
     let b; try { b = JSON.parse(await corps(req, MAX_SAVE)); } catch (e) { return refus(res, e); }

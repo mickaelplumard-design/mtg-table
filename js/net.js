@@ -494,6 +494,8 @@
         const me = j.view.me || viewPid;
         vues[me] = j.view; dernierOrdre = j.view.order || dernierOrdre;
       }
+      if (j.radio) { try { if (opts.onLive) opts.onLive('radio', j.radio); } catch (e) { /* ignore */ } }
+      if (j.voice) { try { if (opts.onLive) opts.onLive('voice', { t: 'members', members: j.voice }); } catch (e) { /* ignore */ } }
       return true;
     }
     function fermerFlux() { if (es) { try { es.close(); } catch (e) { /* ignore */ } es = null; } }
@@ -515,7 +517,9 @@
         opts.onState(m.s, db);
       });
       ex.addEventListener('libDecks', (ev) => { try { const m = JSON.parse(ev.data); if (MT.Lib && m && m.decks) MT.Lib.merge(m.decks); } catch (e) { /* ignore */ } });
-      ex.addEventListener('closed', () => { if (ex !== es) return; fermerFlux(); if (!closed) opts.onStatus('Cette salle a été fermée.', 'warn'); });
+      ex.addEventListener('radio', (ev) => { try { const m = JSON.parse(ev.data); if (opts.onLive) opts.onLive('radio', m); } catch (e) { /* ignore */ } });
+      ex.addEventListener('voice', (ev) => { try { const m = JSON.parse(ev.data); if (opts.onLive) opts.onLive('voice', m); } catch (e) { /* ignore */ } });
+      ex.addEventListener('closed', () => { if (ex !== es) return; fermerFlux(); try { if (opts.onLive) opts.onLive('closed'); } catch (e) { /* ignore */ } if (!closed) opts.onStatus('Cette salle a été fermée.', 'warn'); });
       ex.onopen = () => { if (ex === es) { essais = 0; opts.onStatus('Partie ouverte', 'ok'); } };
       ex.onerror = () => { if (ex !== es || closed) return; fermerFlux(); planifierReprise(); };
     }
@@ -625,6 +629,8 @@
         return (j && j.code) || 'absent';
       },
       get viewPid() { return viewPid; },
+      get cid() { return cid; },
+      live(body) { if (closed || !cid) return Promise.resolve({ ok: false }); return postSalle(urlSalle(code, 'live'), Object.assign({ cid }, body)); },
       shareDecks(list) { if (!closed && cid) postSalle(urlSalle(code, 'decks'), { cid, decks: list }).catch(() => {}); },
       close(keep) {
         if (closed) return; closed = true;
@@ -669,7 +675,9 @@
         opts.onState(m.s, db);
       });
       ex.addEventListener('libDecks', (ev) => { try { const m = JSON.parse(ev.data); if (MT.Lib && m && m.decks) MT.Lib.merge(m.decks); } catch (e) { /* ignore */ } });
-      ex.addEventListener('closed', () => { if (ex !== es) return; fermerFlux(); if (!closed) opts.onStatus('Cette salle a été fermée.', 'warn'); });
+      ex.addEventListener('radio', (ev) => { try { const m = JSON.parse(ev.data); if (opts.onLive) opts.onLive('radio', m); } catch (e) { /* ignore */ } });
+      ex.addEventListener('voice', (ev) => { try { const m = JSON.parse(ev.data); if (opts.onLive) opts.onLive('voice', m); } catch (e) { /* ignore */ } });
+      ex.addEventListener('closed', () => { if (ex !== es) return; fermerFlux(); try { if (opts.onLive) opts.onLive('closed'); } catch (e) { /* ignore */ } if (!closed) opts.onStatus('Cette salle a été fermée.', 'warn'); });
       ex.onopen = () => { if (ex === es) { essais = 0; opts.onStatus('Connecté', 'ok'); } };
       ex.onerror = () => {
         if (ex !== es || closed) return; fermerFlux();
@@ -743,6 +751,8 @@
         if (j.view) { views[j.view.me || pid] = j.view; dernierOrdre = j.view.order || dernierOrdre; }
       }
       if (initial) opts.onStatus('Connecté', 'ok');
+      if (j.radio) { try { if (opts.onLive) opts.onLive('radio', j.radio); } catch (e) { /* ignore */ } }
+      if (j.voice) { try { if (opts.onLive) opts.onLive('voice', { t: 'members', members: j.voice }); } catch (e) { /* ignore */ } }
       ouvrirFlux();
       if (j.view) opts.onState(j.view, db);
       viderFile();
@@ -779,6 +789,8 @@
         return (j && j.code) || 'absent';
       },
       get viewPid() { return viewPid; },
+      get cid() { return cid; },
+      live(body) { if (closed || !cid) return Promise.resolve({ ok: false }); return postSalle(urlSalle(code, 'live'), Object.assign({ cid }, body)); },
       shareDecks(list) { if (!closed && cid) postSalle(urlSalle(code, 'decks'), { cid, decks: list }).catch(() => {}); },
       close() {
         if (closed) return; closed = true;
