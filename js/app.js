@@ -7167,8 +7167,6 @@
         items.push({ check: pm === 'auto', cls: 'radio', label: 'Toujours automatique', hint: 'Le jeu choisit toujours seul.', fn: () => setPay('auto') });
       }
     }
-    // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
-    items.push('-', { label: '↺ Rétablir l’affichage', close: true, fn: () => resetPageZoom() });
     return items;
   }
   function rerendreOptions() {
