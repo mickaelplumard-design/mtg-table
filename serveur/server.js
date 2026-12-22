@@ -308,7 +308,10 @@ function etatPourClient(room, client) {
   }
   const vue = MT.State.viewFor(room.state, vp || client.viewKey);
   const db = dbDelta(room.state, client.sent);
-  return { s: vue, db, locals: [...room.locals], viewPid: vp, hostPid: room.state.hostPid || room.ownerPid };
+  // Numéro d'émission croissant : le client ignore un état plus ancien que celui déjà affiché
+  // (une diffusion SSE en retard ne doit pas faire réapparaître une carte déjà jouée).
+  room.emi = (room.emi || 0) + 1;
+  return { s: vue, db, emi: room.emi, locals: [...room.locals], viewPid: vp, hostPid: room.state.hostPid || room.ownerPid };
 }
 
 function diffuserSalle(room, opts) {
@@ -351,15 +354,34 @@ function trouverSalle(code) {
   return salles.get(code) || chargerSalleDepuisDB(code);
 }
 
+function clientExistant(room, pid, spec) {
+  for (const c of room.clients.values()) {
+    if (c && !c.closed && c.pid === pid && !!c.spec === !!spec) return c;
+  }
+  return null;
+}
+
+function reprendreClient(room, client, cid) {
+  // Même siège qui se reconnecte (veille, réseau, rechargement) : on garde le même identifiant
+  // de session pour que les actions déjà parties ne soient pas refusées « session expirée ».
+  if (client.res) {
+    const ancien = client.res; client.res = null;
+    try { ancien.end(); } catch (e) { /* ignore */ }
+  }
+  client.cid = cid; client.closed = false; client.lastSeen = Date.now();
+  return client;
+}
+
 function attacherClient(room, client, msg) {
   // Même siège déjà connecté ailleurs : on coupe l'ancienne connexion (évite les doubles actions).
   for (const c of [...room.clients.values()]) {
     if (c !== client && c.spec === client.spec && c.pid === client.pid) {
       c.closed = true;
-      if (c.res) { try { c.res.end(); } catch (e) { /* ignore */ } }
+      if (c.res) { try { c.res.end(); } catch (e) { /* ignore */ } c.res = null; }
       room.clients.delete(c.cid);
     }
   }
+  client.lastSeen = Date.now();
   room.clients.set(client.cid, client);
   room.lastAct = Date.now();
 }
@@ -378,9 +400,11 @@ function prendrePlace(room, msg) {
   if (msg.spectator || (st.phase === 'game' && !seat && !st.players[pid])) {
     const spid = pid, sk = 'spec:' + spid;
     S.addSpectator(st, spid, nm);
-    const cid = nouveauCid();
-    const client = { cid, pid: spid, viewKey: sk, viewPid: sk, spec: true, isHost: false,
-      sent: new Set(Object.keys(st.db || {})), res: null, closed: false };
+    const existantSpec = clientExistant(room, spid, true);
+    const cid = existantSpec ? existantSpec.cid : nouveauCid();
+    const client = existantSpec || { cid, pid: spid, sent: new Set(Object.keys(st.db || {})), res: null, closed: false };
+    Object.assign(client, { pid: spid, viewKey: sk, viewPid: sk, spec: true, isHost: false });
+    reprendreClient(room, client, cid);
     attacherClient(room, client, msg);
     diffuserSalle(room);
     return { ok: true, code: room.code, cid, pid: spid, viewPid: sk, spectator: true,
@@ -409,11 +433,13 @@ function prendrePlace(room, msg) {
       for (const q of st.order) if (st.players[q] && st.players[q].local) room.locals.add(q);
     }
   }
-  const cid = nouveauCid();
-  const client = { cid, pid, viewKey: pid, viewPid: pid, spec: false, isHost,
-    sent: new Set(Object.keys(st.db || {})), res: null, closed: false };
+  const existant = clientExistant(room, pid, false);
+  const cid = existant ? existant.cid : nouveauCid();
+  const client = existant || { cid, pid, sent: new Set(Object.keys(st.db || {})), res: null, closed: false };
+  Object.assign(client, { pid, viewKey: pid, viewPid: pid, spec: false, isHost });
   const vpReq = String(msg.viewPid || '');
   if (isHost && vpReq && st.players[vpReq] && (room.locals.has(vpReq) || vpReq === pid)) { client.viewPid = vpReq; client.viewKey = vpReq; }
+  reprendreClient(room, client, cid);
   attacherClient(room, client, msg);
   diffuserSalle(room);
   return { ok: true, code: room.code, cid, pid, viewPid: client.viewPid, isHost,
@@ -490,19 +516,22 @@ async function traiterSalle(req, res, url) {
     });
     res.write('retry: 2000\n\n');
     client.res = res;
+    client.lastSeen = Date.now();
     room.lastAct = Date.now();
     try {
-      const s = MT.State.viewFor(room.state, client.viewKey);
-      const db = dbDelta(room.state, client.sent);
-      ecrireSSE(client, 'state', JSON.stringify({ s, db, locals: [...room.locals], viewPid: client.viewPid, hostPid: room.state.hostPid || room.ownerPid }));
+      ecrireSSE(client, 'state', JSON.stringify(etatPourClient(room, client)));
     } catch (e) { /* ignore */ }
     const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) { /* fermé */ } }, SALLES_PING);
     let parti = false;
     const quitter = () => {
       if (parti) return; parti = true;
       clearInterval(ping);
-      if (client.res === res) client.res = null;
-      if (room.clients.get(client.cid) === client) retirerClientSalle(room, client);
+      // La session (cid) survit à une coupure du flux SSE : l'iPhone peut perdre le flux en
+      // veille et renvoyer une action une seconde plus tard ; elle ne doit pas être refusée
+      // « session expirée ». Le client est retiré plus tard par le ménage s'il ne revient pas.
+      if (client.res !== res) return;
+      client.res = null;
+      client.lastSeen = Date.now();
     };
     res.on('close', quitter); res.on('error', quitter);
     diffuserSalle(room);
@@ -645,9 +674,14 @@ async function traiterSalle(req, res, url) {
 }
 
 // Salle inactive : on la retire de la mémoire (la sauvegarde reste reprenable).
+const SESSION_GRACE = 2 * 60000; // session sans flux SSE gardée 2 min (action partie juste après une coupure)
 const menageSalles = setInterval(() => {
   const now = Date.now();
   for (const room of [...salles.values()]) {
+    // Sessions dont le flux est coupé depuis longtemps : on les retire vraiment.
+    for (const c of [...room.clients.values()]) {
+      if (!c.res && now - (c.lastSeen || 0) > SESSION_GRACE) retirerClientSalle(room, c);
+    }
     if (!room.clients.size && now - room.lastAct > SALLES_EXPIRE) { fermerSalle(room, true); continue; }
     // Réannonce périodique : la salle reste visible dans la liste même si l'ancien hôte a fermé son onglet.
     if (!room.annHidden && room.state && room.state.phase === 'game') planifierAnnonce(room, true);

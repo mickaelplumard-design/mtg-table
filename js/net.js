@@ -478,6 +478,7 @@
     state.spectators = {};
     let cid = '', pid = opts.pid, viewPid = opts.pid, closed = false, es = null;
     let reconnectT = null, essais = 0, db = {}, dernierOrdre = (state.order || []).slice();
+    let dernierEmi = 0, sallePerdue = false, repriseEnCours = null;
     const vues = {};
     const file = [];
     let chaine = Promise.resolve();
@@ -503,6 +504,8 @@
       ex.addEventListener('state', (ev) => {
         if (ex !== es) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (!m || !m.s) return;
+        if (m.emi && m.emi <= dernierEmi) return; // état en retard : ne pas réafficher une carte déjà partie
+        if (m.emi) dernierEmi = m.emi;
         essais = 0;
         if (m.db) Object.assign(db, m.db);
         if (Array.isArray(m.locals)) locals = new Set(m.locals);
@@ -516,17 +519,30 @@
       ex.onopen = () => { if (ex === es) { essais = 0; opts.onStatus('Partie ouverte', 'ok'); } };
       ex.onerror = () => { if (ex !== es || closed) return; fermerFlux(); planifierReprise(); };
     }
+    function rejoindre() {
+      if (closed || sallePerdue) return Promise.resolve(false);
+      if (repriseEnCours) return repriseEnCours;
+      repriseEnCours = (async () => {
+        const rep = await postSalle(urlSalle(code, 'join'), { pid, name: opts.name, color: opts.color, host: true, viewPid });
+        if (closed) return false;
+        if (!rep.ok || !rep.j) {
+          if (rep.status === 404) { sallePerdue = true; opts.onStatus('Cette salle n’existe plus sur le serveur.', 'err'); }
+          return false;
+        }
+        appliquer(rep); dernierEmi = 0; optStatut('Partie ouverte');
+        ouvrirFlux();
+        try { opts.onState(rep.j.view, db); } catch (e) { /* ignore */ }
+        return true;
+      })().finally(() => { repriseEnCours = null; });
+      return repriseEnCours;
+    }
     function planifierReprise() {
-      if (closed || reconnectT) return;
+      if (closed || reconnectT || sallePerdue) return;
       const delai = Math.min(6000, 600 + 600 * (++essais));
       if (essais > 1) opts.onStatus('Connexion au serveur perdue, reconnexion…', 'warn');
-      reconnectT = setTimeout(async () => {
+      reconnectT = setTimeout(() => {
         reconnectT = null; if (closed) return;
-        const rep = await postSalle(urlSalle(code, 'join'), { pid, name: opts.name, color: opts.color, host: true, viewPid });
-        if (closed) return;
-        if (!rep.ok || !rep.j) { if (rep.status === 404) opts.onStatus('Cette salle n’existe plus sur le serveur.', 'err'); else planifierReprise(); return; }
-        appliquer(rep); optStatut('Partie ouverte');
-        ouvrirFlux(); opts.onState(rep.j.view, db);
+        rejoindre().then((ok) => { if (!ok && !closed && !sallePerdue) planifierReprise(); });
       }, delai);
     }
     function optStatut(t) { try { opts.onStatus(t, 'ok'); } catch (e) { /* ignore */ } }
@@ -534,6 +550,8 @@
     function statutOk() { if (!annoncee) { annoncee = true; try { opts.onStatus('Partie ouverte', 'ok'); } catch (e) { /* ignore */ } } }
     function appliquerEtat(m) {
       if (!m || !m.s) return;
+      if (m.emi && m.emi <= dernierEmi) return; // état en retard : ne pas réafficher une carte déjà partie
+      if (m.emi) dernierEmi = m.emi;
       if (m.db) Object.assign(db, m.db);
       if (Array.isArray(m.locals)) locals = new Set(m.locals);
       if (m.viewPid) viewPid = m.viewPid;
@@ -542,11 +560,20 @@
       try { opts.onState(m.s, db); } catch (e) { /* ignore */ }
     }
     function envoyerAction(a, aView) {
-      chaine = chaine.then(() => postSalle(urlSalle(code, 'action'), { cid, viewPid: aView, a })).then((rep) => {
+      chaine = chaine.then(async () => {
+        let rep = await postSalle(urlSalle(code, 'action'), { cid, viewPid: aView, a });
+        if (rep && !rep.ok && rep.j && /session de salle (expirée|inconnue)/.test(String(rep.j.err || ''))) {
+          // Session perdue côté serveur (redémarrage, longue coupure) : on se reconnecte
+          // et on renvoie l'action une seule fois, pour ne pas la perdre.
+          if (reconnectT) { clearTimeout(reconnectT); reconnectT = null; }
+          const ok = await rejoindre();
+          if (ok && cid && !closed) rep = await postSalle(urlSalle(code, 'action'), { cid, viewPid: aView, a });
+        }
         if (closed || !rep) return;
         if (!rep.ok) {
           if (rep.status === 0) { opts.onStatus('Serveur injoignable, action non envoyée.', 'warn'); planifierReprise(); }
           else if (rep.j && rep.j.err) opts.onStatus(rep.j.err, 'warn');
+          if (opts.onRefus) opts.onRefus(a, (rep.j && rep.j.err) || '');
         } else if (rep.j && rep.j.s) appliquerEtat(rep.j);
       }).catch(() => { /* ignore */ });
     }
@@ -617,10 +644,12 @@
     const code = String(opts.code || '').toUpperCase().trim();
     let cid = '', pid = opts.pid, closed = false, es = null, reconnectT = null, essais = 0;
     let db = {}, viewPid = pid, estHote = false, dernierOrdre = [];
+    let dernierEmi = 0;
     const views = {};
     let locals = new Set();
     const file = [];
     let chaine = Promise.resolve();
+    let reconnexionEnCours = null;
     function fermerFlux() { if (es) { try { es.close(); } catch (e) { /* ignore */ } es = null; } }
     function ouvrirFlux() {
       if (closed || !cid) return;
@@ -629,6 +658,8 @@
       ex.addEventListener('state', (ev) => {
         if (ex !== es) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (!m || !m.s) return;
+        if (m.emi && m.emi <= dernierEmi) return; // état en retard : ne pas réafficher une carte déjà partie
+        if (m.emi) dernierEmi = m.emi;
         essais = 0;
         if (m.db) Object.assign(db, m.db);
         if (m.viewPid) viewPid = m.viewPid;
@@ -651,16 +682,26 @@
     function viderFile() { while (file.length) { const a = file.shift(); envoyerAction(a); } }
     function envoyerAction(a) {
       if (!cid) { file.push(a); return; }
-      chaine = chaine.then(() => postSalle(urlSalle(code, 'action'), { cid, a })).then((rep) => {
+      chaine = chaine.then(async () => {
+        let rep = await postSalle(urlSalle(code, 'action'), { cid, a });
+        if (rep && !rep.ok && rep.j && /session de salle (expirée|inconnue)/.test(String(rep.j.err || ''))) {
+          // Le serveur ne connaît plus cette session (redémarrage, longue coupure) : on se
+          // reconnecte et on renvoie l'action une seule fois, pour ne pas la perdre.
+          const ok = await reconnecter();
+          if (ok && cid && !closed) rep = await postSalle(urlSalle(code, 'action'), { cid, a });
+        }
         if (closed || !rep) return;
         if (!rep.ok) {
           if (rep.status === 0) opts.onStatus('Connexion perdue, l’action n’a pas été envoyée.', 'warn');
           else if (rep.j && rep.j.err) opts.onStatus(rep.j.err, 'warn');
+          if (opts.onRefus) opts.onRefus(a, (rep.j && rep.j.err) || '');
         } else if (rep.j && rep.j.s) appliquerEtat(rep.j);
       }).catch(() => { /* ignore */ });
     }
     function appliquerEtat(m) {
       if (!m || !m.s) return;
+      if (m.emi && m.emi <= dernierEmi) return; // état en retard : ne pas réafficher une carte déjà partie
+      if (m.emi) dernierEmi = m.emi;
       if (m.db) Object.assign(db, m.db);
       if (m.viewPid) viewPid = m.viewPid;
       if (m.s.order) dernierOrdre = m.s.order;
@@ -668,25 +709,33 @@
       if (estHote) { if (Array.isArray(m.locals)) locals = new Set(m.locals); }
       try { opts.onState(m.s, db); } catch (e) { /* ignore */ }
     }
+    function reconnecter() {
+      if (closed) return Promise.resolve(false);
+      if (reconnexionEnCours) return reconnexionEnCours;
+      if (reconnectT) { clearTimeout(reconnectT); reconnectT = null; }
+      reconnexionEnCours = connecter(false).finally(() => { reconnexionEnCours = null; });
+      return reconnexionEnCours;
+    }
     async function connecter(initial) {
-      if (closed) return;
+      if (closed) return false;
       const rep = await postSalle(urlSalle(code, 'join'), { pid, name: opts.name, color: opts.color, spectator: !!opts.spectator, host: false, viewPid });
-      if (closed) return;
+      if (closed) return false;
       if (!rep.ok || !rep.j) {
         if (rep.status === 404 || rep.status === 409) {
           opts.onStatus((rep.j && rep.j.err) || (rep.status === 404 ? 'Cette salle n’existe plus.' : 'Connexion impossible.'), 'err');
-          return;
+          return false;
         }
         if (initial) opts.onStatus('Connexion à la salle…', 'warn');
-        if (reconnectT) return;
+        if (reconnectT) return false;
         essais++; reconnectT = setTimeout(() => { reconnectT = null; if (!closed) connecter(false); }, Math.min(6000, 800 + 600 * essais));
-        return;
+        return false;
       }
       const j = rep.j;
       if (j.pid && j.pid !== pid) { pid = j.pid; opts.pid = pid; if (opts.onPid) opts.onPid(pid); }
       if (j.viewPid) viewPid = j.viewPid;
       cid = j.cid;
       essais = 0;
+      dernierEmi = 0;
       estHote = !!j.isHost;
       if (j.db) Object.assign(db, j.db);
       if (estHote) {
@@ -696,7 +745,8 @@
       if (initial) opts.onStatus('Connecté', 'ok');
       ouvrirFlux();
       if (j.view) opts.onState(j.view, db);
-      if (initial) viderFile();
+      viderFile();
+      return true;
     }
     connecter(true);
     return {

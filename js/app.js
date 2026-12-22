@@ -328,6 +328,12 @@
     try { if (V && V.phase === 'game' && !$('#game').hidden) renderGame(); } catch (err) { /* ignore */ }
   }
   let MIND_AS = null, MIND_SEEN = null; // 722 : joueur contrôlé dont on prend les décisions
+  function annulerEnVol(id) {
+    const e = enVol.get(id); if (!e) return;
+    if (e.timer) clearTimeout(e.timer);
+    enVol.delete(id);
+    try { if (V && V.phase === 'game' && !$('#game').hidden) renderGame(); } catch (err) { /* ignore */ }
+  }
   const mindWrap = (a) => (MIND_AS && PID === MIND_AS && a ? Object.assign({ as: MIND_AS }, a) : a);
   const act = (a0) => { const a = mindWrap(a0); if (V && V.mind && V.mind.active && V.mind.q === PID && !MIND_AS && a && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { toast('Un autre joueur prend tes décisions en ce moment.'); return; } return actRaw(a); };
   const MANUAL_EXCL = ['pass', 'skipTurn', 'undo', 'undoAnswer', 'chat'];
@@ -876,7 +882,7 @@
     if (prev && myCol && prev.color !== myCol) prev.color = myCol;
     if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
     if (MT.Srv) MT.Srv.garderProfil(name, colorMemo(name) || LS.get('mt.accent', '') || '');
-    net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status });
+    net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status, onRefus: (a) => { if (a && a.id) annulerEnVol(a.id); } });
     LS.set('mt.lastroom', { code, role: 'host' });
     sessionStorage.setItem('mt.backToRoom', '1'); // un F5 ramène ici (et reprend la partie)
     history.replaceState(null, '', location.pathname);
@@ -941,7 +947,7 @@
     // connexion pouvait lever, et l'appli restait figée sur l'ancienne salle sans plus rien recevoir.
     try {
     if (MT.Srv) MT.Srv.garderProfil(name, colorMemo(name) || LS.get('mt.accent', '') || '');
-    net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status,
+    net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status, onRefus: (a) => { if (a && a.id) annulerEnVol(a.id); },
       onPid: (pid) => setPid(pid), // même personne : l'hôte me rend mon siège, j'adopte son identifiant
       // Salle annoncée mais hôte absent (onglet fermé) : on la retire de la liste au lieu de laisser
       // « partie introuvable » à l'écran et de réessayer sans fin.
@@ -6985,7 +6991,7 @@
   let menuDownAt = 0;       // dernier pointerdown : distingue un nouveau clic du « click » retardé du même appui
   let menuStable = false;
   let menuGuardMs = 250;   // délai pendant lequel un clic ailleurs ne ferme pas le menu qui vient de s'ouvrir
-  document.addEventListener('pointerdown', () => { menuDownAt = Date.now(); }, true);
+  document.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse' && Date.now() - dernierToucher < 900) return; menuDownAt = Date.now(); }, true);
   function showMenu(x, y, items, stable, guardMs, classe) {
     menuStable = !!stable;
     menuGuardMs = guardMs || 250;
@@ -7407,7 +7413,7 @@
     const wrap = (it) => (it === '-' || it.title ? it : Object.assign({}, it, it.fn ? { fn: asManual(it.fn) } : {}, it.row ? { row: it.row.map(wrap) } : {}));
     const w = list.map(wrap);
     if (direct) return w; // bouton « ✋ Corrections » de la carte agrandie (appui tactile) : la liste tout de suite
-    return [{ label: '✋ Correction manuelle…', fn: () => setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Correction manuelle (signalée à tous)' }, ...w]), 0) }];
+    return [{ label: '✋ Correction manuelle…', fn: () => setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Correction manuelle (signalée à tous)' }, ...w], true, 700), 0) }];
   }
 
   function libraryMenu() {
@@ -7449,7 +7455,7 @@
     e.preventDefault();
     if (!V || V.phase !== 'game') return;
     // « Annuler » : le menu de l'annulation (dernière action / tout le tour)
-    if (e.target.closest('[data-top="undo"]')) { showMenu(e.clientX, e.clientY, undoMenu()); return; }
+    if (e.target.closest('[data-top="undo"]')) { showMenu(e.clientX, e.clientY, undoMenu(), true, 900); return; }
     const ctr = e.target.closest('.ctr');
     if (ctr) { if (!ctr.dataset.ctr) return; actM({ type: 'counter', id: ctr.closest('.card').dataset.id, k: ctr.dataset.ctr, d: -1 }); return; }
     const pcc = e.target.closest('[data-pc]');
@@ -7457,23 +7463,23 @@
     if (e.target.closest('[data-cmdc]')) return; // les blessures se règlent par le clic droit sur le bandeau
     // Un sort sur la pile : résolution, retrait, contresort, nouvelles cibles, copie
     const si = e.target.closest('.sitem[data-sid]');
-    if (si) { showMenu(e.clientX, e.clientY, stackMenu(si.dataset.sid)); return; }
+    if (si) { showMenu(e.clientX, e.clientY, stackMenu(si.dataset.sid), true, 900); return; }
     const card = e.target.closest('.card[data-id]');
     const zoneEl = e.target.closest('[data-zone]');
     if (card && !(zoneEl && ['library', 'graveyard', 'exile'].includes(zoneEl.dataset.zone) && !card.closest('#modal'))) {
       // Clic droit : le menu de la carte commence par « ✋ Correction manuelle… » (le bouton tactile
       // « Corrections » de la carte agrandie, lui, ouvre directement la liste via __corrDirect).
-      const items = cardMenu(card.dataset.id, !!window.__corrDirect); if (items) showMenu(e.clientX, e.clientY, items); window.__corrDirect = false; return;
+      const items = cardMenu(card.dataset.id, !!window.__corrDirect); if (items) showMenu(e.clientX, e.clientY, items, true, 900); window.__corrDirect = false; return;
     }
     if (zoneEl && zoneEl.dataset.zone === 'library') {
       const q = zoneEl.dataset.pid; const qp = V.players[q] || {};
-      if (q === PID) { showMenu(e.clientX, e.clientY, libraryMenu()); return; }
+      if (q === PID) { showMenu(e.clientX, e.clientY, libraryMenu(), true, 900); return; }
       showMenu(e.clientX, e.clientY, [{ title: 'Bibliothèque de ' + qp.name }, ...corr([
         { label: 'Meuler X cartes…', fn: () => { const n = askNum(`Combien de cartes meuler à ${qp.name} ?`, 1); if (n) actM({ type: 'mill', pid: q, n }); } },
         { label: '🔀 Mélanger sa bibliothèque', fn: () => actM({ type: 'corrShuffle', pid: q }) },
         { label: '👁 Révéler le dessus à tous', fn: () => actM({ type: 'corrRevealTop', pid: q }) },
         { label: '🃏 Lui faire piocher X cartes…', fn: () => { const n = askNum(`Combien de cartes piocher à ${qp.name} ?`, 1); if (n) actM({ type: 'corrDraw', pid: q, n }); } },
-      ])]);
+      ])], true, 900);
       return;
     }
     if (zoneEl && (zoneEl.dataset.zone === 'graveyard' || zoneEl.dataset.zone === 'exile')) {
@@ -7487,7 +7493,7 @@
         corrList.push({ label: '📚 Tout renvoyer dans les bibliothèques (mélangé)', fn: () => actM({ type: 'corrZoneMove', pid: q, zone: 'exile', to: 'library' }) });
         corrList.push({ label: '🪦 Tout déplacer dans les cimetières', fn: () => actM({ type: 'corrZoneMove', pid: q, zone: 'exile', to: 'graveyard' }) });
       }
-      showMenu(e.clientX, e.clientY, [{ title: zName + (q === PID ? '' : ' de ' + qp.name) }, ...corr(corrList)]);
+      showMenu(e.clientX, e.clientY, [{ title: zName + (q === PID ? '' : ' de ' + qp.name) }, ...corr(corrList)], true, 900);
       return;
     }
     if (zoneEl && zoneEl.dataset.zone === 'battlefield') {
@@ -7514,14 +7520,14 @@
       boardCorr.push('-');
       boardCorr.push({ label: '➡ Forcer l’étape suivante', fn: () => act({ type: 'forceStep', step: 'next' }) });
       boardCorr.push({ label: '⚔ Refaire la phase de combat', fn: () => act({ type: 'forceStep', step: 'bcombat', resetCombat: true }) });
-      showMenu(e.clientX, e.clientY, [{ title: mineBf ? 'Mon champ de bataille' : 'Plateau de ' + qp.name }, ...corr(boardCorr)]);
+      showMenu(e.clientX, e.clientY, [{ title: mineBf ? 'Mon champ de bataille' : 'Plateau de ' + qp.name }, ...corr(boardCorr)], true, 900);
       return;
     }
     // Panneau d'un joueur : PV, marqueurs, statuts de partie
     const pdEl = e.target.closest('[data-pid]');
     if (pdEl && V.players[pdEl.dataset.pid]) {
       const q2 = pdEl.dataset.pid;
-      showMenu(e.clientX, e.clientY, playerMenu(q2, !!pdEl.closest('.board') && q2 !== PID)); return;
+      showMenu(e.clientX, e.clientY, playerMenu(q2, !!pdEl.closest('.board') && q2 !== PID), true, 900); return;
     }
   });
 
