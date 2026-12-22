@@ -3456,6 +3456,16 @@
     for (let l of text.split('\n')) {
       l = l.replace(/\.$/, '');
       { const g = grantLine(l); if (g) { out.push(g); continue; } }
+      // « … attack(s) each combat if able » (textes sans script Forge) : statique textuelle mustAttack lue par
+      // mustAtkText au combat — Curse of the Nightly Hunt (« Creatures enchanted player controls … »), Bloodshed
+      // Fever (« Enchanted creature … »), Grand Melee (« All creatures … »), Goblin Rabblemaster
+      // (« Other Goblin creatures you control … »), Avatar of Slaughter.
+      let mkA;
+      if (/^creatures enchanted player controls attack each combat if able$/i.test(l)) { out.push({ scope: 'ench', mustAttack: true, p: 0, t: 0, kw: [] }); continue; }
+      if (/^enchanted creature attacks each combat if able$/i.test(l)) { out.push({ scope: 'att', mustAttack: true, p: 0, t: 0, kw: [] }); continue; }
+      if (/^all creatures attack each combat if able$/i.test(l)) { out.push({ scope: 'all', mustAttack: true, p: 0, t: 0, kw: [] }); continue; }
+      if (/^creatures your opponents control attack each combat if able$/i.test(l)) { out.push({ scope: 'opp', mustAttack: true, p: 0, t: 0, kw: [] }); continue; }
+      if ((mkA = l.match(/^(other )?(?:([a-z]+) )?creatures you control attack each combat if able$/i))) { out.push({ scope: 'you', other: !!mkA[1], sub: mkA[2] || null, mustAttack: true, p: 0, t: 0, kw: [] }); continue; }
       { const m0 = l.match(/^As long as enchanted permanent is an Equipment, it has "([^"]+)"$/i); if (m0) { out.push({ scope: 'you', p: 0, t: 0, kw: [], grant: { sel: { att: 'aura', eqHost: true }, txt: [m0[1]], kw: [] } }); continue; } } // Rune of Mortality / Rune of Might
       let m;
       if ((m = l.match(/^CARDNAME isn['’]t a creature unless you control ([a-z]+|\d+) or more permanents you don['’]t own$/i))) {
@@ -4501,6 +4511,20 @@
       if (!fgValid(s, o, st.fg.ValidCard || 'Card', { card: c })) continue;
       if (!fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       return true;
+    }
+    return false;
+  }
+  // Statiques textuelles « … attack(s) each combat if able » (sans script Forge) : la source désigne les créatures
+  // qui doivent attaquer (scope 'ench' = créatures du joueur enchanté par l'aura, 'att' = créature enchantée/équipée,
+  // 'you' / 'opp' / 'all' = contrôle). Lue par confirmAttack comme la statique Forge MustAttack.
+  function mustAtkText(s, c) {
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+      if (!st.mustAttack) continue;
+      if (st.scope === 'ench') { if (o.enchPlayer != null && c.ctrl === o.enchPlayer) return true; }
+      else if (st.scope === 'att') { if (o.attachedTo === c.id) return true; }
+      else if (st.scope === 'you') { if (o.ctrl === c.ctrl && !(st.other && o.id === c.id) && (!st.sub || new RegExp('\\b' + st.sub + '\\b', 'i').test(info(s.db, c).type))) return true; }
+      else if (st.scope === 'opp') { if (o.ctrl !== c.ctrl) return true; }
+      else if (st.scope === 'all') return true;
     }
     return false;
   }
@@ -30385,7 +30409,7 @@
         const ids = Object.keys(cb.attackers);
         // « attacks each combat if able » / provoquée (goad) : doit attaquer si elle le peut ; provoquée : un autre joueur que celui qui l'a provoquée si possible
         if (!a.manual) {
-          const must = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c) && !c.tapped && canAttack(s, c) && (info(s.db, c).rmods.some((m) => m.k === 'mustAttack') || goadsOf(s, c).length || fgStat(s, 'MustAttack', { card: c }) || c.forceAtk === s.turn.n));
+          const must = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c) && !c.tapped && canAttack(s, c) && (info(s.db, c).rmods.some((m) => m.k === 'mustAttack') || goadsOf(s, c).length || fgStat(s, 'MustAttack', { card: c }) || mustAtkText(s, c) || c.forceAtk === s.turn.n));
           const miss = must.find((c) => !cb.attackers[c.id]);
           if (miss) { warn(s, pid, '§0 doit attaquer ce combat (s’il le peut).', [miss.key]); return true; }
           // « CARDNAME attacks that player this combat if able » (Raving Dead, Ursine Monstrosity, Knight Rampager)

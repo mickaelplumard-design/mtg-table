@@ -55102,5 +55102,62 @@ t('Friday : Clawing Torment : enchante un artefact ou une créature (jamais un t
   return true;
 });
 
+// Friday — Curse of the Nightly Hunt : « Creatures enchanted player controls attack each combat if able. »
+// Avec le script Forge (S:Mode$ MustAttack, ValidCreature$ Creature.EnchantedPlayerCtrl) l'effet marchait, mais
+// SANS script Forge (texte seul) la ligne n'était pas reconnue (couverture « other ») et aucune créature n'était
+// forcée. Statiques textuelles « … attack each combat if able » (scope ench/att/you/opp/all) lues par mustAtkText.
+const conKey = 'test-curse-nightly-hunt';
+const conText = "Enchant player\nCreatures enchanted player controls attack each combat if able.";
+const conForge = [
+  'Name:Curse of the Nightly Hunt',
+  'ManaCost:2 R',
+  'Types:Enchantment — Aura Curse',
+  'K:Enchant:Player',
+  'SVar:AttachAILogic:Curse',
+  'S:Mode$ MustAttack | ValidCreature$ Creature.EnchantedPlayerCtrl | Description$ Creatures enchanted player controls attack each combat if able.'
+].join('\n');
+const conBase = { key: conKey, name: 'Curse of the Nightly Hunt', nameFr: null, type: 'Enchantment — Aura Curse', cost: '{2}{R}', cmc: 3, text: conText, textFr: null, power: null, toughness: null, layout: 'normal', img: null };
+const conDb = { ...db, [conKey]: Object.assign({}, conBase, { forge: conForge }) };
+const conDbTxt = { ...db, [conKey]: conBase };
+
+t('Friday — Curse of the Nightly Hunt : créatures du joueur enchanté forcées d’attaquer (script Forge et texte seul)', () => {
+  // 1) texte seul : la ligne est une statique mustAttack, plus un manque de couverture
+  const cov = MT.Rules.coverage(conDbTxt, conKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture (texte seul) : ' + JSON.stringify(gaps);
+  const st = MT.Rules.info(conDbTxt, { key: conKey, counters: {} }).statics;
+  if (!st.some((x) => x.mustAttack && x.scope === 'ench')) return 'statique mustAttack absente : ' + JSON.stringify(st);
+  for (const [br, carte] of [['texte seul', conDbTxt], ['script Forge', conDb]]) {
+    const s = H.game(carte); s.phase = 'game'; s.turn = { pid: 'B', n: 9, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+    const aura = H.add(s, 'A', conKey, 'battlefield'); s.cards[aura].enchPlayer = 'B';
+    const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    // aucune attaquante déclarée : refusé
+    H.act(s, 'B', { type: 'confirmAttack' });
+    if (!s.lastWarn || !/doit attaquer/.test(s.lastWarn.msg || '')) return br + ' : confirmation sans attaquer acceptée : ' + JSON.stringify(s.lastWarn);
+    if (s.combat && s.combat.declared) return br + ' : combat déclaré sans les attaquantes obligatoires';
+    // une seule des deux créatures : refusé
+    s.lastWarn = null;
+    H.act(s, 'B', { type: 'attack', id: b1, def: 'A' }); H.act(s, 'B', { type: 'confirmAttack' });
+    if (!s.lastWarn || !/doit attaquer/.test(s.lastWarn.msg || '')) return br + ' : Hill Giant laissé en arrière accepté';
+    // les deux : accepté
+    s.lastWarn = null;
+    H.act(s, 'B', { type: 'attack', id: b2, def: 'A' }); H.act(s, 'B', { type: 'confirmAttack' });
+    if (s.lastWarn || !s.combat || !s.combat.declared) return br + ' : les deux attaquantes refusées : ' + JSON.stringify(s.lastWarn);
+  }
+  // 2) les créatures de A ne sont pas forcées (l'aura n'enchaîne que le joueur enchanté)
+  { const s = H.game(conDbTxt); s.phase = 'game'; s.turn = { pid: 'A', n: 9, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const aura = H.add(s, 'A', conKey, 'battlefield'); s.cards[aura].enchPlayer = 'B';
+    H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+    H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'confirmAttack' });
+    if (s.lastWarn && /doit attaquer/.test(s.lastWarn.msg || '')) return 'les créatures de A forcées alors qu’il n’est pas le joueur enchanté';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
