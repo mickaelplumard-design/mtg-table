@@ -27423,6 +27423,8 @@
         if (sp2 && ((sp2.DB === 'ChangeZone' && /Remembered/.test(String(sp2.Defined || '')) && String(sp2.Origin || '') === String(nd.Origin || ''))
           // « If you don't, create a 1/1 blue Fish » (Fishing Gear) : la suite teste l'absence d'empreinte.
           || /Imprinted/.test(String(sp2.ConditionDefined || ''))
+          // « If you don't, put a +1/+1 counter on CARDNAME » (Blanchwood Prowler) : la suite s'applique quand aucune carte n'a été retenue.
+          || (/Remembered/.test(String(sp2.ConditionDefined || '')) && String(sp2.ConditionCompare || '') === 'EQ0')
           // « If you don't, at the beginning of the next end step, return that card … » (Gilraen) :
           // le déclencheur différé porte sa condition sur la carte retenue (ConditionDefined$ Remembered).
           || (sp2.DB === 'DelayedTrigger' && !!sp2.ConditionDefined) || eq0)) {

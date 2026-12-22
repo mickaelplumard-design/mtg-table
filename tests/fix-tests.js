@@ -54752,5 +54752,51 @@ t('Balin, Loremaster : défausser sa main, piocher autant, dégâts à chaque ad
   return true;
 });
 
+// Friday — Blanchwood Prowler : « When this creature enters, mill three cards. You may put a land card
+// from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature. »
+// Script Forge : Mill Imprint$ True → ChangeZone Origin$ Graveyard,Exile ChangeType$ Land.YouOwn+IsImprinted
+// Optional$ True → PutCounter (ConditionDefined$ Remembered, ConditionCompare$ EQ0) → Cleanup.
+t("Blanchwood Prowler : meule 3, terrain meulé en main, sinon un marqueur +1/+1", () => {
+  const key = 'test:blanchwoodprowler';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Blanchwood Prowler', type: 'Creature — Elemental', cost: '{1}{G}', cmc: 2, power: '1', toughness: '1',
+    text: "When this creature enters, mill three cards. You may put a land card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature. (To mill a card, put the top card of your library into your graveyard.)",
+    layout: 'normal', faces: null,
+    forge: "Name:Blanchwood Prowler\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When CARDNAME enters, mill three cards. You may put a land card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on CARDNAME. (To mill a card, put the top card of your library into your graveyard.)\nSVar:TrigMill:DB$ Mill | NumCards$ 3 | Defined$ You | Imprint$ True | SubAbility$ DBChangeZone\nSVar:DBChangeZone:DB$ ChangeZone | Origin$ Graveyard,Exile | Destination$ Hand | ChangeType$ Land.YouOwn+IsImprinted | RememberChanged$ True | Hidden$ True | Optional$ True | SubAbility$ DBCounter\nSVar:DBCounter:DB$ PutCounter | CounterType$ P1P1 | Defined$ Self | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ EQ0 | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2);
+    H.add(s, 'A', k('Hill Giant'), 'library');
+    H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const forest = H.add(s, 'A', k('Forest'), 'library'); // dessus : Forest, Grizzly Bears, Hill Giant
+    const id = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    return { s, id, forest };
+  };
+  // 1) le terrain meulé est mis en main : pas de marqueur
+  let r = setup();
+  H.yes = true; H.multiValues = [r.forest];
+  H.resolve(r.s);
+  H.multiValues = null;
+  if (H.zone(r.s, r.forest) !== 'hand') return 'le terrain meulé doit aller en main : ' + H.zone(r.s, r.forest);
+  if (((r.s.cards[r.id].counters || {})['+1/+1'] || 0) !== 0) return 'terrain pris : aucun marqueur attendu, vu ' + ((r.s.cards[r.id].counters || {})['+1/+1']);
+  if ((r.s.cards[r.id].fgImp || []).length || (r.s.cards[r.id].fgMem || []).length) return 'les empreintes et cartes retenues doivent être nettoyées';
+  // 2) refus : le terrain reste au cimetière et la créature reçoit un +1/+1
+  r = setup();
+  H.yes = false;
+  H.resolve(r.s);
+  H.yes = true;
+  if (H.zone(r.s, r.forest) !== 'graveyard') return 'refus : le terrain doit rester au cimetière : ' + H.zone(r.s, r.forest);
+  const c1 = ((r.s.cards[r.id].counters || {})['+1/+1'] || 0);
+  if (c1 !== 1) return 'refus : un marqueur +1/+1 attendu, vu ' + c1;
+  const warned = r.s.log.filter((l) => /✋/.test(l.msg));
+  if (warned.length) return '✋ signalé : ' + warned[0].msg;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
