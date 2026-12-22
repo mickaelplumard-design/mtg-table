@@ -56640,5 +56640,172 @@ t("Friday — Kroxa, Titan of Death's Hunger : chaque adversaire défausse, celu
   return true;
 });
 
+// Friday — Jugan, the Rising Star : « When Jugan dies, you may distribute five +1/+1 counters among any
+// number of target creatures. » (déclencheur Forge PutCounter + DividedAsYouChoose$ 5, TargetMin$ 0) :
+// le joueur répond oui à la capacité optionnelle, choisit ses cibles sur la pile, puis répartit les 5 marqueurs.
+t('Friday — Jugan, the Rising Star : mort → 5 marqueurs +1/+1 répartis (1 + 4) entre les créatures ciblées, refus → aucun', () => {
+  const dbJ = Object.assign({}, db, {
+    tjugan: { key: 'tjugan', name: 'Jugan, the Rising Star', type: 'Legendary Creature — Dragon Spirit', cost: '{3}{G}{G}{G}', cmc: 6,
+      power: '5', toughness: '5', layout: 'normal', faces: null,
+      text: 'Flying\nWhen Jugan dies, you may distribute five +1/+1 counters among any number of target creatures.',
+      forge: [
+        'Name:Jugan, the Rising Star',
+        'K:Flying',
+        'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigPutCounter | OptionalDecider$ TriggeredCardController | TriggerDescription$ When CARDNAME dies, you may distribute five +1/+1 counters among any number of target creatures.',
+        'SVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature | TgtPrompt$ Select target creature to distribute counters to | CounterType$ P1P1 | CounterNum$ 5 | TargetMin$ 0 | TargetMax$ 5 | DividedAsYouChoose$ 5',
+      ].join('\n') },
+  });
+  const cov = MT.Rules.coverage(dbJ, 'tjugan');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const death = (s, id) => { MT.Rules.dealDamage(s, s.cards[id], 'B', s.cards[id], 5, false); MT.Rules.sba(s); };
+  const passUntilAsk = (s) => { for (let i = 0; i < 8 && !(s.choices || []).length && s.stack.length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); };
+  // 1) oui, deux cibles : répartition 1 + 4 (la première question propose 1..4, la seconde reçoit le reste)
+  {
+    const s = H.game(dbJ);
+    const jugan = H.add(s, 'A', 'tjugan', 'battlefield');
+    const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const b2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    death(s, jugan);
+    const it = s.stack[0];
+    if (!it || it.needT !== true || it.nT !== 5 || it.optionalTargets !== true) return 'déclencheur attendu avec 5 cibles possibles (optionnel) : ' + JSON.stringify(it && { needT: it.needT, nT: it.nT, opt: it.optionalTargets });
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b1 }, { id: b2 }] });
+    passUntilAsk(s);
+    if (!(s.choices || []).length) return 'aucune question « vous pouvez répartir » après la mort de Jugan';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, answer: true });
+    if (!(s.choices || []).length) return 'aucune question de répartition des 5 marqueurs';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, value: '1' });
+    if (!(s.choices || []).length) return 'aucune question pour la seconde cible';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, value: s.choices[0].options[0] });
+    const c1 = (s.cards[b1].counters || {})['+1/+1'] || 0, c2 = (s.cards[b2].counters || {})['+1/+1'] || 0;
+    if (c1 !== 1 || c2 !== 4) return 'répartition attendue 1 + 4, vue ' + c1 + ' + ' + c2;
+    if ((s.choices || []).length || s.stack.length) return 'pile ou question restante après la répartition';
+  }
+  // 2) oui, une seule cible : elle reçoit les 5 marqueurs
+  {
+    const s = H.game(dbJ);
+    const jugan = H.add(s, 'A', 'tjugan', 'battlefield');
+    const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    death(s, jugan);
+    H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ id: b1 }] });
+    passUntilAsk(s);
+    if (!(s.choices || []).length) return 'aucune question « vous pouvez » (1 cible)';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, answer: true });
+    H.resolve(s);
+    if (((s.cards[b1].counters || {})['+1/+1'] || 0) !== 5) return 'une cible doit recevoir 5 marqueurs : ' + JSON.stringify(s.cards[b1].counters);
+    if ((s.choices || []).length || s.stack.length) return 'pile ou question restante (1 cible)';
+  }
+  // 3) refus : aucune question de répartition, aucun marqueur posé
+  {
+    const s = H.game(dbJ);
+    const jugan = H.add(s, 'A', 'tjugan', 'battlefield');
+    const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    death(s, jugan);
+    H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ id: b1 }] });
+    passUntilAsk(s);
+    if (!(s.choices || []).length) return 'aucune question « vous pouvez » (refus)';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, answer: false });
+    if ((s.choices || []).length || s.stack.length) return 'refus : pile ou question restante';
+    if (((s.cards[b1].counters || {})['+1/+1'] || 0) !== 0) return 'refus : marqueurs posés ' + JSON.stringify(s.cards[b1].counters);
+  }
+  return true;
+});
+
+// Tolarian Contempt (correction du refus Jugan « le lot n'ajoute que des tests » → mécanique des compteurs de rejet) :
+// « When this enchantment enters, put a rejection counter on each creature your opponents control.
+//   At the beginning of your end step, for each opponent, choose up to one target creature they control with a rejection
+//   counter on it. That creature's owner puts it on their choice of the top or bottom of their library. »
+// — TargetMax$ PlayerCountOpponents$Amount + TargetsForEachPlayer$ True : compte calculé au déclenchement (une cible
+//   par adversaire, jusqu'à N) au lieu d'une liste à cocher différée ; filtre « une seule cible par joueur » à la validation ;
+// — ChangeZone DestinationAlternative$ Library / LibraryPositionAlternative$ -1 / AlternativeDecider$ RememberedOwner :
+//   le propriétaire (pas le contrôleur) choisit dessus ou dessous, remis de Defined$ Remembered (chaque itération de RepeatEach).
+t("Tolarian Contempt : compteurs de rejet, une cible par adversaire, propriétaire choisit dessus/dessous", () => {
+  const KEY = 'x:tolarian-contempt', CREA = 'x:tc-creature';
+  const card = {
+    key: KEY, name: 'Tolarian Contempt', type: 'Enchantment', cost: '{3}{U}{U}', cmc: 5,
+    text: "When this enchantment enters, put a rejection counter on each creature your opponents control.\nAt the beginning of your end step, for each opponent, choose up to one target creature they control with a rejection counter on it. That creature's owner puts it on their choice of the top or bottom of their library.",
+    forge: [
+      'Name:Tolarian Contempt',
+      'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounterAll | TriggerDescription$ When CARDNAME enters, put a rejection counter on each creature your opponents control.',
+      'SVar:TrigPutCounterAll:DB$ PutCounterAll | ValidCards$ Creature.OppCtrl | CounterType$ REJECTION',
+      'T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigTarget | TriggerDescription$ At the beginning of your end step, for each opponent, choose up to one target creature they control with a rejection counter on it. That creature\'s owner puts it on the top or bottom of their library.',
+      'SVar:TrigTarget:DB$ TargetOnly | ValidTgts$ Creature.counters_GE1_REJECTION+OppCtrl | TgtPrompt$ Select up to one target creature each opponent controls with a rejection counter on it | TargetMin$ 0 | TargetMax$ PlayerCountOpponents$Amount | TargetsForEachPlayer$ True | SubAbility$ DBRepeat | IsCurse$ True',
+      'SVar:DBRepeat:DB$ RepeatEach | DefinedCards$ Targeted | RepeatSubAbility$ DBLibrary',
+      'SVar:DBLibrary:DB$ ChangeZone | Defined$ Remembered | Origin$ Battlefield | Destination$ Library | DestinationAlternative$ Library | LibraryPositionAlternative$ -1 | AlternativeDecider$ RememberedOwner',
+    ].join('\n'),
+  };
+  const crea = (key, name) => ({ key, name, type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '', layout: 'normal', faces: null });
+  const db2 = Object.assign({}, db, { [KEY]: card, [CREA]: crea(CREA, 'Ours témoin') });
+  const cov = MT.Rules.coverage(db2, KEY);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+
+  // 1) à deux joueurs : la créature adverse reçoit un marqueur de rejet (pas la nôtre) ; fin de tour → une cible,
+  //    le propriétaire (B) choisit dessus puis dessous.
+  const run2 = (yesTop) => {
+    const s = H.game(db2);
+    const theirs = H.add(s, 'B', CREA, 'battlefield');
+    const ours = H.add(s, 'A', CREA, 'battlefield');
+    const me = H.add(s, 'A', KEY, 'hand');
+    H.act(s, 'A', { type: 'cast', id: me, free: true });
+    H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+    H.resolve(s, 40);
+    if (((s.cards[theirs].counters || {}).rejection || 0) !== 1) return JSON.stringify({ err: 'marqueur de rejet absent sur la créature adverse : ' + JSON.stringify(s.cards[theirs].counters) });
+    if ((s.cards[ours].counters || {}).rejection) return JSON.stringify({ err: 'marqueur de rejet posé sur notre créature : ' + JSON.stringify(s.cards[ours].counters) });
+    s.turn.step = 'end'; s.prio = { pid: 'A', passed: [] };
+    MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+    const it = s.stack.find((x) => x.kind === 'ability');
+    if (!it) return JSON.stringify({ err: 'déclencheur de fin d’étape non levé' });
+    if (!it.needT || it.nT !== 1 || !it.optionalTargets) return JSON.stringify({ err: 'ciblage attendu : nT=1, jusqu’à 1 (obtenu ' + JSON.stringify({ nT: it.nT, needT: it.needT, opt: !!it.optionalTargets }) + ')' });
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid).map((x) => x.id);
+    if (!cands.includes(theirs) || cands.includes(ours)) return JSON.stringify({ err: 'candidats : ' + JSON.stringify(cands) });
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: theirs }] });
+    H.yes = yesTop;
+    let q = null; for (let i = 0; i < 20 && (s.stack.length || (s.choices || []).length); i++) { if ((s.choices || []).length) { const ch = s.choices[0]; q = { q: ch.q, pid: ch.pid }; H.answer(s); continue; } H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+    H.yes = true;
+    if (!q) return JSON.stringify({ err: 'aucune question au propriétaire' });
+    if (q.pid !== 'B') return JSON.stringify({ err: 'question posée à ' + q.pid + ' au lieu du propriétaire B' });
+    const lib = s.players.B.zones.library;
+    if (yesTop && lib[0] !== theirs) return JSON.stringify({ err: 'dessus attendu : ' + JSON.stringify(lib) });
+    if (!yesTop && lib[lib.length - 1] !== theirs) return JSON.stringify({ err: 'dessous attendu : ' + JSON.stringify(lib) });
+    if (MT.Rules.coverage && /✋/.test(H.log(s, 12).join(' | '))) return JSON.stringify({ err: '✋ dans le journal : ' + H.log(s, 12).join(' | ') });
+    return true;
+  };
+  const r1 = run2(true); if (r1 !== true) return r1;
+  const r2 = run2(false); if (r2 !== true) return r2;
+
+  // 2) à trois joueurs (deux adversaires) : une cible par adversaire au plus (deux créatures de B refusées), puis
+  //    chaque propriétaire choisit sa position : B dessus, C dessous.
+  const s = H.game3(db2);
+  H.add(s, 'B', CREA, 'library'); H.add(s, 'B', CREA, 'library');
+  H.add(s, 'C', CREA, 'library'); H.add(s, 'C', CREA, 'library');
+  const b1 = H.add(s, 'B', CREA, 'battlefield'); const b2 = H.add(s, 'B', CREA, 'battlefield');
+  const c1 = H.add(s, 'C', CREA, 'battlefield');
+  const me3 = H.add(s, 'A', KEY, 'hand');
+  H.act(s, 'A', { type: 'cast', id: me3, free: true });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' }); H.act(s, 'C', { type: 'pass' });
+  H.resolve(s, 60);
+  s.turn.step = 'end'; s.prio = { pid: 'A', passed: [] };
+  MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  const it3 = s.stack.find((x) => x.kind === 'ability');
+  if (!it3) return 'déclencheur de fin d’étape absent (3 joueurs)';
+  if (it3.nT !== 2) return 'nT attendu 2 (deux adversaires) : ' + it3.nT;
+  H.act(s, 'A', { type: 'setTargets', sid: it3.sid, targets: [{ id: b1 }, { id: b2 }] });
+  if (!/Une seule cible par joueur/.test(H.log(s, 4).join(' | '))) return 'deux cibles du même adversaire acceptées : ' + H.log(s, 4).join(' | ');
+  H.act(s, 'A', { type: 'setTargets', sid: it3.sid, targets: [{ id: b1 }, { id: c1 }] });
+  if ((it3.targets || []).length !== 2) return 'cibles non retenues : ' + JSON.stringify(it3.targets);
+  let k2 = 0;
+  for (let i = 0; i < 30 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) { const ch = s.choices[0]; if (ch.pid === 'B') H.yes = true; else if (ch.pid === 'C') H.yes = false; H.answer(s); k2++; continue; }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  H.yes = true;
+  if (k2 !== 2) return 'deux questions attendues (B puis C) : ' + k2;
+  if (s.players.B.zones.library[0] !== b1) return 'B : dessus attendu : ' + JSON.stringify(s.players.B.zones.library);
+  const lc = s.players.C.zones.library;
+  if (lc[lc.length - 1] !== c1) return 'C : dessous attendu : ' + JSON.stringify(lc);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
