@@ -7880,6 +7880,7 @@
     const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, tapUpToX, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, kickN: c.kickN, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined, flashTgt: (chk.flashTgt && !sorceryTime(s, pid)) ? chk.flashTgt : undefined, dropAt });
     if (item && opts.copy) item.fgCopy = true; // copie lancée par un effet (Arcane Bombardment) : pas un sort LANCÉ (707.10)
     if (item && opts.targets && opts.targets.length) item.taxTgtPaid = true; // taxe ciblée déjà comptée par castCheck (cibles fournies)
+    if (item && /corrupted/i.test(String(i.text || '')) && /as you cast (?:this spell|CARDNAME|this card)/i.test(String(i.text || ''))) item.corruptOpps = s.order.filter((q) => q !== pid && s.players[q] && !s.players[q].lost && (s.players[q].poison || 0) >= 3);
     if (item && treSpent) item.treSpent = true;
     if (item && artSpent) item.artSpent = true;
     if (item) item.paySnap = paySnapS;
@@ -17372,6 +17373,18 @@
       [/^(?:return|put) (?!all )(up to (?:one|two|three|\d+) )?(?:another )?(?:target )?(?:a |an |one |two |three )?((?:[a-z-]+ )*?cards?(?: with [^,]+?)?|[a-z ]+? card or [a-z ]+? card) from (?:your|a) graveyard (?:to|onto) (your hand|the battlefield(?: tapped)?)(?: under your control)?$/, (m) => {
         startZonePick(s, ctrl, { what: m[2], n: m[1] ? N(m[1].replace(/^up to /, '').trim(), it) : 1, dest: /hand/.test(m[3]) ? 'hand' : /tapped/.test(m[3]) ? 'bft' : 'bf', optional: !!m[1], putWith: putWithOf(s, src, it) }, it);
       }],
+      // Corrupted (Geth's Summons) : « Corrupted — For each opponent who has three or more poison counters as you cast this spell,
+      // put up to one target creature card from that player's graveyard onto the battlefield under your control. »
+      // « Corrupted » est un mot d'aptitude : la clause se résout pour chaque adversaire corrompu (≥ 3 marqueurs poison).
+      [/^corrupted — for each opponent who has three or more poison counters(?: as you cast (?:this spell|CARDNAME|this card))?, (?:put|return) up to one target creature card from that player['’]s graveyard onto the battlefield under your control\.?$/i, () => {
+        if (it.dry) return;
+        const opps = corruptOpps(s, ctrl, it);
+        const run = () => corruptPut(s, ctrl, opps, it);
+        const P2 = s.players[ctrl];
+        // La phrase précédente (« return up to one … from your graveyard ») a ouvert sa fenêtre de choix : attendre sa fin.
+        if (P2 && P2.searching && P2.search) { P2.search.after = (P2.search.after || []).concat(run); return; }
+        run();
+      }],
       [/^return all ((?:[a-z-]+ )*?cards?(?: with [^,]+?)?) from your graveyard to (your hand|the battlefield)( tapped)?$/, (m) => {
         const spec = cardSpec(m[1]); const ids = s.players[ctrl].zones.graveyard.filter((id) => matchSearch(s, s.cards[id], spec));
         const keys = ids.map((id) => s.cards[id].key);
@@ -22474,6 +22487,25 @@
     const filter = body.replace(/\bwith .*$/i, '').replace(/\bcards?\b/gi, '').replace(/\b(another|target|up to (?:one|two|three|\d+))\b/gi, '').replace(/\s+/g, ' ').trim();
     return { filter, mv, pw };
   }
+  // « Corrupted » : adversaires qui ont trois marqueurs poison ou plus (liste figée au lancement si « as you cast this spell »).
+  function corruptOpps(s, ctrl, it) {
+    if (it && Array.isArray(it.corruptOpps)) return it.corruptOpps.filter((q) => s.players[q] && !s.players[q].lost);
+    return s.order.filter((q) => q !== ctrl && s.players[q] && !s.players[q].lost && (s.players[q].poison || 0) >= 3);
+  }
+  // « put up to one target creature card from that player's graveyard onto the battlefield under your control » :
+  // un choix facultatif par adversaire corrompu, l'un après l'autre ; la carte arrive sous le contrôle du lanceur.
+  function corruptPut(s, ctrl, opps, it) {
+    const list = (opps || []).slice();
+    while (list.length) {
+      const q = list.shift();
+      const ids = ((s.players[q] && s.players[q].zones.graveyard) || []).filter((id) => s.cards[id] && isCreature(s.db, s.cards[id]));
+      if (!ids.length) { L(s, ctrl, `Aucune carte de créature dans le cimetière de ${pn(s, q)}.`, [], 'sys'); continue; }
+      addPick(s, ctrl, `Cimetière de ${pn(s, q)} : quelle carte de créature mettre sur le champ de bataille sous ton contrôle ? (facultatif)`,
+        ids.concat(['none']), { op: 'corruptPut', q, rest: list, srcKey: it ? it.key : null }, it ? it.key : null, 0,
+        ids.map((id) => St().cardName(s, s.cards[id])).concat(['Aucune']));
+      return;
+    }
+  }
   function startZonePick(s, pid, o, it) {
     const p = s.players[pid];
     const spec = cardSpec(o.what);
@@ -25190,6 +25222,16 @@
       cc.ctrl = ch.pid; cc.permKw = Object.assign({}, cc.permKw, { haste: true }); cc.tapped = false;
       s.delayed = (s.delayed || []).concat({ end: true, id: cc.id, from: 'battlefield', to: 'exile', key: cc.key });
       L(s, ch.pid, `${pn(s, ch.pid)} remet §0 en jeu sous son contrôle (célérité) ; elle sera exilée à la fin de son tour.`, [cc.key]);
+      return true;
+    }
+    if (o.op === 'corruptPut') { // Geth's Summons : carte de créature du cimetière d'un adversaire corrompu → champ de bataille sous ton contrôle
+      const cc = value && value !== 'none' ? s.cards[value] : null;
+      if (cc && zoneOf(s, cc.id) === 'graveyard') {
+        St().moveCard(s, ch.pid, cc.id, { zone: 'battlefield', pid: ch.pid }, true);
+        L(s, ch.pid, `§0 revient du cimetière de ${pn(s, o.q)} sur le champ de bataille sous le contrôle de ${pn(s, ch.pid)}.`, [cc.key]);
+        sba(s);
+      }
+      if (o.rest && o.rest.length) corruptPut(s, ch.pid, o.rest, { key: o.srcKey });
       return true;
     }
     if (o.op === 'eiHand') { // Expressive Iteration : la carte choisie va en main, puis choix de celle du dessous

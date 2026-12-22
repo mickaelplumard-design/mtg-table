@@ -52011,5 +52011,70 @@ t('Fire Lord Ozai : exiler le dessus de chaque adversaire, jouable gratuitement 
   return true;
 });
 
+// Geth's Summons : « Corrupted — For each opponent who has three or more poison counters as you cast this spell,
+// put up to one target creature card from that player's graveyard onto the battlefield under your control. »
+// « Corrupted » est un mot d'aptitude : la clause se résout pour chaque adversaire à 3+ marqueurs poison (liste
+// figée au lancement pour « as you cast this spell »), le choix du cimetière adverse attendant la fin du sien.
+t("Geth's Summons : ramène une créature de chaque adversaire corrompu (≥ 3 poison) sous son contrôle", () => {
+  const db2 = Object.assign({}, db, {
+    geths: { key: 'geths', name: "Geth's Summons", type: 'Sorcery', cost: '{2}{B}{B}', cmc: 4, loyalty: null, layout: 'normal',
+      text: "Return up to one target creature card from your graveyard to the battlefield.\nCorrupted — For each opponent who has three or more poison counters as you cast this spell, put up to one target creature card from that player's graveyard onto the battlefield under your control.", forge: '' },
+  });
+  const cov = MT.Rules.coverage(db2, 'geths');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) adversaire corrompu (3 poison) : sa créature revient sous le contrôle de A
+  { const s = H.game(db2);
+    const mine = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    const theirs = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+    s.players.B.poison = 3;
+    const sp = H.add(s, 'A', 'geths', 'hand');
+    H.act(s, 'A', { type: 'cast', id: sp, free: true }); H.resolve(s);
+    if (!s.players.A.searching) return 'la fenêtre du cimetière propre ne s’est pas ouverte';
+    H.act(s, 'A', { type: 'searchPick', id: mine });
+    if (s.cards[mine].ctrl !== 'A' || H.zone(s, mine) !== 'battlefield') return 'la créature de son propre cimetière n’est pas revenue';
+    if (!(s.choices || []).some((c) => c.op && c.op.op === 'corruptPut')) return 'aucun choix pour le cimetière de Bob : ' + JSON.stringify((s.choices || []).map((c) => c.op && c.op.op));
+    H.resolve(s);
+    if (H.zone(s, theirs) !== 'battlefield' || s.cards[theirs].ctrl !== 'A') return 'Hill Giant : zone=' + H.zone(s, theirs) + ' ctrl=' + (s.cards[theirs] || {}).ctrl + ' (champ de bataille sous le contrôle de Micka attendu)';
+  }
+  // 2) adversaire à 2 poison : rien ; refus « Aucune » à 3 poison : la carte reste au cimetière
+  { const s = H.game(db2);
+    const mine = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    const theirs = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+    s.players.B.poison = 2;
+    const sp = H.add(s, 'A', 'geths', 'hand');
+    H.act(s, 'A', { type: 'cast', id: sp, free: true }); H.resolve(s);
+    H.act(s, 'A', { type: 'searchPick', id: mine });
+    if ((s.choices || []).length) return 'choix proposé pour un adversaire à 2 poison : ' + JSON.stringify(s.choices.map((c) => c.op && c.op.op));
+    H.resolve(s);
+    if (H.zone(s, theirs) !== 'graveyard') return 'la carte de Bob est sortie du cimetière avec 2 poison';
+  }
+  { const s = H.game(db2);
+    const mine = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    const theirs = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+    s.players.B.poison = 3;
+    const sp = H.add(s, 'A', 'geths', 'hand');
+    H.act(s, 'A', { type: 'cast', id: sp, free: true }); H.resolve(s);
+    H.act(s, 'A', { type: 'searchPick', id: mine });
+    H.pickValue = 'none'; H.resolve(s); H.pickValue = undefined;
+    if (H.zone(s, theirs) !== 'graveyard') return 'refus « Aucune » ignoré : la carte de Bob a quitté le cimetière';
+  }
+  // 3) « as you cast this spell » : B a 3 poison au lancement puis 2 à la résolution → il était corrompu au lancement
+  { const s = H.game(db2);
+    const mine = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    const theirs = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+    s.players.B.poison = 3;
+    const sp = H.add(s, 'A', 'geths', 'hand');
+    H.act(s, 'A', { type: 'cast', id: sp, free: true });
+    s.players.B.poison = 2;
+    H.resolve(s);
+    H.act(s, 'A', { type: 'searchPick', id: mine });
+    if (!(s.choices || []).some((c) => c.op && c.op.op === 'corruptPut')) return 'liste des adversaires corrompus non figée au lancement';
+    H.resolve(s);
+    if (H.zone(s, theirs) !== 'battlefield' || s.cards[theirs].ctrl !== 'A') return 'la carte du cimetière de Bob n’est pas revenue (figée au lancement)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
