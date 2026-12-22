@@ -54157,5 +54157,71 @@ t('Furystoke Giant : AnimateAll accorde « {T}: CARDNAME deals 2 damage to any t
   return true;
 });
 
+// Zenos yae Galvus // Shinryu, Transcendent Rival : « choose a creature an opponent controls. Until end of turn, creatures
+// other than CARDNAME and the chosen creature get -2/-2. » (Forge : ChooseCard + PumpAll | ValidCards$ Creature.Other+!ChosenCardStrict),
+// transformation quand la créature choisie quitte le champ (ValidCard$ Card.ChosenCardStrict), puis remplacement
+// « As this creature transforms into NICKNAME, choose an opponent. » et « When the chosen player loses the game, you win the game. »
+t('Zenos yae Galvus : -2/-2 à toutes sauf la créature choisie, transformation quand elle quitte le champ, Burning Chains', () => {
+  const key = 'test:zenos';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Zenos yae Galvus // Shinryu, Transcendent Rival', nameFr: null, img: null,
+    type: 'Legendary Creature — Human Noble Warrior // Legendary Creature — Dragon',
+    text: "My First Friend — When Zenos yae Galvus enters, choose a creature an opponent controls. Until end of turn, creatures other than Zenos yae Galvus and the chosen creature get -2/-2.\nWhen the chosen creature leaves the battlefield, transform Zenos yae Galvus.",
+    cost: '{3}{B}{B}', cmc: 5, power: '4', toughness: '4', loyalty: null, layout: 'transform',
+    faces: [
+      { name: 'Zenos yae Galvus', type: 'Legendary Creature — Human Noble Warrior', cost: '{3}{B}{B}', text: "My First Friend — When Zenos yae Galvus enters, choose a creature an opponent controls. Until end of turn, creatures other than Zenos yae Galvus and the chosen creature get -2/-2.\nWhen the chosen creature leaves the battlefield, transform Zenos yae Galvus.", power: '4', toughness: '4' },
+      { name: 'Shinryu, Transcendent Rival', type: 'Legendary Creature — Dragon', cost: '', text: "Flying\nAs this creature transforms into Shinryu, choose an opponent.\nBurning Chains — When the chosen player loses the game, you win the game.", power: '8', toughness: '8' },
+    ],
+    forge: "Name:Zenos yae Galvus\nManaCost:{3}{B}{B}\nTypes:Legendary Creature — Human Noble Warrior\nPT:4/4\n" +
+      "T:Mode$ ChangesZone | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChoose | TriggerDescription$ My First Friend — When CARDNAME enters, choose a creature an opponent controls. Until end of turn, creatures other than CARDNAME and the chosen creature get -2/-2.\n" +
+      "SVar:TrigChoose:DB$ ChooseCard | Choices$ Creature.OppCtrl | Mandatory$ True | SubAbility$ DBPumpAll\n" +
+      "SVar:DBPumpAll:DB$ PumpAll | NumAtt$ -2 | NumDef$ -2 | ValidCards$ Creature.Other+!ChosenCardStrict | IsCurse$ True\n" +
+      "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.ChosenCardStrict | TriggerZones$ Battlefield | Execute$ TrigTransform | TriggerDescription$ When the chosen creature leaves the battlefield, transform CARDNAME.\n" +
+      "SVar:TrigTransform:DB$ SetState | Defined$ Self | Mode$ Transform\n" +
+      "AlternateMode:DoubleFaced\nALTERNATE\nName:Shinryu, Transcendent Rival\nK:Flying\n" +
+      "R:Event$ Transform | ValidCard$ Card.Self | ReplaceWith$ DBChoose | Description$ As this creature transforms into NICKNAME, choose an opponent.\n" +
+      "SVar:DBChoose:DB$ ChoosePlayer | Defined$ You | Choices$ Player.Opponent\n" +
+      "T:Mode$ LosesGame | ValidPlayer$ Player.Chosen | Execute$ TrigWinGame | TriggerZones$ Battlefield | TriggerDescription$ Burning Chains — When the chosen player loses the game, you win the game.\n" +
+      "SVar:TrigWinGame:DB$ WinsGame | Defined$ You",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const pump = (s, pick) => {
+    for (let i = 0; i < 80; i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.kind === 'multi') { MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: pick(ch) }); continue; }
+        H.answer(s); continue;
+      }
+      if (!(s.stack || []).length) break;
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  const s = H.game(db2); s.phase = 'game';
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const hillB = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const zen = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: zen, free: true });
+  pump(s, () => [bearB]);
+  if (H.zone(s, zen) !== 'battlefield') return 'Zenos doit arriver sur le champ de bataille : ' + H.zone(s, zen);
+  if ((s.cards[zen].chosenCards || [])[0] !== bearB) return 'la créature choisie doit être enregistrée : ' + JSON.stringify(s.cards[zen].chosenCards);
+  const pt = (id) => MT.Rules.pt(s, s.cards[id]);
+  if (pt(bearB).p !== 2 || pt(bearB).t !== 2) return 'la créature choisie ne doit pas recevoir -2/-2 : ' + JSON.stringify(pt(bearB));
+  if (pt(hillB).p !== 1 || pt(hillB).t !== 1) return 'les autres créatures doivent recevoir -2/-2 : ' + JSON.stringify(pt(hillB));
+  if (pt(zen).p !== 4 || pt(zen).t !== 4) return 'Zenos ne doit pas recevoir -2/-2 : ' + JSON.stringify(pt(zen));
+  // la créature choisie quitte le champ de bataille → Zenos se transforme et choisit un adversaire
+  MT.Rules.dealDamage(s, s.cards[hillB], 'A', s.cards[bearB], 10, false);
+  MT.Rules.sba(s);
+  pump(s, () => []);
+  if (!s.cards[zen].back) return 'Zenos doit se transformer quand la créature choisie quitte le champ de bataille';
+  if (s.cards[zen].chosenPlayer !== 'B') return 'le remplacement de transformation doit faire choisir un adversaire : ' + s.cards[zen].chosenPlayer;
+  // Burning Chains : le joueur choisi perd la partie → vous gagnez la partie
+  s.players.B.life = 0; MT.Rules.sba(s); pump(s, () => []);
+  if (s.winner !== 'A') return 'la perte du joueur choisi doit faire gagner Zenos : ' + s.winner;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

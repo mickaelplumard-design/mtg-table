@@ -1543,6 +1543,9 @@
       return { k: 'losemana', to: { C: 'C', White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' }[body.ReplaceType] };
     // « Skip your draw step » (Necropotence, Solitary Confinement)
     if (p.Event === 'BeginPhase' && p.Phase === 'Draw' && p.Skip === 'True' && only(['ValidPlayer', 'Phase', 'Skip']) && /^(You|Opponent|Player)$/.test(p.ValidPlayer || '')) return { k: 'skipph' };
+    // « As this creature transforms into X, choose an opponent » (Zenos yae Galvus) : remplacement au moment de la transformation
+    if (p.Event === 'Transform' && p.ValidCard === 'Card.Self' && only(['ValidCard']) && body && body.DB === 'ChoosePlayer'
+      && /^(?:You)?$/.test(body.Defined || 'You') && /^(?:Opponent|Player\.Opponent)$/.test(body.Choices || '')) return { k: 'transform', ref: p.ReplaceWith };
     // « If you would roll a die, roll an additional die and ignore the lowest » (Barbarian Class)
     if (p.Event === 'RollDice' && only(['ValidPlayer']) && p.ValidPlayer === 'You' && body && body.DB === 'ReplaceEffect' && body.VarName === 'Number' && /Plus\.1$/.test(body.VarValue || '') && body.SubAbility === 'IgnoreLowest') return { k: 'roll' };
     // « If you would roll one or more six-sided dice, instead roll them and you may exchange one result
@@ -1785,6 +1788,17 @@
       if (p.Event !== 'Attached' || !p.ReplaceWith) continue;
       const rp = fgRepl(sc, p); if (!rp || rp.k !== 'attachName') continue;
       try { forgeRun(s, { ctrl: e.ctrl, key: e.key, srcId: e.id, text: '', targets: [], fgRef: p.ReplaceWith, fgDesc: p.Description || '' }, sc, p.ReplaceWith, { me: e, src: e, lki: [], ti: 0 }); } catch (err) { }
+    }
+  }
+  // « As this creature transforms into X, … » (R:Event$ Transform, face verso) : la face qui arrive joue sa chaîne (Zenos yae Galvus)
+  function fgTransformRepl(s, ctrl, c) {
+    const d = c && s.db[c.copyOf || c.key]; if (!d || !d.forge || !c.back) return;
+    let sc = null; try { sc = fgScript(d, info(s.db, c).name); } catch (e) { sc = null; }
+    if (!sc || !(sc.repl || []).length) return;
+    for (const p of sc.repl) {
+      if (p.Event !== 'Transform' || !p.ReplaceWith) continue;
+      if (!fgRepl(sc, p)) continue;
+      forgeRun(s, { ctrl: c.ctrl || ctrl, key: c.key, srcId: c.id, text: '', targets: [] }, sc, p.ReplaceWith, { me: c, src: c, lki: [], ti: 0 });
     }
   }
   const FG_WARD = /^Ward:(?:(\d+)|PayLife<(\d+)>)$/;
@@ -16264,7 +16278,7 @@
         case 'Detain': for (const c of cards('Self').filter(onBf)) { c.detained = { by: ctrl }; L(s, ctrl, `§1 est détenu(e) jusqu'au prochain tour de ${pn(s, ctrl)} (§0).`, [me.key, c.key]); } break;
         case 'SetState': if (p.Mode === 'Transform') { // loups-garous / « convert » : on retourne la carte (face verso)
           const cs = defd('Self')[0]; const cc = cs && cs.card;
-          if (cc) { cc.back = !cc.back; if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(cc.id); L(s, ctrl, `§0 se transforme (${cc.back ? 'face verso' : 'face recto'}).`, [cc.key]); if (cc.back) fire(s, 'F:Transformed', { card: cc, pid: cc.ctrl }); }
+          if (cc) { cc.back = !cc.back; if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(cc.id); L(s, ctrl, `§0 se transforme (${cc.back ? 'face verso' : 'face recto'}).`, [cc.key]); if (cc.back) { fire(s, 'F:Transformed', { card: cc, pid: cc.ctrl }); fgTransformRepl(s, ctrl, cc); } }
           break;
         }
         case 'SetState': if (p.Mode === 'TurnFaceDown') { // « turn all other nontoken creatures face down » (Ixidron) / « turn any number of target tapped nontoken creatures face down. They're 2/2 Horror creatures. » (Illithid Harvester)
@@ -16289,7 +16303,7 @@
           for (const c of cards('Self').filter(onBf)) { c.back = !c.back; L(s, ctrl, `§0 est retournée (${c.back ? 'face verso' : 'face recto'}).`, [c.key]); }
           break;
         }
-        for (const c of cards('Self').filter(onBf).filter((c) => !fgStat(s, 'CantTransform', { card: c }))) { c.back = !c.back; L(s, ctrl, `§1 se transforme (§0).`, [me.key, c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); } break;
+        for (const c of cards('Self').filter(onBf).filter((c) => !fgStat(s, 'CantTransform', { card: c }))) { c.back = !c.back; L(s, ctrl, `§1 se transforme (§0).`, [me.key, c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); if (c.back) fgTransformRepl(s, ctrl, c); } break;
         case 'GenericChoice': {
           if (p.DamageMap === 'True') {
             const pay = fgPayChoice(sc, p);
@@ -20967,7 +20981,7 @@
       // Terrains « karoo » : « return a land you control to its owner's hand »
       [/^return (a|an|one|two) (land|creature|artifact|enchantment|permanent|nonland permanent)s? you control to (?:its|their) owner's hand$/, (m) => addChoice(s, ctrl, 'bounce', N(m[1], it), m[2], reason)],
       // « Transform CARDNAME »
-      [/^transform CARDNAME$/, () => { const c = self(); if (!c) return false; c.back = !c.back; L(s, ctrl, `§0 se transforme.`, [c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); }],
+      [/^transform CARDNAME$/, () => { const c = self(); if (!c) return false; c.back = !c.back; L(s, ctrl, `§0 se transforme.`, [c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); if (c.back) fgTransformRepl(s, ctrl, c); }],
       // « you lose life equal to … » déjà réécrit ; « target player / each opponent gains/loses » couverts plus bas
       // « exile it from their graveyard with a stash counter on it » (Tinybones)
       [/^exile (?:it|that card) from (?:their|its owner's|that player's|your) graveyard(?: with an? (\w+) counter on it)?$/, (m) => {
