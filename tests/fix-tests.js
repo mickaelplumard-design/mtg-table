@@ -52967,5 +52967,96 @@ t('Rakdos, the Showstopper : pièce par créature hors Démon/Diable/Diablotin, 
   if ((rc.fgMem || []).length) return 'objets retenus non nettoyés : ' + JSON.stringify(rc.fgMem);
   return true;
 });
+// 1181. Ratchet, Field Medic // Ratchet, Rescue Racer : « More Than Meets the Eye {1}{W} (You may cast this card
+// converted for {1}{W}.) » (coût alternatif de la main → la carte arrive face verso), living metal (créature
+// pendant son tour seulement), « Whenever you gain life, you may convert CARDNAME. When you do, return target
+// artifact card with mana value less than or equal to the amount of life you gained this turn from your graveyard
+// to the battlefield tapped. » (filtre Forge Artifact.cmcLEX+YouOwn : la borne est X = SVar:X du script,
+// Count$LifeYouGainedThisTurn ; la capacité réflexive relit le script de la face RECTURE alors que « convert » a
+// déjà retourné la carte) et le déclencheur du verso « Whenever one or more nontoken artifacts you control are put
+// into a graveyard from the battlefield, convert CARDNAME. This ability triggers only once each turn. »
+t('Ratchet, Field Medic : convertie au lancement, gain de vie → artefact de vm ≤ PV gagnés ce tour, et verso une fois par tour', () => {
+  const rk = k('Ratchet, Field Medic // Ratchet, Rescue Racer');
+  const cov = MT.Rules.coverage(db, rk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+
+  // 1) More Than Meets the Eye : lancement de la main pour {1}{W} → la carte arrive sur sa face verso
+  {
+    const s = H.game(db);
+    const id = H.add(s, 'A', rk, 'hand');
+    const alts = MT.Rules.handAlts(s, 'A', s.cards[id]);
+    const i = alts.findIndex((a) => a.back);
+    if (i < 0) return 'coût alternatif « convertie (More Than Meets the Eye) » absent : ' + JSON.stringify(alts.map((a) => a.via));
+    s.players.A.pool = { W: 2 };
+    H.act(s, 'A', { type: 'cast', id, hAlt: i });
+    H.resolve(s);
+    if (H.zone(s, id) !== 'battlefield') return 'pas arrivée au champ de bataille (' + H.zone(s, id) + ')';
+    if (!s.cards[id].back) return 'arrivée face recto au lieu de la face verso (Ratchet, Rescue Racer)';
+    // living metal : Véhicule aussi créature pendant le tour de son contrôleur, pas au tour adverse
+    MT.Rules.sba(s);
+    if (!MT.Rules.isCreature(s.db, s.cards[id])) return 'living metal : pas une créature pendant son tour';
+    s.turn = { pid: 'B', n: 4, step: 'main1' }; MT.Rules.sba(s);
+    if (MT.Rules.isCreature(s.db, s.cards[id])) return 'living metal : encore une créature au tour adverse';
+  }
+
+  // 2) gain de vie : « you may convert Ratchet » → face verso, puis capacité réflexive : un artefact du cimetière
+  //    dont la valeur de mana ≤ PV gagnés ce tour revient ENGAGÉ ; un artefact trop cher n'est pas éligible.
+  const gainRun = (n, pick) => {
+    const s = H.game(db);
+    const rat = H.add(s, 'A', rk, 'battlefield');
+    const low = H.add(s, 'A', k('Arcane Signet'), 'graveyard');   // vm 2
+    const high = H.add(s, 'A', k('Gilded Lotus'), 'graveyard');   // vm 5
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: rk, targets: [{ pid: 'A' }] }, 'You gain ' + n + ' life.', s.cards[rat]);
+    H.resolve(s);
+    const sr = s.players.A.search;
+    if (sr) {
+      MT.Rules.action(s, 'A', { type: 'searchPick', id: pick === 'high' ? high : low }, 'A');
+      if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' }, 'A');
+      H.resolve(s);
+    }
+    return { s, rat, low, high, hadSearch: !!sr, fg: sr && sr.fg };
+  };
+  {
+    const r = gainRun(3, 'high'); // 3 PV gagnés : Gilded Lotus (vm 5) doit être refusé
+    if (!r.s.cards[r.rat].back) return 'Ratchet ne s’est pas converti après le gain de vie';
+    if (!r.hadSearch) return 'aucune fenêtre de choix du cimetière (capacité réflexive non résolue)';
+    if (!/Artifact/.test(String(r.fg || ''))) return 'la fenêtre ne suit pas le filtre Forge Artifact.cmcLEX+YouOwn (fg=' + r.fg + ')';
+    if (H.zone(r.s, r.high) !== 'graveyard') return 'Gilded Lotus (vm 5) ramené avec 3 PV gagnés seulement';
+    if (H.zone(r.s, r.low) !== 'graveyard') return 'Arcane Signet a bougé alors qu’aucun choix valide n’a été fait';
+  }
+  {
+    const r = gainRun(6, 'high'); // 6 PV gagnés : Gilded Lotus (vm 5) est éligible
+    if (H.zone(r.s, r.high) !== 'battlefield') return 'Gilded Lotus (vm 5) non ramené avec 6 PV gagnés (' + H.zone(r.s, r.high) + ')';
+    if (!r.s.cards[r.high].tapped) return 'l’artefact ramené n’est pas engagé';
+    if (H.zone(r.s, r.low) !== 'graveyard') return 'Arcane Signet a bougé sans être choisi';
+    if (r.s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  {
+    const r = gainRun(3, 'low'); // 3 PV gagnés : Arcane Signet (vm 2) revient engagé
+    if (H.zone(r.s, r.low) !== 'battlefield' || !r.s.cards[r.low].tapped) return 'Arcane Signet (vm 2) non ramené engagé avec 3 PV gagnés';
+    if (H.zone(r.s, r.high) !== 'graveyard') return 'Gilded Lotus a bougé sans être choisi';
+    if ((r.s.choices || []).length) return 'question restée en attente';
+  }
+
+  // 3) face verso : un artefact contrôlé qui va au cimetière convertit Ratchet — une seule fois par tour
+  {
+    const s = H.game(db);
+    const rat = H.add(s, 'A', rk, 'battlefield');
+    s.cards[rat].back = true; MT.Rules.sba(s);
+    const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    const ring2 = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Wrath of God'), targets: [{ id: ring }] }, 'Destroy target artifact.', s.cards[ring]);
+    H.resolve(s);
+    if (H.zone(s, ring) !== 'graveyard') return 'le premier Sol Ring n’est pas au cimetière';
+    if (s.cards[rat].back) return 'Ratchet ne s’est pas converti (face recto) après la destruction d’un artefact';
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Wrath of God'), targets: [{ id: ring2 }] }, 'Destroy target artifact.', s.cards[ring2]);
+    H.resolve(s);
+    if (H.zone(s, ring2) !== 'graveyard') return 'le second Sol Ring n’est pas au cimetière';
+    if (s.cards[rat].back) return 'le deuxième artefact du même tour a reconverti Ratchet (ActivationLimit 1)';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

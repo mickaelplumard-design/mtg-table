@@ -126,6 +126,7 @@
     if (/CARDNAME can't attack or block alone/i.test(text)) kw.cantAlone = true; // Loyal Pegasus : pas seul(e) attaquant(e)/bloqueur (lu par confirmAttack/confirmBlock)
     if (/CARDNAME can't be countered/i.test(text)) kw.uncounterable = true;
     if (/^Freerunning \{[^}]+\}/im.test(text)) kw.freerunning = true; // coût alternatif : la ligne de mot-clé n'est pas un effet, le coût vit dans handAlts
+    if (/^More Than Meets the Eye \{/im.test(text)) kw.moreThanMeetsEye = true; // idem : conversion au lancement, coût dans handAlts
     if (/^Changeling(?: \(|$)/im.test(text)) kw.changeling = true;
     if (/^Haunt(?:\s*\(|$)/im.test(text)) kw.haunt = true; // Hantise (702.55)
     return kw;
@@ -9399,7 +9400,7 @@
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed', 'RememberRevealedPlayer'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
-    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType'],
+    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'RememberChanged'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'TargetValidTargeting', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
@@ -11264,9 +11265,12 @@
   function fgEntry(s, it) {
     const c = (it.kind === 'spell' ? s.cards[it.cardId] : s.cards[it.srcId]) || (it.fgCardSnap && it.fgCardSnap.id === it.srcId ? it.fgCardSnap : null);
     if (!c || !c.key) return null;
-    const i = info(s.db, c); const sd = (it.fgSrcKey || (c.emblem && c.fgKey) || null) && s.db[it.fgSrcKey || c.fgKey]; const sc = sd ? fgScript(sd, sd.name) : fgScript(txtDb(s.db, c), i.name); if (!sc) return null;
+    const i = info(s.db, c); const sd = (it.fgSrcKey || (c.emblem && c.fgKey) || null) && s.db[it.fgSrcKey || c.fgKey]; let sc = sd ? fgScript(sd, sd.name) : fgScript(txtDb(s.db, c), i.name); if (!sc) return null;
     let ref = null, opt = false, desc = '';
-    if (it.fgRef) { ref = it.fgRef; opt = !!it.fgOpt; desc = it.fgDesc || ''; } // déclencheur immédiat (ImmediateTrigger) : la sous-capacité Execute
+    if (it.fgRef) { ref = it.fgRef; opt = !!it.fgOpt; desc = it.fgDesc || ''; // déclencheur immédiat (ImmediateTrigger) : la sous-capacité Execute
+      // La carte s'est transformée pendant la résolution (« convert Ratchet. When you do, … ») : elle est déjà sur
+      // sa face verso, fgScript a donc pris le bloc ALTERNATE, qui ne porte pas la sous-capacité Execute du recto.
+      if (!fgNode(sc, ref)) { const d0 = sd || txtDb(s.db, c); const s0 = fgScript(d0, ''); if (s0 && s0 !== sc && fgNode(s0, ref)) sc = s0; } }
     else if (it.kind === 'spell') { const k = sc.abil.findIndex((p) => p.SP); if (k >= 0 && !sc.abil.some((p, j) => p.SP && j !== k)) ref = 'A#' + k; }
     else if (it.trig) {
       // « return it to the battlefield tapped and TRANSFORMED » : ChangeZone du script Forge ignore Transformed$,
@@ -11488,6 +11492,9 @@
       // Les motifs Oracle génériques ne décrivent pas ces contraintes de la chaîne validée.
       const spec = fgNode(fe.sc, fe.ref) || {};
       const precise = (fgApi(spec) === 'ChooseColor' && spec.OrColors === 'True') || (fgApi(spec) === 'Untap' && spec.UntapUpTo === 'True') || spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
+        // « convert » (SetState Transform) : le motif de texte est un no-op, seul le script Forge retourne la face
+        // (déclencheur de la face verso lu via info().name quand la carte est retournée)
+        || (fgApi(spec) === 'SetState' && spec.Mode === 'Transform')
         || (fgApi(spec) === 'Tap' && fgNode(fe.sc, spec.SubAbility)?.Duration === 'UntilTargetedUntaps')
         || fgRetargetStack(spec)
         || (fgApi(spec) === 'Dig' && spec.WithMayLook === 'True' && spec.ExileFaceDown === 'True') // Urianger : regarder puis exiler face cachée, pas un simple peek
@@ -16100,7 +16107,7 @@
           break; }
         case 'ChooseDirection': addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : choisis une direction`, ['Left', 'Right'], { op: 'fgPick', what: 'dir', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, ['Gauche', 'Droite']); return;
         case 'Detain': for (const c of cards('Self').filter(onBf)) { c.detained = { by: ctrl }; L(s, ctrl, `§1 est détenu(e) jusqu'au prochain tour de ${pn(s, ctrl)} (§0).`, [me.key, c.key]); } break;
-        case 'SetState': if (p.Mode === 'Transform') { // loups-garous : on retourne la carte (face verso)
+        case 'SetState': if (p.Mode === 'Transform') { // loups-garous / « convert » : on retourne la carte (face verso)
           const cs = defd('Self')[0]; const cc = cs && cs.card;
           if (cc) { cc.back = !cc.back; if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(cc.id); L(s, ctrl, `§0 se transforme (${cc.back ? 'face verso' : 'face recto'}).`, [cc.key]); if (cc.back) fire(s, 'F:Transformed', { card: cc, pid: cc.ctrl }); }
           break;
