@@ -54496,5 +54496,67 @@ t('Zada, Hedron Grinder / Mirrorwing Dragon : le sort ciblant seul le dragon est
   return true;
 });
 
+// 1193. Ajani, Sleeper Agent : +1 (Dig ChangeValid/RememberChanged + ConditionNotPresent$ Card) et −3 (PutCounter
+// DividedAsYouChoose$ 3 : répartition des marqueurs entre les cibles, puis Pump Defined$ Targeted)
+t('Ajani, Sleeper Agent : +1 (créature → main, sinon bas de bibliothèque facultatif) et −3 (3 marqueurs répartis)', () => {
+  const nm = (s, id) => s.db[s.cards[id].key].name;
+  const cv = MT.Rules.coverage(db, k('Ajani, Sleeper Agent'));
+  const gaps = [].concat(cv.manual || [], cv.trigUnknown || [], cv.other || []);
+  if (gaps.length) return 'Ajani encore signalé : ' + JSON.stringify(gaps);
+  // 1) +1 : la créature du dessus part en main, aucun ✋, loyauté 4 → 5
+  let s = H.game(db);
+  H.add(s, 'A', k('Grizzly Bears'), 'library'); H.add(s, 'A', k('Hill Giant'), 'library');
+  const aj = H.add(s, 'A', k('Ajani, Sleeper Agent'), 'battlefield');
+  s.cards[aj].counters = { 'loyauté': 4 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: aj, idx: 0 });
+  H.resolve(s);
+  if ((s.cards[aj].counters || {})['loyauté'] !== 5) return 'loyauté après +1 : ' + JSON.stringify(s.cards[aj].counters);
+  if (s.players.A.zones.hand.length !== 1 || nm(s, s.players.A.zones.hand[0]) !== 'Grizzly Bears') return 'main attendue [Grizzly Bears], vue ' + JSON.stringify(s.players.A.zones.hand.map((id) => nm(s, id)));
+  if (s.players.A.zones.library.map((id) => nm(s, id)).join(',') !== 'Hill Giant') return 'bibliothèque : ' + s.players.A.zones.library.map((id) => nm(s, id)).join(',');
+  if (H.log(s, 10).some((m) => /✋/.test(m))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 10));
+  if ((s.choices || []).length || s.stack.length) return 'pile ou question restante après +1';
+  // 2) +1 : le terrain du dessus → fouille facultative, le mettre au-dessous de la bibliothèque
+  s = H.game(db);
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const aj2 = H.add(s, 'A', k('Ajani, Sleeper Agent'), 'battlefield'); s.cards[aj2].counters = { 'loyauté': 4 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: aj2, idx: 0 });
+  H.resolve(s);
+  if (!s.players.A.search) return 'la fouille facultative (bas de bibliothèque) n’est pas ouverte';
+  const fid = s.players.A.zones.library[0];
+  if (nm(s, fid) !== 'Forest') return 'carte du dessus attendue Forest, vue ' + nm(s, fid);
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: fid });
+  const lib2 = s.players.A.zones.library.map((id) => nm(s, id)).join(',');
+  if (lib2 !== 'Grizzly Bears,Forest') return 'Forest attendue au-dessous de la bibliothèque : ' + lib2;
+  if ((s.choices || []).length || s.players.A.search) return 'fouille restée ouverte';
+  // 2b) refus : le terrain reste au-dessus, aucune fouille
+  s = H.game(db);
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const aj3 = H.add(s, 'A', k('Ajani, Sleeper Agent'), 'battlefield'); s.cards[aj3].counters = { 'loyauté': 4 };
+  H.yes = false;
+  MT.Rules.action(s, 'A', { type: 'activate', id: aj3, idx: 0 });
+  H.resolve(s);
+  H.yes = true;
+  if (s.players.A.search) return 'refus : la fouille ne doit pas s’ouvrir';
+  if (s.players.A.zones.library.map((id) => nm(s, id)).join(',') !== 'Forest,Grizzly Bears') return 'refus : bibliothèque modifiée';
+  // 3) −3 : trois +1/+1 répartis (2 sur Grizzly Bears, 1 sur Hill Giant), vigilance sur les deux, loyauté 4 → 1
+  s = H.game(db);
+  const aj4 = H.add(s, 'A', k('Ajani, Sleeper Agent'), 'battlefield'); s.cards[aj4].counters = { 'loyauté': 4 };
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.action(s, 'A', { type: 'activate', id: aj4, idx: 1 });
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b1 }, { id: b2 }] });
+  for (let i = 0; i < 8 && !(s.choices || []).length && s.stack.length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  if (!(s.choices || []).length) return 'aucune question de répartition posée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, value: '2' });
+  H.resolve(s);
+  const c1 = s.cards[b1].counters || {}, c2 = s.cards[b2].counters || {};
+  if ((c1['+1/+1'] || 0) !== 2 || (c2['+1/+1'] || 0) !== 1) return 'répartition attendue 2 + 1, vue ' + (c1['+1/+1'] || 0) + ' + ' + (c2['+1/+1'] || 0);
+  if (!MT.Rules.kwOf(s, s.cards[b1]).vigilance || !MT.Rules.kwOf(s, s.cards[b2]).vigilance) return 'vigilance manquante : ' + JSON.stringify(MT.Rules.kwOf(s, s.cards[b1])) + ' / ' + JSON.stringify(MT.Rules.kwOf(s, s.cards[b2]));
+  if ((s.cards[aj4].counters || {})['loyauté'] !== 1) return 'loyauté après −3 : ' + JSON.stringify(s.cards[aj4].counters);
+  if ((s.choices || []).length || s.stack.length) return 'pile ou question restante après −3';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

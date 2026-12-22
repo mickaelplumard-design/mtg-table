@@ -13108,6 +13108,22 @@
           }
           const rawKs = String(p.CounterType || '').split(',').map((x) => x.trim()).filter(Boolean);
           const n = p.CounterNum ? amt('CounterNum') : 1;
+          // « DividedAsYouChoose$ N » (Ajani, Sleeper Agent) : répartir N marqueurs entre les cibles (au moins 1
+          // chacune, tout est réparti) — une question par cible, puis suite de la chaîne Forge (SubAbility).
+          if (api === 'PutCounter' && p.DividedAsYouChoose != null && list.length) {
+            const kk = rawKs.length ? (FG_CTR[rawKs[0]] || rawKs[0].toLowerCase()) : '+1/+1';
+            const da = String(p.DividedAsYouChoose);
+            const tot = /^\d+$/.test(da) ? +da : /^True$/i.test(da) ? n : amt('DividedAsYouChoose');
+            if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
+            if (list.length === 1 || tot <= 1) {
+              const t1 = Math.max(1, tot || 1);
+              const got = addCtr(s, list[0], kk, t1); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [me.key, list[0].key]);
+            } else {
+              fgCtrDivideAsk(s, ctrl, tot, list.map((c) => c.id), { ctr: kk, it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, key: it.key, meKey: me.key });
+              return;
+            }
+            break;
+          }
           // « RandomType$ True » (Crystalline Giant) : un type au hasard parmi la liste, « UniqueType$ True »
           // excluant ceux que la carte porte déjà (1 seul type restant = pas de tirage à faire).
           if (rawKs.length > 1 && (p.RandomType === 'True' || p.UniqueType === 'True')) {
@@ -24153,6 +24169,23 @@
     const who = pl ? pn(s, pl) : St().cardName(s, c);
     addPick(s, pid, `Combien de blessures sur ${who} ? (${left} à répartir)`, opts, { op: 'divideAmt', left, ids: ids.slice(1), srcId, id: pl ? null : c.id, pl }, null, 1, opts);
   }
+  // Répartition de marqueurs (« DividedAsYouChoose$ N », Ajani, Sleeper Agent) : chaque cible reçoit au moins 1
+  // et tout est réparti — une question par cible, la dernière prend le reste. La chaîne Forge reprend ensuite.
+  function fgCtrDivideAsk(s, pid, left, ids, o) {
+    const rest = (ids || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield');
+    if (!rest.length || left <= 0) { fgCtrDivideDone(s, pid, o, null); return; }
+    const id = rest[0], c = s.cards[id], after = rest.length - 1;
+    const opts = [];
+    if (after === 0) opts.push(String(left)); // dernière cible : elle reçoit tout ce qui reste
+    else { const max = Math.max(1, left - after); for (let j = 1; j <= max; j++) opts.push(String(j)); }
+    addPick(s, pid, `Combien de marqueurs ${CTRL(o.ctr)} sur ${St().cardName(s, c)} ? (${left} à répartir)`, opts,
+      { op: 'fgCtrDivide', left, ids: rest.slice(1), id, ctr: o.ctr, it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, last: o.last, meKey: o.meKey }, o.key, 1, opts);
+  }
+  function fgCtrDivideDone(s, pid, o, lastId) {
+    if (lastId && s.cards[lastId] && zoneOf(s, lastId) === 'battlefield') { /* rien : marqueurs déjà posés */ }
+    const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it);
+    if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last });
+  }
   // Fourrage (Curious Forager, Bushy Bodyguard, Corpseberry Cultivator) : exiler trois cartes de son cimetière ou
   // sacrifier une Nourriture. Une fois payé : événement F:Forage puis suite de la chaîne Forge (cpaid).
   function fgForageExileAsk(s, pid, o, key) {
@@ -25685,6 +25718,17 @@
       else if (c && n > 0) { dealDamage(s, src, ch.pid, { id: c.id }, n); L(s, ch.pid, `${n} blessure(s) sur §0.`, [c.key]); }
       if (o.ids && o.ids.length) divideAsk(s, ch.pid, o.left - n, o.ids, o.srcId);
       else if (o.left - n > 0) { if (o.pl) { dealDamage(s, src, ch.pid, { pid: o.pl }, o.left - n); L(s, ch.pid, `${o.left - n} blessure(s) sur ${pn(s, o.pl)}.`, []); } else if (c) { dealDamage(s, src, ch.pid, { id: c.id }, o.left - n); L(s, ch.pid, `${o.left - n} blessure(s) sur §0.`, [c.key]); } }
+      return true;
+    }
+    if (o.op === 'fgCtrDivide') { // répartition de marqueurs entre les cibles (Ajani, Sleeper Agent)
+      if (o.done) return true; o.done = true;
+      const c = s.cards[o.id]; const n = Math.max(0, Math.min(o.left, parseInt(value, 10) || 0));
+      if (c && n > 0 && zoneOf(s, c.id) === 'battlefield') { const got = addCtr(s, c, o.ctr, n); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(o.ctr)} sur §1.`, [o.meKey, c.key]); }
+      const left = o.left - (c && zoneOf(s, c.id) === 'battlefield' ? n : 0);
+      const rest = (o.ids || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield');
+      if (rest.length && left > 0) { fgCtrDivideAsk(s, ch.pid, left, rest, o); return true; }
+      if (left > 0 && c && zoneOf(s, c.id) === 'battlefield') { const got2 = addCtr(s, c, o.ctr, left); L(s, ch.pid, `§0 : ${got2} marqueur(s) ${CTRL(o.ctr)} sur §1.`, [o.meKey, c.key]); }
+      fgCtrDivideDone(s, ch.pid, o, null);
       return true;
     }
     if (o.op === 'bidding') { // Patriarch's Bidding : le type choisi revient du cimetière
