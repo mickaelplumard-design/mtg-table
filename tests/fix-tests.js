@@ -53058,5 +53058,68 @@ t('Ratchet, Field Medic : convertie au lancement, gain de vie → artefact de vm
   }
   return true;
 });
+// 1182. Requiem Monolith : « Until end of turn, target creature gains "Whenever this creature is dealt
+// damage, you draw that many cards and lose that much life." That creature's controller may have this
+// artifact deal 1 damage to it. » → décision facultative du contrôleur de la cible (OptionalDecider$
+// TargetedController) et déclencheur accordé dont X = blessures réellement infligées (TriggerCount$DamageAmount).
+t('Requiem Monolith : décision du contrôleur de la cible, blessure optionnelle puis pioche/perte de PV d’autant', () => {
+  const rm = k('Requiem Monolith');
+  const setup = () => {
+    const s = H.game(db);
+    const mono = H.add(s, 'A', rm, 'battlefield');
+    for (let i = 0; i < 4; i++) H.add(s, 'B', k('Island'), 'library');
+    return { s, mono };
+  };
+  const activate = (s, mono, bear) => {
+    H.act(s, 'A', { type: 'activate', id: mono, idx: 0 });
+    const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === mono);
+    if (!it) return 'la capacité ne s’active pas';
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    return null;
+  };
+  // 1) Le contrôleur de la créature accepte : 1 blessure, puis 1 carte piochée et 1 PV perdu.
+  {
+    const { s, mono } = setup();
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const h0 = s.players.B.zones.hand.length, l0 = s.players.B.life;
+    const e = activate(s, mono, bear); if (e) return e;
+    for (let i = 0; i < 8 && !(s.choices || []).length; i++) { const p0 = (s.prio && s.prio.pid) || s.turn.pid; H.act(s, p0, { type: 'pass' }); }
+    const ask = (s.choices || [])[0];
+    if (!ask || ask.pid !== 'B') return 'la question n’est pas posée au contrôleur de la cible (pid=' + (ask && ask.pid) + ')';
+    H.resolve(s);
+    if ((s.cards[bear].damage || 0) !== 1) return 'la créature n’a pas reçu 1 blessure : ' + (s.cards[bear].damage || 0);
+    if (s.players.B.life !== l0 - 1) return 'B perd ' + (l0 - s.players.B.life) + ' PV (1 attendu)';
+    if (s.players.B.zones.hand.length !== h0 + 1) return 'B pioche ' + (s.players.B.zones.hand.length - h0) + ' carte(s) (1 attendue)';
+    if ((s.choices || []).length) return 'question restée en attente';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 2) Le contrôleur refuse : aucune blessure, aucun déclencheur.
+  {
+    const { s, mono } = setup();
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const h0 = s.players.B.zones.hand.length, l0 = s.players.B.life;
+    const e = activate(s, mono, bear); if (e) return e;
+    H.yes = false;
+    try { H.resolve(s); } finally { H.yes = true; }
+    if ((s.cards[bear].damage || 0) !== 0) return 'la créature a reçu des blessures malgré le refus : ' + (s.cards[bear].damage || 0);
+    if (s.players.B.life !== l0 || s.players.B.zones.hand.length !== h0) return 'B a perdu des PV ou pioché malgré le refus';
+    if ((s.choices || []).length) return 'question restée en attente après le refus';
+  }
+  // 3) Déclencheur accordé : il pioche et perd AUTANT que de blessures subies (2 blessures → 2 cartes, 2 PV).
+  {
+    const { s, mono } = setup();
+    const bear = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const h0 = s.players.B.zones.hand.length, l0 = s.players.B.life;
+    const e = activate(s, mono, bear); if (e) return e;
+    H.yes = false;
+    try { H.resolve(s); } finally { H.yes = true; }
+    MT.Rules.dealDamage(s, s.cards[mono], 'A', s.cards[bear], 2, false);
+    H.resolve(s);
+    if (s.players.B.life !== l0 - 2) return 'B perd ' + (l0 - s.players.B.life) + ' PV (2 attendus pour 2 blessures)';
+    if (s.players.B.zones.hand.length !== h0 + 2) return 'B pioche ' + (s.players.B.zones.hand.length - h0) + ' carte(s) (2 attendues pour 2 blessures)';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

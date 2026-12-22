@@ -11502,6 +11502,9 @@
         || (fgApi(spec) === 'Effect' && String(spec.StaticAbilities || '').split(',').some((r) => /ExiledWithEffectSource/.test(String(fe.sc.svar[(r || '').trim()] || '')))) // Urianger : permission de jouer les cartes exilées avec la source
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
+        // « target creature gains "Whenever …" » (Requiem Monolith, Vorpal Sword) : le motif de texte générique
+        // accorde la capacité à la SOURCE, seul le script Forge la donne à la créature ciblée.
+        || (fgApi(spec) === 'Animate' && !!spec.Triggers && !!spec.ValidTgts)
         || /^Count\$TimesKicked/.test(fe.sc.svar[spec.TargetMax] || '')
         || (fgApi(spec) === 'ChangeZone' && spec.DifferentNames === 'True') // Omenpath Journey : « land cards that have different names » — le texte Oracle ignore la contrainte, seul le script l'a
         // « deals N damage to target player or planeswalker and each creature that player or that planeswalker's
@@ -11670,6 +11673,7 @@
     const cardOf = (id) => (id && s.cards[id] ? s.cards[id] : null);
     const onBf = (c) => c && zoneOf(s, c.id) === 'battlefield';
     for (let p = fgNode(sc, ref), name = ref; p; name = p.SubAbility, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
+      const okIn = !!ctx.ok; // réponse affirmative à une question « OptionalDecider d'un autre joueur » (relu avant la remise à faux ci-dessous)
       if (ctx.stopSub && name === ctx.stopSub) return; // « si vous payez, faites ceci » : la suite ne s'applique qu'au refus
       if (fgRetargetStack(p)) { startStackRetarget(s, it); return; }
       const subCtr = it.trig && name === ref && fgSubCounterCost(p.Cost);
@@ -12620,6 +12624,20 @@
       const allSrc = (subCtr || api === 'PumpAll') && me.ctrl !== ctrl ? Object.assign({}, me, { ctrl }) : me;
       const all = (spec) => bfCards(s).filter((c) => fgValid(s, allSrc, spec, { card: c, dp: dpT, tp: it.ctxPid, x: it.x, trigId: it.ctxId, tgs: (it.targets || []).map((t) => t && t.id).filter(Boolean), last: ctx.last }));
       const ZN = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Command: 'command', Stack: 'stack' };
+      // « That creature's controller may have CARDNAME deal 1 damage to it » : décision facultative laissée
+      // à un autre joueur (OptionalDecider$ TargetedController). On lui pose la question ; sa réponse
+      // reprend CE nœud avec ok:true (sans rejouer les nœuds précédents de la chaîne).
+      if (p.OptionalDecider && !/^(You|True|Opponent)$/.test(p.OptionalDecider) && !okIn) {
+        const dec = [...new Set(defd(p.OptionalDecider).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q) => q && s.players[q] && !s.players[q].lost))];
+        if (dec.length) {
+          const decCard = p.DB === 'DealDamage' ? (ctx.last || []).map((t) => (t && t.id && s.cards[t.id] ? St().cardName(s, s.cards[t.id]) : null)).filter(Boolean)[0] : null;
+          const qO = decCard
+            ? `${St().cardName(s, me)} : accepter qu’il inflige ${amt('NumDmg')} blessure(s) à ${decCard} ?`
+            : `${St().cardName(s, me)} : « ${String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
+          addAsk(s, dec[0], qO, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last }, it.key);
+          return;
+        }
+      }
       switch (api) {
         case 'Draw': { let who = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : players('You');
           // « Draw | Defined$ Remembered » après « Discard | RememberDiscardingPlayers$ True » (Ruin Grinder) :
@@ -27133,12 +27151,12 @@
           // « If you don't, at the beginning of the next end step, return that card … » (Gilraen) :
           // le déclencheur différé porte sa condition sur la carte retenue (ConditionDefined$ Remembered).
           || (sp2.DB === 'DelayedTrigger' && !!sp2.ConditionDefined) || eq0)) {
-          forgeRun(s, o.it, fe.sc, nd.SubAbility, { me, src: me, lki: o.lki || [], ti: o.ti || 0, ok: false });
+          forgeRun(s, o.it, fe.sc, nd.SubAbility, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last, ok: false });
         }
         return;
       }
       onceDone(s, o.it);
-      if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, ok: true });
+      if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last, ok: true });
       return;
     }
     if (o.op === 'mayDo') {
