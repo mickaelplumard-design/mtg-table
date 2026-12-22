@@ -21187,6 +21187,7 @@
       [/^(?:then )?discard your hand$/, () => {
         const h = s.players[ctrl].zones.hand.slice();
         for (const id of h) { St().moveCard(s, ctrl, id, { zone: 'graveyard' }, true); fire(s, 'oppdiscard', { pid: ctrl, card: s.cards[id] }); }
+        it.discN = h.length; // « where X is the number of cards discarded this way »
         L(s, ctrl, `${pn(s, ctrl)} défausse sa main (${h.length} carte(s)).`, []);
       }],
       [/^(?:you )?discard NW cards?$/, (m) => addChoice(s, ctrl, 'discard', N(m[1], it), null, reason)],
@@ -21365,6 +21366,15 @@
         const k = it.discKey; const wasLand = k && s.db[k] && isType(s.db, s.db[k], 'Land');
         if (!wasLand) { const n = N(m[1], it); for (const q of living(s)) if (q !== ctrl) dealDamage(s, self() || src || (it.cardId && s.cards[it.cardId]) || { key: it.key }, ctrl, { pid: q }, n); L(s, ctrl, `La carte défaussée n'était pas un terrain : ${n} blessure(s) à chaque adversaire.`, [it.key]); }
         else L(s, ctrl, 'La carte défaussée était un terrain : aucun dégât.', [it.key], 'sys');
+      }],
+      // Balin, Loremaster : « If you have an enduring story, CARDNAME deals X damage to each opponent » — X est le
+      // nombre de cartes défaussées par la phrase précédente (« discard your hand » → it.discN).
+      [/^if you have an enduring story, (?:CARDNAME|~|it) deals x damage to each opponent\.?$/i, () => {
+        if (it.dry) return;
+        if (!(s.players[ctrl] && s.players[ctrl].story)) return;
+        const n = it.discN || 0; if (!n) return;
+        const sr = self() || (src && s.cards[src.id]) || s.cards[it.srcId] || { key: it.key };
+        for (const q of living(s).filter((x) => x !== ctrl)) { const b = s.players[q].life; dealDamage(s, sr, ctrl, { pid: q }, n); L(s, q, `🔥 §0 inflige ${n} blessure(s) à ${pn(s, q)} (PV : ${b} → ${s.players[q].life}).`, [it.key], 'life'); }
       }],
       [/^draw x cards, where x is the number of cards that were put into target player's graveyard from their library this turn$/i, () => {
         const tq = (it.targets || []).find((x) => x && x.pid); const q = tq ? tq.pid : ctrl; const tn = s.turn ? s.turn.n : 0;
@@ -22446,6 +22456,7 @@
         return n + fgForPid(s, 'Devotion', ctrl).length;
       }
       if (/^the (?:total )?life lost this way$/.test(ph)) return it.dry ? 1 : lifeLost;
+      if (/^the number of cards discarded this way$/.test(ph)) return it.dry ? 1 : (it.discN || 0);
       if ((m = ph.match(/^(?:(\d+) plus )?the sacrificed (?:creature|artifact|permanent)'s (power|toughness|mana value)(?: plus (\d+))?$/i))) return it.dry ? 1 : m[2] === 'power' ? (it.sacPow || 0) + (+(m[1] || m[3] || 0)) : m[2] === 'toughness' ? (it.sacTough || 0) + (+(m[1] || m[3] || 0)) : (it.sacMV || 0) + (+(m[1] || m[3] || 0));
       if ((m = ph.match(/^the number of cards (?:that were )?put into (?:target player's|that player's|their|your) graveyard from (?:their|your) library this turn$/i))) { if (it.dry) return 1; const tq = (it.targets || []).find((x) => x && x.pid); const q = tq ? tq.pid : ctrl; const tn = s.turn ? s.turn.n : 0; return ((s.players[q] || { zones: { graveyard: [] } }).zones.graveyard || []).filter((id) => s.cards[id] && s.cards[id].millT === tn).length; }
       if (/^the number of cards in (?:target opponent's|that player's) hand$/.test(ph)) return it.dry ? 1 : null;

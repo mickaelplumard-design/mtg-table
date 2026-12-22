@@ -54716,5 +54716,41 @@ t('Miles "Tails" Prower : véhicule sans vol → marqueur vol ; véhicule avec v
   return true;
 });
 
+// Friday — Balin, Loremaster : « Whenever Balin or another Dwarf you control enters, you may discard your hand.
+// Draw X cards, where X is the number of cards discarded this way. If you have an enduring story, Balin deals X
+// damage to each opponent. » Le script Forge portait Condition$ EnduringStory sur le nœud DealDamage : le
+// paramètre Condition n'était pas admis pour DealDamage (fgWhy : « param DealDamage.Condition »), donc tout
+// le déclencheur était refusé et le texte Oracle tombait en « ✋ à faire à la main ».
+t('Balin, Loremaster : défausser sa main, piocher autant, dégâts à chaque adversaire si histoire durable', () => {
+  const key = k('Balin, Loremaster');
+  const run = (story, yes) => {
+    const s = H.game(db); s.players.A.story = story;
+    H.add(s, 'A', key, 'battlefield');
+    const hand = [H.add(s, 'A', k('Island'), 'hand'), H.add(s, 'A', k('Forest'), 'hand')];
+    for (let i = 0; i < 10; i++) H.add(s, 'A', k('Island'), 'library');
+    const dwarf = H.add(s, 'A', k('Axgard Cavalry'), 'battlefield');
+    H.yes = yes;
+    try { MT.Rules._fg.fire(s, 'creatureEtb', { card: s.cards[dwarf] }); H.resolve(s); }
+    finally { H.yes = true; }
+    return { s, hand };
+  };
+  // Histoire durable + accepté : 2 cartes défaussées, 2 piochées, 2 blessures à l'adversaire
+  let r = run(true, true);
+  for (const id of r.hand) if (H.zone(r.s, id) !== 'graveyard') return 'carte non défaussée : ' + H.zone(r.s, id);
+  if (r.s.players.A.zones.library.length !== 8) return 'bibliothèque à ' + r.s.players.A.zones.library.length + ' (2 pioches attendues depuis 10)';
+  if (r.s.players.A.zones.hand.length !== 2) return 'main à ' + r.s.players.A.zones.hand.length + ' (2 piochées attendues)';
+  if (r.s.players.B.life !== 18) return 'adversaire à ' + r.s.players.B.life + ' PV (18 attendus)';
+  // Sans histoire durable : même défausse et pioche, aucun dégât
+  r = run(false, true);
+  if (r.s.players.B.life !== 20) return 'sans enduring story, adversaire à ' + r.s.players.B.life + ' PV (20 attendus)';
+  if (r.s.players.A.zones.library.length !== 8) return 'sans histoire : bibliothèque à ' + r.s.players.A.zones.library.length + ' (2 pioches attendues)';
+  // Refus : rien ne bouge
+  r = run(true, false);
+  for (const id of r.hand) if (H.zone(r.s, id) !== 'hand') return 'carte défaussée malgré le refus';
+  if (r.s.players.A.zones.library.length !== 10) return 'pioche malgré le refus';
+  if (r.s.players.B.life !== 20) return 'dégâts malgré le refus : ' + r.s.players.B.life + ' PV';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
