@@ -56589,5 +56589,56 @@ t("Hulk's Thunderclap : contempler un Gamma conditionne les dégâts et la destr
   return true;
 });
 
+// Friday — Kroxa, Titan of Death's Hunger : chaque adversaire défausse une carte, puis celui qui n'a pas
+// défaussé une carte non-terrain perd 3 PV (Remembered$Valid … RememberedPlayerOwn dans RepeatEach + condition).
+t("Friday — Kroxa, Titan of Death's Hunger : chaque adversaire défausse, celui qui n'a pas défaussé de non-terrain perd 3 PV", () => {
+  const KX = 'test:kroxa-tdh';
+  const KFORGE = [
+    "Name:Kroxa, Titan of Death's Hunger",
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigSac | TriggerDescription$ When NICKNAME enters, sacrifice it unless it escaped.',
+    'SVar:TrigSac:DB$ Sacrifice | SacValid$ Self | ConditionNotPresent$ Card.Self+escaped',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ DBDiscard | TriggerDescription$ Whenever NICKNAME enters or attacks, each opponent discards a card, then each opponent who didn\'t discard a nonland card this way loses 3 life.',
+    'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ DBDiscard | Secondary$ True | TriggerDescription$ Whenever NICKNAME enters or attacks, each opponent discards a card, then each opponent who didn\'t discard a nonland card this way loses 3 life.',
+    'SVar:DBDiscard:DB$ Discard | Mode$ TgtChoose | Defined$ Player.Opponent | NumCards$ 1 | RememberDiscarded$ True | SubAbility$ DBRepeat',
+    'SVar:DBRepeat:DB$ RepeatEach | RepeatPlayers$ Player.Opponent | RepeatSubAbility$ DBLoseLife | SubAbility$ DBCleanup',
+    'SVar:DBLoseLife:DB$ LoseLife | LifeAmount$ 3 | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ0 | Defined$ Player.IsRemembered',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+    'SVar:X:Remembered$Valid Card.nonLand+RememberedPlayerOwn',
+    'K:Escape:B B R R ExileFromGrave<5/Card.Other/other>',
+  ].join('\n');
+  db[KX] = { key: KX, name: "Kroxa, Titan of Death's Hunger", type: 'Legendary Creature — Elder Giant', cost: '{B}{R}', cmc: 2, power: '6', toughness: '6', layout: 'normal', faces: null,
+    text: "When Kroxa enters, sacrifice it unless it escaped.\nWhenever Kroxa enters or attacks, each opponent discards a card, then each opponent who didn't discard a nonland card this way loses 3 life.\nEscape—{B}{B}{R}{R}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
+    forge: KFORGE };
+  const cov = MT.Rules.coverage(db, KX);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const build = (three, hands) => {
+    const s = three ? H.game3(db) : H.game(db);
+    for (const pg of Object.keys(hands)) { s.players[pg].zones.hand = []; for (const nm of hands[pg]) H.add(s, pg, k(nm), 'hand'); }
+    const kx = H.add(s, 'A', KX, 'hand');
+    const sw = H.add(s, 'A', k('Swamp'), 'battlefield'), mt = H.add(s, 'A', k('Mountain'), 'battlefield');
+    H.act(s, 'A', { type: 'tapMana', id: sw }); H.act(s, 'A', { type: 'tapMana', id: mt });
+    H.act(s, 'A', { type: 'cast', id: kx }); H.resolve(s);
+    return s;
+  };
+  const namesIn = (s, pg, zone) => s.players[pg].zones[zone].map((id) => (db[(s.cards[id] || {}).key] || {}).name).sort().join(',');
+  // 1. un adversaire défausse une carte non-terrain : aucune perte de vie
+  { const s = build(false, { B: ['Grizzly Bears'] });
+    if (s.players.B.life !== 20) return 'non-terrain défaussé : B devait rester à 20 PV, a ' + s.players.B.life;
+    if (namesIn(s, 'B', 'graveyard') !== 'Grizzly Bears') return 'cimetière B : ' + namesIn(s, 'B', 'graveyard'); }
+  // 2. un adversaire défausse un terrain : 3 PV perdus
+  { const s = build(false, { B: ['Plains'] });
+    if (s.players.B.life !== 17) return 'terrain défaussé : B devait tomber à 17 PV, a ' + s.players.B.life;
+    if (namesIn(s, 'B', 'graveyard') !== 'Plains') return 'cimetière B : ' + namesIn(s, 'B', 'graveyard'); }
+  // 3. main vide : 3 PV perdus
+  { const s = build(false, { B: [] });
+    if (s.players.B.life !== 17) return 'main vide : B devait tomber à 17 PV, a ' + s.players.B.life; }
+  // 4. trois joueurs : chacun défausse, seule la perdante paie (compté par le joueur retenu du RepeatEach)
+  { const s = build(true, { B: ['Grizzly Bears'], C: ['Plains'] });
+    if (namesIn(s, 'B', 'graveyard') !== 'Grizzly Bears' || namesIn(s, 'C', 'graveyard') !== 'Plains') return 'défausses attendues chez B et C : B=' + namesIn(s, 'B', 'graveyard') + ' C=' + namesIn(s, 'C', 'graveyard');
+    if (s.players.B.life !== 20 || s.players.C.life !== 17) return 'pertes de vie : B=' + s.players.B.life + ' (20 attendu), C=' + s.players.C.life + ' (17 attendu)'; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
