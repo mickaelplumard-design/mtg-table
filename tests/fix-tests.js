@@ -52689,5 +52689,83 @@ SVar:Y:Count$CardCounters.LOYALTY` },
   if (H.zone(r.s, r.top) !== 'battlefield') return 'terrain accepté : champ de bataille attendu, vu ' + H.zone(r.s, r.top);
   return true;
 });
+// 1105. Orcus, Prince of Undeath : « When Orcus enters, choose one — • Each other creature gets -X/-X …
+// • Return up to X target creature cards with total mana value X or less … They gain haste until end of turn ».
+// MaxTotalTargetCMC manquait dans les paramètres ChangeZone (le script entier était refusé, les deux modes en ✋) ;
+// le plafond de valeur de mana totale n'était pas appliqué et la sous-capacité « ils gagnent la célérité » ne
+// touchait aucune carte (les cartes choisies au cimetière n'étaient pas transmises comme « Targeted »).
+t("Orcus, Prince of Undeath : modes du Charm, plafond de valeur de mana totale X et célérité", () => {
+  const dbO = Object.assign({}, db, {
+    orcus: { key: 'orcus', name: 'Orcus, Prince of Undeath', type: 'Legendary Creature — Demon', cost: '{X}{2}{B}{R}', cmc: 4, power: '5', toughness: '3', layout: 'normal',
+      text: 'Flying, trample\nWhen Orcus enters, choose one —\n• Each other creature gets -X/-X until end of turn. You lose X life.\n• Return up to X target creature cards with total mana value X or less from your graveyard to the battlefield. They gain haste until end of turn.',
+      forge: 'Name:Orcus, Prince of Undeath\nManaCost:X 2 B R\nTypes:Legendary Creature Demon\nPT:5/3\nK:Flying\nK:Trample\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigCharm | TriggerDescription$ When CARDNAME enters, ABILITY\nSVar:TrigCharm:DB$ Charm | Choices$ DBPumpAll,DBReturn\nSVar:DBPumpAll:DB$ PumpAll | NumAtt$ -X | NumDef$ -X | ValidCards$ Creature.StrictlyOther | IsCurse$ True | SubAbility$ DBLoseLife | SpellDescription$ Each other creature gets -X/-X until end of turn. You lose X life.\nSVar:DBLoseLife:DB$ LoseLife | LifeAmount$ X\nSVar:DBReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | TargetMin$ 0 | TargetMax$ X | MaxTotalTargetCMC$ X | ValidTgts$ Creature.YouOwn | SubAbility$ DBPump | TgtPrompt$ Select up to X target creature cards with total mana value X or less | SpellDescription$ Return up to X target creature cards with total mana value X or less from your graveyard to the battlefield. They gain haste until end of turn.\nSVar:DBPump:DB$ Pump | Defined$ Targeted | KW$ Haste\nSVar:X:Count$xPaid' },
+  });
+  const cov = MT.Rules.coverage(dbO, 'orcus');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mk = () => {
+    const s = H.game(dbO);
+    const orc = H.add(s, 'A', 'orcus', 'hand');
+    const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const bearA = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const bearGY = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');   // vm 2
+    const elves = H.add(s, 'A', k('Llanowar Elves'), 'graveyard'); // vm 1
+    const fynd = H.add(s, 'A', k('Fyndhorn Elves'), 'graveyard'); // vm 1
+    const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard');   // vm 4
+    H.act(s, 'A', { type: 'cast', id: orc, free: true, x: 2 });
+    return { s, orc, bearB, bearA, bearGY, elves, fynd, giant };
+  };
+  // Résout le sort, choisit le mode donné (0 = -X/-X, 1 = retour du cimetière) ; s'arrête quand la pile est vide.
+  const mkMode = (val) => {
+    const r = mk();
+    for (let g = 0; g < 30 && r.s.stack.length; g++) {
+      const ch = (r.s.choices || [])[0];
+      if (ch) { const o = ch.op || {}; if (o.op === 'castMode' || o.op === 'fgMode') MT.Rules.action(r.s, ch.pid, { type: 'choose', cid: ch.cid, value: String(val) }); else H.answer(r.s); }
+      else MT.Rules.action(r.s, r.s.prio ? r.s.prio.pid : 'A', { type: 'pass' });
+    }
+    return r;
+  };
+  // 1) mode 0 : -X/-X (X = 2) aux autres créatures, Orcus épargné, 2 PV perdus, les Grizzly meurent
+  let r = mkMode(0);
+  if (r.s.players.A.search) return 'le mode -X/-X n’ouvre pas de recherche';
+  if (H.zone(r.s, r.bearB) !== 'graveyard' || H.zone(r.s, r.bearA) !== 'graveyard') return 'les autres créatures 2/2 devaient mourir (-2/-2)';
+  if (H.zone(r.s, r.orc) !== 'battlefield') return 'Orcus (StrictlyOther) ne devait pas mourir';
+  if (MT.Rules.pt(r.s, r.s.cards[r.orc]).p !== 5) return 'Orcus a été affecté par son propre -2/-2';
+  if (r.s.players.A.life !== 18) return 'X=2 PV devaient être perdus (vie ' + r.s.players.A.life + ')';
+  // 2) mode 1 : recherche dans le cimetière, 2 cartes max, valeur de mana totale ≤ 2
+  r = mkMode(1);
+  const sp = r.s.players.A.search;
+  if (!sp) return 'le mode retour n’ouvre pas la fenêtre du cimetière';
+  if (sp.n !== 2 || sp.maxMv !== 2) return 'plafond attendu n=2 / valeur totale ≤ 2, vu ' + sp.n + ' / ' + sp.maxMv;
+  // Hill Giant (vm 4) n'est pas valide avec X=2
+  MT.Rules.action(r.s, 'A', { type: 'searchPick', id: r.giant });
+  if (H.zone(r.s, r.giant) !== 'graveyard') return 'une carte de vm 4 ne devait pas pouvoir être choisie avec X=2';
+  // Llanowar Elves (vm 1) choisie, puis Grizzly (vm 2) refusé : 1 + 2 > 2
+  MT.Rules.action(r.s, 'A', { type: 'searchPick', id: r.elves });
+  if (H.zone(r.s, r.elves) !== 'battlefield') return 'Llanowar Elves devait arriver sur le champ de bataille';
+  MT.Rules.action(r.s, 'A', { type: 'searchPick', id: r.bearGY });
+  if (H.zone(r.s, r.bearGY) !== 'graveyard') return 'vm totale 1+2 > 2 : Grizzly Bears ne devait pas être choisi';
+  if (!r.s.players.A.searching) return 'la fenêtre devait rester ouverte (1 carte sur 2)';
+  // Fyndhorn Elves (vm 1) : total 2, la recherche se termine et les deux créatures gagnent la célérité
+  MT.Rules.action(r.s, 'A', { type: 'searchPick', id: r.fynd });
+  if (r.s.players.A.searching) return 'la fenêtre devait se refermer après la 2e carte';
+  if (H.zone(r.s, r.fynd) !== 'battlefield') return 'Fyndhorn Elves devait arriver sur le champ de bataille';
+  for (const id of [r.elves, r.fynd]) {
+    if (r.s.cards[id].ctrl !== 'A' || r.s.cards[id].tapped) return 'la créature devait arriver détapée sous le contrôle de A';
+    if (!MT.Rules.kwOf(r.s, r.s.cards[id]).haste) return 'la créature renvoyée devait gagner la célérité';
+  }
+  if (r.s.players.A.life !== 20) return 'le mode retour ne fait pas perdre de PV (vie ' + r.s.players.A.life + ')';
+  if (MT.Rules.pt(r.s, r.s.cards[r.bearB]).p !== 2 || MT.Rules.pt(r.s, r.s.cards[r.bearA]).p !== 2) return 'les autres créatures ne devaient pas être modifiées';
+  // la célérité disparaît à la fin du tour
+  H.nextTurn(r.s);
+  if (MT.Rules.kwOf(r.s, r.s.cards[r.elves]).haste) return 'la célérité devait expirer à la fin du tour';
+  // 3) arrêt facultatif : une seule carte choisie puis « Terminer » (endLook) → la sous-capacité s'applique quand même
+  r = mkMode(1);
+  MT.Rules.action(r.s, 'A', { type: 'searchPick', id: r.elves });
+  MT.Rules.action(r.s, 'A', { type: 'endLook' });
+  if (r.s.players.A.searching) return 'endLook devait fermer la recherche';
+  if (!MT.Rules.kwOf(r.s, r.s.cards[r.elves]).haste) return 'la carte choisie devait gagner la célérité même en arrêtant la recherche';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

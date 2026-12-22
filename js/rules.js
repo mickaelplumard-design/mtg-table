@@ -11500,7 +11500,10 @@
         // Oracle (« lesser mana value than the creature that died ») ne porte pas la comparaison, seul le script l'a.
         || (() => { let nd2 = spec, gg = 0; while (nd2 && gg++ < 8) {
           if (/\b(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)[A-Z]\b/.test(String(nd2.ChangeType || '') + ' ' + String(nd2.ValidTgts || '') + ' ' + String(nd2.ValidCard || '') + ' ' + String(nd2.ChangeValid || ''))) return true;
-          nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; })();
+          nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; })()
+        // Charm dont un mode porte MaxTotalTargetCMC (Orcus, Prince of Undeath) : le texte générique ignore le
+        // plafond de valeur de mana totale, seul le script Forge l'applique.
+        || (fgApi(spec) === 'Charm' && String(spec.Choices || '').split(',').some((r) => { let nd2 = fgNode(fe.sc, r.trim()), gg = 0; while (nd2 && gg++ < 10) { if (nd2.MaxTotalTargetCMC != null) return true; nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; }));
       // RollDice Forge avec un nombre dynamique de dés (un dé par joueur attaqué) ou « garde le plus haut » :
       // le motif de texte générique « roll a d20 » ne pose que it.roll et ferait écran au script, qui seul porte la table.
       if (dry.dryOut.length || fe.mem || precise
@@ -13911,11 +13914,13 @@
           }
           if (gyT) { // « Return target creature card from your graveyard to your hand » : choix dans la fenêtre du cimetière
             const n = p.TargetMax ? Math.max(1, amt('TargetMax')) : 1;
+            // MaxTotalTargetCMC$ X (Orcus, Prince of Undeath) : plafond de la valeur de mana TOTALE des cartes choisies
+            const maxMv = p.MaxTotalTargetCMC != null ? amt('MaxTotalTargetCMC') : null;
             // Attacking$ True / AtEOT$ Hand|Sacrifice : « Return that card to the battlefield tapped and
             // attacking. Sacrifice it at the beginning of the next end step » (Thunderkin Awakener),
             // « Return it to its owner's hand at the beginning of your next end step » (Greasefang).
             const atkPid = p.Attacking === 'True' ? ((s.combat && s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt || null) : null;
-            startZonePick(s, ctrl, { what: 'card', n, dest: to === 'hand' ? 'hand' : to === 'library' ? 'top' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.TargetMin === '0', fg: p.ValidTgts, fgSrc: { id: me.id, ctrl }, attachTo: attTo, atkPid, eotHome: /^Hand$/i.test(String(p.AtEOT || '')), eotSac: /^Sacrifice$/i.test(String(p.AtEOT || '')), mem: p.RememberChanged === 'True' ? me.id : null, fgThen: p.SubAbility && sc.svar[p.SubAbility] ? { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startZonePick(s, ctrl, { what: 'card', n, dest: to === 'hand' ? 'hand' : to === 'library' ? 'top' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.TargetMin === '0', fg: p.ValidTgts, fgSrc: { id: me.id, ctrl }, attachTo: attTo, atkPid, eotHome: /^Hand$/i.test(String(p.AtEOT || '')), eotSac: /^Sacrifice$/i.test(String(p.AtEOT || '')), mem: p.RememberChanged === 'True' ? me.id : null, maxMv, fgThen: p.SubAbility && sc.svar[p.SubAbility] ? { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (p.SubAbility && sc.svar[p.SubAbility]) return; // la suite attend la carte choisie (Thwart the Grave : seconde cible)
             break;
           }
@@ -21736,7 +21741,7 @@
       [/^creatures you control gain menace and "Whenever CARDNAME deals combat damage to a player, exile the top card of their library\." until end of turn$/i, () => { for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c)) grantKw(c, 'menace'); }],
       [/^each creature you control enters with an additional \+1\/\+1 counter on it$/i, () => {}],
       [/^each modified creature you control deals 2 damage to target creature you don't control$/i, () => { const t = tCard(); if (t) for (const c of bfCards(s)) if (c.ctrl === ctrl && isCreature(s.db, c) && (c.counters && Object.keys(c.counters).length || (c.mods && c.mods.length))) dealDamage(s, t, t.ctrl, c, 2); }],
-      [/^each other creature gets -X\/-X until end of turn$/i, () => { const n = it.x || 0; for (const c of bfCards(s)) if (isCreature(s.db, c)) c.mods = (c.mods || []).concat({ p: -n, t: -n }); }],
+      [/^each other creature gets -X\/-X until end of turn$/i, () => { const n = it.x || 0; const sid = it.srcId || it.cardId || (src && src.id); for (const c of bfCards(s)) if (isCreature(s.db, c) && c.id !== sid) c.mods = (c.mods || []).concat({ p: -n, t: -n }); }],
       [/^each player chooses a color$/i, () => {}],
       [/^each player chooses a creature or planeswalker they control$/i, () => {}],
       [/^for each flip you win, create a 1\/1 red goblin creature token that's tapped and attacking$/i, () => { const n = Math.max(1, it.wins || 1); const ids = makeTokens(s, ctrl, tokenData(1, 1, 'red Goblin', ''), n, true); if (s.combat) for (const id of ids) s.combat.attackers = Object.assign(s.combat.attackers || {}, { [id]: true }); }],
@@ -22661,10 +22666,13 @@
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     if (o.srcId) p.search.srcId = o.srcId; // exilée AU NOM de cette source (« exiled with CARDNAME », empreinte)
     if (o.putWith) p.search.putWith = o.putWith; // Havengul Mystery : lien avec la source qui l'a ramenée
+    // MaxTotalTargetCMC : plafond de la valeur de mana totale des cartes choisies (Orcus, Prince of Undeath)
+    if (o.maxMv != null) Object.assign(p.search, { maxMv: o.maxMv, mvSum: 0, pickedIds: [] });
     const DFR = { ex: 'exilée', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', bottom: 'au-dessous de ta bibliothèque', fb: 'gagne flashback ce tour-ci', hz: 'gagne harmonisation ce tour-ci', cast: 'lancée sans payer son coût' };
     p.search.label = `${p.search.n > 1 ? p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${spec.mv ? ` (valeur de mana ${spec.mv.op === 'less' ? '≤' : '≥'} ${spec.mv.n})` : ''} de ton cimetière → ${DFR[o.dest]}`;
     const ZN = p.search.zone === 'hand' ? 'ta main' : p.search.zone === 'exile' ? 'ton exil' : 'ton cimetière';
     p.search.label = p.search.label.replace('de ton cimetière', 'de ' + ZN);
+    if (o.maxMv != null) p.search.label += ` (valeur de mana totale ≤ ${o.maxMv})`;
     const any = p.zones[p.search.zone].some((id) => matchSearch(s, s.cards[id], p.search));
     if (!any) { L(s, pid, `Aucune carte valide dans ${p.search.zone === 'hand' ? 'la main' : p.search.zone === 'exile' ? 'l’exil' : 'le cimetière'} de ${pn(s, pid)} (${p.search.label}).`, [], 'sys'); p.search = null; p.searching = false; return; }
     L(s, pid, `${p.search.zone === 'hand' ? '✋' : p.search.zone === 'exile' ? '🔎' : '🪦'} ${pn(s, pid)} choisit dans ${p.search.zone === 'hand' ? 'sa main' : p.search.zone === 'exile' ? 'son exil' : 'son cimetière'} : ${p.search.label}.`, [], 'sys');
@@ -22840,13 +22848,15 @@
   }
   // Reprise de la suite Forge après une fouille : garde le joueur retenu (ctx.remP — « DefinedPlayer$ Player.IsRemembered »
   // de Rootweaver Druid) et rend la main à la boucle RepeatEach (ctx.reAfter) seulement si la suite n'a posé aucune question.
-  function fgSearchThen(s, t) {
+  function fgSearchThen(s, t, pickedIds) {
     if (!t) return;
     if (t.ref) {
       const me2 = s.cards[t.srcId || t.mem]; const fe = fgEntry(s, t.it);
       if (me2 && fe) {
         const n0 = (s.choices || []).length;
-        forgeRun(s, t.it, fe.sc, t.ref, { me: me2, src: me2, lki: t.lki || [], ti: t.ti || 0, remP: t.remP, reAfter: t.reAfter || null, last: t.last });
+        // cartes choisies dans la fenêtre transmises comme « last » (Defined$ Targeted après le choix)
+        const last = t.last || (pickedIds && pickedIds.length ? pickedIds.map((x) => ({ id: x })) : t.last);
+        forgeRun(s, t.it, fe.sc, t.ref, { me: me2, src: me2, lki: t.lki || [], ti: t.ti || 0, remP: t.remP, reAfter: t.reAfter || null, last });
         if (t.reAfter && (s.choices || []).length === n0) t.reAfter(); // suite sans question (ex. aucun adversaire n'a cherché)
         return;
       }
@@ -22864,7 +22874,7 @@
         fgShuffleKeep(s, LQ);
         L(s, pid, sp.picked ? `${pn(s, pid)} mélange sa bibliothèque.` : `${pn(s, pid)} ne prend rien et mélange sa bibliothèque.`, [], 'sys');
         if (sp.then) applyEffects(s, sp.then.it, sp.then.text, s.cards[sp.then.srcId] || null);
-        if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen);
+        if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen, sp.pickedIds);
         return;
       }
       const kt = sp.toTop.filter((id) => s.cards[id]); for (const id of kt.slice().reverse()) s.players[LQ].zones.library.unshift(id); // remis dessus dans l'ordre choisi
@@ -22874,10 +22884,10 @@
       digRest(s, pid, restIds0, sp.rest, LQ); // les cartes remises sur le dessus ne repartent pas au-dessous
       if (sp.remRest && s.cards[sp.remRest]) s.cards[sp.remRest].fgMem = (s.cards[sp.remRest].fgMem || []).concat(restIds0);
       if (sp.then) applyEffects(s, sp.then.it, sp.then.text, s.cards[sp.then.srcId] || null);
-      if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen);
+      if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen, sp.pickedIds);
       return;
     }
-    const fgNext = () => { if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen); };
+    const fgNext = () => { if (sp.fgThen && sp.fgThen.ref) fgSearchThen(s, sp.fgThen, sp.pickedIds); };
     if (sp.zone === 'graveyard' || sp.zone === 'hand') { if (!sp.picked) { L(s, pid, `${pn(s, pid)} ne prend rien dans ${sp.zone === 'hand' ? 'sa main' : 'son cimetière'}.`, [], 'sys'); if (sp.zone === 'hand' && sp.kellanLand) kellanLand(s, pid, sp.key); } fgNext(); if (sp.after) for (const fn of sp.after) { try { fn(); } catch (e) {} } return; }
     const keep = sp.toTop.filter((id) => s.cards[id]);
     const noShuf = !!(sp.noShuffleNone && !sp.picked); // ShuffleNonMandatory : qui ne prend rien ne mélange pas
@@ -29167,7 +29177,7 @@
         if (sp2?.distinctRoomNamesOf) { finishSearch(s, who); return true; }
         p2.searching = false; p2.search = null; p2.peek = [];
         L(s, who, `${pn(s, who)} ne trouve rien et arrête de chercher.`, [], 'sys');
-        if (sp2 && sp2.fgThen && sp2.fgThen.ref) fgSearchThen(s, sp2.fgThen);
+        if (sp2 && sp2.fgThen && sp2.fgThen.ref) fgSearchThen(s, sp2.fgThen, sp2.pickedIds);
         return true;
       }
       case 'searchPick': { // Opposition Agent : c'est le contrôleur de l'Agent qui choisit
