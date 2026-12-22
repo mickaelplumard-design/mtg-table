@@ -53693,5 +53693,36 @@ t('The Flood of Mars : attaque → marqueur flood ; une créature ciblée devien
   if (MT.Rules.isType(s2, s2.cards[mountain], 'Island')) return 'un terrain non ciblé est devenu une Island';
   return true;
 });
+// The Infamous Cruelclaw : « Whenever this creature deals combat damage to a player, exile cards from the top
+// of your library until you exile a nonland card. You may cast that card by discarding a card rather than
+// paying its mana cost. » — Forge DigUntil (RememberFound) puis Play Optional avec PlayCost$ Discard<1/Card>.
+t('The Infamous Cruelclaw : blessures de combat → exil jusqu’à une carte non-terrain, puis lancer en défaussant une carte', () => {
+  const cov = MT.Rules.coverage(db, k('The Infamous Cruelclaw'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const cruel = H.add(s, 'A', k('The Infamous Cruelclaw'), 'battlefield');
+  const fodder = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const f1 = H.add(s, 'A', k('Forest'), 'library');
+  const f2 = H.add(s, 'A', k('Island'), 'library');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: cruel, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const life0 = s.players.B.life;
+  s.turn.step = 'combat'; s.turn.phase = 'combat';
+  MT.Rules._combatDamage(s, false);
+  H.resolve(s);
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  if ((s.log || []).some((l) => l.kind === 'manual')) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 6));
+  if (s.players.B.life !== life0 - 3) return 'vie de B = ' + s.players.B.life + ' (' + (life0 - 3) + ' attendue)';
+  if (MT.State._.locate(s, f1).zone !== 'exile' || MT.State._.locate(s, f2).zone !== 'exile' || MT.State._.locate(s, bear).zone !== 'exile' && MT.State._.locate(s, bear).zone !== 'battlefield')
+    return 'exil des cartes révélées : ' + JSON.stringify([MT.State._.locate(s, f1).zone, MT.State._.locate(s, f2).zone, MT.State._.locate(s, bear).zone]);
+  if (MT.State._.locate(s, fodder).zone !== 'graveyard') return 'la carte défaussée (coût) est en ' + MT.State._.locate(s, fodder).zone;
+  if (MT.State._.locate(s, bear).zone !== 'battlefield') return 'Grizzly Bears non lancée : ' + MT.State._.locate(s, bear).zone + ' | ' + JSON.stringify(H.log(s, 8));
+  if (s.cards[bear].ctrl !== 'A') return 'Grizzly Bears contrôle ' + s.cards[bear].ctrl;
+  if ((s.cards[cruel].fgMem || []).length) return 'Remembered non vidé : ' + JSON.stringify(s.cards[cruel].fgMem);
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
