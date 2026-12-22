@@ -56095,5 +56095,76 @@ t("The Mouth of Sauron : meule 3 puis amasse Orcs X (X = éphémères/rituels du
   return true;
 });
 
+// Friday — Greatsword of Tyr : « Whenever equipped creature attacks, put a +1/+1 counter on it and tap up to
+// one target creature defending player controls. » Forge : le nœud Tap porte TargetsWithDefinedController$
+// TriggeredDefendingPlayer (paramètre Tap inconnu → tout le déclencheur retombait sur le texte, ✋).
+t('Greatsword of Tyr : la créature équipée qui attaque reçoit +1/+1 et engage une créature du joueur défenseur', () => {
+  const kg = 'test:greatsword';
+  const db2 = Object.assign({}, db);
+  db2[kg] = {
+    key: kg, name: 'Greatsword of Tyr', type: 'Artifact — Equipment', cost: '{1}{W}', cmc: 2, power: null, toughness: null,
+    text: "Whenever equipped creature attacks, put a +1/+1 counter on it and tap up to one target creature defending player controls.\nEquip {W} ({W}: Attach to target creature you control. Equip only as a sorcery.)",
+    layout: 'normal', faces: null,
+    forge: 'Name:Greatsword of Tyr\nManaCost:1 W\nTypes:Artifact Equipment\nT:Mode$ Attacks | ValidCard$ Card.AttachedBy | Execute$ TrigPut | TriggerDescription$ Whenever equipped creature attacks, put a +1/+1 counter on it and tap up to one target creature defending player controls.\nSVar:TrigPut:DB$ PutCounter | Defined$ TriggeredAttackerLKICopy | CounterType$ P1P1 | CounterNum$ 1 | SubAbility$ DBTap\nSVar:DBTap:DB$ Tap | ValidTgts$ Creature | TargetsWithDefinedController$ TriggeredDefendingPlayer | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Select up to one target creature defending player controls\nK:Equip:W',
+  };
+  const cov = MT.Rules.coverage(db2, kg);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game';
+    const eq = H.add(s, 'A', kg, 'battlefield');
+    const att = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[eq].attachedTo = att;
+    const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const theirs2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.combat = { attackers: { [att]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+    return { s, eq, att, mine, theirs, theirs2 };
+  };
+  const nomC = (s, id) => ((db2[s.cards[id] && s.cards[id].key] || {}).name || '?') + '/' + (s.cards[id] ? s.cards[id].ctrl : '?');
+  // 1) ciblage : seules les créatures du joueur défenseur (B) sont proposées
+  let { s, eq, att, mine, theirs, theirs2 } = setup();
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[att], tgt: 'B' });
+  if (!s.stack.length) return 'déclencheur absent : ' + H.log(s, 8);
+  const it = s.stack[s.stack.length - 1];
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((o) => o.id);
+  if (!cands.includes(theirs) || !cands.includes(theirs2)) return 'les créatures du défenseur doivent être proposées : ' + JSON.stringify(cands.map((id) => nomC(s, id)));
+  if (cands.includes(mine) || cands.includes(att) || cands.includes(eq)) return 'cible hors du joueur défenseur proposée : ' + JSON.stringify(cands.map((id) => nomC(s, id)));
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: theirs }] });
+  H.resolve(s);
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  if (((s.cards[att].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur +1/+1 sur la créature équipée : ' + JSON.stringify(s.cards[att].counters || {}) + ' — ' + H.log(s, 10);
+  if (!s.cards[theirs].tapped) return 'la créature du défenseur n’est pas engagée';
+  if (s.cards[theirs2].tapped) return 'une autre créature du défenseur a été engagée à tort';
+  if (H.log(s, 40).some((l) => l.includes('✋'))) return 'ligne ✋ : ' + H.log(s, 40).filter((l) => l.includes('✋')).join(' | ');
+  // 2) « jusqu’à une » : sans cible choisie, le marqueur est posé et rien n’est engagé
+  ({ s, eq, att, mine, theirs, theirs2 } = setup());
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[att], tgt: 'B' });
+  const it2 = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [] });
+  H.resolve(s);
+  if (((s.cards[att].counters || {})['+1/+1'] || 0) !== 1) return 'sans cible : le marqueur +1/+1 n’est pas posé — ' + H.log(s, 10);
+  if (s.cards[theirs].tapped || s.cards[theirs2].tapped) return 'sans cible : une créature a été engagée à tort';
+  // 3) un attaquant non équipé ne déclenche rien
+  ({ s, eq, att, mine, theirs, theirs2 } = setup());
+  const before = (s.stack || []).length;
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[mine], tgt: 'B' });
+  if ((s.stack || []).length !== before) return 'déclencheur à tort pour une créature non équipée';
+  // 4) le défenseur ne contrôle aucune créature : « jusqu’à une » → la capacité se résout quand même (+1/+1)
+  {
+    const s2 = H.game(db2); s2.phase = 'game';
+    const eq2 = H.add(s2, 'A', kg, 'battlefield');
+    const att2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+    s2.cards[eq2].attachedTo = att2;
+    s2.combat = { attackers: { [att2]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+    MT.Rules._fg.fire(s2, 'F:Attacks', { card: s2.cards[att2], tgt: 'B' });
+    if (!s2.stack.length) return 'défenseur sans créature : déclencheur ignoré — ' + H.log(s2, 8);
+    MT.Rules.action(s2, 'A', { type: 'setTargets', sid: s2.stack[s2.stack.length - 1].sid, targets: [] });
+    H.resolve(s2);
+    if (((s2.cards[att2].counters || {})['+1/+1'] || 0) !== 1) return 'défenseur sans créature : marqueur +1/+1 absent — ' + H.log(s2, 10);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
