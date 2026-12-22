@@ -52835,5 +52835,66 @@ t("Planar Nexus : tous les types de terrain non-base (Gate, Locus, Cave…) — 
   if (sans !== 3 || avec !== 4) return `Basilisk Gate devait donner +1/+1 (3/3) puis +2/+2 (4/4) avec Planar Nexus Gate, vu ${sans} puis ${avec}`;
   return true;
 });
+// Possibility Storm : sort lancé depuis la main exilé, fouille jusqu'à une carte partageant un type de carte avec
+// lui (sharesCardTypeWith TriggeredCardLKICopy), lancement gratuit facultatif (Play Controller$ TriggeredCardController),
+// puis toutes les cartes exilées avec l'enchantement (Imprint$ / ImprintRevealed$) au fond de la bibliothèque en ordre aléatoire.
+t('Possibility Storm : exil du sort, fouille par type partagé, lancement gratuit facultatif, puis tout au fond', () => {
+  const key = k('Possibility Storm');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // 1) A lance Llanowar Elves (créature) : Forest (terrain) révélé et écarté, Grizzly Bears (créature) trouvé et lancé
+  let s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'library');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const elves = H.add(s, 'A', k('Llanowar Elves'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: elves, free: true });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'battlefield' || s.cards[bears].ctrl !== 'A') return 'Grizzly Bears pas lancé depuis l’exil (zone ' + H.zone(s, bears) + ')';
+  if (H.zone(s, elves) !== 'library') return 'Llanowar Elves pas mis au fond (zone ' + H.zone(s, elves) + ')';
+  if (H.zone(s, forest) !== 'library') return 'Forest pas mis au fond (zone ' + H.zone(s, forest) + ')';
+  if (s.players.A.zones.exile.length) return 'exil non vidé : ' + s.players.A.zones.exile.length;
+  if (s.players.A.zones.library.length !== 2) return 'bibliothèque de A = ' + s.players.A.zones.library.length + ' (2 attendu)';
+  if (s.stack.length) return 'pile non vide';
+  if ((s.choices || []).length) return 'question restée en attente';
+  if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » dans le journal';
+  // 2) Refus : la carte trouvée reste en exil puis part quand même au fond (toutes les cartes exilées avec l'enchantement)
+  s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  const forest2 = H.add(s, 'A', k('Forest'), 'library');
+  const bears2 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const elves2 = H.add(s, 'A', k('Llanowar Elves'), 'hand');
+  const oldYes = H.yes; H.yes = false;
+  try { H.act(s, 'A', { type: 'cast', id: elves2, free: true }); H.resolve(s); } finally { H.yes = oldYes; }
+  for (const [id, nm] of [[forest2, 'Forest'], [bears2, 'Grizzly Bears'], [elves2, 'Llanowar Elves']]) {
+    if (H.zone(s, id) !== 'library') return 'refus : ' + nm + ' pas au fond (zone ' + H.zone(s, id) + ')';
+  }
+  if (s.players.A.zones.exile.length) return 'refus : exil non vidé : ' + s.players.A.zones.exile.length;
+  if ((s.choices || []).length) return 'refus : question restée en attente';
+  // 3) Type partagé + joueur du déclencheur : B lance Lightning Bolt (éphémère) ; Forest (terrain) et Grizzly Bears
+  //    (créature) ne partagent pas le type, Dark Ritual (éphémère) oui ; la question est posée à B, pas au contrôleur
+  s = H.game(db);
+  H.add(s, 'A', key, 'battlefield');
+  const f3 = H.add(s, 'B', k('Forest'), 'library');
+  const g3 = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const dr = H.add(s, 'B', k('Dark Ritual'), 'library');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  for (let i = 0; i < 30 && s.stack.length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'B', { type: 'pass' });
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'fgPlayAsk');
+  if (!ch) return 'aucune question « lancer sans payer » pour le sort de B';
+  if (ch.pid !== 'B') return 'question posée à ' + ch.pid + ' (B attendu)';
+  if (ch.op.id !== dr) return 'carte trouvée ≠ Dark Ritual (id ' + ch.op.id + ', le type partagé avec Lightning Bolt)';
+  H.resolve(s);
+  for (const [id, nm] of [[f3, 'Forest'], [g3, 'Grizzly Bears'], [bolt, 'Lightning Bolt']]) {
+    if (H.zone(s, id) !== 'library') return nm + ' pas au fond (zone ' + H.zone(s, id) + ')';
+  }
+  if (H.zone(s, dr) !== 'graveyard') return 'Dark Ritual pas résolu (zone ' + H.zone(s, dr) + ')';
+  if ((s.choices || []).length) return 'question restée en attente (B)';
+  if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » dans le journal (B)';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

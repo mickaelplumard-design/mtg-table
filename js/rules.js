@@ -1064,6 +1064,7 @@
         if ((m = x.match(/^sharesCardTypeWith (.+)$/))) {
           const ref = m[1] === 'RememberedCard' ? (src && (src.fgMem || []).map((id) => s.cards[id])[0])
             : /^Imprinted/.test(m[1]) ? fgImpSet(s, src, /ExiledWithSource/.test(m[1]))[0] // Semblance Anvil : réduction pour les sorts partageant un type avec la carte empreinte
+            : /^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)$/.test(m[1]) ? (o.trigId != null && (s.cards[o.trigId] || (o.trigKey && { key: o.trigKey }))) // Possibility Storm : partager un type avec le sort du déclencheur
             : (src && s.cards[src.id]);
           if (!ref) return false;
           const ty = (y) => String(info(s.db, y).type).split('—')[0].split(/\s+/).filter((w) => /^(Artifact|Creature|Enchantment|Land|Planeswalker|Instant|Sorcery|Battle)$/.test(w));
@@ -9381,7 +9382,7 @@
     Bookkeeping: ['ForgetImprinted', 'NoteCards', 'RememberObjects', 'ForgetObjects'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'Attacking', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound', 'GainControl',
-      'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound', 'ForgetOtherRemembered', 'NoMoveRevealed'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
+      'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound', 'ForgetOtherRemembered', 'NoMoveRevealed', 'ImprintRevealed'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing) ; ImprintRevealed : Possibility Storm
     Attach: ['Object', 'Choices', 'ChoiceTitle', 'RememberAttached'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled', 'PlayerTurn'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'Replacements', 'Planeswalker', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer', 'TargetsWithDefinedController', 'IfDesc', 'Exhaust'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AddAllCreatureTypes', 'Abilities', 'Planeswalker'],
@@ -11203,7 +11204,7 @@
       if (p.PresentDefined && !String(p.PresentDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.PresentDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')
         && !(api === 'DealDamage' && /^(?:TargetedController|ParentTargetedController)$/.test(p.OptionalDecider))) return 'optionnel ' + p.OptionalDecider;
-      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredDefendingPlayer|Player\.EnchantedBy)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
+      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCardController|TriggeredDefendingPlayer|Player\.EnchantedBy)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       // Attach « Object$ Valid <filtre> » : « you may attach any number of Equipment you control to target creature you control »
       // (Beatrix, Loyal General) — les objets à attacher sont les permanents qui correspondent au filtre.
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)
@@ -13525,7 +13526,7 @@
             if (ids.length) L(s, ctrl, `${ids.length} carte(s) révélée(s) mise(s) au-dessous de la bibliothèque${p.RandomOrder === 'True' ? ' dans un ordre aléatoire' : ''} (§0).`, [me.key], 'sys');
             break;
           }
-          if (api === 'ChangeZoneAll' && from === 'exile' && to === 'library' && /IsRemembered/.test(p.ChangeType || '')) { // « put them on top / on the bottom of your library in any order » (Scroll Rack, Dazzling Sphinx)
+          if (api === 'ChangeZoneAll' && from === 'exile' && to === 'library' && /IsRemembered/.test(p.ChangeType || '') && p.LibraryPosition !== '-1') { // « put them on top of your library in any order » (Scroll Rack) ; LibraryPosition$ -1 (Possibility Storm, Tibalt's Trickery…) = au fond, traité par la voie générique ci-dessous
             const ids = ((me && me.fgMem) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'exile' && fgValid(s, me, fgNoRem(p.ChangeType), { card: s.cards[id] }));
             const byO = {}; for (const id of ids) (byO[s.cards[id].owner] = byO[s.cards[id].owner] || []).push(id);
             const os = Object.keys(byO); if (!os.length) break;
@@ -14060,7 +14061,7 @@
             for (const id of P.zones.library) {
               if (minTot ? tot >= minTot : found.length >= want) break;
               revealed.push(id);
-              if (fgValid(s, me, p.Valid || 'Card', { card: s.cards[id], trigSrcs: it.ctxSrcs, sacIds: it.sacIds, sacKey: it.sacKey })) { found.push(id); tot += (s.db[s.cards[id].key] || {}).cmc || 0; } else shown.push(id);
+              if (fgValid(s, me, p.Valid || 'Card', { card: s.cards[id], trigSrcs: it.ctxSrcs, sacIds: it.sacIds, sacKey: it.sacKey, trigId: it.ctxId })) { found.push(id); tot += (s.db[s.cards[id].key] || {}).cmc || 0; } else shown.push(id);
             }
             if (!revealed.length) { L(s, caster, `${pn(s, who)} n'a pas de bibliothèque à révéler.`, [], 'sys'); return; }
             // Forge : sans « FoundDestination », les cartes trouvées restent parmi les révélées et partent
@@ -14110,6 +14111,7 @@
             if (p.RememberFound === 'True') me.fgMem = (me.fgMem || []).concat(found);
             if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(fd ? shown : revealed);
             if (p.ImprintFound === 'True' && me) for (const id of found) { const cf = s.cards[id]; me.fgImp = ((me.fgImp || []).filter((x) => x !== id)).concat(id); if (cf && zoneOf(s, id) === 'exile') cf.exBy = me.id; }
+            if (p.ImprintRevealed === 'True' && me) for (const id of revealed) { const cf = s.cards[id]; me.fgImp = ((me.fgImp || []).filter((x) => x !== id)).concat(id); if (cf && zoneOf(s, id) === 'exile') cf.exBy = me.id; } // Possibility Storm : toutes les cartes révélées sont « exilées avec » la source
             if (p.Shuffle === 'True') St().shuffleLib(s, who);
           };
           let who = [];
@@ -14125,6 +14127,10 @@
               else if (t.ctrl && s.players[t.ctrl]) pids.push(t.ctrl);
             }
             who = [...new Set(pids)];
+          } else if (p.Defined === 'TriggeredCardController') {
+            // « that player exiles cards from the top of their library… » (Possibility Storm) : le joueur du déclencheur (le lanceur du sort)
+            const qq = it.ctxPid || (defd('TriggeredCardController')[0] || {}).pid;
+            who = qq && s.players[qq] ? [qq] : [];
           } else if (p.Defined && /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredDefendingPlayer)$/.test(p.Defined)) {
             // « that player reveals… » (Mirko Vosk) : le joueur du déclencheur (blessé, défenseur attaqué…)
             who = [...new Set(defd(p.Defined).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q) => q && s.players[q]))];
