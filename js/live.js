@@ -31,6 +31,7 @@
     audioPour: '',
     radioBloquee: false,
     muetRadio: false,
+    volumeRadio: 100,
     radioSignalee: false,
     voice: {
       active: false,
@@ -92,6 +93,36 @@
     const playing = !!x.playing && !!x.url;
     return { key: String(x.key || ''), name: String(x.name || ''), url: String(x.url || ''), playing, by: String(x.by || ''), at: Number(x.at) || 0 };
   }
+  // Volume de la radio sur cet appareil (0 à 100) : au minimum le son est coupé.
+  let dernierVolRadio = 70;
+  function volumeRadioNumerique() { return Math.max(0, Math.min(100, Math.round(Number(etat.volumeRadio) || 0))); }
+  function appliquerVolumeAudio() {
+    if (!etat.audio) return;
+    const v = volumeRadioNumerique();
+    try { etat.audio.volume = v / 100; } catch (e) { /* ignore */ }
+    etat.audio.muted = v <= 0;
+  }
+  function sauverVolumeRadio() {
+    try {
+      localStorage.setItem('mt.radioVol', String(volumeRadioNumerique()));
+      localStorage.setItem('mt.radioMuet', etat.muetRadio ? '1' : '0');
+    } catch (e) { /* ignore */ }
+  }
+  function reglerVolumeRadio(v, opts) {
+    const o = opts || {};
+    const n = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    etat.volumeRadio = n;
+    etat.muetRadio = n <= 0;
+    if (n > 0) dernierVolRadio = n;
+    sauverVolumeRadio();
+    appliquerVolumeAudio();
+    if (o.relancer && n > 0 && etat.radio.playing) {
+      if (!etat.audio) assurerAudio();
+      appliquerVolumeAudio();
+      if (etat.audio && (etat.audio.paused || etat.radioBloquee)) { etat.radioSignalee = false; lancerSon(true); }
+    }
+    if (!o.silencieux) onChange();
+  }
   function memeRadio(a, b) {
     return a && b && a.key === b.key && a.url === b.url && a.playing === b.playing && a.by === b.by && a.at === b.at;
   }
@@ -102,7 +133,7 @@
   }
   function lancerSon(geste) {
     if (!etat.audio || !etat.radio.playing) return;
-    etat.audio.muted = !!etat.muetRadio;
+    appliquerVolumeAudio();
     let p;
     try { p = etat.audio.play(); } catch (e) { p = Promise.reject(e); }
     if (!p || typeof p.then !== 'function') return;
@@ -139,7 +170,7 @@
       a.src = n.url;
       a.load();
     }
-    a.muted = !!etat.muetRadio;
+    appliquerVolumeAudio();
     if (fluxChange || a.paused) lancerSon(false);
     if (change) onChange();
   }
@@ -153,7 +184,7 @@
     const a = assurerAudio();
     etat.audioPour = st.url;
     a.src = st.url;
-    a.muted = !!etat.muetRadio;
+    appliquerVolumeAudio();
     a.load();
     lancerSon(true);
     onChange();
@@ -171,25 +202,24 @@
   }
   function ecouterRadio() {
     if (!etat.radio.playing) return;
+    if (!(volumeRadioNumerique() > 0)) etat.volumeRadio = dernierVolRadio || 70;
     etat.muetRadio = false;
-    try { localStorage.setItem('mt.radioMuet', '0'); } catch (e) { /* ignore */ }
+    sauverVolumeRadio();
     const a = assurerAudio();
     if (etat.audioPour !== etat.radio.url) { etat.audioPour = etat.radio.url; a.src = etat.radio.url; a.load(); }
-    a.muted = false;
+    appliquerVolumeAudio();
     etat.radioSignalee = false;
     lancerSon(true);
     onChange();
   }
   function basculerMuetRadio() {
-    etat.muetRadio = !etat.muetRadio;
-    try { localStorage.setItem('mt.radioMuet', etat.muetRadio ? '1' : '0'); } catch (e) { /* ignore */ }
-    if (etat.audio) etat.audio.muted = !!etat.muetRadio;
-    if (!etat.muetRadio && etat.radio.playing && etat.audio && etat.audio.paused) { etat.radioSignalee = false; lancerSon(true); }
-    onChange();
+    if (volumeRadioNumerique() > 0) { dernierVolRadio = volumeRadioNumerique(); reglerVolumeRadio(0); }
+    else reglerVolumeRadio(dernierVolRadio || 70);
   }
   // Si le navigateur a bloqué le son à l'arrivée de la radio, le premier geste (toucher/clavier) le relance.
   function debloquerAuGeste() {
     if (!etat.radio.playing || !etat.radioBloquee) return;
+    if (!(volumeRadioNumerique() > 0)) return; // coupé volontairement au minimum
     ecouterRadio();
   }
   window.addEventListener('pointerdown', debloquerAuGeste, { capture: true, passive: true });
@@ -459,7 +489,7 @@
     arreterAudio();
     if (sourceSite) { try { sourceSite.close(); } catch (e) { /* ignore */ } sourceSite = null; }
     etat.pseudo = '';
-    etat.muetRadio = false;
+    etat.muetRadio = etat.volumeRadio <= 0;
     etat.radioBloquee = false;
     etat.voice.error = '';
     etat.voice.members = [];
@@ -488,6 +518,7 @@
       playing: etat.radio.playing,
       bloquee: etat.radioBloquee,
       muet: etat.muetRadio,
+      volume: volumeRadioNumerique(),
     };
   }
 
@@ -515,7 +546,7 @@
     etatVocal, etatRadio, monId: monId,
     stations: () => STATIONS.slice(),
     rejoindreVocal, quitterVocal, basculerMute,
-    choisirRadio, couperRadio, ecouterRadio, basculerMuetRadio,
+    choisirRadio, couperRadio, ecouterRadio, basculerMuetRadio, reglerVolumeRadio,
     setChangeHandler(fn) { etat.onChange = typeof fn === 'function' ? fn : null; },
     setNotifier(fn) { etat.notifier = typeof fn === 'function' ? fn : null; },
     // Pour les tests / diagnostics uniquement
@@ -524,6 +555,12 @@
   // Le direct site est disponible tout de suite (même avant de créer/rejoindre une salle).
   etat.net = siteNet;
   try { etat.pseudo = String(localStorage.getItem('mt.name') || ''); } catch (e) { /* ignore */ }
-  try { etat.muetRadio = localStorage.getItem('mt.radioMuet') === '1'; } catch (e) { /* ignore */ }
+  try {
+    const vStored = localStorage.getItem('mt.radioVol');
+    if (vStored != null && vStored !== '') etat.volumeRadio = Math.max(0, Math.min(100, Math.round(Number(vStored) || 0)));
+    else etat.volumeRadio = localStorage.getItem('mt.radioMuet') === '1' ? 0 : 100;
+    if (etat.volumeRadio > 0) dernierVolRadio = etat.volumeRadio;
+    etat.muetRadio = etat.volumeRadio <= 0;
+  } catch (e) { /* ignore */ }
   connecterSite();
 })();

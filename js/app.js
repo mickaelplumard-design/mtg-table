@@ -7051,6 +7051,10 @@
       if (it.colors) {
         return `<div class="menu-colpick">${it.colors.map((c) => { menuItems.push(c.fn); return `<span class="sw${c.on ? ' on' : ''}" role="button" tabindex="0" data-mi="${menuItems.length - 1}" style="--c:${esc(c.c)}" title="Choisir cette couleur · ${esc(c.c)}" aria-label="Choisir la couleur ${esc(c.c)}"></span>`; }).join('')}</div>`;
       }
+      if (it.slider != null) {
+        const val = Math.max(0, Math.min(100, Math.round(Number(it.value) || 0)));
+        return `<div class="it sld" data-sld="${esc(it.slider)}"><div class="sld-top"><span>${manaTxt(it.label)}</span><b class="sld-val">${val > 0 ? val + ' %' : 'Coupé'}</b></div><input type="range" min="0" max="100" step="1" value="${val}" style="--v:${val}%" aria-label="${esc(it.label)}" data-sl="${esc(it.slider)}">${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
+      }
       menuItems.push(it.fn);
       if (it.check != null) return `<div class="it chk ${it.check ? 'on' : ''} ${it.cls || ''}" data-mi="${menuItems.length - 1}"${it.close ? ' data-close="1"' : ''}><span class="cbx"></span><span>${manaTxt(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
       return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}"${it.close ? ' data-close="1"' : ''}>${it.html || manaTxt(it.label)}</div>`;
@@ -7094,11 +7098,13 @@
   function jouerMotifSon(cle) {
     const motif = MOTIFS_SON[cle];
     if (!motif) return;
+    const vol = volumeSons();
+    if (vol <= 0) return;
     const ac = contexteSon();
     if (!ac) return;
     try {
       const sortie = ac.createGain();
-      sortie.gain.value = 0.6;
+      sortie.gain.value = 0.6 * (vol / 100);
       sortie.connect(ac.destination);
       const t0 = ac.currentTime + 0.015;
       for (const n of motif.notes) {
@@ -7119,7 +7125,23 @@
   // Autorise le navigateur à jouer les sons au premier geste (iPhone/Safari l'exige).
   window.addEventListener('pointerdown', () => { if (sonsDuJeuActifs()) { try { contexteSon(); } catch (e) { /* ignore */ } } }, { capture: true, passive: true });
   window.addEventListener('keydown', () => { if (sonsDuJeuActifs()) { try { contexteSon(); } catch (e) { /* ignore */ } } }, { capture: true });
-  function sonsDuJeuActifs() { return LS.get('mt.sonsActifs', true) !== false; }
+  function volumeSons() {
+    const stored = LS.get('mt.sonVol', null);
+    if (stored != null) return Math.max(0, Math.min(100, Math.round(Number(stored) || 0)));
+    return LS.get('mt.sonsActifs', true) === false ? 0 : 100;
+  }
+  function sonsDuJeuActifs() { return volumeSons() > 0; }
+  // Volume des sons du jeu (0 à 100) : au minimum les sons sont coupés.
+  function reglerVolumeSons(v, opts) {
+    const o = opts || {};
+    const n = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    LS.set('mt.sonVol', n);
+    LS.set('mt.sonsActifs', n > 0);
+    if (o.ecouter && n > 0) {
+      const k = motifChoisiSon('tour');
+      if (k && k !== 'aucun') jouerMotifSon(k);
+    }
+  }
   function motifChoisiSon(type) {
     const cle = type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour';
     const def = type === 'prio' ? SON_DEFAUT.prio : SON_DEFAUT.tour;
@@ -7154,7 +7176,7 @@
       }
     } else sonPrioVu = '';
   }
-  try { if (window.__mt) window.__mt.sons = { jouer: jouerMotifSon, signaux: signauxSons, reinit: reinitialiserSonsJeu, motifs: MOTIFS_SON, defauts: SON_DEFAUT }; } catch (e) { /* ignore */ }
+  try { if (window.__mt) window.__mt.sons = { jouer: jouerMotifSon, signaux: signauxSons, reinit: reinitialiserSonsJeu, motifs: MOTIFS_SON, defauts: SON_DEFAUT, volume: volumeSons, reglerVolume: reglerVolumeSons }; } catch (e) { /* ignore */ }
 
   // Menu ⚙ : le même dans le bandeau de la partie et dans celui du salon (texte, zoom, couleur).
   // En salon, seules les options utiles hors partie sont proposées.
@@ -7188,7 +7210,8 @@
         items.push({ label: rad.playing ? 'En cours : ' + rad.name : 'Aucune radio lancée', hint: 'La radio est commune à tout le site.', cls: 'dim', fn: () => {} });
         if (rad.playing) {
           if (rad.bloquee) items.push({ check: false, label: '▶ Écouter la radio', hint: 'Le navigateur a bloqué le son : touche ici pour l’autoriser.', fn: () => live.ecouterRadio() });
-          else items.push({ check: !rad.muet, label: 'Son de la radio', hint: rad.muet ? 'Coupé sur cet appareil.' : 'Actif sur cet appareil.', fn: () => live.basculerMuetRadio() });
+          const volR = rad.volume != null ? rad.volume : (rad.muet ? 0 : 100);
+          items.push({ slider: 'radio', label: 'Volume de la radio', value: volR, hint: 'Au minimum, le son est coupé sur cet appareil.' });
         }
         for (const st of live.stations()) items.push({ check: rad.playing && rad.key === st.key, cls: 'radio', label: st.name, hint: st.hint || '', fn: () => live.choisirRadio(st.key) });
         if (rad.playing) items.push({ label: '⏹ Couper la radio (tout le site)', fn: () => live.couperRadio() });
@@ -7222,21 +7245,18 @@
       // Petits sons : début de mon tour et priorité reçue pendant le tour adverse
       items.push(fold('sons', '🔔 Sons', 0));
       if (optFoldOpen('sons')) {
-        const actifs = sonsDuJeuActifs();
-        items.push({ check: actifs, label: 'Sons du jeu', hint: 'Un petit son quand c’est ton tour et quand tu reçois la priorité.', fn: () => { LS.set('mt.sonsActifs', !actifs); } });
-        if (actifs) {
-          const listeSon = (type, titre) => {
-            const choisi = motifChoisiSon(type);
-            items.push(fold('sons.' + type, titre, 1, true));
-            items.push({ label: '▶ Écouter', hint: 'Joue le son sélectionné.', fn: () => { if (choisi && choisi !== 'aucun') jouerMotifSon(choisi); } });
-            for (const [k, motif] of Object.entries(MOTIFS_SON)) {
-              items.push({ check: choisi === k, cls: 'radio', label: motif.label, hint: motif.hint, fn: () => { LS.set(type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour', k); jouerMotifSon(k); } });
-            }
-            items.push({ check: choisi === 'aucun', cls: 'radio', label: 'Aucun son', hint: 'Silencieux pour ce cas.', fn: () => { LS.set(type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour', 'aucun'); } });
-          };
-          listeSon('tour', 'Son de mon tour');
-          listeSon('prio', 'Son de priorité');
-        }
+        items.push({ slider: 'sons', label: 'Volume des sons', value: volumeSons(), hint: 'Au minimum, les sons sont coupés.' });
+        const listeSon = (type, titre) => {
+          const choisi = motifChoisiSon(type);
+          items.push(fold('sons.' + type, titre, 1, true));
+          items.push({ label: '▶ Écouter', hint: 'Joue le son sélectionné.', fn: () => { if (choisi && choisi !== 'aucun') jouerMotifSon(choisi); } });
+          for (const [k, motif] of Object.entries(MOTIFS_SON)) {
+            items.push({ check: choisi === k, cls: 'radio', label: motif.label, hint: motif.hint, fn: () => { LS.set(type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour', k); jouerMotifSon(k); } });
+          }
+          items.push({ check: choisi === 'aucun', cls: 'radio', label: 'Aucun son', hint: 'Silencieux pour ce cas.', fn: () => { LS.set(type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour', 'aucun'); } });
+        };
+        listeSon('tour', 'Son de mon tour');
+        listeSon('prio', 'Son de priorité');
       }
       items.push(fold('play', '🎲 Plateau et tour', 0));
       if (optFoldOpen('play')) {
@@ -7297,6 +7317,28 @@
       MT.Live.setNotifier((msg) => { try { toast(msg); } catch (e) { /* ignore */ } });
     }
   } catch (e) { /* ignore */ }
+  menu.addEventListener('input', (e) => {
+    const sl = e.target && e.target.closest ? e.target.closest('input[type=range][data-sl]') : null;
+    if (!sl) return;
+    e.stopPropagation();
+    const val = Math.max(0, Math.min(100, Math.round(Number(sl.value) || 0)));
+    const row = sl.closest('.it.sld');
+    const b = row && row.querySelector('.sld-val');
+    if (b) b.textContent = val > 0 ? val + ' %' : 'Coupé';
+    try { sl.style.setProperty('--v', val + '%'); } catch (e2) { /* ignore */ }
+    if (sl.dataset.sl === 'radio') {
+      if (MT.Live && typeof MT.Live.reglerVolumeRadio === 'function') MT.Live.reglerVolumeRadio(val, { silencieux: true });
+    } else if (sl.dataset.sl === 'sons') reglerVolumeSons(val);
+  });
+  menu.addEventListener('change', (e) => {
+    const sl = e.target && e.target.closest ? e.target.closest('input[type=range][data-sl]') : null;
+    if (!sl) return;
+    e.stopPropagation();
+    const val = Math.max(0, Math.min(100, Math.round(Number(sl.value) || 0)));
+    if (sl.dataset.sl === 'radio') {
+      if (MT.Live && typeof MT.Live.reglerVolumeRadio === 'function') MT.Live.reglerVolumeRadio(val, { relancer: true });
+    } else if (sl.dataset.sl === 'sons') reglerVolumeSons(val, { ecouter: true });
+  });
   menu.addEventListener('click', (e) => {
     const fold = e.target.closest('[data-fold]');
     if (fold) { e.stopPropagation(); toggleOptFold(fold.dataset.fold); rerendreOptions(); return; }
