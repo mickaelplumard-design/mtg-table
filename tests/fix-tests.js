@@ -50798,5 +50798,63 @@ t('Friday : Tectonic Instability — TriggeredCard.sharesControllerWith (terrain
   return true;
 });
 
+// Friday — Tempting Wurm : « each opponent may put any number of artifact, creature, enchantment, and/or land
+// cards from their hand onto the battlefield » (RepeatEach Player.Opponent → ChangeZone | Origin$ Hand |
+// Destination$ Battlefield | DefinedPlayer$ Remembered | ChangeNum$ X, X = Count$ValidHand …RememberedPlayerCtrl).
+// Chaque adversaire est interrogé l'un après l'autre, peut choisir un sous-ensemble (« any number ») et les
+// cartes arrivent sous son contrôle ; les types hors filtre (éphémère) sont refusés.
+const twKey = 'x:tempting-wurm';
+const twDb = Object.assign({}, db, {
+  [twKey]: {
+    key: twKey, name: 'Tempting Wurm', nameFr: null, type: 'Creature — Wurm', cost: '{1}{G}', cmc: 2, power: '5', toughness: '5',
+    text: 'When this creature enters, each opponent may put any number of artifact, creature, enchantment, and/or land cards from their hand onto the battlefield.', textFr: null, layout: 'normal', img: null,
+    forge: ['Name:Tempting Wurm', 'ManaCost:1 G', 'Types:Creature Wurm', 'PT:5/5',
+      'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ EachOpponent | TriggerDescription$ When CARDNAME enters, each opponent may put any number of artifact, creature, enchantment, and/or land cards from their hand onto the battlefield.',
+      'SVar:EachOpponent:DB$ RepeatEach | RepeatPlayers$ Player.Opponent | RepeatSubAbility$ TemptingChange',
+      'SVar:TemptingChange:DB$ ChangeZone | Origin$ Hand | Destination$ Battlefield | ChangeType$ Artifact,Creature,Enchantment,Land | DefinedPlayer$ Remembered | ChangeNum$ X',
+      'SVar:X:Count$ValidHand Artifact.RememberedPlayerCtrl,Creature.RememberedPlayerCtrl,Enchantment.RememberedPlayerCtrl,Land.RememberedPlayerCtrl'].join('\n'),
+  },
+});
+
+t('Friday — Tempting Wurm : chaque adversaire pose toute sa main valide, l’un après l’autre', () => {
+  const cov = MT.Rules.coverage(twDb, twKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture Tempting Wurm : ' + JSON.stringify(gaps);
+  const s = H.game3(twDb);
+  const w = H.add(s, 'A', twKey, 'hand');
+  const bArt = H.add(s, 'B', k('Sol Ring'), 'hand');
+  const bLand = H.add(s, 'B', k('Forest'), 'hand');
+  const bBolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const cBears = H.add(s, 'C', k('Grizzly Bears'), 'hand');
+  const cRing = H.add(s, 'C', k('Sol Ring'), 'hand');
+  const cFla = H.add(s, 'C', k('Mana Flare'), 'hand');
+  MT.State._.moveCard(s, 'A', w, { zone: 'battlefield', pid: 'A' }, true);
+  if (!(s.stack || []).length) return 'aucun déclencheur pour l’arrivée de Tempting Wurm';
+  H.resolve(s);
+  if (!s.players.B.search || s.players.B.search.zone !== 'hand') return 'fenêtre de main de B attendue';
+  if (s.players.B.search.n !== 2) return 'n attendu = 2 cartes valides chez B, obtenu ' + s.players.B.search.n;
+  if (s.players.C.search) return 'C ne doit pas être interrogé avant B';
+  H.act(s, 'B', { type: 'searchPick', id: bBolt });
+  if (!s.players.B.search || !s.players.B.zones.hand.includes(bBolt)) return 'un éphémère ne doit pas être accepté';
+  H.act(s, 'B', { type: 'searchPick', id: bArt });
+  if (!s.players.B.zones.battlefield.includes(bArt)) return 'l’artefact de B doit arriver sur le champ de bataille';
+  if (s.players.C.search) return 'C ne doit pas être interrogé avant que B ait fini ses choix';
+  H.act(s, 'B', { type: 'searchPick', id: bLand });
+  if (s.players.B.search) return 'la fenêtre de B devait se fermer après toutes ses cartes valides';
+  if (!s.players.B.zones.battlefield.includes(bLand)) return 'le terrain de B doit arriver';
+  if (s.cards[bArt].ctrl !== 'B' || s.cards[bLand].ctrl !== 'B') return 'les cartes de B arrivent sous le contrôle de B';
+  if (!s.players.C.search || s.players.C.search.zone !== 'hand') return 'fenêtre de main de C attendue';
+  if (s.players.C.search.n !== 3) return 'n attendu = 3 cartes valides chez C, obtenu ' + s.players.C.search.n;
+  H.act(s, 'C', { type: 'searchPick', id: cBears });
+  H.act(s, 'C', { type: 'searchPick', id: cFla });
+  if (s.players.C.search) H.act(s, 'C', { type: 'endLook' }); // any number : C peut renoncer au reste
+  if (s.players.C.search) return 'fenêtre de C restée ouverte';
+  if (!s.players.C.zones.battlefield.includes(cBears) || !s.players.C.zones.battlefield.includes(cFla)) return 'créature et enchantement de C arrivent';
+  if (!s.players.C.zones.hand.includes(cRing) || s.players.C.zones.battlefield.includes(cRing)) return 'C a renoncé : son artefact devait rester en main';
+  if (s.cards[cBears].ctrl !== 'C' || s.cards[cFla].ctrl !== 'C') return 'les cartes de C arrivent sous le contrôle de C';
+  if ((s.stack || []).length) return 'la pile devait être vide';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
