@@ -6765,7 +6765,7 @@
     if (loc.zone === 'graveyard') {
       if (own && land && (rm.gyLands || (p.gyCastPerm && p.gyCastPerm.land))) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
-      if (!own || land) { if (mp0 && (!land || mp0.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter, cost: mp0.cost, mayKey: mpMayKey }); if (land) fgMayWays(); return out; }
+      if (!own || land) { if (mp && (!land || mp.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp.anyTime, exileAfter: mp.exileAfter, cost: mp.cost, mayKey: mpMayKey }); if (land) fgMayWays(); return out; }
       if (rmk('selfGy')) {
         // « You may cast CARDNAME from your graveyard using its warp ability » (Timeline Culler) :
         // la permission ouvre le coût de warp, pas un lancement au coût de mana normal.
@@ -6774,7 +6774,7 @@
         else out.push({ alt: 'selfGy', via: 'depuis son cimetière' });
       }
       const fb = rmk('flashback'); if (fb) out.push({ alt: 'flashback', via: 'avec flashback', cost: fb.cost, exileAfter: true });
-      if (mp0) out.push({ alt: 'may', via: mp0.harmonize ? 'avec harmonisation' : mp0.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter || mp0.flashback || mp0.harmonize, cost: mp0.cost, mayKey: mpMayKey });
+      if (mp) out.push({ alt: 'may', via: mp.harmonize ? 'avec harmonisation' : mp.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp.anyTime, exileAfter: mp.exileAfter || mp.flashback || mp.harmonize, cost: mp.cost, mayKey: mpMayKey });
       const escR = i.rmods.filter((m) => m.k === 'escape'), es = escR.find((m) => m.land) || escR[0];
       if (es && p.zones.graveyard.length - 1 >= (es.n || 0)) out.push({ alt: 'escape', via: 'avec évasion', cost: es.cost, exileN: es.n || 0, exileLand: es.land || 0 });
       // Évasion accordée (Underworld Breach : coût de mana de la carte + exiler N autres cartes)
@@ -6802,7 +6802,7 @@
       const mpSub = (!mp0 || !mp0.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp0.ifSub + '\\b', 'i').test(info(s.db, o).type)))
         && (!mp0 || !mp0.selfType || new RegExp('\\b' + mp0.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
       const permanentOk = !mp0 || !mp0.permanentSpell || (!land && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type));
-      if (mp0 && mpSub && permanentOk && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey, maySrc: mp0.srcId, reduce: mp0.reduce });
+      if (mp && mpSub && permanentOk && (!land || mp.land) && !(mp.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp.lifeMV && !land), lifeMV: mp.lifeMV && !land, anyMana: mpAny, anyTime: mp.anyTime, cost: mp.cost, land, mayKey: mpMayKey, maySrc: mp.srcId, reduce: mp.reduce });
       const fo = rmk('foretell');
       if (c.foretold && c.owner === pid && s.turn && s.turn.n > c.foretold) {
         if (c.foretoldCost) out.push({ alt: 'foretell', via: 'prédite', cost: c.foretoldCost });
@@ -15073,6 +15073,11 @@
                 const tgt = (embId && s.cards[embId]) || me;
                 tgt.mayLate = { st, until, n: n0, ctrl }; continue;
               }
+              // « you may play one of those cards » (Fire Lord Ozai, Nashi) : sans MayPlayLimit$ explicite,
+              // la permission ne porte que sur UNE carte des cartes mémorisées (compteur partagé par cette
+              // activation d'effet — une seconde activation rouvre son propre quota).
+              const mayOne = !+(st.MayPlayLimit || 0) && /\b(?:play|cast)\s+(?:one|1)\s+of\s+(?:those|these)\b/i.test(String(st.Description || ''));
+              const limKey0 = (+(st.MayPlayLimit || 0) || mayOne) ? 'ml' + (s.nextId++) : null;
               for (const c of rem) {
               // « ImprintOnHost$ True » (Unstable Amulet) : l'effet empreint les cartes mémorisées sur l'hôte ; une
               // nouvelle empreinte (ou le départ de l'hôte, qui vide fgImp) annule la permission de jouer les précédentes.
@@ -15084,7 +15089,7 @@
               // « its owner may cast it » (EffectOwner$ TargetedOwner) : la permission appartient au
               // PROPRIÉTAIRE de la carte exilée, pas au contrôleur de l'effet (Aerial Extortionist).
               const mpPid = (/^(?:TargetedOwner|Owner)$/.test(String(own0 || '')) || /^Card\.?Owner$/i.test(String(st.MayPlayPlayer || ''))) && c.owner ? c.owner : ctrl;
-              const lim = +(st.MayPlayLimit || 0); const limKey = lim ? me.id + ':ml' : null;
+              const lim = mayOne ? 1 : +(st.MayPlayLimit || 0); const limKey = limKey0;
               const anyM = st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True';
               const freeOk = st.MayPlayWithoutManaCost === 'True';
               const prev = c.mayPlay && c.mayPlay.pid === mpPid ? c.mayPlay : null;

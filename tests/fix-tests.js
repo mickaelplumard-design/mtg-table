@@ -51970,5 +51970,46 @@ t('Ethereal Valkyrie : pioche puis exile face cachée une carte de la main, fore
   return true;
 });
 
+// Fire Lord Ozai : « {6}: Exile the top card of each opponent's library. Until end of turn, you may play one of
+// those cards without paying its mana cost. » (Dig Defined$ Opponent ChangeNum$ All → Effect MayPlay sans coût).
+// Le script porte « Triggers$ Play1,Play2 » (déclencheurs internes de nettoyage, absents du corpus) : sans les
+// tolérer, fgEff refusait l'effet et la permission de jouer gratuitement tombait en « à faire à la main ».
+t('Fire Lord Ozai : exiler le dessus de chaque adversaire, jouable gratuitement jusqu’à la fin du tour', () => {
+  const key = k('Fire Lord Ozai');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game3(db);
+  const oz = H.add(s, 'A', key, 'battlefield');
+  const bTop = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const cTop = H.add(s, 'C', k('Hill Giant'), 'library');
+  for (let n = 0; n < 6; n++) { const l = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  H.act(s, 'A', { type: 'activate', id: oz, idx: 0 });
+  H.resolve(s);
+  if (H.zone(s, bTop) !== 'exile' || H.zone(s, cTop) !== 'exile') return 'cartes adverses non exilées : B=' + H.zone(s, bTop) + ' C=' + H.zone(s, cTop);
+  const mpB = s.cards[bTop].mayPlay, mpC = s.cards[cTop].mayPlay;
+  if (!mpB || mpB.pid !== 'A' || !mpB.free || !mpB.land) return 'permission B : ' + JSON.stringify(mpB);
+  if (!mpC || mpC.pid !== 'A' || !mpC.free) return 'permission C : ' + JSON.stringify(mpC);
+  const chk = MT.Rules.castCheck(s, 'A', bTop);
+  if (!chk.ok) return 'carte exilée non jouable gratuitement : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: bTop });
+  H.resolve(s);
+  if (H.zone(s, bTop) !== 'battlefield') return 'la carte jouée gratuitement n’est pas arrivée : ' + H.zone(s, bTop);
+  if (s.cards[bTop].ctrl !== 'A') return 'contrôleur de la carte jouée = ' + s.cards[bTop].ctrl;
+  // « tu peux jouer UNE de ces cartes » : la seconde n'est plus jouable par la même activation.
+  if (MT.Rules.castCheck(s, 'A', cTop).ok) return 'une même activation ouvre les deux cartes exilées';
+  // Deuxième activation dans le même tour : son propre quota (une carte parmi les nouveaux exilés).
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'library'), c2 = H.add(s, 'C', k('Grizzly Bears'), 'library');
+  for (let n = 0; n < 6; n++) { const l = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  H.act(s, 'A', { type: 'activate', id: oz, idx: 0 }); H.resolve(s);
+  if (H.zone(s, b2) !== 'exile' || H.zone(s, c2) !== 'exile') return 'seconde activation : cartes non exilées';
+  if (!MT.Rules.castCheck(s, 'A', b2).ok || !MT.Rules.castCheck(s, 'A', c2).ok) return 'seconde activation : aucune carte jouable';
+  H.act(s, 'A', { type: 'cast', id: c2 }); H.resolve(s);
+  if (MT.Rules.castCheck(s, 'A', b2).ok) return 'la seconde activation ouvre plus d’une carte';
+  H.nextTurn(s);
+  if (s.cards[cTop].mayPlay) return 'permission toujours présente au tour suivant';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
