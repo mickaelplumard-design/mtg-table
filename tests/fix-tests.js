@@ -52802,5 +52802,38 @@ t("Phyrexian Atlas : IsCorrupted — chaque adversaire à 3+ poison perd 1 PV qu
   if (s2.players.B.life !== 20 || s2.players.C.life !== 20) return 'aucun adversaire corrompu : personne ne devait perdre de PV';
   return true;
 });
+// 1108. Planar Nexus : « This land is every nonbasic land type » (statique Forge AddType$ AllNonBasicLandType).
+// La statique était refusée par tyOk (jeton AddType inconnu) : la carte ne gagnait AUCUN type de terrain non-base
+// (ni Gate, ni Locus, ni Cave…). Effet en jeu : un Gate compte pour Basilisk Gate (+X/+X, X = nombre de Gates contrôlés).
+t("Planar Nexus : tous les types de terrain non-base (Gate, Locus, Cave…) — Gate pour Basilisk Gate", () => {
+  const cov = MT.Rules.coverage(db, k('Planar Nexus'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const nx = H.add(s, 'A', k('Planar Nexus'), 'battlefield');
+  MT.Rules.sba(s);
+  const nb = ['Cave', 'Desert', 'Gate', 'Lair', 'Locus', 'Mine', 'Power-Plant', 'Sphere', 'Tower', "Urza's"];
+  const missing = nb.filter((t) => !MT.Rules.isType(s, s.cards[nx], t));
+  if (missing.length) return 'types non-base manquants : ' + JSON.stringify(missing);
+  const basic = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter((t) => MT.Rules.isType(s, s.cards[nx], t));
+  if (basic.length) return 'types de base ajoutés à tort : ' + JSON.stringify(basic);
+  // effet observable : Planar Nexus compte comme un Gate pour la capacité de Basilisk Gate
+  // ({2}, {T} : +X/+X, X = nombre de Gates que tu contrôles) — +1 sans lui, +2 avec lui
+  const runGate = (withNx) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (withNx) H.add(s, 'A', k('Planar Nexus'), 'battlefield');
+    const bg = H.add(s, 'A', k('Basilisk Gate'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+    MT.Rules.sba(s);
+    s.players.A.pool = { C: 2 };
+    H.act(s, 'A', { type: 'activate', id: bg, idx: 1 });
+    H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    return MT.Rules.pt(s, s.cards[bear]).p;
+  };
+  const sans = runGate(false), avec = runGate(true);
+  if (sans !== 3 || avec !== 4) return `Basilisk Gate devait donner +1/+1 (3/3) puis +2/+2 (4/4) avec Planar Nexus Gate, vu ${sans} puis ${avec}`;
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
