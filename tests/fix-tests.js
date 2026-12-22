@@ -56916,5 +56916,98 @@ t('Friday — Lena, Selfless Champion : indestructible seulement aux créatures 
   return true;
 });
 
+
+// Friday — Living Laser : « Whenever Living Laser attacks, for each card you've discarded this turn, create a token
+// that's a copy of Living Laser, except the token isn't legendary. The tokens enter tapped and attacking. Exile
+// the tokens at the beginning of the next end step. » (script Forge : CopyPermanent NumCopies$ X + NonLegendary$ True
+// + TokenTapped$ True + TokenAttacking$ True + AtEOT$ Exile, X:PlayerCountPropertyYou$CardsDiscardedThisTurn).
+// Le script arrive par deck.js à l'import ; test d'effet avec le script Forge réel (absent de la copie db-forge.json).
+const llKey = k('Living Laser');
+const llScript = [
+  'Name:Living Laser',
+  'K:Haste',
+  "T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigCopy | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME attacks, for each card you've discarded this turn, create a token that's a copy of CARDNAME, except the token isn't legendary. The tokens enter tapped and attacking. Exile the tokens at the beginning of the next end step.",
+  'SVar:TrigCopy:DB$ CopyPermanent | NumCopies$ X | Defined$ Self | NonLegendary$ True | TokenTapped$ True | TokenAttacking$ True | AtEOT$ Exile',
+  'SVar:X:PlayerCountPropertyYou$CardsDiscardedThisTurn'
+].join('\n');
+const llDb = Object.assign({}, db, { [llKey]: Object.assign({}, db[llKey], { forge: llScript }) });
+const llPlay = (nDisc) => {
+  const s = H.game(llDb); s.turn.step = 'main1';
+  const ll = H.add(s, 'A', llKey, 'battlefield');
+  const hand = []; for (let i = 0; i < 4; i++) hand.push(H.add(s, 'A', k('Island'), 'hand'));
+  for (let i = 0; i < 8; i++) H.add(s, 'A', k('Forest'), 'library');
+  for (let i = 0; i < nDisc; i++) {
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'Discard a card.', s.cards[hand[i]]);
+    H.resolve(s);
+  }
+  s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: ll, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  return { s, ll };
+};
+t('Friday — Living Laser : 2 cartes défaussées ce tour → 2 jetons copies non légendaires, engagés et attaquants, exilés à la fin du tour', () => {
+  const cov = MT.Rules.coverage(llDb, llKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const r = llPlay(2);
+  const s = r.s;
+  if (H.zone(s, r.ll) !== 'battlefield') return 'Living Laser doit rester sur le champ de bataille (jetons seulement)';
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (toks.length !== 2) return '2 jetons attendus (2 cartes défaussées ce tour) : ' + toks.length;
+  for (const tk of toks) {
+    if (((s.db[tk.key] || {}).name || tk.name || '') !== 'Living Laser') return 'nom du jeton : ' + ((s.db[tk.key] || {}).name || tk.name);
+    if (MT.Rules.isType(s, tk, 'Legendary')) return 'le jeton ne doit pas être légendaire';
+    if (!tk.tapped) return 'le jeton doit arriver engagé';
+    if (!s.combat || !s.combat.attackers || s.combat.attackers[tk.id] !== 'B') return 'le jeton doit arriver attaquant le même défenseur';
+    if (!tk.eotExile) return 'le jeton doit être exilé à la prochaine étape de fin';
+  }
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ encore présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // aucune défausse ce tour : pas de jeton (la capacité se résout quand même, sans ✋)
+  const r0 = llPlay(0);
+  if (r0.s.players.A.zones.battlefield.map((id) => r0.s.cards[id]).filter((c) => c.token).length !== 0) return 'aucun jeton attendu sans défausse ce tour';
+  if (r0.s.log.some((l) => l.kind === 'manual')) return '✋ présent sans défausse : ' + JSON.stringify(r0.s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // début de l'étape de fin : les jetons quittent le champ de bataille
+  s.turn.step = 'end';
+  MT.Rules.enter(s, 'end');
+  if (s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token).length !== 0) return 'les jetons devaient être exilés à la fin du tour';
+  if (!(s.log || []).some((l) => /exil/i.test(l.msg || ''))) return 'journal sans la mention d’exil à la fin du tour';
+  return true;
+});
+
+// Friday — Living Laser : « The tokens enter tapped and attacking » — le défenseur est celui de la source, planeswalker
+// compris (cb.pw) : quand Living Laser attaque un planeswalker, ses jetons copies doivent aussi l'attaquer, pas le joueur.
+t('Friday — Living Laser : attaque d’un planeswalker → les jetons copies attaquent le planeswalker (pas le joueur)', () => {
+  const s = H.game(llDb);
+  s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  const ll = H.add(s, 'A', llKey, 'battlefield');
+  const pw = H.add(s, 'B', k('Jace Beleren'), 'battlefield');
+  s.cards[pw].counters = { 'loyauté': 5 }; // H.add ne joue pas l'arrivée : loyauté posée à la main
+  const h1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  for (let i = 0; i < 10; i++) { H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Duress'), targets: [] }, 'Discard a card.', s.cards[h1]);
+  H.resolve(s);
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: ll, def: 'pw:' + pw });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (toks.length !== 1) return '1 jeton attendu : ' + toks.length;
+  if (!s.combat.pw || s.combat.pw[toks[0].id] !== pw) return 'le jeton doit attaquer le planeswalker : pw=' + JSON.stringify(s.combat.pw);
+  if (s.combat.attackers[toks[0].id] !== 'B') return 'contrôleur du planeswalker attendu : ' + s.combat.attackers[toks[0].id];
+  // le combat se déroule : les 8 blessures (4 + 4) vont au planeswalker, pas au joueur
+  const loy0 = ((s.cards[pw] || {}).counters || {})['loyauté'];
+  for (let i = 0; i < 12 && s.turn.step !== 'ecombat' && s.turn.step !== 'main2'; i++) {
+    const pid = (s.prio && s.prio.pid) || s.turn.pid;
+    H.act(s, pid, { type: 'pass' });
+    if ((s.choices || []).length) H.resolve(s);
+  }
+  if (s.players.B.life !== 20) return 'le joueur ne doit pas être blessé : ' + s.players.B.life;
+  const loy1 = ((s.cards[pw] || {}).counters || {})['loyauté'];
+  if (!(loy1 < loy0)) return 'le planeswalker doit perdre des marqueurs loyauté (8 blessures) : ' + loy0 + ' → ' + loy1;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

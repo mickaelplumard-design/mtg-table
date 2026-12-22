@@ -11631,6 +11631,19 @@
     if (it && it.ctxPid && s.players[it.ctxPid] && it.ctxPid !== ctrl) return it.ctxPid;
     return Object.keys(s.players || {}).find((q) => q !== ctrl) || null;
   }
+  // « arrive engagé et attaquant » : le défenseur est le même que celui de la source, planeswalker COMPRIS.
+  // cb.pw dit qu'une attaquante vise un planeswalker (cb.attackers ne garde que le contrôleur) : sans le recopier,
+  // un jeton créé par l'attaque d'un planeswalker était déclaré attaquant le joueur à la place.
+  function atkPwOf(s, ids) {
+    const P = (s.combat && s.combat.pw) || {};
+    for (const id of ids || []) if (id && P[id] && s.cards[P[id]]) return P[id];
+    return null;
+  }
+  function setAtk(s, id, def, pw) {
+    if (!s.combat) return; s.combat.attackers = s.combat.attackers || {};
+    if (pw && s.cards[pw]) { s.combat.pw = s.combat.pw || {}; s.combat.pw[id] = pw; s.combat.attackers[id] = s.cards[pw].ctrl; return; }
+    if (def && s.players[def]) s.combat.attackers[id] = def;
+  }
   // Entrée Forge d'un objet de la pile : capacité déclenchée / activée (SVar ou A#n), ou sort (première ligne SP).
   function fgEntry(s, it) {
     const c = (it.kind === 'spell' ? s.cards[it.cardId] : s.cards[it.srcId]) || (it.fgCardSnap && it.fgCardSnap.id === it.srcId ? it.fgCardSnap : null);
@@ -11874,6 +11887,10 @@
         || (fgApi(spec) === 'Dig' && spec.ForEachColorPair === 'True') // Niv-Mizzet Reborn : une carte exactement bi-colore par paire, le texte seul ne révèle que
         || (fgApi(spec) === 'Effect' && String(spec.StaticAbilities || '').split(',').some((r) => /ExiledWithEffectSource/.test(String(fe.sc.svar[(r || '').trim()] || '')))) // Urianger : permission de jouer les cartes exilées avec la source
         || (fgApi(spec) === 'CopyPermanent' && spec.TgtZone === 'Graveyard')
+        // « for each card you've discarded this turn, create a token that's a copy … tapped and attacking, exiled at end »
+        // (Living Laser) : le motif de texte ne compte pas les défausses et ignore engagement/attaque/exil ; seul le script
+        // Forge porte NumCopies$ X + TokenAttacking + TokenTapped + AtEOT.
+        || (fgApi(spec) === 'CopyPermanent' && !!(spec.TokenAttacking || spec.TokenTapped || spec.AtEOT || (spec.NumCopies && !/^\d+$/.test(String(spec.NumCopies)))))
         || (fgApi(spec) === 'Animate' && spec.RemoveAllAbilities === 'True' && spec.Duration === 'UntilYourNextTurn')
         // « target creature gains "Whenever …" » (Requiem Monolith, Vorpal Sword) : le motif de texte générique
         // accorde la capacité à la SOURCE, seul le script Forge la donne à la créature ciblée.
@@ -13503,8 +13520,8 @@
             if (hid) for (const id of made) s.cards[id].attachedTo = hid;
           }
           if (p.TokenAttacking === 'True' && s.combat) { // « tapped and attacking » (Gut) : il attaque le même défenseur
-            const def = tokenAtkDef(s, ctrl, it);
-            for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; }
+            const def = tokenAtkDef(s, ctrl, it); const pw0 = atkPwOf(s, [me.id, it.ctxId]);
+            for (const id of made) { s.cards[id].tapped = true; setAtk(s, id, def, pw0); }
           }
           if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
           // « TokenRemembered$ ExiledCards » (Timothar) : le jeton retient la carte exilée pour payer le coût
@@ -14963,7 +14980,7 @@
             for (const q of (/^Opponent$/i.test(String(p.Controller || '')) ? living(s).filter((x) => x !== ctrl) : [ctrl])) makeTokens(s, q, data, n, p.TokenTapped === 'True');
             const made = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
-            if (p.TokenAttacking === 'True' && s.combat) { const def = tokenAtkDef(s, ctrl, it); for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; } }
+            if (p.TokenAttacking === 'True' && s.combat) { const def = tokenAtkDef(s, ctrl, it); const pw0 = atkPwOf(s, [me.id, it.ctxId]); for (const id of made) { s.cards[id].tapped = true; setAtk(s, id, def, pw0); } }
             if (p.AtEOT === 'ExileCombat') for (const id of made) s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key });
             if (p.AtEOT === 'SacrificeCombat') for (const id of made) s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); // « Sacrifice that token at end of combat. » (Kavaron Harrier)
             break;
@@ -15034,9 +15051,12 @@
               // La créature copiée n'attaque pas toujours (Delina copie une autre créature que l'attaquante) :
               // on retombe sur le défenseur du déclencheur (ctxTgt = joueur ou planeswalker attaqué), puis sur un attaquant existant.
               let def = p.TokenAttacking === 'TriggeredAttackedTarget' ? it.ctxTgt : (s.combat.attackers[c.id] || null), pwTgt = null;
+              if (def && !s.players[def] && s.cards[def] && s.cards[def].ctrl) { pwTgt = def; def = s.cards[def].ctrl; }
               if (!def && it.ctxTgt) { if (s.players[it.ctxTgt]) def = it.ctxTgt; else if (s.cards[it.ctxTgt] && s.cards[it.ctxTgt].ctrl) { pwTgt = it.ctxTgt; def = s.cards[it.ctxTgt].ctrl; } }
               if (!def) def = tokenAtkDef(s, ctrl, it);
-              for (const id of made) { if (def && s.players[def]) { s.combat.attackers[id] = def; if (pwTgt && s.combat.pw) s.combat.pw[id] = pwTgt; } s.cards[id].tapped = true; }            }
+              if (!pwTgt && p.TokenAttacking !== 'TriggeredAttackedTarget') pwTgt = atkPwOf(s, [c.id, it.ctxId]);
+              for (const id of made) { setAtk(s, id, def, pwTgt); s.cards[id].tapped = true; }
+            }
             for (const id of made) {
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
               if (p.AtEOT === 'Exile') s.cards[id].eotExile = true; // « exile it at the beginning of the next end step » (Molten Echoes)
@@ -20965,13 +20985,13 @@
         if (!n) return;
         const n0 = s.nextId;
         makeTokens(s, ctrl, tokenData(null, +m[1], +m[2], m[3]), n, true);
-        if (s.combat && s.combat.attackers) { const def = tokenAtkDef(s, ctrl, it); for (const o of bfCards(s)) if (o.token && +o.id.slice(1) >= n0) { o.tapped = true; s.combat.attackers[o.id] = def; } }
+        if (s.combat && s.combat.attackers) { const def = tokenAtkDef(s, ctrl, it); const pw0 = atkPwOf(s, [src && src.id, it.ctxId]); for (const o of bfCards(s)) if (o.token && +o.id.slice(1) >= n0) { o.tapped = true; setAtk(s, o.id, def, pw0); } }
       }],
       [/^(?:you )?create NW (tapped )?(\d+)\/(\d+) ([a-z ]+?) (?:artifact )?creature tokens?(?: with (.+?))?(?: that'?s? .+)?$/, (m) => {
         const atk = /that are tapped and attacking$/.test(m[0]); const n0 = s.nextId;
         makeTokens(s, ctrl, tokenData(N(m[1], it), m[3], m[4], m[5], m[6] && 'with ' + m[6]), N(m[1], it), !!m[2] || atk);
         // « … that are tapped and attacking » : ils attaquent le même joueur que la créature qui déclenche (sinon le 1er adversaire)
-        if (atk && s.combat && s.combat.attackers) { const def = tokenAtkDef(s, ctrl, it); for (const o of bfCards(s)) if (o.token && +o.id.slice(1) >= n0) { o.tapped = true; s.combat.attackers[o.id] = def; } }
+        if (atk && s.combat && s.combat.attackers) { const def = tokenAtkDef(s, ctrl, it); const pw0 = atkPwOf(s, [src && src.id, it.ctxId]); for (const o of bfCards(s)) if (o.token && +o.id.slice(1) >= n0) { o.tapped = true; setAtk(s, o.id, def, pw0); } }
       }],
       [/^(?:you )?create NW (tapped )?(treasure|food|clue|blood|map|powerstone|gold) tokens?$/, (m) => {
         const d = NAMED_TOKENS[m[3].toLowerCase()]; makeTokens(s, ctrl, Object.assign({ key: 'tok:named:' + m[3].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it), !!m[2]);
