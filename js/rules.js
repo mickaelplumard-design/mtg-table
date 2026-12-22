@@ -16810,8 +16810,15 @@
           break;
         }
         case 'Mana': {
-          if (p.PersistentMana === 'True' && s.turn) s.players[ctrl].keepMana = s.turn.n; // le mana reste jusqu'à la fin du tour (Neheb, Klauth)
-          if (p.CombatMana === 'True' && s.turn) s.players[ctrl].keepManaC = s.turn.n; // … jusqu'à la fin du combat (Avatar Roku)
+          // « the active player adds {C}{C} … » (Belbe, Corrupted Observer) : Defined$ désigne QUI ajoute le mana
+          // (TriggeredPlayer = le joueur actif du déclencheur) — sans lui, le mana allait au contrôleur de la source.
+          let mwho = ctrl;
+          if (p.Defined && /^(TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredDefendingPlayer|TargetedPlayer|You|Opponent|Player|RememberedPlayer)$/.test(String(p.Defined))) {
+            const rec = defd(p.Defined).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q) => q && s.players[q]);
+            if (rec.length === 1) mwho = rec[0];
+          }
+          if (p.PersistentMana === 'True' && s.turn) s.players[mwho].keepMana = s.turn.n; // le mana reste jusqu'à la fin du tour (Neheb, Klauth)
+          if (p.CombatMana === 'True' && s.turn) s.players[mwho].keepManaC = s.turn.n; // … jusqu'à la fin du combat (Avatar Roku)
           const n = p.Amount ? amt('Amount') : 1;
           if (!(n > 0)) break; // X = 0 (Carpet of Flowers sans île) : aucun mana, aucune question
           // « Add one mana of the chosen color » (Caged Sun) : la couleur choisie du permanent source
@@ -16821,14 +16828,14 @@
           // Il entre dans la réserve MARQUÉ (p.poolRf) : sans marque, il paierait n'importe quel sort.
           if (p.RestrictValid) {
             if (n <= 0) break;
-            const got2 = addMana(s, ctrl, Array(n).fill(String(pp)), null, me, p.RestrictValid);
-            L(s, ctrl, `${pn(s, ctrl)} ajoute ${got2} à sa réserve — utilisable seulement ${p.RestrictValid === 'nonSpell' ? 'pour activer des capacités' : 'pour des sorts d’artefact'} (§0).`, [me.key]);
+            const got2 = addMana(s, mwho, Array(n).fill(String(pp)), null, me, p.RestrictValid);
+            L(s, mwho, `${pn(s, mwho)} ajoute ${got2} à sa réserve — utilisable seulement ${p.RestrictValid === 'nonSpell' ? 'pour activer des capacités' : 'pour des sorts d’artefact'} (§0).`, [me.key]);
             break;
           }
           const cmb = String(pp).match(/^Combo ([WUBRG](?: [WUBRG])+)$/); // « Add {R} or {G} »
           // « Add X mana of any ONE color » : une seule couleur choisie, X manas ajoutés (Carpet of Flowers)
           const txt = cmb ? Array(n).fill('Add ' + cmb[1].split(' ').map((x) => '{' + x + '}').join(' or ') + '.').join(' ') : /Any/.test(pp) ? (n > 1 ? `Add ${n} mana of any color.` : 'Add one mana of any color.') : 'Add ' + Array(n).fill(String(pp).split(' ').map((x) => '{' + x + '}').join('')).join('') + '.';
-          applyEffects(s, Object.assign({}, it, { targets: [] }), txt, me);
+          applyEffects(s, Object.assign({}, it, { ctrl: mwho, targets: [] }), txt, me);
           break;
         }
         case 'Fight': {

@@ -54798,5 +54798,37 @@ t("Blanchwood Prowler : meule 3, terrain meulé en main, sinon un marqueur +1/+1
   return true;
 });
 
+// Friday — Belbe, Corrupted Observer : « At the beginning of each postcombat main phase, the active player adds
+// {C}{C} for each of your opponents who lost life this turn. » Script Forge : Mana Amount$ X Defined$ TriggeredPlayer,
+// X: PlayerCountOpponents$HasPropertyLostLifeThisTurn/Twice. Le mana doit aller au joueur ACTIF du déclencheur,
+// pas au contrôleur de Belbe ; et 0 si aucun adversaire de Belbe n'a perdu de vie.
+t('Belbe, Corrupted Observer : le joueur actif ajoute {C}{C} par adversaire ayant perdu des PV (pas le contrôleur)', () => {
+  const key = k('Belbe, Corrupted Observer');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const setup = (activePid, dmg) => {
+    const s = H.game(db);
+    const belbe = H.add(s, 'A', key, 'battlefield');
+    s.turn = { pid: activePid, n: 3, step: 'main1' }; s.prio = { pid: activePid, passed: [] };
+    if (dmg) MT.Rules.dealDamage(s, s.cards[belbe], 'A', { pid: 'B' }, dmg);
+    MT.Rules._fg.enter(s, 'main2');
+    H.resolve(s);
+    return s;
+  };
+  // 1) c'est le tour de B (adversaire) et B a perdu 1 PV ce tour : B reçoit {C}{C}, A rien
+  let s = setup('B', 1);
+  if ((s.players.B.pool || {}).C !== 2) return 'le joueur actif B doit recevoir {C}{C} : pool=' + JSON.stringify(s.players.B.pool);
+  if ((s.players.A.pool || {}).C !== 0) return 'le contrôleur de Belbe ne doit rien recevoir : pool=' + JSON.stringify(s.players.A.pool);
+  // 2) tour de A (contrôleur) et B a perdu 2 PV : X = 2 adversaires×2 = 4 (un seul adversaire : 2 mana)
+  s = setup('A', 2);
+  if ((s.players.A.pool || {}).C !== 2) return 'au tour de A, A doit recevoir {C}{C} (un adversaire) : pool=' + JSON.stringify(s.players.A.pool);
+  if ((s.players.B.pool || {}).C !== 0) return 'B ne doit rien recevoir au tour de A : pool=' + JSON.stringify(s.players.B.pool);
+  // 3) aucun adversaire n'a perdu de vie : aucun mana
+  s = setup('B', 0);
+  if ((s.players.B.pool || {}).C !== 0) return 'sans perte de vie adverse, aucun mana attendu : pool=' + JSON.stringify(s.players.B.pool);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
