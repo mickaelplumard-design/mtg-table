@@ -53370,5 +53370,67 @@ t('Static Orb : deux permanents au maximum se dégagent (aucun plafond s’il es
   if (m !== 3) return `attendu 3 permanents dégagés avec l’orbe engagé, obtenu ${m}`;
   return true;
 });
+// Strefan, Maurer Progenitor : à la fin de votre tour, un jeton Sang par joueur ayant perdu des PV ce tour-ci ;
+// à l'attaque, sacrifier deux jetons Sang → vampire de la main sur le champ de bataille, engagé, attaquant, indestructible.
+t('Strefan, Maurer Progenitor : jeton Sang par joueur ayant perdu des PV, puis vampire attaquant indestructible', () => {
+  const key = k('Strefan, Maurer Progenitor');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const finDeTour = (s) => {
+    s.turn.step = 'main2'; s.prio = { pid: s.turn.pid, passed: [] };
+    for (let i = 0; i < 80 && s.turn.step !== 'end'; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+    H.resolve(s);
+  };
+  // 1) 3 joueurs, A et B ont perdu des PV (C non) → 2 jetons Blood
+  {
+    const s = H.game3(db);
+    H.add(s, 'A', key, 'battlefield');
+    const src = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[src].key, targets: [] }, 'You lose 2 life.', s.cards[src]);
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: s.cards[src].key, targets: [] }, 'You lose 3 life.', s.cards[src]);
+    finDeTour(s);
+    const toks = bfCardsOf(s, 'A').filter((c) => c.token);
+    if (toks.length !== 2) return 'attendu 2 jetons Sang (A et B ont perdu des PV), obtenu ' + toks.length;
+    if (!toks.every((c) => ((s.db[c.key] || {}).name || '') === 'Blood')) return 'jeton inattendu : ' + toks.map((c) => (s.db[c.key] || {}).name).join(',');
+  }
+  // 2) aucun joueur n'a perdu de PV → aucun jeton, aucune ligne ✋
+  {
+    const s = H.game(db);
+    H.add(s, 'A', key, 'battlefield');
+    finDeTour(s);
+    const toks = bfCardsOf(s, 'A').filter((c) => c.token);
+    if (toks.length) return 'jeton créé sans perte de vie : ' + toks.length;
+    if (s.log.some((l) => l.kind === 'manual')) return 'ligne ✋ sur le déclencheur de fin de tour';
+  }
+  // 3) jetons issus du déclencheur, puis attaque : 2 sacrifiés → Sangromancer engagé, attaquant, indestructible
+  {
+    const s = H.game(db);
+    const st = H.add(s, 'A', key, 'battlefield');
+    const src = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    const vamp = H.add(s, 'A', k('Sangromancer'), 'hand');
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[src].key, targets: [] }, 'You lose 2 life.', s.cards[src]);
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: s.cards[src].key, targets: [] }, 'You lose 3 life.', s.cards[src]);
+    finDeTour(s);
+    if (bfCardsOf(s, 'A').filter((c) => c.token).length !== 2) return 'jetons Sang manquants avant l’attaque';
+    s.turn = { pid: 'A', n: 9, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.cards[st].sick = false; s.cards[st].tapped = false;
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: st, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s);
+    if (!(s.players.A.searching && s.players.A.search)) return 'aucune fenêtre de choix pour le vampire de la main';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: vamp });
+    H.resolve(s);
+    const vc = s.cards[vamp];
+    if (H.zone(s, vamp) !== 'battlefield') return 'le vampire n’est pas arrivé sur le champ de bataille (' + H.zone(s, vamp) + ')';
+    if (!vc.tapped) return 'le vampire n’est pas engagé';
+    if (!s.combat.attackers[vamp]) return 'le vampire n’attaque pas';
+    if (!MT.Rules.kwOf(s, vc).indestructible) return 'le vampire n’a pas l’indestructible';
+    if (bfCardsOf(s, 'A').filter((c) => c.token).length !== 0) return 'les deux jetons Sang n’ont pas été sacrifiés';
+    if (s.log.some((l) => l.kind === 'manual')) return 'ligne ✋ dans le déclencheur d’attaque';
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
