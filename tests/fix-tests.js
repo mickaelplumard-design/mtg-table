@@ -52198,5 +52198,42 @@ t('Goliath Daydreamer : sort lancé depuis la main exilé avec un marqueur dream
   return true;
 });
 
+// Guild Summit : « When this enchantment enters, you may tap any number of untapped Gates you control.
+// Draw a card for each Gate tapped this way. » (DB$ Tap | CardChoices$ Gate.YouCtrl+untapped | AnyNumber$ True
+// → param Tap.CardChoices absent de FG_API, repli texte et ✋)
+t('Guild Summit : engage les portes choisies → pioche autant de cartes', () => {
+  const gsk = k('Guild Summit');
+  const cov = MT.Rules.coverage(db, gsk);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'lignes non couvertes : ' + JSON.stringify(cov);
+  const s = H.game(db);
+  const g1 = H.add(s, 'A', k('Dimir Guildgate'), 'battlefield');
+  const g2 = H.add(s, 'A', k('Gruul Guildgate'), 'battlefield');
+  const g3 = H.add(s, 'A', k('Golgari Guildgate'), 'battlefield');
+  const gb = H.add(s, 'B', k('Boros Guildgate'), 'battlefield');
+  const gt = H.add(s, 'A', k('Azorius Guildgate'), 'battlefield'); s.cards[gt].tapped = true;
+  const lib = []; for (const n of ['Island', 'Forest', 'Mountain', 'Plains']) lib.push(H.add(s, 'A', k(n), 'library'));
+  s.players.A.zones.library = lib;
+  const gs = H.add(s, 'A', gsk, 'hand');
+  H.act(s, 'A', { type: 'cast', id: gs, free: true });
+  H.multiValues = [g1, g3]; H.resolve(s); H.multiValues = null;
+  if (!s.cards[g1].tapped || !s.cards[g3].tapped) return 'portes choisies non engagées : ' + JSON.stringify([s.cards[g1].tapped, s.cards[g3].tapped]);
+  if (s.cards[g2].tapped) return 'porte non choisie engagée';
+  if (s.cards[gb].tapped) return 'porte adverse engagée';
+  if (s.players.A.zones.library.length !== 2) return 'bibliothèque A = ' + s.players.A.zones.library.length + ' (2 attendu : 2 portes → 2 pioches)';
+  if (s.players.A.zones.hand.length !== 2) return 'main A = ' + s.players.A.zones.hand.length + ' (2 attendu)';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // aucun choix (any number inclut zéro) : rien n'est engagé, aucune pioche
+  const s2 = H.game(db);
+  const h1 = H.add(s2, 'A', k('Dimir Guildgate'), 'battlefield');
+  const lib2 = []; for (const n of ['Island', 'Forest', 'Mountain']) lib2.push(H.add(s2, 'A', k(n), 'library'));
+  s2.players.A.zones.library = lib2;
+  const gs2 = H.add(s2, 'A', gsk, 'hand');
+  H.act(s2, 'A', { type: 'cast', id: gs2, free: true });
+  H.multiValues = []; H.resolve(s2); H.multiValues = null;
+  if (s2.cards[h1].tapped) return 'zéro choisi : une porte a été engagée';
+  if (s2.players.A.zones.library.length !== 3) return 'zéro choisi : bibliothèque = ' + s2.players.A.zones.library.length + ' (3 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
