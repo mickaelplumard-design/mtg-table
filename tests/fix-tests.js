@@ -53493,5 +53493,96 @@ t('Swashbuckler Extraordinaire : sacrifice optionnel de Trésors → jusqu’à 
     if (r.s.log.some((l) => l.kind === 'manual')) return 'ligne ✋ sans Trésor en jeu'; }
   return true;
 });
+// T-45 Power Armor : à l'entrée, deux énergies ; la créature équipée gagne +3/+3 et ne se dégage pas pendant
+// l'étape de dégagement de son contrôleur ; au début de l'entretien, payer {E} → dégager la créature équipée
+// et choisir un marqueur menace, piétinement ou lien de vie.
+t('T-45 Power Armor : énergie à l’entrée, +3/+3 et pas de dégagement, entretien payé en énergie → marqueur choisi', () => {
+  const key = k('T-45 Power Armor');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // 1) Lancement depuis la main : deux marqueurs énergie sur le joueur
+  {
+    const s = H.game(db); s.players.A.pool = { C: 4 };
+    const id = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id });
+    H.resolve(s);
+    if (H.zone(s, id) !== 'battlefield') return 'l’équipement n’est pas arrivé sur le champ de bataille';
+    const en = ((s.players.A.pc || {}).energy || 0);
+    if (en !== 2) return 'énergie après l’entrée = ' + en + ' (2 attendues)';
+    if (s.log.some((l) => l.kind === 'manual')) return 'ligne ✋ au lancement';
+  }
+  // Équipement attaché à Grizzly Bears par la vraie activation {3} de l'équipement
+  const monter = (energy) => {
+    const s = H.game(db); s.players.A.pool = { C: 9 };
+    const eq = H.add(s, 'A', key, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const autre = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: eq, idx: 0 });
+    const it = (s.stack || []).find((x) => x.needT && !(x.targets || []).length);
+    if (!it) return { err: 'aucune capacité d’équipement en attente de cible' };
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, []);
+    if (!cands.some((x) => x.id === bear)) return { err: 'la créature à équiper n’est pas proposée' };
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    if (s.cards[eq].attachedTo !== bear) return { err: 'équipement non attaché à la créature' };
+    if (s.players.A.pool.C !== 6) return { err: 'coût {3} non payé (réserve = ' + s.players.A.pool.C + ')' };
+    s.players.A.pc = { energy };
+    return { s, eq, bear, autre };
+  };
+  // 2) +3/+3 et la créature équipée ne se dégage pas pendant l'étape de dégagement
+  {
+    const m = monter(1); if (m.err) return m.err;
+    const pt = MT.Rules.pt(m.s, m.s.cards[m.bear]);
+    if (pt.p !== 5 || pt.t !== 5) return 'force/endurance de la créature équipée = ' + pt.p + '/' + pt.t + ' (5/5 attendues)';
+    m.s.cards[m.bear].tapped = true; m.s.cards[m.autre].tapped = true; m.s.cards[m.eq].tapped = true;
+    m.s.turn = { pid: 'A', n: 6, step: 'untap' }; m.s.prio = { pid: 'A', passed: [] };
+    MT.Rules.enter(m.s, 'untap');
+    if (!m.s.cards[m.bear].tapped) return 'la créature équipée s’est dégagée pendant l’étape de dégagement';
+    if (m.s.cards[m.autre].tapped) return 'une créature non équipée est restée engagée';
+    if (m.s.cards[m.eq].tapped) return 'l’équipement est resté engagé';
+  }
+  // 3) Entretien payé (1 énergie), choix « Lifelink » → créature dégagée + seul ce marqueur
+  {
+    const m = monter(1); if (m.err) return m.err;
+    m.s.cards[m.bear].tapped = true;
+    m.s.turn = { pid: 'A', n: 6, step: 'upkeep' }; m.s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(m.s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    H.yes = true; H.pickValue = 'Lifelink';
+    H.resolve(m.s);
+    H.pickValue = null;
+    const en = ((m.s.players.A.pc || {}).energy || 0);
+    if (en !== 0) return 'énergie après paiement = ' + en + ' (0 attendue)';
+    if (m.s.cards[m.bear].tapped) return 'la créature équipée n’a pas été dégagée par le déclencheur';
+    const got = m.s.cards[m.bear].counters || {};
+    if ((got.lifelink || 0) !== 1 || Object.keys(got).length !== 1) return 'marqueurs = ' + JSON.stringify(got) + ' (seul lifelink attendu)';
+    if (!MT.Rules.kwOf(m.s, m.s.cards[m.bear]).lifelink) return 'le marqueur lifelink ne donne pas le lien de vie';
+    if (m.s.log.some((l) => l.kind === 'manual')) return 'ligne ✋ dans le déclencheur d’entretien';
+  }
+  // 4) Refus de payer → énergie conservée, rien n'est dégagé ni gréé
+  {
+    const m = monter(1); if (m.err) return m.err;
+    m.s.cards[m.bear].tapped = true;
+    m.s.turn = { pid: 'A', n: 6, step: 'upkeep' }; m.s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(m.s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    H.yes = false; H.resolve(m.s); H.yes = true;
+    if (((m.s.players.A.pc || {}).energy || 0) !== 1) return 'énergie après refus = ' + ((m.s.players.A.pc || {}).energy || 0) + ' (1 attendue)';
+    if (!m.s.cards[m.bear].tapped) return 'la créature a été dégagée malgré le refus';
+    if (Object.keys(m.s.cards[m.bear].counters || {}).length) return 'marqueur posé malgré le refus : ' + JSON.stringify(m.s.cards[m.bear].counters);
+  }
+  // 5) Sans énergie → aucune question, rien ne change
+  {
+    const m = monter(0); if (m.err) return m.err;
+    m.s.cards[m.bear].tapped = true;
+    m.s.turn = { pid: 'A', n: 6, step: 'upkeep' }; m.s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(m.s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    const poseAsk = (m.s.choices || []).some((ch) => ch.kind === 'ask');
+    H.resolve(m.s);
+    if (poseAsk) return 'question de paiement posée sans énergie disponible';
+    if (!m.s.cards[m.bear].tapped) return 'la créature s’est dégagée sans énergie payée';
+    if (Object.keys(m.s.cards[m.bear].counters || {}).length) return 'marqueur posé sans énergie payée';
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
