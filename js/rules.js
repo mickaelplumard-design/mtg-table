@@ -991,6 +991,7 @@
         if ((m = x.match(/^hasKeywordLandwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/))) return !!kwOf(s, c)['walk:' + m[1].toLowerCase()]; // traversée de terrain (Stormtide Leviathan)
         if ((m = x.match(/^hasKeyword([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].toLowerCase()];
         if (x === 'hasManaAbility') return (info(s.db, c).acts || []).some((a) => a.mana); // « with a mana ability » (Raggadragga)
+        if (x === 'withSuspend') return info(s.db, c).rmods.some((r) => r.k === 'suspend'); // « Card.withSuspend » (The Face of Boe) : la carte a la capacité suspension
         if ((m = x.match(/^with([A-Z][A-Za-z]+)$/))) { const kx = m[1].toLowerCase(); return !!(info(s.db, c).kw || {})[kx] || !!kwOf(s, c)[kx]; } // « withToxic » (Skrelv's Hive) — info() d'abord : kwOf est en cours d'évaluation pour cette carte
         if ((m = x.match(/^(EquippedBy|EnchantedBy) (.+)$/))) { // « Creature.EnchantedBy Aura.YouCtrl » : enchantée par une Aura correspondant au filtre
           const t = m[1] === 'EquippedBy' ? 'Artifact' : 'Enchantment';
@@ -5753,7 +5754,7 @@
         if (nL > 0) { loseLife(s, pid, nL); paidLife(s, pid, nL); L(s, pid, `${pn(s, pid)} paie ${nL} PV pour lancer §0.`, [c.key], 'life'); }
         free = true;
       }
-      const n0 = s.stack.length; cast(s, pid, id, { free, force: true, byEffect: true, copy: !!o.copy, altCost: o.altCost || null });
+      const n0 = s.stack.length; cast(s, pid, id, { free, force: true, byEffect: true, copy: !!o.copy, altCost: o.altCost || null, suscost: !!o.suscost });
       const it2 = s.stack.length > n0 ? s.stack[s.stack.length - 1] : null;
       if (it2 && it2.cardId === id && o.exile) it2.flashback = true;
       if (it2 && o.copy) it2.fgCopy = true; // c'est une COPIE lancée, pas un sort lancé (707.10)
@@ -7175,6 +7176,13 @@
       if (!h.ok && !opts.force) return { ok: false, why: h.why };
       if (h.pick && h.pick !== 'tap' && !h.cands.includes(opts.pick)) return { ok: false, why: h.pick === 'mutate' ? 'Choisis la créature sur laquelle muter.' : 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : h.pick === 'sac' ? 'sacrifier.' : 'renvoyer.') };
       way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick, back: !!h.back, mayKey: h.mayKey };
+    }
+    // « You may cast a spell with suspend from your hand. If you do, pay its suspend cost rather than its mana
+    // cost » (The Face of Boe, PlayCost$ SuspendCost) : la carte se lance en payant son coût de suspension.
+    if (!way && loc.zone === 'hand' && opts.suscost) {
+      const sm = i.rmods.find((m) => m.k === 'suspend');
+      if (!sm) return { ok: false, why: 'Cette carte n’a pas la suspension.' };
+      way = { alt: 'suscost', via: 'en payant son coût de suspension', cost: sm.cost };
     }
     // « … une fois par tour, tu peux lancer un sort de ta main ou du dessus de ta bibliothèque sans payer son coût »
     // (One with the Multiverse) : lancement gratuit depuis la main (la bibliothèque passe par altWays).
@@ -11005,8 +11013,10 @@
           || p.Amount !== 'All' || !cleanSub || (!digPrev && !czPrev) || (czPrev && (!/IsRemembered/.test(String(p.Valid || '')) || p.CopyCard !== 'True'))) return 'param Play.WithTotalCMC';
       }
       // Coût alternatif de jeu : PayEnergy<X> (Amped Raptor : énergie = valeur de mana), Discard<N/filtre>
-      // (The Infamous Cruelclaw) ou PayLife<X> (Anrakyr the Traveller : PV égaux à la valeur de mana).
-      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); const pdc0 = /^Discard<1\/Card>$/.test(String(p.PlayCost).trim()); const pl0 = /^PayLife<([^>]+)>$/.exec(String(p.PlayCost).trim()); if (!pc && !pdc0 && !pl0 && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if ((pc && !fgAmountOk(sc, pc[1])) || (pl0 && !fgAmountOk(sc, pl0[1]))) return 'coût de jeu ' + p.PlayCost; }
+      // Coût alternatif de jeu : PayEnergy<X> (Amped Raptor : énergie = valeur de mana), Discard<N/filtre>
+      // (The Infamous Cruelclaw) ou PayLife<X> (Anrakyr the Traveller : PV égaux à la valeur de mana),
+      // ou SuspendCost (The Face of Boe : coût de suspension de la carte jouée).
+      if (api === 'Play' && p.PlayCost != null) { const pc = /^PayEnergy<([^>]+)>$/.exec(String(p.PlayCost).trim()); const pdc0 = /^Discard<1\/Card>$/.test(String(p.PlayCost).trim()); const pl0 = /^PayLife<([^>]+)>$/.exec(String(p.PlayCost).trim()); const scs0 = /^SuspendCost$/i.test(String(p.PlayCost).trim()); if (!pc && !pdc0 && !pl0 && !scs0 && !/^\d+$/.test(String(p.PlayCost).trim()) && !/^\{[0-9WUBRGC]+\}$/i.test(String(p.PlayCost).trim())) return 'coût de jeu ' + p.PlayCost; if ((pc && !fgAmountOk(sc, pc[1])) || (pl0 && !fgAmountOk(sc, pl0[1]))) return 'coût de jeu ' + p.PlayCost; }
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'Flip' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
       if (api === 'AddPhase' && !((p.ExtraPhase === 'Upkeep' && !p.FollowedBy && !p.AfterPhase && !p.ConditionPhases && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases)) || (p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && (!p.ConditionPlayerTurn || /^(True|False)$/.test(p.ConditionPlayerTurn)) && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
@@ -15493,6 +15503,8 @@
           break;
         }
         case 'Play': { // lancer / jouer une carte depuis une zone (gratuitement si WithoutManaCost)
+          // PlayCost$ SuspendCost (The Face of Boe) : la carte est lancée depuis la main en payant son coût de suspension
+          const psc = p.PlayCost && /^SuspendCost$/i.test(String(p.PlayCost).trim());
           if (p.CopyFromChosenName === 'True') { // Garth One-Eye : créer la copie de la carte nommée, puis « you may cast the copy »
             const nm = me.namedCard; if (!nm) break;
             let dk = Object.keys(s.db).find((k) => s.db[k] && String(s.db[k].name || '').toLowerCase() === String(nm).toLowerCase());
@@ -15508,9 +15520,12 @@
             break;
           }
           // ValidZone peut lister plusieurs zones (« Hand,Graveyard », Anrakyr the Traveller)
-          const zs = String(p.ValidZone || 'Exile').split(',').map((z) => ZN[z.trim()]).filter(Boolean);
+          const zs = String(p.ValidZone || (psc ? 'Hand' : 'Exile')).split(',').map((z) => ZN[z.trim()]).filter(Boolean);
           const zn = zs[0] || ZN.Exile;
-          const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => zs.reduce((a, z) => a.concat(s.players[q].zones[z] || []), []))).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c })))
+          // « Valid$ Card.TargetedPlayerCtrl » (Mindclaw Shaman : « cast an instant or sorcery spell from among
+          // those cards » — la main de l'adversaire ciblé) : les joueurs ciblés par le déclencheur font partie du contexte.
+          const plTgt = (it.targets || []).filter((t) => t && t.pid && s.players[t.pid]).map((t) => t.pid);
+          const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => zs.reduce((a, z) => a.concat((psc && z === 'hand' && q !== ctrl) ? [] : (s.players[q].zones[z] || [])), []))).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c, tgPid: plTgt[0], tgPids: plTgt })))
             .filter((c) => c && (!p.Valid || fgValid(s, me, p.Valid, { card: c })));
           let whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
           // « Controller$ TriggeredCardController » (Knowledge Pool) : « that player exiles it … they may cast » —
@@ -15545,7 +15560,7 @@
           const pcg0 = p.PlayCost && !pce && !pdc && !pl ? String(p.PlayCost).trim() : null;
           const pcg = pcg0 && (/^\d+$/.test(pcg0) ? '{' + pcg0 + '}' : /^\{[0-9WUBRGC]+\}$/i.test(pcg0) ? pcg0 : null);
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce || pdc || !!pl, disc: !!pdc, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True', repeats: (p.CopyCard === 'True' && p.AllowRepeats === 'True') ? n : 0, it, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti };
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True' || !!pce || pdc || !!pl, disc: !!pdc, altCost: pcg || null, exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, imp: p.ImprintPlayed === 'True', forgetRem: p.ForgetRemembered === 'True' || p.ForgetPlayed === 'True', srcId: me.id, n, copy: p.CopyCard === 'True', repeats: (p.CopyCard === 'True' && p.AllowRepeats === 'True') ? n : 0, suscost: !!psc, it, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti };
           if (budget != null) {
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
               cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
@@ -15568,7 +15583,7 @@
             // posée ici et la suite de la chaîne repart à la réponse (acceptée ou refusée) : le reste des cartes révélées
             // doit partir au fond dans les deux cas.
             if (p.Optional === 'True') {
-              let payTxt = p.WithoutManaCost === 'True' ? 'sans payer son coût' : 'depuis la bibliothèque';
+              let payTxt = psc ? 'en payant son coût de suspension' : p.WithoutManaCost === 'True' ? 'sans payer son coût' : 'depuis la bibliothèque';
               if (pce) {
                 const nE0 = o.energy != null ? o.energy : fgAmount(s, it, sc, pce[1], Object.assign({}, ctx, { payCard: cands[0] }));
                 if ((((s.players[whoP] || {}).pc || {}).energy || 0) < nE0) { L(s, whoP, `${pn(s, whoP)} n'a pas assez d'énergie pour lancer §0 (${nE0} {E} requis).`, [cands[0].key], 'sys'); break; }
@@ -15583,14 +15598,14 @@
                 o.payLife = nL0;
                 payTxt = `en payant ${nL0} PV`;
               }
-              if (p.WithoutManaCost !== 'True' && !pce && !pdc && !pcg && !pl) { let canCast = true; try { canCast = castCheck(s, whoP, cands[0].id, { force: true }).ok; } catch (e) { canCast = true; }
+              if (p.WithoutManaCost !== 'True' && !pce && !pdc && !pcg && !pl) { let canCast = true; try { canCast = castCheck(s, whoP, cands[0].id, { force: true, suscost: !!psc }).ok; } catch (e) { canCast = true; }
                 if (!canCast) { L(s, whoP, `${St().cardName(s, me)} : §0 ne peut pas être lancée (coût non payable).`, [cands[0].key], 'sys'); break; } } // Chandra : « If you don't » s'applique aussitôt
               addAsk(s, whoP, `${St().cardName(s, me)} : lancer §0 ${payTxt} ?`, { op: 'fgPlayAsk', id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key); return;
             }
             if (pdc) { askPlayDiscard(s, whoP, { id: cands[0].id, pay: o, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }); break; }
             fgPlay(s, whoP, [cands[0].id], o); break;
           }
-          addMulti(s, whoP, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${pl ? 'lancer en payant des PV' : o.free ? 'lancer sans payer son coût' : 'jouer'}.`,
+          addMulti(s, whoP, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${pl ? 'lancer en payant des PV' : o.free ? 'lancer sans payer son coût' : o.suscost ? 'lancer en payant son coût de suspension' : 'jouer'}.`,
             cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), o, me.key);
           if (p.SubAbility) return; // la suite (« Put the rest into your hand ») attend le choix des cartes à lancer
           break;

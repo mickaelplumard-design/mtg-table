@@ -51005,5 +51005,70 @@ t('The Dalek Emperor : choix crapuleux (sacrifice d’un adversaire ou jeton Dal
   } finally { H.pickValue = old; }
 });
 
+// The Face of Boe : « {T}: You may cast a spell with suspend from your hand. If you do, pay its suspend cost
+// rather than its mana cost. Activate only as a sorcery. » — Forge : AB$ Play | Valid$ Card.withSuspend |
+// PlayCost$ SuspendCost | Optional$ True | SorcerySpeed$ True. La carte se lance depuis la main en payant son
+// coût de suspension (rmods suspend) et non son coût de mana ; les cartes sans suspension ne sont pas proposées.
+t('The Face of Boe : lance un sort avec suspension de la main en payant son coût de suspension', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'face-of-boe-test';
+  db2[key] = { key, name: 'The Face of Boe', nameFr: 'Face de Boe', img: null, type: 'Legendary Creature — Alien Advisor',
+    text: "{T}: You may cast a spell with suspend from your hand. If you do, pay its suspend cost rather than its mana cost. Activate only as a sorcery.",
+    cost: '{1}{U}{R}{W}', cmc: 4, power: '3', toughness: '4', loyalty: null, layout: 'normal', faces: null,
+    forge: 'Name:The Face of Boe\nManaCost:{1}{U}{R}{W}\nTypes:Legendary Creature Alien Advisor\nPT:3/4\nA:AB$ Play | Cost$ T | Valid$ Card.withSuspend | PlayCost$ SuspendCost | Optional$ True | SorcerySpeed$ True | SpellDescription$ You may cast a spell with suspend from your hand. If you do, pay its suspend cost rather than its mana cost. Activate only as a sorcery.' };
+  const susK = 'test-suspend-simple';
+  db2[susK] = { key: susK, name: 'Suspension simple', img: null, type: 'Sorcery',
+    text: 'Suspend 2—{R} (Rather than cast this card from your hand, you may pay {R} and exile it with two time counters on it.)\nDraw two cards.',
+    cost: '{4}{R}', cmc: 5, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 3));
+  const mk = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    return s;
+  };
+  try {
+    // 1) Avec {R} flottant : la capacité paie {T}, la carte avec suspension est lancée en payant {R} (son coût de
+    // suspension) et non son coût de mana {4}{R} ; elle résout au cimetière (pas en exil avec des marqueurs temps).
+    const s = mk();
+    const boe = H.add(s, 'A', key, 'battlefield');
+    const sv = H.add(s, 'A', susK, 'hand');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Mountain'), 'library');
+    const acts = MT.Rules.info(s.db, s.cards[boe]).acts;
+    if (!acts.length || !acts[0].tap || !acts[0].sorcery) return 'capacité {T} « uniquement en rituel » non reconnue : ' + JSON.stringify(acts.map((a) => ({ cost: a.cost, tap: a.tap, sorcery: a.sorcery })));
+    H.act(s, 'A', { type: 'tapMana', id: mtn });
+    H.act(s, 'A', { type: 'activate', id: boe, idx: 0 });
+    H.resolve(s);
+    if (H.zone(s, sv) !== 'graveyard') return 'le sort avec suspension n’est pas résolu au cimetière (' + H.zone(s, sv) + ')';
+    if (s.cards[sv].suspended) return 'la carte a été suspendue au lieu d’être lancée';
+    if (H.zone(s, bolt) !== 'hand') return 'Lightning Bolt (sans suspension) a quitté la main';
+    if (!s.cards[boe].tapped) return 'le coût {T} n’a pas été payé';
+    if ((s.players.A.pool.R || 0) !== 0) return 'le coût de suspension {R} n’a pas été payé (réserve ' + JSON.stringify(s.players.A.pool) + ')';
+    if (s.log.some((l) => l.kind === 'manual')) return 'journal : encore « ✋ à faire à la main » — ' + H.log(s, 8).join(' | ');
+    if (!s.log.some((l) => /coût de suspension/.test(l.msg || ''))) return 'journal : lancement payé au coût normal';
+    // 2) Sans mana : le sort reste en main et le journal dit « coût non payable » (pas de lancement gratuit).
+    const s2 = mk();
+    const boe2 = H.add(s2, 'A', key, 'battlefield');
+    const sv2 = H.add(s2, 'A', susK, 'hand');
+    H.act(s2, 'A', { type: 'activate', id: boe2, idx: 0 });
+    H.resolve(s2);
+    if (H.zone(s2, sv2) !== 'hand') return 'sans mana, le sort a quitté la main (' + H.zone(s2, sv2) + ')';
+    if (!s2.log.some((l) => /coût non payable/.test(l.msg || ''))) return 'sans mana, pas de message « coût non payable » : ' + H.log(s2, 6).join(' | ');
+    // 3) Une seule carte sans suspension en main : la capacité ne propose rien et ne touche pas la main.
+    const s3 = mk();
+    const boe3 = H.add(s3, 'A', key, 'battlefield');
+    const bolt3 = H.add(s3, 'A', k('Lightning Bolt'), 'hand');
+    const mtn3 = H.add(s3, 'A', k('Mountain'), 'battlefield');
+    H.act(s3, 'A', { type: 'tapMana', id: mtn3 });
+    H.act(s3, 'A', { type: 'activate', id: boe3, idx: 0 });
+    H.resolve(s3);
+    if (H.zone(s3, bolt3) !== 'hand') return 'Lightning Bolt a été lancé par la capacité';
+    if ((s3.choices || []).length) return 'une question a été posée sans carte avec suspension en main';
+    return true;
+  } finally { H.yes = true; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
