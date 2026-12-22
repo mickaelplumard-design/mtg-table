@@ -11772,7 +11772,27 @@
       else { if (!cc.resT || cc.resT.n !== s.turn.n) cc.resT = { n: s.turn.n }; ctx.resK = cc.resT[ref] = (cc.resT[ref] || 0) + 1; if (it) it.resK = ctx.resK; } }
     const opps = living(s).filter((q) => q !== ctrl);
     const cardOf = (id) => (id && s.cards[id] ? s.cards[id] : null);
-    const onBf = (c) => c && zoneOf(s, c.id) === 'battlefield';
+    const onBf = (c) => zoneOf(s, c.id) === 'battlefield';
+    // « ConditionDefined$ Targeted » (Alacrian Armory : une monture reste une monture, un véhicule reste un
+    // véhicule) : la condition porte sur les cibles DU NŒUD, jamais sur tout le champ de bataille.
+    const condTgtDefs = (p, it0, ctx0, sc0) => {
+      try {
+        const mx = p.TargetMax ? Math.max(1, fgAmount(s, it0, sc0, p.TargetMax, ctx0)) : 1;
+        const arr = p.ValidTgts ? (ctx0.lki || []).slice(ctx0.ti || 0, (ctx0.ti || 0) + mx) : (ctx0.last || []);
+        return arr.map((t) => (t && t.id && cardOf(t.id) ? { card: cardOf(t.id) } : null)).filter(Boolean);
+      } catch (e) { return []; }
+    };
+    // Un nœud dont la condition est fausse ne s'applique pas, mais ses cibles restent consommées : la suite de la
+    // chaîne (SubAbility) les relit par « Defined$ Targeted » (Alacrian Armory : le véhicule ciblé devient créature
+    // même si le nœud « devenir sellé » ne concernait qu'une monture).
+    const consumeNodeTg = (p, it0, ctx0, sc0) => {
+      if (!p.ValidTgts) return;
+      try {
+        const mx = p.TargetMax ? Math.max(1, fgAmount(s, it0, sc0, p.TargetMax, ctx0)) : 1;
+        const arr = (ctx0.lki || []).slice(ctx0.ti || 0, (ctx0.ti || 0) + mx);
+        ctx0.ti = (ctx0.ti || 0) + arr.length; ctx0.prevLast = ctx0.last; ctx0.last = arr;
+      } catch (e) {}
+    };
     for (let p = fgNode(sc, ref), name = ref; p; name = p.SubAbility, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       const okIn = !!ctx.ok; // réponse affirmative à une question « OptionalDecider d'un autre joueur » (relu avant la remise à faux ci-dessous)
       if (ctx.stopSub && name === ctx.stopSub) return; // « si vous payez, faites ceci » : la suite ne s'applique qu'au refus
@@ -11859,14 +11879,17 @@
             // Joueurs retenus par « RememberPut$ True » sur un marqueur de joueur (énergie/expérience) :
             // ils vivent dans me.fgMemP et ConditionPresent$ Player doit pouvoir les compter.
             const remPl2 = (me.fgMemP || []).filter((q) => s.players[q]).map((q) => ({ pid: q }));
+            const tgtTg2 = /^(?:Targeted|ThisTargetedCard?)$/.test(cd0);
+            const tgtSet2 = tgtTg2 ? condTgtDefs(p, it2, ctx2, sc) : null;
             const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?|Sacrificed(Cards)?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })).concat(/^Chosen/.test(String(d).trim()) ? [] : (/^Sacrificed/.test(String(d).trim()) ? [] : remPl2)) : undefined))
               : impCd2 ? ((d) => (/^Imprinted(\.ExiledWithSource)?$/.test(String(d).trim()) ? fgImpSet(s, me, /ExiledWithSource$/.test(d)).map((x) => ({ card: x })) : undefined))
-              : tgCd2 ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it2.ctxId] }] : undefined)) : undefined;
+              : tgCd2 ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it2.ctxId] }] : undefined))
+              : tgtSet2 ? ((d) => (/^(?:Targeted|ThisTargetedCard?)$/.test(String(d).trim()) ? tgtSet2 : undefined)) : undefined;
             if (p.Condition && !fgCond(s, me, sc, p, it2, ctx2)) condOk = false;
             else if ((p.ConditionPresent || p.ConditionNotPresent || p.ConditionCheckSVar || p.ConditionCompare || p.ConditionPlayerDefined || p.ConditionPlayerContains) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition', defs0)) condOk = false;
             else if (p.IsPresent != null && p.PresentDefined != null && !fgCond(s, me, sc, { IsPresent: p.IsPresent, PresentDefined: p.PresentDefined, PresentZone: p.PresentZone, PresentCompare: p.PresentCompare }, it2, ctx2)) condOk = false;
           } catch (e) { /* condition illisible : on demande comme avant */ }
-          if (!condOk) { ctx.ok = false; continue; }
+          if (!condOk) { ctx.ok = false; consumeNodeTg(p, it, ctx, sc); continue; }
         }
         // Question courte : « Voulez-vous jouer la carte défaussée ? » plutôt que tout le texte de la capacité
         const DBFR = { Play: 'jouer', Cast: 'lancer', Draw: 'piocher une carte', Discard: 'défausser', Sacrifice: 'sacrifier', Mill: 'meuler',
@@ -12199,9 +12222,12 @@
             : chCd ? ((cardOf(me.id) || me).chosenCards || []).map((id) => cardOf(id)).filter(Boolean)
             : sacCd ? (it.sacIds || []).map((id) => (it.sacLki && it.sacLki.id === id && !s.cards[id] ? it.sacLki : cardOf(id))).filter(Boolean) : null;
           const remPl = (me.fgMemP || []).filter((q) => s.players[q]).map((q) => ({ pid: q }));
+          const tgtCd0 = /^(?:Targeted|ThisTargetedCard?)$/.test(cd0);
+          const tgtSet0 = tgtCd0 ? condTgtDefs(p, it, ctx, sc) : null;
           const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?|Sacrificed(Cards)?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })).concat(/^Chosen|^Sacrificed/.test(String(d).trim()) ? [] : remPl) : []))
             : impCd ? ((d) => (/^Imprinted(\.ExiledWithSource)?$/.test(String(d).trim()) ? fgImpSet(s, me, /ExiledWithSource$/.test(d)).map((x) => ({ card: x })) : []))
-            : tgCd ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it.ctxId] }] : [])) : undefined;
+            : tgCd ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it.ctxId] }] : []))
+            : tgtSet0 ? ((d) => (/^(?:Targeted|ThisTargetedCard?)$/.test(String(d).trim()) ? tgtSet0 : [])) : undefined;
           // « Condition$ Blessing » (Ocelot Pride : jetons copiés seulement avec la bénédiction de la cité) : mot
           // de condition porté par le nœud, pas par un préfixe Condition… — faux, l'effet n'a pas lieu.
           cOk = p.Condition

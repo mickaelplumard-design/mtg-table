@@ -54558,5 +54558,57 @@ t('Ajani, Sleeper Agent : +1 (créature → main, sinon bas de bibliothèque fac
   return true;
 });
 
+// 1194. Alacrian Armory : « choose up to one target Mount or Vehicle you control » (altérations et animation
+// conditionnées à la cible elle-même : ConditionDefined$ Targeted + ConditionPresent$ Mount/Vehicle)
+t('Alacrian Armory : cible monture → sellée (pas de véhicule animé) ; cible véhicule → créature (pas de monture sellée)', () => {
+  const db2 = Object.assign({}, db, {
+    tarmory: { key: 'tarmory', name: 'Alacrian Armory', type: 'Artifact', cost: '{3}{W}', cmc: 4,
+      text: 'Creatures you control get +0/+1 and have vigilance.\nAt the beginning of combat on your turn, choose up to one target Mount or Vehicle you control. Until end of turn, that permanent becomes saddled if it\'s a Mount and becomes an artifact creature if it\'s a Vehicle.',
+      forge: 'Name:Alacrian Armory\nS:Mode$ Continuous | Affected$ Creature.YouCtrl | AddToughness$ 1 | AddKeyword$ Vigilance | Description$ Creatures you control get +0/+1 and have vigilance.\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigSaddle | TriggerDescription$ At the beginning of combat on your turn, choose up to one target Mount or Vehicle you control. Until end of turn, that permanent becomes saddled if it\'s a Mount and becomes an artifact creature if it\'s a Vehicle.\nSVar:TrigSaddle:DB$ AlterAttribute | ValidTgts$ Mount.YouCtrl,Vehicle.YouCtrl | TgtPrompt$ Select target Mount or Vehicle you control | TargetMin$ 0 | TargetMax$ 1 | ConditionDefined$ Targeted | ConditionPresent$ Mount | Attributes$ Saddled | SubAbility$ DBAnimate\nSVar:DBAnimate:DB$ Animate | Defined$ Targeted | ConditionDefined$ Targeted | ConditionPresent$ Vehicle | Types$ Artifact,Creature' },
+    tmount: { key: 'tmount', name: 'Test Mount', type: 'Creature — Beast Mount', cost: '{2}{G}', cmc: 3, power: '2', toughness: '2', text: 'Saddle 2' },
+    tveh: { key: 'tveh', name: 'Test Vehicle', type: 'Artifact — Vehicle', cost: '{3}', cmc: 3, power: '3', toughness: '3', text: 'Crew 1' },
+  });
+  const cv = MT.Rules.coverage(db2, 'tarmory');
+  const gaps = [].concat(cv.manual || [], cv.trigUnknown || [], cv.other || []);
+  if (gaps.length) return 'Alacrian Armory encore signalé : ' + JSON.stringify(gaps);
+  const typeOf = (s, id) => MT.Rules.info(s.db, s.cards[id]).type;
+  // 1) cible = la monture : elle devient sellée, la monture n'est pas transformée, le véhicule voisin reste non animé
+  let s = H.game(db2);
+  const arm = H.add(s, 'A', 'tarmory', 'battlefield');
+  const mount = H.add(s, 'A', 'tmount', 'battlefield');
+  const veh = H.add(s, 'A', 'tveh', 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  const it = s.stack[s.stack.length - 1];
+  if (!it.nT) return 'aucune cible demandée pour le déclencheur';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+  if (!cands.includes(mount) || !cands.includes(veh)) return 'candidats attendus monture et véhicule : ' + JSON.stringify(cands);
+  if (cands.includes(arm)) return 'le déclencheur se propose lui-même comme cible : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: mount }] });
+  H.resolve(s);
+  if (!s.cards[mount].saddled) return 'la monture ciblée n’est pas sellée';
+  if (/Artifact/.test(typeOf(s, mount))) return 'la monture ciblée est devenue un artefact : ' + typeOf(s, mount);
+  if (s.cards[veh].saddled) return 'le véhicule non ciblé a été sellé';
+  if (/Creature/.test(typeOf(s, veh))) return 'le véhicule non ciblé a été animé : ' + typeOf(s, veh);
+  // 2) cible = le véhicule : il devient une créature-artefact, aucune monture n'est sellée
+  s = H.game(db2);
+  H.add(s, 'A', 'tarmory', 'battlefield');
+  const mount2 = H.add(s, 'A', 'tmount', 'battlefield');
+  const veh2 = H.add(s, 'A', 'tveh', 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if (!s.stack.length) return 'second déclencheur absent';
+  const it2 = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: veh2 }] });
+  H.resolve(s);
+  if (!/Creature/.test(typeOf(s, veh2))) return 'le véhicule ciblé n’est pas devenu une créature : ' + typeOf(s, veh2);
+  if (s.cards[veh2].saddled) return 'le véhicule ciblé a été sellé (ce n’est pas une monture)';
+  if (s.cards[mount2].saddled) return 'la monture non ciblée a été sellée';
+  if (/Artifact/.test(typeOf(s, mount2))) return 'la monture non ciblée est devenue un artefact : ' + typeOf(s, mount2);
+  if ((s.choices || []).length || s.stack.length) return 'pile ou question restante';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
