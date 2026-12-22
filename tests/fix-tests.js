@@ -54974,5 +54974,62 @@ t('Friday : Campfire — exil de la source comme coût, commandant de la zone de
   return true;
 });
 
+// Miles "Tails" Prower : Véhicule qui arrive sans vol → marqueur vol ; avec vol → pioche (Forge Branch + SVar TriggeredCard$Valid Card.withFlying)
+t('Miles "Tails" Prower : Véhicule sans vol → marqueur vol ; Véhicule avec vol → pioche', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Miles "Tails" Prower'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library');
+  H.add(s, 'A', k('Forest'), 'library');
+  const v1 = H.add(s, 'A', k('Cryptcaller Chariot'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: v1, free: true });
+  H.resolve(s);
+  if (!(s.cards[v1].counters || {}).flying) return 'sans vol : pas de marqueur vol (' + JSON.stringify(s.cards[v1].counters || {}) + ')';
+  if (s.players.A.zones.hand.length !== 0) return 'sans vol : pioche inattendue (main=' + s.players.A.zones.hand.length + ')';
+  const v2 = H.add(s, 'A', k('Skysovereign, Consul Flagship'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: v2, free: true });
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== 1) return 'avec vol : pioche attendue (main=' + s.players.A.zones.hand.length + ')';
+  if ((s.cards[v2].counters || {}).flying) return 'avec vol : aucun marqueur attendu';
+  return true;
+});
+
+// Friday — correction Miles "Tails" Prower : le Véhicule qui a déclenché est détruit pendant que le déclencheur est
+// sur la pile. Ce n'est plus le même objet (400.7) : « Otherwise, put a flying counter on it » ne pose AUCUN marqueur
+// (surtout pas sur la carte au cimetière) ; « draw a card if it has flying » lit la dernière information connue.
+t('Friday — Miles "Tails" Prower : Véhicule parti avant la résolution → aucun marqueur au cimetière ; avec vol → pioche', () => {
+  const tailK = k('Miles "Tails" Prower');
+  const toTrigger = (s, spellId) => {
+    for (let i = 0; i < 30; i++) {
+      if ((s.stack || []).some((x) => x && x.key === tailK && !x.cardId)) return true;
+      if (!(s.stack || []).length || (s.choices || []).length) return false;
+      MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    }
+    return false;
+  };
+  // 1) Véhicule sans vol, envoyé au cimetière en réponse : aucun marqueur, aucune pioche
+  let s = H.game(db);
+  s.players.A.deck = { cards: [H.add(s, 'A', k('Grizzly Bears'), 'library'), H.add(s, 'A', k('Hill Giant'), 'library')] };
+  H.add(s, 'A', tailK, 'battlefield');
+  const van = H.add(s, 'A', k("Cultivator's Caravan"), 'hand');
+  H.act(s, 'A', { type: 'cast', id: van, free: true });
+  if (!toTrigger(s, van)) return 'déclencheur attendu sur la pile (Véhicule sans vol)';
+  MT.State._.moveCard(s, 'A', van, { zone: 'graveyard' }, true);
+  H.resolve(s);
+  if (((s.cards[van].counters || {}).flying || 0) !== 0) return 'marqueur vol posé sur la carte au cimetière : ' + JSON.stringify(s.cards[van].counters);
+  if (s.players.A.zones.hand.length !== 0) return 'aucune pioche attendue (Véhicule sans vol) : main = ' + s.players.A.zones.hand.length;
+  // 2) Véhicule avec vol, parti de la même façon : la pioche reste due (dernière information connue)
+  s = H.game(db);
+  s.players.A.deck = { cards: [H.add(s, 'A', k('Grizzly Bears'), 'library'), H.add(s, 'A', k('Hill Giant'), 'library')] };
+  H.add(s, 'A', tailK, 'battlefield');
+  const cop = H.add(s, 'A', k("Smuggler's Copter"), 'hand');
+  H.act(s, 'A', { type: 'cast', id: cop, free: true });
+  if (!toTrigger(s, cop)) return 'déclencheur attendu sur la pile (Véhicule avec vol)';
+  MT.State._.moveCard(s, 'A', cop, { zone: 'graveyard' }, true);
+  H.resolve(s);
+  if (((s.cards[cop].counters || {}).flying || 0) !== 0) return 'marqueur vol inattendu sur le Véhicule avec vol : ' + JSON.stringify(s.cards[cop].counters);
+  if (s.players.A.zones.hand.length !== 1) return 'pioche attendue pour le Véhicule avec vol : main = ' + s.players.A.zones.hand.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

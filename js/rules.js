@@ -21033,6 +21033,9 @@
         if (it.hasKw !== false) return true; // la condition de la phrase précédente a été remplie (ou déjà traitée)
         const c = ((it.hasKwId && s.cards[it.hasKwId]) || itCard() || (it.ctxId && s.cards[it.ctxId]) || null); if (!c) return false;
         const kw = m[1].trim().toLowerCase();
+        // La carte déclenchante a pu quitter le champ de bataille avant la résolution : ce n'est plus le même
+        // objet (400.7), « it » n'est plus un permanent — aucun marqueur, jamais sur la carte au cimetière.
+        if (zoneOf(s, c.id) !== 'battlefield') { L(s, ctrl, `§0 n'est plus sur le champ de bataille : aucun marqueur ${CTRL(kw)}.`, [c.key], 'sys'); return true; }
         const got = addCtr(s, c, kw, 1); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kw)} sur §1 (sinon).`, [it.key, c.key]);
       }],
       // Maester Seymour : « put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control »
