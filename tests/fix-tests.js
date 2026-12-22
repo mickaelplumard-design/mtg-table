@@ -55395,5 +55395,48 @@ t('Friday : Dire Flail — Craft with artifact : un seul autre artefact suffit e
   return true;
 });
 
+// Dovin, Hand of Control : « −1 : Jusqu'à votre prochain tour, prévenez toutes les blessures qui devraient être
+// infligées à et par un permanent ciblé qu'un adversaire contrôle. » (Pump KW$ Prevent all damage … to and dealt by CARDNAME.)
+t('Dovin, Hand of Control : −1 prévient les blessures subies et infligées par le permanent adverse ciblé', () => {
+  const s = H.game(db); s.phase = 'game';
+  const dovin = H.add(s, 'A', k('Dovin, Hand of Control'), 'battlefield');
+  s.cards[dovin].counters = { 'loyauté': 5 };
+  const ours = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: dovin, idx: 0 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability');
+  if (!it) return 'capacité absente de la pile : ' + H.log(s, 6);
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0) || [];
+  if (!cands.some((x) => x.id === theirs)) return 'permanent adverse non ciblable : ' + JSON.stringify(cands.map((x) => x.id));
+  if (cands.some((x) => x.id === ours)) return 'un permanent allié est proposé : ' + JSON.stringify(cands.map((x) => x.id));
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: theirs }] });
+  H.resolve(s);
+  if ((s.cards[dovin].counters['loyauté'] || 0) !== 4) return 'loyauté = ' + s.cards[dovin].counters['loyauté'] + ' (4 attendu)';
+  // Blessures infligées AU permanent ciblé : prévenues.
+  MT.Rules.dealDamage(s, s.cards[ours], 'A', s.cards[theirs], 2, false);
+  if ((s.cards[theirs].damage || 0) !== 0) return 'blessures subies non prévenues : ' + s.cards[theirs].damage;
+  // Blessures infligées PAR le permanent ciblé (créature et joueur) : prévenues.
+  MT.Rules.dealDamage(s, s.cards[theirs], 'B', s.cards[ours], 2, false);
+  if ((s.cards[ours].damage || 0) !== 0) return 'blessures infligées à une créature non prévenues : ' + s.cards[ours].damage;
+  MT.Rules.dealDamage(s, s.cards[theirs], 'B', { pid: 'A' }, 2, false);
+  if (s.players.A.life !== 20) return 'blessures infligées à un joueur non prévenues : PV A ' + s.players.A.life;
+  // Un permanent hors cible n'est pas protégé (portée de l'effet).
+  MT.Rules.dealDamage(s, s.cards[ours], 'A', { pid: 'B' }, 2, false);
+  if (s.players.B.life !== 18) return 'blessures hors cible prévenues à tort : PV B ' + s.players.B.life;
+  // « Jusqu'à votre prochain tour » : l'effet dure pendant le tour adverse et s'efface au début du suivant.
+  H.nextTurn(s); // tour de B
+  if (s.turn.pid !== 'B') return 'tour de B attendu, tour de ' + s.turn.pid;
+  MT.Rules.dealDamage(s, s.cards[theirs], 'B', { pid: 'A' }, 2, false);
+  if (s.players.A.life !== 20) return 'effet disparu trop tôt (pendant le tour adverse) : PV A ' + s.players.A.life;
+  H.nextTurn(s); // retour au tour de A
+  if (s.turn.pid !== 'A') return 'retour au tour de A attendu, tour de ' + s.turn.pid;
+  MT.Rules.dealDamage(s, s.cards[theirs], 'B', { pid: 'A' }, 2, false);
+  if (s.players.A.life !== 18) return 'effet encore actif après le prochain tour : PV A ' + s.players.A.life;
+  MT.Rules.dealDamage(s, s.cards[ours], 'A', s.cards[theirs], 2, false);
+  if ((s.cards[theirs].damage || 0) !== 2) return 'blessures subies encore prévenues après le prochain tour : ' + (s.cards[theirs].damage || 0);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1813,6 +1813,11 @@
   const FG_PREFER = new Set(['CantAttackUnless', 'CanAttackDefender', 'CombatDamageToughness', 'MustBlock', 'MustAttack', 'CantAttack', 'CantBlock']); // statiques Forge préférées à la lecture Oracle de la même ligne ; CantAttack/CantBlock seulement sur Card.Self (la condition « unless … » ne survit pas à parseKw, alors que la restriction de zone sur d'autres créatures reste lue par le texte)
   const FG_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
   function fgKwKey(k) { k = String(k).trim(); let m; if (KW.includes(k.toLowerCase())) return k.toLowerCase();
+    // « Prevent all damage that would be dealt to [and dealt by] CARDNAME. » (Pump KW$ / AddKeyword$ : Dovin, Hand of
+    // Control, Enshrouding Mist, Chain of Silence) : prévention portée par les mots-clés de la carte, lue par dealDamage.
+    if (/^prevent all damage that would be dealt to and dealt by cardname\.?$/i.test(k)) return 'preventAllBoth';
+    if (/^prevent all damage that would be dealt to cardname\.?$/i.test(k)) return 'preventAllTo';
+    if (/^prevent all damage that would be dealt by cardname\.?$/i.test(k)) return 'preventAllBy';
     if (/^Protection from everything$/i.test(k) || /^Protection$/i.test(k)) return 'pro:all'; // « lose … protection … » (Shay Cormac)
     if (/^Protection:Player\.Opponent(?::.*)?$/i.test(k)) return 'pro:opponents'; // « You have protection from each of your opponents » (Absolute Virtue)
     if (/^Protection:Player\./i.test(k)) return 'pro:player'; // protection d'un JOUEUR contre un joueur désigné (Noble Heritage : Protection:Player.PlayerUID_ChosenPlayerUID:ChosenPlayerName)
@@ -8979,8 +8984,16 @@
         if (!(o.fgMem || []).includes(tgt.id) || !s.players[o.ctrl]) continue;
         L(s, o.ctrl, `🛡 Les blessures infligées à §0 seront infligées à ${pn(s, o.ctrl)} à la place.`, [s.cards[tgt.id].key]);
         return dealDamage(s, src, srcCtrl, { pid: o.ctrl, redir: true }, n, combat);
-      }
+      }    }
+    // « Prevent all damage that would be dealt to / by / to and by CARDNAME » (Dovin, Hand of Control ; Enshrouding
+    // Mist ; Chain of Silence) : prévention accordée par Pump KW$ ou une statique, lue dans les mots-clés de la carte.
+    if (!noPrev && src && src.id && zoneOf(s, src.id) === 'battlefield') {
+      const sk = kwOf(s, src) || {};
+      if (sk.preventAllBy || sk.preventAllBoth) { L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, [src.key]); return prev(); }
     }
+    if (!noPrev && tgt.id && zoneOf(s, tgt.id) === 'battlefield') {
+      const tcP = s.cards[tgt.id]; const tk = (tcP && kwOf(s, tcP)) || {};
+      if (tk.preventAllTo || tk.preventAllBoth) { L(s, tcP.ctrl, `Les blessures infligées à §0 sont prévenues.`, [tcP.key]); return prev(); }    }
     if (!tgt.redir && src) { // 614.9 : redirection (une fois par événement)
       const tv = tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] };
       for (const [o, p, r] of fgRepls(s, 'dmgRedir')) {
@@ -22396,7 +22409,13 @@
       [/^they exile a nonland card from their graveyard$/i, () => { const q = anyPid(); if (!q) return true; const id = s.players[q].zones.graveyard.find((x) => s.cards[x] && !isType(s.db, s.cards[x], 'Land')); if (id) St().moveCard(s, q, id, { zone: 'exile' }, true); }],
       [/^they gain haste until end of turn$/i, () => { let ids = (it.targets || []).map((x) => x && x.id).filter(Boolean); if (!ids.length) ids = (lastTok && lastTok.length) ? lastTok : (it.lastMoved || []); for (const id of ids) { const c = s.cards[id]; if (c) grantKw(c, 'haste'); } }],
       [/^until your next turn, each creature attacks each combat if able and attacks a player other than you if able$/i, () => {}],
-      [/^until your next turn, prevent all damage that would be dealt to and dealt by target permanent an opponent controls$/i, () => {}],
+      // Dovin, Hand of Control : « Jusqu'à votre prochain tour, prévenez toutes les blessures qui devraient être infligées à et par
+      // un permanent ciblé qu'un adversaire contrôle. » — la prévention est portée par lmods (préventAllBoth, lu par kwOf dans dealDamage).
+      [/^until your next turn, prevent all damage that would be dealt to and dealt by target permanent an opponent controls$/i, () => {
+        const c = tCard(); if (!c) return false;
+        c.lmods = (c.lmods || []).concat({ p: 0, t: 0, kw: ['preventAllBoth'], pid: ctrl, until: 'yourTurn', n: s.turn ? s.turn.n : 0 });
+        L(s, ctrl, `🛡 Jusqu'à ton prochain tour, les blessures qui seraient infligées à et par §0 sont prévenues.`, [c.key]);
+      }],
       [/^until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it$/i, () => {}],
       [/^until your next turn, you may cast creature spells as though they had flash$/i, () => {}],
       [/^up to one target artifact, creature, or planeswalker an opponent controls loses all abilities until your next turn$/i, () => { const c = tCard(); if (c) c.noAbilT = s.turn.n; }],
