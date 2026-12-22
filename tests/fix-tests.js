@@ -56516,5 +56516,78 @@ t('Stalwart Successor : premier marqueur du tour → +1/+1 en plus, deuxième no
   return true;
 });
 
+// 1338. Hulk's Thunderclap : coût additionnel facultatif « behold a Gamma creature » (contempler : choisir un
+// Gamma que tu contrôles ou révéler un Gamma de ta main), puis « Target creature you control deals damage
+// equal to its power to another target creature » (TargetUnique, vigueur des dégâts = force de la source) et
+// « If this spell's additional cost was paid, destroy target noncreature artifact or noncreature enchantment »
+// (nœud Forge Condition$ OptionalCost | ConditionOptionalPaid$ True : cible demandée et effet résolu seulement
+// si le coût a été payé ; sans lui le sort ne demande que 2 cibles).
+t("Hulk's Thunderclap : contempler un Gamma conditionne les dégâts et la destruction", () => {
+  const HT_TXT = "As an additional cost to cast this spell, you may behold a Gamma creature. (You may choose a Gamma creature you control or reveal a Gamma creature card from your hand.)\nTarget creature you control deals damage equal to its power to another target creature. If this spell's additional cost was paid, destroy target noncreature artifact or noncreature enchantment.";
+  const HT_FORGE = "Name:Hulk's Thunderclap\nManaCost:1 G\nTypes:Sorcery\nS:Mode$ OptionalCost | EffectZone$ All | ValidCard$ Card.Self | ValidSA$ Spell | Cost$ Behold<1/Creature.Gamma> | Description$ As an additional cost to cast this spell, you may behold a Gamma creature.\nA:SP$ TargetOnly | ValidTgts$ Creature.YouCtrl | AILogic$ PowerDmg | ValidTgtsDesc$ creature you control | SubAbility$ DBDamage | StackDescription$ None | SpellDescription$ Target creature you control deals damage equal to its power to another target creature. If this spell's additional cost was paid, destroy target noncreature artifact or noncreature enchantment.\nSVar:DBDamage:DB$ DealDamage | ValidTgts$ Creature | TargetUnique$ True | AILogic$ PowerDmg | NumDmg$ X | DamageSource$ ParentTarget | SubAbility$ DBDestroy\nSVar:DBDestroy:DB$ Destroy | ValidTgts$ Artifact.nonCreature,Enchantment.nonCreature | ValidTgtsDesc$ noncreature artifact or noncreature enchantment | Condition$ OptionalCost | ConditionOptionalPaid$ True\nSVar:X:ParentTargeted$CardPower";
+  const db2 = Object.assign({}, db, {
+    thulk: { key: 'thulk', name: "Hulk's Thunderclap", nameFr: null, type: 'Sorcery', text: HT_TXT, textFr: null,
+      cost: '{1}{G}', cmc: 2, layout: 'normal', img: null, forge: HT_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'thulk');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // --- Coût payé : on contemple un Gamma de la main, la cible « autre créature » et l'artefact sont demandés
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const lands = H.lands(s, 'A', k('Forest'), 3);
+  const id = H.add(s, 'A', 'thulk', 'hand');
+  const src = H.add(s, 'A', k('Hill Giant'), 'battlefield'); // 3/3, force des dégâts
+  const other = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); // 2/2, meurt à 3 blessures
+  const artifact = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const gammaHand = H.add(s, 'A', k('Hulk, Brutal Brawler'), 'hand');
+  const gammaBf = H.add(s, 'A', k('She-Hulk, Jade Defender'), 'battlefield');
+  const ocs = MT.Rules.optCosts(s, 'A', s.cards[id]);
+  const oc = ocs.find((o) => o.k === 'reveal' && o.cands.includes(gammaHand) && o.cands.includes(gammaBf));
+  if (!oc) return 'coût additionnel « contempler un Gamma » absent : ' + JSON.stringify(ocs.map((x) => ({ k: x.k, lab: x.lab, cands: x.cands })));
+  if (oc.cands.includes(src) || oc.cands.includes(artifact)) return 'contempler propose une carte hors du filtre Gamma : ' + JSON.stringify(oc.cands);
+  if (MT.Rules.castCheck(s, 'A', id, { opt: 'reveal', optPick: artifact }).ok) return 'optPick hors candidats accepté';
+  for (const l of lands.slice(0, 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+  const chk = MT.Rules.castCheck(s, 'A', id, { opt: 'reveal', optPick: gammaHand });
+  if (!chk.ok) return 'castCheck refusé avec le coût payé : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id, opt: 'reveal', optPick: gammaHand });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.nT !== 3) return 'avec coût payé nT=' + (it && it.nT) + ' (3 attendu : source, autre créature, artefact)';
+  if (!it.optPaid) return 'optPaid non posé sur le sort';
+  const c1 = MT.Rules.tgtCands(s, 'A', it.sid, []).map((x) => x.id);
+  if (!c1.includes(src) || c1.includes(other)) return '1ʳᵉ cible (créature que tu contrôles) fausse : ' + JSON.stringify(c1);
+  const c2 = MT.Rules.tgtCands(s, 'A', it.sid, [{ id: src }]).map((x) => x.id);
+  if (c2.includes(src)) return 'TargetUnique : la 1ʳᵉ cible est re-proposée en 2ᵉ';
+  if (!c2.includes(other)) return '2ᵉ cible (« another target creature ») ne propose pas la créature adverse : ' + JSON.stringify(c2);
+  const c3 = MT.Rules.tgtCands(s, 'A', it.sid, [{ id: src }, { id: other }]).map((x) => x.id);
+  if (!c3.includes(artifact)) return '3ᵉ cible (artefact non-créature) absente : ' + JSON.stringify(c3);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: src }, { id: other }, { id: artifact }] });
+  H.resolve(s);
+  if (H.zone(s, other) !== 'graveyard') return 'la créature ciblée a survécu à 3 blessures : ' + H.zone(s, other);
+  if (H.zone(s, artifact) !== 'graveyard') return 'artefact non détruit alors que le coût était payé : ' + H.zone(s, artifact);
+  if (H.zone(s, src) !== 'battlefield') return 'la créature source a été déplacée : ' + H.zone(s, src);
+  if (H.zone(s, gammaHand) !== 'hand') return 'contempler (révéler) a déplacé la carte de la main : ' + H.zone(s, gammaHand);
+  // --- Coût non payé : 2 cibles seulement, l'artefact reste sur le champ de bataille
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 6, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const lands2 = H.lands(s2, 'A', k('Forest'), 2);
+  const id2 = H.add(s2, 'A', 'thulk', 'hand');
+  const src2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield'); // 2/2
+  const other2 = H.add(s2, 'B', k('Hill Giant'), 'battlefield'); // 3/3, prend 2 blessures, survit
+  const artifact2 = H.add(s2, 'B', k('Sol Ring'), 'battlefield');
+  for (const l of lands2) H.act(s2, 'A', { type: 'tapMana', id: l });
+  H.act(s2, 'A', { type: 'cast', id: id2 });
+  const it2 = s2.stack[s2.stack.length - 1];
+  if (!it2 || it2.nT !== 2) return 'sans coût payé nT=' + (it2 && it2.nT) + ' (2 attendu : pas de cible conditionnelle)';
+  if (it2.optPaid) return 'optPaid posé sans coût';
+  const c2b = MT.Rules.tgtCands(s2, 'A', it2.sid, []).map((x) => x.id);
+  if (!c2b.includes(src2)) return '1ʳᵉ cible sans coût ne propose pas la créature contrôlée';
+  const c2c = MT.Rules.tgtCands(s2, 'A', it2.sid, [{ id: src2 }]).map((x) => x.id);
+  if (!c2c.includes(other2) || c2c.includes(src2)) return '2ᵉ cible sans coût fausse : ' + JSON.stringify(c2c);
+  H.act(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: src2 }, { id: other2 }] });
+  H.resolve(s2);
+  if (s2.cards[other2].damage !== 2) return 'dégâts = ' + s2.cards[other2].damage + ' (2 attendu : force 2/2)';
+  if (H.zone(s2, artifact2) !== 'battlefield') return 'artefact détruit sans coût additionnel payé : ' + H.zone(s2, artifact2);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

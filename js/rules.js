@@ -2006,7 +2006,7 @@
         return { type: am[1], cost: cost.join('') };
       };
       if (mine.length && mine.every(prowlSt)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgprowl', fg: p, sc, prowl: prowlSt(p), p: 0, t: 0, kw: [] }); continue; }
-      if (mine.length && mine.every((p) => (p.Mode === 'OptionalCost' && /^(Blight<\d+>|Waterbend<\d+>|RevealOrChoose<1\/\w+>|PayLife<2>)$/.test(p.Cost || '')) || (p.Mode === 'OptionalAttackCost' && /^Exert<1\/CARDNAME>$/.test(p.Cost || '')))) { out.lines.push(l); continue; } // lus depuis l'Oracle (optCosts, épuisement)
+      if (mine.length && mine.every((p) => (p.Mode === 'OptionalCost' && /^(Blight<\d+>|Waterbend<\d+>|RevealOrChoose<1\/\w+>|Behold<\d+\/[^>]+>|PayLife<2>)$/.test(p.Cost || '')) || (p.Mode === 'OptionalAttackCost' && /^Exert<1\/CARDNAME>$/.test(p.Cost || '')))) { out.lines.push(l); continue; } // lus depuis l'Oracle (optCosts, épuisement)
       // « Creature spells you cast cost {1} less » / « Spells your opponents cast cost {1} more » (ReduceCost / RaiseCost)
       const linkedTypeCost = (p) => p.Mode === 'ReduceCost' && p.Amount === 'AffectedX'
         && sc.svar.AffectedX === 'Count$TypesSharedWith ValidExile Card.ExiledWithSource';
@@ -2814,6 +2814,14 @@
     if (!pre && p.Condition === 'Monarch' && s.monarch !== c.ctrl) return false; // « As long as you're the monarch, … » (Dawnglade Regent)
     if (!pre && p.Condition === 'ExtraTurn' && !(s.turn && s.turn.extra)) return false; // « can't attack during extra turns » (Medomai the Ageless)
     if (!pre && p.Condition && /^(Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)$/.test(p.Condition) && !fgCondKw(s, c.ctrl, p.Condition)) return false;
+    if (!pre && p.Condition && /^(Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)$/.test(p.Condition) && !fgCondKw(s, c.ctrl, p.Condition)) return false;
+    // « Condition$ OptionalCost | ConditionOptionalPaid$ True/False » : coût additionnel facultatif payé au lancement
+    if (!pre && p.Condition === 'OptionalCost') {
+      const paid = !!(it && (it.optPaid || it.kicked));
+      const want = !/^(?:False|No|0)$/i.test(String(p.ConditionOptionalPaid == null ? 'True' : p.ConditionOptionalPaid));
+      if (paid !== want) return false;
+    }
+
     const amount = (v) => fgAmount(s, it || {}, sc, v, ctx || { me: c, src: c, lki: [] });
     const cmp = (n, op) => { const m = String(op || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/); if (!m) return true; return fgCmp(n, m[1], /^\d+$/.test(m[2]) ? +m[2] : amount(m[2])); };
     const pres = pre ? k('Present') : p.IsPresent;
@@ -6577,6 +6585,13 @@
     const A = creatureTypesOf(s, a), B = creatureTypesOf(s, b);
     return A.includes('*') || B.includes('*') || A.some((x) => B.includes(x));
   };
+  // Coût additionnel facultatif Forge (« Condition$ OptionalCost | ConditionOptionalPaid$ True/False ») :
+  // un nœud dont la condition est fausse n'existe pas pour ce lancement (ni cible demandée, ni effet résolu).
+  const fgOptCondOk = (p, paid) => {
+    if (!p || p.Condition !== 'OptionalCost') return true;
+    const want = !/^(?:False|No|0)$/i.test(String(p.ConditionOptionalPaid == null ? 'True' : p.ConditionOptionalPaid));
+    return !!paid === want;
+  };
   const RETURN_STACK_SPELL = /^return target spell( you don['’]t control)? to its owner['’]s hand\.?$/i;
   const returnSpellTarget = (it, o, otherCtrl) => o.kind === 'spell' && o.sid !== it.sid && (!otherCtrl || o.ctrl !== it.ctrl);
   function returnStackSpell(s, it, sid, otherCtrl) {
@@ -6641,13 +6656,15 @@
     try { const fe0 = fgEntry(s, it); const st0 = fgTgtStart(s, it, fe0); const nd0 = st0 ? st0.nd : (fe0 && fgNode(fe0.sc, fe0.ref)); condNd = nd0; vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); sameC = !!(nd0 && nd0.TargetsWithSameController === 'True'); perP = !!(nd0 && nd0.TargetMax === 'OneEach' && nd0.TargetsForEachPlayer === 'True');
       // MaxTotalTargetCMC (Forge) : plafond de la valeur de mana TOTALE des cibles (« total mana value 6 or less »)
       if (nd0 && fe0 && nd0.MaxTotalTargetCMC != null) { const vc = fgAmount(s, it, fe0.sc, String(nd0.MaxTotalTargetCMC), { me: src, src, lki: it.targets || [], ti: 0 }); if (vc > 0) mvCap = vc; }
+
       // Chaque nœud de la chaîne peut décrire SA cible : « target artifact you control becomes a copy of another
       // target artifact or creature you control » (Saheeli) — la 2ᵉ passe filtrée sur le ValidTgts du 1ᵉʳ nœud
       // excluait les créatures qui ne sont pas des artefacts. On suit les SubAbility pour trouver le nœud de la cible n° nPicked.
       if (nPicked > 0) { let nd = nd0, seen = 0, guard = 0;
-        while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? 1 : fgTmax(s, it, fe0.sc, nd); if (nPicked < seen + mx) break; seen += mx; }
+        while (nd && guard++ < 8) { if (nd.ValidTgts && fgOptCondOk(nd, it.optPaid)) { const mx = nd.TargetMax === 'OneEach' ? 1 : fgTmax(s, it, fe0.sc, nd); if (nPicked < seen + mx) break; seen += mx; }
           nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; }
-        if (nd && nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; sameC = nd.TargetsWithSameController === 'True' || sameC; uniqT = nd.TargetUnique === 'True' || uniqT; } }
+        if (nd && nd.ValidTgts && fgOptCondOk(nd, it.optPaid)) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; sameC = nd.TargetsWithSameController === 'True' || sameC; uniqT = nd.TargetUnique === 'True' || uniqT; } }
+
       // Le nœud exécuté peut ne décrire aucune cible alors qu'une SOUS-capacité en décrit (« draw a card, then
       // discard a card. Then … target opponent loses the game », Mirrodin Besieged) : la cible se choisit au
       // déclenchement, avec le filtre de cette sous-capacité (sinon le joueur lui-même est proposé).
@@ -6712,6 +6729,7 @@
       if (uniqT && x.id && chosen.some((t) => t && t.id === x.id)) return false;
       // « another target creature » (Nessian Wilds Ravager, Identity Thief) : la source n'est jamais sa propre cible.
       if (x.id && /\banother\s+target\b/i.test(String(txt || '')) && (x.id === it.srcId || (it.cardId && x.id === it.cardId))) return false;
+
       // 2ᵉ cible de « deux créatures qui partagent un type de créature » (Secret Tunnel) : même sous-type que la 1ʳᵉ
       if (sameT && nPicked > 0 && x.id) {
         const first = chosen[0] && chosen[0].id && s.cards[chosen[0].id];
@@ -7311,13 +7329,16 @@
   }
   // « As an additional cost to cast this spell, you may … » ; Defiler of Vigor : « you may pay 2 life » pour les sorts de permanent vert ({G} de moins)
   function optCosts(s, pid, c) { const i = info(s.db, c); const out = []; let m; const P = s.players[pid]; if (!P) return out;
-    const am = i.text.match(/^As an additional cost to cast this spell, you may (.+?)\.(?: \(|$)/m);
+    const am = i.text.match(/^As an additional cost to cast (?:this spell|CARDNAME), you may (.+?)\.(?: \(|$)/m);
     if (am) { const t2 = am[1];
       if ((m = t2.match(/^blight (\d+)$/i))) { if (bfCards(s).some((o) => o.ctrl === pid && isCreature(s.db, o))) out.push({ k: 'blight', n: +m[1], lab: `blight ${m[1]}` }); }
       else if ((m = t2.match(/^waterbend \{(\d+)\}$/i))) out.push({ k: 'waterbend', n: +m[1], lab: `waterbend {${m[1]}}` });
       else if ((m = t2.match(/^reveal an? (\w+) card from your hand or choose an? (\w+) you control$/i))) { const ty = m[1];
         const cands = P.zones.hand.filter((x) => x !== c.id && s.cards[x] && isType(s.db, s.cards[x], ty)).concat(bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, ty)).map((o) => o.id));
-        if (cands.length) out.push({ k: 'reveal', ty, cands, lab: `révéler / choisir : ${ty}` }); } }
+        if (cands.length) out.push({ k: 'reveal', ty, cands, lab: `révéler / choisir : ${ty}` }); }
+      else if ((m = t2.match(/^behold (?:a|an|one) (.+)$/i))) { const ty = m[1].trim(); // « beholding » : permanent que tu contrôles ou carte de ta main
+        const cands = P.zones.hand.filter((x) => x !== c.id && s.cards[x] && matchF(s, s.cards[x], ty)).concat(bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, ty)).map((o) => o.id));
+        if (cands.length) out.push({ k: 'reveal', ty, cands, lab: `contempler : ${ty}` }); } }
     { const om = i.text.match(/^Offspring (\{[^}]+(?:\}\{[^}]+)*\})/m);
       if (om) out.push({ k: 'offspring', cost: om[1], lab: `offspring ${om[1]}` }); } // Starscape Cleric
     if (/\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && /\{G\}/.test(spellCost(s, c) || '') && P.life >= 2
@@ -8121,6 +8142,16 @@
         const vT = fgAmount(s, itF, scF, tx, { me: c, src: c, lki: [] });
         if (vT > 0) nT = vT;
       } } catch (e) {} }
+    // Cibles d'un sort Forge dont un nœud porte « Condition$ OptionalCost » : la cible conditionnelle n'est
+    // demandée que si le coût additionnel facultatif a été payé pour ce lancement (601.2c).
+    if (!perm && !aura) { try {
+      const scF = fgScript(txtDb(s.db, c), i.name); const kSP = scF ? scF.abil.findIndex((p) => p.SP) : -1;
+      if (kSP >= 0) { const paid = !!(opts.opt && opts.opt !== false); let n = 0, g = 0, saw = false, okC = true;
+        for (let nd = fgNode(scF, 'A#' + kSP); nd && g++ < 24; nd = nd.SubAbility ? fgNode(scF, nd.SubAbility) : null) {
+          if (nd.Condition === 'OptionalCost') saw = true;
+          if (nd.ValidTgts && fgOptCondOk(nd, paid)) { const mx = nd.TargetMax != null ? (/^\d+$/.test(String(nd.TargetMax)) ? +nd.TargetMax : null) : 1; if (mx == null) { okC = false; break; } n += mx; }
+        }
+        if (saw && okC) nT = n; } } catch (e) {} }
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
     const tapUpToX = !perm && !aura && TAP_UP_TO_X.test(modeText);
     if (tapUpToX) nT = Math.min(opts.x || 0, bfCards(s).filter((q) => isCreature(s.db, q)).length);
@@ -9641,11 +9672,12 @@
     PutCounter: ['ETB', 'Placer', 'Chooser', 'TargetingPlayer', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator', 'RememberCostMana'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'RememberSource', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
-    Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden', 'ValidDescription'],
+    Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController', 'Condition', 'ConditionOptionalPaid'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden', 'ValidDescription'],
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'AttachedToPlayer', 'Transformed', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'ChoiceZone', 'Amount', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'ChangeNumDesc', 'AnyNumber', 'Shuffle', 'ShuffleNonMandatory', 'ShuffleChangedPile', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'NoReveal', 'AlreadyRevealed', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'Foretold', 'ForetoldCost', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DifferentNames', 'DestAltSVar', 'AlternativeDecider', 'LibraryPositionAlternative', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost', 'Reorder', 'Exhaust', 'MaxTotalTargetCMC', 'OptionalPrompt'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal', 'StaticEffect', 'ExileFaceDown'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed', 'ShowSacrificedCards'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers', 'RevealNumber', 'UnlessType'],
     Tap: ['ETB', 'Defined', 'Tapper', 'CardChoices', 'AnyNumber', 'ChoiceAmount', 'RememberTapped', 'TargetsWithDefinedController'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'RememberCounteredSA', 'TargetValidTargeting', 'DestroyPermanent'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted', 'ClearNamedCard'],
+
     Bookkeeping: ['ForgetImprinted', 'NoteCards', 'RememberObjects', 'ForgetObjects'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'Attacking', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound', 'GainControl',
@@ -9662,7 +9694,7 @@
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes', 'TypesFromDefined', 'Note'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'Unique', 'SetChosenNumber', 'ImprintCards', 'TargetType', 'Description'],
-    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], RemoveCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'AllCounters', 'AllCounterTypes', 'ValidZone', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
+    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], RemoveCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'AllCounters', 'AllCounterTypes', 'ValidZone', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat', 'Condition', 'ConditionOptionalPaid'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed', 'RememberRevealedPlayer'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
@@ -9670,6 +9702,7 @@
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'TargetValidTargeting', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
+
     PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged', 'TargetingPlayer', 'TargetsWithDefinedController', 'TargetsWithSharedCardType'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
 
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
@@ -11860,6 +11893,9 @@
         // Island … » (The Flood of Mars) : le motif de texte générique ne pose que le marqueur (les deux « If » ne
         // laissent aucun manque au dry), seul le script Forge porte le Clone ParentTarget et l'Animate.
         || (fgApi(spec) === 'PutCounter' && (() => { const n2 = spec.SubAbility && fgNode(fe.sc, spec.SubAbility); if (!n2 || fgApi(n2) !== 'Clone' || n2.CloneTarget !== 'ParentTarget' || !n2.Defined) return false; const n3 = n2.SubAbility && fgNode(fe.sc, n2.SubAbility); return !!n3 && fgApi(n3) === 'Animate' && n3.Defined === 'ParentTarget'; })())
+        // Condition$ OptionalCost sur un nœud de la chaîne (Hulk's Thunderclap) : le texte générique ne conditionne
+        // ni la cible ni l'effet au paiement du coût additionnel facultatif — seul le script Forge le fait.
+        || (() => { let nd2 = spec, gg = 0; while (nd2 && gg++ < 12) { if (nd2.Condition === 'OptionalCost') return true; nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; })()
         // Charm dont un mode porte MaxTotalTargetCMC (Orcus, Prince of Undeath) : le texte générique ignore le
         // plafond de valeur de mana totale, seul le script Forge l'applique.
         || (fgApi(spec) === 'Charm' && String(spec.Choices || '').split(',').some((r) => { let nd2 = fgNode(fe.sc, r.trim()), gg = 0; while (nd2 && gg++ < 10) { if (nd2.MaxTotalTargetCMC != null) return true; nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; }))
