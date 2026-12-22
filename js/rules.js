@@ -5669,7 +5669,10 @@
     }
     if (o.token) continue;
     const z = zoneOf(s, o.id);
-    if (z === 'graveyard' || z === 'exile') St().moveCard(s, o.ctrl, o.id, { zone: 'battlefield' }, true); } };
+    // Retour d'un permanent rendu par « Annuler » : le remettre sur le champ de bataille n'est pas une
+    // arrivée (onMove saute le bloc d'entrée) — sinon ses déclencheurs d'arrivée repartent (un esprit
+    // gratuit pour Hanged Executioner, un terrain cherché pour Wood Elves) à chaque annulation.
+    if (z === 'graveyard' || z === 'exile') { s.undoMove = (s.undoMove || 0) + 1; try { St().moveCard(s, o.ctrl, o.id, { zone: 'battlefield' }, true); } finally { if (--s.undoMove <= 0) delete s.undoMove; } } } };
   function execPay(s, pid, plan) {
     const p = s.players[pid];
     p.pool = Object.assign(emptyPool(), p.pool || {});
@@ -22269,7 +22272,6 @@
       // ===== Campagne 631 : lot 7 =====
       [/^CARDNAME deals 1 damage to any target that was dealt damage this turn$/i, () => { const c = tCard(); if (c) dealDamage(s, c, c.ctrl, src, 1); else { const q = anyPid(); if (q) dealDamage(s, { kind: 'player', pid: q }, q, src, 1); } }],
       [/^CARDNAME deals 1 damage to each player whose coin comes up tails$/i, () => { for (const q of living(s)) if (Math.random() < 0.5) dealDamage(s, { kind: 'player', pid: q }, q, src, 1); }],
-      [/^CARDNAME deals 1 damage to target creature unless that creature's controller has CARDNAME deal 2 damage to them$/i, () => { const c = tCard(); if (c) dealDamage(s, c, c.ctrl, src, 1); }],
       [/^CARDNAME deals 2 damage to each creature target player controls$/i, () => { const q = anyPid(); if (!q) return true; for (const c of bfCards(s).filter((x) => x.ctrl === q && isCreature(s.db, x))) dealDamage(s, c, q, src, 2); }],
       [/^CARDNAME deals X damage to each of them$/i, () => { const n = it.x || 0; for (const c of (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean)) dealDamage(s, c, c.ctrl, src, n); }],
       [/^CARDNAME deals X damage to target creature an opponent controls, where X is the amassed Army's power$/i, () => { const c = tCard(); if (c) dealDamage(s, c, c.ctrl, src, it.x || 0); }],
@@ -27789,7 +27791,7 @@
       c.gyVisit = (c.gyVisit || 0) + 1;
       pstAdd(s, c.owner, 'gy'); // cartes mises au cimetière ce tour (Fraying Sanity)
     }
-    if (to === 'battlefield' && from !== 'battlefield') {
+    if (to === 'battlefield' && from !== 'battlefield' && !s.undoMove) {
       c.bfVisit = (c.bfVisit || 0) + 1; // 400.7 : de retour, le permanent n'est plus l'objet ciblé.
       c.enteredN = s.turn ? s.turn.n : 0; // « as long as it entered this turn » (Zurgo and Ojutai)
       onEnter(s, c, from, 0, attachedTo); impendingEnter(s, c); offspringToken(s, c);
@@ -30368,7 +30370,17 @@
         if (abItem) abItem.paySnap = paySnap;
         if (abItem && costCtrRemoved) abItem.costCtrRemoved = costCtrRemoved; // SVar$CostCountersRemoved (Sage of Hours)
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
-        if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
+        // Coût payé avec la source elle-même (Sacrifice ou Exile de CARDNAME) : la carte quitte le champ de
+        // bataille à l'activation, elle doit donc entrer dans l'instantané AVANT le déplacement — sinon
+        // « Annuler » (fenêtre de ciblage ou bouton de la pile) rend le mana mais laisse la carte au
+        // cimetière ou en exil, alors que le journal annonce « mana et permanents rendus ».
+        if (abItem && abItem.paySnap && zoneOf(s, c.id) === 'battlefield' && (ab.sacSelf || ab.exileSelf))
+          abItem.paySnap.sacs = (abItem.paySnap.sacs || []).concat(snapSacs(s, { sacs: [c.id] }));
+        if (ab.sacSelf) {
+          const host = c.attachedTo && s.cards[c.attachedTo];
+          if (abItem && host && zoneOf(s, host.id) === 'battlefield') abItem.sacHost = { id: host.id, visit: host.bfVisit || 0 };
+          St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c });
+        }
         if (ab.sacName) { // sacrifie la carte source désignée par le coût (« Sacrifice Citizen's Crowbar »)
           const lcN = String(ab.sacName).toLowerCase();
           const candN = bfCards(s).filter((o) => o.ctrl === pid && String(info(s.db, o).name || '').toLowerCase() === lcN);

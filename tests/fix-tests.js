@@ -55534,5 +55534,116 @@ t("Gyruda, Doom of Depths : chaque joueur meule 4, puis choix d'une créature de
   return true;
 });
 
+// Friday — correction (refus « aucun gain objectif » du lot Dwarven Scorcher f9b07c4b) : une capacité activée
+// dont le coût SACRIFIE ou EXILE la carte source (« Sacrifice this creature: … », « Exile this creature: … »)
+// est payée AVANT le choix des cibles ; quand le joueur annule (fenêtre de ciblage → setTargets [] ou bouton
+// « ✖ Annuler » de la pile → unstack), le journal promettait « mana et permanents rendus » mais la carte restait
+// au cimetière / en exil (paySnap.sacs ne contenait pas la source) ; et la remettre ne doit pas rejouer son arrivée.
+t('Friday — correction : annuler une capacité payée en sacrifiant ou exilant la source rend la carte, sans rejouer son arrivée', () => {
+  // 1. Dwarven Scorcher (Sacrifice CARDNAME en coût) : annulation par la fenêtre de ciblage.
+  {
+    const s = H.game(db);
+    H.add(s, 'A', k('Mountain'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+    const sc = H.add(s, 'A', k('Dwarven Scorcher'), 'battlefield');
+    const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: sc, idx: 0 });
+    const it = (s.stack || [])[0];
+    if (!it || !it.needT) return '(1) capacité en attente de cible attendue : ' + JSON.stringify(it && { needT: it.needT });
+    if (H.zone(s, sc) !== 'graveyard') return '(1) le sacrifice en coût devait mettre la carte au cimetière : ' + H.zone(s, sc);
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [] });
+    if ((s.stack || []).length) return '(1) la capacité annulée devait quitter la pile';
+    if (H.zone(s, sc) !== 'battlefield') return '(1) carte annulée non rendue : ' + H.zone(s, sc) + ' (champ de bataille attendu)';
+    if (s.cards[sc].ctrl !== 'A') return '(1) contrôleur après annulation : ' + s.cards[sc].ctrl + ' (A attendu)';
+    if ((s.cards[bears].damage || 0) !== 0 || s.players.B.life !== 20) return '(1) aucune blessure attendue après annulation';
+  }
+  // 2. Même carte, annulation par le bouton « ✖ Annuler » de la pile (unstack).
+  {
+    const s = H.game(db);
+    H.add(s, 'A', k('Mountain'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+    const sc = H.add(s, 'A', k('Dwarven Scorcher'), 'battlefield');
+    H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: sc, idx: 0 });
+    const it = (s.stack || [])[0];
+    if (!it) return '(2) capacité non mise sur la pile';
+    H.act(s, 'A', { type: 'unstack', sid: it.sid });
+    if (H.zone(s, sc) !== 'battlefield') return '(2) carte non rendue après unstack : ' + H.zone(s, sc);
+    if ((s.stack || []).length) return '(2) la pile devait être vide';
+  }
+  // 3. Hanged Executioner ({3}{W}, Exile CARDNAME: Exile target creature) : coût en mana ET exil de la source.
+  {
+    const s = H.game(db);
+    H.add(s, 'A', k('Plains'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+    const he = H.add(s, 'A', k('Hanged Executioner'), 'battlefield');
+    H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    for (const l of H.lands(s, 'A', k('Plains'), 4)) H.act(s, 'A', { type: 'tapMana', id: l });
+    H.act(s, 'A', { type: 'activate', id: he, idx: 0 });
+    const it = (s.stack || [])[0];
+    if (!it || !it.needT) return '(3) capacité en attente de cible attendue : ' + JSON.stringify(it && { needT: it.needT });
+    if (H.zone(s, he) !== 'exile') return '(3) l’exil en coût devait envoyer la carte en exil : ' + H.zone(s, he);
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [] });
+    if (H.zone(s, he) !== 'battlefield') return '(3) carte non rendue depuis l’exil : ' + H.zone(s, he);
+    if ((s.players.A.pool.W || 0) !== 4) return '(3) mana non rendu : ' + JSON.stringify(s.players.A.pool);
+    // L'arrivée par annulation n'est pas une arrivée : pas de jeton Esprit de l'ETB ni de déclencheur sur la pile.
+    const spirits = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token).length;
+    if (spirits) return '(3) annulation : ' + spirits + ' jeton(s) créé(s) par un déclencheur d’arrivée rejoué';
+    if ((s.stack || []).length) return '(3) un déclencheur d’arrivée a été posé sur la pile par l’annulation : ' + JSON.stringify((s.stack || []).map((x) => x.text));
+  }
+  // 4. Chemin normal (cible choisie) : la carte reste au cimetière, aucune régression.
+  {
+    const s = H.game(db);
+    H.add(s, 'A', k('Mountain'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+    const sc = H.add(s, 'A', k('Dwarven Scorcher'), 'battlefield');
+    const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: sc, idx: 0 });
+    const it = (s.stack || [])[0];
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+    H.yes = false;
+    H.resolve(s);
+    H.yes = true;
+    if (H.zone(s, sc) !== 'graveyard') return '(4) la carte devait rester au cimetière après résolution : ' + H.zone(s, sc);
+    if ((s.cards[bears].damage || 0) !== 1) return '(4) 1 blessure attendue sur la cible : ' + (s.cards[bears].damage || 0);
+  }
+  return true;
+});
+
+// Dwarven Scorcher : « Sacrifice this creature: this creature deals 1 damage to target creature
+// unless that creature's controller has this creature deal 2 damage to them » (Forge : DealDamage
+// NumDmg$ 1, UnlessCost$ DamageYou<2>, UnlessPayer$ TargetedController). Le payeur (contrôleur de la
+// cible) choisit : subir 2 blessures (l'effet n'a pas lieu) ou laisser la cible en prendre 1.
+t("Dwarven Scorcher : sacrifice en coût, 1 blessure à la cible ou 2 au contrôleur de la cible", () => {
+  const partie = (yes) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Mountain'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+    const sc = H.add(s, 'A', k('Dwarven Scorcher'), 'battlefield');
+    const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const forest = H.add(s, 'B', k('Forest'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: sc, idx: 0 });
+    const it = (s.stack || [])[0];
+    if (!it || !it.needT || it.nT !== 1) return { err: 'capacité en attente d’une cible : ' + JSON.stringify(it) };
+    const cibles = (MT.Rules.tgtCands(s, 'A', it.sid, 0) || []).map((t) => t.id);
+    if (cibles.length !== 1 || cibles[0] !== bears) return { err: 'cibles = ' + JSON.stringify(cibles) + ' (Grizzly Bears seule attendue, pas le terrain)' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+    if (H.zone(s, sc) !== 'graveyard') return { err: 'le sacrifice en coût doit mettre le Scorcher au cimetière avant résolution' };
+    H.yes = yes;
+    let asked = null;
+    for (let i = 0; i < 12 && ((s.stack || []).length || (s.choices || []).length); i++) {
+      if ((s.choices || []).length) { asked = s.choices[0].pid + '/' + s.choices[0].kind; H.answer(s); continue; }
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    H.yes = true;
+    if (asked !== 'B/ask') return { err: 'question attendue au contrôleur de la cible (B/ask), vu : ' + asked };
+    return { s, bears, asked };
+  };
+  const a = partie(true);
+  if (a.err) return a.err;
+  if (a.s.players.B.life !== 18) return 'B paie 2 blessures → PV B = ' + a.s.players.B.life + ' (18 attendu)';
+  if ((a.s.cards[a.bears].damage || 0) !== 0) return 'la cible ne doit pas subir de blessure quand le coût est payé : ' + a.s.cards[a.bears].damage;
+  const b = partie(false);
+  if (b.err) return b.err;
+  if (b.s.players.B.life !== 20) return 'sans paiement, PV B = ' + b.s.players.B.life + ' (20 attendu)';
+  if ((b.s.cards[b.bears].damage || 0) !== 1) return 'la cible doit subir 1 blessure : ' + (b.s.cards[b.bears].damage || 0);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
