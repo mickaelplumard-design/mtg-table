@@ -21969,7 +21969,7 @@
         const f = m[2].replace(/s$/, '');
         return bfCards(s).filter((c) => c.ctrl === ctrl && !(m[1] && src && c.id === src.id) && (/^permanent$/.test(f) || matchF(s, c, f))).length;
       }
-      if ((m = ph.match(/^the number of attacking creatures(?: you control)?$/))) return it.dry ? null : (s.combat && s.combat.attackers ? Object.keys(s.combat.attackers).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield' && (!/you control/.test(ph) || s.cards[id].ctrl === ctrl)).length : 0); // bushido X (Fumiko the Lowblood, Fumiko la manante)
+      if ((m = ph.match(/^the number of attacking creatures(?: you control)?$/))) return it.dry ? null : (s.combat && s.combat.attackers ? Object.keys(s.combat.attackers).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield' && (!/you control/.test(ph) || s.cards[id].ctrl === ctrl)).length : 0); // bushido X (Fumiko, Fumiko la manante)
       if ((m = ph.match(/^the number of (.+?) on the battlefield$/))) return bfCards(s).filter((c) => matchF(s, c, m[1].replace(/s$/, ''))).length;
       if (/^the number of cards in your hand$/.test(ph)) return s.players[ctrl].zones.hand.length;
       if (/^the number of cards in your graveyard$/.test(ph)) return s.players[ctrl].zones.graveyard.length;
