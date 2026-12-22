@@ -11202,6 +11202,7 @@
           FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'copie déclencheur: ' + w;
         }
       }
+      if (api === 'CopyPermanent' && p.TokenRemembered && !/^(Remembered|RememberedLKI)$/.test(String(p.TokenRemembered).trim())) return 'param CopyPermanent.TokenRemembered';
       if (api === 'MoveCounter' && ((p.Source && !String(p.Source).split(' & ').every((x) => fgDefOk(x))) || (p.ValidSource && !fgKnown(p.ValidSource)) || (p.CounterNum && p.CounterNum !== 'All' && p.CounterNum !== 'Any' && !fgAmountOk(sc, p.CounterNum)))) return 'marqueurs déplacés';
       if (api === 'Counter' && p.Destination && !/^(Exile|Hand|Library|Graveyard)$/.test(p.Destination)) return 'contresort zone';
       if (api === 'Pump' && p.Duration && !/^(Permanent|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) return 'durée ' + p.Duration;
@@ -11232,7 +11233,7 @@
   }
   // Entrée Forge d'un objet de la pile : capacité déclenchée / activée (SVar ou A#n), ou sort (première ligne SP).
   function fgEntry(s, it) {
-    const c = it.kind === 'spell' ? s.cards[it.cardId] : s.cards[it.srcId];
+    const c = (it.kind === 'spell' ? s.cards[it.cardId] : s.cards[it.srcId]) || (it.fgCardSnap && it.fgCardSnap.id === it.srcId ? it.fgCardSnap : null);
     if (!c || !c.key) return null;
     const i = info(s.db, c); const sd = (it.fgSrcKey || (c.emblem && c.fgKey) || null) && s.db[it.fgSrcKey || c.fgKey]; const sc = sd ? fgScript(sd, sd.name) : fgScript(txtDb(s.db, c), i.name); if (!sc) return null;
     let ref = null, opt = false, desc = '';
@@ -14453,20 +14454,24 @@
                 }
               }
               if (p.TokenTapped === 'True') s.cards[id].tapped = true; if (p.PumpKeywords) { const kws0 = String(p.PumpKeywords).split(' & ').join(', ').toLowerCase(); if (p.PumpDuration === 'EOT') grantKw(s.cards[id], kws0); else { s.cards[id].permKw = s.cards[id].permKw || {}; for (const kk of kwList(kws0)) s.cards[id].permKw[kk] = true; } }
-              // AddTriggers$ / AddSVars$ (Delina, Wild Mage) : le jeton copié reçoit un déclencheur du script source
-              // (« At end of combat, exile this token. ») — fgGrant porte la clé de la source pour retrouver son script.
+              // AddTriggers$ / AddSVars$ (Delina, Wild Mage ; Hofri) : le jeton copié reçoit un déclencheur du script source
+              // (« At end of combat, exile this token. » / « When this token dies, ... ») — fgGrant porte la clé de la source pour retrouver son script.
               if (p.AddTriggers) {
                 const trs = [];
                 for (const nm2 of String(p.AddTriggers).split(/\s*[,&]\s*/)) {
                   const v = sc.svar[nm2.trim()], tp = v && fgParams(v);
                   if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) continue;
-                  const m2 = String(tp.TriggerDescription || '').match(/^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
-                  trs.push({ ev: 'F:' + tp.Mode, fg: tp, f: {}, cond: m2 ? m2[1] : '', eff: m2 ? m2[2] : String(tp.TriggerDescription || ''), text: tp.TriggerDescription || nm2,
+                  const m2 = String(tp.TriggerDescription || '').match(/^((?:When|Whenever|At)\b[^,]*?),?\s*([\s\S]+)$/i);
+                  trs.push({ ev: 'F:' + (tp.Mode === 'SpellCast' && tp.TargetsValid ? 'SpellCastT' : tp.Mode), fg: tp, f: {},
+                    cond: m2 ? m2[1] : '', eff: m2 ? m2[2] : String(tp.TriggerDescription || ''), text: tp.TriggerDescription || nm2,
                     fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription, fgGrant: me.key });
                 }
-                if (trs.length) s.cards[id].fgTrig = (s.cards[id].fgTrig || []).concat(trs);
-              } }
-            if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
+                if (trs.length) { s.cards[id].fgTrig = (s.cards[id].fgTrig || []).concat(trs);
+                  for (const tr of trs) L(s, ctrl, `§0 gagne « ${String(tr.text || '').replace(/CARDNAME|NICKNAME/g, '~')} ».`, [s.cards[id].key]); }
+              }
+              // TokenRemembered$ Remembered : le jeton retient ce que la source a retenu (Hofri : la carte exilée)
+              if (p.TokenRemembered === 'Remembered') s.cards[id].fgMem = (me.fgMem || []).slice();
+            }            if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
             }
           };
           // Choices$ <filtre> : « un jeton qui est une copie de L'UN d'eux » (Twilight Diviner, Calix) —
@@ -23137,7 +23142,9 @@
         }
       } catch (e) { /* ciblage aléatoire : on laisse la question si le tirage échoue */ } }
       if (tgtDefer) item.fgDeferTgt = true;
-      // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
+      // Jeton : il cesse d'exister dès qu'il quitte le champ de bataille (state.moveCard le retire de s.cards), donc
+      // sa capacité déclenchée garde l'objet pour se résoudre (Hofri : le jeton rend la carte exilée au cimetière).
+      if (item && c.token) item.fgCardSnap = c;      // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
       // sinon la fenêtre de ciblage s'ouvre vide (Kamiz sur une créature protégée).
       if (item && nT > 0 && !item.optionalTargets && !(item.targets || []).length) {
         let nC = 1; try { nC = tgtCands(s, c.ctrl, item.sid).length; } catch (e) { nC = 1; }

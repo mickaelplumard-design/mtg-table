@@ -52287,5 +52287,43 @@ t('Hazel of the Rootbloom : X jetons engagés → X mana, 2 copies si la cible e
   return true;
 });
 
+// Hofri Ghostforge : « Whenever another nontoken creature you control dies, exile it. If you do, create a token
+// that's a copy of that creature, except it's a Spirit in addition to its other types and it has "When this token
+// leaves the battlefield, return the exiled card to its owner's graveyard." » (CopyPermanent | AddSVars | AddTriggers
+// | TokenRemembered : le jeton copie porte le déclencheur et retient la carte exilée ; il le rend en mourant)
+t('Hofri Ghostforge : jeton copie Esprit qui rend la carte exilée au cimetière en quittant le champ de bataille', () => {
+  const HK = k('Hofri Ghostforge'), GB = k('Grizzly Bears'), IS = k('Island');
+  const s = H.game(db);
+  const hof = H.add(s, 'A', HK, 'battlefield');
+  const bear = H.add(s, 'A', GB, 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', IS, 'library');
+  // 1. la créature non-jeton meurt → exilée, puis jeton copie
+  MT.Rules.dealDamage(s, s.cards[hof], 'A', s.cards[bear], 5, false);
+  MT.Rules.sba(s);
+  H.resolve(s);
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  if (H.zone(s, bear) !== 'exile') return 'la créature morte devrait être exilée, zone = ' + H.zone(s, bear);
+  const tok = Object.keys(s.cards).map((id) => s.cards[id]).find((c) => c.token && H.zone(s, c.id) === 'battlefield');
+  if (!tok) return 'aucun jeton copie créé';
+  const ty = String((s.db[tok.key] || {}).type || '');
+  if (!/\bSpirit\b/.test(ty) || !/\bBear\b/.test(ty)) return 'type du jeton = ' + ty + ' (Bear Spirit attendu)';
+  const p0 = MT.Rules.pt(s, s.cards[tok.id]), kw0 = MT.Rules.kwOf(s, s.cards[tok.id]);
+  if (p0.p !== 3 || p0.t !== 3 || !kw0.trample || !kw0.haste) return 'jeton : ' + p0.p + '/' + p0.t + ' ' + JSON.stringify(kw0) + ' (3/3 trample haste attendu, statique de Hofri)';
+  // 2. un jeton créature qui meurt ne déclenche PAS Hofri (« another nontoken creature »)
+  s.db['tok:test:elf'] = { key: 'tok:test:elf', name: 'Elf', type: 'Token Creature — Elf', text: '', power: '1', toughness: '1', img: null };
+  const elf = H.add(s, 'A', 'tok:test:elf', 'battlefield', { token: true });
+  MT.Rules.dealDamage(s, s.cards[hof], 'A', s.cards[elf], 5, false);
+  MT.Rules.sba(s);
+  if ((s.stack || []).length) return 'un jeton mort ne doit pas déclencher Hofri (pile : ' + s.stack.length + ')';
+  // 3. le jeton copie meurt → la carte exilée revient au cimetière de son propriétaire
+  MT.Rules.dealDamage(s, s.cards[hof], 'A', s.cards[tok.id], 5, false);
+  MT.Rules.sba(s);
+  if (!(s.stack || []).length) return 'la mort du jeton copie devrait déclencher « return the exiled card… »';
+  H.resolve(s);
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent après la mort du jeton : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  if (H.zone(s, bear) !== 'graveyard') return 'la carte exilée devrait revenir au cimetière, zone = ' + H.zone(s, bear);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
