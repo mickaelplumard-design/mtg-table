@@ -3178,7 +3178,10 @@
       if (ol) { out.push({ cost: ol[1] + ', {T}', effect: 'Put a +1/+1 counter on CARDNAME.', sorcery: true, tap: true, mana: false, payLife: 0 }); continue; }
       const cr = line.match(/^Craft with\s+(.+?)\s+((?:\{[^}]+\})+)\s*(?:\(([\s\S]*)\))?\.?$/i); // 702.167 (Craft)
       if (cr) { const w = String((cr[1].match(/^(\w+)/) || [])[1] || '').toLowerCase(); const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-        out.push({ cost: cr[2], effect: 'Craft : exilez ' + cr[1].trim(), craft: { min: N[w] || 4, mats: cr[1].trim() }, sorcery: true, tap: false, mana: false, payLife: 0, sacSelf: false, onceTurn: false }); continue; }
+        const named = N[w] || 0; const more = /\bor more\b/i.test(cr[1]);
+        const cmin = named || 1; // sans nombre (« Craft with artifact ») : un seul matériau, pas quatre
+        const cmax = (!named && !more) ? 1 : null; // « Exile another artifact … » : exactement un ; « one or more » : sans plafond
+        out.push({ cost: cr[2], effect: 'Craft : exilez ' + cr[1].trim(), craft: { min: cmin, max: cmax, mats: cr[1].trim() }, sorcery: true, tap: false, mana: false, payLife: 0, sacSelf: false, onceTurn: false }); continue; }
       const m = line.match(/^([^:"]{1,90}):\s*([\s\S]+)$/);
       if (!m) continue;
       const cost = m[1].trim();
@@ -24683,11 +24686,13 @@
     }
     if (o.op === 'craft') { // 702.167 : choix des matériaux avant le paiement ; l'activation réelle exile coûts + matériaux
       const src = s.cards[o.srcId]; if (!src || zoneOf(s, o.srcId) !== 'battlefield') return true;
-      const ab = (info(s.db, src).acts || [])[o.idx]; const craft = (ab && ab.craft) || { min: o.min || 4, mats: '' };
-      const min = craft.min || 4; const cands = craftCands(s, ch.pid, src, craft); const valid = new Set(cands.map((x) => x.id));
+      const ab = (info(s.db, src).acts || [])[o.idx]; const craft = (ab && ab.craft) || { min: o.min || 1, mats: '' };
+      const min = craft.min || 1; const max = craft.max != null ? craft.max : null;
+      const cands = craftCands(s, ch.pid, src, craft); const valid = new Set(cands.map((x) => x.id));
       const ids = (Array.isArray(values) ? values : (values ? [values] : [])).filter((id) => valid.has(id));
-      if (ids.length < min) {
-        addMulti(s, ch.pid, `Craft de ${St().cardName(s, src)} : choisis au moins ${min} ${craftLabel(craft)} à exiler (${ids.length} sélectionné(s)).`,
+      if (ids.length < min || (max != null && ids.length > max)) {
+        const want = max === min ? `exactement ${min}` : (max != null ? `entre ${min} et ${max}` : `au moins ${min}`);
+        addMulti(s, ch.pid, `Craft de ${St().cardName(s, src)} : choisis ${want} ${craftLabel(craft)} à exiler (${ids.length} sélectionné(s)).`,
           cands.map((x) => ({ v: x.id, key: x.key, label: St().cardName(s, x) + ' (' + (zoneOf(s, x.id) === 'battlefield' ? 'champ de bataille' : 'cimetière') + ')', sel: ids.includes(x.id) })),
           { op: 'craft', srcId: src.id, pid: ch.pid, min: min, idx: o.idx, x: o.x }, ch.key); return true;
       }
@@ -29330,7 +29335,7 @@
       const lbl = String(ab.actPhases).split(',').map((x) => LBL[x.trim()]).filter(Boolean)[0] || 'la phase indiquée';
       return { ok: false, why: `§0 ne peut être activée que pendant ${lbl}.` };
     }
-    if (ab.craft && !opts.force) { const min = ab.craft.min || 4; const n = craftCands(s, pid, c, ab.craft).length;
+    if (ab.craft && !opts.force) { const min = ab.craft.min || 1; const n = craftCands(s, pid, c, ab.craft).length;
       if (n < min) return { ok: false, why: `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler (${n} disponible(s)).` }; }
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
@@ -30072,9 +30077,10 @@
         }
         // Craft : le choix des matériaux se fait AVANT de payer (ils sont exilés avec la source comme coût).
         if (ab.craft && a.craftIds == null) {
-          const min = ab.craft.min || 4; const cands = craftCands(s, pid, c, ab.craft);
+          const min = ab.craft.min || 1; const max = ab.craft.max != null ? ab.craft.max : null; const cands = craftCands(s, pid, c, ab.craft);
           if (cands.length < min) { warn(s, pid, `§0 ne peut pas être craftée : il faut ${min} ${craftLabel(ab.craft)} à exiler.`, [c.key]); return true; }
-          addMulti(s, pid, `Craft de ${St().cardName(s, c)} : choisis au moins ${min} ${craftLabel(ab.craft)} à exiler.`,
+          const want = max === min ? `exactement ${min}` : (max != null ? `entre ${min} et ${max}` : `au moins ${min}`);
+          addMulti(s, pid, `Craft de ${St().cardName(s, c)} : choisis ${want} ${craftLabel(ab.craft)} à exiler.`,
             cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o) + ' (' + (zoneOf(s, o.id) === 'battlefield' ? 'champ de bataille' : 'cimetière') + ')', sel: false })),
             { op: 'craft', srcId: c.id, pid: pid, min: min, idx: a.idx, x: a.x }, c.key); return true;
         }
@@ -30135,10 +30141,10 @@
           if (ndM && ndM.RememberCostMana === 'True') rememberMana = ((chk.plan && chk.plan.cols) || []).slice();
         } catch (e) {} }
         if (ab.craft) { // 702.167 : exiler les matériaux choisis et la source comme coût ; le retour transformé se fait à la résolution
-          const min = ab.craft.min || 4; const chosen0 = Array.isArray(a.craftIds) ? a.craftIds : [];
+          const min = ab.craft.min || 1; const max = ab.craft.max != null ? ab.craft.max : null; const chosen0 = Array.isArray(a.craftIds) ? a.craftIds : [];
           const valid = new Map(craftCands(s, pid, c, ab.craft).map((x) => [x.id, x]));
           const chosen = chosen0.filter((id) => valid.has(id));
-          if (chosen.length < min) { warn(s, pid, `Craft de §0 : il faut choisir au moins ${min} ${craftLabel(ab.craft)} (${chosen.length} valide(s)).`, [c.key]); return true; }
+          if (chosen.length < min || (max != null && chosen.length > max)) { warn(s, pid, `Craft de §0 : il faut choisir ${max === min ? `exactement ${min}` : (max != null ? `entre ${min} et ${max}` : `au moins ${min}`)} ${craftLabel(ab.craft)} (${chosen.length} valide(s)).`, [c.key]); return true; }
           const exIds = [];
           for (const id of chosen) {
             const t2 = s.cards[id]; if (!t2) continue;

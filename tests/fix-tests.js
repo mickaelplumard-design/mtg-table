@@ -55360,5 +55360,40 @@ t('Friday — Miles "Tails" Prower : Véhicule avec vol → pioche ; sinon marqu
   return true;
 });
 
+// 632. Dire Flail : Craft with artifact {3}{R}{R} — un seul autre artefact suffit (pas 4), retour transformé
+const direKey = 'test-dire-flail';
+const direFront = "Equipped creature gets +2/+0.\nEquip {1}\nCraft with artifact {3}{R}{R} ({3}{R}{R}, Exile this artifact, Exile another artifact you control or an artifact card from your graveyard: Return this card transformed under its owner's control. Craft only as a sorcery.)";
+const direBack = 'Equipped creature gets +3/+0 and has "Whenever this creature attacks, you may sacrifice an artifact other than Dire Blunderbuss. When you do, this creature deals damage equal to its power to target creature."\nEquip {1}';
+const direForge = 'Name:Dire Flail\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 2 | Description$ Equipped creature gets +2/+0.\nK:Equip:1\nK:Craft:3 R R ExileCtrlOrGrave<1/Artifact.Other>\nAlternateMode:DoubleFaced\nALTERNATE\nName:Dire Blunderbuss\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 3 | Description$ Equipped creature gets +3/+0.\nK:Equip:1';
+const direDb = { ...db, [direKey]: { key: direKey, name: 'Dire Flail // Dire Blunderbuss', layout: 'transform', type: 'Artifact — Equipment // Artifact — Equipment', text: direFront + '\n//\n' + direBack, cost: '{2}', cmc: 2, forge: direForge, faces: [
+  { name: 'Dire Flail', type: 'Artifact — Equipment', text: direFront, cost: '{2}' },
+  { name: 'Dire Blunderbuss', type: 'Artifact — Equipment', text: direBack, cost: '{2}' },
+] } };
+
+t('Friday : Dire Flail — Craft with artifact : un seul autre artefact suffit et la carte revient transformée', () => {
+  {
+    const s = H.game(direDb), id = H.add(s, 'A', direKey, 'battlefield');
+    H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.players.A.pool = { C: 3, R: 2 };
+    H.act(s, 'A', { type: 'activate', id, idx: 1 });
+    if (s.stack.length || (s.choices || []).length) return 'activation acceptée sans aucun artefact';
+  }
+  const s = H.game(direDb), id = H.add(s, 'A', direKey, 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { C: 3, R: 2 };
+  H.act(s, 'A', { type: 'activate', id, idx: 1 });
+  const ch = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch) return 'aucune question de matériaux pour le Craft : ' + H.log(s, 6);
+  if (ch.items.length !== 1 || ch.items[0].v !== ring) return 'seul l’artefact du cimetière doit être proposé : ' + JSON.stringify(ch.items.map((x) => x.v));
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [ring] });
+  if (!s.stack.length || H.zone(s, id) !== 'exile' || H.zone(s, ring) !== 'exile') return 'la source et l’artefact ne sont pas exilés comme coût : ' + H.log(s, 8);
+  if (s.players.A.pool.C || s.players.A.pool.R) return 'les cinq manas n’ont pas été dépensés';
+  H.resolve(s); MT.Rules.after(s);
+  if (H.zone(s, id) !== 'battlefield' || !s.cards[id].back) return 'la carte ne revient pas transformée : ' + H.log(s, 10);
+  if (H.zone(s, bear) !== 'battlefield') return 'une carte étrangère au craft a bougé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
