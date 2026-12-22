@@ -53767,5 +53767,108 @@ t('The Ruinous Powers : exil au hasard, lancer avec n’importe quel mana → so
   if (s.players.B.life !== 18) return 'PV de B = ' + s.players.B.life + ' après un sort lancé depuis la main (18 attendu)';
   return true;
 });
+// Torgal, A Fine Hound : « Whenever you cast your first Human creature spell each turn, that creature enters
+// with an additional +1/+1 counter on it for each Dog and/or Wolf you control. » (Forge SpellCast
+// ActivatorThisTurnCast$ EQ1 + Effect SetChosenNumber + replacement PutCounter ETB$ True).
+t("Torgal, A Fine Hound : premier sort Humain du tour → un +1/+1 par Chien/Loup contrôlé", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Torgal, A Fine Hound'), 'battlefield'); // Loup
+  H.add(s, 'A', k('Immerwolf'), 'battlefield'); // Loup
+  H.add(s, 'A', k('Selfless Savior'), 'battlefield'); // Chien
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const h1 = H.add(s, 'A', k('Dragon Sniper'), 'hand');
+  const h2 = H.add(s, 'A', k('Dragon Sniper'), 'hand');
+  // Un sort non-Humain d'abord ne consomme pas le « premier sort Humain ».
+  H.act(s, 'A', { type: 'cast', id: bear, free: true });
+  H.resolve(s);
+  const cb = (s.cards[bear].counters || {})['+1/+1'] || 0;
+  if (cb !== 0) return 'un non-Humain ne doit recevoir aucun marqueur : ' + cb;
+  H.act(s, 'A', { type: 'cast', id: h1, free: true });
+  H.resolve(s);
+  if (H.zone(s, h1) !== 'battlefield') return 'créature Humaine non arrivée : ' + H.zone(s, h1);
+  const c1 = (s.cards[h1].counters || {})['+1/+1'] || 0;
+  if (c1 !== 3) return 'premier Humain : ' + c1 + ' marqueur(s) (3 attendus : Torgal + Immerwolf + Selfless Savior)';
+  // Second Humain du même tour : plus de déclencheur.
+  H.act(s, 'A', { type: 'cast', id: h2, free: true });
+  H.resolve(s);
+  const c2 = (s.cards[h2].counters || {})['+1/+1'] || 0;
+  if (c2 !== 0) return 'second Humain du tour : ' + c2 + ' marqueur(s) (0 attendu)';
+  const warned = s.log.filter((l) => /✋/.test(l.msg));
+  if (warned.length) return '✋ signalé : ' + warned[0].msg;
+  return true;
+});
+// Torgal, A Fine Hound (suite) : si le premier sort Humain est contré PENDANT que le déclencheur attend sur la
+// pile, l'effet Forge « Effet | ReplacementEffects$ ETBCreat | ExileOnMoved$ Stack » se crée alors que la carte a
+// déjà quitté la pile : il restait pour toujours et la carte réanimée plus tard recevait un marqueur fantôme.
+t("Torgal, A Fine Hound : sort Humain contré → aucun marqueur fantôme à la réanimation", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Torgal, A Fine Hound'), 'battlefield');
+  const h = H.add(s, 'A', k('Dragon Sniper'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: h, free: true });
+  const cs = H.add(s, 'B', k('Counterspell'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  MT.Rules.action(s, 'B', { type: 'cast', id: cs, free: true }, 'A');
+  const csi = s.stack.find((x) => x.key === k('Counterspell'));
+  const hsp = s.stack.find((x) => x.cardId === h);
+  if (!csi || !hsp) return 'sort Humain ou contresort absent de la pile';
+  MT.Rules.action(s, 'B', { type: 'setTargets', sid: csi.sid, targets: [{ sid: hsp.sid }] });
+  H.resolve(s);
+  if (H.zone(s, h) !== 'graveyard') return 'le sort Humain devait être contrecarré : ' + H.zone(s, h);
+  if ((s.fgEmb || []).length) return 'effet résiduel du déclencheur après sortie de pile : ' + (s.fgEmb || []).length;
+  // Réanimation de CETTE carte (même instance) : les règles ne lui doivent aucun marqueur supplémentaire.
+  MT.State._.moveCard(s, 'A', h, { zone: 'battlefield', pid: 'A' }, true);
+  MT.Rules.sba(s);
+  const ctr = (s.cards[h].counters || {})['+1/+1'] || 0;
+  return H.zone(s, h) === 'battlefield' && ctr === 0 ? true : 'marqueur fantôme à la réanimation : ' + ctr;
+});
+// Runadi, Behemoth Caller : « that creature enters with X additional +1/+1 counters on it, where X is its mana
+// value minus 4 » — même remplacement ETB que Torgal, mais compteur DYNAMIQUE (CounterNum$ X, SVar
+// Remembered$CardManaCost/Minus.4) : fgRepl ne le reconnaissait pas (carte bloquée) et l'arrivée ne posait rien.
+t("Runadi, Behemoth Caller : créature cmc 6 → 2 marqueurs, cmc 4 → 0, avec Torgal → 2 au total", () => {
+  const rk = 'test:runadi';
+  const forge = [
+    'Name:Runadi, Behemoth Caller',
+    'T:Mode$ SpellCast | ValidCard$ Creature.cmcGE5 | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigEffect | TriggerDescription$ Whenever you cast a creature spell with mana value 5 or greater, that creature enters with X additional +1/+1 counters on it, where X is its mana value minus 4.',
+    'SVar:TrigEffect:DB$ Effect | RememberObjects$ TriggeredCard | ReplacementEffects$ ETBCreat | ExileOnMoved$ Stack',
+    'SVar:ETBCreat:Event$ Moved | ValidCard$ Card.IsRemembered | Destination$ Battlefield | ReplaceWith$ DBPutP1P1 | ReplacementResult$ Updated',
+    'SVar:DBPutP1P1:DB$ PutCounter | Defined$ ReplacedCard | CounterType$ P1P1 | ETB$ True | CounterNum$ X',
+    'S:Mode$ Continuous | Affected$ Creature.YouCtrl+counters_GE3_P1P1 | AddKeyword$ Haste | Description$ Creatures you control with three or more +1/+1 counters on them have haste.',
+    'A:AB$ Mana | Cost$ T | Produced$ G | SpellDescription$ Add {G}.',
+    'SVar:X:Remembered$CardManaCost/Minus.4',
+  ].join('\n');
+  const db2 = Object.assign({}, db, { [rk]: {
+    key: rk, name: 'Runadi, Behemoth Caller', type: 'Legendary Creature — Beast Shaman',
+    text: 'Whenever you cast a creature spell with mana value 5 or greater, that creature enters with X additional +1/+1 counters on it, where X is its mana value minus 4.\nCreatures you control with three or more +1/+1 counters on them have haste.\n{T}: Add {G}.',
+    cost: '{2}{G}', cmc: 3, power: '1', toughness: '3', forge } });
+  const cov = MT.Rules.coverage(db2, rk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const ctrOf = (s2, id) => (s2.cards[id].counters || {})['+1/+1'] || 0;
+  // cmc 6 → X = 2
+  const s = H.game(db2);
+  H.add(s, 'A', rk, 'battlefield');
+  const big = H.add(s, 'A', k('Silumgar, the Drifting Death'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: big, free: true });
+  H.resolve(s);
+  if (H.zone(s, big) !== 'battlefield') return 'créature cmc 6 non arrivée : ' + H.zone(s, big);
+  if (ctrOf(s, big) !== 2) return 'cmc 6 : ' + ctrOf(s, big) + ' marqueur(s) (2 attendus)';
+  // cmc 4 → pas de déclencheur
+  const s2 = H.game(db2);
+  H.add(s2, 'A', rk, 'battlefield');
+  const small = H.add(s2, 'A', k('Eyeless Watcher'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: small, free: true });
+  H.resolve(s2);
+  if (ctrOf(s2, small) !== 0) return 'cmc 4 : ' + ctrOf(s2, small) + ' marqueur(s) (0 attendu)';
+  // Runadi + Torgal + Humain cmc 5 : 1 (Runadi) + 1 (Torgal, seul Loup contrôlé) = 2
+  const s3 = H.game(db2);
+  H.add(s3, 'A', rk, 'battlefield');
+  H.add(s3, 'A', k('Torgal, A Fine Hound'), 'battlefield');
+  const hum = H.add(s3, 'A', k('Surrak Dragonclaw'), 'hand');
+  H.act(s3, 'A', { type: 'cast', id: hum, free: true });
+  H.resolve(s3);
+  if (ctrOf(s3, hum) !== 2) return 'Runadi + Torgal : ' + ctrOf(s3, hum) + ' marqueur(s) (2 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

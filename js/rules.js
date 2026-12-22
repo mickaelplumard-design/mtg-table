@@ -1491,6 +1491,8 @@
       const cnv = String(body.CounterNum || '1');
       if (/^\d+$/.test(cnv)) return { k: 'etbCtr', ctr: fgCtrNames(body.CounterType)[0], num: +cnv };
       if (cnv === 'Count$ChosenNumber') return { k: 'etbCtr', ctr: fgCtrNames(body.CounterType)[0], chosen: true };
+      // compteur dynamique de la carte mémorisée (« Remembered$CardManaCost/Minus.4 », Runadi) : évalué à l'arrivée
+      if (fgAmountOk(sc, cnv)) return { k: 'etbCtr', ctr: fgCtrNames(body.CounterType)[0], dyn: cnv };
       return null;
     }
     // « If this creature would deal combat damage to a player, prevent that damage. This creature's controller
@@ -15221,11 +15223,21 @@
               const durN = /^UntilYourNextTurn$/.test(p.Duration || '') ? 'yourTurn' : /^UntilTheEndOfYourNextTurn$/.test(p.Duration || '') ? 'next' : null;
               // « for as long as you control CARDNAME » : l'emblème reste tant que la source est sur le champ et contrôlée par le même joueur
               // « until host leaves play » (en-Kor) : la source doit rester sur le champ de bataille.
+              // « ExileOnMoved$ Stack » (Forge) : l'effet tombe quand la carte mémorisée quitte la pile. S'il est créé
+              // APRÈS ce départ (sort contré pendant que le déclencheur attendait sur la pile), il est sans objet :
+              // le garder ferait recevoir des marqueurs fantômes à la carte réanimée plus tard (Torgal).
+              // Seulement pour la carte du déclencheur (TriggeredCard) : un effet qui attend en exil la carte
+              // Remembered (Dire Fleet Daredevil, Radiant Scrollwielder) doit survivre tant qu'elle n'est pas lancée.
+              const exDead = (/^Stack$/.test(String(p.ExileOnMoved || '')) || p.ForgetOnMoved === 'Stack')
+                && /\bTriggeredCard(?:LKICopy)?\b/.test(String(p.RememberObjects || ''))
+                && mem0 && mem0.length && !mem0.some((cid) => (s.stack || []).some((x) => x.cardId === cid));
+              if (exDead) s.nextId--; else {
               const ctlSrc = p.Duration === 'AsLongAsControl' || (/^UntilHostLeavesPlay/.test(p.Duration || '') && zoneOf(s, me.id) === 'battlefield') ? me.id : null;
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: (tmpTurn || p.ExileOnMoved === 'Stack') ? 'turn' : durN, n: n0, src: ctlSrc || undefined, forget: p.ForgetOnMoved || undefined, exileStack: p.ExileOnMoved === 'Stack' || undefined }, fgRepl: rrs, fgTrig: [], fgExMoved: p.ExileOnMoved || (p.ForgetOnMoved === 'Stack' ? 'Stack' : null), fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, selfId: me.selfId || me.id, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), counters: {}, mods: [], kwTemp: {} };
               // « SetChosenNumber$ Y » (Communal Brewing, Torgal) : nombre figé à la création de l'effet, relu par Count$ChosenNumber
               if (p.SetChosenNumber != null) s.cards[id].chosenNumber = amt('SetChosenNumber') || 0;
               s.fgEmb = (s.fgEmb || []).concat(id); embId = id;
+              }
             }
           }
           const ef = fgEff(sc, p); if (typeof ef === 'string') break;
@@ -23646,7 +23658,11 @@
     // « that creature enters with X additional counters » (Communal Brewing, Torgal) : remplacement porté par un effet
     if (s.phase === 'game' && c.ctrl && fgRepls(s, 'etbCtr').length) for (const [o, p, r] of fgRepls(s, 'etbCtr')) {
       if (o.id === c.id || !fgValid(s, o, p.ValidCard, { card: c })) continue;
-      const nr = r.num != null ? r.num : (r.chosen ? (o.chosenNumber || 0) : 0);
+      let nr = r.num != null ? r.num : (r.chosen ? (o.chosenNumber || 0) : 0);
+      if (r.dyn) { // compteur dynamique (Runadi : « its mana value minus 4 ») lu sur la carte mémorisée par l'effet
+        const scE = fgScript(s.db[o.key], (s.db[o.key] || {}).name);
+        if (scE) nr = fgAmount(s, { kind: 'ability', ctrl: o.ctrl, srcId: o.selfId || o.id, targets: [], text: '' }, scE, r.dyn, { me: o, src: o, lki: [] }) || 0;
+      }
       if (nr > 0) { const got = addCtr(s, c, r.ctr, nr); L(s, o.ctrl, `§0 arrive avec ${got} marqueur(s) ${CTRL(r.ctr)} supplémentaire(s) (§1).`, [c.key, o.key]); }
     }
     // Vesuvan Shapeshifter : choix de la créature copiée à l'arrivée
