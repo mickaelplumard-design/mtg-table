@@ -52467,5 +52467,35 @@ t('Leonin Shikari : équipement activable à vitesse d’éphémère (tour adver
   }
   return true;
 });
+// Magebane Lizard : « Whenever a player casts a noncreature spell, this creature deals damage to that
+// player equal to the number of noncreature spells they've cast this turn. » — quantité Forge
+// Count$ThisTurnCast_Card.nonCreature+ControlledBy TriggeredActivator (filtre sur le lanceur du déclencheur).
+t("Magebane Lizard : dégâts au lanceur du sort non-créature = nombre de ses sorts non-créature du tour", () => {
+  const cov = MT.Rules.coverage(db, k('Magebane Lizard'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  for (const p of ['A', 'B']) for (let i = 0; i < 6; i++) H.add(s, p, k('Island'), 'library');
+  H.add(s, 'A', k('Magebane Lizard'), 'battlefield');
+  s.players.A.life = 20; s.players.B.life = 20;
+  // A lance un sort non-créature : 1 blessure à A (le lanceur), pas à B.
+  const opt = H.add(s, 'A', k('Opt'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: opt, free: true }); H.resolve(s);
+  if (s.players.A.life !== 19 || s.players.B.life !== 20) return 'après le sort de A : A=' + s.players.A.life + ' B=' + s.players.B.life + ' (19/20 attendu)';
+  // B lance deux sorts non-créature : 1 puis 2 blessures à B (ses sorts du tour), pas à A.
+  s.turn.pid = 'B'; s.turn.step = 'main1'; s.prio = { pid: 'B', passed: [] };
+  const o1 = H.add(s, 'B', k('Opt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: o1, free: true }); H.resolve(s);
+  if (s.players.B.life !== 19) return 'après le 1er sort de B : B=' + s.players.B.life + ' (19 attendu)';
+  const o2 = H.add(s, 'B', k('Opt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: o2, free: true }); H.resolve(s);
+  if (s.players.B.life !== 17) return 'après le 2e sort de B : B=' + s.players.B.life + ' (17 attendu)';
+  // Un sort de créature ne déclenche rien.
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bear, free: true }); H.resolve(s);
+  if (s.players.A.life !== 19 || s.players.B.life !== 17) return 'un sort de créature a déclenché : A=' + s.players.A.life + ' B=' + s.players.B.life;
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

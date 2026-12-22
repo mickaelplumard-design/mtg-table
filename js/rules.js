@@ -10229,7 +10229,14 @@
       for (const c of bfCards(s)) if (c.ctrl === you) for (const sym of String(info(s.db, c).cost || '').matchAll(/\{([^}]+)\}/g)) if (cols.some((x) => sym[1].toUpperCase().includes(x))) n++;
       n += fgForPid(s, 'Devotion', you).length;
     }
-    else if ((mm = base.match(/^Count\$ThisTurnCast_(.+)$/))) { const TC = (s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) ? s.castsT : { ids: [], from: [] }; n = TC.ids.map((x, j) => { const c = s.cards[x]; if (!c) return false; const fr = (TC.from || [])[j]; return fgValid(s, me, mm[1], { card: fr ? Object.assign({}, c, { castFrom: fr }) : c }); }).filter(Boolean).length; }
+    else if ((mm = base.match(/^Count\$ThisTurnCast_(.+)$/))) {
+      const TC = (s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) ? s.castsT : { ids: [], from: [], by: [] };
+      n = TC.ids.map((x, j) => {
+        const c = s.cards[x]; if (!c) return false;
+        const fr = (TC.from || [])[j]; const pid = (TC.by || [])[j];
+        return fgValid(s, me, mm[1], { card: fr ? Object.assign({}, c, { castFrom: fr }) : c, tp: it && it.ctxPid, spellCtrl: pid });
+      }).filter(Boolean).length;
+    }
     else if ((mm = base.match(/^Count\$CommittedCrimeThisTurn\.(\d+)\.(\d+)$/))) n = (pst(s, you).crime || 0) > 0 ? +mm[1] : +mm[2]; // Nimble Brigand, Oko the Ringleader
     else if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') { const P0 = s.players[you] || {}; n = (P0.loyActT && s.turn && P0.loyActT.n === s.turn.n) ? P0.loyActT.k : 0; } // The Chain Veil
     else if (base === 'Count$ThisTurnActivated_Activated.YouCtrl+inZoneGraveyard') { const P0 = s.players[you] || {}; n = (P0.gyActT && s.turn && P0.gyActT.n === s.turn.n) ? P0.gyActT.k : 0; } // Laboratory Drudge
@@ -21724,7 +21731,13 @@
       [/^CARDNAME deals damage equal to the number of quest counters on it to target creature unless that creature's controller has CARDNAME deal that much damage to them$/i, () => { const c = tCard(); const n = (src && src.counters && src.counters.quest) || 0; if (c) dealDamage(s, c, c.ctrl, src, n); }],
       [/^CARDNAME deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn$/i, () => { const n = it.x || 0; for (const c of bfCards(s).filter((x) => x.ctrl !== ctrl && isCreature(s.db, x))) dealDamage(s, c, c.ctrl, src, n); }],
       [/^CARDNAME deals damage to target creature equal to the number of creatures you control$/i, () => { const c = tCard(); const n = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x)).length; if (c) dealDamage(s, c, c.ctrl, src, n); }],
-      [/^CARDNAME deals damage to that player equal to the number of noncreature spells they've cast this turn$/i, () => { const q = it.ctxPid || anyPid(); if (q) dealDamage(s, { kind: 'player', pid: q }, q, src, it.x || 0); }],
+      [/^CARDNAME deals damage to that player equal to the number of noncreature spells they've cast this turn$/i, () => {
+        const q = it.ctxPid || anyPid(); if (!q) return true;
+        const TC = (s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) ? s.castsT : { ids: [], by: [] };
+        let n = 0;
+        for (let i = 0; i < TC.ids.length; i++) { if ((TC.by || [])[i] !== q) continue; const cc = s.cards[TC.ids[i]]; if (cc && !isCreature(s.db, cc)) n++; }
+        if (n > 0) dealDamage(s, src, src && src.ctrl, { pid: q }, n);
+      }],
       [/^CARDNAME deals that much damage to that permanent$/i, () => { const c = tCard() || (it.ctxId && s.cards[it.ctxId]); if (c) dealDamage(s, c, c.ctrl, src, it.excess || it.result || it.x || 0); }],
       [/^CARDNAME gets \+X\/\+X until end of turn, where X is the amount of life you gained$/i, () => { const c = srcCard(); const n = (s.players[ctrl] && (s.players[ctrl].lifeGainT === (s.turn && s.turn.n) ? s.players[ctrl].lifeGainN : 0)) || it.x || 0; if (c) c.mods = (c.mods || []).concat({ p: n, t: n }); }],
       [/^as many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order$/i, () => { for (const id of (it.look && it.look.top) || []) { const lib = s.players[ctrl].zones.library; const i = lib.indexOf(id); if (i >= 0) { lib.splice(i, 1); lib.push(id); } } }],
