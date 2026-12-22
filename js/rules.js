@@ -11190,6 +11190,19 @@
     }
     return null;
   }
+  // Défenseur d'un jeton « engagé et attaquant » : celui d'une attaquante déclarée (la carte du
+  // déclencheur si elle attaque, sinon une attaquante du contrôleur, sinon la première attaquante).
+  // `it.ctxPid` n'est PAS le défenseur : pour « whenever you attack » c'est le joueur attaquant.
+  function tokenAtkDef(s, ctrl, it) {
+    const A = (s.combat && s.combat.attackers) || {};
+    if (it && it.ctxId && s.cards[it.ctxId] && A[it.ctxId] && s.players[A[it.ctxId]]) return A[it.ctxId];
+    if (it && it.ctxTgt && s.players[it.ctxTgt]) return it.ctxTgt;
+    const ids = Object.keys(A);
+    for (const id of ids) if (s.cards[id] && s.cards[id].ctrl === ctrl && s.players[A[id]]) return A[id];
+    for (const id of ids) if (s.players[A[id]] && A[id] !== ctrl) return A[id];
+    if (it && it.ctxPid && s.players[it.ctxPid] && it.ctxPid !== ctrl) return it.ctxPid;
+    return Object.keys(s.players || {}).find((q) => q !== ctrl) || null;
+  }
   // Entrée Forge d'un objet de la pile : capacité déclenchée / activée (SVar ou A#n), ou sort (première ligne SP).
   function fgEntry(s, it) {
     const c = it.kind === 'spell' ? s.cards[it.cardId] : s.cards[it.srcId];
@@ -12927,12 +12940,7 @@
             if (hid) for (const id of made) s.cards[id].attachedTo = hid;
           }
           if (p.TokenAttacking === 'True' && s.combat) { // « tapped and attacking » (Gut) : il attaque le même défenseur
-            // Le défenseur du déclencheur attaquant passe avant ctxPid : pour un déclencheur d'attaque (Andúril),
-            // ctxPid est le joueur ATTAQUANT, et le jeton attaquait donc son propre contrôleur.
-            const def = (s.combat.attackers && it.ctxId && s.combat.attackers[it.ctxId])
-              || it.ctxTgt
-              || Object.keys(s.combat.attackers || {}).map((x) => s.combat.attackers[x]).find((q) => s.players[q] && q !== ctrl)
-              || (it.ctxPid && it.ctxPid !== ctrl ? it.ctxPid : null) || null;
+            const def = tokenAtkDef(s, ctrl, it);
             for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; }
           }
           if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
@@ -14313,7 +14321,7 @@
             for (const q of (/^Opponent$/i.test(String(p.Controller || '')) ? living(s).filter((x) => x !== ctrl) : [ctrl])) makeTokens(s, q, data, n, p.TokenTapped === 'True');
             const made = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
-            if (p.TokenAttacking === 'True' && s.combat) { const def = (s.combat.attackers && it.ctxId && s.combat.attackers[it.ctxId]) || it.ctxTgt || Object.keys(s.combat.attackers || {}).map((x) => s.combat.attackers[x]).find((q) => s.players[q] && q !== ctrl) || (it.ctxPid && it.ctxPid !== ctrl ? it.ctxPid : null) || null; for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; } }
+            if (p.TokenAttacking === 'True' && s.combat) { const def = tokenAtkDef(s, ctrl, it); for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; } }
             break;
           }
           // Populate (701.36) : copier un jeton de créature que tu contrôles — le joueur choisit lequel
@@ -14383,9 +14391,8 @@
               // on retombe sur le défenseur du déclencheur (ctxTgt = joueur ou planeswalker attaqué), puis sur un attaquant existant.
               let def = p.TokenAttacking === 'TriggeredAttackedTarget' ? it.ctxTgt : (s.combat.attackers[c.id] || null), pwTgt = null;
               if (!def && it.ctxTgt) { if (s.players[it.ctxTgt]) def = it.ctxTgt; else if (s.cards[it.ctxTgt] && s.cards[it.ctxTgt].ctrl) { pwTgt = it.ctxTgt; def = s.cards[it.ctxTgt].ctrl; } }
-              if (!def) def = Object.values(s.combat.attackers || {})[0] || null;
-              for (const id of made) { if (def && s.players[def]) { s.combat.attackers[id] = def; if (pwTgt && s.combat.pw) s.combat.pw[id] = pwTgt; } s.cards[id].tapped = true; }
-            }
+              if (!def) def = tokenAtkDef(s, ctrl, it);
+              for (const id of made) { if (def && s.players[def]) { s.combat.attackers[id] = def; if (pwTgt && s.combat.pw) s.combat.pw[id] = pwTgt; } s.cards[id].tapped = true; }            }
             for (const id of made) {
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
               if (p.AtEOT === 'Exile') s.cards[id].eotExile = true; // « exile it at the beginning of the next end step » (Molten Echoes)
@@ -20136,13 +20143,13 @@
         if (!n) return;
         const n0 = s.nextId;
         makeTokens(s, ctrl, tokenData(null, +m[1], +m[2], m[3]), n, true);
-        if (s.combat && s.combat.attackers) { const def = it.ctxPid || (it.ctxId && s.combat.attackers[it.ctxId]) || opps[0]; for (const o of bfCards(s)) if (o.token && +o.id.slice(1) >= n0) { o.tapped = true; s.combat.attackers[o.id] = def; } }
+        if (s.combat && s.combat.attackers) { const def = tokenAtkDef(s, ctrl, it); for (const o of bfCards(s)) if (o.token && +o.id.slice(1) >= n0) { o.tapped = true; s.combat.attackers[o.id] = def; } }
       }],
       [/^(?:you )?create NW (tapped )?(\d+)\/(\d+) ([a-z ]+?) (?:artifact )?creature tokens?(?: with (.+?))?(?: that'?s? .+)?$/, (m) => {
         const atk = /that are tapped and attacking$/.test(m[0]); const n0 = s.nextId;
         makeTokens(s, ctrl, tokenData(N(m[1], it), m[3], m[4], m[5], m[6] && 'with ' + m[6]), N(m[1], it), !!m[2] || atk);
         // « … that are tapped and attacking » : ils attaquent le même joueur que la créature qui déclenche (sinon le 1er adversaire)
-        if (atk && s.combat && s.combat.attackers) { const def = it.ctxPid || (it.ctxId && s.combat.attackers[it.ctxId]) || opps[0]; for (const o of bfCards(s)) if (o.token && +o.id.slice(1) >= n0) { o.tapped = true; s.combat.attackers[o.id] = def; } }
+        if (atk && s.combat && s.combat.attackers) { const def = tokenAtkDef(s, ctrl, it); for (const o of bfCards(s)) if (o.token && +o.id.slice(1) >= n0) { o.tapped = true; s.combat.attackers[o.id] = def; } }
       }],
       [/^(?:you )?create NW (tapped )?(treasure|food|clue|blood|map|powerstone|gold) tokens?$/, (m) => {
         const d = NAMED_TOKENS[m[3].toLowerCase()]; makeTokens(s, ctrl, Object.assign({ key: 'tok:named:' + m[3].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it), !!m[2]);

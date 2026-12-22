@@ -51790,5 +51790,81 @@ t('Chandra, Chill of Compliance : surveil RememberMoved — la carte non-créatu
   return true;
 });
 
+// Dalkovan Encampment : la capacité activée accorde « Whenever you attack this turn, create two
+// 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of
+// the next end step. » Les jetons doivent attaquer le DÉFENSEUR (B), pas le joueur attaquant.
+t('Dalkovan Encampment : jetons 1/1 Warrior rouges engagés et attaquants du défenseur, sacrifiés à la fin du tour', () => {
+  const FD = "Name:Dalkovan Encampment\nR:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplaceWith$ LandTapped | ReplacementResult$ Updated | Description$ This land enters tapped unless you control a Swamp or a Mountain.\nSVar:LandTapped:DB$ Tap | Defined$ Self | ETB$ True | ConditionPresent$ Swamp.YouCtrl,Mountain.YouCtrl | ConditionCompare$ EQ0\nA:AB$ Mana | Cost$ T | Produced$ W | SpellDescription$ Add {W}.\nA:AB$ Effect | Cost$ 2 W T | Triggers$ DalkovanAttack | SpellDescription$ Whenever you attack this turn, create two 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.\nSVar:DalkovanAttack:Mode$ AttackersDeclared | AttackingPlayer$ You | Execute$ TrigToken | TriggerZones$ Battlefield | TriggerDescription$ Whenever you attack this turn, create two 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.\nSVar:TrigToken:DB$ Token | TokenAmount$ 2 | TokenScript$ r_1_1_warrior | TokenTapped$ True | TokenAttacking$ True | TokenOwner$ You | AtEOT$ Sacrifice";
+  const db2 = Object.assign({}, db, {
+    tdalk: { key: 'tdalk', name: 'Dalkovan Encampment', type: 'Land', cost: '', cmc: 0,
+      text: "This land enters tapped unless you control a Swamp or a Mountain.\n{T}: Add {W}.\n{2}{W}, {T}: Whenever you attack this turn, create two 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.",
+      forge: FD },
+  });
+  const cov = MT.Rules.coverage(db2, 'tdalk');
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const land = H.add(s, 'A', 'tdalk', 'battlefield');
+  const sw = H.add(s, 'A', k('Swamp'), 'battlefield');
+  const p1 = H.add(s, 'A', k('Plains'), 'battlefield'), p2 = H.add(s, 'A', k('Plains'), 'battlefield');
+  for (const id of [sw, p1, p2]) H.act(s, 'A', { type: 'tapMana', id });
+  H.act(s, 'A', { type: 'activate', id: land, idx: 1 });
+  H.resolve(s);
+  if (!(s.fgEmb || []).length) return 'l’effet « Whenever you attack this turn » n’a pas été accordé : ' + JSON.stringify(H.log(s, 4));
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 2) return 'jetons créés = ' + toks.length + ' (2 attendus) : ' + JSON.stringify(H.log(s, 6));
+  for (const tk of toks) {
+    const d = s.db[tk.key] || {};
+    if (!MT.Rules.isType(s, tk, 'Warrior')) return 'le jeton n’est pas un Warrior : ' + d.type;
+    if (d.colors !== 'R') return 'le jeton n’est pas rouge : ' + d.colors;
+    const pt = MT.Rules.pt(s, tk);
+    if (pt.p !== 1 || pt.t !== 1) return 'jeton ' + pt.p + '/' + pt.t + ' (1/1 attendu)';
+    if (!tk.tapped) return 'le jeton n’est pas engagé';
+    if (s.combat.attackers[tk.id] !== 'B') return 'jeton attaquant ' + s.combat.attackers[tk.id] + ' (B attendu, pas le joueur attaquant)';
+    if (!(s.delayed || []).some((x) => x.end && x.id === tk.id && x.to === 'graveyard')) return 'sacrifice de fin de tour non programmé : ' + JSON.stringify(s.delayed);
+  }
+  const ids = toks.map((t) => t.id);
+  H.nextTurn(s);
+  if (ids.some((id) => s.cards[id] && s.players.A.zones.battlefield.includes(id))) return 'les jetons survivent à la fin du tour';
+  return true;
+});
+
+
+// Loki, the Deceiver : « Whenever Loki attacks, create a tapped and attacking token that's a copy of
+// another target Villain you control » — la créature copiée n'attaque pas forcément. La branche
+// CopyPermanent prenait le défenseur sur s.combat.attackers[c.id] : absent, le jeton restait créé
+// mais n'était pas enregistré attaquant (donc aucune blessure de combat).
+t('Loki, the Deceiver : jeton copie d’un Vilain non attaquant → engagé et attaquant le défenseur de Loki', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const loki = H.add(s, 'A', k('Loki, the Deceiver'), 'battlefield');
+  const vil = H.add(s, 'A', k('Living Laser'), 'battlefield');
+  s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: loki, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const it = (s.stack || [])[0];
+  if (!it || !it.needT) return 'capacité déclenchée sans cible : ' + JSON.stringify(H.log(s, 5));
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: vil }] });
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 1) return 'jetons créés = ' + toks.length + ' (1 attendu) : ' + JSON.stringify(H.log(s, 6));
+  const tk = toks[0];
+  if (!tk.tapped) return 'le jeton n’est pas engagé';
+  if (s.combat.attackers[tk.id] !== 'B') return 'jeton attaquant ' + s.combat.attackers[tk.id] + ' (B attendu)';
+  const tp = MT.Rules.pt(s, tk);
+  const life0 = s.players.B.life;
+  s.turn.step = 'combat'; s.turn.phase = 'combat';
+  MT.Rules._combatDamage(s, false); H.resolve(s);
+  const dmg = life0 - s.players.B.life;
+  const exp = MT.Rules.pt(s, s.cards[loki]).p + tp.p;
+  if (dmg !== exp) return 'blessures de combat = ' + dmg + ' (' + exp + ' attendues : Loki + jeton)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
