@@ -25501,7 +25501,15 @@
         if (/doesn't untap .* for as long as you control/i.test(o.extra)) t.lockedBy = c.id;
         L(s, ch.pid, `§0 est engagé(e)${t.lockedBy ? ' et ne se dégagera pas tant que ' + pn(s, ch.pid) + ' contrôle la copie' : ''}.`, [t.key]);
       }
+      // La copie est déjà sur le champ de bataille : son événement d'arrivée propre a été lu avec la carte
+      // d'origine (Spark Double). On rejoue donc les événements d'arrivée avec la fiche copiée, pour que
+      // ses déclencheurs « quand ~ arrive » (Forge F:ChangesZone comme texte Oracle etb) se déclenchent.
       fire(s, 'etb', { card: c });
+      { const wasCre2 = isCreature(s.db, c); const fromZ = c.zFrom || 'library';
+        fire(s, 'creatureEtb', { card: c, wasCreature: wasCre2 });
+        fire(s, 'landfall', { card: c });
+        fire(s, 'F:ChangesZone', { card: c, from: fromZ, to: 'battlefield' });
+        fire(s, 'F:ChangesZoneAll', { card: c, from: fromZ, to: 'battlefield' }); }
       sba(s);
       return true;
     }

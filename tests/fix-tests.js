@@ -51579,5 +51579,33 @@ t('Friday — Venerated Loxodon : +1/+1 sur chaque créature qui a convoqué (De
   return true;
 });
 
+// 1853. Copie entrant sur le champ de bataille : les déclencheurs « quand ~ arrive » de la carte copiée
+// (y compris les déclencheurs Forge F:ChangesZone) doivent se déclencher (Spark Double → Ob Nixilis).
+t('Copie (Spark Double) : le déclencheur d’arrivée Forge de la carte copiée se déclenche', () => {
+  const obKey = k('Ob Nixilis, the Ascended');
+  const obForge = ['Name:Ob Nixilis, the Ascended',
+    'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDestroyAll | TriggerDescription$ When CARDNAME enters, destroy all tapped creatures your opponents control. You gain 1 life for each creature destroyed this way.',
+    'SVar:TrigDestroyAll:DB$ DestroyAll | ValidCards$ Creature.tapped+OppCtrl | RememberDestroyed$ True | SubAbility$ DBGainLife',
+    'SVar:DBGainLife:DB$ GainLife | LifeAmount$ X | SubAbility$ DBCleanup',
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+    'SVar:X:Remembered$Amount'].join('\n');
+  const d2 = Object.assign({}, db, { [obKey]: Object.assign({}, db[obKey], { forge: obForge }) });
+  const s = H.game(d2); s.phase = 'game'; s.turn = { pid: 'A', n: 10, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ob = H.add(s, 'A', obKey, 'battlefield');
+  const tapped = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[tapped].tapped = true;
+  const untapped = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const spark = H.add(s, 'A', k('Spark Double'), 'library');
+  MT.State._.moveCard(s, 'A', spark, { zone: 'battlefield', pid: 'A' }, true);
+  const pick = (s.choices || []).find((x) => x.op && x.op.op === 'copyEnter');
+  if (!pick) return 'aucun choix de copie';
+  MT.Rules._answerPick(s, pick, ob);
+  if (!(s.stack || []).length) return 'déclencheur d’arrivée de la copie absent';
+  H.resolve(s);
+  if (H.zone(s, tapped) !== 'graveyard') return 'la créature engagée n’a pas été détruite (' + H.zone(s, tapped) + ')';
+  if (H.zone(s, untapped) !== 'battlefield') return 'la créature dégagée a été détruite à tort';
+  if (s.players.A.life !== 21) return 'PV de A = ' + s.players.A.life + ' (21 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

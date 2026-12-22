@@ -38,6 +38,10 @@ def reparer(d):
         if not b:
             continue
         if (v.get('name') or '') != (b['name'] or ''):
+            # Carte « prepare » : la base n'a pas le nom français du recto ; on garde celui du deck s'il
+            # était déjà là (ancienne fiche « Recto // Verso », même carte).
+            if b.get('layout') == 'prepare' and not b.get('nameFr') and v.get('nameFr') and str(v.get('name') or '').startswith(str(b.get('name') or '') + ' //'):
+                b['nameFr'] = v['nameFr']
             db[k] = b
             noms[k] = b['name']
             n += 1

@@ -3796,11 +3796,12 @@
       ]
     });
     const p = V.players[q];
-    showMenu(x, y, [{ title: (p ? p.name + ' — ' + p.life + ' PV' : 'Marqueurs') },
+    const rows = [
       deltaRow('Points de vie', 'Points de vie', (d) => actM({ type: 'life', pid: q, d })),
       '-', { title: 'Marqueurs' },
       ...PCTR.map(([k]) => { const lab = { poison: 'Poison', xp: 'Expérience', energy: 'Énergie', rad: 'Rad', ticket: 'Tickets' }[k]; return deltaRow(`${k === 'poison' ? '🟢' : PCTR_IC[k]} ${lab}`, lab, (d) => actM(k === 'poison' ? { type: 'poison', pid: q, d } : { type: 'pctr', pid: q, k, d })); }),
-      ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => deltaRow(`⚔ Blessure ${cname(c.key)} (${(p && p.cmdBy && p.cmdBy[c.id]) || 0}/21)`, 'Blessure de commandant', (d) => actM({ type: 'cmdDmg', pid: q, cid: c.id, d }))) : [])]);
+      ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => deltaRow(`⚔ Blessure ${cname(c.key)} (${(p && p.cmdBy && p.cmdBy[c.id]) || 0}/21)`, 'Blessure de commandant', (d) => actM({ type: 'cmdDmg', pid: q, cid: c.id, d }))) : [])];
+    showMenu(x, y, [{ title: (p ? p.name + ' — ' + p.life + ' PV' : 'Marqueurs') }, ...corr(rows)]);
   }
   // Étiquettes des mots-clés d'une créature en jeu (icône + abréviation ; le nom complet au survol)
   const KW_TAG = [['flying', '🪽', 'Vol', 'Vol'], ['reach', '🕸', 'Port', 'Portée'], ['haste', '⚡', 'Célé', 'Célérité'], ['vigilance', '👁', 'Vigi', 'Vigilance'],
@@ -7255,7 +7256,7 @@
       { label: 'Chercher dans la bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
       { label: 'Révéler la carte du dessus', fn: () => act({ type: 'revealTop' }) },
       { label: 'Meuler X cartes…', fn: () => { const n = askNum('Combien de cartes mettre au cimetière ?', 1); if (n) act({ type: 'mill', n }); } },
-    ], true)];
+    ])];
   }
 
   // Rangement automatique : créatures devant (en haut), artefacts / enchantements / autres au milieu, terrains au fond (en bas).
@@ -7304,23 +7305,21 @@
       const r = zoneEl.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       const mineBf = zoneEl.dataset.pid === PID;
-      // Un seul point d'entrée : « ✋ Correction manuelle » (les manipulations sont dedans, signalées à tous)
-      showMenu(e.clientX, e.clientY, [{ title: 'Champ de bataille' },
-        { label: '🪙 Créer un jeton… (manuel)', fn: asManual(() => openModal({ type: 'tokens', static: true, x, y })) },
-        { label: '⚔ Refaire la phase de combat', fn: () => actM({ type: 'forceStep', step: 'bcombat', resetCombat: true }) },
-        ...corr([
-          ...(mineBf ? [{ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) }] : []),
-          { label: 'Dégager tout', fn: () => act({ type: 'untapAll' }) },
-          { label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } },
-          { label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) },
-          '-',
-          { label: '↩ Annuler la dernière correction', fn: () => act({ type: 'corrUndo' }) },
-          { label: '↶ Annuler la dernière action (accord des autres)', fn: () => act({ type: 'undo' }) },
-          { label: '🧽 Nettoyer les effets temporaires', fn: () => actM({ type: 'cleanTemp' }) },
-          { label: '🔎 Chercher dans ma bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
-          { label: '➡ Forcer l’étape suivante', fn: () => act({ type: 'forceStep', step: 'next' }) },
-          { label: '🐞 Signaler un bug (copier l’état)', fn: () => bugReport() },
-        ])]);
+      showMenu(e.clientX, e.clientY, [{ title: 'Champ de bataille' }, ...corr([
+        ...(mineBf ? [{ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) }] : []),
+        { label: '🪙 Créer un jeton… (manuel)', fn: () => openModal({ type: 'tokens', static: true, x, y }) },
+        { label: 'Dégager tout', fn: () => act({ type: 'untapAll' }) },
+        { label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } },
+        { label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) },
+        '-',
+        { label: '↩ Annuler la dernière correction', fn: () => act({ type: 'corrUndo' }) },
+        { label: '↶ Annuler la dernière action (accord des autres)', fn: () => act({ type: 'undo' }) },
+        { label: '🧽 Nettoyer les effets temporaires', fn: () => actM({ type: 'cleanTemp' }) },
+        { label: '🔎 Chercher dans ma bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
+        { label: '➡ Forcer l’étape suivante', fn: () => act({ type: 'forceStep', step: 'next' }) },
+        { label: '⚔ Refaire la phase de combat', fn: () => act({ type: 'forceStep', step: 'bcombat', resetCombat: true }) },
+        { label: '🐞 Signaler un bug (copier l’état)', fn: () => bugReport() },
+      ])]);
       return;
     }
     // Panneau d'un joueur : PV, marqueurs, statuts de partie
