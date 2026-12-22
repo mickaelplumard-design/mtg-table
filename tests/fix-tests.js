@@ -53941,5 +53941,31 @@ t("Triple Triad : entretien, exil de chaque bibliothèque, carte possédée et c
   if (warned.length) return '✋ signalé : ' + warned[0].msg;
   return true;
 });
+// Urza, Chief Artificer : verrouille le coût réduit de 2 au lancement avec 2 créatures-artefacts,
+// la menace accordée aux créatures-artefacts et le refus avec 4 manas sans aucune créature-artefact.
+t("Urza, Chief Artificer : affinité pour les créatures-artefacts (coût réduit de 2 avec 2 créatures-artefacts, une créature non-artefact ne compte pas)", () => {
+  const cov = MT.Rules.coverage(db, k('Urza, Chief Artificer'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const o1 = H.add(s, 'A', k('Ornithopter'), 'battlefield');
+  H.add(s, 'A', k('Ornithopter'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // créature non-artefact : ne compte pas
+  const id = H.add(s, 'A', k('Urza, Chief Artificer'), 'hand'); // {3}{W}{U}{B} → {1}{W}{U}{B} avec 2 créatures-artefacts
+  for (const lk of ['Plains', 'Island', 'Swamp', 'Wastes']) { const l = H.add(s, 'A', k(lk), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  H.act(s, 'A', { type: 'cast', id });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'non lancé avec 4 manas et 2 créatures-artefacts (réduction de 2 attendue) : ' + H.zone(s, id);
+  if (!MT.Rules.kwOf(s, s.cards[o1]).menace) return 'les créatures-artefacts n’ont pas la menace accordée par Urza';
+  // Sens négatif : sans aucune créature-artefact, 4 manas ne suffisent pas ({3}{W}{U}{B} non réduit).
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const id2 = H.add(s2, 'A', k('Urza, Chief Artificer'), 'hand');
+  for (const lk of ['Plains', 'Island', 'Swamp', 'Wastes']) { const l = H.add(s2, 'A', k(lk), 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id: l }); }
+  H.act(s2, 'A', { type: 'cast', id: id2 });
+  H.resolve(s2);
+  if (H.zone(s2, id2) === 'battlefield') return 'lancé avec 4 manas sans aucune créature-artefact (coût {3}{W}{U}{B} non réduit)';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
