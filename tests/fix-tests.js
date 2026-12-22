@@ -55743,5 +55743,51 @@ t('Friday : Fated Clash — flash si une créature attaque et une créature bloq
   return true;
 });
 
+// Friday — Flockchaser Phantom : « Whenever this creature attacks, the next spell you cast this turn has convoke »
+// (DB$ Effect | StaticAbilities$ GrantConvoke | ForgetOnCast$ Card.YouCtrl ; statique Continuous | AffectedZone$ Stack
+// | AddKeyword$ Convoke). La convocation accordée par l'effet doit être VUE par castCheck (coût payable en engageant
+// des créatures) puis consommée par le premier sort lancé, pas par le second.
+const fpKey = 'x:flockchaser-phantom';
+const fpText = "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nFlying, vigilance\nWhenever this creature attacks, the next spell you cast this turn has convoke.";
+const fpForge = [
+  'Name:Flockchaser Phantom',
+  'K:Convoke',
+  'K:Flying',
+  'K:Vigilance',
+  'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigEffect | TriggerDescription$ Whenever CARDNAME attacks, the next spell you cast this turn has convoke.',
+  'SVar:TrigEffect:DB$ Effect | StaticAbilities$ GrantConvoke | ForgetOnCast$ Card.YouCtrl',
+  'SVar:GrantConvoke:Mode$ Continuous | Affected$ Card.YouCtrl | AffectedZone$ Stack | AddKeyword$ Convoke | Description$ The next spell you cast this turn has convoke.'
+].join('\n');
+const fpDb = Object.assign({}, db, { [fpKey]: { key: fpKey, name: 'Flockchaser Phantom', nameFr: null, type: 'Creature — Spirit', cost: '{4}{W}{U}', cmc: 6, text: fpText, textFr: null, power: '5', toughness: '5', layout: 'normal', img: null, forge: fpForge } });
+
+t('Friday — Flockchaser Phantom : convocation accordée au prochain sort (castCheck + paiement), pas au second', () => {
+  const cov = MT.Rules.coverage(fpDb, fpKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(fpDb); s.phase = 'game';
+  s.turn = { pid: 'A', n: 1, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  const ph = H.add(s, 'A', fpKey, 'battlefield');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const sort1 = H.add(s, 'A', k('Liquimetal Coating'), 'hand'); // {2}, aucun terrain dégagé
+  if (MT.Rules.castCheck(s, 'A', sort1, {}).ok) return 'sans convocation, {2} ne devait pas être payable';
+  H.act(s, 'A', { type: 'attack', id: ph, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (!(s.players.A.stkKw || []).length) return 'octroi de convocation (stkKw) absent après l’attaque : ' + JSON.stringify(s.players.A.stkKw);
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', sort1, {});
+  if (!chk.ok) return 'le prochain sort n’a pas la convocation : ' + (chk.why || 'refusé');
+  if (!chk.convoke || chk.convoke.length !== 2) return 'convocation attendue sur 2 créatures, obtenu ' + JSON.stringify(chk.convoke);
+  H.act(s, 'A', { type: 'cast', id: sort1 });
+  if (!chk.convoke.every((x) => s.cards[x] && s.cards[x].tapped)) return 'les créatures convoquées ne sont pas engagées (' + JSON.stringify(chk.convoke.map((x) => [s.cards[x] && s.cards[x].key, s.cards[x] && s.cards[x].tapped])) + ')';
+  if ((s.players.A.stkKw || []).length) return 'l’octroi stkKw n’a pas été consommé par le premier sort';
+  H.resolve(s);
+  const sort2 = H.add(s, 'A', k('Liquimetal Coating'), 'hand');
+  if (MT.Rules.castCheck(s, 'A', sort2, {}).ok) return 'second sort : la convocation ne devait plus s’appliquer';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -7227,6 +7227,19 @@
     }
     return out;
   }
+  // « The next spell you cast this turn has <mot-clé> » (ForgetOnCast$) : l'effet Forge en attente pour CE joueur
+  // s'applique-t-il à ce sort ? Même filtre que la consommation de cast() (e.used), donc castCheck voit la
+  // convocation accordée avant le paiement et cast() la consomme ensuite.
+  function pendingNextKws(s, pid, c) {
+    if (!s.fgEff || !s.fgEff.length || !s.turn || !c) return [];
+    const out = [];
+    for (const e of s.fgEff) {
+      if (e.k !== 'nextKw' || e.pid !== pid || e.used || e.n !== s.turn.n) continue;
+      let ok = false; try { ok = fgValid(s, s.cards[e.srcId] || { ctrl: e.ctrl }, e.fg, { card: c, spellCtrl: pid }); } catch (err) { ok = false; }
+      if (ok) out.push(e.kw);
+    }
+    return out;
+  }
   function castCheck(s, pid, id, opts) {
     const c = s.cards[id]; const loc = c && St().locate(s, id);
     if (opts && opts.alt === 'advHand') opts = Object.assign({}, opts, { alt: undefined, half: 1 });
@@ -7764,7 +7777,7 @@
       for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, payEx, castOpt); if (p2.ok) { plan = p2; min = j; } }
       if (max > 0 && min >= 0) delve = { ids: gy, min, max, cost, x: opts.x || 0, extra: tax + adj, spendAnyType };
     }
-    const cvk = i.rmods.some((m) => m.k === 'convoke') || stkKwOf(s, pid, c).some((t) => /^Convoke\b/i.test(t)), imp = i.rmods.some((m) => m.k === 'improvise')
+    const cvk = i.rmods.some((m) => m.k === 'convoke') || stkKwOf(s, pid, c).some((t) => /^Convoke\b/i.test(t)) || pendingNextKws(s, pid, c).includes('convoke'), imp = i.rmods.some((m) => m.k === 'improvise')
       || !!(s.players[pid] && s.turn && s.players[pid].improviseT === s.turn.n); // « the next spell you cast this turn has improvise » (Archway of Innovation)
     const wbd = !!(oc && oc.k === 'waterbend');
     if (!plan.ok && (cvk || imp || wbd)) {
