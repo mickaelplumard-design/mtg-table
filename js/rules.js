@@ -413,7 +413,8 @@
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'bobblehead', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const FG_LTYPES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'lair', 'locus', 'cave', 'sphere', 'town', 'tower', 'mine', 'power-plant']); // sous-types de terrain (« Card.Gate », Nine-Fingers Keene)
-  const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()) || FG_LTYPES.has(x.toLowerCase()))); };
+  // sous-types en deux mots (« Time Lord », cartes Doctor Who) acceptés par fgPropOk
+  const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()) || FG_LTYPES.has(x.toLowerCase()))); };
   const fgCmp = (v, op, n) => (op === 'GE' ? v >= n : op === 'LE' ? v <= n : op === 'GT' ? v > n : op === 'LT' ? v < n : op === 'NE' ? v !== n : v === n);
   const fgEsc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const fgNorm = (t) => String(t).replace(/^[A-Z][\w' -]{2,30} — /, '').replace(/\bNICKNAME\b/g, 'CARDNAME')
@@ -9308,7 +9309,7 @@
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
-    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional', 'ConditionTargetValidTargeting', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'TargetValidTargeting'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [], ChaosEnsues: [],
+    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], Planeswalk: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional', 'ConditionTargetValidTargeting', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'TargetValidTargeting'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [], ChaosEnsues: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum', 'Secretly', 'EachVote', 'Defined'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random', 'AnyNumber'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], SkipTurn: ['NumTurns'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type', 'RememberAmass'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
@@ -9354,7 +9355,10 @@
   const fgCtrNames = (raw) => String(raw || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => FG_CTR[x.toUpperCase()] || x.toLowerCase());
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
   // Types de créature (liste de Forge, res/lists/TypeLists.txt) : pour lire les noms de jetons
+  // Types de créature en deux mots (les seuls du jeu : « Time Lord »).
+  const FG_CTYPES_MULTI = ['time lord'];
   const FG_CTYPES = new Set("advisor aetherborn alien ally angel antelope ape archer archon armadillo artificer army assassin assembly-worker astartes atog aurochs avatar azra badger balloon barbarian bard basilisk bat bear beast beaver beeble beholder berserker bird bison blinkmoth boar bringer brushwagg camarid c'tan camel capybara caribou carrier cat centaur chimera citizen cleric clown cockatrice construct coward coyote crab crocodile cyberman cyclops dalek detective dauthi demigod demon deserter devil dinosaur djinn doctor dog dragon drake dreadnought drix drone druid dryad dwarf echidna efreet egg elder eldrazi elemental elephant elf elk employee eternal eye faerie ferret fish flagbearer fox fractal frog fungus gamer gamma gargoyle germ giant giraffe gith glimmer gnoll gnome goat goblin god golem gorgon graveborn gremlin griffin guest hag halfling hamster harpy hedgehog hellion hero hippo hippogriff homarid homunculus horror horse human hydra hyena illusion imp incarnation inhuman inkling inquisitor insect jackal jellyfish juggernaut kangaroo kavu kirin kithkin knight kobold kor kraken kree lamia lammasu leech lemur leviathan lhurgoyf licid lizard llama lobster manticore masticore mercenary merfolk metathran minion minotaur mite mole monger mongoose monk monkey moogle moonfolk mount mouse mutant myr mystic nautilus necron nephilim nightmare nightstalker ninja noble noggle nomad nymph octopus officer ogre ooze orb orc orgg otter ouphe ox oyster pangolin peasant pegasus pentavite performer pest phelddagrif phoenix phyrexian pilot pincher pirate plant platypus porcupine possum praetor primarch prism processor qu raccoon rabbit ranger rat rebel reflection rhino rigger robot rogue sable salamander samurai sand saproling satyr scarecrow scientist scion scorpion scout sculpture seal serf serpent servo shade shaman shapeshifter shark sheep siren skeleton skrull skunk slith sliver sloth slug snail snake soldier soltari sorcerer spawn specter spellshaper sphinx spider spike spirit splinter sponge spy squid squirrel starfish surrakar symbiote synth survivor tentacle tetravite thalakos thopter thrull tiefling toy treefolk trilobite triskelavite troll turtle tyranid unicorn utrom vampire varmint vedalken villain volver wall warlock warrior weasel weird werewolf whale wizard wolf wolverine wombat worm wraith wurm yeti zombie zubera".split(' '));
+  for (const x of FG_CTYPES_MULTI) FG_CTYPES.add(x);
   // Pluriels réguliers de sous-types et mots-clés pris en charge par le repli Oracle.
   const subtypeGrantRe = (() => {
     const types = [...FG_CTYPES].filter((ty) => /^[a-z]+$/.test(ty)).map((ty) => ty + 's').join('|');
@@ -10344,6 +10348,7 @@
     if (p.RememberLKI && !String(p.RememberLKI).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberLKI;
     const names = String(p.StaticAbilities || '').split(',').map((x) => x.trim()).filter(Boolean); const out = [];
     let forgetT = null; // « next spell … » consommé par un déclencheur statique qui retire l'effet (Saheeli, the Gifted)
+    let selfExileCast = false; // « Triggers$ ExileEffect » : l'effet s'exile au prochain sort (TARDIS)
     for (const n of String(p.Triggers || '').split(',').map((x) => x.trim()).filter(Boolean)) {
       // « Triggers$ Play1,Play2 » : déclencheurs INTERNES de l'effet Forge (retirer la pseudo-carte de la zone de
       // commandement quand la carte retenue est jouée). Sans effet de jeu propre ici — la permission expire à la
@@ -10361,6 +10366,9 @@
         const ex = tp.Execute && sc.svar[tp.Execute] ? fgParams(sc.svar[tp.Execute]) : null;
         if (/^(?:SpellCast|LandPlayed|SpellCastOrCopy)$/.test(String(tp.Mode || '')) && ex && ex.DB === 'ChangeZone' && /^Command$/.test(String(ex.Origin || '')) && /^Exile$/.test(String(ex.Destination || ''))) {
           if (/^SpellCast$/.test(String(tp.Mode || '')) && !ex.Defined && !ex.ValidTgts && !ex.ChangeType && !ex.Choices) forgetT = String(tp.ValidCard || 'Card.YouCtrl');
+          // « Triggers$ ExileEffect » (TARDIS) : forme ancienne de « ForgetOnCast » — l'effet s'exile lui-même
+          // au prochain sort lancé par son contrôleur, donc la statique ne vaut que pour ce prochain sort.
+          if (tp.Mode === 'SpellCast' && /^(?:Card\.)?YouCtrl$/.test(String(tp.ValidCard || ''))) { selfExileCast = true; forgetT = String(tp.ValidCard || 'Card.YouCtrl'); }
           continue;
         }
         // « If you cast a spell this way, that creature enters with a finality counter on it » (Osteomancer Adept) :
@@ -10636,7 +10644,7 @@
         && !/^Card\.CastSa Spell\.MayPlaySource$/.test(String(st.Affected || '')) // « it has affinity … » du sort lancé (Chiss-Goria) : castAff plus bas
         && fgKnown(st.Affected || 'Card.YouCtrl') && String(st.AddKeyword).split(' & ').every((k) => zkwTxt(k.trim()))
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone']))
-        out.push({ k: 'stkKw', st, forget: p.ForgetOnCast || forgetT || null });
+        out.push({ k: 'stkKw', st, forget: p.ForgetOnCast || forgetT || selfExileCast || null });
       // « EFFECTSOURCE gains all activated abilities of that card until end of turn » (Quicksilver Elemental,
       // Havengul Lich) : statique Continuous portée par l'effet sur sa propre source ; les capacités activées
       // de la carte retenue sont recopiées sur l'hôte par fgGainActs (champ gainActsEff) tant que dure l'effet.
@@ -10653,9 +10661,10 @@
       // « The next noncreature spell you cast this turn has cascade » (Dark Apostle, Bigger on the Inside) /
       // « the next instant or sorcery spell you cast this turn has storm » (Storm, Force of Nature) :
       // statique Continuous sur la PILE qui accorde un mot-clé au PROCHAIN sort éligible du joueur
-      // (ForgetOnCast$ du nœud Effect tient ce « prochain » ; lu et consommé par cast()).
-      else if (st.Mode === 'Continuous' && String(st.AffectedZone || '') === 'Stack' && p.ForgetOnCast && FG_EDUR[dur] === 'turn'
-        && /^(?:Cascade|Storm|Improvise)$/i.test(String(st.AddKeyword || '').trim()) && st.Affected && fgKnown(st.Affected)
+      // (ForgetOnCast$ du nœud Effect, ou Triggers$ ExileEffect qui retire l'effet au prochain sort, tient
+      // ce « prochain » ; lu et consommé par cast()).
+      else if (st.Mode === 'Continuous' && String(st.AffectedZone || '') === 'Stack' && (p.ForgetOnCast || selfExileCast) && FG_EDUR[dur] === 'turn'
+        && /^(?:Cascade|Storm|Improvise|Convoke)$/i.test(String(st.AddKeyword || '').trim()) && st.Affected && fgKnown(st.Affected)
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description'])) out.push({ k: 'nextKw', st });
       // « EFFECTSOURCE / Remembered creature assigns no combat damage this turn » (Bone Dancer, Delif's Cone,
       // Cloak of Confusion) : statique AssignNoCombatDamage portée par l'effet, sur la source ou la carte mémorisée.
@@ -11479,6 +11488,14 @@
       const fgCzOpt = p.DB === 'ChangeZone' && p.Optional === 'True' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && !!p.DefinedPlayer && !/^(?:You)?$/.test(String(p.DefinedPlayer));
       // ChooseCard sur DefinedCards avec Optional (Spirit of Resilience) : le choix propose lui-même « Non ».
       const fgChDefOpt = p.DB === 'ChooseCard' && !!p.DefinedCards && p.Optional === 'True';
+      // Sacrifice optionnel (« you may sacrifice one or more Treasures ») : sans permanent valide, l'option
+      // n'existe pas — pas de question oui/non sans candidat, on passe à la suite de la chaîne.
+      const fgSacOpt = p.DB === 'Sacrifice' && p.Optional === 'True' && (!p.Defined || p.Defined === 'You')
+        && !bfCards(s).some((cc) => cc && cc.ctrl === ctrl && fgValid(s, me, p.SacValid || 'Self', { card: cc })
+          && !info(s.db, cc).rmods.some((mm) => mm.k === 'cantSac') && !fgStat(s, 'CantSacrifice', { card: cc, trig: !!it.trig, trigCtrl: it.ctrl }));
+      // Planeswalk : aucun plan en jeu (Planechase absent) — l'action est reconnue mais ne fait rien, inutile
+      // de poser la question « le faire ? ».
+      const fgPlaneswOpt = p.DB === 'Planeswalk';
       // CopySpellAbility « each other player copies / may copy » (Hive Mind, Curse of Echoes) : chaque autre joueur
       // que le contrôleur du sort répond pour sa propre copie dans le cas du handler, pas une question au contrôleur.
       const fgCopyOpt = p.DB === 'CopySpellAbility' && (p.Optional === 'True' || p.Controller === 'NonTriggeredCardController');
@@ -11495,7 +11512,7 @@
         const m = /^Remembered\.(.+)$/.exec(String(p.Defined || '')); if (!m) return false;
         return !(me.fgMem || []).some((id) => { const cc = cardOf(id); return !!cc && fgValid(s, me, m[1], { card: cc }); });
       })();
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgChDefOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt && !fgChgOpt && !fgCzOpt) {
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgChDefOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt && !fgChgOpt && !fgCzOpt && !fgSacOpt && !fgPlaneswOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -16183,6 +16200,7 @@
         case 'BecomeMonarch': setMonarch(s, players('You')[0]); break;
         case 'TakeInitiative': takeInitiative(s, players('You')[0]); break;
         case 'Venture': venture(s, players('You')[0]); break;
+        case 'Planeswalk': break; // « you may planeswalk » : aucun plan en jeu, l'action n'a pas d'effet (Planechase absent)
         case 'Proliferate': { const reps = p.Amount ? Math.max(0, amt('Amount')) : 1; for (let j = 0; j < reps; j++) startProliferate(s, ctrl, it.key); break; }
         case 'Poison': for (const q of players('You')) { const n = fgPcN(s, q, 'POISON', amt('Num')); s.players[q].poison = (s.players[q].poison || 0) + n; pctr(s, q, n); L(s, q, `${pn(s, q)} reçoit ${n} marqueur(s) poison (§0).`, [me.key], 'life'); } break;
         case 'Scry': case 'Surveil': case 'Investigate': {

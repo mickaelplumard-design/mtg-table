@@ -50440,5 +50440,171 @@ t('Storm of Forms : copie le sort pour chaque SORTE de marqueur parmi les perman
   return true;
 });
 
+// Friday — Subterranean Schooner : « Whenever this Vehicle attacks, target creature that crewed it this turn
+// explores. » Le filtre Forge « Creature.CrewedThisTurn » n'était pas connu (fgKnown) : la ligne restait en
+// « ✋ à faire à la main » et le déclencheur ne se déclenchait jamais. Une créature qui a piloté la SOURCE
+// (c.crewBy du véhicule, remis à zéro au nettoyage du tour) passe désormais le filtre.
+t('Friday — Subterranean Schooner : la créature qui a piloté le véhicule explore (cible = pilote, pas les autres)', () => {
+  const SH = k('Subterranean Schooner');
+  const cov = MT.Rules.coverage(db, SH);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const run = (topName, yes) => {
+    const s = H.game(db);
+    s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const sch = H.add(s, 'A', SH, 'battlefield');
+    const pilot = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+    const bystander = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const top = H.add(s, 'A', k(topName), 'library');
+    MT.Rules.action(s, 'A', { type: 'special', id: sch, kind: 'crew', x: 0 });
+    if (!s.cards[sch].crewed) return { err: 'le véhicule n’a pas été piloté' };
+    const att = s.cards[sch].crewBy || [];
+    if (!att.includes(pilot)) return { err: 'pilote mémorisé incorrect : ' + JSON.stringify(att) };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: sch, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    const it = (s.stack || []).find((x) => x.needT);
+    if (!it) return { err: 'aucun déclencheur en attente de cible : ' + JSON.stringify(H.log(s, 12)) };
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+    if (cands.length !== 1 || cands[0] !== pilot) return { err: 'cibles proposées ' + JSON.stringify(cands) + ' (pilote ' + pilot + ' seul attendu, ni le spectateur ' + bystander + ' ni l’adversaire)' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: pilot }] });
+    const y = H.yes; H.yes = yes;
+    try { H.resolve(s, 8); } finally { H.yes = y; }
+    return { s, top, pilot, bystander, err: null, log: H.log(s, 30) };
+  };
+  let r = run('Forest', true);
+  if (r.err) return r.err;
+  if (!r.s.players.A.zones.hand.includes(r.top)) return 'la forêt révélée doit aller en main (explore du pilote) : main=' + JSON.stringify(r.s.players.A.zones.hand);
+  if (Object.keys(r.s.cards[r.bystander].counters || {}).length) return 'la créature qui n’a pas piloté ne doit rien gagner';
+  if (r.log.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(r.log.filter((l) => /✋/.test(l)));
+  r = run('Hill Giant', true);
+  if (r.err) return r.err;
+  if (((r.s.cards[r.pilot].counters || {})['+1/+1'] || 0) !== 1) return 'le pilote doit gagner un +1/+1 (non-terrain) : ' + JSON.stringify(r.s.cards[r.pilot].counters || {});
+  if (H.zone(r.s, r.top) !== 'graveyard') return 'la carte non-terrain doit aller au cimetière : ' + H.zone(r.s, r.top);
+  return true;
+});
+
+// Sword Coast Sailor : capacité déclenchée accordée aux créatures-commandants (« if no opponent has more life than that player »)
+t('Sword Coast Sailor : le commandant attaquant ne peut pas être bloqué si aucun adversaire n’a plus de PV que le joueur attaqué', () => {
+  const db2 = Object.assign({}, db, {
+    tscs: { key: 'tscs', name: 'Sword Coast Sailor', type: 'Legendary Enchantment — Background', cost: '{1}{U}', cmc: 2,
+      text: "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, this creature can't be blocked this turn.\"",
+      forge: 'S:Mode$ Continuous | Affected$ Creature.IsCommander+YouOwn | AddTrigger$ AttacksPlayer | Description$ Commander creatures you own have "Whenever this creature attacks a player, if no opponent has more life than that player, this creature can\'t be blocked this turn."\nSVar:AttacksPlayer:Mode$ Attacks | ValidCard$ Card.Self | Attacked$ Player | CheckSVar$ TriggeredDefendingPlayer$LifeTotal | SVarCompare$ GECount$OppGreatestLifeTotal | Execute$ TrigUnblockable | TriggerDescription$ Whenever CARDNAME attacks a player, if no opponent has more life than that player, CARDNAME can\'t be blocked this turn.\nSVar:TrigUnblockable:DB$ Effect | RememberObjects$ TriggeredAttacker | ExileOnMoved$ Battlefield | StaticAbilities$ Unblockable\nSVar:Unblockable:Mode$ CantBlockBy | ValidAttacker$ Card.IsRemembered | Description$ EFFECTSOURCE can\'t be blocked this turn.' },
+  });
+  const run = (lifeC) => {
+    const s = lifeC == null ? H.game(db2) : H.game3(db2);
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', 'tscs', 'battlefield');
+    const cmd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[cmd].isCmd = true; s.cards[cmd].sick = false;
+    s.players.A.life = 20; s.players.B.life = 20; if (s.players.C && lifeC != null) s.players.C.life = lifeC;
+    s.combat = { attackers: {}, pw: {} };
+    MT.Rules.action(s, 'A', { type: 'attack', id: cmd, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+    for (let i = 0; i < 20 && (s.stack || []).length; i++) {
+      if ((s.choices || []).length) { const ch = s.choices[0]; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: '0' }, ch.pid); continue; }
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    H.resolve(s);
+    return { unb: !!(MT.Rules.kwOf(s, s.cards[cmd]) || {}).unblockable, log: H.log(s, 20) };
+  };
+  const duel = run(null);
+  if (!duel.unb) return 'duel : le commandant devrait être imblocable : ' + JSON.stringify(duel.log);
+  if (!run(20).unb) return 'multi (adversaire à PV égaux) : le commandant devrait être imblocable';
+  const ko = run(30);
+  if (ko.unb) return 'multi (un adversaire a plus de PV que le joueur attaqué) : la capacité ne devrait pas se déclencher';
+  return true;
+});
+
+
+// Rushblade Commander : statique Forge « Warrior.YourTeamCtrl » → célérité pour les guerriers que tu contrôles seulement
+t('Rushblade Commander : guerriers que tu contrôles → célérité ; non-guerrier et guerrier adverse → rien', () => {
+  const s = H.game(db);
+  const cmd = H.add(s, 'A', k('Rushblade Commander'), 'battlefield');
+  const warrior = H.add(s, 'A', k('Mogg War Marshal'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const oppWarrior = H.add(s, 'B', k('Mogg War Marshal'), 'battlefield');
+  MT.Rules.sba(s);
+  const kwCmd = MT.Rules.kwOf(s, s.cards[cmd]);
+  const kwW = MT.Rules.kwOf(s, s.cards[warrior]);
+  const kwB = MT.Rules.kwOf(s, s.cards[bears]);
+  const kwO = MT.Rules.kwOf(s, s.cards[oppWarrior]);
+  if (!kwCmd.haste) return 'Rushblade Commander (Azra Warrior) sans célérité : ' + JSON.stringify(kwCmd);
+  if (!kwW.haste) return 'guerrier allié sans célérité : ' + JSON.stringify(kwW);
+  if (kwB.haste) return 'non-guerrier allié avec célérité : ' + JSON.stringify(kwB);
+  if (kwO.haste) return 'guerrier adverse avec célérité : ' + JSON.stringify(kwO);
+  return true;
+});
+
+// Friday — TARDIS : « Whenever this Vehicle attacks, if you control a Time Lord, the next spell you cast
+// this turn has cascade and you may planeswalk. » Trois mécaniques : type de créature en deux mots
+// (« Time Lord »), DB$ Effect sans ForgetOnCast mais avec Triggers$ ExileEffect (forme ancienne du
+// « prochain sort »), et DB$ Planeswalk (reconnu, sans effet : aucun plan en jeu).
+const tarKey = 'test-tardis';
+const tarText = "Flying\nWhenever this Vehicle attacks, if you control a Time Lord, the next spell you cast this turn has cascade and you may planeswalk.\nCrew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)";
+const tarForge = [
+  'Name:TARDIS',
+  'K:Flying',
+  'T:Mode$ Attacks | ValidCard$ Card.Self | IsPresent$ Card.Time Lord+YouCtrl | TriggerZones$ Battlefield | Execute$ TrigEffect | TriggerDescription$ Whenever CARDNAME attacks, if you control a Time Lord, the next spell you cast this turn has cascade and you may planeswalk.',
+  'SVar:TrigEffect:DB$ Effect | StaticAbilities$ GrantCascade | Triggers$ ExileEffect | SubAbility$ DBPlaneswalk',
+  'SVar:DBPlaneswalk:DB$ Planeswalk | Optional$ True',
+  'SVar:GrantCascade:Mode$ Continuous | Affected$ Card.YouCtrl | AffectedZone$ Stack | AddKeyword$ Cascade | Description$ The next spell you cast this turn has cascade and you may planeswalk.',
+  'SVar:ExileEffect:Mode$ SpellCast | EffectZone$ Command | ValidCard$ Card.YouCtrl | Execute$ RemoveEffect | Static$ True',
+  'SVar:RemoveEffect:DB$ ChangeZone | Origin$ Command | Destination$ Exile | Defined$ Self',
+  'K:Crew:2'
+].join('\n');
+const tarDb = Object.assign({}, db, {
+  [tarKey]: { key: tarKey, name: 'TARDIS', nameFr: null, type: 'Artifact — Vehicle', cost: '{3}{U}', cmc: 4, text: tarText, textFr: null, power: '3', toughness: '3', layout: 'normal', img: null, forge: tarForge },
+  'test-time-lord': { key: 'test-time-lord', name: 'Test Seigneur du Temps', nameFr: null, type: 'Creature — Time Lord', cost: '{1}{U}', cmc: 2, text: '', textFr: null, power: '2', toughness: '2', layout: 'normal', img: null },
+});
+
+t('Friday — TARDIS : à l’attaque avec un Time Lord → cascade au prochain sort du tour seulement ; sans Time Lord → rien', () => {
+  const cov = MT.Rules.coverage(tarDb, tarKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(tarDb); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const tardis = H.add(s, 'A', tarKey, 'battlefield');
+  H.add(s, 'A', 'test-time-lord', 'battlefield');
+  MT.Rules.action(s, 'A', { type: 'special', id: tardis, kind: 'crew', x: 0 });
+  if (!s.cards[tardis].crewed) return 'TARDIS n’a pas pu être piloté';
+  s.turn.step = 'attackers';
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: tardis, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 6 && (s.stack || []).length && !(s.choices || []).length; i++) H.act(s, 'A', { type: 'pass' });
+  if (!(s.stack || []).some((x) => x.trig && /Time Lord/i.test(String(x.text || '')))) return 'le déclencheur d’attaque n’est pas sur la pile : ' + JSON.stringify((s.stack || []).map((x) => x.text));
+  H.resolve(s);
+  // sur dev, le « prochain sort » vit sur le joueur (players[pid].stkKw) et non plus dans s.fgEff
+  const pend = (s.players.A.stkKw || []);
+  if (!pend.some((m) => (m.kws || []).some((x) => /^Cascade$/i.test(x)) && m.forget)) return 'cascade non accordée : ' + JSON.stringify(pend);
+  // retour en phase principale : Grizzly Bears (valeur 2) → cascade trouve Llanowar Elves (valeur 1)
+  s.turn.step = 'main1'; s.combat = null; s.stack = []; s.prio = { pid: 'A', passed: [] };
+  const elves = H.add(s, 'A', k('Llanowar Elves'), 'library');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.yes = true;
+  H.act(s, 'A', { type: 'cast', id: bears, free: true });
+  if (!(s.stack || []).some((x) => x.op === 'cascade' && x.max === 1)) return 'pas de cascade sur le prochain sort : ' + JSON.stringify((s.stack || []).map((x) => [x.op, x.max]));
+  H.resolve(s); H.yes = true;
+  if (H.zone(s, elves) !== 'battlefield') return 'la carte trouvée par cascade n’a pas été lancée (zone ' + H.zone(s, elves) + ')';
+  if (H.zone(s, bears) !== 'battlefield') return 'Grizzly Bears n’est pas arrivé (zone ' + H.zone(s, bears) + ')';
+  // second sort du tour : plus de cascade (l’effet « prochain sort » est consommé)
+  const bears2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bears2, free: true });
+  if ((s.stack || []).some((x) => x.op === 'cascade')) return 'second sort : cascade inattendue';
+  H.resolve(s);
+  // sans Time Lord : aucun déclencheur, aucune cascade
+  const s2 = H.game(tarDb); s2.phase = 'game'; s2.turn = { pid: 'A', n: 5, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const t2 = H.add(s2, 'A', tarKey, 'battlefield');
+  H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.action(s2, 'A', { type: 'special', id: t2, kind: 'crew', x: 0 });
+  s2.turn.step = 'attackers'; s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: t2, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  H.resolve(s2);
+  if ((s2.players.A.stkKw || []).some((m) => (m.kws || []).some((x) => /^Cascade$/i.test(x)))) return 'sans Time Lord : cascade accordée à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
