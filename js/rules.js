@@ -277,7 +277,10 @@
       }
       // « Whenever a Dragon you control enters », « Whenever CARDNAME or another Dragon you control enters »
       if (!evs.includes('creatureEtb') && (w = cond.match(/^whenever (?:(a|an|another|one or more)|CARDNAME or another) (other )?(nontoken )?([a-z]+?)s? you control enters?\b/))) {
-        if (!/^(creature|land|permanent|artifact|enchantment|token)$/.test(w[4]) || /^(artifact|enchantment)$/.test(w[4])) { evs.push('creatureEtb'); f.filter = w[4]; f.you = true; f.another = !!(w[1] === 'another' || w[2]); f.nontoken = !!w[3]; f.anyType = /^(artifact|enchantment)$/.test(w[4]); }
+        // anyType : le permanent arrivé n'a pas besoin d'être une créature (artefact, enchantement, véhicule…) —
+        // c'est le filtre f.filter (matchF) qui décide du type ; sans ce drapeau, « whenever a Vehicle you control
+        // enters » ne se déclenchait jamais pour un véhicule non piloté (Miles « Tails » Prower).
+        if (!/^(creature|land|permanent|artifact|enchantment|token)$/.test(w[4]) || /^(artifact|enchantment)$/.test(w[4])) { evs.push('creatureEtb'); f.filter = w[4]; f.you = true; f.another = !!(w[1] === 'another' || w[2]); f.nontoken = !!w[3]; f.anyType = true; }
       }
       if (/^whenever a modified creature you control deals combat damage to a player/.test(cond)) { evs.push('allyCdmg'); f.modified = true; } // Kodama of the West Tree
       if ((w = cond.match(/^whenever (a|an|another) (nontoken )?(creature|[a-z]+) you control deals combat damage to a player/))) { evs.push('allyCdmg'); f.filter = w[3] === 'creature' ? '' : w[3]; f.another = w[1] === 'another'; }
@@ -21006,6 +21009,22 @@
         if (it.shelIf) return;
         const me = src && s.cards[src.id]; if (!me) return false;
         addCtr(s, me, '+1/+1', 1); L(s, ctrl, `§0 reçoit un marqueur +1/+1 (sinon).`, [me.key]);
+      }],
+      // « draw a card if it has flying » puis « Otherwise, put a flying counter on it » (Miles « Tails » Prower) :
+      // la condition « if it has <mot-clé> » porte sur la carte qui a déclenché (celle qui vient d'entrer), et le
+      // « Otherwise » de la phrase suivante relit son résultat. Le mot-clé vient du texte (pas seulement « flying »).
+      [/^draw (?:a|one) card if (?:it|that (?:creature|permanent|card)) has ([a-z]+(?: [a-z]+)?)$/, (m) => {
+        const c = itCard() || ((it.ctxId && s.cards[it.ctxId]) || null); if (!c) return false;
+        const kw = m[1].trim().toLowerCase(); const has = !!kwOf(s, c)[kw];
+        it.hasKw = has; it.hasKwId = c.id;
+        if (!has) return true;
+        St().draw(s, ctrl, 1); L(s, ctrl, `📖 ${pn(s, ctrl)} pioche une carte (§0 a « ${kw} »).`, [c.key], 'draw');
+      }],
+      [/^otherwise, put (?:a|an|one) ([a-z]+(?: [a-z]+)?) counter on (?:it|that (?:creature|permanent|card))$/, (m) => {
+        if (it.hasKw !== false) return true; // la condition de la phrase précédente a été remplie (ou déjà traitée)
+        const c = ((it.hasKwId && s.cards[it.hasKwId]) || itCard() || (it.ctxId && s.cards[it.ctxId]) || null); if (!c) return false;
+        const kw = m[1].trim().toLowerCase();
+        const got = addCtr(s, c, kw, 1); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kw)} sur §1 (sinon).`, [it.key, c.key]);
       }],
       // Maester Seymour : « put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control »
       [/^put a number of \+1\/\+1 counters equal to (?:cardname|~)['’]s power on another target creature you control$/, () => {

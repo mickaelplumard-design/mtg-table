@@ -54689,5 +54689,32 @@ t('Arni Metalbrow : une créature qui arrive attaquante déclenche le choix (val
   return true;
 });
 
+// Friday — Miles "Tails" Prower (sans script Forge) : « Whenever a Vehicle you control enters, draw a card if it
+// has flying. Otherwise, put a flying counter on it. » — le déclencheur doit se déclencher pour un véhicule non
+// créature (anyType) et les deux phrases doivent s'enchaîner (pioche si vol, sinon marqueur mot-clé vol).
+t('Miles "Tails" Prower : véhicule sans vol → marqueur vol ; véhicule avec vol → pioche (texte seul)', () => {
+  const db2 = Object.assign({}, db); db2[k('Miles "Tails" Prower')] = Object.assign({}, db[k('Miles "Tails" Prower')]);
+  delete db2[k('Miles "Tails" Prower')].forge;
+  const play = (veh) => {
+    const s = H.game(db2);
+    H.add(s, 'A', k('Miles "Tails" Prower'), 'battlefield');
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+    const vid = H.add(s, 'A', k(veh), 'hand');
+    const hand0 = s.players.A.zones.hand.length;
+    H.act(s, 'A', { type: 'cast', id: vid, free: true });
+    H.resolve(s);
+    return { s, vid, hand0 };
+  };
+  const a = play('Cryptcaller Chariot'); // sans le vol
+  if (H.zone(a.s, a.vid) !== 'battlefield') return 'le véhicule doit arriver sur le champ de bataille : ' + H.zone(a.s, a.vid);
+  if (((a.s.cards[a.vid].counters || {}).flying || 0) !== 1) return 'un véhicule sans vol doit recevoir un marqueur vol : ' + JSON.stringify(a.s.cards[a.vid].counters || {});
+  if (!MT.Rules.kwOf(a.s, a.s.cards[a.vid]).flying) return 'le marqueur vol doit donner le vol';
+  if (a.s.players.A.zones.hand.length !== a.hand0 - 1) return 'un véhicule sans vol ne doit pas faire piocher (la carte quitte la main, rien ne revient) : ' + a.hand0 + ' → ' + a.s.players.A.zones.hand.length;
+  const b = play('Skysovereign, Consul Flagship'); // avec le vol
+  if (((b.s.cards[b.vid].counters || {}).flying || 0) !== 0) return 'un véhicule avec le vol ne doit pas recevoir de marqueur vol';
+  if (b.s.players.A.zones.hand.length !== b.hand0) return 'un véhicule avec le vol doit faire piocher une carte (le véhicule quitte la main, la pioche la remplace) : ' + b.hand0 + ' → ' + b.s.players.A.zones.hand.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
