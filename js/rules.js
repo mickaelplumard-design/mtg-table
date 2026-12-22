@@ -14369,6 +14369,7 @@
             const made = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
             if (p.TokenAttacking === 'True' && s.combat) { const def = tokenAtkDef(s, ctrl, it); for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; } }
+            if (p.AtEOT === 'ExileCombat') for (const id of made) s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key });
             break;
           }
           // Populate (701.36) : copier un jeton de créature que tu contrôles — le joueur choisit lequel
@@ -14443,6 +14444,7 @@
             for (const id of made) {
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
               if (p.AtEOT === 'Exile') s.cards[id].eotExile = true; // « exile it at the beginning of the next end step » (Molten Echoes)
+              if (p.AtEOT === 'ExileCombat') s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key }); // « Exile that token at end of combat. » (Geist of Saint Traft, Flamerush Rider…)
               if (p.AtEOT === 'Sacrifice') { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // Jaxis
               if (p.SetPower != null) s.cards[id].setP = /^[+-]?\d+$/.test(String(p.SetPower)) ? +p.SetPower : fgAmount(s, it, sc, p.SetPower, { me, src: me, ctrl }); // « c'est un 1/1 » (Nightmare Shepherd) ; Imprinted$CardPower (Benthic Anomaly)
               if (p.SetToughness != null) s.cards[id].setT = /^[+-]?\d+$/.test(String(p.SetToughness)) ? +p.SetToughness : fgAmount(s, it, sc, p.SetToughness, { me, src: me, ctrl });

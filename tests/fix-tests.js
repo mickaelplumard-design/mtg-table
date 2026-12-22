@@ -52371,5 +52371,34 @@ t('Jungle Basin : UnlessCost Return<1/Forest.untapped/…> — renvoyer une for�
   if (H.zone(r.s, r.jb) !== 'graveyard') return 'Jungle Basin non sacrifié avec une forêt engagée (zone ' + H.zone(r.s, r.jb) + ')';
   return true;
 });
+// 720 bis. Kari Zev : jeton Ragavan créé engagé et attaquant, exilé à la fin du combat (Token AtEOT$ ExileCombat)
+t('Kari Zev, Skyship Raider : Ragavan arrive engagé et attaquant, puis est exilé à la fin du combat', () => {
+  const KZ = 'test:karizev';
+  const db2 = Object.assign({}, db);
+  db2[KZ] = { key: KZ, name: 'Kari Zev, Skyship Raider', type: 'Legendary Creature — Human Pirate', power: '1', toughness: '3', cmc: 2, cost: '{1}{R}', layout: 'normal',
+    text: 'First strike, menace\nWhenever Kari Zev, Skyship Raider attacks, create Ragavan, a legendary 2/1 red Monkey creature token. Ragavan enters tapped and attacking. Exile that token at end of combat.',
+    forge: 'Name:Kari Zev, Skyship Raider\nManaCost:1 R\nTypes:Legendary Creature Human Pirate\nPT:1/3\nK:First Strike\nK:Menace\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ Whenever CARDNAME attacks, create Ragavan, a legendary 2/1 red Monkey creature token. Ragavan enters tapped and attacking. Exile that token at end of combat.\nSVar:TrigToken:DB$ Token | TokenScript$ ragavan | TokenTapped$ True | TokenAttacking$ True | AtEOT$ ExileCombat' };
+  const cov = MT.Rules.coverage(db2, KZ);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const kz = H.add(s, 'A', KZ, 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: kz, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const rag = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token && c.key === 'tok:fg:ragavan');
+  if (!rag) return 'aucun jeton Ragavan créé';
+  const d = s.db[rag.key] || {};
+  if (/legendary/i.test(d.type || '') === false || (d.power !== '2' || d.toughness !== '1')) return 'jeton incorrect : ' + JSON.stringify({ type: d.type, p: d.power, t: d.toughness });
+  if (!rag.tapped) return 'Ragavan n’arrive pas engagé';
+  if (s.combat.attackers[rag.id] !== 'B') return 'Ragavan n’attaque pas (défenseur ' + s.combat.attackers[rag.id] + ')';
+  MT.Rules.enter(s, 'ecombat');
+  if (s.players.A.zones.battlefield.includes(rag.id)) return 'Ragavan reste sur le champ de bataille à la fin du combat';
+  if (!s.players.A.zones.battlefield.includes(kz)) return 'Kari Zev a quitté le champ de bataille';
+  if ((s.delayed || []).some((d) => d.ecombat)) return 'effet de fin de combat non consommé';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
