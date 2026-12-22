@@ -56166,5 +56166,62 @@ t('Greatsword of Tyr : la créature équipée qui attaque reçoit +1/+1 et engag
   return true;
 });
 
+// Lot 743. Grell Philosopher : « each Horror you control gains all activated abilities of target artifact an opponent
+// controls until end of turn. You may spend blue mana as though it were mana of any color to activate those abilities. »
+// (effet Forge : ImprintCards$ Valid Creature.Horror+YouCtrl + GainsAbilitiesOfDefined$ RememberedLKI + ManaConversion$ Blue->AnyColor)
+t('Grell Philosopher : les Horrors recopient les capacités activées de l’artefact adverse, payables avec du bleu', () => {
+  const db2 = Object.assign({}, db, {
+    thorror: { key: 'thorror', name: 'Test Horror', type: 'Creature — Horror', cost: '{2}', cmc: 2, power: '2', toughness: '2', text: '' },
+    tartifact: { key: 'tartifact', name: 'Test Engine', type: 'Artifact', cost: '{2}', cmc: 2, text: '{B}, {T}: Draw a card.' },
+  });
+  const setup = () => {
+    const s = H.game(db2);
+    const islK = k('Island');
+    const grell = H.add(s, 'A', k('Grell Philosopher'), 'battlefield');
+    const hor = H.add(s, 'A', 'thorror', 'battlefield');
+    const art = H.add(s, 'B', 'tartifact', 'battlefield');
+    const isl = H.add(s, 'A', islK, 'battlefield');
+    H.add(s, 'A', islK, 'library');
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[grell], pid: 'A', from: 'hand', to: 'battlefield' });
+    const it = (s.stack || [])[s.stack.length - 1];
+    if (!it || !it.needT) throw new Error('déclencheur d’entrée sans cible à choisir : ' + H.log(s, 8).join(' | '));
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x && (x.id || x.pid));
+    if (!cands.includes(art)) throw new Error('l’artefact adverse n’est pas une cible proposée : ' + JSON.stringify(cands));
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: art }] });
+    H.resolve(s);
+    return { s, grell, hor, art, isl };
+  };
+  const actsOf = (s, id) => MT.Rules.info(s.db, s.cards[id]).acts || [];
+  let { s, hor, art, isl } = setup();
+  if (H.log(s, 60).some((l) => l.includes('✋'))) return 'ligne ✋ : ' + H.log(s, 60).filter((l) => l.includes('✋')).join(' | ');
+  const copied = () => actsOf(s, hor).filter((x) => /draw a card/i.test(x.effect || '') && x.gainSrcId === art);
+  if (copied().length !== 1) return copied().length + ' capacité(s) recopiée(s) (1 attendue) : ' + JSON.stringify(actsOf(s, hor).map((x) => x.cost + ' ' + x.effect));
+  // le coût {B} est payé avec du mana bleu (ManaConversion$ Blue->AnyColor)
+  H.act(s, 'A', { type: 'tapMana', id: isl });
+  if ((s.players.A.pool.U || 0) !== 1) return 'le test n’a pas de mana bleu en réserve : ' + JSON.stringify(s.players.A.pool || {});
+  const idx = actsOf(s, hor).indexOf(copied()[0]);
+  H.act(s, 'A', { type: 'activate', id: hor, idx });
+  if (!(s.stack || []).some((x) => x.srcId === hor)) return 'la capacité recopiée n’est pas allée sur la pile : ' + H.log(s, 8).join(' | ');
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== 1) return 'la pioche n’a pas eu lieu (main : ' + s.players.A.zones.hand.length + ')';
+  if (!s.cards[hor].tapped) return 'l’Horror n’a pas payé le coût {T}';
+  if ((s.players.A.pool.U || 0) !== 0) return 'le mana bleu n’a pas été dépensé : ' + JSON.stringify(s.players.A.pool || {});
+  // fin de tour : la capacité recopiée disparaît (recalcul par sba)
+  H.nextTurn(s); MT.Rules.sba(s);
+  if (actsOf(s, hor).some((x) => /draw a card/i.test(x.effect || '') && x.gainSrcId === art)) return 'la capacité reste après la fin du tour';
+  // l’artefact quitte le champ de bataille : la capacité disparaît aussi (ForgetOnMoved$ Battlefield)
+  ({ s, hor, art, isl } = setup());
+  MT.State._.moveCard(s, 'B', art, { zone: 'graveyard' }, true); MT.Rules.sba(s);
+  if (actsOf(s, hor).some((x) => /draw a card/i.test(x.effect || '') && x.gainSrcId === art)) return 'la capacité reste alors que l’artefact a quitté le champ de bataille';
+  // négatif : sans mana bleu (ni noir), la capacité recopiée n’est pas activable (l’Island est déjà engagé)
+  ({ s, hor, art, isl } = setup());
+  s.cards[isl].tapped = true;
+  const idx2 = actsOf(s, hor).findIndex((x) => /draw a card/i.test(x.effect || ''));
+  H.act(s, 'A', { type: 'activate', id: hor, idx: idx2 });
+  if ((s.stack || []).some((x) => x.srcId === hor)) return 'la capacité a été activée sans payer {B}';
+  if (!H.log(s, 12).some((l) => /Pas assez de mana/i.test(l))) return 'aucun refus de mana : ' + H.log(s, 12).join(' | ');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -3329,12 +3329,13 @@
   // GainsAbilitiesOf est reconnue par forgeStatics ; la copie vit ici, recalculée à chaque passe d'état.
   function fgGainActs(s) {
     const acc = new Map();
-    const add = (host, o, j, x, lim) => {
+    const add = (host, o, j, x, lim, blueAny) => {
       const e = acc.get(host.id) || { list: [], sig: [] }; acc.set(host.id, e);
       const y = Object.assign({}, x, { gainKey: o.copyOf || o.key, gainSrcId: o.id });
       if (lim) y.onceTurn = true; // « You may activate each of those abilities only once each turn » (Locus of Enlightenment)
+      if (blueAny) y.blueAny = true; // « You may spend blue mana as though it were mana of any color » (Grell Philosopher)
       e.list.push(y);
-      e.sig.push(o.id + ':' + (o.copyOf || o.key) + ':' + j);
+      e.sig.push(o.id + ':' + (o.copyOf || o.key) + ':' + j + (blueAny ? ':b' : ''));
     };
     for (const c of bfCards(s)) {
       const sts = (info(s.db, c).statics || []).filter((x) => x.gainActs);
@@ -3430,6 +3431,18 @@
           const oi = info(s.db, o); if (oi.name === nm) continue; // « !sharesNameWith Self »
           (oi.acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
         }
+      }
+    }
+    // Effets temporaires « each Horror you control gains all activated abilities of [carte] » (Grell Philosopher) : les
+    // cartes désignées par l'effet (imprimées) reçoivent les capacités activées de la carte retenue tant qu'elle reste
+    // sur le champ de bataille ; blueAny porte ManaConversion$ Blue->AnyColor jusqu'à l'activation.
+    const bfNow = bfCards(s);
+    for (const e of (s.fgEff || [])) {
+      if (!e || e.k !== 'stealActs' || !e.srcId) continue;
+      const src = bfNow.find((o) => o.id === e.srcId); if (!src) continue;
+      for (const hid of (e.hosts || [])) {
+        const h = bfNow.find((o) => o.id === hid); if (!h || h.ctrl !== e.ctrl) continue;
+        (info(s.db, src).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(h, src, j, x, false, !!e.blueAny); });
       }
     }
     for (const c of bfCards(s)) {
@@ -10956,6 +10969,13 @@
         && st.AddType && String(st.AddType).split(' & ').every((x) => /^[A-Z][a-z]+$/.test(x.trim()))
         && /^(True)?$/.test(st.RemoveCreatureTypes || '')
         && /^((White|Blue|Black|Red|Green|Colorless)( & |,)?)*$/.test(st.SetColor || '')) out.push({ k: 'tyCre', st });
+      // « each Horror you control gains all activated abilities of target artifact an opponent controls until end of
+      // turn » (Grell Philosopher) : statique continue de l'effet qui affecte les cartes imprimées (Card.IsImprinted) et
+      // leur prête les capacités activées de la carte mémorisée (RememberLKI) ; ManaConversion$ Blue->AnyColor passe
+      // sur chaque capacité recopiée (blueAny, lu par activateCheck).
+      else if (st.Mode === 'Continuous' && /^(?:Card\.)?IsImprinted$/.test(String(st.Affected || '').trim()) && st.GainsAbilitiesOfDefined === 'RememberedLKI'
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'GainsAbilitiesOfDefined', 'ManaConversion', 'Description', 'EffectZone'])
+        && (!st.ManaConversion || /^(?:White|Blue|Black|Red|Green|W|U|B|R|G)->Any(?:Color|Type)$/.test(String(st.ManaConversion)))) out.push({ k: 'stealActs', st });
       // Emblème « Creatures you control get +2/+2 and have flying » (Elspeth, Sun's Champion) : statique continue de l'emblème (lue par fx)
       else if (st.Mode === 'Continuous' && st.Affected && !/IsRemembered/.test(st.Affected) && fgKnown(st.Affected) && (st.AffectedZone || 'Battlefield') === 'Battlefield'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
@@ -11666,6 +11686,7 @@
       .replace(/\bon top of (?:it|that library)\b/g, 'on top')
       .replace(/\bthe top of (a|the|your|their|its owner s) library\b/g, 'the top card of $1 library') // Eladamri : « the top of your library » (Forge) = « the top card of your library » (Oracle)
       .replace(/\buntap that creature\b/g, 'untap it') // Zidane : « Untap it » (Oracle) / « Untap that creature » (Forge)
+      .replace(/\bto pay the activation costs of (?:cardname s|its) abilities\b/g, 'to activate those abilities') // Grell Philosopher : « to pay the activation costs of CARDNAME's abilities » (Forge) = « to activate those abilities » (Oracle)
       .replace(/\bthat creature\b/g, 'target creature you control') // Delif's Cone : description Forge « that creature » / Oracle « target creature you control »
       .replace(/\bbase power and toughness\b/g, 'base power and base toughness'); // Zur : « base power and toughness » (Forge) / « base power and base toughness » (Oracle)
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
@@ -15564,6 +15585,9 @@
           const du = FG_EDUR[p.Duration || '']; const n0 = s.turn ? s.turn.n : 0;
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = (p.RememberObjects ? defd(p.RememberObjects) : p.RememberLKI ? defd(p.RememberLKI) : []).map((o) => o.card).filter(Boolean);
+          // « RememberLKI$ Targeted » (Grell Philosopher) : la cible du nœud reste retenue (dernière identité connue)
+          // pour la statique de l'effet qui lui emprunte ses capacités activées.
+          const lkiT = (p.RememberLKI === 'Targeted' ? ((tg.length ? tg : ctx.last) || []) : []).map((t) => t && t.id && (cardOf(t.id) || s.cards[t.id])).filter(Boolean);
           const imp0 = p.ImprintCards ? defd(p.ImprintCards).map((o) => o.card).filter(Boolean).map((x) => x.id) : null; // ImprintCards$ Remembered (Mechtitan Core)
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour", nextUpkeep: "jusqu'à son prochain entretien", control: 'tant que tu contrôles §0' };
           const redMay = ef.reduce((a, x) => (x.k === 'fgReduceMay' ? +(x.st.Amount || 1) : a), 0);
@@ -15842,6 +15866,19 @@
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
               L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${String(st.Description || '').replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
+              continue;
+            }
+            if (k === 'stealActs') {
+              // « each Horror you control gains all activated abilities of target artifact an opponent controls until
+              // end of turn » (Grell Philosopher) : les cartes imprimées (ImprintCards) reçoivent les capacités
+              // activées de la carte retenue (RememberLKI$ Targeted) jusqu'à la fin du tour — fgGainActs les recopie.
+              const srcS = lkiT[0] || rem[0];
+              const hosts = (imp0 || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield');
+              if (srcS && hosts.length) {
+                s.fgEff = (s.fgEff || []).concat({ k: 'stealActs', srcId: srcS.id, hosts, ctrl, until, n: n0,
+                  blueAny: /^Blue->/.test(String(st.ManaConversion || '')) });
+                L(s, ctrl, `Jusqu'à la fin du tour, ${hosts.length > 1 ? 'les ' + hosts.length + ' cartes imprimées' : 'la carte imprimée'} gagnent les capacités activées de §0 (§1).`, [srcS.key, me.key]);
+              }
               continue;
             }
             if (k === 'cont') {
@@ -29759,7 +29796,15 @@
       if (zr) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(zr, Math.max(0, g0 - 1)); }
     }
     if (manaPart && !opts.free) {
-      plan = planPay(s, pid, fgConv(s, pid, c, 'Activated') ? manaPart.replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}') : convCost(manaPart, fgConvCols(s, pid, c, 'Activated')), opts.x || 0, -red, ab.tap ? c.id : null);
+      const costC = fgConv(s, pid, c, 'Activated') ? manaPart.replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}') : convCost(manaPart, fgConvCols(s, pid, c, 'Activated'));
+      plan = planPay(s, pid, costC, opts.x || 0, -red, ab.tap ? c.id : null);
+      // « You may spend blue mana as though it were mana of any color to activate those abilities » (Grell
+      // Philosopher) : chaque capacité recopiée porte blueAny ; si le paiement normal échoue faute de couleur,
+      // on retente en payant les symboles colorés avec du mana bleu.
+      if (!plan.ok && ab.blueAny) {
+        const blueCost = manaPart.replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{U}');
+        plan = planPay(s, pid, fgConv(s, pid, c, 'Activated') ? blueCost.replace(/\{U\}/gi, '{1}') : convCost(blueCost, fgConvCols(s, pid, c, 'Activated')), opts.x || 0, -red, ab.tap ? c.id : null);
+      }
       if (!plan.ok) return { ok: false, why: `Pas assez de mana pour activer §0 (coût ${manaPart}).` };
     }
     return { ok: true, plan, loyD, ab, freeEquip };
