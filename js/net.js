@@ -555,7 +555,7 @@
     })();
 
     return {
-      code, isHost: true,
+      code, isHost: true, serveur: true,
       dispatch(a) {
         if (closed) return;
         const aView = viewPid;
@@ -681,7 +681,7 @@
     }
     connecter(true);
     return {
-      code, get isHost() { return estHote; }, get spectator() { return !!opts.spectator; },
+      code, serveur: true, get isHost() { return estHote; }, get spectator() { return !!opts.spectator; },
       dispatch(a) { if (closed) return; envoyerAction(a); },
       addLocal(name, color) {
         if (closed || !cid || !estHote) return null;

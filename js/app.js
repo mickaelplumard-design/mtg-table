@@ -312,6 +312,21 @@
   addEventListener('blur', () => { shiftDown = false; });
   const inGame = () => V && V.phase === 'game' && V.turn && V.turn.step !== 'mulligan';
   let reprendreVoulu = false; // clic sur « Reprendre » : entrer directement à la table même si la partie était au salon
+  // Cartes retirées de l'affichage de la main dès l'envoi d'une action au serveur (voir actRaw), le temps que
+  // l'état fasse l'aller-retour : évite qu'un appui rapide vise une carte déjà jouée.
+  const enVol = new Map();
+  function marquerEnVol(id) {
+    if (!id) return;
+    const old = enVol.get(id); if (old && old.timer) clearTimeout(old.timer);
+    const e = { pid: PID, warn: V && V.lastWarn ? V.lastWarn.t : 0 };
+    e.timer = setTimeout(() => {
+      if (enVol.get(id) !== e) return;
+      enVol.delete(id);
+      try { if (V && V.phase === 'game' && !$('#game').hidden) renderGame(); } catch (err) { /* ignore */ }
+    }, 4000);
+    enVol.set(id, e);
+    try { if (V && V.phase === 'game' && !$('#game').hidden) renderGame(); } catch (err) { /* ignore */ }
+  }
   let MIND_AS = null, MIND_SEEN = null; // 722 : joueur contrôlé dont on prend les décisions
   const mindWrap = (a) => (MIND_AS && PID === MIND_AS && a ? Object.assign({ as: MIND_AS }, a) : a);
   const act = (a0) => { const a = mindWrap(a0); if (V && V.mind && V.mind.active && V.mind.q === PID && !MIND_AS && a && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { toast('Un autre joueur prend tes décisions en ce moment.'); return; } return actRaw(a); };
@@ -322,7 +337,15 @@
     // Forçage : touche Maj au clavier, ou pastille « Forcer » sur téléphone. Une seule action, puis retour à la normale.
     const forced = !a.manual && !MANUAL_EXCL.includes(a.type) && (manualNext || (forceOn && inGame()) || (shiftDown && inGame()));
     if (forced && manualNext) manualNext = false; // le forçage ponctuel se désarme, la bascule reste
-    return net && net.dispatch(forced ? Object.assign({ manual: true }, a) : a);
+    const aa = forced ? Object.assign({ manual: true }, a) : a;
+    // Serveur maître : l'état ne revient qu'après un aller-retour réseau. En attendant, on retire tout de suite
+    // de la main la carte qu'on vient de lancer ou de déplacer, sinon un second appui rapide visait encore
+    // l'ancienne carte (celle qui est déjà au cimetière) et le serveur répondait « il faut flashback… ».
+    if (net && net.serveur && aa && V && V.phase === 'game' && V.players[PID]) {
+      const hand = V.players[PID].zones.hand || [];
+      if (aa.id && hand.includes(aa.id) && (aa.type === 'cast' || (aa.type === 'move' && aa.to && aa.to.zone !== 'hand'))) marquerEnVol(aa.id);
+    }
+    return net && net.dispatch && net.dispatch(aa);
   };
   const actM = (a) => act(Object.assign({ manual: true }, a));
   // Exécute une action de menu comme « correction manuelle »
@@ -1870,6 +1893,17 @@
       return;
     }
     V = view; DB = db; etatN++;
+    // Cartes en vol : on les garde cachées tant que l'état reçu les montre encore dans la main (l'action
+    // n'est pas encore arrivée au serveur) ; dès qu'elles en sont parties, ou que le serveur refuse
+    // l'action (nouveau message d'attention), on libère l'affichage.
+    if (enVol.size) {
+      for (const [id, e] of [...enVol]) {
+        const p = V.players && V.players[e.pid];
+        const inHand = !!(p && p.zones && p.zones.hand && p.zones.hand.includes(id));
+        const refus = view.lastWarn && view.lastWarn.t !== e.warn && view.lastWarn.pid === e.pid;
+        if (!inHand || refus) { if (e.timer) clearTimeout(e.timer); enVol.delete(id); }
+      }
+    }
     // Le moteur lit les fiches de cartes dans l'état (V.db) : on y garantit la base complète
     // (type, texte, coût). Sans ça, V.db ne contient que des fiches allégées : les types sont
     // vides, donc aucun sort ciblé ne trouve de cible légale.
@@ -4163,7 +4197,7 @@
         <button class="small" data-top="sortHand" title="Trier ta main : terrains à gauche, puis par coût">🃏 Trier la main</button>
         <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le board</button>
         <button class="small${nextStepPrimary() ? ' primary pulse' : ''}" data-top="nextStep" title="Étape suivante">${nextStepLabel()}</button>
-      </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
+      </div><div id="handCards">${m.zones.hand.filter((id) => !enVol.has(id)).map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
     majBulleNet();
     renderStack();
     renderBanner();
@@ -6973,7 +7007,7 @@
         items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
         items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
         // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
-        const modeNow = (me() && me().pmode) || 'auto';
+        const modeNow = LS.get('mt.pmode', (me() && me().pmode) || 'auto');
         const full = modeNow === 'full', idle = modeNow === 'idle';
         const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
         items.push(fold('play.pause', '⏸ Quand le jeu s’arrête pour toi', 1, true));
