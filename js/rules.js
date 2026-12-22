@@ -29988,6 +29988,41 @@
         L(s, pid, `Effets temporaires nettoyés (modificateurs, mots-clés, blessures, animation).`, [], 'sys');
         return true;
       }
+      case 'corrTapAll': {
+        const q2 = s.players[a.pid]; if (!q2) return true;
+        for (const id of (q2.zones.battlefield || [])) { const cc2 = s.cards[id]; if (cc2) cc2.tapped = a.v !== false; }
+        L(s, pid, `${q2.name} : permanents ${a.v === false ? 'dégagés' : 'engagés'} (correction).`, [], 'act');
+        return true;
+      }
+      case 'corrShuffle': {
+        const q2 = s.players[a.pid]; if (!q2) return true;
+        St().shuffleLib(s, a.pid);
+        L(s, pid, `${q2.name} mélange sa bibliothèque (correction).`, [], 'act');
+        return true;
+      }
+      case 'corrDraw': {
+        const q2 = s.players[a.pid]; if (!q2) return true;
+        const n = Math.max(1, Math.min(20, a.n | 0));
+        const k = St().draw(s, a.pid, n);
+        L(s, pid, `${q2.name} pioche ${k} carte(s) (correction).`, [], 'act');
+        return true;
+      }
+      case 'corrRevealTop': {
+        const q2 = s.players[a.pid]; if (!q2) return true;
+        const id = q2.zones.library[0]; if (!id) return true;
+        L(s, pid, `${pn(s, pid)} révèle le dessus de la bibliothèque de ${q2.name} : §0.`, [s.cards[id].key], 'reveal');
+        return true;
+      }
+      case 'corrZoneMove': {
+        const q2 = s.players[a.pid]; if (!q2) return true;
+        const fromZ = String(a.zone || ''), toZ = String(a.to || '');
+        if (!['graveyard', 'exile'].includes(fromZ) || !['library', 'exile', 'graveyard'].includes(toZ) || fromZ === toZ) return true;
+        const ids = (q2.zones[fromZ] || []).slice(); if (!ids.length) return true;
+        for (const id of ids) St().moveCard(s, s.cards[id].owner, id, toZ === 'library' ? { zone: 'library', pos: 'top' } : { zone: toZ }, true);
+        if (toZ === 'library') St().shuffleLib(s, a.pid);
+        L(s, pid, `${q2.name} : ${ids.length} carte(s) ${fromZ === 'graveyard' ? 'du cimetière' : 'exilées'} → ${toZ === 'library' ? 'bibliothèque (mélangée)' : toZ === 'exile' ? 'exil' : 'cimetière'} (correction).`, [], 'act');
+        return true;
+      }
       case 'corrUndo': {
         const last = (s.corrUndo || []).pop();
         if (!last) { warn(s, pid, 'Aucune correction à annuler.'); return true; }

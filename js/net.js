@@ -95,7 +95,7 @@
   }
 
   // opts: {code?, pid, name, state?, onState(view, db), onStatus(text, kind)}
-  function host(opts) {
+  function hostPair(opts) {
     const code = opts.code || genCode();
     const S = MT.State;
     const state = opts.state || S.create();
@@ -367,7 +367,7 @@
     };
   }
 
-  function join(opts) {
+  function joinPair(opts) {
     const code = opts.code.toUpperCase().trim();
     let peer, conn, closed = false, db = {}, retry = 0, opened = false, reconnectT = null;
     function connect() {
@@ -432,6 +432,300 @@
       close() { closed = true; clearInterval(watchdog); clearTimeout(reconnectT); try { peer.destroy(); } catch (e) { /* ignore */ } },
     };
   }
+
+  // ---------------------------------------------------------------------------
+  // Salles « serveur maître » : le serveur tient l'état de la partie (HTTP + SSE).
+  // Si le serveur n'expose pas /api/room (GitHub Pages, fichier local), on retombe
+  // automatiquement sur l'ancien mode pair-à-pair ci-dessus.
+  // ---------------------------------------------------------------------------
+  function apiSalleDispo() {
+    try {
+      const x = new XMLHttpRequest();
+      x.open('GET', '/api/health', false);
+      x.send();
+      if (x.status !== 200) return false;
+      const j = JSON.parse(x.responseText || '{}');
+      return !!(j && j.ok && j.salle);
+    } catch (e) { return false; }
+  }
+  function xhrJsonSalle(method, url, body) {
+    try {
+      const x = new XMLHttpRequest();
+      x.open(method, url, false);
+      if (body !== undefined) x.setRequestHeader('Content-Type', 'application/json');
+      x.send(body === undefined ? null : JSON.stringify(body));
+      let j = null; try { j = JSON.parse(x.responseText || 'null'); } catch (e) { j = null; }
+      return { status: x.status, j };
+    } catch (e) { return { status: 0, j: null, err: e && e.message }; }
+  }
+  async function postSalle(url, body, keepalive) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', keepalive: !!keepalive });
+      let j = null; try { j = await r.json(); } catch (e) { j = null; }
+      return { ok: r.ok, status: r.status, j };
+    } catch (e) { return { ok: false, status: 0, j: null, err: e && e.message }; }
+  }
+  function urlSalle(code, action) { return '/api/room/' + encodeURIComponent(code) + (action ? '/' + action : ''); }
+
+  function hostServeur(opts) {
+    const code = String(opts.code || genCode()).toUpperCase();
+    const S = MT.State;
+    const state = opts.state || S.create();
+    let locals = new Set([opts.pid]);
+    for (const q of state.order || []) if (state.players[q] && state.players[q].local) locals.add(q);
+    if (!(state.players && state.players[opts.pid])) S.addPlayer(state, opts.pid, opts.name, opts.color);
+    state.hostPid = opts.pid;
+    state.spectators = {};
+    let cid = '', pid = opts.pid, viewPid = opts.pid, closed = false, es = null;
+    let reconnectT = null, essais = 0, db = {}, dernierOrdre = (state.order || []).slice();
+    const vues = {};
+    const file = [];
+    let chaine = Promise.resolve();
+
+    function appliquer(rep) {
+      const j = rep.j || {};
+      cid = j.cid || cid;
+      if (j.pid && j.pid !== pid) { pid = j.pid; opts.pid = pid; if (opts.onPid) opts.onPid(pid); }
+      if (Array.isArray(j.locals)) locals = new Set(j.locals);
+      if (j.viewPid) viewPid = j.viewPid;
+      if (j.db) Object.assign(db, j.db);
+      if (j.view) {
+        const me = j.view.me || viewPid;
+        vues[me] = j.view; dernierOrdre = j.view.order || dernierOrdre;
+      }
+      return true;
+    }
+    function fermerFlux() { if (es) { try { es.close(); } catch (e) { /* ignore */ } es = null; } }
+    function ouvrirFlux() {
+      if (closed || !cid) return;
+      fermerFlux();
+      const ex = es = new EventSource(urlSalle(code, 'stream') + '?cid=' + encodeURIComponent(cid));
+      ex.addEventListener('state', (ev) => {
+        if (ex !== es) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (!m || !m.s) return;
+        essais = 0;
+        if (m.db) Object.assign(db, m.db);
+        if (Array.isArray(m.locals)) locals = new Set(m.locals);
+        if (m.viewPid) viewPid = m.viewPid;
+        if (m.s.order) dernierOrdre = m.s.order;
+        vues[m.s.me || viewPid] = m.s;
+        opts.onState(m.s, db);
+      });
+      ex.addEventListener('libDecks', (ev) => { try { const m = JSON.parse(ev.data); if (MT.Lib && m && m.decks) MT.Lib.merge(m.decks); } catch (e) { /* ignore */ } });
+      ex.addEventListener('closed', () => { if (ex !== es) return; fermerFlux(); if (!closed) opts.onStatus('Cette salle a été fermée.', 'warn'); });
+      ex.onopen = () => { if (ex === es) { essais = 0; opts.onStatus('Partie ouverte', 'ok'); } };
+      ex.onerror = () => { if (ex !== es || closed) return; fermerFlux(); planifierReprise(); };
+    }
+    function planifierReprise() {
+      if (closed || reconnectT) return;
+      const delai = Math.min(6000, 600 + 600 * (++essais));
+      if (essais > 1) opts.onStatus('Connexion au serveur perdue, reconnexion…', 'warn');
+      reconnectT = setTimeout(async () => {
+        reconnectT = null; if (closed) return;
+        const rep = await postSalle(urlSalle(code, 'join'), { pid, name: opts.name, color: opts.color, host: true, viewPid });
+        if (closed) return;
+        if (!rep.ok || !rep.j) { if (rep.status === 404) opts.onStatus('Cette salle n’existe plus sur le serveur.', 'err'); else planifierReprise(); return; }
+        appliquer(rep); optStatut('Partie ouverte');
+        ouvrirFlux(); opts.onState(rep.j.view, db);
+      }, delai);
+    }
+    function optStatut(t) { try { opts.onStatus(t, 'ok'); } catch (e) { /* ignore */ } }
+    let annoncee = false;
+    function statutOk() { if (!annoncee) { annoncee = true; try { opts.onStatus('Partie ouverte', 'ok'); } catch (e) { /* ignore */ } } }
+    function envoyerAction(a, aView) {
+      chaine = chaine.then(() => postSalle(urlSalle(code, 'action'), { cid, viewPid: aView, a })).then((rep) => {
+        if (closed || !rep) return;
+        if (!rep.ok) {
+          if (rep.status === 0) { opts.onStatus('Serveur injoignable, action non envoyée.', 'warn'); planifierReprise(); }
+          else if (rep.j && rep.j.err) opts.onStatus(rep.j.err, 'warn');
+        }
+      }).catch(() => { /* ignore */ });
+    }
+    function viderFile() { while (file.length) { const it = file.shift(); envoyerAction(it.a, it.v); } }
+
+    (async () => {
+      const rep = await postSalle('/api/room', { code, state, pid: opts.pid, name: opts.name, color: opts.color, locals: [...locals] });
+      if (closed) return;
+      if (rep.status === 0) { opts.onStatus('Serveur injoignable : impossible d’ouvrir la salle.', 'err'); return; }
+      if (!rep.ok || !rep.j) { opts.onStatus((rep.j && rep.j.err) || 'Impossible d’ouvrir la salle.', 'err'); return; }
+      appliquer(rep); statutOk(); ouvrirFlux();
+      try { opts.onState(rep.j.view, db); } catch (e) { /* ignore */ }
+      annoncee = true;
+      viderFile();
+    })();
+
+    return {
+      code, isHost: true,
+      dispatch(a) {
+        if (closed) return;
+        const aView = viewPid;
+        if (!cid) { file.push({ a, v: aView }); return; }
+        envoyerAction(a, aView);
+      },
+      addLocal(name, color) {
+        if (closed || !cid) return null;
+        const rep = xhrJsonSalle('POST', urlSalle(code, 'local'), { cid, op: 'add', name, color });
+        if (rep.j && rep.j.ok) { if (Array.isArray(rep.j.locals)) locals = new Set(rep.j.locals); return rep.j.pid; }
+        return null;
+      },
+      removeLocal() {
+        if (closed || !cid) return;
+        const rep = xhrJsonSalle('POST', urlSalle(code, 'local'), { cid, op: 'remove' });
+        if (rep.j && rep.j.ok) { if (Array.isArray(rep.j.locals)) locals = new Set(rep.j.locals); if (rep.j.viewPid) viewPid = rep.j.viewPid; }
+      },
+      localPids() { return (dernierOrdre || []).filter((q) => locals.has(q)); },
+      announceNow() { if (!closed && cid) postSalle(urlSalle(code, 'annonce'), { cid }).catch(() => {}); },
+      viewFor(q) { return vues[q] || null; },
+      setView(q) {
+        if (closed || !cid) return 'absent';
+        const rep = xhrJsonSalle('POST', urlSalle(code, 'view'), { cid, pid: q });
+        const j = rep.j;
+        if (j && j.ok) {
+          viewPid = j.viewPid || q; if (Array.isArray(j.locals)) locals = new Set(j.locals);
+          if (j.view) { vues[q] = j.view; dernierOrdre = j.view.order || dernierOrdre; }
+          return 'ok';
+        }
+        return (j && j.code) || 'absent';
+      },
+      get viewPid() { return viewPid; },
+      shareDecks(list) { if (!closed && cid) postSalle(urlSalle(code, 'decks'), { cid, decks: list }).catch(() => {}); },
+      close(keep) {
+        if (closed) return; closed = true;
+        fermerFlux(); clearTimeout(reconnectT);
+        if (cid) { try { fetch(urlSalle(code, 'leave'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid, keep: !!keep }), keepalive: true }); } catch (e) { /* ignore */ } }
+      },
+      forget() {
+        const c = cid; cid = '';
+        fermerFlux(); clearTimeout(reconnectT);
+        if (c) { try { fetch(urlSalle(code) + '?cid=' + encodeURIComponent(c), { method: 'DELETE', keepalive: true }); } catch (e) { /* ignore */ } }
+        try { forgetSave(code); } catch (e) { /* ignore */ }
+      },
+    };
+  }
+
+  function joinServeur(opts) {
+    const code = String(opts.code || '').toUpperCase().trim();
+    let cid = '', pid = opts.pid, closed = false, es = null, reconnectT = null, essais = 0;
+    let db = {}, viewPid = pid, estHote = false, dernierOrdre = [];
+    const views = {};
+    let locals = new Set();
+    const file = [];
+    let chaine = Promise.resolve();
+    function fermerFlux() { if (es) { try { es.close(); } catch (e) { /* ignore */ } es = null; } }
+    function ouvrirFlux() {
+      if (closed || !cid) return;
+      fermerFlux();
+      const ex = es = new EventSource(urlSalle(code, 'stream') + '?cid=' + encodeURIComponent(cid));
+      ex.addEventListener('state', (ev) => {
+        if (ex !== es) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (!m || !m.s) return;
+        essais = 0;
+        if (m.db) Object.assign(db, m.db);
+        if (m.viewPid) viewPid = m.viewPid;
+        if (m.s.order) dernierOrdre = m.s.order;
+        views[m.s.me || viewPid] = m.s;
+        if (estHote) { if (Array.isArray(m.locals)) locals = new Set(m.locals); }
+        opts.onState(m.s, db);
+      });
+      ex.addEventListener('libDecks', (ev) => { try { const m = JSON.parse(ev.data); if (MT.Lib && m && m.decks) MT.Lib.merge(m.decks); } catch (e) { /* ignore */ } });
+      ex.addEventListener('closed', () => { if (ex !== es) return; fermerFlux(); if (!closed) opts.onStatus('Cette salle a été fermée.', 'warn'); });
+      ex.onopen = () => { if (ex === es) { essais = 0; opts.onStatus('Connecté', 'ok'); } };
+      ex.onerror = () => {
+        if (ex !== es || closed) return; fermerFlux();
+        if (reconnectT) return;
+        essais++;
+        if (essais === 2) opts.onStatus('Connexion perdue, reconnexion…', 'warn');
+        reconnectT = setTimeout(() => { reconnectT = null; if (!closed) connecter(false); }, Math.min(6000, 700 + 600 * essais));
+      };
+    }
+    function viderFile() { while (file.length) { const a = file.shift(); envoyerAction(a); } }
+    function envoyerAction(a) {
+      if (!cid) { file.push(a); return; }
+      chaine = chaine.then(() => postSalle(urlSalle(code, 'action'), { cid, a })).then((rep) => {
+        if (closed || !rep) return;
+        if (!rep.ok) {
+          if (rep.status === 0) opts.onStatus('Connexion perdue, l’action n’a pas été envoyée.', 'warn');
+          else if (rep.j && rep.j.err) opts.onStatus(rep.j.err, 'warn');
+        }
+      }).catch(() => { /* ignore */ });
+    }
+    async function connecter(initial) {
+      if (closed) return;
+      const rep = await postSalle(urlSalle(code, 'join'), { pid, name: opts.name, color: opts.color, spectator: !!opts.spectator, host: false, viewPid });
+      if (closed) return;
+      if (!rep.ok || !rep.j) {
+        if (rep.status === 404 || rep.status === 409) {
+          opts.onStatus((rep.j && rep.j.err) || (rep.status === 404 ? 'Cette salle n’existe plus.' : 'Connexion impossible.'), 'err');
+          return;
+        }
+        if (initial) opts.onStatus('Connexion à la salle…', 'warn');
+        if (reconnectT) return;
+        essais++; reconnectT = setTimeout(() => { reconnectT = null; if (!closed) connecter(false); }, Math.min(6000, 800 + 600 * essais));
+        return;
+      }
+      const j = rep.j;
+      if (j.pid && j.pid !== pid) { pid = j.pid; opts.pid = pid; if (opts.onPid) opts.onPid(pid); }
+      if (j.viewPid) viewPid = j.viewPid;
+      cid = j.cid;
+      essais = 0;
+      estHote = !!j.isHost;
+      if (j.db) Object.assign(db, j.db);
+      if (estHote) {
+        if (Array.isArray(j.locals)) locals = new Set(j.locals);
+        if (j.view) { views[j.view.me || pid] = j.view; dernierOrdre = j.view.order || dernierOrdre; }
+      }
+      if (initial) opts.onStatus('Connecté', 'ok');
+      ouvrirFlux();
+      if (j.view) opts.onState(j.view, db);
+      if (initial) viderFile();
+    }
+    connecter(true);
+    return {
+      code, get isHost() { return estHote; }, get spectator() { return !!opts.spectator; },
+      dispatch(a) { if (closed) return; envoyerAction(a); },
+      addLocal(name, color) {
+        if (closed || !cid || !estHote) return null;
+        const rep = xhrJsonSalle('POST', urlSalle(code, 'local'), { cid, op: 'add', name, color });
+        if (rep.j && rep.j.ok) { if (Array.isArray(rep.j.locals)) locals = new Set(rep.j.locals); return rep.j.pid; }
+        return null;
+      },
+      removeLocal() {
+        if (closed || !cid || !estHote) return;
+        const rep = xhrJsonSalle('POST', urlSalle(code, 'local'), { cid, op: 'remove' });
+        if (rep.j && rep.j.ok) { if (Array.isArray(rep.j.locals)) locals = new Set(rep.j.locals); if (rep.j.viewPid) viewPid = rep.j.viewPid; }
+      },
+      localPids() { return estHote ? (dernierOrdre || []).filter((q) => locals.has(q)) : []; },
+      announceNow() { if (!closed && cid && estHote) postSalle(urlSalle(code, 'annonce'), { cid }).catch(() => {}); },
+      viewFor(q) { return views[q] || null; },
+      setView(q) {
+        if (closed || !cid || !estHote) return 'absent';
+        const rep = xhrJsonSalle('POST', urlSalle(code, 'view'), { cid, pid: q });
+        const j = rep.j;
+        if (j && j.ok) {
+          viewPid = j.viewPid || q; if (Array.isArray(j.locals)) locals = new Set(j.locals);
+          if (j.view) { views[q] = j.view; dernierOrdre = j.view.order || dernierOrdre; }
+          return 'ok';
+        }
+        return (j && j.code) || 'absent';
+      },
+      get viewPid() { return viewPid; },
+      shareDecks(list) { if (!closed && cid) postSalle(urlSalle(code, 'decks'), { cid, decks: list }).catch(() => {}); },
+      close() {
+        if (closed) return; closed = true;
+        fermerFlux(); clearTimeout(reconnectT);
+        if (cid) { try { fetch(urlSalle(code, 'leave'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid, keep: true }), keepalive: true }); } catch (e) { /* ignore */ } }
+      },
+      forget() {
+        const c = cid; cid = '';
+        fermerFlux(); clearTimeout(reconnectT);
+        if (c) { try { fetch(urlSalle(code) + '?cid=' + encodeURIComponent(c), { method: 'DELETE', keepalive: true }); } catch (e) { /* ignore */ } }
+        try { forgetSave(code); } catch (e) { /* ignore */ }
+      },
+    };
+  }
+
+  function host(opts) { return apiSalleDispo() ? hostServeur(opts) : hostPair(opts); }
+  function join(opts) { return apiSalleDispo() ? joinServeur(opts) : joinPair(opts); }
 
   // Parties sauvegardées chez l'hôte (plusieurs), gardées 14 jours : on peut les reprendre le lendemain.
   const SAVES_KEY = 'mt.hostsaves', KEEP = 14 * 864e5;
@@ -528,7 +822,7 @@
   }
   function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 
-  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom, subscribeRooms, fermees, oublierFermees };
+  MT.Net = { host, join, serveur: apiSalleDispo, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom, subscribeRooms, fermees, oublierFermees };
 
   // Sauvegardes gardées par le serveur (parties jouées depuis un autre ordinateur) : en tâche de fond
   if (MT.Srv && MT.Srv.charger) MT.Srv.charger().catch(() => { /* hors ligne */ });

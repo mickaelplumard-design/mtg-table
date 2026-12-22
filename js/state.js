@@ -810,22 +810,25 @@
         log(s, pid, k ? `${manual ? '⚠ ' : ''}${who} pioche ${k > 1 ? k + ' cartes' : 'une carte'}${manual ? ' (pioche manuelle, effet de carte)' : ''}.` : `${who} ne peut pas piocher : bibliothèque vide !`, [], manual ? 'warn' : 'act');
         break;
       }
-      case 'move': if (canTouch(c, pid)) moveCard(s, pid, a.id, a.to); break;
-      case 'tap': if (canTouch(c, pid)) {
+      // Les mutations manuelles (a.manual) peuvent toucher la carte d'un adversaire (corriger un bug).
+      case 'move': if (a.manual || canTouch(c, pid)) moveCard(s, pid, a.id, a.to); break;
+      case 'tap': if (a.manual || canTouch(c, pid)) {
         c.tapped = a.v != null ? !!a.v : !c.tapped;
         if (!c.faceDown) log(s, pid, `${who} ${c.tapped ? 'engage' : 'dégage'} §0.`, [c.key], 'tap');
         if (isLand(s, c)) sortLandRow(s, c.ctrl); // les terrains engagés passent à gauche
       } break;
-      case 'untapAll':
-        for (const id of p.zones.battlefield) s.cards[id].tapped = false;
-        log(s, pid, `${who} dégage ses permanents.`);
+      case 'untapAll': {
+        const tp = (a.pid && s.players[a.pid]) ? a.pid : pid;
+        for (const id of s.players[tp].zones.battlefield) s.cards[id].tapped = false;
+        log(s, pid, tp === pid ? `${who} dégage ses permanents.` : `${who} dégage les permanents de ${pn(s, tp)}.`);
         break;
-      case 'faceDown': if (canTouch(c, pid)) {
+      }
+      case 'faceDown': if (a.manual || canTouch(c, pid)) {
         c.faceDown = !c.faceDown;
         log(s, pid, c.faceDown ? `${who} met une carte face cachée.` : `${who} retourne face visible §0.`, c.faceDown ? [] : [c.key]);
         if (!c.faceDown && MT.Rules && MT.Rules.onFaceUp && (locate(s, c.id) || {}).zone === 'battlefield') { c.cloaked = false; MT.Rules.onFaceUp(s, c, pid); }
       } break;
-      case 'transform': if (canTouch(c, pid)) { c.back = !c.back; log(s, pid, `${who} transforme §0.`, [c.key]); } break;
+      case 'transform': if (a.manual || canTouch(c, pid)) { c.back = !c.back; log(s, pid, `${who} transforme §0.`, [c.key]); } break;
       case 'counter': if (canTouch(c, pid) || (c && locate(s, a.id) && locate(s, a.id).zone === 'battlefield')) {
         const k = a.k; c.counters[k] = (c.counters[k] || 0) + a.d;
         if (c.counters[k] <= 0) delete c.counters[k];
@@ -913,16 +916,17 @@
       case 'token': {
         const d = a.data; if (!d || !d.key) break;
         if (!s.db[d.key]) { s.db[d.key] = d; s.dbRev++; }
+        const tp = (a.pid && s.players[a.pid]) ? a.pid : pid; const TP = s.players[tp] || p;
         const n = Math.max(1, Math.min(20, a.n || 1));
         for (let i = 0; i < n; i++) {
-          const id = newCard(s, d.key, pid, { token: true });
+          const id = newCard(s, d.key, tp, { token: true });
           const tc = s.cards[id];
-          if (a.x != null && i === 0) { tc.x = a.x; tc.y = a.y; } else autoPlace(s, pid, tc);
-          p.zones.battlefield.push(id);
-          if (a.x == null) autoArrange(s, pid);
+          if (a.x != null && i === 0) { tc.x = a.x; tc.y = a.y; } else autoPlace(s, tp, tc);
+          TP.zones.battlefield.push(id);
+          if (a.x == null) autoArrange(s, tp);
           if (MT.Rules) MT.Rules.onMove(s, tc, null, 'battlefield');
         }
-        log(s, pid, `${who} crée ${n > 1 ? n + ' jetons' : 'un jeton'} §0.`, [d.key]);
+        log(s, pid, tp === pid ? `${who} crée ${n > 1 ? n + ' jetons' : 'un jeton'} §0.` : `${who} crée ${n > 1 ? n + ' jetons' : 'un jeton'} §0 sur le plateau de ${TP.name}.`, [d.key]);
         break;
       }
       case 'clone': if (c) {

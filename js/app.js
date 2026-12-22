@@ -885,10 +885,13 @@
     // Seul l'hôte de cette salle est renvoyé : un invité dont la connexion a échoué garde le code
     // dans `net` et se voyait répondre « c'est ta propre salle » alors qu'il n'hébergeait rien.
     if (net && net.isHost && net.code && String(net.code).toUpperCase() === String(code || '').trim().toUpperCase()) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; }
-    { // Salle annoncée à mon nom (autre onglet/appareil) : se connecter boucle sur « connexion à la salle »
+    { // Salle annoncée à mon nom (autre onglet/appareil) : sans serveur maître on se connectait en boucle
       const meKey0 = pubKey(LS.get('mt.name', ''));
       const r0 = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code || '').trim().toUpperCase());
-      if (meKey0 && r0 && r0.host && pubKey(String(r0.host)) === meKey0) {
+      // Avec le serveur maître, rouvrir sa propre salle est le chemin normal pour reprendre son siège
+      // (y compris depuis un autre appareil ou après avoir fermé l'onglet).
+      const srvMaitre = !!(MT.Net && MT.Net.serveur && MT.Net.serveur());
+      if (meKey0 && r0 && r0.host && pubKey(String(r0.host)) === meKey0 && !srvMaitre) {
         const g = MT.Net.savedHost(String(code).toUpperCase());
         if (g) { reprendreSauvegarde(String(code).toUpperCase(), 'Cette salle est la tienne : aucune sauvegarde locale ici. Ouvre-la depuis « Créer une salle ».'); return; }
         toast('Cette salle est la tienne : aucune sauvegarde locale ici. Ouvre-la depuis « Créer une salle ».');
@@ -6872,7 +6875,7 @@
     menu.innerHTML = items.map((it) => {
       if (it === '-') return '<div class="sep"></div>';
       if (it && it.sep) return '<div class="sep thin"></div>';
-      if (it.title) return `<div class="ttl">${esc(it.title)}</div>`;
+      if (it.title) return `<div class="ttl ${it.cls || ''}">${esc(it.title)}</div>`;
       if (it.row) {
         const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${manaTxt(r.label)}</button>`; }).join('');
         return `<div class="row"><span>${manaTxt(it.label)}</span>${btns}</div>`;
@@ -6894,10 +6897,11 @@
   function optionsItems() {
     const inGame = !!(V && V.phase === 'game' && me());
     const items = [];
+    items.push({ title: '🖥 Affichage' });
     items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
     // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
     const gr = LS.get('mt.txtSize', 'normal') === 'grand';
-    items.push('-', { title: '🔠 Taille du texte' });
+    items.push('-', { title: '🔠 Taille du texte', cls: 'sub' });
     items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'La taille d’origine : journal, listes du salon et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
     items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Agrandit le journal, les rappels, la pile, les listes du salon et de la bibliothèque, et les fenêtres : plus lisible sur un grand écran ou de loin.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
     // Ma couleur : la palette du salon, utilisable aussi en cours de partie
@@ -6906,7 +6910,8 @@
     items.push('-', { title: '🎨 Ma couleur' });
     items.push({ colors: MENU_COLORS.map((c) => ({ c, on: c.toLowerCase() === curC, fn: () => setMyColor(c) })) });
     if (inGame) {
-      items.push('-', { title: '▨ Hachures du tour en cours' });
+      items.push('-', { title: '🎲 Plateau et tour' });
+      items.push({ title: '▨ Hachures du tour en cours', cls: 'sub' });
       const hatch = LS.get('mt.hatch', 'all');
       items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
       items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
@@ -6918,7 +6923,7 @@
       const modeNow = (me() && me().pmode) || 'auto';
       const full = modeNow === 'full', idle = modeNow === 'idle';
       const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
-      items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi' });
+      items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi', cls: 'sub' });
       items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
       items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
       items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
@@ -6943,9 +6948,9 @@
     fn && fn();
   });
 
-  function moveItems(id, current) {
+  function moveItems(id, current, bfPid) {
     const all = [
-      ['hand', 'Main', { zone: 'hand' }], ['battlefield', 'Champ de bataille', { zone: 'battlefield', pid: PID }],
+      ['hand', 'Main', { zone: 'hand' }], ['battlefield', 'Champ de bataille', { zone: 'battlefield', pid: bfPid || PID }],
       ['graveyard', 'Cimetière', { zone: 'graveyard' }], ['exile', 'Exil', { zone: 'exile' }],
       ['libTop', 'Dessus de la bibliothèque', { zone: 'library', pos: 'top' }], ['libBottom', 'Dessous de la bibliothèque', { zone: 'library', pos: 'bottom' }],
       ['command', 'Zone de commandement', { zone: 'command' }],
@@ -7036,14 +7041,13 @@
   }
   function stackMenu(sid) {
     const it = (V.stack || []).find((x) => x.sid === sid); if (!it) return [];
-    return [
-      { title: cname(it.key) + ' (pile)' },
+    return [{ title: cname(it.key) + ' (pile)' }, ...corr([
       { label: '▶ Faire résoudre maintenant', fn: () => actM({ type: 'stackOp', sid, op: 'resolve' }) },
       { label: '✖ Retirer de la pile (sans effet, au cimetière)', fn: () => actM({ type: 'stackOp', sid, op: 'remove' }) },
       { label: '🚫 Contrer (au cimetière)', fn: () => actM({ type: 'stackOp', sid, op: 'counter' }) },
       { label: '🎯 Faire choisir de nouvelles cibles…', fn: () => actM({ type: 'stackOp', sid, op: 'retarget', pid: PID }) },
       { label: '👥 Copier le sort', fn: () => actM({ type: 'stackOp', sid, op: 'copy' }) },
-    ];
+    ])];
   }
   // `surPlateau` : clic droit sur le plateau d'un AUTRE joueur — pas de PV ni de poison dans ce menu,
   // mais la meule (la correction des PV se fait par son bandeau).
@@ -7061,7 +7065,7 @@
     items.push(num(`💍 Anneau — niveau (0 à 4, actuel ${q.ring || 0})`, q.ring || 0, (n) => actM({ type: 'status', k: 'ring', pid, n })));
     items.push(num(`🏎 Vitesse (0 à 4, actuelle ${q.speed || 0})`, q.speed || 0, (n) => actM({ type: 'status', k: 'speed', pid, n })));
     items.push('-', { label: q.lost ? '↩ Remettre en jeu' : '🏳 Déclarer perdant', fn: () => actM({ type: 'setLost', pid, on: !q.lost }) });
-    return items;
+    return [{ title: q.name }, ...corr(items.slice(1))];
   }
   // Rapport de bug : état + dernières lignes du journal, copié dans le presse-papier
   function bugReport() {
@@ -7081,26 +7085,34 @@
     const mine = c.ctrl === PID || c.owner === PID;
     const d = DB[c.key];
     try { window.__corrBugCarte = (DB[c.key] || {}).name || c.key; } catch (e) {}
-    const items = [{ title: c.hidden ? 'Carte cachée' : cname(c.key) }];
+    const head = [{ title: c.hidden ? 'Carte cachée' : cname(c.key) }];
     if (!c.hidden && d) {
       const kw = Object.keys(R().kwOf(shim(), c)).map((k) => R().KW_FR[k]).filter(Boolean);
-      if (kw.length) items.push({ title: kw.join(', ') });
+      if (kw.length) head.push({ title: kw.join(', ') });
     }
     const isLand = d && /\bLand\b/.test(d.type || '');
     const castItem = (label, extra) => ({ label, fn: () => tryCast(id, extra) });
     const artItem = c.owner === PID && !c.hidden && d && !/^tok:/.test(c.key) ? { label: '🎨 Changer l’illustration…', fn: () => openArts(c.key) } : null;
-    if (artItem && loc.zone !== 'battlefield') items.push(artItem);
+    const man = [], rest = [];
+    const hosts = ((V.players[PID] || {}).zones.battlefield || []).map((hid) => V.cards[hid]).filter((x) => x && !x.phased).slice(0, 14);
+    const linkItem = hosts.length && loc.zone !== 'battlefield' ? { label: '📥 Exiler sous un de mes permanents…', fn: () => {
+      setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Sous quel permanent ?' }, ...hosts.map((h) => ({ label: cname(h.key), fn: () => actM({ type: 'corrLink', id, host: h.id }) }))]), 0);
+    } } : null;
+    const moveCorr = () => {
+      const mv = moveItems(id, loc.zone === 'library' ? null : loc.zone, c.owner || PID);
+      return loc.zone === 'library' ? mv.filter((m) => m === '-' || !(m.label.includes('Dessus') && loc.i === 0)) : mv;
+    };
+    if (artItem) man.push(artItem);
     if (loc.zone === 'battlefield') {
-      // Les capacités se jouent au clic gauche ; le clic droit ne garde que l'illustration et les corrections.
-      if (mine && artItem) items.push(artItem);
-      const man = [];
+      // Les capacités se jouent au clic gauche ; le clic droit est réservé aux corrections.
       if (mine) {
-        { const mm = c.faceDown && d && /^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m.exec(d.text || ''); if (mm) items.push({ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`, fn: () => act({ type: 'special', id, kind: 'unmorph' }) }); }
-        man.push({ label: c.tapped ? 'Dégager' : 'Engager', fn: () => act({ type: 'tap', id }) });
-        man.push({ label: c.faceDown ? 'Retourner face visible' : 'Retourner face cachée', fn: () => act({ type: 'faceDown', id }) });
-        if (d && backOf(d)) man.push({ label: 'Transformer (autre face)', fn: () => act({ type: 'transform', id }) });
-        man.push('-');
+        const mm = c.faceDown && d && /^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m.exec(d.text || '');
+        if (mm) man.push({ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`, fn: () => act({ type: 'special', id, kind: 'unmorph' }) });
       }
+      man.push({ label: c.tapped ? 'Dégager' : 'Engager', fn: () => act({ type: 'tap', id }) });
+      man.push({ label: c.faceDown ? 'Retourner face visible' : 'Retourner face cachée', fn: () => act({ type: 'faceDown', id }) });
+      if (d && backOf(d)) man.push({ label: 'Transformer (autre face)', fn: () => act({ type: 'transform', id }) });
+      man.push('-');
       for (const [k, l] of [['+1/+1', '+1/+1'], ['-1/-1', '−1/−1'], ['loyauté', 'Loyauté'], ['charge', 'Charge']]) {
         man.push({ label: l, row: [{ label: '−', fn: () => act({ type: 'counter', id, k, d: -1 }) }, { label: '+', fn: () => act({ type: 'counter', id, k, d: 1 }) }] });
       }
@@ -7118,24 +7130,21 @@
       if (V.combat) man.push({ label: '🚪 Retirer du combat (blessures effacées)', fn: () => actM({ type: 'corrUncombat', id }) });
       man.push({ label: '⏳ Exiler avec des marqueurs temps…', fn: () => { const n = askNum('Combien de marqueurs temps ?', 3); if (n) actM({ type: 'corrExileTemps', id, n }); } });
       man.push({ label: '🔁 Remplacer par une autre carte…', fn: () => replaceAsk(id) });
-      man.push('-');
-      if (mine) {
-        man.push(...moveItems(id, 'battlefield'));
-        man.push('-');
-        man.push({ label: 'Créer une copie (jeton)', fn: () => act({ type: 'clone', id }) });
-        for (const q of V.order) if (q !== c.ctrl) man.push({ label: `Donner le contrôle à ${V.players[q].name}`, fn: () => act({ type: 'control', id, to: q }) });
-      } else {
-        man.push({ label: 'Prendre le contrôle', fn: () => act({ type: 'control', id, to: PID }) });
-        man.push({ label: 'Créer une copie (jeton)', fn: () => act({ type: 'clone', id }) });
-      }
-      items.push('-', ...corr(man, direct));
-      return items;
+      man.push('-', ...moveCorr(), '-');
+      man.push({ label: 'Créer une copie (jeton)', fn: () => act({ type: 'clone', id }) });
+      if (c.ctrl !== PID) man.push({ label: 'Prendre le contrôle', fn: () => act({ type: 'control', id, to: PID }) });
+      for (const q of V.order) if (q !== c.ctrl && q !== PID) man.push({ label: `Donner le contrôle à ${V.players[q].name}`, fn: () => act({ type: 'control', id, to: q }) });
+      return finishCardMenu(head, man, rest, direct);
     }
+    // Cartes hors du champ de bataille : corrections d'abord, puis les actions normales
+    man.push({ label: '🔁 Remplacer par une autre carte…', fn: () => replaceAsk(id) });
+    man.push('-', ...moveCorr());
+    if (linkItem) man.push('-', linkItem);
     // Cartes jouables hors de la main (flashback, aventure, exil « vous pouvez la jouer », évasion…)
-    const alt = loc.zone !== 'hand' && loc.zone !== 'battlefield' ? altOf(id) : null;
-    if (alt) for (const w of alt.ways) items.push(w.special ? { label: `⚱ ${{ unearth: 'Exhumer', embalm: 'Embaumer', eternalize: 'Éterniser' }[w.alt] || w.alt} (${w.cost || ''})`, fn: () => act({ type: 'special', id, kind: w.alt }) }
+    const alt = loc.zone !== 'hand' ? altOf(id) : null;
+    if (alt) for (const w of alt.ways) rest.push(w.special ? { label: `⚱ ${{ unearth: 'Exhumer', embalm: 'Embaumer', eternalize: 'Éterniser' }[w.alt] || w.alt} (${w.cost || ''})`, fn: () => act({ type: 'special', id, kind: w.alt }) }
       : castItem(`${ALT_IC[alt.zone] || '▶'} ${R().info(DB, c).type && /\bLand\b/.test(R().info(DB, c).type) && !/Creature/.test(R().info(DB, c).type) ? 'Jouer' : 'Lancer'} ${w.via}`, { alt: w.alt, half: w.half }));
-    if (!mine) return c.hidden ? null : items;
+    if (!mine) return finishCardMenu(head, man, rest, direct);
     // Options hors règles, regroupées (pour les effets que le moteur ne reconnaît pas)
     const overrideItem = (withBf) => ({ label: '✨ Autre effet de carte…', fn: () => {
       const sub = [{ title: 'Effet de carte non reconnu (signalé à tous)' }];
@@ -7150,97 +7159,86 @@
     const split = d && d.faces && d.faces.length > 1 && ['split', 'aftermath'].includes(d.layout) ? d.faces.map((f) => f.nameFr || f.name) : null;
     // Aventure : « Lancer la créature » / « Lancer l'aventure » depuis la main.
     if (d && d.layout === 'adventure' && d.faces && loc.zone === 'hand') {
-      items.push(castItem(`Lancer « ${d.faces[0].nameFr || d.faces[0].name} » (créature)`, { half: 0 }));
-      items.push(castItem(`🗺 Lancer l’aventure « ${d.faces[1].nameFr || d.faces[1].name} » ${d.faces[1].cost || ''}`, { half: 1 }));
+      rest.push(castItem(`Lancer « ${d.faces[0].nameFr || d.faces[0].name} » (créature)`, { half: 0 }));
+      rest.push(castItem(`🗺 Lancer l’aventure « ${d.faces[1].nameFr || d.faces[1].name} » ${d.faces[1].cost || ''}`, { half: 1 }));
     }
     // Commander ninjutsu (Yuriko) : aussi depuis la zone de commandement
-    if (loc.zone === 'command' && d) for (const m of R().info(DB, c).rmods) if (m.k === 'ninjutsu' && m.cmd) items.push({ label: `🥷 Ninjutsu de commandant ${m.cost} : renvoyer un attaquant non bloqué, ce commandant arrive engagé et attaquant`, fn: () => act({ type: 'special', id, kind: 'ninjutsu' }) });
+    if (loc.zone === 'command' && d) for (const m of R().info(DB, c).rmods) if (m.k === 'ninjutsu' && m.cmd) rest.push({ label: `🥷 Ninjutsu de commandant ${m.cost} : renvoyer un attaquant non bloqué, ce commandant arrive engagé et attaquant`, fn: () => act({ type: 'special', id, kind: 'ninjutsu' }) });
     // Prédire / préparer depuis la main
     if (loc.zone === 'hand' && d) for (const m of R().info(DB, c).rmods) {
-      if (m.k === 'ninjutsu') items.push({ label: `🥷 Ninjutsu ${m.cost} : renvoyer un attaquant non bloqué, cette carte arrive engagée et attaquante`, fn: () => act({ type: 'special', id, kind: 'ninjutsu' }) });
-      if (m.k === 'foretell') items.push({ label: `🔮 Prédire (payer {2}, lancer plus tard pour ${m.cost})`, fn: () => act({ type: 'special', id, kind: 'foretell' }) });
-      if (m.k === 'cycling') items.push({ label: `♻ ${m.find ? 'Recycler (' + m.find + ')' : 'Recycler'} ${m.cost} : défausser${m.find ? ', chercher une carte « ' + m.find + ' »' : ' et piocher'}`, fn: () => act({ type: 'special', id, kind: 'cycling' }) });
-      if (m.k === 'transmute') items.push({ label: `⚗ Transmuter ${m.cost} : défausser, chercher une carte de même valeur de mana`, fn: () => act({ type: 'special', id, kind: 'transmute' }) });
-      if (m.k === 'reinforce') items.push({ label: `🛡 Renfort ${m.n} ${m.cost} : défausser, ${m.n} marqueur(s) +1/+1 sur une créature ciblée`, fn: () => act({ type: 'special', id, kind: 'reinforce' }) });
-      if (m.k === 'suspend') items.push({ label: `⏳ Suspendre ${m.cost} (${m.n} marqueur(s) temps, lancée gratuitement au dernier)`, fn: () => act({ type: 'special', id, kind: 'suspend' }) });
-      if (m.k === 'plot') items.push({ label: `📜 Préparer (plot ${m.cost}, lancer gratuitement à un prochain tour)`, fn: () => act({ type: 'special', id, kind: 'plot' }) });
+      if (m.k === 'ninjutsu') rest.push({ label: `🥷 Ninjutsu ${m.cost} : renvoyer un attaquant non bloqué, cette carte arrive engagée et attaquante`, fn: () => act({ type: 'special', id, kind: 'ninjutsu' }) });
+      if (m.k === 'foretell') rest.push({ label: `🔮 Prédire (payer {2}, lancer plus tard pour ${m.cost})`, fn: () => act({ type: 'special', id, kind: 'foretell' }) });
+      if (m.k === 'cycling') rest.push({ label: `♻ ${m.find ? 'Recycler (' + m.find + ')' : 'Recycler'} ${m.cost} : défausser${m.find ? ', chercher une carte « ' + m.find + ' »' : ' et piocher'}`, fn: () => act({ type: 'special', id, kind: 'cycling' }) });
+      if (m.k === 'transmute') rest.push({ label: `⚗ Transmuter ${m.cost} : défausser, chercher une carte de même valeur de mana`, fn: () => act({ type: 'special', id, kind: 'transmute' }) });
+      if (m.k === 'reinforce') rest.push({ label: `🛡 Renfort ${m.n} ${m.cost} : défausser, ${m.n} marqueur(s) +1/+1 sur une créature ciblée`, fn: () => act({ type: 'special', id, kind: 'reinforce' }) });
+      if (m.k === 'suspend') rest.push({ label: `⏳ Suspendre ${m.cost} (${m.n} marqueur(s) temps, lancée gratuitement au dernier)`, fn: () => act({ type: 'special', id, kind: 'suspend' }) });
+      if (m.k === 'plot') rest.push({ label: `📜 Préparer (plot ${m.cost}, lancer gratuitement à un prochain tour)`, fn: () => act({ type: 'special', id, kind: 'plot' }) });
     }
     // Coûts alternatifs (Force of Will, Snuff Out, Évocation…) : une ligne par carte à exiler / renvoyer
     if (loc.zone === 'hand' && d) R().handAlts(shim(), PID, c).forEach((h, k) => {
       const base = (h.evoke ? '🌀 Évoquer' : '✨ Lancer sans son coût de mana') + (h.cost ? ' ' + h.cost : '') + (h.life ? ` (${h.life} PV)` : '');
-      if (!h.pick) { items.push(castItem(base, { hAlt: k })); return; }
-      for (const x of h.cands.slice(0, 12)) items.push(castItem(`${base} — ${{ exile: 'exiler', mutate: 'sur', sac: 'sacrifier' }[h.pick] || 'renvoyer'} ${cname(V.cards[x].key)}`, { hAlt: k, pick: x }));
-      if (!h.cands.length) items.push({ label: base + ' — ' + h.why, fn: () => toast(h.why) });
+      if (!h.pick) { rest.push(castItem(base, { hAlt: k })); return; }
+      for (const x of h.cands.slice(0, 12)) rest.push(castItem(`${base} — ${{ exile: 'exiler', mutate: 'sur', sac: 'sacrifier' }[h.pick] || 'renvoyer'} ${cname(V.cards[x].key)}`, { hAlt: k, pick: x }));
+      if (!h.cands.length) rest.push({ label: base + ' — ' + h.why, fn: () => toast(h.why) });
     });
     // Canalisation (Boseiju, Otawara…) : capacité « Discard CARDNAME » activée depuis la main.
-    if (loc.zone === 'graveyard' && d && c.owner === PID) R().info(DB, c).acts.forEach((ab, idx) => { // capacité activée depuis le cimetière
+    if (loc.zone === 'graveyard' && d && c.owner === PID) R().info(DB, c).acts.forEach((ab, idx) => {
       if (!/\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return;
-      const lbl = `⚡ ${ab.cost} : ${ab.effect}`.replace(/CARDNAME/g, '~'); items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
+      const lbl = `⚡ ${ab.cost} : ${ab.effect}`.replace(/CARDNAME/g, '~'); rest.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
     });
-    if (loc.zone === 'exile' && d && c.owner === PID) R().info(DB, c).acts.forEach((ab, idx) => { // capacité activée depuis l'exil (ActivationZone$ Exile)
+    if (loc.zone === 'exile' && d && c.owner === PID) R().info(DB, c).acts.forEach((ab, idx) => {
       if (ab.zone !== 'exile') return;
-      const lbl = `⚡ ${ab.cost} : ${ab.effect}`.replace(/CARDNAME/g, '~'); items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
+      const lbl = `⚡ ${ab.cost} : ${ab.effect}`.replace(/CARDNAME/g, '~'); rest.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
     });
     if (loc.zone === 'hand' && d) R().info(DB, c).acts.forEach((ab, idx) => {
-      // « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your hand » (Emrakul, the Exigent Doom)
       if (!/discard CARDNAME/i.test(ab.cost) && !/exile CARDNAME from your hand/i.test(ab.cost)) return;
       const lbl = `⚡ ${ab.cost.replace(/^Channel/, 'Canalisation').replace(/Discard CARDNAME/i, 'défausser ~').replace(/Exile CARDNAME from your hand/i, 'exiler ~ de la main')} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
-      items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
+      rest.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
     });
     if (split && (loc.zone === 'hand' || loc.zone === 'graveyard')) {
       const halves = d.layout === 'aftermath' ? (loc.zone === 'hand' ? [0] : [1]) : loc.zone === 'hand' ? [0, 1] : [];
-      for (const h of halves) items.push(castItem(`Lancer « ${split[h]} »${loc.zone === 'graveyard' ? ' depuis le cimetière (aftermath)' : ''}`, { half: h }));
+      for (const h of halves) rest.push(castItem(`Lancer « ${split[h]} »${loc.zone === 'graveyard' ? ' depuis le cimetière (aftermath)' : ''}`, { half: h }));
       if (loc.zone === 'hand') {
-        items.push(overrideItem(true));
-        items.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
-        items.push('-');
-        items.push(...corr(moveItems(id, 'hand').filter((m) => m === '-' || !m.label.includes('Champ')), direct));
-        return items;
+        rest.push(overrideItem(true));
+        rest.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
+        return finishCardMenu(head, man, rest, direct);
       }
     }
     if (loc.zone === 'hand') {
-      items.push(castItem(isLand ? 'Jouer le terrain' : 'Lancer (sur la pile)'));
-      items.push(overrideItem(true));
-      items.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
-      items.push('-');
-      items.push(...corr(moveItems(id, 'hand').filter((m) => m === '-' || !m.label.includes('Champ')), direct));
-      return items;
+      rest.push(castItem(isLand ? 'Jouer le terrain' : 'Lancer (sur la pile)'));
+      rest.push(overrideItem(true));
+      rest.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
+      return finishCardMenu(head, man, rest, direct);
     }
     if (loc.zone === 'library') {
-      if (!c.hidden) items.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
-      if (normal.ok || !/bibliothèque/.test(normal.why || '')) items.push(castItem(isLand ? 'Jouer ce terrain (dessus de la bibliothèque)' : 'Lancer (dessus de la bibliothèque)'));
-      items.push(overrideItem(true));
-      const mv = moveItems(id, null).filter((m) => m === '-' || !(m.label.includes('Dessus') && loc.i === 0));
-      const me2 = me(); const looking = me2 && (me2.peek.includes(id) || (me2.searching && !me2.search));
-      items.push(...(looking ? mv : corr(mv, direct)));
-      return items;
+      if (!c.hidden) rest.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
+      if (normal.ok || !/bibliothèque/.test(normal.why || '')) rest.push(castItem(isLand ? 'Jouer ce terrain (dessus de la bibliothèque)' : 'Lancer (dessus de la bibliothèque)'));
+      rest.push(overrideItem(true));
+      return finishCardMenu(head, man, rest, direct);
     }
-    if (loc.zone === 'command') items.push(castItem(`Lancer le commandant${c.casts ? ' (taxe +' + 2 * c.casts + ')' : ''}`));
+    if (loc.zone === 'command') rest.push(castItem(`Lancer le commandant${c.casts ? ' (taxe +' + 2 * c.casts + ')' : ''}`));
     else if (loc.zone === 'graveyard' && !split && !alt && (normal.ok || !/cimetière/.test(normal.why || ''))) {
       const fb = R().info(DB, c).rmods.find((m) => m.k === 'flashback');
-      items.push(castItem(fb ? `Lancer avec flashback ${fb.cost}` : isLand ? 'Jouer ce terrain depuis le cimetière' : 'Lancer depuis le cimetière'));
+      rest.push(castItem(fb ? `Lancer avec flashback ${fb.cost}` : isLand ? 'Jouer ce terrain depuis le cimetière' : 'Lancer depuis le cimetière'));
     }
-    items.push(overrideItem(loc.zone !== 'command'));
-    // Une carte qui part « sous » un permanent (annexion, stockage) : on choisit le support
-    const hosts = (V.players[PID].zones.battlefield || []).map((hid) => V.cards[hid]).filter((x) => x && !x.phased).slice(0, 14);
-    if (hosts.length) items.push({ label: '📥 Exiler sous un de mes permanents…', fn: () => {
-      setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Sous quel permanent ?' }, ...hosts.map((h) => ({ label: cname(h.key), fn: () => actM({ type: 'corrLink', id, host: h.id }) }))]), 0);
-    } });
-    items.push(...corr(moveItems(id, loc.zone), direct));
-    return items;
+    rest.push(overrideItem(loc.zone !== 'command'));
+    return finishCardMenu(head, man, rest, direct);
   }
-  // Regroupe des manipulations libres sous « ✋ Correction manuelle » (en mode strict) ; elles sont signalées à tous.
+  function finishCardMenu(head, man, rest, direct) {
+    const c = man.length ? corr(man, direct) : [];
+    return [...head, ...c, ...(c.length && rest.length ? ['-'] : []), ...rest];
+  }
+  // Regroupe des manipulations libres sous « ✋ Correction manuelle » ; elles sont signalées à tous.
   function corr(list, direct) {
     const wrap = (it) => (it === '-' || it.title ? it : Object.assign({}, it, it.fn ? { fn: asManual(it.fn) } : {}, it.row ? { row: it.row.map(wrap) } : {}));
     const w = list.map(wrap);
-    if (direct) return w; // bouton « ✋ Corrections » de la carte agrandie : la liste tout de suite
-    if (!strict()) return w;
+    if (direct) return w; // bouton « ✋ Corrections » de la carte agrandie (appui tactile) : la liste tout de suite
     return [{ label: '✋ Correction manuelle…', fn: () => setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Correction manuelle (signalée à tous)' }, ...w]), 0) }];
   }
 
   function libraryMenu() {
-    // Clic droit sur MA bibliothèque : les corrections tout de suite (plus de menu intermédiaire).
-    return [{ title: 'Ma bibliothèque' }, { label: '📋 Voir la liste de mon deck (cartes restantes)', fn: () => openModal({ type: 'myDeck', static: true }) }, '-', ...corr([
+    // Clic droit sur MA bibliothèque : d'abord la correction manuelle, puis la consultation du deck.
+    return [{ title: 'Ma bibliothèque' }, ...corr([
       { label: 'Piocher une carte (effet de carte)', fn: () => act({ type: 'draw', n: 1 }) },
       { label: 'Piocher X cartes (effet de carte)…', fn: () => { const n = askNum('Combien de cartes ?', 2); if (n) act({ type: 'draw', n }); } },
       { label: 'Mélanger', fn: () => act({ type: 'shuffle' }) },
@@ -7249,7 +7247,7 @@
       { label: 'Chercher dans la bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
       { label: 'Révéler la carte du dessus', fn: () => act({ type: 'revealTop' }) },
       { label: 'Meuler X cartes…', fn: () => { const n = askNum('Combien de cartes mettre au cimetière ?', 1); if (n) act({ type: 'mill', n }); } },
-    ])];
+    ]), '-', { label: '📋 Voir la liste de mon deck (cartes restantes)', fn: () => openModal({ type: 'myDeck', static: true }) }];
   }
 
   // Rangement automatique : créatures devant (en haut), artefacts / enchantements / autres au milieu, terrains au fond (en bas).
@@ -7289,30 +7287,62 @@
     const card = e.target.closest('.card[data-id]');
     const zoneEl = e.target.closest('[data-zone]');
     if (card && !(zoneEl && zoneEl.dataset.zone === 'library' && !card.closest('#modal'))) {
-      // Clic droit : la liste des corrections tout de suite (plus de menu intermédiaire « ✋ Correction manuelle… »).
-      const items = cardMenu(card.dataset.id, true); if (items) showMenu(e.clientX, e.clientY, items); window.__corrDirect = false; return;
+      // Clic droit : le menu de la carte commence par « ✋ Correction manuelle… » (le bouton tactile
+      // « Corrections » de la carte agrandie, lui, ouvre directement la liste via __corrDirect).
+      const items = cardMenu(card.dataset.id, !!window.__corrDirect); if (items) showMenu(e.clientX, e.clientY, items); window.__corrDirect = false; return;
     }
-    if (zoneEl && zoneEl.dataset.zone === 'library' && zoneEl.dataset.pid === PID) { showMenu(e.clientX, e.clientY, libraryMenu()); return; }
-    if (zoneEl && (zoneEl.dataset.zone === 'graveyard' || zoneEl.dataset.zone === 'exile')) { openModal({ type: 'zone', pid: zoneEl.dataset.pid, zone: zoneEl.dataset.zone }); return; }
+    if (zoneEl && zoneEl.dataset.zone === 'library') {
+      const q = zoneEl.dataset.pid; const qp = V.players[q] || {};
+      if (q === PID) { showMenu(e.clientX, e.clientY, libraryMenu()); return; }
+      showMenu(e.clientX, e.clientY, [{ title: 'Bibliothèque de ' + qp.name }, ...corr([
+        { label: 'Meuler X cartes…', fn: () => { const n = askNum(`Combien de cartes meuler à ${qp.name} ?`, 1); if (n) actM({ type: 'mill', pid: q, n }); } },
+        { label: '🔀 Mélanger sa bibliothèque', fn: () => actM({ type: 'corrShuffle', pid: q }) },
+        { label: '👁 Révéler le dessus à tous', fn: () => actM({ type: 'corrRevealTop', pid: q }) },
+        { label: '🃏 Lui faire piocher X cartes…', fn: () => { const n = askNum(`Combien de cartes piocher à ${qp.name} ?`, 1); if (n) actM({ type: 'corrDraw', pid: q, n }); } },
+      ])]);
+      return;
+    }
+    if (zoneEl && (zoneEl.dataset.zone === 'graveyard' || zoneEl.dataset.zone === 'exile')) {
+      const z = zoneEl.dataset.zone, q = zoneEl.dataset.pid, qp = V.players[q] || {};
+      const zName = z === 'graveyard' ? 'Cimetière' : 'Exil';
+      const corrList = [{ label: '👁 Ouvrir la zone et choisir une carte', fn: () => openModal({ type: 'zone', pid: q, zone: z }) }];
+      if (z === 'graveyard') {
+        corrList.push({ label: '🌀 Tout exiler (vider le cimetière dans l’exil)', fn: () => actM({ type: 'corrZoneMove', pid: q, zone: 'graveyard', to: 'exile' }) });
+        corrList.push({ label: '📚 Mélanger tout le cimetière dans la bibliothèque', fn: () => actM({ type: 'corrZoneMove', pid: q, zone: 'graveyard', to: 'library' }) });
+      } else {
+        corrList.push({ label: '📚 Tout renvoyer dans les bibliothèques (mélangé)', fn: () => actM({ type: 'corrZoneMove', pid: q, zone: 'exile', to: 'library' }) });
+        corrList.push({ label: '🪦 Tout déplacer dans les cimetières', fn: () => actM({ type: 'corrZoneMove', pid: q, zone: 'exile', to: 'graveyard' }) });
+      }
+      showMenu(e.clientX, e.clientY, [{ title: zName + (q === PID ? '' : ' de ' + qp.name) }, ...corr(corrList)]);
+      return;
+    }
     if (zoneEl && zoneEl.dataset.zone === 'battlefield') {
       const r = zoneEl.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      const mineBf = zoneEl.dataset.pid === PID;
-      showMenu(e.clientX, e.clientY, [{ title: 'Champ de bataille' }, ...corr([
-        ...(mineBf ? [{ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) }] : []),
-        { label: '🪙 Créer un jeton… (manuel)', fn: () => openModal({ type: 'tokens', static: true, x, y }) },
-        { label: 'Dégager tout', fn: () => act({ type: 'untapAll' }) },
-        { label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } },
-        { label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) },
-        '-',
-        { label: '↩ Annuler la dernière correction', fn: () => act({ type: 'corrUndo' }) },
-        { label: '↶ Annuler la dernière action (accord des autres)', fn: () => act({ type: 'undo' }) },
-        { label: '🧽 Nettoyer les effets temporaires', fn: () => actM({ type: 'cleanTemp' }) },
-        { label: '🔎 Chercher dans ma bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
-        { label: '➡ Forcer l’étape suivante', fn: () => act({ type: 'forceStep', step: 'next' }) },
-        { label: '⚔ Refaire la phase de combat', fn: () => act({ type: 'forceStep', step: 'bcombat', resetCombat: true }) },
-        { label: '🐞 Signaler un bug (copier l’état)', fn: () => bugReport() },
-      ])]);
+      const q = zoneEl.dataset.pid, qp = V.players[q] || {}, mineBf = q === PID;
+      const boardCorr = [];
+      if (mineBf) {
+        boardCorr.push({ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) });
+        boardCorr.push({ label: '🪙 Créer un jeton… (manuel)', fn: () => openModal({ type: 'tokens', static: true, x, y, pid: q }) });
+        boardCorr.push({ label: 'Dégager tous mes permanents', fn: () => act({ type: 'untapAll' }) });
+        boardCorr.push({ label: 'Engager tous mes permanents', fn: () => actM({ type: 'corrTapAll', pid: q, v: true }) });
+      } else {
+        boardCorr.push({ label: `🪙 Créer un jeton sur le plateau de ${qp.name}…`, fn: () => openModal({ type: 'tokens', static: true, x, y, pid: q }) });
+        boardCorr.push({ label: 'Dégager tous ses permanents', fn: () => actM({ type: 'untapAll', pid: q }) });
+        boardCorr.push({ label: 'Engager tous ses permanents', fn: () => actM({ type: 'corrTapAll', pid: q, v: true }) });
+      }
+      boardCorr.push('-');
+      boardCorr.push({ label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } });
+      boardCorr.push({ label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) });
+      boardCorr.push('-');
+      boardCorr.push({ label: '↩ Annuler la dernière correction', fn: () => act({ type: 'corrUndo' }) });
+      boardCorr.push({ label: '↶ Annuler la dernière action (accord des autres)', fn: () => act({ type: 'undo' }) });
+      boardCorr.push({ label: '🧽 Nettoyer les effets temporaires', fn: () => actM({ type: 'cleanTemp' }) });
+      if (mineBf) boardCorr.push({ label: '🔎 Chercher dans ma bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } });
+      boardCorr.push('-');
+      boardCorr.push({ label: '➡ Forcer l’étape suivante', fn: () => act({ type: 'forceStep', step: 'next' }) });
+      boardCorr.push({ label: '⚔ Refaire la phase de combat', fn: () => act({ type: 'forceStep', step: 'bcombat', resetCombat: true }) });
+      showMenu(e.clientX, e.clientY, [{ title: mineBf ? 'Mon champ de bataille' : 'Plateau de ' + qp.name }, ...corr(boardCorr)]);
       return;
     }
     // Panneau d'un joueur : PV, marqueurs, statuts de partie
@@ -8126,12 +8156,12 @@
       $('#tokQ').onkeydown = (e) => { if (e.key === 'Enter') search(); };
       $('#tokRes').onclick = (e) => {
         const el = e.target.closest('[data-tok]'); if (!el) return;
-        actM({ type: 'token', data: results[+el.dataset.tok], n: +$('#tokN').value || 1, x: modal.x, y: modal.y }); closeModal();
+        actM({ type: 'token', pid: modal.pid, data: results[+el.dataset.tok], n: +$('#tokN').value || 1, x: modal.x, y: modal.y }); closeModal();
       };
       $('#ctBtn').onclick = () => {
         const name = $('#ctName').value.trim(); if (!name) return;
         const [pw, tg] = ($('#ctPT').value.trim() || '').split('/');
-        actM({ type: 'token', n: +$('#tokN').value || 1, x: modal.x, y: modal.y, data: { key: 'tok:custom:' + Date.now(), name, nameFr: name, type: 'Token Creature', typeFr: 'Jeton', text: $('#ctText').value.trim(), power: pw || null, toughness: tg || null, img: null } });
+        actM({ type: 'token', pid: modal.pid, n: +$('#tokN').value || 1, x: modal.x, y: modal.y, data: { key: 'tok:custom:' + Date.now(), name, nameFr: name, type: 'Token Creature', typeFr: 'Jeton', text: $('#ctText').value.trim(), power: pw || null, toughness: tg || null, img: null } });
         closeModal();
       };
       setTimeout(() => $('#tokQ').focus(), 30);

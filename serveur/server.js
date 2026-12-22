@@ -147,6 +147,472 @@ const putDeck = db.prepare(`INSERT INTO decks (id, author, v, deleted, json, upd
 const listDecks = db.prepare('SELECT json FROM decks ORDER BY updated_at DESC LIMIT 2000');
 const CODE_OK = /^[A-Z0-9]{4,8}$/;
 
+// ---------------------------------------------------------------------------
+// Moteur de jeu et salles « serveur maître » : l'état de la partie vit côté
+// serveur, les navigateurs ne sont plus que des afficheurs/joueurs.
+// ---------------------------------------------------------------------------
+const RACINE_MTG = path.join(__dirname, '..');
+let MOTEUR_OK = false;
+try {
+  const vm = require('node:vm');
+  global.window = global;
+  global.self = global;
+  if (!global.document) Object.defineProperty(global, 'document', { value: {
+    querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {},
+    createElement: () => ({ style: {}, appendChild() {}, setAttribute() {} }), body: { appendChild() {} },
+  }, configurable: true });
+  try { Object.defineProperty(global, 'localStorage', { value: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, configurable: true }); } catch (e) { /* ignore */ }
+  if (!global.location) Object.defineProperty(global, 'location', { value: { hostname: 'localhost', href: 'http://localhost/', origin: 'http://localhost' }, configurable: true });
+  if (!global.navigator) { try { Object.defineProperty(global, 'navigator', { value: { userAgent: 'node' }, configurable: true }); } catch (e) { /* ignore */ } }
+  for (const f of ['js/card-types.js', 'js/state.js', 'js/forge-tokens.js', 'js/rules.js']) {
+    vm.runInThisContext(fs.readFileSync(path.join(RACINE_MTG, f), 'utf8'), { filename: f });
+  }
+  MOTEUR_OK = !!(global.MT && global.MT.State && global.MT.Rules && typeof global.MT.State.apply === 'function' && typeof global.MT.State.viewFor === 'function');
+  if (!MOTEUR_OK) console.error('[mtg-api] moteur de jeu incomplet');
+} catch (e) {
+  console.error('[mtg-api] moteur de jeu indisponible :', e && e.message);
+}
+
+const salles = new Map();         // code -> salle (état maître + abonnés SSE)
+const SALLES_EXPIRE = 60 * 60000; // salle sans aucun joueur connecté depuis 1 h : retirée de la mémoire (sauvegarde gardée)
+const SALLES_PING = 25000;
+const nouveauCid = () => 'c' + require('node:crypto').randomBytes(9).toString('hex');
+const cleNomSalle = (n) => String(n || '').toLowerCase().replace(/\s*\(admin\)\s*$/i, '').replace(/\s+/g, ' ').trim();
+
+function publierAnnonce(info) {
+  if (NTFY_SALLES === 'off') return;
+  try {
+    fetch(NTFY_SALLES, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(info), signal: AbortSignal.timeout(5000) }).catch(() => {});
+  } catch (e) { /* relais indisponible : la salle reste jouable */ }
+}
+
+function resumeSalle(room) {
+  const st = room.state;
+  const pids = st.order.filter((q) => st.players[q] && st.players[q].name);
+  return {
+    code: room.code,
+    host: (st.players[st.hostPid] || {}).name || '?',
+    players: pids.map((q) => st.players[q].name),
+    phase: st.phase,
+    turn: st.turn ? st.turn.n : 0,
+    specs: Object.keys(st.spectators || {}).length,
+    pl: commandants(st),
+  };
+}
+
+function planifierAnnonce(room, force) {
+  if (!room || room.fermee) return;
+  const st = room.state, now = Date.now(), idle = now - room.lastAct;
+  const connectes = room.clients.size;
+  const hide = (st.phase === 'game' && !!st.winner)
+    || (st.phase !== 'game' && connectes <= 1 && idle > 30 * 60000)
+    || idle > 60 * 60000;
+  if (hide) {
+    if (!room.annHidden) { room.annHidden = true; room.annSig = ''; publierAnnonce({ code: room.code, closed: true }); }
+    return;
+  }
+  if (room.annHidden) { room.annHidden = false; force = true; }
+  const info = resumeSalle(room);
+  const sig = JSON.stringify(info);
+  if (!force && sig === room.annSig) return;
+  const wait = room.annT ? Math.max(0, 30000 - (Date.now() - room.annT)) : 0;
+  if (wait > 0) {
+    clearTimeout(room.annTimer);
+    room.annTimer = setTimeout(() => { room.annTimer = null; planifierAnnonce(room, false); }, wait);
+    return;
+  }
+  room.annSig = sig; room.annT = Date.now();
+  publierAnnonce(info);
+}
+
+function ecrireSSE(client, event, data) {
+  if (!client || !client.res) return;
+  try { client.res.write('event: ' + event + '\ndata: ' + data + '\n\n'); }
+  catch (e) { /* connexion fermée : nettoyée par res.on('close') */ }
+}
+
+function dbDelta(st, sent) {
+  const d = {}; let any = false;
+  for (const k in (st.db || {})) if (!sent.has(k)) { d[k] = st.db[k]; sent.add(k); any = true; }
+  return any ? d : null;
+}
+
+function majOnlineSalle(room) {
+  const st = room.state;
+  const actifs = new Set(); let hoteActif = false;
+  for (const c of room.clients.values()) {
+    if (c.spec || c.closed) continue;
+    if (c.pid) actifs.add(c.pid);
+    if (c.isHost || room.locals.has(c.pid)) hoteActif = true;
+  }
+  for (const q of st.order) {
+    const p = st.players[q]; if (!p) continue;
+    p.online = actifs.has(q) || (!!p.local && hoteActif);
+  }
+}
+
+function sauverSalle(room) {
+  if (!room || room.fermee) return;
+  clearTimeout(room.saveTimer);
+  room.saveTimer = setTimeout(() => {
+    if (room.fermee || !room.state) return;
+    const st = room.state, code = room.code;
+    try {
+      if (st.phase === 'game' && st.winner) { delSave.run(code); diffuserSaves(); return; }
+      const players = (Array.isArray(st.order) ? st.order : [])
+        .map((q) => champ(((st.players || {})[q] || {}).name, 30)).filter(Boolean).slice(0, 6);
+      const host = champ(((st.players || {})[st.hostPid] || {}).name, 30) || null;
+      const turn = Number(st.turn && st.turn.n) || 0;
+      const pl = commandants(st);
+      for (const x of pl) noterCouleur(x.n, x.col, Date.now());
+      putSave.run(code, JSON.stringify(st), host, JSON.stringify(players), String(st.phase || ''), turn,
+        pl.length ? JSON.stringify(pl) : null, Date.now(), room.uid || null);
+      diffuserSaves();
+    } catch (e) { console.error('[mtg-api] sauvegarde de salle :', e && e.message); }
+  }, 700);
+}
+
+function diffuserSalle(room, opts) {
+  if (!room || room.fermee || !MOTEUR_OK) return;
+  majOnlineSalle(room);
+  for (const client of room.clients.values()) {
+    if (!client.res) continue;
+    try {
+      const vue = MT.State.viewFor(room.state, client.viewKey);
+      const db = dbDelta(room.state, client.sent);
+      ecrireSSE(client, 'state', JSON.stringify({ s: vue, db, locals: [...room.locals], viewPid: client.viewPid, hostPid: room.state.hostPid || room.ownerPid }));
+    } catch (e) { /* un client en erreur ne bloque pas les autres */ }
+  }
+  sauverSalle(room);
+  planifierAnnonce(room, !!(opts && opts.forceAnn));
+}
+
+function nouvelleSalle(code, st, uid, localsInit) {
+  const room = { code, state: st, uid: uid || null, clients: new Map(), locals: new Set(), lastAct: Date.now(),
+    annSig: '', annT: 0, annTimer: null, annHidden: false, saveTimer: null, fermee: false, ownerPid: st.hostPid || null };
+  st.spectators = {};
+  if (!st.hostPid && st.order && st.order.length) st.hostPid = st.order[0];
+  room.ownerPid = st.hostPid || null;
+  const locs = Array.isArray(localsInit) ? localsInit
+    : st.order.filter((q) => st.players[q] && st.players[q].local);
+  for (const q of locs) if (st.players[q]) room.locals.add(q);
+  if (st.hostPid && st.players[st.hostPid]) room.locals.add(st.hostPid);
+  salles.set(code, room);
+  return room;
+}
+
+function chargerSalleDepuisDB(code) {
+  if (!MOTEUR_OK) return null;
+  const r = getSave.get(code); if (!r) return null;
+  let st; try { st = JSON.parse(r.state); } catch (e) { return null; }
+  if (!st || typeof st !== 'object' || !Array.isArray(st.order)) return null;
+  return nouvelleSalle(code, st, r.uid, null);
+}
+
+function trouverSalle(code) {
+  return salles.get(code) || chargerSalleDepuisDB(code);
+}
+
+function attacherClient(room, client, msg) {
+  // Même siège déjà connecté ailleurs : on coupe l'ancienne connexion (évite les doubles actions).
+  for (const c of [...room.clients.values()]) {
+    if (c !== client && c.spec === client.spec && c.pid === client.pid) {
+      c.closed = true;
+      if (c.res) { try { c.res.end(); } catch (e) { /* ignore */ } }
+      room.clients.delete(c.cid);
+    }
+  }
+  room.clients.set(client.cid, client);
+  room.lastAct = Date.now();
+}
+
+function prendrePlace(room, msg) {
+  if (!MOTEUR_OK) return { err: 'moteur de jeu indisponible', code: 503 };
+  const st = room.state, S = MT.State;
+  const nm = String(msg.name || 'Joueur').slice(0, 30);
+  const kk = cleNomSalle;
+  const want = kk(nm);
+  let pid = String(msg.pid || '').slice(0, 40);
+  if (!pid) return { err: 'identifiant manquant', code: 400 };
+  let seat = null;
+  if (want) seat = st.order.find((q) => q !== pid && !(st.players[q] || {}).local && kk((st.players[q] || {}).name) === want) || null;
+  // Partie déjà commencée et aucun siège à reprendre : spectateur, jamais un joueur de plus.
+  if (msg.spectator || (st.phase === 'game' && !seat && !st.players[pid])) {
+    const spid = pid, sk = 'spec:' + spid;
+    S.addSpectator(st, spid, nm);
+    const cid = nouveauCid();
+    const client = { cid, pid: spid, viewKey: sk, viewPid: sk, spec: true, isHost: false,
+      sent: new Set(Object.keys(st.db || {})), res: null, closed: false };
+    attacherClient(room, client, msg);
+    diffuserSalle(room);
+    return { ok: true, code: room.code, cid, pid: spid, viewPid: sk, spectator: true,
+      hostPid: st.hostPid || room.ownerPid, locals: [...room.locals],
+      view: S.viewFor(st, sk), db: st.db || {} };
+  }
+  if (seat) pid = seat;
+  const dejaAssis = !!seat || !!st.players[pid];
+  if (st.phase === 'lobby' && !dejaAssis && st.order.length >= (st.mode === 'multi' ? 4 : 2)) {
+    return { err: st.mode === 'multi' ? 'La partie est pleine (4 joueurs maximum en Multi).' : 'Salle complète : le format Duel se joue à 2 (choisis Multi pour jouer à 3 ou 4).', code: 409 };
+  }
+  if (!st.players[pid]) {
+    if (!S.addPlayer(st, pid, nm, msg.color)) return { err: 'La partie est pleine.', code: 409 };
+  } else {
+    S.addPlayer(st, pid, nm, msg.color);
+  }
+  const p = st.players[pid]; if (p) p.online = true;
+  const isHost = !!(msg.host || pid === st.hostPid || pid === room.ownerPid) && !msg.spectator;
+  if (!st.hostPid && isHost) st.hostPid = pid;
+  if (isHost) {
+    if (Array.isArray(msg.locals)) {
+      room.locals = new Set(msg.locals.filter((q) => st.players[q]));
+      room.locals.add(pid);
+    } else {
+      room.locals.add(pid);
+      for (const q of st.order) if (st.players[q] && st.players[q].local) room.locals.add(q);
+    }
+  }
+  const cid = nouveauCid();
+  const client = { cid, pid, viewKey: pid, viewPid: pid, spec: false, isHost,
+    sent: new Set(Object.keys(st.db || {})), res: null, closed: false };
+  const vpReq = String(msg.viewPid || '');
+  if (isHost && vpReq && st.players[vpReq] && (room.locals.has(vpReq) || vpReq === pid)) { client.viewPid = vpReq; client.viewKey = vpReq; }
+  attacherClient(room, client, msg);
+  diffuserSalle(room);
+  return { ok: true, code: room.code, cid, pid, viewPid: client.viewPid, isHost,
+    hostPid: st.hostPid || room.ownerPid, locals: [...room.locals],
+    view: S.viewFor(st, client.viewKey), db: st.db || {} };
+}
+
+function retirerClientSalle(room, client) {
+  if (!client || client.closed && !room.clients.has(client.cid)) return;
+  client.closed = true;
+  room.clients.delete(client.cid);
+  if (client.spec) {
+    const spid = client.pid;
+    const encore = [...room.clients.values()].some((c) => c.spec && c.pid === spid);
+    if (!encore) { try { MT.State.removeSpectator(room.state, spid); } catch (e) { /* ignore */ } }
+  }
+  room.lastAct = Date.now();
+  diffuserSalle(room);
+}
+
+function fermerSalle(room, annoncer) {
+  if (!room || room.fermee) return;
+  room.fermee = true;
+  clearTimeout(room.saveTimer); clearTimeout(room.annTimer);
+  for (const c of room.clients.values()) { if (c.res) { try { c.res.end(); } catch (e) { /* ignore */ } } }
+  room.clients.clear();
+  salles.delete(room.code);
+  if (annoncer) publierAnnonce({ code: room.code, closed: true });
+}
+
+async function traiterSalle(req, res, url) {
+  if (!MOTEUR_OK) return envoyer(res, 503, { ok: false, err: 'moteur de jeu indisponible sur le serveur' });
+  const morceaux = url.pathname.split('/').filter(Boolean); // ['api','room',code?,action?]
+  const code = morceaux[2] ? codeSur(morceaux[2]) : '';
+  const action = morceaux[3] || '';
+  const maintenant = Date.now();
+
+  // Créer une salle (ou reprendre la salle existante, qui fait foi).
+  if (req.method === 'POST' && morceaux.length === 2) {
+    let b; try { b = JSON.parse(await corps(req, MAX_SAVE)); } catch (e) { return refus(res, e); }
+    const c = String((b && b.code) || '').toUpperCase().trim();
+    if (!CODE_OK.test(c)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
+    const st0 = b && b.state;
+    if (!st0 || typeof st0 !== 'object' || Array.isArray(st0)) return envoyer(res, 400, { ok: false, err: 'etat manquant' });
+    let room = salles.get(c);
+    if (!room) {
+      const r = getSave.get(c);
+      let st = st0, uid = biscuit(req, 'mtg_uid') || null, locInit = b.locals;
+      if (r) {
+        try {
+          const sauv = JSON.parse(r.state);
+          if (sauv && typeof sauv === 'object' && Array.isArray(sauv.order)) { st = sauv; uid = r.uid || uid; locInit = null; }
+        } catch (e) { /* sauvegarde illisible : on repart de l'état fourni */ }
+      }
+      if (!st.hostPid) st.hostPid = String(b.pid || '').slice(0, 40);
+      room = nouvelleSalle(c, st, uid, locInit);
+    }
+    const rep = prendrePlace(room, { pid: b.pid, name: b.name || (st0.players && st0.players[b.pid] && st0.players[b.pid].name) || 'Joueur', color: b.color, host: true, locals: b.locals });
+    if (rep.err) return envoyer(res, rep.code || 400, { ok: false, err: rep.err });
+    return envoyer(res, 200, rep);
+  }
+
+  if (req.method === 'GET' && action === 'stream') {
+    const room = trouverSalle(code); if (!room) return envoyer(res, 404, { ok: false, err: 'salle inconnue' });
+    const cid = String(url.searchParams.get('cid') || '');
+    const client = room.clients.get(cid);
+    if (!client) return envoyer(res, 404, { ok: false, err: 'session de salle inconnue' });
+    if (client.res) { try { client.res.end(); } catch (e) { /* ignore */ } }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.write('retry: 2000\n\n');
+    client.res = res;
+    room.lastAct = Date.now();
+    try {
+      const s = MT.State.viewFor(room.state, client.viewKey);
+      const db = dbDelta(room.state, client.sent);
+      ecrireSSE(client, 'state', JSON.stringify({ s, db, locals: [...room.locals], viewPid: client.viewPid, hostPid: room.state.hostPid || room.ownerPid }));
+    } catch (e) { /* ignore */ }
+    const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) { /* fermé */ } }, SALLES_PING);
+    let parti = false;
+    const quitter = () => {
+      if (parti) return; parti = true;
+      clearInterval(ping);
+      if (client.res === res) client.res = null;
+      if (room.clients.get(client.cid) === client) retirerClientSalle(room, client);
+    };
+    res.on('close', quitter); res.on('error', quitter);
+    diffuserSalle(room);
+    return;
+  }
+
+  if (req.method === 'POST' && action === 'join') {
+    let b; try { b = JSON.parse(await corps(req, 64 * 1024)); } catch (e) { return refus(res, e); }
+    const room = trouverSalle(code);
+    if (!room) return envoyer(res, 404, { ok: false, err: 'salle inconnue' });
+    const rep = prendrePlace(room, { pid: b.pid, name: b.name, color: b.color, spectator: !!b.spectator, host: !!b.host });
+    if (rep.err) return envoyer(res, rep.code || 400, { ok: false, err: rep.err });
+    return envoyer(res, 200, rep);
+  }
+
+  const room = trouverSalle(code);
+  if (!room) return envoyer(res, 404, { ok: false, err: 'salle inconnue' });
+
+  if (req.method === 'POST' && action === 'action') {
+    let b; try { b = JSON.parse(await corps(req, MAX_SAVE)); } catch (e) { return refus(res, e); }
+    const client = room.clients.get(String(b && b.cid || ''));
+    if (!client || client.closed) return envoyer(res, 403, { ok: false, err: 'session de salle expirée' });
+    if (client.spec) return envoyer(res, 403, { ok: false, err: 'les spectateurs ne jouent pas' });
+    const a = b && b.a;
+    if (!a || typeof a !== 'object' || Array.isArray(a)) return envoyer(res, 400, { ok: false, err: 'action invalide' });
+    const st = room.state;
+    const hoteSeul = ['start', 'toLobby', 'setLife', 'setMode', 'setMull', 'setStrict'];
+    let acteur = client.pid;
+    if (client.isHost) {
+      if (hoteSeul.includes(a.type)) acteur = st.hostPid || room.ownerPid || client.pid;
+      else {
+        const vp = b.viewPid || client.viewPid;
+        acteur = (vp && (room.locals.has(vp) || vp === client.pid) && st.players[vp]) ? vp : (st.hostPid || client.pid);
+      }
+    }
+    if (!st.players[acteur]) acteur = client.pid;
+    if (!st.players[acteur]) return envoyer(res, 403, { ok: false, err: 'siège introuvable' });
+    MT.State.apply(st, acteur, a, st.hostPid || room.ownerPid);
+    room.lastAct = Date.now();
+    diffuserSalle(room);
+    return envoyer(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && action === 'local') {
+    let b; try { b = JSON.parse(await corps(req, 16 * 1024)); } catch (e) { return refus(res, e); }
+    const client = room.clients.get(String(b && b.cid || ''));
+    if (!client || !client.isHost) return envoyer(res, 403, { ok: false, err: 'pas l’hote de la salle' });
+    const st = room.state;
+    if (b.op === 'add') {
+      if (st.phase !== 'lobby' || st.order.length >= 4) return envoyer(res, 200, { ok: false, err: 'salle pleine' });
+      let pid = null;
+      for (let k = 2; k <= 4; k++) { const cand = client.pid + '_' + k; if (!st.players[cand]) { pid = cand; break; } }
+      if (!pid) return envoyer(res, 200, { ok: false, err: 'salle pleine' });
+      if (!MT.State.addPlayer(st, pid, String(b.name || 'Joueur').slice(0, 30))) return envoyer(res, 200, { ok: false, err: 'salle pleine' });
+      st.players[pid].local = true; st.players[pid].online = true;
+      if (b.color && /^#[0-9a-f]{6}$/i.test(String(b.color))) st.players[pid].color = String(b.color);
+      room.locals.add(pid);
+      room.lastAct = Date.now();
+      diffuserSalle(room);
+      return envoyer(res, 200, { ok: true, pid, locals: [...room.locals] });
+    }
+    if (b.op === 'remove') {
+      if (st.phase === 'game') return envoyer(res, 200, { ok: false, err: 'partie en cours' });
+      const pid = [...room.locals].filter((q) => q !== client.pid).pop() || (client.pid + '_2');
+      if (!st.players[pid]) return envoyer(res, 200, { ok: false, err: 'siège absent' });
+      st.order = st.order.filter((q) => q !== pid);
+      delete st.players[pid];
+      room.locals.delete(pid);
+      if (client.viewPid === pid) { client.viewPid = client.pid; client.viewKey = client.pid; }
+      room.lastAct = Date.now();
+      diffuserSalle(room);
+      return envoyer(res, 200, { ok: true, locals: [...room.locals], viewPid: client.viewPid });
+    }
+    return envoyer(res, 400, { ok: false, err: 'opération inconnue' });
+  }
+
+  if (req.method === 'POST' && action === 'view') {
+    let b; try { b = JSON.parse(await corps(req, 16 * 1024)); } catch (e) { return refus(res, e); }
+    const client = room.clients.get(String(b && b.cid || ''));
+    if (!client || client.spec) return envoyer(res, 403, { ok: false, err: 'session de salle inconnue' });
+    const st = room.state, pid = String(b.pid || '');
+    if (!st.players[pid]) return envoyer(res, 200, { ok: false, code: 'absent' });
+    for (const q of st.order) if (st.players[q] && st.players[q].local) room.locals.add(q);
+    if (!room.locals.has(pid) && pid !== client.pid) return envoyer(res, 200, { ok: false, code: 'pas_local' });
+    client.viewPid = pid; client.viewKey = pid;
+    room.lastAct = Date.now();
+    const view = MT.State.viewFor(st, pid);
+    diffuserSalle(room);
+    return envoyer(res, 200, { ok: true, code: 'ok', view, locals: [...room.locals] });
+  }
+
+  if (req.method === 'POST' && action === 'annonce') {
+    let b; try { b = JSON.parse(await corps(req, 8 * 1024)); } catch (e) { return refus(res, e); }
+    const client = room.clients.get(String(b && b.cid || ''));
+    if (!client || !client.isHost) return envoyer(res, 403, { ok: false, err: 'pas l’hote de la salle' });
+    room.lastAct = Date.now();
+    planifierAnnonce(room, true);
+    return envoyer(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && action === 'decks') {
+    let b; try { b = JSON.parse(await corps(req, MAX_DECKS)); } catch (e) { return refus(res, e); }
+    const client = room.clients.get(String(b && b.cid || ''));
+    if (!client) return envoyer(res, 403, { ok: false, err: 'session de salle inconnue' });
+    const decks = Array.isArray(b.decks) ? b.decks : [];
+    const data = JSON.stringify({ decks });
+    for (const c of room.clients.values()) if (c.cid !== client.cid) ecrireSSE(c, 'libDecks', data);
+    return envoyer(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && action === 'leave') {
+    let b; try { b = JSON.parse(await corps(req, 8 * 1024)); } catch (e) { b = {}; }
+    const client = room.clients.get(String(b && b.cid || ''));
+    if (client) {
+      if (client.res) { try { client.res.end(); } catch (e) { /* ignore */ } client.res = null; }
+      retirerClientSalle(room, client);
+    }
+    const restants = [...room.clients.values()].filter((c) => !c.spec).length;
+    if (!b.keep && room.state.phase !== 'game' && restants === 0) {
+      room.annHidden = true; room.annSig = '';
+      publierAnnonce({ code: room.code, closed: true });
+    }
+    return envoyer(res, 200, { ok: true });
+  }
+
+  if (req.method === 'DELETE' && morceaux.length === 3) {
+    const cid = String(url.searchParams.get('cid') || '');
+    const client = room.clients.get(cid);
+    if (!client || !client.isHost) return envoyer(res, 403, { ok: false, err: 'pas l’hote de la salle' });
+    fermerSalle(room, true);
+    return envoyer(res, 200, { ok: true });
+  }
+
+  return envoyer(res, 404, { ok: false, err: 'route de salle inconnue' });
+}
+
+// Salle inactive : on la retire de la mémoire (la sauvegarde reste reprenable).
+const menageSalles = setInterval(() => {
+  const now = Date.now();
+  for (const room of [...salles.values()]) {
+    if (!room.clients.size && now - room.lastAct > SALLES_EXPIRE) { fermerSalle(room, true); continue; }
+    // Réannonce périodique : la salle reste visible dans la liste même si l'ancien hôte a fermé son onglet.
+    if (!room.annHidden && room.state && room.state.phase === 'game') planifierAnnonce(room, true);
+  }
+}, 5 * 60000);
+if (menageSalles.unref) menageSalles.unref();
+
+
 // Illustrations : images Scryfall ou illustrations ajoutees dans /img/arts (le site est public, rien d'autre n'entre en base)
 const ART_OK = /^(?:https:\/\/cards\.scryfall\.io\/[a-z0-9/_.-]+\.(jpg|jpeg|png|webp)(\?\d+)?|(?:https:\/\/magicentreamis\.serveurs\.xyz)?\/img\/arts\/[a-z0-9_.-]+\.(jpg|jpeg|png|webp)(\?[a-z0-9_=-]+)?)$/i;
 // Table arts (globale) conservee pour ne rien supprimer d'ancien ; les choix actifs sont
@@ -388,6 +854,12 @@ const normNom = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]
 
 const traiter = async (req, res) => {
   const url = new URL(req.url, 'http://local');
+  // Sonde de disponibilité (utilisée avant tout choix de mode) : hors quota, toujours immédiate.
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    return envoyer(res, 200, { ok: true, parties: countAll.get().n, salle: MOTEUR_OK });
+  }
+  // Salles « serveur maître » : tout le jeu passe par le serveur (avant le quota general).
+  if (url.pathname === '/api/room' || url.pathname.startsWith('/api/room/')) return await traiterSalle(req, res, url);
   // Derriere Cloudflare puis Caddy, X-Forwarded-For porte l'IP de l'edge : tout le monde partagerait
   // le meme quota. CF-Connecting-IP donne le vrai joueur (Caddy le transmet tel quel).
   const ip = String(req.headers['cf-connecting-ip'] || '').trim()
@@ -432,9 +904,7 @@ const traiter = async (req, res) => {
     return envoyer(res, 200, { ok: true });
   }
 
-  if (req.method === 'GET' && url.pathname === '/api/health') {
-    return envoyer(res, 200, { ok: true, parties: countAll.get().n });
-  }
+  // (/api/health est traité avant le quota, en tête du handler)
 
   if (req.method === 'POST' && url.pathname === '/api/games') {
     let b;
