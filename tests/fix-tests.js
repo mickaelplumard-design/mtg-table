@@ -52590,5 +52590,58 @@ t('Mirko Vosk, Mind Drinker : révèle jusqu’à 4 terrains et met tout au cime
   if (s.players.B.zones.library.length !== 3 || s.players.B.zones.library[0] !== lib[7]) return 'bibliothèque de B inattendue : ' + s.players.B.zones.library.length;
   return true;
 });
+// 1098. Mogg Assassin : « You choose target creature an opponent controls, and that opponent chooses target creature.
+// Flip a coin. If you win the flip, destroy the creature you chose. If you lose the flip, destroy the creature your
+// opponent chose. » Forge : AB$ TargetOnly | ValidTgts$ Creature.OppCtrl | RememberObjects$ ThisTargetedCard →
+// SubAbility TargetOnly | ValidTgts$ Creature | TargetingPlayer$ ParentTargetedController | ImprintCards$ ThisTargetedCard →
+// FlipCoin (WinSubAbility Destroy Defined$ Remembered / LoseSubAbility Destroy Defined$ Imprinted) → Cleanup.
+t('Mogg Assassin : cible adverse choisie par l’adversaire, gain = détruit ma cible, perte = détruit la sienne', () => {
+  const key = k('Mogg Assassin');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const run = (rnd, pick) => {
+    const s = H.game(db);
+    const mogg = H.add(s, 'A', key, 'battlefield');
+    const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const theirsA = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const theirsB = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+    const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+    const oppPick = pick === 'mine' ? mine : theirsB;
+    H.act(s, 'A', { type: 'activate', id: mogg, idx: 0 });
+    const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === mogg);
+    if (!it) return { err: 'capacité absente de la pile' };
+    if (it.nT !== 1 || !it.needT) return { err: 'cibles demandées à l’activateur : ' + it.nT + ' (1 attendue)' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: theirsA }] });
+    const old = Math.random; Math.random = () => rnd;
+    try {
+      for (let j = 0; j < 30 && !(s.choices || []).length && s.stack.length; j++) {
+        const pid = (s.prio && s.prio.pid) || 'A';
+        MT.Rules.action(s, pid, { type: 'pass' });
+      }
+      const ch = (s.choices || [])[0];
+      if (!ch) return { err: 'aucun choix demandé à l’adversaire pendant la résolution' };
+      if (ch.pid !== 'B') return { err: 'choix posé à ' + ch.pid + ' (B attendu)' };
+      if (!ch.options.includes(mine) || !ch.options.includes(theirsB)) return { err: 'créatures manquantes dans les options : ' + JSON.stringify(ch.options) };
+      if (ch.options.includes(ring)) return { err: 'artefact non-créature proposé comme cible : ' + JSON.stringify(ch.options) };
+      MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, value: oppPick });
+      H.resolve(s);
+    } finally { Math.random = old; }
+    if ((s.choices || []).length) return { err: 'question non consommée : ' + JSON.stringify((s.choices || []).map((c) => c.op && c.op.op)) };
+    if (s.log.some((l) => /✋/.test(l.msg))) return { err: '✋ dans le journal : ' + JSON.stringify(H.log(s, 10)) };
+    return { mine: H.zone(s, mine), a: H.zone(s, theirsA), b: H.zone(s, theirsB), mogg: H.zone(s, mogg) };
+  };
+  // Pièce gagnée (0.1) : A a choisi Hill Giant → Hill Giant détruit, le choix de B (Llanowar Elves) est sans effet.
+  const win = run(0.1, 'b');
+  if (win.err) return win.err;
+  if (win.a !== 'graveyard') return 'pièce gagnée : Hill Giant (cible de A) devrait être au cimetière, zone ' + win.a;
+  if (win.b !== 'battlefield' || win.mine !== 'battlefield' || win.mogg !== 'battlefield') return 'pièce gagnée : une autre créature est partie à tort : ' + JSON.stringify(win);
+  // Pièce perdue (0.9) : B choisit Grizzly Bears → Grizzly Bears détruit, la cible de A reste.
+  const lose = run(0.9, 'mine');
+  if (lose.err) return lose.err;
+  if (lose.mine !== 'graveyard') return 'pièce perdue : Grizzly Bears (choix de B) devrait être au cimetière, zone ' + lose.mine;
+  if (lose.a !== 'battlefield' || lose.b !== 'battlefield' || lose.mogg !== 'battlefield') return 'pièce perdue : une autre créature est partie à tort : ' + JSON.stringify(lose);
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
