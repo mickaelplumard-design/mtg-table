@@ -55262,5 +55262,69 @@ t('Friday — Dauntless Bodyguard : sacrifiée en coût, la créature désignée
   return true;
 });
 
+// Friday — Defenders of Humanity : « {X}{2}{W}, Exile this enchantment: Create X 2/2 white Astartes Warrior
+// creature tokens with vigilance. Activate only if you control no creatures and only during your turn. »
+// Le script Forge porte la restriction sur le nœud (IsPresent$ Creature.YouCtrl | PresentCompare$ EQ0 |
+// PlayerTurn$ True) et le nom du jeton dans la description : sans liaison fgx (nom du jeton non normalisé
+// côté texte Oracle) la capacité échappait à la restriction, créait des jetons avec une créature en jeu et
+// se journalisait en ✋. Le texte seul doit aussi refuser (contrôle du coût par le moteur de motifs).
+const dohKey = 'test-defenders-of-humanity';
+const dohText = 'When this enchantment enters, create X 2/2 white Astartes Warrior creature tokens with vigilance.\n{X}{2}{W}, Exile this enchantment: Create X 2/2 white Astartes Warrior creature tokens with vigilance. Activate only if you control no creatures and only during your turn.';
+const dohForge = [
+  'Name:Defenders of Humanity',
+  'ManaCost:X 2 W',
+  'Types:Enchantment',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When CARDNAME enters, create X 2/2 white Astartes Warrior creature tokens with vigilance.',
+  'SVar:TrigToken:DB$ Token | TokenAmount$ X | TokenScript$ w_2_2_astartes_warrior_vigilance | TokenOwner$ You',
+  'A:AB$ Token | Cost$ X 2 W Exile<1/CARDNAME> | IsPresent$ Creature.YouCtrl | PlayerTurn$ True | PresentCompare$ EQ0 | ActivationZone$ Battlefield | TokenAmount$ X | TokenScript$ w_2_2_astartes_warrior_vigilance | TokenOwner$ You | SpellDescription$ Create X 2/2 white Astartes Warrior creature tokens with vigilance. Activate only if you control no creatures and only during your turn.',
+  'SVar:X:Count$xPaid'
+].join('\n');
+const dohBase = { key: dohKey, name: 'Defenders of Humanity', nameFr: null, type: 'Enchantment', cost: '{X}{2}{W}', cmc: 4, text: dohText, textFr: null, power: undefined, toughness: undefined, layout: 'normal', img: null };
+const dohDb = { ...db, [dohKey]: Object.assign({}, dohBase, { forge: dohForge }) };
+const dohDbNoForge = { ...db, [dohKey]: dohBase };
+
+t('Friday — Defenders of Humanity : capacité réservée (aucune créature, ton tour), X pions 2/2 vigilance, source exilée', () => {
+  for (const [lab, d] of [['Forge', dohDb], ['texte seul', dohDbNoForge]]) {
+    const cov = MT.Rules.coverage(d, dohKey);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return lab + ' couverture : ' + JSON.stringify(gaps);
+    // 1) avec une créature en jeu : activation refusée, aucun jeton, source intacte
+    const s0 = H.game(d);
+    const id0 = H.add(s0, 'A', dohKey, 'battlefield');
+    H.add(s0, 'A', k('Grizzly Bears'), 'battlefield');
+    s0.players.A.pool = { W: 2, U: 0, B: 0, R: 0, G: 0, C: 5 };
+    H.act(s0, 'A', { type: 'activate', id: id0, idx: 0, x: 1 });
+    H.resolve(s0);
+    if (s0.stack.length) return lab + ' : la capacité a été mise sur la pile malgré une créature : ' + H.log(s0, 4);
+    if (H.zone(s0, id0) !== 'battlefield') return lab + ' : la source a été exilée malgré le refus (' + H.zone(s0, id0) + ')';
+    if (s0.players.A.pool.C < 5) return lab + ' : du mana a été payé malgré le refus';
+    // 2) hors de son tour : refusée aussi (contrôle direct de activateCheck sur le tour de B)
+    const sT = H.game(d);
+    const idT = H.add(sT, 'A', dohKey, 'battlefield');
+    sT.players.A.pool = { W: 2, U: 0, B: 0, R: 0, G: 0, C: 5 };
+    sT.turn.pid = 'B';
+    const ckT = MT.Rules.activateCheck(sT, 'A', idT, 0, {});
+    if (ckT.ok) return lab + ' : capacité autorisée hors du tour de A';
+    // 3) conditions réunies : X = 1 → un jeton 2/2 blanc vigilance, source exilée
+    const s = H.game(d);
+    const id = H.add(s, 'A', dohKey, 'battlefield');
+    s.players.A.pool = { W: 2, U: 0, B: 0, R: 0, G: 0, C: 5 };
+    const tokIds = (s) => s.players.A.zones.battlefield.filter((x) => s.cards[x] && s.cards[x].token);
+    const beforeToks = tokIds(s);
+    H.act(s, 'A', { type: 'activate', id, idx: 0, x: 1 });
+    H.resolve(s);
+    if (H.zone(s, id) !== 'exile') return lab + ' : la source n’est pas exilée (' + H.zone(s, id) + ') : ' + H.log(s, 5);
+    const toks = tokIds(s).filter((x) => !beforeToks.includes(x)).map((x) => s.cards[x]).filter(Boolean);
+    if (toks.length !== 1) return lab + ' : ' + toks.length + ' jeton(s) créé(s), 1 attendu : ' + H.log(s, 5);
+    const tk = toks[0];
+    if (!/Astartes Warrior/i.test(String((s.db[tk.key] || {}).name || ''))) return lab + ' : nom du jeton = ' + (s.db[tk.key] || {}).name;
+    const ptv = MT.Rules.pt(s, tk);
+    if (ptv.p !== 2 || ptv.t !== 2) return lab + ' : jeton ' + ptv.p + '/' + ptv.t + ' au lieu de 2/2';
+    if (!MT.Rules.kwOf(s, tk).vigilance) return lab + ' : le jeton n’a pas la vigilance';
+    if (/✋/.test(H.log(s, 8))) return lab + ' : ✋ dans le journal : ' + H.log(s, 5);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1333,19 +1333,22 @@
       const own = (x) => x.replace(/\binto (?:its owner s|your|their) graveyard\b/g, 'into graveyard');
       const e2 = own(e);
       // la description commence parfois par le coût (« +1: … ») : on compare avec et sans
-      const ds = (p) => {
-        let base = String(p.SpellDescription);
-        // Jeton nommé : le script écrit son nom (« Create Mechtitan… »), le texte Oracle normalisé dit CARDNAME
+      // Le nom d'un jeton cité dans la description Forge (« Create 1 Astartes Warrior… ») doit être normalisé
+      // des DEUX côtés : le texte Oracle le cite en clair, la description Forge est alignée sur CARDNAME.
+      const subTok = (p, x) => {
+        let z = String(x);
         const tks = p.TokenScript ? fgTokenList(p.TokenScript) : null;
-        if (tks) for (const tk of tks) if (tk.name) base = base.split(tk.name).join('CARDNAME');
-        if (d.name) base = base.split(d.name).join('CARDNAME');
-        return [base, base.replace(/^[^:]*:\s*/, '')].map((x) => own(fgNorm(durN(x.replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '').replace(/\s*Only the player [^.]*may activate this ability[^.]*\./gi, '')))));
+        if (tks) for (const tk of tks) if (tk.name) z = z.split(tk.name).join('CARDNAME');
+        if (d.name) z = z.split(d.name).join('CARDNAME');
+        return z;
       };
-      let k = sc.abil.findIndex((p) => p.AB && p.SpellDescription && ds(p).some((x) => x === e2));
+      const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => own(fgNorm(durN(subTok(p, x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '').replace(/\s*Only the player [^.]*may activate this ability[^.]*\./gi, '')))));
+      const e2p = (p) => own(fgNorm(durN(subTok(p, a.effect))));
+      let k = sc.abil.findIndex((p) => p.AB && p.SpellDescription && ds(p).some((x) => x === e2p(p)));
       // description partielle (la suite est dans les sous-capacités) : début du texte, sans ambiguïté
       // texte reformulé (« you draw a card and lose 1 life » / « … and you lose 1 life ») : le plus proche, sans ambiguïté
       if (k < 0) { const W = (x) => new Set(x.split(' ')); const sim = (a, b) => { const A = W(a), Bs = W(b); let n = 0; for (const w of A) if (Bs.has(w)) n++; return n / (A.size + Bs.size - n); };
-        const r = sc.abil.map((p, j) => [j, p.AB && !/^Mana/.test(p.AB) && p.SpellDescription ? Math.max(...ds(p).map((x) => sim(x, e2))) : 0]).sort((a, b) => b[1] - a[1]);
+        const r = sc.abil.map((p, j) => [j, p.AB && !/^Mana/.test(p.AB) && p.SpellDescription ? Math.max(...ds(p).map((x) => sim(x, e2p(p)))) : 0]).sort((a, b) => b[1] - a[1]);
         if (r.length && r[0][1] >= 0.75 && (r.length < 2 || r[1][1] < r[0][1] - 0.1) && !acts.some((o) => o !== a && o.fgx === 'A#' + r[0][0])) k = r[0][0]; }
       if (k < 0) { const ks = sc.abil.map((p, j) => (p.AB && !/^Mana$/.test(p.AB) && p.SpellDescription && ds(p).some((x) => x.length > 8 && e2.startsWith(x)) ? j : -1)).filter((j) => j >= 0); if (ks.length === 1) k = ks[0]; }
       if (k >= 0) { a.fgx = 'A#' + k; // « Exhaust$ True » (Bitter Work) : une seule activation par tour, comme « Activate only once each turn »
@@ -3194,6 +3197,7 @@
       // valeur de mana si le permanent est arrivé ce tour-ci (même règle que PowerUp$ True de Forge).
       const powerUpTxt = /^Power-up\b/i.test(cost);
       const myTurn = /Activate only during your turn/i.test(effect) || /\band only during your turn\b/i.test(effect);
+      const noCre = /Activate only if you control no creatures/i.test(effect); // Defenders of Humanity : aucune créature sous ton contrôle
       const onceTurn = /\bactivate\b[^.]*\bonly once each turn/i.test(effect); // « Activate only once each turn. » (Steel Hellkite) ou « Activate only during your turn and only once each turn. » (Nature's Chosen) ; l'Exhaust (« Exhaust — {4}: … », Bitter Work) est une seule fois par carte, suivi par ab.exhaust
       const onceGame0 = !onceTurn && /\bactivate\b[^.]*\bonly once(?!\s*each turn)/i.test(effect); // « Activate only once. » (Emissary of Grudges)
       if (onceGame0) effect = effect.replace(/\s*Activate only once\.?/gi, '').trim();
@@ -3219,6 +3223,7 @@
       effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more (?:card|permanent) types among cards in your graveyard|you have the city['’]s blessing)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you control a creature that fought this turn\.?/gi, '').trim();
+      effect = effect.replace(/\s*Activate only if you control no creatures(?: and only during your turn)?\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you attacked with (?:two|three|four|five|six|\d+) or more creatures this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you['’]ve paid or lost (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more \{E\} this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you['’]ve scried or surveilled this turn\.?/gi, '').trim();
@@ -3228,7 +3233,7 @@
       const en = cost.match(/(?:^|,\s*)(?:pay\s+)?(?:(\d+|[a-z]+(?:-[a-z]+)?)\s+)?((?:\{E\})+)(?=\s*(?:,|$))/i);
       const enWords = en && en[1] ? en[1].toLowerCase().split('-') : [];
       const payEnergy = en ? (enWords.length ? enWords.reduce((sum, w) => sum + (ENERGY_NUM[w] ?? +w), 0) : en[2].length / 3) : undefined;
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, onceGame: onceGame0 || undefined, exhaust: exhaust || /^Exhaust\b/i.test(cost), powerUp: powerUpTxt || undefined,
+      out.push({ myTurn, noCre, upkeepOnly, anyPlayer: anyP, actDef: actDef || undefined, actPhases: actPh ? 'DeclareAttackers' : undefined, actIf: actIf2, actSub: ctrlPlain || undefined, actN: enPaid ? actN2 : raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn, onceGame: onceGame0 || undefined, exhaust: exhaust || /^Exhaust\b/i.test(cost), powerUp: powerUpTxt || undefined,
         // Cette loyauté passe en pile. Les autres productions de mana de planeswalkers gardent
         // leur chemin historique tant que leurs effets combinés ne sont pas éprouvés en pile.
         cost, effect, tap: /\{T\}/.test(cost), mana: !(loy && WALKER_MANA_PER_WALKER.test(effect)) && /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
@@ -29407,6 +29412,16 @@
         if (/enchanted creature is white/i.test(ab.effect || '') && !permColors(s, h).includes('W')) return { ok: false, why: 'Cette capacité ne s’active que si la créature enchantée est blanche.' };
       }
       if (ab.myTurn && (!s.turn || s.turn.pid !== pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ton tour.' };
+      if (ab.noCre && bfCards(s).some((o) => o.ctrl === pid && isCreature(s.db, o))) return { ok: false, why: 'Cette capacité ne s’active que si tu ne contrôles aucune créature.' };
+      // Condition portée par le nœud Forge de la capacité (« IsPresent$ Creature.YouCtrl | PresentCompare$ EQ0 »
+      // de Defenders of Humanity, Temple of the False God…) : fgCond la lit sur le filtre quand il est connu.
+      if (ab.fgx) { try {
+        const sdC = txtDb(s.db, c) || s.db[c.key] || {}; const scC = fgScript(sdC, sdC.name);
+        const ndC = scC && fgNode(scC, ab.fgx);
+        if (ndC && ndC.IsPresent != null && ndC.CheckSVar == null && fgKnown(ndC.IsPresent) && /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(ndC.PresentCompare || '')
+          && !fgCond(s, c, scC, ndC, { ctrl: pid, srcId: id, ctxId: id, x: opts.x || 0 }, { ctrl: pid, me: c, src: c, lki: [] }))
+          return { ok: false, why: 'La condition d’activation de §0 n’est pas remplie.' };
+      } catch (e) {} }
       if (ab.upkeepOnly && (!s.turn || s.turn.pid !== pid || s.turn.step !== 'upkeep')) return { ok: false, why: 'Cette capacité s’active seulement pendant ton étape d’entretien.' };
       if (ab.actIf === 'Raid' && !(s.turn && s.players[pid].atkTurn === s.turn.n)) return { ok: false, why: 'Raid : cette capacité ne s’active que si tu as attaqué ce tour-ci.' };
       if (ab.actIf === 'Fought' && !(s.turn && bfCards(s).some((x) => x.ctrl === pid && x.foughtTurn === s.turn.n))) return { ok: false, why: 'Cette capacité ne s’active que si une créature que tu contrôles s’est battue ce tour-ci.' };
