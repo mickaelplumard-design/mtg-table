@@ -9557,6 +9557,7 @@
     if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') return true; // Great Unclean One : adversaires ayant moins de PV que vous
     if (base === 'PlayerCountOpponents$HasPropertywithMoreLandsThanYou') return true; // Stoic Farmer : adversaires qui contrôlent plus de terrains que vous
     if (base === 'Count$OppGreatestLifeTotal') return true; // Galactus, Devourer of Worlds : plus haut total de vie parmi ses adversaires
+    if (base === 'Count$TotalOppPoisonCounters') return true; // Vishgraz, Mycosynth Fiend… : total des marqueurs poison des adversaires
     if (base === 'PlayerCountHasLost$Amount') return true;                   // Hot Pursuit : « if two or more players have lost the game »
     if (base === 'PlayerCountDefinedTriggeredSourceController$LifeTotal') return true; // Celestial Mantle : « double its controller's life total »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/); if (m) return true; } // Skrelv's Hive : « Corrupted — tant qu'un adversaire a trois marqueurs poison »
@@ -10153,6 +10154,7 @@
     else if (base === 'TriggerCountMax$Result') n = it.dmgMax != null ? it.dmgMax : (it.dmg || 0); // plus grand résultat parmi les dés du déclencheur (Farideh)
     else if (/^TriggerCount\$/.test(base)) n = base === 'TriggerCount$ScryNum' ? (it.scryN != null ? it.scryN : 0) : (it.dmg || 0);
     else if ((mm = base.match(/^Count\$YourCounters(Experience|Poison|Energy)$/))) { const P = s.players[you] || {}; n = mm[1] === 'Poison' ? P.poison || 0 : mm[1] === 'Energy' ? (P.pc || {}).energy || 0 : (P.pc || {}).xp || 0; }
+    else if (base === 'Count$TotalOppPoisonCounters') n = living(s).filter((q) => q !== you).reduce((a, q) => a + ((s.players[q] || {}).poison || 0), 0);
     else if ((mm = base.match(/^Count\$CountersRemovedThisTurn ([A-Z0-9]+) (?:You|Player)$/))) { const P = s.players[you] || {}; n = mm[1] === 'ENERGY' ? ((P.enRem && s.turn && P.enRem.n === s.turn.n) ? P.enRem.c : 0) : 0; }
     else if (base === 'Count$YourStartingLife') n = s.startLife || 20;
     else if (base === 'Count$YourSpeed') n = (s.players[you] || {}).speed || 0;

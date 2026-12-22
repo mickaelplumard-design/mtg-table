@@ -51248,5 +51248,27 @@ t('Friday : Uphill Battle — créature adverse lancée arrive engagée, la sien
   return true;
 });
 
+// Friday — Vishgraz, the Doomhive : « +1/+1 par marqueur poison des adversaires » (Count$TotalOppPoisonCounters).
+t('Friday — Vishgraz, the Doomhive : +1/+1 par marqueur poison de tous ses adversaires (pas les siens)', () => {
+  const VG = { key: 'test-vishgraz-doomhive', name: 'Vishgraz, the Doomhive', type: 'Legendary Creature — Phyrexian Insect', cost: '{2}{W}{B}{G}', cmc: 5, power: '3', toughness: '3',
+    text: 'Menace, toxic 1 (Players dealt combat damage by this creature also get a poison counter.)\nWhen Vishgraz enters, create three 1/1 colorless Phyrexian Mite artifact creature tokens with toxic 1 and "This token can\'t block."\nVishgraz gets +1/+1 for each poison counter your opponents have.',
+    forge: 'Name:Vishgraz, the Doomhive\nK:Menace\nK:Toxic:1\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When CARDNAME enters, create three 1/1 colorless Phyrexian Mite artifact creature tokens with toxic 1 and "This creature can\'t block."\nSVar:TrigToken:DB$ Token | TokenAmount$ 3 | TokenScript$ c_1_1_a_phyrexian_mite_toxic_noblock\nS:Mode$ Continuous | AffectedDefined$ Self | AddPower$ X | AddToughness$ X | Description$ NICKNAME gets +1/+1 for each poison counter your opponents have.\nSVar:X:Count$TotalOppPoisonCounters' };
+  const db2 = Object.assign({}, db, { [VG.key]: VG });
+  const cov = MT.Rules.coverage(db2, VG.key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game3(db2);
+  const vg = H.add(s, 'A', VG.key, 'battlefield');
+  let p = MT.Rules.pt(s, s.cards[vg]);
+  if (p.p !== 3 || p.t !== 3) return 'sans marqueur poison adverse : ' + p.p + '/' + p.t + ' (3/3 attendu)';
+  s.players.B.poison = 1; s.players.C.poison = 2;
+  p = MT.Rules.pt(s, s.cards[vg]);
+  if (p.p !== 6 || p.t !== 6) return '1 + 2 marqueurs poison adverses : ' + p.p + '/' + p.t + ' (6/6 attendu)';
+  s.players.A.poison = 4;
+  p = MT.Rules.pt(s, s.cards[vg]);
+  if (p.p !== 6 || p.t !== 6) return 'marqueurs poison de A comptés à tort : ' + p.p + '/' + p.t + ' (6/6 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
