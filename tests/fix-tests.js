@@ -56008,5 +56008,92 @@ t('Gemini Engine : jeton Twin 3/4 attaquant sacrifié à la fin du combat (Forge
   return true;
 });
 
+// 1325. Goblin Plate Mail : « When this Equipment enters, amass Goblins 1, then attach this Equipment to the amassed
+// Army. » (Forge : Amass Type$ Goblin RememberAmass$ True → Attach Defined$ Remembered). Défaut corrigé : une armée
+// préexistante d'un autre type (Orc Army) restait Orc Army après l'amassage — 701.47a « it's also a Goblin in
+// addition to its other types » (canal des types gagnés c.etbTypes, lu par info()).
+t('Goblin Plate Mail : amass Goblins (armée créée ou préexistante devenue aussi Goblin) puis équipement attaché', () => {
+  const key = 'test:goblinplatemail';
+  const tokey = 'test:orcarmy';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Goblin Plate Mail', type: 'Artifact — Equipment', cost: '{2}', cmc: 2, power: null, toughness: null,
+    text: "When this Equipment enters, amass Goblins 1, then attach this Equipment to the amassed Army. (To amass Goblins 1, put a +1/+1 counter on an Army you control. It's also a Goblin. If you don't control an Army, create a 0/0 black Goblin Army creature token first.)\nEquipped creature gets +1/+0 and has menace.\nEquip {4}",
+    layout: 'normal', faces: null,
+    forge: "Name:Goblin Plate Mail\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigAmass | TriggerDescription$ When this Equipment enters, amass Goblins 1, then attach this Equipment to the amassed Army.\nSVar:TrigAmass:DB$ Amass | Type$ Goblin | Num$ 1 | RememberAmass$ True | SubAbility$ DBAttach\nSVar:DBAttach:DB$ Attach | Defined$ Remembered | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 1 | AddKeyword$ Menace | Description$ Equipped creature gets +1/+0 and has menace.\nK:Equip:4",
+  };
+  db2[tokey] = { key: tokey, name: 'Orc Army', type: 'Token Creature — Orc Army', text: '', cost: '', cmc: 0, power: '0', toughness: '0', layout: 'token', faces: null, forge: '' };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const cast = (s) => { const id = H.add(s, 'A', key, 'hand'); H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s); return id; };
+  const armies = (s) => s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c && c.token && /Army/.test((s.db[c.key] || {}).type || ''));
+  // 1) aucune armée : jeton 0/0 noir Goblin Army avec 1 marqueur +1/+1, équipement attaché à cette armée, équipée 2/1 menace
+  let s = H.game(db2);
+  const eq = cast(s);
+  let ar = armies(s);
+  if (ar.length !== 1) return 'un jeton Armée attendu : ' + ar.length;
+  if (!/Goblin Army/.test((s.db[ar[0].key] || {}).type || '')) return 'type du jeton : ' + (s.db[ar[0].key] || {}).type;
+  if (((s.cards[ar[0].id].counters || {})['+1/+1'] || 0) !== 1) return 'marqueurs +1/+1 de l’armée : ' + JSON.stringify(s.cards[ar[0].id].counters);
+  if (s.cards[eq].attachedTo !== ar[0].id) return 'équipement attaché à ' + s.cards[eq].attachedTo + ' au lieu de l’armée ' + ar[0].id;
+  const q = MT.Rules.pt(s, s.cards[ar[0].id]);
+  if (q.p !== 2 || q.t !== 1) return 'armée équipée attendue 2/1 : ' + q.p + '/' + q.t;
+  if (!MT.Rules.kwOf(s, s.cards[ar[0].id]).menace) return 'l’armée équipée doit avoir la menace';
+  // 2) armée préexistante (Orc Army 2/2) : +1/+1 (3), elle devient AUSSI Goblin, aucun second jeton, équipement attaché à elle
+  s = H.game(db2);
+  const orc = H.add(s, 'A', tokey, 'battlefield'); s.cards[orc].token = true; s.cards[orc].counters = { '+1/+1': 2 };
+  const eq2 = cast(s);
+  ar = armies(s);
+  if (ar.length !== 1 || ar[0].id !== orc) return 'l’armée préexistante doit être seule et conservée : ' + JSON.stringify(ar.map((x) => x.id)) + ' vs ' + orc;
+  if (((s.cards[orc].counters || {})['+1/+1'] || 0) !== 3) return 'marqueurs +1/+1 : ' + JSON.stringify(s.cards[orc].counters);
+  const ty = MT.Rules.info(s.db, s.cards[orc]).type;
+  if (!/\bGoblin\b/.test(ty) || !/\bOrc\b/.test(ty)) return 'l’armée doit être aussi Goblin (Orc Army Goblin) : ' + ty;
+  if (s.cards[eq2].attachedTo !== orc) return 'équipement attaché à ' + s.cards[eq2].attachedTo + ' au lieu de l’armée préexistante ' + orc;
+  return true;
+});
+
+// The Mouth of Sauron (correction du refus Goblin Plate Mail « aucun gain objectif » → mécanique amass) :
+// « When The Mouth of Sauron enters, target player mills three cards. Then amass Orcs X, where X is the number
+// of instant and sorcery cards in that player's graveyard. » — Forge SVar:X = TargetedPlayer$ValidGraveyard
+// Instant.YouOwn,Sorcery.YouOwn : la valeur X du nœud Amass n'était pas reconnue (qte X → ✋). Le préfixe
+// TargetedPlayer$ lit désormais la zone du joueur ciblé, filtre évalué depuis SA perspective.
+t("The Mouth of Sauron : meule 3 puis amasse Orcs X (X = éphémères/rituels du cimetière du joueur ciblé)", () => {
+  const key = 'x:mouth-of-sauron';
+  const card = { key, name: 'The Mouth of Sauron', type: 'Legendary Creature — Human Advisor', cost: '{3}{U}{B}', cmc: 5, power: '3', toughness: '4',
+    text: "When The Mouth of Sauron enters, target player mills three cards. Then amass Orcs X, where X is the number of instant and sorcery cards in that player's graveyard. (Put X +1/+1 counters on an Army you control. It's also an Orc. If you don't control an Army, create a 0/0 black Orc Army creature token first.)",
+    forge: "Name:The Mouth of Sauron\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When CARDNAME enters, target player mills three cards. Then amass Orcs X, where X is the number of instant and sorcery cards in that player's graveyard. (Put X +1/+1 counters on an Army you control. It's also an Orc. If you don't control an Army, create a 0/0 black Orc Army creature token first.)\nSVar:TrigMill:DB$ Mill | NumCards$ 3 | ValidTgts$ Player | SubAbility$ DBAmass\nSVar:DBAmass:DB$ Amass | Type$ Orc | Num$ X\nSVar:X:TargetedPlayer$ValidGraveyard Instant.YouOwn,Sorcery.YouOwn" };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const run = (milledSpell) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    // cimetière de B : 1 éphémère + 1 rituel comptés, 1 créature non comptée
+    H.add(s, 'B', k('Lightning Bolt'), 'graveyard');
+    H.add(s, 'B', k('Blazing Volley'), 'graveyard');
+    H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+    if (milledSpell) H.add(s, 'B', k('Lightning Bolt'), 'library'); // carte du dessus (index 0) : meulée par le déclencheur
+    for (let i = 0; i < 8; i++) H.add(s, 'B', k('Island'), 'library');
+    const me = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id: me, free: true });
+    H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+    const it = s.stack.find((x) => x.kind === 'ability');
+    if (!it) return { err: 'déclencheur non levé' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    H.resolve(s, 60);
+    const armies = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && /Army/.test((s.db[c.key] || {}).type || ''));
+    return { s, armies };
+  };
+  // 1) aucun éphémère/rituel meulé : X = 2 (les deux du cimetière) ; l'armée est Orc Army
+  let r = run(false); if (r.err) return r.err;
+  if (r.armies.length !== 1) return 'une Armée attendue : ' + r.armies.length;
+  if (!/Orc Army/.test((r.s.db[r.armies[0].key] || {}).type || '')) return 'type du jeton : ' + (r.s.db[r.armies[0].key] || {}).type;
+  if (((r.armies[0].counters || {})['+1/+1'] || 0) !== 2) return 'marqueurs +1/+1 attendus 2 : ' + JSON.stringify(r.armies[0].counters);
+  // 2) un éphémère meulé en plus : X = 3
+  r = run(true); if (r.err) return r.err;
+  if (r.armies.length !== 1 || ((r.armies[0].counters || {})['+1/+1'] || 0) !== 3) return 'avec un éphémère meulé, 3 marqueurs attendus : ' + JSON.stringify(r.armies.map((c) => c.counters));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

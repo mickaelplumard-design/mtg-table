@@ -9984,6 +9984,8 @@
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames|\$DifferentCardManaCost)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
     { const m3 = base.match(/^Count\$LastStateBattlefield (.+)$/); if (m3) return fgKnown(m3[1]); } // « au champ de bataille avant l'arrivée » (Aeve)
+    { const tt = base.match(/^ThisTargetedPlayer\$Valid (.+)$/); if (tt) return fgKnown(tt[1]); } // Sting, Bilbo's Sword : « for each creature target opponent controls »
+    { const tp = base.match(/^TargetedPlayer\$Valid(Graveyard|Hand|Exile|Library|Battlefield)? (.+)$/); if (tp) return fgKnown(tp[2]); } // The Mouth of Sauron : « instant and sorcery cards in that player's graveyard »
     return false;
   }
   function fgAmountOk(sc, v, d) {
@@ -10229,6 +10231,31 @@
     else if ((mm = base.match(/^TriggeredCard\$Valid (.+)$/))) { const id0 = it && (it.ctxId || it.cardId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0 })) ? 1 : 0; }
     else if ((mm = base.match(/^TriggeredCardLKI\$Valid (.+)$/))) { const id0 = it && (it.ctxId || it.cardId || it.srcId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0, lkiZone: c0.zFrom })) ? 1 : 0; } // Fblthp, the Lost : « enters from your library » → LKI = zone d'origine (zFrom)
     else if ((mm = base.match(/^TriggeredObject\$Valid (.+)$/))) { const id0 = it && (it.ctxOtherId || it.ctxId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0 })) ? 1 : 0; } // Captain Marvel : « if it's not a Kree »
+    else if ((mm = base.match(/^ThisTargetedPlayer\$Valid (.+)$/))) {
+      // « pour chaque créature que l'adversaire ciblé contrôle » (Sting, Bilbo's Sword ; Biomantic Mastery) :
+      // nombre de permanents valides contrôlés par le joueur ciblé par CE nœud (dernière cible de ValidTgts).
+      const flt = mm[1].trim();
+      const tl = (ctx && ctx.last && ctx.last.length ? ctx.last : (ctx && ctx.lki ? ctx.lki.slice(Math.max(0, (ctx.ti || 0) - 1), ctx.ti || 0) : []));
+      const tp = tl.map((t) => t && t.pid).find((q) => q && s.players[q]);
+      if (tp) { const meT = Object.assign({}, me, { ctrl: tp }); n = bfCards(s).filter((c) => c.ctrl === tp && fgValid(s, meT, flt, { card: c })).length; }
+    }
+    else if ((mm = base.match(/^TargetedPlayer\$Valid(Graveyard|Hand|Exile|Library|Battlefield)? (.+)$/))) {
+      // « TargetedPlayer$ValidGraveyard Instant.YouOwn,Sorcery.YouOwn » (The Mouth of Sauron : X = éphémères et
+      // rituels dans le cimetière du joueur ciblé) : zone du joueur ciblé, filtre lu depuis SA perspective
+      // (YouOwn / YouCtrl = le joueur ciblé, comme pour Pact of the Serpent). Sans zone précisée : champ de bataille.
+      const flt = mm[2].trim();
+      const tl = (ctx && ctx.last && ctx.last.length ? ctx.last : (ctx && ctx.lki ? ctx.lki.slice(Math.max(0, (ctx.ti || 0) - 1), ctx.ti || 0) : []));
+      const tgtIt = (it && (it.targets || [])) || [];
+      const tp = tl.map((t) => t && t.pid).find((q) => q && s.players[q])
+        || tgtIt.map((t) => t && t.pid).find((q) => q && s.players[q]);
+      if (tp) {
+        const meT = Object.assign({}, me, { ctrl: tp });
+        const zn = { Graveyard: 'graveyard', Hand: 'hand', Exile: 'exile', Library: 'library' }[mm[1]];
+        const pool = zn ? ((s.players[tp].zones && s.players[tp].zones[zn]) || []).map((id) => s.cards[id])
+          : bfCards(s).filter((c) => c.ctrl === tp);
+        n = pool.filter((c) => c && fgValid(s, meT, flt, { card: c })).length;
+      }
+    }
     else if (base === 'TargetedObjectsDistinct$Amount' || /^TargetedObjectsDistinct\$Valid /.test(base)) {
       // Cibles DISTINCTES du sort en cours de lancement (Battlefield Thaumaturge : « pour chaque créature qu'il cible » ;
       // Hinata : « pour chaque cible »). Les cibles arrivent par it.targets (opts.targets du lancement) : cartes ({id}) et joueurs ({pid}).
@@ -17063,9 +17090,16 @@
         }
         case 'Amass': { // « Amass Orcs N » : armée existante, sinon jeton 0/0 Armée ; N marqueurs +1/+1
           const ty = p.Type || 'Zombies'; const sing = ty.replace(/s$/, ''); const n = amt('Num');
+          const sub = sing.replace(/^\w/, (x) => x.toUpperCase());
           let army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type));
           if (!army) { makeTokens(s, ctrl, { key: 'tok:army:' + sing, name: sing + ' Army', nameFr: 'Armée ' + sing, colors: 'B', type: 'Token Creature — ' + sing + ' Army', typeFr: 'Jeton créature — ' + sing + ' Armée', text: '', power: '0', toughness: '0', img: null }, 1); army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type)); }
-          if (army) { addCtr(s, army, '+1/+1', n); if (p.RememberAmass === 'True') me.fgMem = (me.fgMem || []).concat([army.id]); L(s, ctrl, `${pn(s, ctrl)} amasse ${n} (§1).`, [me.key, army.key]); }
+          if (army) { addCtr(s, army, '+1/+1', n);
+            // 701.47a : l'armée « est aussi un [sous-type] en plus de ses autres types » (armée préexistante d'un autre type : Orc Army → Orc Army Goblin)
+            if (sub && !new RegExp('\\b' + sub + '\\b', 'i').test(info(s.db, army).type)) {
+              const et = army.etbTypes || [];
+              if (!et.some((x) => String(x).toLowerCase() === sub.toLowerCase())) army.etbTypes = et.concat([sub]);
+            }
+            if (p.RememberAmass === 'True') me.fgMem = (me.fgMem || []).concat([army.id]); L(s, ctrl, `${pn(s, ctrl)} amasse ${n} (§1).`, [me.key, army.key]); }
           break;
         }
         case 'Endure': { // 701.63a : le contrôleur du permanent choisit — N marqueurs +1/+1, sinon un jeton N/N Esprit blanc
@@ -18248,7 +18282,13 @@
         const sing = m[1].charAt(0).toUpperCase() + m[1].slice(1).replace(/s$/, ''); const n = N(m[2], it);
         let army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type));
         if (!army) { makeTokens(s, ctrl, { key: 'tok:army:' + sing, name: sing + ' Army', nameFr: 'Armée ' + sing, colors: 'B', type: 'Token Creature — ' + sing + ' Army', typeFr: 'Jeton créature — ' + sing + ' Armée', text: '', power: '0', toughness: '0', img: null }, 1); army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type)); }
-        if (army) { addCtr(s, army, '+1/+1', n); L(s, ctrl, `${pn(s, ctrl)} amasse ${n} (§0).`, [army.key]); }
+        if (army) { addCtr(s, army, '+1/+1', n);
+          // 701.47a : elle est aussi de ce sous-type en plus de ses autres types (armée préexistante d'un autre type)
+          if (sing && !new RegExp('\\b' + sing + '\\b', 'i').test(info(s.db, army).type)) {
+            const et = army.etbTypes || [];
+            if (!et.some((x) => String(x).toLowerCase() === sing.toLowerCase())) army.etbTypes = et.concat([sing]);
+          }
+          L(s, ctrl, `${pn(s, ctrl)} amasse ${n} (§0).`, [army.key]); }
       }],
       [/^(each opponent|target player|target opponent|that player|defending player) gets? NW poison counters?$/, (m) => {
         const who = m[1] === 'each opponent' ? opps : /^target/.test(m[1]) ? [tPlayer()] : [it.ctxPid];
@@ -21980,7 +22020,22 @@
       [/^each opponent can't block with more than one creature this combat$/i, () => { if (s.combat) s.combat.maxBlock = 1; }],
       [/^untap all attacking creatures and after this phase, there is an additional combat phase$/i, () => { for (const id of Object.keys((s.combat && s.combat.attackers) || {})) { const c = s.cards[id]; if (c) c.tapped = false; } s.extraCombats = (s.extraCombats || 0) + 1; }],
       [/^amass ([A-Za-z]+) x, where x is that spell's mana value$/i, (m) => { const n = lastC ? mvOf(s, lastC) : (it.x || 0); const army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(String(info(s.db, c).type || '')) && /^[^ ]/.test(c.name || '') && c.token); if (army) addCtr(s, army, '+1/+1', n); else makeTokens(s, ctrl, tokenData(n, n, 'black ' + m[1] + ' Army', ''), 1, false); }],
-      [/^amass ([A-Za-z]+) x, where x is the number of instant and sorcery cards in that player's graveyard$/i, (m) => { const q = it.ctxPid || anyPid(); const n = q ? s.players[q].zones.graveyard.filter((id) => s.cards[id] && /\b(Instant|Sorcery)\b/.test(String(info(s.db, s.cards[id]).type || ''))).length : 0; const army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(String(info(s.db, c).type || ''))); if (army) addCtr(s, army, '+1/+1', n); else makeTokens(s, ctrl, tokenData(n, n, 'black ' + m[1] + ' Army', ''), 1, false); }],
+      [/^amass ([A-Za-z]+) x, where x is the number of instant and sorcery cards in that player's graveyard$/i, (m) => {
+        // « that player » = le joueur ciblé par la phrase précédente (The Mouth of Sauron : « target player mills
+        // three cards. Then amass Orcs X, where X is the number of instant and sorcery cards in that player's
+        // graveyard ») ; l'armée existante, sinon un jeton 0/0 Armée (puis les marqueurs +1/+1).
+        const q = tPlayer() || (it.targets || []).map((x) => x && x.pid).find((x) => x && s.players[x]) || it.ctxPid || anyPid();
+        const n = q ? s.players[q].zones.graveyard.filter((id) => s.cards[id] && /\b(Instant|Sorcery)\b/.test(String(info(s.db, s.cards[id]).type || ''))).length : 0;
+        const sing = m[1].replace(/s$/, ''); const sub = sing.replace(/^\w/, (x) => x.toUpperCase());
+        let army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type));
+        if (!army) { makeTokens(s, ctrl, { key: 'tok:army:' + sing, name: sing + ' Army', nameFr: 'Armée ' + sing, colors: 'B', type: 'Token Creature — ' + sing + ' Army', typeFr: 'Jeton créature — ' + sing + ' Armée', text: '', power: '0', toughness: '0', img: null }, 1); army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type)); }
+        if (army) { addCtr(s, army, '+1/+1', n);
+          if (sub && !new RegExp('\\b' + sub + '\\b', 'i').test(info(s.db, army).type)) {
+            const et = army.etbTypes || [];
+            if (!et.some((x) => String(x).toLowerCase() === sub.toLowerCase())) army.etbTypes = et.concat([sub]);
+          }
+          L(s, ctrl, `${pn(s, ctrl)} amasse ${n} (§0).`, [army.key]); }
+      }],
       // ===== Campagne 631 : lot 3 =====
       // [/^choose (?:up to (?:one|two|three|four|x|any number of) )?(?:another |any number of )?target .+$/i, () => {}],
       [/^choose (?!target creature you control$)(?:any target|another target for each time CARDNAME was kicked|new targets for it|new targets for that spell or ability|target .+)$/i, () => {}],
