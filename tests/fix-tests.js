@@ -55789,5 +55789,115 @@ t('Friday — Flockchaser Phantom : convocation accordée au prochain sort (cast
   return true;
 });
 
+// Friday — correction (refus « aucun gain objectif » du lot Miles « Tails » Prower 3119e24) : Forge
+// Count$TotalManaSpent Treasure (« if mana from a Treasure was spent to activate this ability ») et
+// TriggerCount$Result (« if you rolled 6 or higher ») n'étaient pas lus : le mana de Trésor dépensé pour
+// ACTIVER une capacité n'est pas compté, et la condition de dé ne l'était pas non plus — la branche Forge
+// prenait toujours la mauvaise issue (Jetmir's Fixer, Forsworn Paladin, Mr. House).
+t('Friday — correction : mana de Trésor dépensé pour activer une capacité (Count$TotalManaSpent Treasure) et résultat de dé (TriggerCount$Result)', () => {
+  const db2 = Object.assign({}, db);
+  const KFX = 'test-jetmir-fixer', KFP = 'test-forsworn-paladin';
+  db2[KFX] = { key: KFX, name: "Jetmir's Fixer", nameFr: "Redresseur de Jetmir", type: 'Creature — Cat Warrior', cost: '{R}{G}', cmc: 2, power: '2', toughness: '2',
+    text: "{R}{G}: This creature gets +1/+1 until end of turn. If mana from a Treasure was spent to activate this ability, put a +1/+1 counter on this creature instead.",
+    forge: "Name:Jetmir's Fixer\nA:AB$ Branch | Cost$ R G | BranchConditionSVar$ TreasureCheck | BranchConditionSVarCompare$ GE1 | FalseSubAbility$ DBPump | TrueSubAbility$ DBPutCounter | SpellDescription$ CARDNAME gets +1/+1 until end of turn. If mana from a Treasure was spent to activate this ability, put a +1/+1 counter on CARDNAME instead.\nSVar:DBPump:DB$ Pump | Defined$ Self | NumAtt$ +1 | NumDef$ +1\nSVar:DBPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1\nSVar:TreasureCheck:Count$TotalManaSpent Treasure" };
+  db2[KFP] = { key: KFP, name: 'Forsworn Paladin', nameFr: 'Paladin renégat', type: 'Creature — Human Knight', cost: '{B}', cmc: 1, power: '1', toughness: '1',
+    text: 'Menace\n{1}{B}, {T}, Pay 1 life: Create a Treasure token.\n{2}{B}: Target creature gets +2/+0 until end of turn. If mana from a Treasure was spent to activate this ability, that creature also gains deathtouch until end of turn.',
+    forge: "Name:Forsworn Paladin\nK:Menace\nA:AB$ Token | Cost$ 1 B T PayLife<1> | TokenScript$ c_a_treasure_sac | TokenOwner$ You | SpellDescription$ Create a Treasure token.\nA:AB$ Pump | Cost$ 2 B | ValidTgts$ Creature | NumAtt$ +2 | SubAbility$ DBDeathtouch | AIManaPref$ Treasure | SpellDescription$ Target creature gets +2/+0 until end of turn. If mana from a Treasure was spent to activate this ability, that creature also gains deathtouch until end of turn.\nSVar:DBDeathtouch:DB$ Pump | KW$ Deathtouch | Defined$ ParentTarget | ConditionCheckSVar$ TreasureCheck\nSVar:TreasureCheck:Count$TotalManaSpent Treasure" };
+  const tres = (s) => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /^tok:named:treasure$/.test(c.key));
+  const mkTres = (s, srcId, n) => MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[srcId].key, targets: [] },
+    n === 1 ? 'create a Treasure token.' : `create ${n} Treasure tokens.`, s.cards[srcId]);
+  // 1. Jetmir's Fixer : {R}{G} payés par DEUX Trésors → marqueur +1/+1 (branche vraie), pas seulement +1/+1 EOT.
+  {
+    const s = H.game(db2);
+    const fx = H.add(s, 'A', KFX, 'battlefield');
+    const cov1 = MT.Rules.coverage(db2, KFX);
+    if (!MT.Rules.info(s.db, s.cards[fx]).acts.length) return '(1) capacité de Jetmir\'s Fixer non reconnue : ' + JSON.stringify(cov1.manual || []);
+    mkTres(s, fx, 2);
+    if (tres(s).length !== 2) return '(1) Trésors créés = ' + tres(s).length + ' (2 attendus)';
+    H.act(s, 'A', { type: 'activate', id: fx, idx: 0 });
+    H.resolve(s);
+    if (tres(s).length !== 0) return '(1) les Trésors n’ont pas payé la capacité (' + tres(s).length + ' en jeu)';
+    if (((s.cards[fx].counters || {})['+1/+1'] || 0) !== 1) return '(1) marqueur +1/+1 attendu avec mana de Trésor : ' + JSON.stringify(s.cards[fx].counters || {});
+  }
+  // 2. Même capacité payée par un terrain (R) et un terrain (G), sans Trésor → +1/+1 jusqu'à la fin du tour, aucun marqueur.
+  {
+    const s = H.game(db2);
+    const fx = H.add(s, 'A', KFX, 'battlefield');
+    H.add(s, 'A', k('Mountain'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: fx, idx: 0 });
+    H.resolve(s);
+    if (((s.cards[fx].counters || {})['+1/+1'] || 0) !== 0) return '(2) aucun marqueur ne doit être posé sans Trésor : ' + JSON.stringify(s.cards[fx].counters || {});
+    const p = MT.Rules.pt(s, s.cards[fx]);
+    if (p.p !== 3 || p.t !== 3) return '(2) +1/+1 jusqu’à la fin du tour attendu (3/3) : ' + p.p + '/' + p.t;
+  }
+  // 3. Forsworn Paladin ({2}{B}, ciblée) : payée avec 3 Trésors → la cible gagne aussi le contact mortel.
+  {
+    const s = H.game(db2);
+    const pal = H.add(s, 'A', KFP, 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const acts = MT.Rules.info(s.db, s.cards[pal]).acts;
+    const idx = acts.findIndex((a) => /\{2\}\s*\{B\}/.test(String(a.cost || '').replace(/\s+/g, '')) || /2,?\s*\{?B/.test(String(a.cost || '')));
+    if (idx < 0) return '(3) capacité {2}{B} de Forsworn Paladin non reconnue : ' + JSON.stringify(acts.map((a) => a.cost));
+    mkTres(s, pal, 3);
+    H.act(s, 'A', { type: 'activate', id: pal, idx });
+    const it = (s.stack || [])[0];
+    if (!it || !it.needT) return '(3) capacité en attente de cible attendue : ' + JSON.stringify(it && { needT: it.needT });
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+    H.resolve(s);
+    if (!MT.Rules.kwOf(s, s.cards[bears]).deathtouch) return '(3) contact mortel attendu avec mana de Trésor';
+  }
+  // 4. Même capacité payée par 3 terrains (sans Trésor) : +2/+0 seulement, pas de contact mortel.
+  {
+    const s = H.game(db2);
+    const pal = H.add(s, 'A', KFP, 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.lands(s, 'A', k('Swamp'), 3);
+    const acts = MT.Rules.info(s.db, s.cards[pal]).acts;
+    const idx = acts.findIndex((a) => /\{2\}\s*\{B\}/.test(String(a.cost || '').replace(/\s+/g, '')) || /2,?\s*\{?B/.test(String(a.cost || '')));
+    H.act(s, 'A', { type: 'activate', id: pal, idx });
+    const it = (s.stack || [])[0];
+    if (!it || !it.needT) return '(4) capacité en attente de cible attendue';
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+    H.resolve(s);
+    if (MT.Rules.kwOf(s, s.cards[bears]).deathtouch) return '(4) contact mortel accordé sans mana de Trésor';
+    const p = MT.Rules.pt(s, s.cards[bears]);
+    if (p.p !== 4 || p.t !== 2) return '(4) +2/+0 attendu (4/2) : ' + p.p + '/' + p.t;
+  }
+  // 5. Mr. House, President and CEO : {4}, {T} payés par 4 Trésors → 1 d6 + 4 d6 = 5 dés ; dé 6 → Robot + Trésor.
+  {
+    const s = H.game(db2);
+    const house = H.add(s, 'A', k('Mr. House, President and CEO'), 'battlefield');
+    mkTres(s, house, 4);
+    if (tres(s).length !== 4) return '(5) Trésors créés = ' + tres(s).length + ' (4 attendus)';
+    const orig = Math.random;
+    try {
+      Math.random = () => 0.999; // d6 = 6
+      H.act(s, 'A', { type: 'activate', id: house, idx: 0 });
+      H.resolve(s);
+    } finally { Math.random = orig; }
+    const logs = H.log(s, 30).join(' | ');
+    if (!/lance 5 d6/.test(logs)) return '(5) 5 dés attendus (1 + 4 Trésors) : ' + logs;
+    const rob = bfCardsOf(s, 'A').filter((c) => c.token && /Robot/.test((s.db[c.key] || {}).name || '')).length;
+    if (rob !== 5) return '(5) jetons Robot au dé 6 = ' + rob + ' (5 attendus)';
+  }
+  // 6. Même activation avec dé 4 : la branche « 6 ou plus » est fausse → Robot seul, aucun Trésor créé.
+  {
+    const s = H.game(db);
+    const house = H.add(s, 'A', k('Mr. House, President and CEO'), 'battlefield');
+    mkTres(s, house, 4);
+    const orig = Math.random;
+    try {
+      Math.random = () => 0.5; // d6 = 4
+      H.act(s, 'A', { type: 'activate', id: house, idx: 0 });
+      H.resolve(s);
+    } finally { Math.random = orig; }
+    const rob = bfCardsOf(s, 'A').filter((c) => c.token && /Robot/.test((s.db[c.key] || {}).name || '')).length;
+    const tr2 = tres(s).length;
+    if (rob !== 5) return '(6) jetons Robot au dé 4 = ' + rob + ' (5 attendus)';
+    if (tr2 !== 0) return '(6) Trésor créé alors que le dé est un 4 (' + tr2 + ')';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

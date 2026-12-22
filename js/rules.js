@@ -5659,7 +5659,10 @@
     const cols = new Set(); syms.forEach((sym, k) => { const u = units[assign[k]]; if (u) cols.add(sym.o.find((x) => u.o.includes(x)) || u.o[0]); }); units.forEach((u, i) => { if (used[i] && !assign.includes(i)) cols.add(u.o[0]); });
     // Sources à sacrifier (capacité de mana auto-sacrificielle) effectivement employées par ce plan
     const sacs = []; units.forEach((u, i) => { if (used[i] && u.sac && !sacs.includes(u.src)) sacs.push(u.src); });
-    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols], sacs, snowColors: [...snowColors], snowSpent, poolSnowUse, leftoverSnow };
+    // Mana provenant d'un Trésor réellement dépensé (Forge Count$TotalManaSpent Treasure) : une unité
+    // sacrifiée dont la source porte le type « Treasure » (jeton Trésor, Treasure token Forge…).
+    let treSpent = 0; units.forEach((u, i) => { if (used[i] && u.sac && u.src && s.cards[u.src] && /Treasure/.test(String((s.db[s.cards[u.src].key] || {}).type || ''))) treSpent++; });
+    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols], sacs, treSpent, snowColors: [...snowColors], snowSpent, poolSnowUse, leftoverSnow };
   }
   // « Annuler » doit aussi rendre les permanents SACRIFIÉS pour payer (Trésor) : instantané pris AVANT execPay,
   // parce que le jeton a cessé d'exister entre-temps (111.7) et s.cards[id] a été supprimé.
@@ -8029,6 +8032,7 @@
     // « mana from an artifact was spent to cast it » (Shadow the Hedgehog) : même calcul avant execPay,
     // sources engagées (artefacts au mana inclus) ou sacrifiées (Trésor) — lu par splitSec (statique splitArt).
     const artSpent = !!(chk.plan && [...(chk.plan.taps || []), ...(chk.plan.sacs || [])].some((sid) => s.cards[sid] && isType(s.db, s.cards[sid], 'Artifact')));
+    const treSpentN = (chk.plan && chk.plan.treSpent) || 0; // nombre de manas de Trésor dépensés (Count$TotalManaSpent Treasure)
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
     if (chk.way && chk.way.addLife) { const nl0 = chk.way.addLife; loseLife(s, pid, nl0); paidLife(s, pid, nl0); L(s, pid, `${pn(s, pid)} paie ${nl0} PV en plus du coût de folie de §0.`, [c.key], 'life'); } // Madness—{2}{B}, Pay 8 life
     if (chk.way && chk.way.life && chk.way.alt !== 'hand') { const nl0 = chk.way.life; loseLife(s, pid, nl0); paidLife(s, pid, nl0); L(s, pid, `${pn(s, pid)} paie ${nl0} PV pour lancer §0 ${chk.way.via}.`, [c.key], 'life'); } // Warp—{B}, Pay 2 life
@@ -8106,6 +8110,7 @@
     if (item && /corrupted/i.test(String(i.text || '')) && /as you cast (?:this spell|CARDNAME|this card)/i.test(String(i.text || ''))) item.corruptOpps = s.order.filter((q) => q !== pid && s.players[q] && !s.players[q].lost && (s.players[q].poison || 0) >= 3);
     if (item && treSpent) item.treSpent = true;
     if (item && artSpent) item.artSpent = true;
+    if (item && treSpentN) item.treSpentN = treSpentN;
     if (item) item.paySnap = paySnapS;
     for (const id of chk.sacChosen || []) {
       const o = s.cards[id];
@@ -9605,7 +9610,7 @@
   const FG_API = {
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'DividerOnResolution', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices', 'Condition'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
-    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice', 'RememberObjects'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions', 'PumpZone'],
+    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice', 'RememberObjects', 'AIManaPref'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions', 'PumpZone'],
     PutCounter: ['ETB', 'Placer', 'Chooser', 'TargetingPlayer', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator', 'RememberCostMana'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'RememberSource', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
@@ -9868,7 +9873,8 @@
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     { const m = base.match(/^Count\$([A-Za-z]\w*)$/); if (m && sc.svar && sc.svar[m[1]] != null && sc.svar[m[1]] !== base && (d || 0) < 4) return fgAmountOk(sc, m[1], (d || 0) + 1); } // « Count$Aid » : SVar nommé (StoreSVar CountSVar, Elrond)
-    if (/^(?:Count|TriggeredCard)\$CastTotalManaSpent(?: Snow)?$/.test(base) || base === 'Count$TotalDamageDoneByThisTurn' || base === 'Count$TriggerRememberAmount') return true;
+    if (/^(?:Count|TriggeredCard)\$CastTotalManaSpent(?: Snow)?$/.test(base) || base === 'Count$TotalDamageDoneByThisTurn' || base === 'Count$TriggerRememberAmount' || base === 'Count$TotalManaSpent' || base === 'Count$TotalManaSpent Treasure') return true; // Count$TotalManaSpent(?: Treasure)? : mana dépensé pour lancer/activer (option : mana de Trésor) — Jetmir's Fixer, Forsworn Paladin, Mr. House
+    if (/^TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum|Result)$/.test(base)) return true;
     { const m = base.match(/^Count\$CountersAddedThisTurn ([A-Za-z0-9+\/-]+) (\w+) (.+)$/); if (m) return fgKnown(m[3]); } // Iridescent Hornbeetle
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
     if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
@@ -10172,6 +10178,10 @@
         .reduce((a, e) => a + e.n, 0);
     }
     else if (base === 'TriggeredCard$CastTotalManaSpent' || base === 'TriggeredCard$CastTotalManaSpent Snow') n = (base.endsWith(' Snow') ? it.ctxCastSnow : it.ctxCastSpent) || 0;
+    else if (base === 'Count$TotalManaSpent' || base === 'Count$TotalManaSpent Treasure') { // mana dépensé pour l'action en cours (sort ou capacité activée) ; « Treasure » = celui venu des Trésors
+      if (/Treasure$/.test(base)) n = (it && it.treSpentN) || ((it && it.treSpent) ? 1 : 0);
+      else { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; }
+    }
     else if (base === 'TriggeredPlayer$NumPowerSurgeLands') { // Power Surge : terrains non engagés contrôlés au début de ce tour (avant le dégagement)
       const tp = it.ctxPid || (ctx && ctx.pid) || (s.turn && s.turn.pid) || you;
       n = (s.turn && s.turn.psLands && s.turn.psLands.pid === tp) ? s.turn.psLands.n : bfCards(s).filter((c) => c.ctrl === tp && isType(s.db, c, 'Land') && !c.tapped).length;
@@ -30360,7 +30370,7 @@
             const nx = ex[1] && /^\d+$/.test(ex[1]) ? +ex[1] : 1, what = (/^\d+$/.test(ex[1]) ? ex[2] : ex[1] || 'creature').toLowerCase();
             const cands = bfCards(s).filter((o) => o.ctrl === pid && (!/creature/i.test(what) || isCreature(s.db, o))).map((o) => o.id);
             if (!cands.length) { warn(s, pid, `§0 doit exiler ${nx} créature(s) que tu contrôles pour cette capacité.`, [c.key]); return true; }
-            const item0 = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x };
+            const item0 = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, treSpentN: (chk.plan && chk.plan.treSpent) || 0 };
             addPick(s, pid, `${St().cardName(s, c)} : quelle créature exiler (coût) ?`, cands, { op: 'exileCost', item: item0 }, c.key, 0, cands.map((x) => St().cardName(s, s.cards[x])));
             return true;
           } }
@@ -30380,7 +30390,7 @@
         // Coût « Sacrifice a creature » (Greater Good, Ashnod's Altar…) : le joueur choisit, puis la capacité va sur la pile
         const sc = ab.cost.match(/\bsacrifice (an?|another|one|two|three|four|five|six|seven|eight|nine|ten) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))s?\b/i);
         if (sc && !ab.sacSelf) {
-          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined };
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, treSpentN: (chk.plan && chk.plan.treSpent) || 0 };
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'sacrifice', N(sc[1].replace(/another/i, 'one'), {}), sc[2].toLowerCase(), `coût de ${St().cardName(s, c)}`, { op: 'abSac', item, self: /another/i.test(sc[1]) ? c.id : null });
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item, exhaust: !!ab.exhaust, mana: !!ab.mana });
@@ -30390,7 +30400,7 @@
         const dcm = String(ab.cost || '').match(/discard<(\d+)\/card>/i) || String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) cards?\b/i);
         if (dcm && !/discard cardname/i.test(ab.cost || '')) {
           const dn = /^\d+$/.test(dcm[1]) ? +dcm[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[dcm[1].toLowerCase()] || 1;
-          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, sacSelfCost: ab.sacSelf };
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, sacSelfCost: ab.sacSelf, treSpentN: (chk.plan && chk.plan.treSpent) || 0 };
           if (ab.sacSelf) item.sacIds = [c.id];
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'discard', dn, null, `coût de ${St().cardName(s, c)}`, { op: 'abDisc', item });
@@ -30413,6 +30423,7 @@
         const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, optionalTargets, tgtOpp: tgtOppN || undefined, craft: !!ab.craft, loyalty: ab.loyalty !== undefined || !!ab.loyX, rememberMana });
         if (abItem && costExIds) abItem.exIds = costExIds; // Defined$ Exiled (Osgir, Dollhouse of Horrors)
         if (abItem) abItem.paySnap = paySnap;
+        if (abItem && chk.plan && chk.plan.treSpent) abItem.treSpentN = chk.plan.treSpent; // chaque mana de Trésor dépensé pour activer (Count$TotalManaSpent Treasure)
         if (abItem && costCtrRemoved) abItem.costCtrRemoved = costCtrRemoved; // SVar$CostCountersRemoved (Sage of Hours)
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         // Coût payé avec la source elle-même (Sacrifice ou Exile de CARDNAME) : la carte quitte le champ de
