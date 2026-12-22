@@ -5727,7 +5727,7 @@
     if (ch.n <= 0) { if (then === 'cleanup') finishCleanup(s); return; }
     if (ch.n >= avail && !then) {
       // Pas de choix réel : on applique directement
-      for (const id of candidates(s, ch).slice()) { const c = s.cards[id]; if (ch.mark && c) { if (kind === 'discard') ch.mark.discKey = c.key; else ch.mark.sacKey = c.key; ch.mark.sacMV = (s.db[c.key] || {}).cmc || 0; } St().moveCard(s, pid, id, { zone: kind === 'bounce' ? 'hand' : 'graveyard' }, true); L(s, pid, `${pn(s, pid)} ${CHV[kind]} §0.`, [c.key]); if (kind === 'sacrifice') fire(s, 'F:Sacrificed', { pid, card: c }); if (kind === 'discard') fire(s, 'oppdiscard', { pid, card: c }); }
+      for (const id of candidates(s, ch).slice()) { const c = s.cards[id]; if (ch.mark && c) { if (kind === 'discard') ch.mark.discKey = c.key; else ch.mark.sacKey = c.key; ch.mark.sacMV = (s.db[c.key] || {}).cmc || 0; } if (kind === 'sacrifice' && c && c.token) { s.fgTokLki = s.fgTokLki || {}; s.fgTokLki[id] = c; } St().moveCard(s, pid, id, { zone: kind === 'bounce' ? 'hand' : 'graveyard' }, true); L(s, pid, `${pn(s, pid)} ${CHV[kind]} §0.`, [c.key]); if (kind === 'sacrifice') fire(s, 'F:Sacrificed', { pid, card: c }); if (kind === 'discard') fire(s, 'oppdiscard', { pid, card: c }); }
       return;
     }
     s.choices.push(ch); // le panneau de choix suffit : pas de ligne « ✋ doit défausser… » dans l'historique
@@ -5760,6 +5760,7 @@
     if (ch.mark && !abSac) { if (ch.kind === 'discard') ch.mark.discKey = c.key; else ch.mark.sacKey = c.key; ch.mark.sacMV = (s.db[c.key] || {}).cmc || 0; } // « shares a card type with the sacrificed permanent » (Rancœur fatale)
     if (abSac) { const v = pt(s, c); abSac.item.sacPow = (abSac.item.sacPow || 0) + v.p; abSac.item.sacTough = v.t; abSac.item.sacMV = (s.db[c.key] || {}).cmc || 0; abSac.item.sacKey = c.key; abSac.item.sacIds = (abSac.item.sacIds || []).concat(id); abSac.item.sacLki = { id: c.id, key: c.key, copyOf: c.copyOf || null, token: !!c.token }; } // sacIds/sacLki : « Defined$ Sacrificed » (Cleaver Skaab) ; sacKey : « shares a card type with the sacrificed permanent » (Rancœur fatale)
     const inH = (St().locate(s, id) || {}).zone === 'hand';
+    if (ch.kind === 'sacrifice' && !inH && c.token) { s.fgTokLki = s.fgTokLki || {}; s.fgTokLki[id] = c; } // 703.5c : la carte quitte s.cards, « RememberedLKI » la relit encore
     St().moveCard(s, pid, id, { zone: ch.kind === 'bounce' ? 'hand' : 'graveyard' }, true); ch.got = (ch.got || []).concat(id);
     L(s, pid, `${pn(s, pid)} ${inH ? CHV.discard : CHV[ch.kind]} §0.`, [c.key]);
     if (ch.kind === 'discard' || inH) fire(s, 'oppdiscard', { pid, card: c });
@@ -9602,7 +9603,7 @@
         case 'Targeted': return tg.map((x) => (x.pid ? { pid: x.pid } : x.id ? { card: C(x.id) } : null)).filter((o) => o && (o.pid || o.card));
         case 'TargetedPlayer': return tg.filter((x) => x.pid).map((x) => ({ pid: x.pid }));
         case 'TargetedCard': return tg.filter((x) => x.id && C(x.id)).map((x) => ({ card: C(x.id) }));
-        case 'Remembered': case 'RememberedCard': case 'RememberedLKI': return ctx.remP ? [{ pid: ctx.remP }] : ((me && me.fgMem) || []).filter((id) => C(id)).map((id) => ({ card: C(id) }));
+        case 'Remembered': case 'RememberedCard': case 'RememberedLKI': return ctx.remP ? [{ pid: ctx.remP }] : ((me && me.fgMem) || []).map((id) => lkiOf(s, id)).filter(Boolean).map((card) => ({ card }));
         case 'RememberedFirst': { const q0 = ((me && me.fgMem) || []).find((id) => zoneOf(s, id) === 'exile') || ((me && me.fgMem) || [])[0]; return q0 && lkiOf(s, q0) ? [{ card: lkiOf(s, q0) }] : []; }
         case 'Enchanted': case 'Equipped': return me && me.attachedTo && C(me.attachedTo) ? [{ card: C(me.attachedTo) }] : [];
         case 'You': return [{ pid: you }];
@@ -9732,7 +9733,7 @@
     if (/^Remembered\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nils : {X} = marqueurs de la créature attaquante retenue
     if (/^TriggeredTarget\$Counters\.[A-Za-z0-9]+$/.test(base)) return true; // Whispering Specter : marqueurs du joueur blessé par le déclencheur
     if (/^(?:Spawner>)?TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
-    if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Cait Sith : valeur de mana de la carte retenue par le déclencheur immédiat
+    if (/^TriggerRemembered\$(Card(Power|Toughness|ManaCost)|Amount)$/.test(base)) return true; // Cait Sith : valeur de mana de la carte retenue par le déclencheur immédiat ; « Amount » = nombre de cartes retenues (DBSize)
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
     if (base === 'TriggeredDefendingPlayer$LifeTotal' || base === 'Count$OppGreatestLifeTotal') return true; // « aucun adversaire n'a plus de PV que ce joueur » (Guild Artisan et Backgrounds)
     if (/^TriggeredPlayersOpponentVoted(Same|Diff)\$Amount$/.test(base)) return true; // Erestor : adversaires ayant voté comme toi / autrement
@@ -11772,7 +11773,7 @@
             const sacCd = /^Sacrificed(Cards)?$/.test(cd0); // « ConditionDefined$ Sacrificed | ConditionPresent$ Aura » (Three Dog)
             // « ConditionDefined$ ChosenCard | ConditionPresent$ Creature » (Deadbridge Chant) : la condition porte
             // sur la carte choisie — sans le jeu défini, « Creature » était testé contre tout le plateau.
-            const remSet = remCd ? (me.fgMem || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean)
+            const remSet = remCd ? (me.fgMem || []).map((id) => lkiOf(s, id)).filter(Boolean)
               : chCd ? ((s.cards[me.id] || me).chosenCards || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean)
               : sacCd ? (it2.sacIds || []).map((id) => (it2.sacLki && it2.sacLki.id === id && !s.cards[id] ? it2.sacLki : s.cards[id])).filter(Boolean) : null;
             // « ConditionDefined$ TriggeredNewCardLKICopy » (Mimic Vat) : la condition porte sur la carte du déclencheur
@@ -11820,6 +11821,11 @@
             || (it.targets || []).map((t) => (t && t.id ? (cardOf(t.id) || s.cards[t.id]) : null)).filter(Boolean)[0];
           thing = (/^Equipment\b/i.test(sp0) ? 'tes équipements' : /^Aura\b/i.test(sp0) ? 'tes auras' : 'tes permanents')
             + (hs0 ? ` à ${St().cardName(s, hs0)}` : '');
+        }
+        if (!thing && p.DB === 'Sacrifice' && p.Defined === 'You' && p.SacValid) {
+          const sv0 = String(p.SacValid).split(/[;]/)[0].split('.')[0].toLowerCase();
+          const TYFR = { treasure: 'des trésors', creature: 'une créature', artifact: 'un artefact', zombie: 'des zombies', land: 'un terrain', permanent: 'un permanent', card: 'une carte' };
+          if (TYFR[sv0]) thing = TYFR[sv0];
         }
         if (!thing) thing = String(p.DefinedDesc || '').trim() || 'cette carte';
         let qLife = ''; // « Delif's Cone : gagner 2 points de vie ? » plutôt que « … cette carte ? »
@@ -12114,7 +12120,7 @@
           // la condition porte sur la carte du déclencheur, pas sur le champ de bataille.
           const tgCd = /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(cd0) && it.ctxId && s.cards[it.ctxId];
           const impCd = /^Imprinted(\.ExiledWithSource)?$/.test(cd0); // Fishing Gear : condition sur les empreintes
-          const remSet = remCd ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean)
+          const remSet = remCd ? (me.fgMem || []).map((id) => lkiOf(s, id)).filter(Boolean)
             : chCd ? ((cardOf(me.id) || me).chosenCards || []).map((id) => cardOf(id)).filter(Boolean)
             : sacCd ? (it.sacIds || []).map((id) => (it.sacLki && it.sacLki.id === id && !s.cards[id] ? it.sacLki : cardOf(id))).filter(Boolean) : null;
           const remPl = (me.fgMemP || []).filter((q) => s.players[q]).map((q) => ({ pid: q }));
@@ -12446,7 +12452,7 @@
               break; }
             case 'TriggeredTargetLKICopy': case 'TriggeredTarget': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); (me.fgMemP || []).forEach((q) => { if (s.players[q]) add({ pid: q }); }); break;
-            case 'Remembered': case 'RememberedCard': case 'RememberedLKI': case 'DirectRemembered': if (ctx.remP) add({ pid: ctx.remP }); else if (ctx.remC) add({ card: cardOf(ctx.remC) }); else (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); break;
+            case 'Remembered': case 'RememberedCard': case 'RememberedLKI': case 'DirectRemembered': if (ctx.remP) add({ pid: ctx.remP }); else if (ctx.remC) add({ card: cardOf(ctx.remC) }); else (me.fgMem || []).forEach((id) => add({ card: lkiOf(s, id) })); break;
             case 'RememberedFirst': { const q0 = (me.fgMem || []).find((id) => zoneOf(s, id) === 'exile') || (me.fgMem || [])[0]; if (q0) add({ card: lkiOf(s, q0) || cardOf(q0) }); break; } // sommet de la pile exilée (Parallel Thoughts)
             case 'Enchanted': case 'Equipped': add(me.attachedTo ? { card: cardOf(me.attachedTo) } : null); break;
             default: { const mTF = /^Targeted\.(.+)$/.exec(d0); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible parente filtrée par un type
@@ -12490,7 +12496,7 @@
       const condDefs = (d) => {
         const dd = String(d || '').trim();
         if (/^(?:Remembered(Card|LKI)?|DirectRemembered)$/.test(dd) && p.ConditionPresent && !/^(?:Player|Opponent|Player\.[A-Za-z]+|RememberedPlayer)$/.test(String(p.ConditionPresent)))
-          return (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean).map((c) => ({ card: c }));
+          return (me.fgMem || []).map((id) => lkiOf(s, id)).filter(Boolean).map((c) => ({ card: c }));
         return defd(d);
       };
       if (!fgCond(s, me, sc, p, it, condCtx, '') || !fgCond(s, me, sc, p, it, condCtx, 'Condition', condDefs)) continue;
@@ -13195,6 +13201,23 @@
           if (sv === 'Self' || sv === 'Card.Self') { const c = cardOf(me.id); if (onBf(c) && !fgStat(s, 'CantSacrifice', { card: c, trig: !!it.trig, trigCtrl: it.ctrl })) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }, true); L(s, ctrl, `${pn(s, ctrl)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); if (p.RememberSacrificed) me.fgMem = (me.fgMem || []).concat(c.id); } break; }
           // Le choix du site prend un filtre en anglais ; la restriction « artefact non-jeton » est conservée.
           const tys = String(sv).split(',').map((x) => x.split('.')[0].toLowerCase()); const f = sv === 'Artifact.!token' ? 'nontoken artifact' : tys.some((ty) => ty === 'card' || ty === 'permanent') ? 'permanent' : tys.join(' or ');
+          // « you may sacrifice one or more Treasures » (Swashbuckler Extraordinaire) / « up to three Zombies »
+          // (Ravenous Rotbelly) : Optional$ True = le joueur choisit de 1 à Amount permanents parmi les candidats,
+          // pas la totalité. La réponse sacrifie la sélection, retient les cartes (RememberSacrificed) et
+          // reprend la chaîne (SubAbility) via fgDone — comme le reste de fgWait.
+          if (p.Optional === 'True' && (!p.Defined || p.Defined === 'You')) {
+            const q0 = players('You')[0] || ctrl;
+            const pool = bfCards(s).filter((cc) => cc && cc.ctrl === q0 && fgValid(s, me, sv, { card: cc })
+              && !info(s.db, cc).rmods.some((mm) => mm.k === 'cantSac')
+              && !fgStat(s, 'CantSacrifice', { card: cc, trig: !!it.trig, trigCtrl: it.ctrl }));
+            const maxN = Math.min(pool.length, Math.max(1, p.Amount ? amt('Amount') : 1));
+            if (!pool.length) break;
+            if (fgWait(s, [q0], (q, then) => addMulti(s, q, `${St().cardName(s, me)} : choisis jusqu’à ${maxN} permanent(s) à sacrifier.`,
+              pool.map((cc) => ({ v: cc.id, key: cc.key, label: St().cardName(s, cc), sel: false })),
+              { op: 'fgCard', sac: true, n: maxN, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, g: then && then.op === 'fgRest' ? then.g : null }, me.key),
+              { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberSacrificed, modeRest: ctx.modeRest })) { if (ctx.modeRest) ctx.modePaused = true; return; }
+            break;
+          }
           if (fgWait(s, players('You'), (q, then) => addChoice(s, q, 'sacrifice', p.Amount ? amt('Amount') : 1, f, `effet de ${St().cardName(s, me)}`, then), { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberSacrificed, modeRest:ctx.modeRest })) { if (ctx.modeRest) ctx.modePaused = true; return; }
           break;
         }
@@ -24636,8 +24659,9 @@
       const me = s.cards[o.srcId]; if (!me) return; me.chosenCards = o.g ? (me.chosenCards || []).concat(pick) : pick; if (o.mem) me.fgMem = (me.fgMem || []).concat(pick); if (o.imp) me.fgImp = (me.fgImp || []).filter((x) => !pick.includes(x)).concat(pick);
       if (o.untap) for (const x of pick) { const c = s.cards[x]; if (c && zoneOf(s, x) === 'battlefield') { tapSet(s, c, false); L(s, ch.pid, `§0 est dégagé(e).`, [c.key]); } }
       if (o.tap) for (const x of pick) { const c = s.cards[x]; if (c && zoneOf(s, x) === 'battlefield' && !c.tapped) { tapSet(s, c, true); L(s, ch.pid, `§0 est engagé(e).`, [c.key]); } }
+      if (o.sac) for (const x of pick) { const c = s.cards[x]; if (!c || zoneOf(s, x) !== 'battlefield') continue; if (c.token) { s.fgTokLki = s.fgTokLki || {}; s.fgTokLki[x] = c; } St().moveCard(s, ch.pid, x, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: ch.pid, card: c }); }
       if (o.up) for (const x of pick) { const c = s.cards[x]; if (c && c.faceDown) { fgFaceDownClear(c); c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ch.pid, `§0 est retourné(e) face visible.`, [c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); } }
-      if (pick.length && !o.up) L(s, ch.pid, `${pn(s, ch.pid)} ${o.rev ? 'révèle' : 'choisit'} ${pick.map((_, j) => '§' + j).join(', ')}.`, pick.map((x) => s.cards[x].key));
+      if (pick.length && !o.up && !o.sac) L(s, ch.pid, `${pn(s, ch.pid)} ${o.rev ? 'révèle' : 'choisit'} ${pick.map((_, j) => '§' + j).join(', ')}.`, pick.map((x) => s.cards[x].key));
       if (o.g) fgDone(s, o.g, o.tap ? pick.filter((x) => s.cards[x] && s.cards[x].tapped) : pick);
       const fe = fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0, remP: o.remP });
       if (o.after) o.after();

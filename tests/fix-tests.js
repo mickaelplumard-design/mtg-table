@@ -53432,5 +53432,66 @@ t('Strefan, Maurer Progenitor : jeton Sang par joueur ayant perdu des PV, puis v
   }
   return true;
 });
+// Swashbuckler Extraordinaire : « Whenever you attack, you may sacrifice one or more Treasures. When you do, up to
+// that many target creatures gain double strike until end of turn. » — Sacrifice | Optional$ True : le joueur choisit
+// de 1 à Amount permanents parmi les candidats (pas la totalité) ; RememberSacrificed → ImmediateTrigger
+// (RememberObjects$ RememberedLKI) dont TriggerRemembered$Amount (TargetMax$ DBSize) = nombre de Trésors sacrifiés.
+t('Swashbuckler Extraordinaire : sacrifice optionnel de Trésors → jusqu’à autant de créatures à double initiative', () => {
+  const key = k('Swashbuckler Extraordinaire');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const run = (opts) => {
+    const s = H.game(db);
+    const sw = H.add(s, 'A', key, 'battlefield');
+    if (opts.tresors) MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key, targets: [] }, 'create two Treasure tokens.', s.cards[sw]);
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.turn = { pid: 'A', n: 9, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.cards[sw].sick = false; s.cards[sw].tapped = false;
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: sw, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    let asked = 0, sawMulti = false;
+    H.yes = opts.yes !== false;
+    for (let i = 0; i < 80; i++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.kind === 'ask') asked++;
+        if (ch.kind === 'multi') { sawMulti = true; H.multiValues = ch.items.slice(0, opts.sac).map((x) => x.v); }
+        H.answer(s); H.multiValues = null;
+        continue;
+      }
+      const it = (s.stack || []).find((x) => x.needT && !(x.targets || []).length);
+      if (it) { const cands = MT.Rules.tgtCands(s, 'A', it.sid, it.targets || []).filter((x) => x.id === bears || x.id === sw).sort((a, b) => (a.id === bears ? 0 : 1) - (b.id === bears ? 0 : 1)); MT.Rules.action(s, it.ctrl || 'A', { type: 'setTargets', sid: it.sid, targets: cands.slice(0, it.nT || 1) }); continue; }
+      if (!(s.stack || []).length) break;
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    H.yes = true;
+    const dbl = (id) => !!(MT.Rules.kwOf(s, s.cards[id]) || {})['double strike'];
+    return { s, sw, bears, asked, sawMulti, tres: bfCardsOf(s, 'A').filter((c) => c.token).length, dbl };
+  };
+  // 1) 2 Trésors, on sacrifie un seul Trésor → 1 créature ciblée gagne la double initiative
+  { const r = run({ tresors: true, sac: 1 });
+    if (!r.sawMulti) return 'aucun choix « jusqu’à N permanent(s) à sacrifier »';
+    if (r.tres !== 1) return 'Trésors restants = ' + r.tres + ' (1 attendu)';
+    if (!r.dbl(r.bears) || r.dbl(r.sw)) return 'double initiative : Grizzly=' + r.dbl(r.bears) + ' Swashbuckler=' + r.dbl(r.sw);
+    if (r.s.log.some((l) => l.kind === 'manual')) return 'ligne ✋ dans le déclencheur d’attaque'; }
+  // 2) Les deux Trésors sacrifiés → jusqu'à deux créatures ciblées : les deux gagnent la double initiative
+  { const r = run({ tresors: true, sac: 2 });
+    if (r.tres !== 0) return 'Trésors restants = ' + r.tres + ' (0 attendu)';
+    if (!r.dbl(r.bears) || !r.dbl(r.sw)) return 'double initiative aux deux : Grizzly=' + r.dbl(r.bears) + ' Swashbuckler=' + r.dbl(r.sw); }
+  // 3) Refus → aucun Trésor sacrifié, aucune capacité réflexive, aucune créature n'en profite
+  { const r = run({ tresors: true, yes: false, sac: 1 });
+    if (r.asked !== 1) return 'questions « vous pouvez sacrifier » = ' + r.asked + ' (1 attendue)';
+    if (r.sawMulti) return 'choix de sacrifice posé après un refus';
+    if (r.tres !== 2) return 'Trésors restants après refus = ' + r.tres + ' (2 attendus)';
+    if (r.dbl(r.bears) || r.dbl(r.sw)) return 'double initiative accordée malgré le refus'; }
+  // 4) Aucun Trésor en jeu → aucune question (l'option n'existe pas), aucune ligne ✋
+  { const r = run({ tresors: false, sac: 1 });
+    if (r.asked !== 0) return 'question posée sans Trésor en jeu';
+    if (r.s.log.some((l) => l.kind === 'manual')) return 'ligne ✋ sans Trésor en jeu'; }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
