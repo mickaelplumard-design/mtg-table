@@ -9395,10 +9395,33 @@
     TimeTravel: ['Amount'], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
   const FG_DEF = /^(RememberedFirst|Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|ExiledCards\.Other|Exiled|ImprintedLKI|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|DefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|TargetedSource|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Convoked|Enchanted|Equipped|ParentTarget|ParentTargetedController|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
+  // Filtre de pile (« Defined$ ValidStack Spell.OppCtrl,Activated.OppCtrl,Triggered.OppCtrl ») : un objet de la pile
+  // désigné par son genre (Spell / Activated / Triggered / SpellAbility) et son contrôleur (YouCtrl / OppCtrl).
+  const FG_STACK_ALT = /^(?:(?:Spell|Activated|Triggered|SpellAbility|Card)?(?:\.(?:YouCtrl|OppCtrl|YouOwn|OppOwn))?)$/;
+  const fgStackSpecOk = (spec) => String(spec || '').split(',').every((x) => !x.trim() || FG_STACK_ALT.test(x.trim()));
+  function fgStackMatch(s, x, srcCtrl, spec) {
+    return String(spec || '').split(',').some((alt0) => {
+      const alt = alt0.trim(); if (!alt) return false;
+      const pz = alt.split('.'); const kind = pz[0] || ''; const who = pz[1] || '';
+      const isSpell = x.kind === 'spell';
+      if (kind === 'Spell' && !isSpell) return false;
+      if (kind === 'Activated' && (isSpell || x.trig)) return false;
+      if (kind === 'Triggered' && (isSpell || !x.trig)) return false;
+      if (kind === 'SpellAbility' && isSpell) return false;
+      if (who === 'YouCtrl' && x.ctrl !== srcCtrl) return false;
+      if (who === 'OppCtrl' && x.ctrl === srcCtrl) return false;
+      if (who === 'YouOwn' || who === 'OppOwn') {
+        const ow = x.cardId && s.cards[x.cardId] ? s.cards[x.cardId].owner : x.ctrl;
+        if (who === 'YouOwn' ? ow !== srcCtrl : ow === srcCtrl) return false;
+      }
+      return true;
+    });
+  }
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
     if (sx === 'OriginalHost') return true; // « Defined$ OriginalHost » (Grothama) : la carte qui a accordé le déclencheur
+    if (/^ValidStack /.test(sx)) return fgStackSpecOk(sx.replace(/^ValidStack /, ''));
     const mTF = /^Targeted\.(.+)$/.exec(sx); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible, si c'est une créature
     if (mTF) return fgKnown(mTF[1]);
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -10953,7 +10976,7 @@
       // réduit au joueur qui possède une carte en exil exilée par la source (Player.HasCardsInExile_…_ExiledWithSource).
       if (p.DefinedPlayer && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredPlayer' && p.Origin === 'Exile' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && /IsRemembered/.test(String(p.ChangeType || '')) && /ControlledBy TriggeredPlayer/.test(String(p.ChangeType || ''))) && !(api === 'ManifestDread' && (fgDefOk(p.DefinedPlayer) || /^Player\.HasCardsInExile_Card\.ExiledWithSource_GE\d+$/.test(String(p.DefinedPlayer)))) && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent|(?:Spawner>)?TriggeredTarget)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredPlayer' && p.Origin === 'Library' && p.Destination === 'Hand' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && ((/^(Player|Opponent|You|TargetedController|RememberedController)$/.test(p.DefinedPlayer)) || (p.Destination === 'Battlefield' && /^Player[.](?:Opponent|Other)$/.test(String(p.DefinedPlayer))))) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || ''))) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Exile' && p.ValidTgts && p.TargetsWithDefinedController && !p.Defined) && !(api === 'ChangeZone' && /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer)) && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || p.Chooser === 'ChosenPlayer')) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredTarget' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts && /^(?:You)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.Origin === 'Battlefield' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && (!p.ValidTgts || /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts))) && /^(TriggeredDefendingPlayer|Targeted|Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer)) && /^(You|Targeted|Opponent|DefendingPlayer)?$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && p.DefinedPlayer === 'Player.IsRemembered' && p.Origin === 'Library' && p.Destination === 'Library' && p.RememberChanged === 'True' && p.ChangeType && !p.Defined && !p.ValidTgts) /* Rootweaver Druid : l'adversaire de la boucle RepeatEach */ && !(api === 'ChangeZone' && p.DefinedPlayer === 'Player' && p.Origin === 'Battlefield' && p.Destination === 'Hand' && !p.Defined && !p.ValidTgts) /* Curfew, Words of Wind : chaque joueur renvoie un permanent qu'il contrôle */ && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts && /^(Targeted|TriggeredPlayer|Opponent|Player)$/.test(String(p.DefinedPlayer || '')) && /^(You|Targeted|TriggeredPlayer|Opponent|Player)$/.test(String(p.Chooser || ''))) && !(api === 'ChangeZone' && /^(Player[.]Other|Player[.]Opponent|Opponent|Remembered)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.ChangeType && !p.Defined && !p.ValidTgts && (!p.Chooser || /^(You|Player|Opponent|Player[.]Other)$/.test(String(p.Chooser)))) && !(api === 'ChangeZone' && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts && /IsRemembered/.test(String(p.ChangeType)) && /^(Targeted|TriggeredPlayer|Opponent|Player)$/.test(String(p.DefinedPlayer)) && p.Chooser === 'You')) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
-      if (p.Defined && !fgRetargetStack(p) && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
+      if (p.Defined && !fgRetargetStack(p) && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^ValidStack /.test(x.trim()) && fgStackSpecOk(x.trim().replace(/^ValidStack /, ''))) || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ValidCards2', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') { // cible « sur la pile » : Spell / Activated / Triggered (Spellskite) ;
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
@@ -12324,6 +12347,8 @@
                 const pool = mHCC[1] === 'You' ? [ctrl] : mHCC[1] === 'Opponent' ? opps : living(s);
                 for (const q of pool) { const k0 = fgEffNameCount(s, q, mHCC[2]); if (k0 != null && fgCmp(k0, mHCC[3], +mHCC[4])) add({ pid: q }); }
                 break; } }
+              const vst = /^ValidStack (.+)$/.exec(d0);
+              if (vst) { for (const x of (s.stack || [])) { if (!x || !x.sid) continue; if (fgStackMatch(s, x, ctrl, vst[1])) add({ sid: x.sid }); } break; } // objets de la pile (Glen Elendra's Answer)
               const vm = d0.match(/^Valid(Graveyard|Hand|Exile)? (.+)$/); if (!vm) break; // « ValidGraveyard Creature.YouOwn » : tous les objets correspondants
               const z = { Graveyard: 'graveyard', Hand: 'hand', Exile: 'exile' }[vm[1]];
               (z ? [].concat(...s.order.map((q) => s.players[q].zones[z])).map((id) => s.cards[id]) : bfCards(s)).filter((c) => c && fgValid(s, me, vm[2], { card: c })).forEach((c) => add({ card: c })); }
@@ -13118,12 +13143,14 @@
           const tc = s.stack[k].kind === 'spell' && s.cards[s.stack[k].cardId];
           if (tc && (kwOf(s, tc).uncounterable || fgNoCtr(s, tc) || ruleMods(s, s.stack[k].ctrl).noCounter.some((f) => matchF(s, tc, f)))) { L(s, ctrl, `§0 ne peut pas être contrecarré(e).`, [tc.key]); continue; }
           const x = s.stack.splice(k, 1)[0]; const dz = { Exile: 'exile', Hand: 'hand', Library: 'library' }[p.Destination] || 'graveyard';
-          if (x.kind === 'spell') { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, dz); if (x.cardId) fgCleanExMoved(s, x.cardId); if (dz === 'library' && p.LibraryPosition === '-1') { const lib = s.players[s.cards[x.cardId].owner].zones.library; const j = lib.indexOf(x.cardId); if (j >= 0) { lib.splice(j, 1); lib.push(x.cardId); } } }
+          if (x.kind === 'spell' && x.cardId && s.cards[x.cardId]) { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, dz); if (x.cardId) fgCleanExMoved(s, x.cardId); if (dz === 'library' && p.LibraryPosition === '-1') { const lib = s.players[s.cards[x.cardId].owner].zones.library; const j = lib.indexOf(x.cardId); if (j >= 0) { lib.splice(j, 1); lib.push(x.cardId); } } }
           L(s, ctrl, `§0 est contrecarré(e).`, [x.key]);
           // « Its controller … » (Fear of Impostors) : le sort a quitté la pile, garder son contrôleur sur la cible
           if (x && x.ctrl != null && t.ctrl == null) t.ctrl = x.ctrl;
           // RememberCountered$ True (Kheru Spellsnatcher) : la carte contrecarrée est mémorisée pour la suite de la chaîne
           if (p.RememberCountered === 'True' && x.cardId) me.fgMem = (me.fgMem || []).concat([x.cardId]);
+          // RememberCounteredSA$ True (Glen Elendra's Answer) : retient chaque sort ET chaque capacité contrecarrés (Count$RememberedSize)
+          if (p.RememberCounteredSA === 'True') me.fgMem = (me.fgMem || []).concat([x.cardId || x.sid]);
           if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
           // DestroyPermanent$ True (Green Slime) : la capacité contrecarrée venait d'un permanent, on le détruit
           if (p.DestroyPermanent === 'True' && x.kind !== 'spell' && x.srcId) { const sp0 = s.cards[x.srcId]; if (sp0 && zoneOf(s, sp0.id) === 'battlefield') destroy(s, sp0.id, ctrl); }
@@ -19680,6 +19707,14 @@
         makeTokens(s, ctrl, tokenData(n, m[2], m[3], desc, null), n);
         L(s, ctrl, `${n} jeton(s) ${m[2]}/${m[3]} ${desc} créé(s) (un par permanent exilé).`, []);
       }],
+      // Glen Elendra's Answer : « create a 1/1 blue and black Faerie creature token with flying for each spell and ability countered this way »
+      [/^(?:you )?create (a|an|one|two|three|four|five|six|x|\d+) (\d+)\/(\d+) ((?:white |blue |black |red |green |colorless |and )*)([a-z][a-z' -]*?) creature tokens?((?: with [a-z][a-z ,]*)?) for each (?:spell and ability|spell or ability|ability and spell|ability or spell|spell|ability) countered this way\.?$/, (m) => {
+        const n = it.counteredN || 0;
+        if (!n) { L(s, ctrl, 'Aucun sort ni capacité contrecarré ainsi : aucun jeton créé.', [], 'sys'); return; }
+        const desc = (m[4] + m[5]).trim();
+        makeTokens(s, ctrl, tokenData(n, +m[2], +m[3], desc, m[6] ? m[6].trim() : null), n);
+        L(s, ctrl, `${n} jeton(s) ${m[2]}/${m[3]} ${desc} créé(s) (un par sort/capacité contrecarré).`, []);
+      }],
       [/^(?:you )?create (a|an|one|two|three|four|five|x|\d+) (\d+)\/(\d+) ((?:white |blue |black |red |green |colorless )*)([a-z][a-z' -]*?) creature tokens?(?: with (.+?))?$/, (m) => {
         const n = m[1].toLowerCase() === 'x' ? (it.x || 0) : N(m[1], it);
         if (!n) return;
@@ -20072,11 +20107,30 @@
         L(s, ctrl, `Un marqueur bounty est posé sur §0 : il a « quand il meurt, chaque adversaire pioche une carte et gagne 2 PV ».`, [c.key]);
       }],
       [/^for as long as that creature has a bounty counter on it, it has .+$/, () => {}], // octroi déjà posé avec le marqueur
-      [/^counter all abilities your opponents control$/, () => {
-        const rm = s.stack.filter((x) => x.kind === 'ability' && x.ctrl !== ctrl);
-        if (!rm.length) { L(s, ctrl, 'Aucune capacité adverse sur la pile.', [], 'sys'); return; }
-        for (const x of rm) { const k2 = s.stack.indexOf(x); if (k2 >= 0) s.stack.splice(k2, 1); }
-        L(s, ctrl, `${rm.length} capacité(s) adverse(s) contrecarrée(s).`, [], 'sys');
+      // Kadena's Silencer : « counter all abilities your opponents control »
+      // Glen Elendra's Answer : « counter all spells your opponents control and all abilities your opponents control »
+      [/^counter all (spells|abilities)( your opponents control)(?: and all (spells|abilities) your opponents control)?\.?$/, (m) => {
+        const wantSpell = /spell/i.test(m[1]) || /spell/i.test(m[3] || '');
+        const wantAbil = /abilit/i.test(m[1]) || /abilit/i.test(m[3] || '');
+        const rm = [];
+        for (const x of s.stack.slice()) {
+          if (x.ctrl === ctrl) continue;
+          if (x.kind === 'spell' ?!wantSpell : !wantAbil) continue;
+          if (x.kind === 'spell') {
+            const tc0 = x.cardId && s.cards[x.cardId];
+            if (tc0 && (kwOf(s, tc0).uncounterable || fgNoCtr(s, tc0) || ruleMods(s, x.ctrl).noCounter.some((f) => matchF(s, tc0, f)))) { L(s, ctrl, `§0 ne peut pas être contrecarré(e).`, [tc0.key]); continue; }
+          }
+          rm.push(x);
+        }
+        if (!rm.length) { L(s, ctrl, 'Aucun sort ni capacité adverse sur la pile.', [], 'sys'); return; }
+        let cnt = 0;
+        for (const x of rm) { const k2 = s.stack.indexOf(x); if (k2 < 0) continue; s.stack.splice(k2, 1);
+          if (x.kind === 'spell' && x.cardId && s.cards[x.cardId]) St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard');
+          if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
+          fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: ctrl, spell: x.kind === 'spell' });
+          cnt++; }
+        it.counteredN = (it.counteredN || 0) + cnt;
+        L(s, ctrl, `${cnt} sort(s)/capacité(s) adverse(s) contrecarré(s).`, [], 'sys');
       }],
       [/^counter target [^.]*spell(?: with [^.]*)?\.?$/, () => {
         const t = nextT(); if (!t || !t.sid) return true;
@@ -20086,7 +20140,7 @@
         const x = s.stack.splice(k, 1)[0];
         lastC = { id: null, ctrl: x.ctrl, owner: x.ctrl, key: x.key };
         if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
-        if (x.kind === 'spell') St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard');
+        if (x.kind === 'spell' && x.cardId && s.cards[x.cardId]) { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard'); fgCleanExMoved(s, x.cardId); }
         L(s, ctrl, `§0 est contrecarré(e).`, [x.key]);
         fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: ctrl, spell: x.kind === 'spell' });
       }],
@@ -26555,7 +26609,7 @@
         }
       }
       s.stack.splice(k, 1);
-      if (x.kind === 'spell') St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard');
+      if (x.kind === 'spell' && x.cardId && s.cards[x.cardId]) { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard'); fgCleanExMoved(s, x.cardId); }
       L(s, ch.pid, `§0 est contrecarré(e) par la protection (ward) de §1.`, [x.key, ch.key]);
       if (s.cards[o.id]) fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: s.cards[o.id].ctrl, spell: x.kind === 'spell' });
       return;

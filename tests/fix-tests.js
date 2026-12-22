@@ -7592,6 +7592,67 @@ t('Kadena’s Silencer : les capacités adverses sur la pile sont contrecarrées
 });
 
 
+// Glen Elendra's Answer : contrecarre tous les sorts et capacités adverses sur la pile, un jeton Faerie par élément contrecarré
+t('Glen Elendra’s Answer : contrecarre sorts et capacités adverses, un jeton Faerie chacun', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ans = H.add(s, 'A', k("Glen Elendra's Answer"), 'hand');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.stack.push({ kind: 'spell', ctrl: 'B', sid: 'sBolt', cardId: bolt, key: s.cards[bolt].key, text: 'test', targets: [{ pid: 'A' }], x: 0 });
+  s.stack.push({ kind: 'ability', ctrl: 'B', sid: 'sAct', srcId: foe, key: s.cards[foe].key, text: 'test', targets: [], nT: 0 });
+  s.stack.push({ kind: 'ability', ctrl: 'B', trig: true, sid: 'sTrig', srcId: foe, key: s.cards[foe].key, text: 'test', targets: [], nT: 0 });
+  const tok0 = bfCardsOf(s, 'A').filter((c) => c && c.token).length;
+  H.act(s, 'A', { type: 'cast', id: ans, free: true });
+  H.resolve(s);
+  if (s.stack.some((x) => x.sid === 'sBolt')) return 'le sort adverse est resté sur la pile';
+  if (s.stack.some((x) => x.sid === 'sAct' || x.sid === 'sTrig')) return 'une capacité adverse est restée sur la pile';
+  if (H.zone(s, bolt) !== 'graveyard') return 'le sort contrecarré n’est pas au cimetière : ' + H.zone(s, bolt);
+  if (H.zone(s, ans) !== 'graveyard') return 'Glen Elendra’s Answer n’a pas résolu : ' + H.zone(s, ans);
+  const ntok = bfCardsOf(s, 'A').filter((c) => c && c.token).length - tok0;
+  if (ntok !== 3) return 'jetons créés : ' + ntok + ' au lieu de 3';
+  return true;
+});
+
+// 707.10 : une COPIE de sort contrecarrée cesse d'exister — aucune carte à déplacer (elle n'a pas de cardId)
+t('Glen Elendra’s Answer : un sort copié sur la pile est contrecarré sans exception et compte pour un jeton', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ans = H.add(s, 'A', k("Glen Elendra's Answer"), 'hand');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.stack.push({ kind: 'spell', ctrl: 'B', sid: 'sBolt', cardId: bolt, key: s.cards[bolt].key, text: 'test', targets: [{ pid: 'A' }], x: 0 });
+  s.stack.push({ kind: 'spell', copy: true, cardId: null, ctrl: 'B', sid: 'sCopy', key: s.cards[bolt].key, text: 'test', targets: [{ pid: 'A' }], x: 0 });
+  const tok0 = bfCardsOf(s, 'A').filter((c) => c && c.token).length;
+  H.act(s, 'A', { type: 'cast', id: ans, free: true });
+  H.resolve(s);
+  if (s.stack.length) return 'la pile n’est pas vide : ' + s.stack.map((x) => x.sid).join(',');
+  if (H.zone(s, bolt) !== 'graveyard') return 'le sort contrecarré n’est pas au cimetière : ' + H.zone(s, bolt);
+  if (H.zone(s, ans) !== 'graveyard') return 'Glen Elendra’s Answer n’a pas résolu : ' + H.zone(s, ans);
+  const ntok = bfCardsOf(s, 'A').filter((c) => c && c.token).length - tok0;
+  if (ntok !== 2) return 'jetons créés : ' + ntok + ' au lieu de 2 (sort + copie)';
+  return true;
+});
+
+// Même règle pour un contresort ordinaire qui vise une copie de sort (la carte d'origine continue sa route)
+t('Un contresort visant une copie de sort ne lève aucune exception et laisse l’original se résoudre', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.life = 20;
+  const cs = H.add(s, 'A', k('Counterspell'), 'hand');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.stack.push({ kind: 'spell', ctrl: 'B', sid: 'sBolt', cardId: bolt, key: s.cards[bolt].key, text: 'test', targets: [{ pid: 'A' }], x: 0 });
+  s.stack.push({ kind: 'spell', copy: true, cardId: null, ctrl: 'B', sid: 'sCopy', key: s.cards[bolt].key, text: 'test', targets: [{ pid: 'A' }], x: 0 });
+  s.players.A.pool = { U: 2 };
+  H.act(s, 'A', { type: 'cast', id: cs });
+  const it = s.stack.find((x) => x.cardId === cs);
+  if (!it) return 'le contresort n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ sid: 'sCopy' }] });
+  H.resolve(s);
+  if (s.stack.some((x) => x.sid === 'sCopy')) return 'la copie est restée sur la pile';
+  if (s.stack.length) return 'la pile n’a pas fini de se résoudre : ' + s.stack.map((x) => x.sid).join(',');
+  if (s.players.A.life !== 17) return 'PV de A : ' + s.players.A.life + ' au lieu de 17 (le sort d’origine doit se résoudre)';
+  if (H.zone(s, cs) !== 'graveyard') return 'le contresort n’est pas au cimetière : ' + H.zone(s, cs);
+  return true;
+});
+
+
 // Zurgo and Ojutai : défense talismanique tant qu'il est arrivé ce tour-ci
 t('Zurgo and Ojutai : hexproof le tour de son arrivée seulement', () => {
   const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
