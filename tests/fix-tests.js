@@ -52643,5 +52643,51 @@ t('Mogg Assassin : cible adverse choisie par l’adversaire, gain = détruit ma 
   if (lose.a !== 'battlefield' || lose.b !== 'battlefield' || lose.mogg !== 'battlefield') return 'pièce perdue : une autre créature est partie à tort : ' + JSON.stringify(lose);
   return true;
 });
+// 1102. Nissa, Steward of Elements : « 0 : Regarde la carte du dessus de ta bibliothèque. Si c'est un terrain ou une
+// carte de créature de valeur de mana inférieure ou égale au nombre de marqueurs loyauté sur Nissa, tu peux la mettre
+// sur le champ de bataille » (DB$ Dig Optional + DestinationZone Battlefield + ChangeValid$ Land,Creature.cmcLEY :
+// un filtre comparé à un SVar « Y », et Count$CardCounters.LOYALTY lu sur les marqueurs « loyauté »).
+t('Nissa, Steward of Elements : 0 loyauté regarde la carte du dessus et pose terrain/créature de vm ≤ loyauté', () => {
+  const dbN = Object.assign({}, db, {
+    nissa: { key: 'nissa', name: 'Nissa, Steward of Elements', type: 'Legendary Planeswalker — Nissa', cost: '{X}{G}{U}', cmc: 2, loyalty: 'X',
+      text: "+2: Scry 2.\n0: Look at the top card of your library. If it's a land card or a creature card with mana value less than or equal to the number of loyalty counters on Nissa, you may put that card onto the battlefield.\n−6: Untap up to two target lands you control. They become 5/5 Elemental creatures with flying and haste until end of turn. They're still lands.",
+      forge: `Name:Nissa, Steward of Elements
+SVar:X:Count$xPaid
+A:AB$ Scry | Cost$ AddCounter<2/LOYALTY> | Planeswalker$ True | ScryNum$ 2 | SpellDescription$ Scry 2.
+A:AB$ Dig | Cost$ AddCounter<0/LOYALTY> | Planeswalker$ True | DigNum$ 1 | ChangeNum$ 1 | Optional$ True | ChangeValid$ Land,Creature.cmcLEY | ForceRevealToController$ True | PromptToSkipOptionalAbility$ True | AILogic$ AlwaysConfirm | OptionalAbilityPrompt$ Would you like to put the permanent onto the battlefield? | DestinationZone$ Battlefield | LibraryPosition2$ 0 | SpellDescription$ Look at the top card of your library. If it's a land card or a creature card with mana value less than or equal to the number of loyalty counters on CARDNAME, you may put that card onto the battlefield.
+A:AB$ Untap | Cost$ SubCounter<6/LOYALTY> | Planeswalker$ True | Ultimate$ True | ValidTgts$ Land.YouCtrl | TargetMin$ 0 | TargetMax$ 2 | SubAbility$ Animate | SpellDescription$ Untap up to two target lands you control. They become 5/5 Elemental creatures with flying and haste until end of turn. They're still lands.
+SVar:Animate:DB$ Animate | Defined$ Targeted | Power$ 5 | Toughness$ 5 | Types$ Creature,Elemental | Keywords$ Flying & Haste
+SVar:Y:Count$CardCounters.LOYALTY` },
+    cmc3cre: { key: 'cmc3cre', name: 'Test Créature 3', type: 'Creature — Beast', power: '3', toughness: '3', cost: '{2}{G}', cmc: 3, text: '' },
+  });
+  const cov = MT.Rules.coverage(dbN, 'nissa');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const mk = (topKey, loyalty, yes) => {
+    const s = H.game(dbN); s.phase = 'game'; s.turn = { pid: 'A', n: 70, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const niss = H.add(s, 'A', 'nissa', 'battlefield');
+    s.cards[niss].counters['loyauté'] = loyalty;
+    const top = H.add(s, 'A', topKey, 'library'); const after = H.add(s, 'A', k('Island'), 'library');
+    s.players.A.zones.library = [top, after];
+    const yes0 = H.yes; H.yes = yes;
+    H.act(s, 'A', { type: 'activate', id: niss, idx: 1 }); H.resolve(s);
+    H.yes = yes0;
+    return { s, top, after, niss };
+  };
+  // 1) créature de vm 3 avec 3 marqueurs loyauté → champ de bataille, non engagée, la suivante reste en bibliothèque
+  let r = mk('cmc3cre', 3, true);
+  if (H.zone(r.s, r.top) !== 'battlefield') return 'créature vm 3 avec 3 loyauté : sur le champ de bataille attendu, vu ' + H.zone(r.s, r.top);
+  if (r.s.cards[r.top].tapped) return 'la carte devrait arriver détapée';
+  if (H.zone(r.s, r.after) !== 'library') return 'la carte suivante a bougé (' + H.zone(r.s, r.after) + ')';
+  // 2) créature de vm 3 avec seulement 2 marqueurs → reste sur le dessus (le filtre lit bien la loyauté)
+  r = mk('cmc3cre', 2, true);
+  if (H.zone(r.s, r.top) !== 'library') return 'créature vm 3 avec 2 loyauté : elle ne devait pas être posée (vue ' + H.zone(r.s, r.top) + ')';
+  // 3) terrain → peut être posé ; refus → la carte reste sur le dessus de la bibliothèque
+  r = mk(k('Island'), 1, false);
+  if (H.zone(r.s, r.top) !== 'library') return 'refus : la carte devrait rester sur le dessus (' + H.zone(r.s, r.top) + ')';
+  r = mk(k('Island'), 1, true);
+  if (H.zone(r.s, r.top) !== 'battlefield') return 'terrain accepté : champ de bataille attendu, vu ' + H.zone(r.s, r.top);
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
