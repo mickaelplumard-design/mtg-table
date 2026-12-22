@@ -993,6 +993,7 @@
           cmdN: p.deck.cards.filter((e) => e.cmd).reduce((t, e) => t + e.n, 0), count: p.deck.cards.reduce((t, e) => t + e.n, 0) } : null,
         zones: Object.fromEntries(ZONES.map((k) => [k, p.zones[k].slice()])),
         peek: sees(pid) ? p.peek : [],
+        survGy: sees(pid) ? (p.survGy || null) : null, // surveil en cours (RememberMoved) : visible de son seul joueur
       });
       for (const k of ZONES) {
         p.zones[k].forEach((id, idx) => {

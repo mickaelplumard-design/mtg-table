@@ -51735,5 +51735,60 @@ t('Animate : capacité de mana accordée Amount$ 2 → deux manas d’une seule 
   if (pool.G !== 2 || Object.keys(pool).some((col) => pool[col] && col !== 'G')) return 'réserve après activation (' + JSON.stringify(acts[idx].effect) + ') : ' + JSON.stringify(pool);
   return true;
 });
+
+// Chandra, Chill of Compliance : +1 « Surveil 1. If you put a noncreature, nonland card into your graveyard
+// this way, put that card into your hand. » — Forge : Surveil RememberMoved$ True (la source retient les
+// cartes mises au cimetière par ce regard) + ChangeZoneAll sur Card.nonCreature+nonLand+IsRemembered.
+// La suite du script attend la fin du regard (endLook) ; une créature ou un terrain mis de la même façon
+// ne remonte pas, et une carte laissée au-dessus ne bouge pas.
+t('Chandra, Chill of Compliance : surveil RememberMoved — la carte non-créature/non-terrain mise au cimetière revient en main', () => {
+  const FA = 'Name:Chandra, Chill of Compliance\n'
+    + 'A:AB$ Surveil | Cost$ AddCounter<1/LOYALTY> | Amount$ 1 | RememberMoved$ True | Planeswalker$ True | SubAbility$ DBChangeZoneAll | SpellDescription$ Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that card into your hand.\n'
+    + 'SVar:DBChangeZoneAll:DB$ ChangeZoneAll | Origin$ Graveyard | Destination$ Hand | ChangeType$ Card.nonCreature+nonLand+IsRemembered | SubAbility$ DBCleanup\n'
+    + 'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\n'
+    + 'A:AB$ Mana | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | Produced$ U | Amount$ 1 | RestrictValid$ Spell.nonCreature | SpellDescription$ Add {U}. Spend this mana only to cast a noncreature spell.\n'
+    + 'A:AB$ Tap | Cost$ SubCounter<X/LOYALTY> | ValidTgts$ Artifact,Creature | ValidTgtDesc$ artifact or creature | Planeswalker$ True | SubAbility$ DBPutCounter | SpellDescription$ Tap target artifact or creature. Put X stun counters on it.\n'
+    + 'SVar:DBPutCounter:DB$ PutCounter | Defined$ Targeted | CounterType$ Stun | CounterNum$ X\n'
+    + 'A:AB$ Effect | Cost$ SubCounter<6/LOYALTY> | Planeswalker$ True | Ultimate$ True | Name$ Emblem — Chandra, Chill of Compliance | Triggers$ TrigSpellCast | Duration$ Permanent | AILogic$ Always | SpellDescription$ You get an emblem with "Whenever you cast a spell, draw a card."\n'
+    + 'SVar:TrigSpellCast:Mode$ SpellCast | ValidActivatingPlayer$ You | Execute$ EffSpellCast | TriggerDescription$ Whenever you cast a spell, draw a card.\n'
+    + 'SVar:EffSpellCast:DB$ Draw\n'
+    + 'SVar:X:Count$xPaid';
+  const db2 = Object.assign({}, db, {
+    chandraC: { key: 'chandraC', name: 'Chandra, Chill of Compliance', type: 'Legendary Planeswalker — Chandra', cost: '{1}{U}{U}', cmc: 3, loyalty: '3',
+      text: "+1: Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that card into your hand.\n+1: Add {U}. Spend this mana only to cast a noncreature spell.\n−X: Tap target artifact or creature. Put X stun counters on it.\n−6: You get an emblem with \"Whenever you cast a spell, draw a card.\"",
+      forge: FA },
+  });
+  const run = (topKey, toZone) => {
+    const s = H.game(db2);
+    const ch = H.add(s, 'A', 'chandraC', 'battlefield');
+    const top = H.add(s, 'A', topKey, 'library');
+    const b2 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    s.players.A.zones.library = [top, b2];
+    H.act(s, 'A', { type: 'activate', id: ch, idx: 0 });
+    const mv = H.multiValues;
+    H.multiValues = toZone === 'graveyard' ? [top] : [];
+    try { H.resolve(s); } finally { H.multiValues = mv; }
+    const posed = s.log.some((l) => /surveille : \d+ carte/.test(l.msg));
+    const warned = s.log.filter((l) => /✋/.test(l.msg)).map((l) => l.msg);
+    return { s, ch, top, warned, posed, zone: H.zone(s, top) };
+  };
+  // Carte non-créature, non-terrain mise au cimetière par ce surveil → revient en main à la fin du regard.
+  const a = run(k('Sol Ring'), 'graveyard');
+  if (a.warned.length) return '✋ signalé à la résolution : ' + a.warned[0];
+  if (!a.posed) return 'le surveil n’a pas proposé le choix des cartes à mettre au cimetière';
+  if (a.zone !== 'hand') return 'Sol Ring attendue en main, elle est en ' + a.zone;
+  // Créature mise au cimetière de la même façon → elle y reste, et la mémoire est vidée par la suite du script.
+  const b = run(k('Grizzly Bears'), 'graveyard');
+  if (b.zone !== 'graveyard') return 'une créature ne doit pas revenir en main : ' + b.zone;
+  if ((b.s.cards[b.ch].fgMem || []).length) return 'carte encore retenue après la suite du script';
+  // Terrain mis au cimetière de la même façon → il y reste (« nonLand »).
+  const c = run(k('Island'), 'graveyard');
+  if (c.zone !== 'graveyard') return 'un terrain ne doit pas revenir en main : ' + c.zone;
+  // Carte laissée au-dessus de la bibliothèque → rien ne bouge.
+  const d = run(k('Sol Ring'), null);
+  if (d.zone !== 'library') return 'carte laissée au-dessus : elle est en ' + d.zone;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
