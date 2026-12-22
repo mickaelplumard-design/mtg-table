@@ -50239,5 +50239,56 @@ t('Friday : Soul Immolation — blight X borné par l’endurance la plus élev�
   return true;
 });
 
+
+// Friday — Spellwild Ouphe : « Spells that target this creature cost {2} less to cast. » (Forge : ReduceCost |
+// ValidTarget$ Card.Self | Activator$ Player | Type$ Spell | Amount$ 2) — remise pour TOUS les joueurs, une seule
+// fois (texte + script), uniquement quand le sort cible l'Orphe.
+t("Spellwild Ouphe : les sorts qui ciblent l'Orphe coûtent {2} de moins pour tous, texte et script Forge", () => {
+  const key = 'fspellwild';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Spellwild Ouphe', nameFr: null, img: null,
+    type: 'Creature — Ouphe', text: 'Spells that target this creature cost {2} less to cast.',
+    cost: '{1}{G}', cmc: 2, power: '1', toughness: '3', loyalty: null, layout: 'normal',
+    forge: 'Name:Spellwild Ouphe\nManaCost:{1}{G}\nTypes:Creature — Ouphe\nPT:1/3\n' +
+      'S:Mode$ ReduceCost | ValidTarget$ Card.Self | Activator$ Player | Type$ Spell | Amount$ 2 | Description$ Spells that target CARDNAME cost {2} less to cast.',
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // 1) son contrôleur et son adversaire : Murder ({1}{B}{B}) qui cible l'Orphe coûte {2} de moins (pas −4)
+  let s = H.game(db2);
+  const ouphe = H.add(s, 'A', key, 'battlefield');
+  const autre = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield');
+  const m1 = H.add(s, 'A', k('Murder'), 'hand');
+  const c1 = MT.Rules.castCheck(s, 'A', m1, { targets: [{ id: ouphe }] });
+  if (!c1.ok || c1.adj !== -2) return "remise −2 attendue sur l'Orphe : ok=" + c1.ok + ' adj=' + c1.adj + ' why=' + (c1.why || '');
+  const c2 = MT.Rules.castCheck(s, 'A', m1, { targets: [{ id: autre }] });
+  if (c2.adj) return 'aucune remise attendue sur une autre créature : adj=' + c2.adj;
+  s.turn = Object.assign({}, s.turn, { pid: 'B', n: 4, step: 'main1' }); s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'B', k('Swamp'), 'battlefield'); H.add(s, 'B', k('Swamp'), 'battlefield');
+  const m2 = H.add(s, 'B', k('Murder'), 'hand');
+  const c3 = MT.Rules.castCheck(s, 'B', m2, { targets: [{ id: ouphe }] });
+  if (!c3.ok || c3.adj !== -2) return "remise −2 attendue pour l'adversaire : ok=" + c3.ok + ' adj=' + c3.adj + ' why=' + (c3.why || '');
+  // 2) effet observable au lancement : 2 terrains suffisent pour Murder sur l'Orphe ({1}{B}{B} → {B}{B})
+  s = H.game(db2);
+  const o2 = H.add(s, 'A', key, 'battlefield');
+  const l1 = H.add(s, 'A', k('Swamp'), 'battlefield'), l2 = H.add(s, 'A', k('Swamp'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: l1 }); H.act(s, 'A', { type: 'tapMana', id: l2 });
+  const m3 = H.add(s, 'A', k('Murder'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: m3, targets: [{ id: o2 }] });
+  if (H.zone(s, m3) === 'hand') return "Murder ({1}{B}{B}) devrait être payable avec 2 terrains en ciblant l'Orphe";
+  // 3) sans script Forge (texte seul) : même remise, toujours pas de double compte
+  const db3 = Object.assign({}, db2); db3[key] = Object.assign({}, db2[key]); delete db3[key].forge;
+  s = H.game(db3);
+  const o3 = H.add(s, 'A', key, 'battlefield');
+  H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield');
+  const m4 = H.add(s, 'A', k('Murder'), 'hand');
+  const c4 = MT.Rules.castCheck(s, 'A', m4, { targets: [{ id: o3 }] });
+  if (!c4.ok || c4.adj !== -2) return 'texte seul : remise −2 attendue : ok=' + c4.ok + ' adj=' + c4.adj;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

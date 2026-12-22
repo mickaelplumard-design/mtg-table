@@ -1983,6 +1983,28 @@
           out.statics.push({ scope: 'player', fg: p, sc, foretellAnyTurn: true, p: 0, t: 0, kw: [] });
         continue;
       }
+      // « Spells that target CARDNAME cost {N} less / more to cast » (Spellwild Ouphe, Elderwood Scion,
+      // Boreal Elemental) : statique Forge ReduceCost/RaiseCost avec ValidTarget$ Card.Self et Type$ Spell.
+      // Appliquée dans castCheck0 quand la cible du sort est ce permanent (une valeur par permanent : le
+      // script Forge l'emporte sur la ligne Oracle, pour ne pas compter deux fois la même remise).
+      const selfTgtCost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && /^(Card\.Self|(?:Creature|Permanent)\.Self)$/.test(p.ValidTarget || '')
+        && p.ValidCard == null && p.Type === 'Spell' && p.ValidSpell == null
+        && costC(p) && /^\d+$/.test(p.Amount || '1')
+        && /^(Player|You|Opponent|Player\.Opponent)?$/.test(p.Activator || 'Player')
+        && /^(Battlefield|All)?$/.test(p.EffectZone || 'Battlefield')
+        && Object.keys(p).every((k) => ['Mode', 'ValidTarget', 'Type', 'Activator', 'Amount', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k));
+      if (mine.length && mine.every(selfTgtCost)) {
+        out.lines.push(l);
+        for (const p of mine) {
+          const n = +(p.Amount || 1), act = p.Activator || 'Player';
+          const all = act === 'Player', own = act === 'You';
+          const k2 = p.Mode === 'ReduceCost'
+            ? (all ? 'costLessSelfAll' : own ? 'costLessSelfYou' : 'costLessSelf')
+            : (all ? 'taxSelfAll' : 'taxSelf');
+          out.statics.push(Object.assign({ scope: 'self', fg: p, sc, [k2]: n, p: 0, t: 0, kw: [] }));
+        }
+        continue;
+      }
       // « Les capacités activées des artefacts que tu contrôles coûtent {1} de moins » (Forensic Gadgeteer) :
       // réduction appliquée dans activateCheck, avec le plancher MinMana$ 1 (le générique ne descend pas sous 1).
       // « Activated abilities of creatures cost {1} less to activate » (Heartstone) : sans « .YouCtrl » ni
@@ -3530,6 +3552,10 @@
         out.push({ scope: 'self', taxSelf: +m[1] }); // Charix, the Raging Isle…
       } else if ((m = l.match(/^Spells your opponents cast that target (?:CARDNAME|this creature) cost \{(\d+)\} less to cast\.?$/i))) {
         out.push({ scope: 'self', costLessSelf: +m[1] }); // Accursed Witch
+      } else if ((m = l.match(/^Spells that target (?:CARDNAME|this creature) cost \{(\d+)\} less to cast\.?$/i))) {
+        out.push({ scope: 'self', p: 0, t: 0, kw: [], costLessSelfAll: +m[1] }); // Spellwild Ouphe (tous les joueurs)
+      } else if ((m = l.match(/^Spells that target (?:CARDNAME|this creature) cost \{(\d+)\} more to cast\.?$/i))) {
+        out.push({ scope: 'self', p: 0, t: 0, kw: [], taxSelfAll: +m[1] });
       } else if ((m = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+), has "([^"]+)",? and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'att', p: +m[1], t: +m[2], kw: [], grantTxt: m[3], addType: m[4] }); // Black Mage's Rod (Job select)
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
@@ -7294,16 +7320,28 @@
         const nfl = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land') && (o.counters || {}).flood).length;
         if (nfl) { adj -= nfl; adjTxt.push('−' + nfl + ' (Eluge)'); }
       } }
-    // Esior, Wardwing Familiar et Charix : les sorts adverses qui ciblent un commandant / la source coûtent plus
+    // Esior, Charix, Accursed Witch, Spellwild Ouphe : les sorts qui ciblent la source coûtent plus / moins.
+    // Une seule valeur par permanent : le script Forge (fg), plus exact, l'emporte sur la ligne Oracle quand
+    // les deux décrivent la même statique (évite de compter deux fois la même remise).
     { const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
-      if (tgs.length) for (const o of bfCards(s)) { if (o.ctrl === pid) continue;
-        for (const st of info(s.db, o).statics) {
-          if (st.taxCmdr && tgs.some((t) => t.isCmd && t.ctrl === o.ctrl)) { adj += st.taxCmdr; adjTxt.push('+' + st.taxCmdr + ' (Esior)'); }
-          if (st.taxSelf && tgs.some((t) => t.id === o.id)) { adj += st.taxSelf; adjTxt.push('+' + st.taxSelf); }
+      if (tgs.length) for (const o of bfCards(s)) {
+        const eff = {};
+        const opp = o.ctrl !== pid;
+        for (const st of (info(s.db, o).statics || [])) {
+          for (const k2 of ['taxCmdr', 'taxSelf', 'costLessSelf', 'costLessSelfAll', 'costLessSelfYou', 'taxSelfAll']) {
+            if (st[k2] == null) continue;
+            if (eff[k2] == null || st.fg) eff[k2] = st[k2];
+          }
           // Capacité accordée à la créature affectée (Jubilant Skybonder) : « Spells your opponents cast that target this creature cost {2} more to cast »
-          if (st.raiseTax && st.raiseAff && st.fg && st.fg.ValidTarget && tgs.some((t) => fgValid(s, o, st.raiseAff, { card: t }) && fgValid(s, t, st.fg.ValidTarget, { card: t }))) { const n0 = +(st.fg.Amount || 1); adj += n0; adjTxt.push('+' + n0); }
-          if (st.costLessSelf && tgs.some((t) => t.id === o.id)) { adj -= st.costLessSelf; adjTxt.push('−' + st.costLessSelf); }
-        } } }
+          if (opp && st.raiseTax && st.raiseAff && st.fg && st.fg.ValidTarget && tgs.some((t) => fgValid(s, o, st.raiseAff, { card: t }) && fgValid(s, t, st.fg.ValidTarget, { card: t }))) { const n0 = +(st.fg.Amount || 1); adj += n0; adjTxt.push('+' + n0); }
+        }
+        if (opp && eff.taxCmdr && tgs.some((t) => t.isCmd && t.ctrl === o.ctrl)) { adj += eff.taxCmdr; adjTxt.push('+' + eff.taxCmdr + ' (Esior)'); }
+        if (opp && eff.taxSelf && tgs.some((t) => t.id === o.id)) { adj += eff.taxSelf; adjTxt.push('+' + eff.taxSelf); }
+        if (opp && eff.costLessSelf && tgs.some((t) => t.id === o.id)) { adj -= eff.costLessSelf; adjTxt.push('−' + eff.costLessSelf); }
+        if (!opp && eff.costLessSelfYou && tgs.some((t) => t.id === o.id)) { adj -= eff.costLessSelfYou; adjTxt.push('−' + eff.costLessSelfYou); }
+        if (eff.taxSelfAll && tgs.some((t) => t.id === o.id)) { adj += eff.taxSelfAll; adjTxt.push('+' + eff.taxSelfAll); }
+        if (eff.costLessSelfAll && tgs.some((t) => t.id === o.id)) { adj -= eff.costLessSelfAll; adjTxt.push('−' + eff.costLessSelfAll); }
+      } }
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     // Affinité accordée par un effet (« The next spell you cast this turn has affinity for artifacts », Saheeli, the Gifted) :
     // le mot-clé Forge « Affinity:X » de l'effet en attente (stkKw) se comporte comme celui imprimé sur la carte.
