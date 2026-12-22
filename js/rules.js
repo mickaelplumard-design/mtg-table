@@ -9556,6 +9556,7 @@
     if (base === 'Revealed$CardPower') return true;
     if (base === 'Remembered$CardManaCost') return true;
     if (base === 'Remembered$DifferentCardManaCost') return true; // Atemsis : nombre de valeurs de mana différentes parmi les cartes retenues
+    if (base === 'Remembered$GreatestCardManaCost') return true; // The Kenriths' Royal Funeral : plus grande valeur de mana parmi les cartes retenues
     { const m = base.match(/^Count\$MostProminentCreatureType (.+)$/); if (m) return fgKnown(m[1]); } // Skemfar Shadowsage
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
     { const m = base.match(/^Targeted\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Agrus Kos, Spirit of Justice : cible « suspect(e) » (SVar:X:Targeted$Valid Card.IsSuspected)
@@ -9954,6 +9955,8 @@
     else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
     else if (base === 'Remembered$DifferentCardManaCost') { // Atemsis : nombre de valeurs de mana différentes parmi les cartes révélées et retenues
       n = new Set(((me && me.fgMem) || []).map((id) => s.cards[id] || lkiOf(s, id)).filter(Boolean).map((c) => (s.db[c.key] || {}).cmc || 0)).size; }
+    else if (base === 'Remembered$GreatestCardManaCost') { // The Kenriths' Royal Funeral : plus grande valeur de mana parmi les cartes retenues
+      for (const id of (me && me.fgMem) || []) { const c = s.cards[id] || lkiOf(s, id); if (c) n = Math.max(n, (s.db[c.key] || {}).cmc || 0); } }
     else if (base === 'TriggerRemembered$Amount') { // nombre de cartes retenues par le déclencheur immédiat (« RememberObjects$ RememberedLKI »)
       n = (it && it.trigAmt != null) ? it.trigAmt : ((it && it.fgMemTrig) ? it.fgMemTrig.length : ((me && me.fgMem) || []).length);
     }

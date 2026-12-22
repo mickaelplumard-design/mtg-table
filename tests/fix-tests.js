@@ -51070,5 +51070,54 @@ t('The Face of Boe : lance un sort avec suspension de la main en payant son coû
   } finally { H.yes = true; }
 });
 
+// The Kenriths' Royal Funeral : à l'arrivée, exiler jusqu'à deux cartes de créature légendaire de son cimetière ;
+// on pioche X cartes et on perd X PV, X = plus grande valeur de mana parmi les cartes exilées de cette façon
+// (SVar:X = Remembered$GreatestCardManaCost, lu par fgAmount sur les cartes retenues par RememberChanged$ True).
+t('The Kenriths’ Royal Funeral : exil de légendaires retenues, pioche et perte de vie = plus grande valeur de mana', () => {
+  const forge = `Name:The Kenriths' Royal Funeral
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters, exile up to two target legendary creature cards from your graveyard. You draw X cards and you lose X life, where X is the greatest mana value among cards exiled this way.
+SVar:TrigExile:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | TargetMin$ 0 | TargetMax$ 2 | ValidTgts$ Creature.Legendary+YouCtrl | SubAbility$ DBDraw | RememberChanged$ True | TgtPrompt$ Select up to two target legendary creature cards in your graveyard
+SVar:DBDraw:DB$ Draw | NumCards$ X | SubAbility$ DBLoseLife
+SVar:DBLoseLife:DB$ LoseLife | LifeAmount$ X | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:X:Remembered$GreatestCardManaCost
+S:Mode$ ReduceCost | ValidCard$ Legendary | Type$ Spell | Activator$ You | Amount$ Y | Description$ Legendary spells you cast cost {1} less to cast for each card exiled with CARDNAME.
+SVar:Y:Count$ValidExile Card.ExiledWithSource`;
+  const db2 = Object.assign({}, db, {
+    trf: { key: 'trf', name: "The Kenriths' Royal Funeral", type: 'Legendary Enchantment', cost: '{2}{W}{B}', cmc: 4,
+      text: "When The Kenriths' Royal Funeral enters, exile up to two target legendary creature cards from your graveyard. You draw X cards and you lose X life, where X is the greatest mana value among cards exiled this way.\nLegendary spells you cast cost {1} less to cast for each card exiled with The Kenriths' Royal Funeral.", forge },
+  });
+  { const cov = MT.Rules.coverage(db2, 'trf');
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps); }
+  const play = (gy) => {
+    const s = H.game(db2);
+    for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'library');
+    const lib0 = s.players.A.zones.library.length, hand0 = s.players.A.zones.hand.length;
+    const rf = H.add(s, 'A', 'trf', 'hand');
+    const ids = gy.map((kk) => H.add(s, 'A', k(kk), 'graveyard'));
+    H.act(s, 'A', { type: 'cast', id: rf, free: true });
+    if (ids.length) H.multiValues = ids;
+    H.resolve(s);
+    H.multiValues = null;
+    return { s, rf, ids, lib0, hand0, lib: s.players.A.zones.library.length, hand: s.players.A.zones.hand.length, life: s.players.A.life };
+  };
+  // 1) deux légendaires au cimetière : Surrak (valeur 5) et Braids (valeur 3) → X = 5 (le plus grand, pas la somme 8)
+  const r1 = play(['Surrak Dragonclaw', 'Braids, Arisen Nightmare']);
+  for (const id of r1.ids) if (H.zone(r1.s, id) !== 'exile') return 'carte non exilée : ' + H.zone(r1.s, id);
+  if (r1.life !== 15) return 'PV = ' + r1.life + ' (15 attendu : X = 5)';
+  if (r1.lib0 - r1.lib !== 5) return 'pioche = ' + (r1.lib0 - r1.lib) + ' (5 attendue)';
+  if (r1.hand - r1.hand0 !== 5) return 'main + ' + (r1.hand - r1.hand0) + ' (5 attendu)';
+  // 2) une seule carte légendaire (Braids, valeur 3) → X = 3
+  const r2 = play(['Braids, Arisen Nightmare']);
+  if (r2.life !== 17) return 'une carte : PV = ' + r2.life + ' (17 attendu : X = 3)';
+  if (r2.lib0 - r2.lib !== 3) return 'une carte : pioche = ' + (r2.lib0 - r2.lib) + ' (3 attendue)';
+  // 3) aucun légendaire au cimetière : X = 0, rien perdu ni pioché
+  const r3 = play([]);
+  if (r3.life !== 20) return 'sans légendaire : PV = ' + r3.life + ' (20 attendu)';
+  if (r3.lib0 !== r3.lib) return 'sans légendaire : bibliothèque modifiée (' + r3.lib0 + ' → ' + r3.lib + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
