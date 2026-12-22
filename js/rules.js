@@ -15493,6 +15493,9 @@
               const tr = { ev: 'F:' + (st.tp.Mode === 'SpellCast' && st.tp.TargetsValid ? 'SpellCastT' : st.tp.Mode), fg: st.tp, f: {}, cond: m ? m[1] : '', eff: m ? m[2] : String(st.tp.TriggerDescription || ''), text: st.tp.TriggerDescription || '', fgx: st.tp.Execute, fgOpt: !!st.tp.OptionalDecider, fgDesc: st.tp.TriggerDescription || '' };
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, once: st.tp.OneOff === 'True' || undefined }, fgTrig: [tr], fgMem: rem.map((c) => c.id), fgImp: imp0 && imp0.length ? imp0 : undefined, chosenCards: ((cardOf(me.id) || me).chosenCards || []).slice(), selfId: me.id, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
+              // Le déclencheur « When you cast a spell this way » (Spell.MayPlaySource) vit sur cet emblème : la
+              // permission posée par le même nœud Effect doit donc nommer CET emblème comme source (castMaySrc).
+              if (!embId) embId = id;
               if (tr.text) L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${tr.text.replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
             }
             if (k === 'reduce') { // emblème : « Artifact spells you cast cost {1} less to cast » (Saheeli, Filigree Master)

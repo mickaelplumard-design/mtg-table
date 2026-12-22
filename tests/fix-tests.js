@@ -53724,5 +53724,48 @@ t('The Infamous Cruelclaw : blessures de combat → exil jusqu’à une carte no
   if ((s.cards[cruel].fgMem || []).length) return 'Remembered non vidé : ' + JSON.stringify(s.cards[cruel].fgMem);
   return true;
 });
+// The Ruinous Powers : entretien → adversaire au hasard, exil de la carte du dessus de sa bibliothèque,
+// permission de la jouer ce tour-ci avec du mana de n'importe quelle couleur (MayPlayIgnoreColor), et
+// déclencheur « When you cast a spell this way, its owner loses life equal to its mana value » porté par
+// l'emblème du nœud Effect Forge (ForgetOnCast$ False, OneOff$ True, ValidSA Spell.MayPlaySource).
+t('The Ruinous Powers : exil au hasard, lancer avec n’importe quel mana → son propriétaire perd sa valeur de mana', () => {
+  const db2 = Object.assign({}, db, {
+    truinous: { key: 'truinous', name: 'The Ruinous Powers', type: 'Enchantment', cost: '{2}{B}{R}', cmc: 4,
+      text: "At the beginning of your upkeep, choose an opponent at random. Exile the top card of that player's library. Until end of turn, you may play that card and you may spend mana as though it were mana of any color to cast it. When you cast a spell this way, its owner loses life equal to its mana value.",
+      forge: "Name:The Ruinous Powers\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigChoose | TriggerDescription$ At the beginning of your upkeep, choose an opponent at random. Exile the top card of that player's library. Until end of turn, you may play that card and you may spend mana as though it were mana of any color to cast it. When you cast a spell this way, its owner loses life equal to its mana value.\nSVar:TrigChoose:DB$ ChoosePlayer | Defined$ You | Choices$ Opponent | Random$ True | SubAbility$ DBExile\nSVar:DBExile:DB$ Dig | Defined$ ChosenPlayer | DigNum$ 1 | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | StaticAbilities$ STPlay | Triggers$ TriggerCastDoM | ForgetOnMoved$ Exile | ForgetOnCast$ False | RememberObjects$ Remembered | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearChosenPlayer$ True | ClearRemembered$ True\nSVar:STPlay:Mode$ Continuous | MayPlay$ True | MayPlayIgnoreColor$ True | Affected$ Card.IsRemembered | AffectedZone$ Exile | Description$ Until end of turn, you may play that card and you may spend mana as though it were mana of any color to cast it.\nSVar:TriggerCastDoM:Mode$ SpellCast | ValidCard$ Card.IsRemembered | ValidSA$ Spell.MayPlaySource | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigLoseLife | OneOff$ True | Secondary$ True | TriggerDescription$ When you cast a spell this way, its owner loses life equal to its mana value.\nSVar:TrigLoseLife:DB$ LoseLife | Defined$ TriggeredCardOwner | LifeAmount$ X\nSVar:X:TriggeredSpellAbility$CardManaCostLKI" },
+  });
+  const s = H.game(db2);
+  H.add(s, 'A', 'truinous', 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'library'); // {1}{G}, valeur de mana 2
+  H.add(s, 'B', k('Island'), 'library');
+  s.turn = { pid: 'A', n: 5, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s);
+  if (!s.players.A.search) return 'aucune fenêtre d’exil ouverte';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: bear });
+  if (H.zone(s, bear) !== 'exile') return 'la carte du dessus n’est pas en exil (zone ' + H.zone(s, bear) + ')';
+  const mp0 = s.cards[bear].mayPlay || {};
+  if (mp0.pid !== 'A' || mp0.anyMana !== true) return 'permission manquante : ' + JSON.stringify(mp0);
+  H.resolve(s); // chaîne de l'effet (emblème + permission)
+  if (!(s.fgEmb || []).some((id) => (s.cards[id].fgTrig || []).some((tr) => tr.ev === 'F:SpellCast'))) return 'déclencheur SpellCast de l’emblème absent';
+  // mana bleu uniquement ({U}{U}) pour un coût {1}{G} : seule la permission « n'importe quelle couleur » l'autorise
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.lands(s, 'A', k('Island'), 2);
+  for (const id of s.players.A.zones.battlefield) if (s.cards[id].key === k('Island')) H.act(s, 'A', { type: 'tapMana', id });
+  if (!MT.Rules.castCheck(s, 'A', bear).ok) return 'lancement refusé malgré la permission : ' + JSON.stringify(MT.Rules.castCheck(s, 'A', bear));
+  MT.Rules.action(s, 'A', { type: 'cast', id: bear });
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'PV de B = ' + s.players.B.life + ' (18 attendu : 20 − valeur de mana 2)';
+  if ((s.fgEmb || []).length) return 'emblème OneOff non retiré : ' + JSON.stringify(s.fgEmb);
+  // négatif : un sort lancé normalement depuis la main ne déclenche pas la perte de vie
+  const fae = H.add(s, 'A', k('Cloud of Faeries'), 'hand'); // {1}{U}
+  H.lands(s, 'A', k('Island'), 2);
+  for (const id of s.players.A.zones.battlefield) if (s.cards[id].key === k('Island') && !s.cards[id].tapped) H.act(s, 'A', { type: 'tapMana', id });
+  s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(s, 'A', { type: 'cast', id: fae });
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'PV de B = ' + s.players.B.life + ' après un sort lancé depuis la main (18 attendu)';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
