@@ -829,26 +829,31 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .ctx .menu-colpick .sw { width: 24px; height: 24px; border-radius: 50%; border: 1px solid #ffffff30; background: var(--c); cursor: pointer; flex: none; }
 .ctx .menu-colpick .sw.on { box-shadow: 0 0 0 2px #fff9; border-color: #fff; }
 /* Réglages (menu ⚙) : panneau plus large, sections nettes, mêmes interrupteurs iPhone et palette perso */
-.ctx.opts { width: min(360px, calc(100vw - 12px)); padding: 8px 8px 10px; border-radius: 16px; border-color: #45505e; }
-.ctx.opts .it { padding: 9px 11px; border-radius: 10px; }
-.ctx.opts .ttl { margin: 2px 2px 2px; padding: 10px 10px 5px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--accent, #5DB36B); border-top: 1px solid #ffffff12; }
-.ctx.opts .ttl:first-child { border-top: 0; padding-top: 6px; }
-.ctx.opts .ttl.sub { border-top: 0; padding-top: 6px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
-.ctx.opts .ttl.fold { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; -webkit-user-select: none; }
-.ctx.opts .ttl.fold:hover { background: #2f3844; border-radius: 10px; }
-.ctx.opts .ttl.fold .chev { flex: 0 0 12px; width: 12px; font-size: 11px; line-height: 1; opacity: .85; transition: transform .15s ease; }
+.ctx.opts { width: min(380px, calc(100vw - 12px)); padding: 6px 6px 8px; border-radius: 16px; border-color: #45505e; }
+.ctx.opts .it { padding: 7px 10px; border-radius: 6px; }
+.ctx.opts .it:hover { background: #2a323d; }
+.ctx.opts .it.on { background: transparent; color: inherit; font-weight: 400; }
+.ctx.opts .ttl { margin: 4px 0 2px; padding: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent, #5DB36B); border-top: 1px solid #ffffff0d; }
+.ctx.opts .ttl:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
+.ctx.opts .ttl.sub { border-top: 0; margin-top: 0; padding: 9px 10px 2px; color: #8f9aa9; font-weight: 700; letter-spacing: .05em; font-size: 10.5px; }
+.ctx.opts .ttl.fold { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; border-radius: 6px; }
+.ctx.opts .ttl.fold:hover { background: #2a323d; }
+.ctx.opts .ttl.fold .ttl-lbl { min-width: 0; }
+.ctx.opts .ttl.fold .chev { flex: 0 0 auto; width: auto; font-size: 10px; line-height: 1; opacity: .6; transition: transform .15s ease; }
 .ctx.opts .ttl.fold.closed .chev { transform: rotate(-90deg); }
-.ctx.opts .ttl.fold.lvl1 { padding: 8px 10px 4px 18px; font-size: 11px; }
-.ctx.opts .ttl.fold.lvl1 .chev { opacity: .65; }
+.ctx.opts .ttl.fold.lvl1 { padding: 9px 10px 2px; font-size: 10.5px; }
 .ctx.opts .ttl.fold.fixe { cursor: default; }
 .ctx.opts .ttl.fold.fixe:hover { background: none; }
-.ctx.opts .it.chk { min-height: 42px; }
-.ctx.opts .it small { line-height: 1.35; }
-.ctx.opts .sep { margin: 3px 8px; background: #ffffff14; }
+.ctx.opts .it.chk { min-height: 38px; flex-wrap: wrap; column-gap: 12px; row-gap: 1px; }
+.ctx.opts .it.chk + .it.chk { box-shadow: inset 0 1px 0 #ffffff09; }
+.ctx.opts .it.chk > span:not(.cbx) { font-weight: 500; line-height: 1.25; }
+.ctx.opts .it.chk.on > span:not(.cbx) { font-weight: 600; }
+.ctx.opts .it small { line-height: 1.3; font-size: 11px; color: #8c97a6; }
+.ctx.opts .sep { margin: 4px 8px; background: #ffffff12; }
 .ctx.opts .menu-colpick { max-width: none; padding: 4px 8px 8px; gap: 0; justify-content: space-between; }
 .ctx.opts .menu-colpick .sw { width: 18px; height: 18px; flex: 0 0 18px; aspect-ratio: 1; }
 html.touch .ctx .it, html.txt-grand .ctx .it { min-height: 40px; }
-html.touch .ctx.opts .it.chk { min-height: 48px; }
+html.touch .ctx.opts .it.chk, html.txt-grand .ctx.opts .it.chk { min-height: 46px; }
 .fbar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .fbar input[type=search] { width: 100%; max-width: 340px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: #10131a; color: inherit; font-size: 13px; }
 .frow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

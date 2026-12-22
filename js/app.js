@@ -6948,7 +6948,7 @@
       if (it.fold) {
         // Sous-menus (niveau 1+) : titres fixes, toujours ouverts, pas rétractables (seuls les menus principaux se plient).
         if ((it.level || 0) >= 1) return `<div class="ttl fold lvl${it.level || 0} sub fixe"><span>${manaTxt(it.label)}</span></div>`;
-        return `<div class="ttl fold lvl${it.level || 0}${it.sub ? ' sub' : ''}${it.open ? '' : ' closed'}" data-fold="${esc(it.fold)}" role="button" tabindex="0"><span class="chev">▾</span><span>${manaTxt(it.label)}</span></div>`;
+        return `<div class="ttl fold lvl${it.level || 0}${it.sub ? ' sub' : ''}${it.open ? '' : ' closed'}" data-fold="${esc(it.fold)}" role="button" tabindex="0"><span class="ttl-lbl">${manaTxt(it.label)}</span><span class="chev">▾</span></div>`;
       }
       if (it.title) return `<div class="ttl ${it.cls || ''}">${esc(it.title)}</div>`;
       if (it.row) {
@@ -6984,22 +6984,21 @@
     const items = [];
     items.push(fold('aff', '🖥 Affichage', 0));
     if (optFoldOpen('aff')) {
-      items.push(fold('aff.zoom', '🔍 Zoom', 1, true));
+      items.push(fold('aff.zoom', 'Zoom', 1, true));
       if (optFoldOpen('aff.zoom')) {
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
         items.push({ check: LS.get('mt.artArrows', true), label: 'Changer d’illustration avec les flèches', hint: 'Avec ← → sur une carte affichée en grand.', fn: () => LS.set('mt.artArrows', !LS.get('mt.artArrows', true)) });
       }
       // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
       const gr = LS.get('mt.txtSize', 'normal') === 'grand';
-      items.push(fold('aff.txt', '🔠 Taille du texte', 1, true));
+      items.push(fold('aff.txt', 'Taille du texte', 1, true));
       if (optFoldOpen('aff.txt')) {
-        items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'La taille d’origine : journal, listes du salon et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
-        items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Agrandit le journal, les rappels, la pile, les listes du salon et de la bibliothèque, et les fenêtres : plus lisible sur un grand écran ou de loin.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
+        items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'Taille d’origine.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
+        items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Plus lisible : journal, fenêtres et listes.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
       }
     }
     // Ma couleur : la palette du salon (masquée en cours de partie)
     if (!enJeu) {
-      if (items.length) items.push('-');
       items.push(fold('color', '🎨 Ma couleur', 0));
       if (optFoldOpen('color')) {
         const myN = majPseudo((LS.get('mt.name', '') || '').trim());
@@ -7008,46 +7007,45 @@
       }
     }
     if (inGame) {
-      if (items.length) items.push('-');
       items.push(fold('play', '🎲 Plateau et tour', 0));
       if (optFoldOpen('play')) {
-        items.push(fold('play.hatch', '▨ Hachures du tour en cours', 1, true));
+        items.push(fold('play.hatch', 'Hachures du tour en cours', 1, true));
         if (optFoldOpen('play.hatch')) {
           const hatch = LS.get('mt.hatch', 'all');
-          items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
-          items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
-          items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
+          items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
+          items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Seulement sur le bandeau du joueur actif.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
+          items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Bandeau et plateau (par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
         }
         // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
         const modeNow = LS.get('mt.pmode', (me() && me().pmode) || 'auto');
         const full = modeNow === 'full', idle = modeNow === 'idle';
         const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
-        items.push(fold('play.pause', '⏸ Quand le jeu s’arrête pour toi', 1, true));
+        items.push(fold('play.pause', 'Quand le jeu s’arrête pour toi', 1, true));
         if (optFoldOpen('play.pause')) {
-          items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
-          items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
-          items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
+          items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Hors de ton tour, le jeu ne s’arrête jamais.', fn: () => setMode(idle ? 'auto' : 'idle') });
+          items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité ou réponse à un sort.', fn: () => setMode('auto') });
+          items.push({ check: full, cls: 'radio', label: 'Partout : à chaque priorité', hint: 'À chaque étape et chaque sort.', fn: () => setMode('full') });
         }
       }
       // Menu séparé pour le tri des plateaux
       items.push(fold('sort', '▦ Tri des plateaux', 0));
       if (optFoldOpen('sort')) {
         const setSort = (v) => { autoSortOn = v; LS.set('mt.autoSort', v); renderGame(); };
-        items.push({ check: autoSortOn, cls: 'radio', label: 'Automatique : rangé par type', hint: 'Créatures, autres permanents et terrains sont rangés en rangées à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires.', fn: () => setSort(true) });
-        items.push({ check: !autoSortOn, cls: 'radio', label: 'Manuel : garder les positions d’origine', hint: 'Les cartes restent où elles ont été placées sur le plateau.', fn: () => setSort(false) });
+        items.push({ check: autoSortOn, cls: 'radio', label: 'Automatique : rangé par type', hint: 'Créatures, permanents et terrains rangés par type, sans chevauchement.', fn: () => setSort(true) });
+        items.push({ check: !autoSortOn, cls: 'radio', label: 'Manuel : garder les positions d’origine', hint: 'Garde les positions d’origine.', fn: () => setSort(false) });
       }
       // Menu séparé pour les sources qui paient les sorts
       items.push(fold('pay', '💧 Sources pour payer', 0));
       if (optFoldOpen('pay')) {
         const pm = payMode();
         const setPay = (m) => LS.set('mt.payMode', m);
-        items.push({ check: pm === 'smart', cls: 'radio', label: 'Demander s’il y a plusieurs choix', hint: 'Le jeu paie automatiquement quand une seule combinaison de sources est possible. S’il y a plusieurs façons de payer, il demande quelles sources engager.', fn: () => setPay('smart') });
-        items.push({ check: pm === 'always', cls: 'radio', label: 'Toujours demander', hint: 'Ouvre la fenêtre avant chaque sort pour cocher les sources à engager, même s’il n’y a qu’une seule façon de payer.', fn: () => setPay('always') });
-        items.push({ check: pm === 'auto', cls: 'radio', label: 'Toujours automatique', hint: 'Le jeu choisit seul les sources à engager.', fn: () => setPay('auto') });
+        items.push({ check: pm === 'smart', cls: 'radio', label: 'Demander s’il y a plusieurs choix', hint: 'Automatique s’il n’y a qu’une façon de payer ; sinon, demande.', fn: () => setPay('smart') });
+        items.push({ check: pm === 'always', cls: 'radio', label: 'Toujours demander', hint: 'Demande les sources avant chaque sort.', fn: () => setPay('always') });
+        items.push({ check: pm === 'auto', cls: 'radio', label: 'Toujours automatique', hint: 'Le jeu choisit toujours seul.', fn: () => setPay('auto') });
       }
     }
     // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
-    items.push('-', { label: '↺ Rétablir l’affichage (zoom de la page)', close: true, fn: () => resetPageZoom() });
+    items.push('-', { label: '↺ Rétablir l’affichage', close: true, fn: () => resetPageZoom() });
     return items;
   }
   function rerendreOptions() {
