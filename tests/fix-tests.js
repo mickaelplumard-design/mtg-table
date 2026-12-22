@@ -51607,5 +51607,133 @@ t('Copie (Spark Double) : le déclencheur d’arrivée Forge de la carte copiée
   return true;
 });
 
+t('Carpet of Flowers : X manas d’une seule couleur selon les îles de l’adversaire ciblé', () => {
+  const eff = "if you haven't added mana with this ability this turn, you may add X mana of any one color, where X is the number of Islands target opponent controls";
+  const trig = 'At the beginning of each of your main phases, ' + eff;
+  const cdb = Object.assign({}, db, {
+    carpet: { name: 'Carpet of Flowers', type: 'Enchantment', cost: '{G}', cmc: 1, text: trig + '.',
+      forge: [
+        'Name:Carpet of Flowers', 'ManaCost:G', 'Types:Enchantment',
+        'T:Mode$ Phase | Phase$ Main1,Main2 | ValidPlayer$ You | OptionalDecider$ You | TriggerZones$ Battlefield | Execute$ TrigMana | ResolvedLimit$ 1 | TriggerDescription$ ' + trig + '.',
+        'SVar:TrigMana:DB$ TargetOnly | ValidTgts$ Opponent | IsCurse$ True | SubAbility$ DBMana',
+        'SVar:DBMana:DB$ Mana | Amount$ NumManaMax | Produced$ Any',
+        'SVar:NumManaMax:Count$Valid Island.TargetedPlayerCtrl',
+      ].join('\n') },
+  });
+  const cov = MT.Rules.coverage(cdb, 'carpet');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture incomplète : ' + JSON.stringify(cov);
+  const mk = (islandsB) => {
+    const s = H.game(cdb); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', 'carpet', 'battlefield');
+    H.add(s, 'A', k('Island'), 'battlefield'); // nos propres îles ne comptent pas
+    for (let i = 0; i < islandsB; i++) H.add(s, 'B', k('Island'), 'battlefield');
+    return s;
+  };
+  const fire = (s, step) => { s.turn.step = step; MT.Rules._fg.fire(s, 'F:Phase', { step, pid: 'A' }); };
+  const targetB = (s) => {
+    const it = s.stack.find((x) => x.trig);
+    if (!it || !it.needT || it.nT !== 1) return null;
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+    if (cands.length !== 1 || cands[0].pid !== 'B') return { bad: JSON.stringify(cands) };
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    return it;
+  };
+  // 1) accepter en main1 : 2 manas d'une seule couleur, puis rien en main2
+  let s = mk(2); fire(s, 'main1');
+  let it = targetB(s);
+  if (!it || it.bad) return 'ciblage main1 : ' + (it ? it.bad : 'déclencheur ou cible manquants');
+  H.pickValue = 'G'; H.resolve(s); H.pickValue = null;
+  const pool = s.players.A.pool || {};
+  if (pool.G !== 2 || Object.keys(pool).some((col) => col !== 'G')) return 'réserve après acceptation : ' + JSON.stringify(pool);
+  fire(s, 'main2');
+  if (s.stack.length) return 'le déclencheur se répète en main2 après avoir ajouté du mana';
+  // 2) refuser en main1 : main2 propose à nouveau, et accepte
+  s = mk(2); fire(s, 'main1');
+  it = targetB(s);
+  if (!it || it.bad) return 'ciblage refus : ' + (it ? it.bad : 'déclencheur ou cible manquants');
+  H.yes = false; H.resolve(s); H.yes = true;
+  if (s.players.A.pool) return 'refus : du mana a été ajouté';
+  fire(s, 'main2');
+  it = targetB(s);
+  if (!it || it.bad) return 'refus en main1 : main2 ne redéclenche pas';
+  H.pickValue = 'U'; H.resolve(s); H.pickValue = null;
+  if ((s.players.A.pool || {}).U !== 2) return 'réserve après acceptation en main2 : ' + JSON.stringify(s.players.A.pool);
+  // 3) aucune île adverse : X = 0, aucun mana et aucune question de couleur
+  s = mk(0); fire(s, 'main1');
+  it = targetB(s);
+  if (!it || it.bad) return 'ciblage zéro : ' + (it ? it.bad : 'déclencheur ou cible manquants');
+  H.pickValue = 'R'; H.resolve(s); H.pickValue = null;
+  if (s.players.A.pool && Object.keys(s.players.A.pool).length) return '0 île : mana ajouté ' + JSON.stringify(s.players.A.pool);
+  return true;
+});
+
+// Count$Valid …TargetedPlayerCtrl : les permanents de TOUS les joueurs ciblés comptent (une cible multiple n'a pas de « premier » joueur)
+t('TargetedPlayerCtrl : deux joueurs ciblés, jetons = créatures des deux joueurs', () => {
+  const cdb = Object.assign({}, db, {
+    ccSonde: { key: 'ccSonde', name: 'Sonde des Coppercoats', type: 'Sorcery', cost: '{W}', cmc: 1,
+      text: 'Choose any number of target opponents. Create X 1/1 white Human Soldier creature tokens, where X is the number of creatures those opponents control.',
+      forge: [
+        'Name:Sonde des Coppercoats', 'ManaCost:W', 'Types:Sorcery',
+        'A:SP$ Token | TokenAmount$ X | TokenScript$ w_1_1_human_soldier | TokenOwner$ You | ValidTgts$ Opponent | TargetMin$ 0 | TargetMax$ 2 | SpellDescription$ Choose any number of target opponents. Create X 1/1 white Human Soldier creature tokens, where X is the number of creatures those opponents control.',
+        'SVar:X:Count$Valid Creature.TargetedPlayerCtrl',
+      ].join('\n') },
+  });
+  const s = H.game3(cdb);
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { W: 9, C: 9 };
+  const id = H.add(s, 'A', 'ccSonde', 'hand');
+  H.act(s, 'A', { type: 'cast', id });
+  const st = s.stack.find((x) => x.kind === 'spell');
+  if (!st) return 'le sort n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  const un = s.players.A.zones.battlefield.map((i) => s.cards[i]).filter((c) => c && c.token).length;
+  if (un !== 2) return 'une cible : jetons = ' + un + ' (2 attendus)';
+  const s2 = H.game3(cdb);
+  H.add(s2, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s2, 'C', k('Grizzly Bears'), 'battlefield');
+  s2.players.A.pool = { W: 9, C: 9 };
+  const id2 = H.add(s2, 'A', 'ccSonde', 'hand');
+  H.act(s2, 'A', { type: 'cast', id: id2 });
+  const st2 = s2.stack.find((x) => x.kind === 'spell');
+  if (!st2) return 'deux cibles : le sort n’est pas sur la pile';
+  H.act(s2, 'A', { type: 'setTargets', sid: st2.sid, targets: [{ pid: 'B' }, { pid: 'C' }] });
+  H.resolve(s2);
+  const logs = s2.log.map((l) => l.msg || '');
+  if (logs.some((m) => /À faire à la main/.test(m))) return 'ligne ✋ : ' + JSON.stringify(logs.slice(-5));
+  const toks = s2.players.A.zones.battlefield.map((i) => s2.cards[i]).filter((c) => c && c.token).length;
+  if (toks !== 3) return 'deux cibles : jetons = ' + toks + ' (3 attendus : 2 + 1)';
+  return true;
+});
+// Animate : une capacité de mana accordée avec Amount$ 2 doit donner DEUX manas d'une seule couleur
+// (le texte accordé « Add one mana of any color. » ne peut pas contredire Amount$).
+t('Animate : capacité de mana accordée Amount$ 2 → deux manas d’une seule couleur', () => {
+  const cdb = Object.assign({}, db, {
+    animMana: { key: 'animMana', name: 'Sonde animation de mana', type: 'Sorcery', cost: '{1}{G}', cmc: 2,
+      text: 'Target artifact you control has "{T}: Add two mana of any one color."',
+      forge: [
+        'Name:Sonde animation de mana', 'ManaCost:1 G', 'Types:Sorcery',
+        'A:SP$ Animate | ValidTgts$ Artifact.YouCtrl | Abilities$ AnyMana | SpellDescription$ Target artifact you control has "{T}: Add two mana of any one color."',
+        'SVar:AnyMana:AB$ Mana | Cost$ T | Produced$ Any | Amount$ 2',
+      ].join('\n') },
+  });
+  const cov = MT.Rules.coverage(cdb, 'animMana');
+  if (cov.manual.length || cov.trigUnknown.length || cov.other.length) return 'couverture incomplète : ' + JSON.stringify(cov);
+  const s = H.game(cdb); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const art = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const sp = H.add(s, 'A', 'animMana', 'hand');
+  s.stack.push({ kind: 'spell', sid: 'sA', key: 'animMana', ctrl: 'A', cardId: sp, text: cdb.animMana.text, targets: [{ id: art }] });
+  s.players.A.zones.hand = s.players.A.zones.hand.filter((x) => x !== sp);
+  H.yes = true; H.pickValue = 'G'; H.resolve(s); H.pickValue = null;
+  const acts = MT.Rules.info(s.db, s.cards[art]).acts || [];
+  const idx = acts.length - 1;
+  if (idx < 1 || !acts[idx].mana) return 'capacité de mana accordée absente : ' + JSON.stringify(acts.map((a) => a.effect));
+  H.act(s, 'A', { type: 'activate', id: art, idx, color: 'G' });
+  const pool = s.players.A.pool || {};
+  if (pool.G !== 2 || Object.keys(pool).some((col) => pool[col] && col !== 'G')) return 'réserve après activation (' + JSON.stringify(acts[idx].effect) + ') : ' + JSON.stringify(pool);
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

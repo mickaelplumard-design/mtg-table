@@ -446,8 +446,16 @@
         return null;
       });
       if (!cost.length || cm.some((x) => x == null)) return null;
-      const eff = /^Any$/.test(prod) ? 'Add one mana of any color.' : 'Add ' + prod.split(' ').map((x) => '{' + x + '}').join('');
-      const acts = parseActs(cm.join(', ') + ': ' + (a.SpellDescription || eff));
+      // Amount$ fait foi sur la quantité produite par la capacité accordée (ex. Animate + « AB$ Mana | Amount$ 2 » :
+      // deux manas d'une seule couleur). Le SpellDescription n'est gardé que s'il produit déjà ce nombre d'unités.
+      const amtN = /^\d+$/.test(String(a.Amount || '').trim()) ? +a.Amount : 1;
+      const numW = (n) => ({ 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' })[n] || String(n);
+      const eff = /^Any$/.test(prod)
+        ? (amtN > 1 ? `Add ${numW(amtN)} mana of any one color.` : 'Add one mana of any color.')
+        : 'Add ' + Array(Math.max(1, amtN)).fill(prod.split(' ').map((x) => '{' + x + '}').join('')).join('');
+      let txtM = a.SpellDescription ? String(a.SpellDescription) : eff;
+      if (amtN > 1) { const pu = parseManaEffect(txtM); if (!pu || pu.length !== amtN) txtM = eff; }
+      const acts = parseActs(cm.join(', ') + ': ' + txtM);
       if (!acts.length) return null;
       out.push(...acts);
     }
@@ -5171,6 +5179,11 @@
     const s0 = String(e).split('.')[0].trim();
     let m;
     if (/^add one mana of any (color|type)/i.test(s0)) return [ALL5.slice()];
+    // « Add two/three/N mana of any one color » ou « of any color » : N manas d'une seule couleur au choix
+    if ((m = s0.match(/^add (\d+|one|two|three|four|five|six|seven|eight|nine|ten) mana of any (?:one )?colou?r\b/i))) {
+      const n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[String(m[1]).toLowerCase()] || +m[1];
+      if (n > 0) return Array.from({ length: n }, () => ALL5.slice());
+    }
     if (/^add x mana of any one color, where x is 1 plus the exiled creature's mana value/i.test(s0)) return [ALL5.slice()];
     if (/^add x mana in any combination of colors\.?$/i.test(s0)) return [ALL5.slice()];
     if (/^add \{([WUBRGC])\} for each storage counter removed this way/i.test(s0)) return [['C']];
@@ -16397,6 +16410,7 @@
           if (p.PersistentMana === 'True' && s.turn) s.players[ctrl].keepMana = s.turn.n; // le mana reste jusqu'à la fin du tour (Neheb, Klauth)
           if (p.CombatMana === 'True' && s.turn) s.players[ctrl].keepManaC = s.turn.n; // … jusqu'à la fin du combat (Avatar Roku)
           const n = p.Amount ? amt('Amount') : 1;
+          if (!(n > 0)) break; // X = 0 (Carpet of Flowers sans île) : aucun mana, aucune question
           // « Add one mana of the chosen color » (Caged Sun) : la couleur choisie du permanent source
           const pp = /^Chosen(Color)?$/.test(String(p.Produced)) ? (me.chosenColor || '') : String(p.Produced);
           if (/^Chosen/.test(String(p.Produced)) && !pp) break;
@@ -16409,7 +16423,8 @@
             break;
           }
           const cmb = String(pp).match(/^Combo ([WUBRG](?: [WUBRG])+)$/); // « Add {R} or {G} »
-          const txt = cmb ? Array(n).fill('Add ' + cmb[1].split(' ').map((x) => '{' + x + '}').join(' or ') + '.').join(' ') : /Any/.test(pp) ? Array(n).fill('Add one mana of any color.').join(' ') : 'Add ' + Array(n).fill(String(pp).split(' ').map((x) => '{' + x + '}').join('')).join('') + '.';
+          // « Add X mana of any ONE color » : une seule couleur choisie, X manas ajoutés (Carpet of Flowers)
+          const txt = cmb ? Array(n).fill('Add ' + cmb[1].split(' ').map((x) => '{' + x + '}').join(' or ') + '.').join(' ') : /Any/.test(pp) ? (n > 1 ? `Add ${n} mana of any color.` : 'Add one mana of any color.') : 'Add ' + Array(n).fill(String(pp).split(' ').map((x) => '{' + x + '}').join('')).join('') + '.';
           applyEffects(s, Object.assign({}, it, { targets: [] }), txt, me);
           break;
         }
@@ -19882,6 +19897,13 @@
         const cols = ['W', 'U', 'B', 'R', 'G'];
         addPick(s, ctrl, 'Quelle couleur de mana ajouter à ta réserve ?', cols, { op: 'manaAny' }, it.key, 0,
           ['blanc', 'bleu', 'noir', 'rouge', 'vert']);
+      }],
+      // « Add X mana of any one color » : un seul choix de couleur pour les X manas (ses sorts / effets Forge)
+      [/^(?:you )?add NW mana of any(?: one)? colou?r\.?$/i, (m) => {
+        const n = N(m[1], it); if (!(n > 0)) return;
+        const cols = ['W', 'U', 'B', 'R', 'G'];
+        addPick(s, ctrl, n > 1 ? `Quelle couleur de mana ajouter à ta réserve ? (${n} manas)` : 'Quelle couleur de mana ajouter à ta réserve ?',
+          cols, { op: 'manaAny', n }, it.key, 0, ['blanc', 'bleu', 'noir', 'rouge', 'vert']);
       }],
       // « exile the top card of your library » (Rasebroussailles d'Évendo) : on mémorise le lien avec la source
       // · variante « face down and look at it » (Ugin, the Ineffable) : la carte reste connue du propriétaire seulement
@@ -26038,13 +26060,14 @@
         sba(s);
       }
     }
-    if (o.op === 'manaAny') { // couleur choisie : un mana de cette couleur dans la réserve
+    if (o.op === 'manaAny') { // couleur choisie : N manas de cette couleur dans la réserve
       const col = String(value || '').toUpperCase().charAt(0);
+      const cnt = Math.max(1, o.n || 1);
       const pp = s.players[ch.pid];
       if (pp && 'WUBRG'.includes(col)) {
         pp.pool = Object.assign({}, pp.pool || {});
-        pp.pool[col] = (pp.pool[col] || 0) + 1;
-        L(s, ch.pid, `${pn(s, ch.pid)} ajoute un mana {${col}} à sa réserve.`);
+        pp.pool[col] = (pp.pool[col] || 0) + cnt;
+        L(s, ch.pid, cnt === 1 ? `${pn(s, ch.pid)} ajoute un mana {${col}} à sa réserve.` : `${pn(s, ch.pid)} ajoute ${cnt} manas {${col}} à sa réserve.`);
       }
     }
     if (o.op === 'station') { // la créature choisie est engagée pour la station
