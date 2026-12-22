@@ -1114,7 +1114,8 @@
         }
         // « Land.nonChosenCard » / « Creature.!ChosenCard » (Planetary Annihilation, Slaughter the Strong)
         // L'emblème créé par un effet ne porte pas la carte choisie : elle vit sur sa source (selfId).
-        const chCard = (src && (src.chosenCards || (src.selfId && s.cards[src.selfId] && s.cards[src.selfId].chosenCards))) || [];
+        // lkiChosen : la source a quitté le champ (Dauntless Bodyguard, sacrifiée en coût).
+        const chCard = (src && (src.chosenCards || src.lkiChosen || (src.selfId && s.cards[src.selfId] && s.cards[src.selfId].chosenCards))) || [];
         if (x === 'nonChosenCard') { return !chCard.includes(c.id); }
         if (x === 'ChosenCard' || x === 'ChosenCardStrict') { return chCard.includes(c.id); }
         if (x === 'NotDefinedTargeted' || /^powerLT/.test(x)) return true; // filtré plus finement dans ChooseCard (Kamiz)
@@ -12486,7 +12487,7 @@
             } }
           switch (d0.replace(/\.withoutSuspend$/i, '')) { // « Remembered.withoutSuspend » : propriété de filtre Forge (Taigam)
             case 'You': add({ pid: ctrl }); break;
-            case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
+            case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || (cardOf(me.id) || me).lkiChosen || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
             // « RememberObjects$ ChosenCardController » (Orzhov Advokist) : les joueurs qui ont choisi une carte
             case 'ChosenCardController': { const seen = new Set(); ((cardOf(me.id) || me).chosenCards || []).forEach((id) => { const cc = cardOf(id); if (cc && cc.ctrl && !seen.has(cc.ctrl)) { seen.add(cc.ctrl); add({ pid: cc.ctrl }); } }); break; }
             case 'TriggeredSpellAbility': case 'TriggeredSourceSA': case 'Spawner>TriggeredSpellAbility': add(it.ctxSid && s.stack.some((y) => y.sid === it.ctxSid) ? { sid: it.ctxSid } : null); break;
@@ -13560,7 +13561,7 @@
         case 'Cleanup':
           if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; me.fgMemP = []; }
           if (p.ClearImprinted) { const hsC = cardOf(me.id) || me; for (const oid of (hsC.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id) oc.mayPlay = null; } hsC.fgImp = []; } // Mimic Vat : les anciennes empreintes retournent au cimetière
-          if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
+          if (p.ClearChosenCard === 'True') { const bo = cardOf(me.id) || me; bo.chosenCards = []; bo.lkiChosen = null; } // Kamiz : la carte choisie n'est plus retenue
           if (p.ClearChosenColor === 'True') { const cc0 = cardOf(me.id) || me; cc0.chosenColor = null; cc0.chosenColors = null; } // Skrelv : la couleur choisie ne sert plus
           if (p.ClearNamedCard === 'True') { (cardOf(me.id) || me).namedCard = null; } // Sphinx Ambassador : le nom choisi ne sert plus
           if (p.ClearChosenPlayer === 'True') { const cc1 = cardOf(me.id) || me; cc1.chosenPlayer = null; if (me.chosenPlayer !== undefined) me.chosenPlayer = null; it.chosenPlayer = null; } // Territorial Hellkite : plus de joueur choisi (tirage au hasard suivant)
@@ -19670,8 +19671,12 @@
         const ks = m[1].toLowerCase().replace(/ and /g, ',').split(/,\s*/).filter(Boolean);
         grantKw(c, ks.join(', ')); L(s, ctrl, `§0 gagne ${m[1]} jusqu'à la fin du tour.`, [c.key]);
       }],
-      [/^(?:it|that creature|CARDNAME|that token) gains? ([a-z' -]+?)(?: until end of turn)?$/, (m) => {
-        const c = refCard() || self(); if (!c) return false;
+      [/^(?:it|that creature|CARDNAME|that token|the chosen creature) gains? ([a-z' -]+?)(?: until end of turn)?$/, (m) => {
+        const chosen = /^the chosen creature\b/i.test(m[0]);
+        const me0 = chosen && (src || (it.srcId && s.cards[it.srcId]));
+        const chId = me0 && ((me0.chosenCards && me0.chosenCards[0]) || (me0.lkiChosen && me0.lkiChosen[0]));
+        const c = chosen ? (chId && s.cards[chId] && zoneOf(s, chId) === 'battlefield' ? s.cards[chId] : null) : (refCard() || self());
+        if (!c) return false;
         const kw = {};
         for (const w of m[1].split(/,? and |, /).map((x) => x.trim())) {
           const k = KW.find((x) => x === w || w.startsWith(x + ' '));
@@ -23924,6 +23929,12 @@
         const lab = (k) => { const x2 = KW_FR[k] || k; return x2.charAt(0).toUpperCase() + x2.slice(1); };
         addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis une capacité (1/2)`, abs, { op: 'chooseKw', id: c.id, list: abs, second: false }, c.key, 0, abs.map(lab));
       } } }
+    // « As this creature enters, choose another creature you control » (Dauntless Bodyguard, Tyrannical Pitlord),
+    // joué sur le texte seul : le choix est retenu dans chosenCards, relu par « the chosen creature … » ensuite.
+    if (s.phase === 'game' && c.ctrl && !(c.chosenCards || []).length && !/^K:ETBReplacement:/m.test(String((s.db[c.key] || {}).forge || '')) && /^as (?:cardname|this (?:creature|permanent|artifact|enchantment|land)) enters, choose another creature you control\.?$/im.test(info(s.db, c).text || '')) {
+      const cands = bfCards(s).filter((o) => o.id !== c.id && o.ctrl === c.ctrl && isCreature(s.db, o));
+      if (cands.length) addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis une autre créature que tu contrôles.`, cands.map((o) => o.id), { op: 'chosenOnEnter', card: c.id }, c.key, 0, cands.map((o) => St().cardName(s, o)));
+    }
     // « As CARDNAME enters, choose … » : remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>)
     let forgeChoseCreatureType = false, etbAnim = null;
     if (s.phase === 'game' && c.ctrl && !c.etbDone) {
@@ -25833,6 +25844,10 @@
     }
     if (o.op === 'choosePlayerOnEnter') { // Stuffy Doll : joueur choisi à l'arrivée
       const cc = s.cards[o.card]; if (cc && s.players[value]) { cc.chosenPlayer = value; L(s, ch.pid, `§0 a choisi ${pn(s, value)}.`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'chosenOnEnter') { // Dauntless Bodyguard : « choose another creature you control »
+      const cc = s.cards[o.card]; if (cc && s.cards[value]) { cc.chosenCards = [value]; L(s, ch.pid, `§0 désigne §1.`, [cc.key, s.cards[value].key]); }
       return true;
     }
     if (o.op === 'vowPick') { // Promise of Loyalty : marqueur vow + sacrifice des autres créatures

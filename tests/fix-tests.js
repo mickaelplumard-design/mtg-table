@@ -55211,5 +55211,56 @@ t('Friday — Dark Apostle : cascade au prochain sort non-créature du tour, pas
   return true;
 });
 
+// Friday — Dauntless Bodyguard : « As this creature enters, choose another creature you control. / Sacrifice this
+// creature: The chosen creature gains indestructible until end of turn. » La source sacrifiée en COÛT quitte le
+// champ de bataille : moveCard effaçait chosenCards sans LKI, donc « Defined$ Valid Card.ChosenCardStrict » ne
+// trouvait plus la créature désignée et la capacité se résolvait dans le vide (aucune erreur, aucun journal).
+// La carte choisie est conservée en lkiChosen pour la résolution ; le chemin texte seul (sans Forge) est couvert.
+const dbgKey = 'test-dauntless-bodyguard';
+const dbgText = 'As this creature enters, choose another creature you control.\nSacrifice this creature: The chosen creature gains indestructible until end of turn.';
+const dbgForge = [
+  'Name:Dauntless Bodyguard',
+  'K:ETBReplacement:Other:ChooseC',
+  'SVar:ChooseC:DB$ ChooseCard | Defined$ You | Choices$ Creature.YouCtrl+Other | AILogic$ AtLeast1 | Mandatory$ True | SpellDescription$ As CARDNAME enters, choose another creature you control.',
+  'A:AB$ Pump | Cost$ Sac<1/CARDNAME> | Defined$ Valid Card.ChosenCardStrict | KW$ Indestructible | SubAbility$ DBCleanup | SpellDescription$ The chosen creature gains indestructible until end of turn.',
+  'SVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True'
+].join('\n');
+const dbgBase = { key: dbgKey, name: 'Dauntless Bodyguard', nameFr: null, type: 'Creature — Human Knight', cost: '{W}', cmc: 1, text: dbgText, textFr: null, power: '2', toughness: '1', layout: 'normal', img: null };
+const dbgDb = { ...db, [dbgKey]: Object.assign({}, dbgBase, { forge: dbgForge }) };
+const dbgDbNoForge = { ...db, [dbgKey]: dbgBase };
+
+t('Friday — Dauntless Bodyguard : sacrifiée en coût, la créature désignée gagne l’indestructible (Forge + texte seul)', () => {
+  const run = (d, answerChosen) => {
+    const s = H.game(d);
+    const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const id = H.add(s, 'A', dbgKey, 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    answerChosen(s, b2);
+    H.resolve(s);
+    if (H.zone(s, id) !== 'battlefield') return { err: 'n’est pas arrivée sur le champ : ' + H.zone(s, id) };
+    if (!(s.cards[id].chosenCards || []).includes(b2)) return { err: 'choix non retenu : ' + JSON.stringify(s.cards[id].chosenCards) };
+    const res = MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 });
+    H.resolve(s);
+    if (!res) return { err: 'activation refusée' };
+    if (H.zone(s, id) !== 'graveyard') return { err: 'sacrifiée en coût : zone ' + H.zone(s, id) };
+    if (!MT.Rules.kwOf(s, s.cards[b2]).indestructible) return { err: 'la créature choisie n’a pas l’indestructible : ' + JSON.stringify(MT.Rules.kwOf(s, s.cards[b2])) + ' | ' + H.log(s, 4) };
+    if (MT.Rules.kwOf(s, s.cards[b1]).indestructible) return { err: 'l’autre créature ne doit pas recevoir l’indestructible' };
+    return { s, b1, b2 };
+  };
+  const a = run(dbgDb, (s, chosen) => { H.multiValues = [chosen]; });
+  H.multiValues = null;
+  if (a.err) return 'Forge : ' + a.err;
+  H.nextTurn(a.s);
+  if (MT.Rules.kwOf(a.s, a.s.cards[a.b2]).indestructible) return 'Forge : l’indestructible devait expirer à la fin du tour';
+  const cov = MT.Rules.coverage(dbgDbNoForge, dbgKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture texte seul : ' + JSON.stringify(gaps);
+  const b = run(dbgDbNoForge, (s, chosen) => { H.pickValue = chosen; });
+  H.pickValue = null;
+  if (b.err) return 'texte seul : ' + b.err;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
