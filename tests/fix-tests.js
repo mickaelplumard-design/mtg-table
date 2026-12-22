@@ -50856,5 +50856,40 @@ t('Friday — Tempting Wurm : chaque adversaire pose toute sa main valide, l’u
   return true;
 });
 
+// The Belligerent : à l'attaque, crée un Trésor puis donne jusqu'à la fin du tour le droit de regarder le dessus
+// de sa bibliothèque et d'y jouer des terrains et lancer des sorts (statique MayLookAt/MayPlay portée par un
+// effet Forge, sans carte mémorisée) — la permission tombe au tour suivant.
+t('The Belligerent : à l’attaque, jouer le dessus de la bibliothèque jusqu’à la fin du tour seulement', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'the-belligerent-test';
+  db2[key] = { key, name: 'The Belligerent', nameFr: 'Le Belligérant', type: 'Legendary Artifact — Vehicle', cost: '{2}{U}{R}', cmc: 4,
+    power: '5', toughness: '5', text: 'Whenever The Belligerent attacks, create a Treasure token. Until end of turn, you may look at the top card of your library any time, and you may play lands and cast spells from the top of your library.\nCrew 3',
+    forge: 'Name:The Belligerent\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ Whenever CARDNAME attacks, create a Treasure token. Until end of turn, you may look at the top card of your library any time, and you may play lands and cast spells from the top of your library.\nSVar:TrigToken:DB$ Token | TokenScript$ c_a_treasure_sac | TokenOwner$ You | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | StaticAbilities$ StaticMayLookAndPlay\nSVar:StaticMayLookAndPlay:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | MayLookAt$ You | MayPlay$ True | Description$ You may look at the top card of your library any time, and you may play lands and cast spells from the top of your library.\nK:Crew:3' };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bel = H.add(s, 'A', key, 'battlefield');
+  const topId = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.cards[topId].hidden = true;
+  const lib = s.players.A.zones.library; lib.splice(lib.indexOf(topId), 1); lib.unshift(topId);
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[bel], pid: 'A' });
+  H.resolve(s, 12);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c && c.token && /Treasure/i.test(String(c.key)));
+  if (!tok) return 'le jeton Trésor n’est pas créé';
+  const rm = MT.Rules.ruleMods(s, 'A');
+  if (!rm.topAll || !rm.lookTop) return 'le dessus de la bibliothèque n’est pas ouvert ce tour-ci : ' + JSON.stringify({ topAll: rm.topAll, lookTop: rm.lookTop });
+  if (MT.Rules.ruleMods(s, 'B').topAll) return 'la permission ne doit pas bénéficier à l’adversaire';
+  s.players.A.pool = { G: 3 };
+  const chk = MT.Rules.castCheck(s, 'A', topId);
+  if (!chk.ok) return 'la créature du dessus n’est pas lançable : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: topId }); H.resolve(s);
+  if (H.zone(s, topId) !== 'battlefield') return 'la créature du dessus n’est pas arrivée en jeu';
+  H.nextTurn(s);
+  if (MT.Rules.ruleMods(s, 'A').topAll) return 'la permission devait expirer à la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

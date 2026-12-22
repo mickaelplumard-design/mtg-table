@@ -4949,6 +4949,8 @@
     const p = s.players && s.players[pid]; if (!p) return r;
     r.lands += p.extraLands || 0;
     if (p.noMax) r.nomax = true; // effet permanent (Ancient Silver Dragon)
+    // Permission temporaire « jouer le dessus de sa bibliothèque » posée par un effet Forge (The Belligerent).
+    for (const e of (s.fgEff || [])) if (e.k === 'topPlayTmp' && e.pid === pid && (!s.turn || e.n === s.turn.n)) r.topAll = true;
     if (p.extraLands) r.src.push({ k: 'land', txt: `+${p.extraLands} terrain(s) ce tour`, key: p.extraLandsKey });
     for (const c of bfCards(s)) {
       if (c.faceDown) continue;
@@ -10668,6 +10670,12 @@
         && (!p.RememberLKI || p.RememberLKI === 'Targeted' || p.RememberObjects)
         && only(st, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOfDefined', 'Description', 'Secondary']))
         out.push({ k: 'gainActsMem', st });
+      // « Until end of turn, you may look at the top card of your library any time, and you may play lands and
+      // cast spells from the top of your library » (The Belligerent) : statique MayPlay/MayLookAt sur le dessus
+      // de la bibliothèque, sans carte mémorisée — drapeau temporaire au joueur (lu par ruleMods/castCheck).
+      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^Card\.TopLibrary\+(?:YouCtrl|YouOwn)$/.test(String(st.Affected || '').trim())
+        && st.AffectedZone === 'Library' && /^You$/.test(String(st.MayLookAt || 'You')) && !p.RememberObjects && eot
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayLookAt', 'MayPlay', 'Description'])) out.push({ k: 'topPlayTmp', st });
       // « If you do, it has affinity for artifacts » (Chiss-Goria, Forge Tyrant) : statique Forge sur la PILE
       // visant le sort lancé grâce à la permission de l'effet (Card.CastSa Spell.MayPlaySource) et lui
       // accordant Affinity:<Type> — remise de coût lue par castCheck0.
@@ -14981,6 +14989,13 @@
                 c.mayPlay = { pid: ctrl, until, n: n0, land: true, anyMana: false, zones: zMay, reduce: redMay || undefined };
                 L(s, ctrl, `${pn(s, ctrl)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0)${redMay ? ` ; les sorts lancés ainsi coûtent {${redMay}} de moins` : ''}.`, [me.key, c.key]);
               }
+              continue;
+            }
+            // « Until end of turn, you may look at the top card of your library any time, and you may play lands and
+            // cast spells from the top of your library » (The Belligerent) : permission temporaire au joueur.
+            if (k === 'topPlayTmp') {
+              s.fgEff = (s.fgEff || []).concat({ k: 'topPlayTmp', pid: ctrl, ctrl, srcId: me.id, until, n: n0 });
+              L(s, ctrl, `${pn(s, ctrl)} peut regarder le dessus de sa bibliothèque et jouer des terrains et lancer des sorts depuis son dessus ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key]);
               continue;
             }
             if (k === 'fgReduceMay') continue; // porté par la permission mayExiledSrc
