@@ -112,6 +112,13 @@ db.exec(`
     PRIMARY KEY (owner, key)
   );
   CREATE INDEX IF NOT EXISTS user_arts_owner ON user_arts (owner);
+  -- Réglages audio (radio, sons) : rattachés au pseudo, donc retrouvés sur tous ses appareils.
+  CREATE TABLE IF NOT EXISTS user_prefs (
+    name_key   TEXT PRIMARY KEY,
+    name       TEXT,
+    prefs      TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
 `);
 
 // Proprietaire d'une sauvegarde (cookie mtg_uid) : ajoutee apres coup, bases existantes comprises
@@ -902,6 +909,9 @@ const putArt = db.prepare(`INSERT INTO user_arts (owner, key, img, img_back, at)
   ON CONFLICT(owner, key) DO UPDATE SET img = excluded.img, img_back = excluded.img_back, at = excluded.at`);
 const listArts = db.prepare('SELECT key, img, img_back, at FROM user_arts WHERE owner = ? ORDER BY at DESC LIMIT 20000');
 const delArt = db.prepare('DELETE FROM user_arts WHERE owner = ? AND key = ?');
+const getPrefs = db.prepare('SELECT prefs FROM user_prefs WHERE name_key = ?');
+const putPrefs = db.prepare(`INSERT INTO user_prefs (name_key, name, prefs, updated_at) VALUES (?, ?, ?, ?)
+  ON CONFLICT(name_key) DO UPDATE SET name = excluded.name, prefs = excluded.prefs, updated_at = excluded.updated_at`);
 
 const putUser = db.prepare(`INSERT INTO users (uid, name, color, created_at, seen_at) VALUES (?, ?, ?, ?, ?)
   ON CONFLICT(uid) DO UPDATE SET name = excluded.name, color = excluded.color, seen_at = excluded.seen_at`);
@@ -1440,6 +1450,47 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
     if (back && (!ART_OK.test(back) || back.length > 400)) return envoyer(res, 400, { ok: false, err: 'illustration refusée' });
     putArt.run(owner, key, img, back || null, Date.now());
     return envoyer(res, 200, { ok: true });
+  }
+
+  // ---- Réglages audio par pseudo (radio, sons) : partagés entre ses appareils ----
+  if (url.pathname === '/api/prefs') {
+    if (req.method === 'GET') {
+      const nom = champ(url.searchParams.get('name'), 30);
+      const key = cleJoueur(nom);
+      if (key.length < 2) return envoyer(res, 200, { ok: true, prefs: null });
+      const r = getPrefs.get(key);
+      let prefs = null;
+      if (r) { try { const j = JSON.parse(r.prefs); if (j && typeof j === 'object' && !Array.isArray(j)) prefs = j; } catch (e) { prefs = null; } }
+      return envoyer(res, 200, { ok: true, prefs });
+    }
+    if (req.method === 'POST') {
+      let b; try { b = JSON.parse(await corps(req, 4 * 1024)); } catch (e) { return refus(res, e); }
+      const nom = champ(b && b.name, 30);
+      const key = cleJoueur(nom);
+      if (key.length < 2) return envoyer(res, 400, { ok: false, err: 'pseudo manquant' });
+      const r = getPrefs.get(key);
+      let cur = {};
+      if (r) { try { const j = JSON.parse(r.prefs); if (j && typeof j === 'object' && !Array.isArray(j)) cur = j; } catch (e) { cur = {}; } }
+      const patch = b && b.patch;
+      if (patch && typeof patch === 'object' && !Array.isArray(patch)) {
+        for (const k of ['radioVol', 'sonVol']) {
+          if (Object.prototype.hasOwnProperty.call(patch, k)) {
+            const n = Number(patch[k]);
+            if (Number.isFinite(n)) cur[k] = Math.max(0, Math.min(100, Math.round(n)));
+          }
+        }
+        for (const k of ['sonTour', 'sonPrio']) {
+          if (Object.prototype.hasOwnProperty.call(patch, k)) {
+            const v = String(patch[k] || '');
+            if (['deux', 'cloche', 'bulle', 'trille', 'bois', 'discret', 'aucun'].includes(v)) cur[k] = v;
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'sonsActifs')) cur.sonsActifs = !!patch.sonsActifs;
+      }
+      putPrefs.run(key, nom || key, JSON.stringify(cur), Date.now());
+      return envoyer(res, 200, { ok: true, prefs: cur });
+    }
+    return envoyer(res, 405, { ok: false, err: 'méthode refusée' });
   }
 
   // ---- Signalements (remplace les formulaires Google) ----

@@ -837,6 +837,7 @@
     if (nameInput.value !== n) nameInput.value = n; // on remet la majuscule dans le champ, tout de suite visible
     const old = LS.get('mt.name', '');
     LS.set('mt.name', n);
+    try { if (MT.AudioPrefs && MT.AudioPrefs.utiliser) MT.AudioPrefs.utiliser(n); } catch (e) { /* ignore */ }
     // Couleur choisie avant le pseudo : elle s'applique maintenant
     if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; try { refreshHomeColors(); } catch (e) { /* accueil déjà refermé */ } }
     else if (MT.Srv) MT.Srv.garderProfil(n, colorMemo(n) || LS.get('mt.accent', '') || '');
@@ -864,6 +865,7 @@
     if (nameInput.value !== n) nameInput.value = n;
     const old = LS.get('mt.name', '');
     LS.set('mt.name', n);
+    try { if (MT.AudioPrefs && MT.AudioPrefs.utiliser) MT.AudioPrefs.utiliser(n); } catch (e) { /* ignore */ }
     setNameOk(true);
     if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; }
     else if (MT.Srv && old !== n) MT.Srv.garderProfil(n, colorMemo(n) || LS.get('mt.accent', '') || '');
@@ -2988,7 +2990,7 @@
   const CONFIRM_MSG = {
     abandon: 'Appuie encore pour abandonner : tu perds tout de suite, les autres continuent.',
     lobby: 'Appuie encore pour revenir au salon : la partie en cours sera perdue.',
-    quit: 'Appuie encore pour quitter la partie et revenir dans la salle d’attente.',
+    quit: 'Appuie encore pour quitter la partie et revenir aux salles ouvertes.',
     force: 'Appuie encore : la prochaine action passera outre les règles (elle sera signalée aux autres joueurs).',
   };
   // Sur iPhone, un réaffichage complet pendant qu'un doigt est posé casse le second appui : on ne
@@ -3013,11 +3015,34 @@
   // réaffichage n'arrive pas toujours : on traite donc aussi le doigt (pointerup), et le clic
   // est ignoré quand il l'a déjà été.
   let tapHandledAt = 0;
+  // « Quitter » en partie : on quitte la table ET la salle pour revenir à l'écran d'arrivée, comme
+  // à la connexion : aucune salle rejointe, onglets Créer / Rejoindre et « Salles ouvertes ».
+  // La partie reste gardée sur le serveur : elle est reprenable depuis « Salles ouvertes ».
+  function quitterPartieVersSalon() {
+    try { if (net && net.close) net.close(true); } catch (e) { /* ignore */ }
+    net = null; V = null;
+    try { LS.set('mt.lastroom', null); } catch (e) { /* ignore */ }
+    try { sessionStorage.removeItem('mt.joined'); } catch (e) { /* ignore */ }
+    try { sessionStorage.setItem('mt.backToRoom', '1'); sessionStorage.removeItem('mt.retour'); } catch (e) { /* ignore */ }
+    try { hideMenu(); } catch (e) { /* ignore */ }
+    try { fermerSeatPicks(); } catch (e) { /* ignore */ }
+    try { const sb = $('#soloBox'); if (sb) sb.innerHTML = ''; } catch (e) { /* ignore */ }
+    try { const pl = $('#playerList'); if (pl) pl.innerHTML = ''; } catch (e) { /* ignore */ }
+    try { const hc = $('#hostControls'); if (hc) { hc.innerHTML = ''; delete hc.dataset.built; } } catch (e) { /* ignore */ }
+    try { const ci = $('#codeInput'); if (ci) ci.value = ''; } catch (e) { /* ignore */ }
+    try { show('room'); } catch (e) { /* ignore */ }
+    try { renderRoom(); } catch (e) { /* ignore */ }
+    try { syncNoRoom(); } catch (e) { /* ignore */ }
+    try { renderDeckList(); } catch (e) { /* ignore */ }
+    try { homeTab('create'); } catch (e) { /* ignore */ }
+    try { statsTab(); } catch (e) { /* ignore */ }
+    try { refreshRooms(); } catch (e) { /* réseau indisponible */ }
+  }
   function topConfirm(top) {
     if (top === 'gAbandon') return confirmStep('abandon', () => act({ type: 'concede' }));
-    // Le bouton « Quitter » ramène dans la salle d'attente (la partie reste reprenable) ; c'est le
-    // « Quitter » de la salle d'attente qui, lui, déconnecte et revient à la page de connexion.
-    if (top === 'gQuit') return confirmStep('quit', () => act({ type: 'toLobby' }));
+    // Le bouton « Quitter » ramène à l'écran d'arrivée (salles ouvertes) : la partie reste reprenable.
+    // C'est le « Quitter » de la salle d'attente qui, lui, déconnecte et revient à la page de connexion.
+    if (top === 'gQuit') return confirmStep('quit', () => quitterPartieVersSalon());
     if (top === 'gForce') return confirmStep('force', () => {
       forceOn = !forceOn; manualNext = false;
       toast(forceOn ? '⚡ Forcé : les actions passent outre les règles (comme Maj maintenue). Appuie encore pour arrêter.' : 'Forçage arrêté : les règles s\'appliquent à nouveau.');
@@ -7125,28 +7150,38 @@
   // Autorise le navigateur à jouer les sons au premier geste (iPhone/Safari l'exige).
   window.addEventListener('pointerdown', () => { if (sonsDuJeuActifs()) { try { contexteSon(); } catch (e) { /* ignore */ } } }, { capture: true, passive: true });
   window.addEventListener('keydown', () => { if (sonsDuJeuActifs()) { try { contexteSon(); } catch (e) { /* ignore */ } } }, { capture: true });
+  function prefAudioLire(champ, defaut) {
+    try { if (window.MT && MT.AudioPrefs && typeof MT.AudioPrefs.lire === 'function') return MT.AudioPrefs.lire(champ, defaut); } catch (e) { /* ignore */ }
+    return defaut;
+  }
+  function prefAudioEcrire(champ, valeur) {
+    try { if (window.MT && MT.AudioPrefs && typeof MT.AudioPrefs.ecrire === 'function') return MT.AudioPrefs.ecrire(champ, valeur); } catch (e) { /* ignore */ }
+    return valeur;
+  }
   function volumeSons() {
-    const stored = LS.get('mt.sonVol', null);
+    const stored = prefAudioLire('sonVol', null);
     if (stored != null) return Math.max(0, Math.min(100, Math.round(Number(stored) || 0)));
-    return LS.get('mt.sonsActifs', true) === false ? 0 : 100;
+    return prefAudioLire('sonsActifs', true) === false ? 0 : 100;
   }
   function sonsDuJeuActifs() { return volumeSons() > 0; }
-  // Volume des sons du jeu (0 à 100) : au minimum les sons sont coupés.
+  // Volume des sons du jeu (0 à 100) : au minimum les sons sont coupés. Réglage par pseudo.
   function reglerVolumeSons(v, opts) {
     const o = opts || {};
     const n = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
-    LS.set('mt.sonVol', n);
-    LS.set('mt.sonsActifs', n > 0);
+    prefAudioEcrire('sonVol', n);
+    prefAudioEcrire('sonsActifs', n > 0);
     if (o.ecouter && n > 0) {
       const k = motifChoisiSon('tour');
       if (k && k !== 'aucun') jouerMotifSon(k);
     }
   }
   function motifChoisiSon(type) {
-    const cle = type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour';
     const def = type === 'prio' ? SON_DEFAUT.prio : SON_DEFAUT.tour;
-    const v = LS.get(cle, def);
+    const v = prefAudioLire(type === 'prio' ? 'sonPrio' : 'sonTour', def);
     return (v === 'aucun' || MOTIFS_SON[v]) ? v : def;
+  }
+  function choisirMotifSon(type, k) {
+    prefAudioEcrire(type === 'prio' ? 'sonPrio' : 'sonTour', k);
   }
   let sonPret = false, sonTourVu = '', sonPrioVu = '';
   function reinitialiserSonsJeu() { sonPret = false; sonTourVu = ''; sonPrioVu = ''; }
@@ -7177,6 +7212,13 @@
     } else sonPrioVu = '';
   }
   try { if (window.__mt) window.__mt.sons = { jouer: jouerMotifSon, signaux: signauxSons, reinit: reinitialiserSonsJeu, motifs: MOTIFS_SON, defauts: SON_DEFAUT, volume: volumeSons, reglerVolume: reglerVolumeSons }; } catch (e) { /* ignore */ }
+  // Les réglages audio (par pseudo) peuvent arriver du serveur : on rafraîchit le menu Options s'il est ouvert.
+  try {
+    if (MT.AudioPrefs && MT.AudioPrefs.surChangement) {
+      MT.AudioPrefs.surChangement(() => { try { espaceSonsMaj(); } catch (e) { /* ignore */ } });
+    }
+  } catch (e) { /* ignore */ }
+  function espaceSonsMaj() { try { rerendreOptions(); } catch (e) { /* menu fermé */ } }
 
   // Menu ⚙ : le même dans le bandeau de la partie et dans celui du salon (texte, zoom, couleur).
   // En salon, seules les options utiles hors partie sont proposées.
@@ -7211,7 +7253,7 @@
         if (rad.playing) {
           if (rad.bloquee) items.push({ check: false, label: '▶ Écouter la radio', hint: 'Le navigateur a bloqué le son : touche ici pour l’autoriser.', fn: () => live.ecouterRadio() });
           const volR = rad.volume != null ? rad.volume : (rad.muet ? 0 : 100);
-          items.push({ slider: 'radio', label: 'Volume de la radio', value: volR, hint: 'Au minimum, le son est coupé sur cet appareil.' });
+          items.push({ slider: 'radio', label: 'Volume de la radio', value: volR, hint: 'Au minimum, le son est coupé.' });
         }
         for (const st of live.stations()) items.push({ check: rad.playing && rad.key === st.key, cls: 'radio', label: st.name, hint: st.hint || '', fn: () => live.choisirRadio(st.key) });
         if (rad.playing) items.push({ label: '⏹ Couper la radio (tout le site)', fn: () => live.couperRadio() });
@@ -7251,9 +7293,9 @@
           items.push(fold('sons.' + type, titre, 1, true));
           items.push({ label: '▶ Écouter', hint: 'Joue le son sélectionné.', fn: () => { if (choisi && choisi !== 'aucun') jouerMotifSon(choisi); } });
           for (const [k, motif] of Object.entries(MOTIFS_SON)) {
-            items.push({ check: choisi === k, cls: 'radio', label: motif.label, hint: motif.hint, fn: () => { LS.set(type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour', k); jouerMotifSon(k); } });
+            items.push({ check: choisi === k, cls: 'radio', label: motif.label, hint: motif.hint, fn: () => { choisirMotifSon(type, k); jouerMotifSon(k); } });
           }
-          items.push({ check: choisi === 'aucun', cls: 'radio', label: 'Aucun son', hint: 'Silencieux pour ce cas.', fn: () => { LS.set(type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour', 'aucun'); } });
+          items.push({ check: choisi === 'aucun', cls: 'radio', label: 'Aucun son', hint: 'Silencieux pour ce cas.', fn: () => { choisirMotifSon(type, 'aucun'); } });
         };
         listeSon('tour', 'Son de mon tour');
         listeSon('prio', 'Son de priorité');

@@ -5,6 +5,189 @@
   'use strict';
   const MT = window.MT = window.MT || {};
 
+  // ---------- Réglages audio par pseudo (radio + sons) ----------
+  // Chaque pseudo a ses réglages : stockés sur l'appareil (clé mt.audioPrefs, un objet par pseudo)
+  // et synchronisés avec le serveur (/api/prefs) pour les retrouver depuis un autre appareil.
+  const PREFS_AUDIO_KEY = 'mt.audioPrefs';
+  const MOTIFS_AUDIO = ['deux', 'cloche', 'bulle', 'trille', 'bois', 'discret', 'aucun'];
+  const AudioPrefs = (function () {
+    let courant = '';
+    let abonnes = [];
+    let savT = null, savNom = '', savPatch = {};
+    const enCours = {};
+    const faits = {};
+    function normNom(n) {
+      return String(n || '').replace(/\s*\(admin\)\s*$/i, '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    function cle(nom) { return normNom(nom) || '_'; }
+    function nomLocal() {
+      try {
+        const raw = localStorage.getItem('mt.name');
+        if (!raw) return '';
+        let v = raw; try { v = JSON.parse(raw); } catch (e) { /* valeur brute */ }
+        return String(v || '').replace(/\s*\(admin\)\s*$/i, '').trim();
+      } catch (e) { return ''; }
+    }
+    function toutes() {
+      try {
+        const j = JSON.parse(localStorage.getItem(PREFS_AUDIO_KEY) || '{}');
+        return j && typeof j === 'object' && !Array.isArray(j) ? j : {};
+      } catch (e) { return {}; }
+    }
+    function ecrireToutes(t) { try { localStorage.setItem(PREFS_AUDIO_KEY, JSON.stringify(t)); } catch (e) { /* stockage plein */ } }
+    function prefsDe(nom) {
+      const p = toutes()[cle(nom)];
+      return p && typeof p === 'object' && !Array.isArray(p) ? p : {};
+    }
+    function valider(champ, valeur) {
+      if (champ === 'radioVol' || champ === 'sonVol') {
+        const n = Number(valeur);
+        return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null;
+      }
+      if (champ === 'sonTour' || champ === 'sonPrio') return MOTIFS_AUDIO.includes(String(valeur || '')) ? String(valeur) : null;
+      if (champ === 'sonsActifs') return !!valeur;
+      return valeur;
+    }
+    // Anciens réglages uniques (par appareil) : versés une seule fois au pseudo courant.
+    function migrerVers(nom) {
+      if (!nom) return;
+      const p = prefsDe(nom);
+      const mod = {};
+      const lire = (k) => {
+        try {
+          const raw = localStorage.getItem(k);
+          if (raw == null) return { ok: false };
+          try { return { ok: true, v: JSON.parse(raw) }; } catch (e) { return { ok: true, v: raw }; }
+        } catch (e) { return { ok: false }; }
+      };
+      const sVol = lire('mt.sonVol'), sAct = lire('mt.sonsActifs'), sTour = lire('mt.sonTour'), sPrio = lire('mt.sonPrio');
+      const rVol = lire('mt.radioVol'), rMuet = lire('mt.radioMuet');
+      let legacy = false;
+      if (sVol.ok || sAct.ok || sTour.ok || sPrio.ok) {
+        legacy = true;
+        if (p.sonVol == null) {
+          let v = sVol.ok ? Number(sVol.v) : (sAct.ok && sAct.v === false ? 0 : 100);
+          if (!Number.isFinite(v)) v = 100;
+          mod.sonVol = Math.max(0, Math.min(100, Math.round(v)));
+        }
+        if (p.sonTour == null && sTour.ok && MOTIFS_AUDIO.includes(String(sTour.v))) mod.sonTour = String(sTour.v);
+        if (p.sonPrio == null && sPrio.ok && MOTIFS_AUDIO.includes(String(sPrio.v))) mod.sonPrio = String(sPrio.v);
+      }
+      if (rVol.ok || rMuet.ok) {
+        legacy = true;
+        if (p.radioVol == null) {
+          let v = 100;
+          if (rVol.ok) v = Number(String(rVol.v).replace(/,/g, '.'));
+          else if (String(rMuet.v) === '1') v = 0;
+          if (!Number.isFinite(v)) v = 100;
+          mod.radioVol = Math.max(0, Math.min(100, Math.round(v)));
+        }
+      }
+      if (!legacy) return;
+      if (Object.keys(mod).length) {
+        const t = toutes(); t[cle(nom)] = Object.assign({}, p, mod); ecrireToutes(t);
+      }
+      try { ['mt.sonVol', 'mt.sonsActifs', 'mt.sonTour', 'mt.sonPrio', 'mt.radioVol', 'mt.radioMuet'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
+    }
+    function sauverServeur(nom, patch) {
+      if (!nom) return;
+      try {
+        fetch('/api/prefs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nom, patch }), keepalive: true }).catch(() => {});
+      } catch (e) { /* hors ligne */ }
+    }
+    function planifierSauvegarde(nom, patch) {
+      if (nom !== savNom) { savNom = nom; savPatch = {}; }
+      Object.assign(savPatch, patch);
+      clearTimeout(savT);
+      savT = setTimeout(() => {
+        savT = null;
+        const n = savNom, p = savPatch; savPatch = {};
+        if (Object.keys(p).length) sauverServeur(n, p);
+      }, 200);
+    }
+    function flush() {
+      if (!savT) return;
+      clearTimeout(savT); savT = null;
+      const n = savNom, p = savPatch; savPatch = {};
+      if (Object.keys(p).length) sauverServeur(n, p);
+    }
+    function lire(champ, defaut) {
+      const p = prefsDe(courant || nomLocal());
+      return Object.prototype.hasOwnProperty.call(p, champ) ? p[champ] : defaut;
+    }
+    function ecrire(champ, valeur) {
+      const nom = courant || nomLocal();
+      const v = valider(champ, valeur);
+      if (v == null) return null;
+      const t = toutes();
+      const k = cle(nom);
+      t[k] = Object.assign({}, prefsDe(nom), { [champ]: v });
+      ecrireToutes(t);
+      if (nom) planifierSauvegarde(nom, { [champ]: v });
+      return v;
+    }
+    function notifier(nom) {
+      for (const fn of abonnes) { try { fn(nom); } catch (e) { /* ignore */ } }
+    }
+    function charger(nom) {
+      const n = String(nom || '').trim();
+      if (n.length < 2) return Promise.resolve();
+      migrerVers(n);
+      const k = cle(n);
+      if (enCours[k] || faits[k]) return enCours[k] || Promise.resolve();
+      enCours[k] = (async () => {
+        try {
+          const r = await fetch('/api/prefs?name=' + encodeURIComponent(n), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+          if (!r || !r.ok) return;
+          const j = await r.json();
+          if (!j || !j.ok) return;
+          const cible = courant || nomLocal();
+          if (cle(cible) !== k) return; // le pseudo a changé entre-temps
+          if (j.prefs && typeof j.prefs === 'object' && !Array.isArray(j.prefs) && Object.keys(j.prefs).length) {
+            const t = toutes();
+            const ancien = prefsDe(cible);
+            const p = {};
+            for (const champ of ['radioVol', 'sonVol', 'sonTour', 'sonPrio', 'sonsActifs']) {
+              if (Object.prototype.hasOwnProperty.call(j.prefs, champ)) {
+                const v = valider(champ, j.prefs[champ]);
+                if (v != null) p[champ] = v;
+              }
+            }
+            t[k] = Object.assign({}, ancien, p);
+            ecrireToutes(t);
+            if (Object.keys(p).length) notifier(cible);
+          } else {
+            const local = prefsDe(cible);
+            const patch = {};
+            for (const champ of ['radioVol', 'sonVol', 'sonTour', 'sonPrio', 'sonsActifs']) {
+              if (Object.prototype.hasOwnProperty.call(local, champ)) patch[champ] = local[champ];
+            }
+            if (Object.keys(patch).length) sauverServeur(cible, patch);
+          }
+        } catch (e) { /* hors ligne : les réglages locaux suffisent */ } finally { delete enCours[k]; faits[k] = true; }
+      })();
+      return enCours[k];
+    }
+    function utiliser(nom) {
+      const n = String(nom || '').trim();
+      if (n.length >= 2 && n !== courant) { flush(); courant = n; }
+      const cible = courant || nomLocal();
+      if (!cible) return;
+      migrerVers(cible);
+      notifier(cible);
+      charger(cible);
+    }
+    function surChangement(fn) { if (typeof fn === 'function') abonnes.push(fn); }
+    return {
+      lire, ecrire, utiliser, charger, surChangement, flush,
+      nomCourant: () => courant || nomLocal(),
+      prefs: () => Object.assign({}, prefsDe(courant || nomLocal())),
+      _norm: cle,
+    };
+  })();
+  MT.AudioPrefs = AudioPrefs;
+  try { window.addEventListener('pagehide', () => { try { AudioPrefs.flush(); } catch (e) { /* ignore */ } }); } catch (e) { /* ignore */ }
+
   // Même liste que serveur/server.js (RADIOS) : le serveur refuse toute clé inconnue.
   const STATIONS = [
     { key: 'fippop', name: 'FIP Pop', hint: 'Pop, indie rock, brit-pop, scène française · sans pub', url: 'https://icecast.radiofrance.fr/fippop-midfi.mp3' },
@@ -102,11 +285,17 @@
     try { etat.audio.volume = v / 100; } catch (e) { /* ignore */ }
     etat.audio.muted = v <= 0;
   }
-  function sauverVolumeRadio() {
-    try {
-      localStorage.setItem('mt.radioVol', String(volumeRadioNumerique()));
-      localStorage.setItem('mt.radioMuet', etat.muetRadio ? '1' : '0');
-    } catch (e) { /* ignore */ }
+  function ecrireVolumeRadio() {
+    try { AudioPrefs.ecrire('radioVol', volumeRadioNumerique()); } catch (e) { /* ignore */ }
+  }
+  function chargerPrefsRadio() {
+    let v = null;
+    try { v = AudioPrefs.lire('radioVol', null); } catch (e) { v = null; }
+    if (v == null) etat.volumeRadio = 100;
+    else { const n = Number(v); etat.volumeRadio = Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 100; }
+    if (etat.volumeRadio > 0) dernierVolRadio = etat.volumeRadio;
+    etat.muetRadio = etat.volumeRadio <= 0;
+    appliquerVolumeAudio();
   }
   function reglerVolumeRadio(v, opts) {
     const o = opts || {};
@@ -114,7 +303,7 @@
     etat.volumeRadio = n;
     etat.muetRadio = n <= 0;
     if (n > 0) dernierVolRadio = n;
-    sauverVolumeRadio();
+    ecrireVolumeRadio();
     appliquerVolumeAudio();
     if (o.relancer && n > 0 && etat.radio.playing) {
       if (!etat.audio) assurerAudio();
@@ -204,7 +393,7 @@
     if (!etat.radio.playing) return;
     if (!(volumeRadioNumerique() > 0)) etat.volumeRadio = dernierVolRadio || 70;
     etat.muetRadio = false;
-    sauverVolumeRadio();
+    ecrireVolumeRadio();
     const a = assurerAudio();
     if (etat.audioPour !== etat.radio.url) { etat.audioPour = etat.radio.url; a.src = etat.radio.url; a.load(); }
     appliquerVolumeAudio();
@@ -496,7 +685,10 @@
     onChange();
   }
   function attacher(_n, pseudo) {
-    if (pseudo) etat.pseudo = String(pseudo);
+    if (pseudo) {
+      etat.pseudo = String(pseudo);
+      try { AudioPrefs.utiliser(etat.pseudo); } catch (e) { /* ignore */ }
+    }
     if (!etat.net) etat.net = siteNet;
     connecterSite();
   }
@@ -554,13 +746,13 @@
   };
   // Le direct site est disponible tout de suite (même avant de créer/rejoindre une salle).
   etat.net = siteNet;
-  try { etat.pseudo = String(localStorage.getItem('mt.name') || ''); } catch (e) { /* ignore */ }
-  try {
-    const vStored = localStorage.getItem('mt.radioVol');
-    if (vStored != null && vStored !== '') etat.volumeRadio = Math.max(0, Math.min(100, Math.round(Number(vStored) || 0)));
-    else etat.volumeRadio = localStorage.getItem('mt.radioMuet') === '1' ? 0 : 100;
-    if (etat.volumeRadio > 0) dernierVolRadio = etat.volumeRadio;
-    etat.muetRadio = etat.volumeRadio <= 0;
-  } catch (e) { /* ignore */ }
+  try { etat.pseudo = AudioPrefs.nomCourant(); } catch (e) { etat.pseudo = ''; }
+  AudioPrefs.surChangement((nom) => {
+    try {
+      if (!etat.pseudo || AudioPrefs._norm(nom) === AudioPrefs._norm(etat.pseudo)) { chargerPrefsRadio(); onChange(); }
+    } catch (e) { /* ignore */ }
+  });
+  chargerPrefsRadio();
+  if (etat.pseudo) { try { AudioPrefs.utiliser(etat.pseudo); } catch (e) { /* ignore */ } }
   connecterSite();
 })();
