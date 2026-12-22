@@ -1923,6 +1923,7 @@
       return;
     }
     V = view; DB = db; etatN++;
+    if (V.phase !== 'game') { try { reinitialiserSonsJeu(); } catch (e) { /* ignore */ } }
     // Cartes en vol : on les garde cachées tant que l'état reçu les montre encore dans la main (l'action
     // n'est pas encore arrivée au serveur) ; dès qu'elles en sont parties, ou que le serveur refuse
     // l'action (nouveau message d'attention), on libère l'affichage.
@@ -4189,6 +4190,7 @@
     const mainSeat = spec0 ? specSeat : PID;
     const t = V.turn;
     const myTurn = t && t.pid === PID;
+    try { signauxSons(m, t); } catch (e) { /* jamais bloquant */ }
     const canActNow = !!(m && !m.lost && !V.winner);
     $('#topbar').innerHTML = `
       <span class="tb-left">
@@ -7069,6 +7071,91 @@
     m[id] = !(m[id] === true);
     LS.set(OPT_FOLD_KEY, m);
   }
+  // ---------- Petits sons du jeu (tour / priorité) ----------
+  // Sons synthétisés très courts (Web Audio), inspirés des notifications de téléphone sans reprendre
+  // les sons d'Apple. Réglages locaux : interrupteur général + un motif par événement.
+  const SON_DEFAUT = { tour: 'deux', prio: 'bulle' };
+  const MOTIFS_SON = {
+    deux: { label: 'Double note', hint: 'Deux notes montantes, très courtes.', notes: [{ f: 784, d: 0.08, v: 0.13 }, { t: 0.11, f: 1046.5, d: 0.13, v: 0.13 }] },
+    cloche: { label: 'Cloche', hint: 'Une note de cloche douce et brève.', notes: [{ f: 1318.5, d: 0.3, v: 0.1 }, { t: 0.01, f: 2637, d: 0.16, v: 0.025 }] },
+    bulle: { label: 'Bulle', hint: 'Deux bulles rondes, un peu plus graves.', notes: [{ f: 587.3, d: 0.08, v: 0.12 }, { t: 0.1, f: 784, d: 0.12, v: 0.11 }] },
+    trille: { label: 'Trille', hint: 'Trois notes rapides.', notes: [{ f: 880, d: 0.055, v: 0.11 }, { t: 0.07, f: 1108.7, d: 0.055, v: 0.11 }, { t: 0.14, f: 1318.5, d: 0.07, v: 0.11 }] },
+    bois: { label: 'Bois', hint: 'Deux coups sourds, façon bois.', notes: [{ f: 392, type: 'triangle', d: 0.06, v: 0.12 }, { t: 0.08, f: 329.6, type: 'triangle', d: 0.08, v: 0.11 }] },
+    discret: { label: 'Discret', hint: 'Un simple petit tick.', notes: [{ f: 740, d: 0.07, v: 0.08 }] },
+  };
+  let sonContexte = null;
+  function contexteSon() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!sonContexte) { try { sonContexte = new AC(); } catch (e) { return null; } }
+    if (sonContexte.state === 'suspended') { try { sonContexte.resume(); } catch (e) { /* ignore */ } }
+    return sonContexte;
+  }
+  function jouerMotifSon(cle) {
+    const motif = MOTIFS_SON[cle];
+    if (!motif) return;
+    const ac = contexteSon();
+    if (!ac) return;
+    try {
+      const sortie = ac.createGain();
+      sortie.gain.value = 0.6;
+      sortie.connect(ac.destination);
+      const t0 = ac.currentTime + 0.015;
+      for (const n of motif.notes) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = n.type || 'sine';
+        const ti = t0 + (n.t || 0), d = n.d || 0.1;
+        o.frequency.setValueAtTime(n.f || 440, ti);
+        if (n.to) o.frequency.exponentialRampToValueAtTime(Math.max(40, n.to), ti + d * 0.85);
+        g.gain.setValueAtTime(0.0001, ti);
+        g.gain.exponentialRampToValueAtTime(n.v == null ? 0.13 : n.v, ti + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, ti + d);
+        o.connect(g); g.connect(sortie);
+        o.start(ti); o.stop(ti + d + 0.03);
+      }
+      setTimeout(() => { try { sortie.disconnect(); } catch (e) { /* ignore */ } }, 1200);
+    } catch (e) { /* un son qui échoue ne doit jamais gêner le jeu */ }
+  }
+  // Autorise le navigateur à jouer les sons au premier geste (iPhone/Safari l'exige).
+  window.addEventListener('pointerdown', () => { if (sonsDuJeuActifs()) { try { contexteSon(); } catch (e) { /* ignore */ } } }, { capture: true, passive: true });
+  window.addEventListener('keydown', () => { if (sonsDuJeuActifs()) { try { contexteSon(); } catch (e) { /* ignore */ } } }, { capture: true });
+  function sonsDuJeuActifs() { return LS.get('mt.sonsActifs', true) !== false; }
+  function motifChoisiSon(type) {
+    const cle = type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour';
+    const def = type === 'prio' ? SON_DEFAUT.prio : SON_DEFAUT.tour;
+    const v = LS.get(cle, def);
+    return (v === 'aucun' || MOTIFS_SON[v]) ? v : def;
+  }
+  let sonPret = false, sonTourVu = '', sonPrioVu = '';
+  function reinitialiserSonsJeu() { sonPret = false; sonTourVu = ''; sonPrioVu = ''; }
+  // À appeler à chaque rendu de partie : ne sonne qu'au changement (fin de mulligan, début de MON
+  // tour, ou priorité reçue pendant le tour adverse), jamais sur un simple rafraîchissement.
+  function signauxSons(m, t) {
+    if (!V || !t || !m || (net && net.spectator)) return;
+    if (V.phase !== 'game') return;
+    if (t.step === 'mulligan') { sonPret = true; sonTourVu = ''; sonPrioVu = ''; return; }
+    const cleTour = String(t.n) + '|' + String(t.pid);
+    const modePrio = m.pmode || LS.get('mt.pmode', 'auto');
+    const attendPrio = !!(V.prio && V.prio.pid === PID && t.pid !== PID && modePrio !== 'idle' && !V.winner && !m.lost
+      && !(V.choices || []).some((ch) => ch && ch.pid && ch.pid !== PID));
+    const sigPrio = attendPrio ? [t.n, t.step, (V.stack || []).map((x) => x.sid).join('.'), (V.choices || []).map((c) => c.cid).join('.')].join('|') : '';
+    if (!sonPret) { sonPret = true; sonTourVu = cleTour; sonPrioVu = sigPrio; return; } // au chargement : pas de son
+    const actifs = sonsDuJeuActifs();
+    if (cleTour !== sonTourVu) {
+      sonTourVu = cleTour;
+      if (actifs && !m.lost && !V.winner && t.pid === PID) {
+        const k = motifChoisiSon('tour'); if (k) jouerMotifSon(k);
+      }
+    }
+    if (attendPrio) {
+      if (sigPrio !== sonPrioVu) {
+        sonPrioVu = sigPrio;
+        if (actifs && !m.lost && !V.winner) { const k = motifChoisiSon('prio'); if (k) jouerMotifSon(k); }
+      }
+    } else sonPrioVu = '';
+  }
+  try { if (window.__mt) window.__mt.sons = { jouer: jouerMotifSon, signaux: signauxSons, reinit: reinitialiserSonsJeu, motifs: MOTIFS_SON, defauts: SON_DEFAUT }; } catch (e) { /* ignore */ }
+
   // Menu ⚙ : le même dans le bandeau de la partie et dans celui du salon (texte, zoom, couleur).
   // En salon, seules les options utiles hors partie sont proposées.
   function optionsItems() {
@@ -7132,6 +7219,25 @@
       }
     }
     if (inGame) {
+      // Petits sons : début de mon tour et priorité reçue pendant le tour adverse
+      items.push(fold('sons', '🔔 Sons', 0));
+      if (optFoldOpen('sons')) {
+        const actifs = sonsDuJeuActifs();
+        items.push({ check: actifs, label: 'Sons du jeu', hint: 'Un petit son quand c’est ton tour et quand tu reçois la priorité.', fn: () => { LS.set('mt.sonsActifs', !actifs); } });
+        if (actifs) {
+          const listeSon = (type, titre) => {
+            const choisi = motifChoisiSon(type);
+            items.push(fold('sons.' + type, titre, 1, true));
+            items.push({ label: '▶ Écouter', hint: 'Joue le son sélectionné.', fn: () => { if (choisi && choisi !== 'aucun') jouerMotifSon(choisi); } });
+            for (const [k, motif] of Object.entries(MOTIFS_SON)) {
+              items.push({ check: choisi === k, cls: 'radio', label: motif.label, hint: motif.hint, fn: () => { LS.set(type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour', k); jouerMotifSon(k); } });
+            }
+            items.push({ check: choisi === 'aucun', cls: 'radio', label: 'Aucun son', hint: 'Silencieux pour ce cas.', fn: () => { LS.set(type === 'prio' ? 'mt.sonPrio' : 'mt.sonTour', 'aucun'); } });
+          };
+          listeSon('tour', 'Son de mon tour');
+          listeSon('prio', 'Son de priorité');
+        }
+      }
       items.push(fold('play', '🎲 Plateau et tour', 0));
       if (optFoldOpen('play')) {
         items.push(fold('play.hatch', 'Hachures du tour en cours', 1, true));
