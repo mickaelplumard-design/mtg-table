@@ -29133,13 +29133,16 @@
     const fromGy = zn === 'graveyard' && ab0 && c.owner === pid && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab0.cost + ' ' + ab0.effect); // capacités activées depuis le cimetière (Bloodsoaked Champion, Seasoned Pyromancer)
     // Capacités activées depuis la main : « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your
     // hand » (Emrakul, the Exigent Doom : {3}, exiler la carte de sa main pour accorder un terrain).
-    const fromHand = zn === 'hand' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost) && c.owner === pid;
+    // « Exile CARDNAME » sans « from your hand » est un coût payé depuis le champ de bataille (Campfire, Relic of
+    // Progenitus…) : seule la forme « Exile CARDNAME from your hand » est une capacité de la main.
+    const handCost = (x) => /\bDiscard CARDNAME\b|\bExile CARDNAME from your hand\b/i.test(String(x || ''));
+    const fromHand = zn === 'hand' && ab0 && handCost(ab0.cost) && c.owner === pid;
     // Capacité activée depuis la zone de commandement : « Put CARDNAME onto the battlefield from the command zone » (Derevi)
     const fromCmd = zn === 'command' && ab0 && c.owner === pid && /^Put CARDNAME onto the battlefield from the command zone\.?$/i.test(String(ab0.effect || '').trim());
     // Capacité activée depuis l'exil (Forge ActivationZone$ Exile) : « Put CARDNAME from exile onto the battlefield tapped » (Torrent Elemental)
     const fromExile = zn === 'exile' && ab0 && c.owner === pid && ab0.zone === 'exile';
     if (!c || (!fromHand && !fromGy && !fromCmd && !fromExile && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && (ab0.anyPlayer || ab0.actDef) && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
-    if (zn === 'battlefield' && ab0 && (/\bDiscard CARDNAME(?=$|,| from your hand)/i.test(ab0.cost) || /\bExile CARDNAME from your hand\b/i.test(ab0.cost))) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
+    if (zn === 'battlefield' && ab0 && handCost(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
     // « Only the player CARDNAME is attacking may activate this ability and only during the declare attackers step »
     // (Capricopian) : seul le joueur attaqué active, et seulement à l'étape de déclaration des attaquantes.
@@ -30148,7 +30151,7 @@
           if (srcN) { if (abItem) abItem.sacIds = (abItem.sacIds || []).concat(srcN.id);
             St().moveCard(s, pid, srcN.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: srcN }); }
         }
-        if (ab.exileSelf) { St().moveCard(s, pid, c.id, { zone: 'exile' }, true); }
+        if (ab.exileSelf && zoneOf(s, c.id) === 'battlefield') { St().moveCard(s, pid, c.id, { zone: 'exile' }, true); L(s, pid, `§0 est exilé(e) pour payer le coût.`, [c.key], 'sys'); }
         if (/\bexile (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost) && zoneOf(s, c.id) === 'graveyard') St().moveCard(s, pid, c.id, { zone: 'exile' });
         fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item: abItem, exhaust: !!ab.exhaust, mana: !!ab.mana });
         if (s.prio) startPrio(s, pid);

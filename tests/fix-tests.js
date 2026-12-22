@@ -54893,5 +54893,53 @@ t('Breath of Fury : blessure de combat → sacrifice, réattachement, dégagemen
   return true;
 });
 
+// 393. Friday : Campfire — coût « Exile this artifact » (la source s'exile elle-même pour payer) et
+// ChangeZoneAll « Card.IsCommander+YouOwn » depuis la zone de commandement ET le cimetière, puis
+// « Mélangez votre cimetière dans votre bibliothèque ».
+t('Friday : Campfire — exil de la source comme coût, commandant de la zone de commandement au cimetière → main, cimetière mélangé à la bibliothèque', () => {
+  const cov = MT.Rules.coverage(db, k('Campfire'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const cp = H.add(s, 'A', k('Campfire'), 'battlefield');
+  const lands = H.lands(s, 'A', k('Forest'), 2);
+  for (const lid of lands) H.act(s, 'A', { type: 'tapMana', id: lid });
+  const cmd = H.add(s, 'A', k('Grizzly Bears'), 'command'); s.cards[cmd].isCmd = true;
+  const gy1 = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  const gy2 = H.add(s, 'A', k('Forest'), 'graveyard');
+  const gyB = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+  const lib1 = H.add(s, 'A', k('Island'), 'library');
+  const lib2 = H.add(s, 'A', k('Mountain'), 'library');
+  H.act(s, 'A', { type: 'activate', id: cp, idx: 1 });
+  if (!s.stack.length) return 'la capacité n’est pas allée sur la pile : ' + JSON.stringify(H.log(s, 4));
+  H.resolve(s);
+  if (H.zone(s, cp) !== 'exile') return 'Campfire doit être exilé pour payer le coût (zone ' + H.zone(s, cp) + ')';
+  if (!s.players.A.zones.hand.includes(cmd)) return 'le commandant doit revenir en main : ' + JSON.stringify(H.log(s, 12));
+  if (s.players.A.zones.graveyard.length) return 'le cimetière de A doit être vide : ' + s.players.A.zones.graveyard.length;
+  const libKeys = s.players.A.zones.library.map((id) => s.cards[id].key);
+  const want = [k('Island'), k('Mountain'), k('Hill Giant'), k('Forest')].sort();
+  if (JSON.stringify(libKeys.slice().sort()) !== JSON.stringify(want)) return 'le cimetière doit être mélangé à la bibliothèque : ' + JSON.stringify(libKeys.map((x) => s.db[x].name));
+  if (!s.players.B.zones.graveyard.includes(gyB)) return 'le cimetière de l’adversaire ne doit pas être mélangé';
+  if (!lands.every((id) => s.cards[id].tapped)) return 'les 2 terrains doivent être engagés pour {2}';
+  if ((s.choices || []).length || s.stack.length) return 'pile ou question restante';
+  if (H.log(s, 20).some((m) => /✋/.test(m))) return '✋ dans le journal : ' + JSON.stringify(H.log(s, 20));
+  // Refus sans mana : rien ne bouge (ni exil de la source, ni commandant).
+  const s2 = H.game(db);
+  const cp2 = H.add(s2, 'A', k('Campfire'), 'battlefield');
+  const cmd2 = H.add(s2, 'A', k('Grizzly Bears'), 'command'); s2.cards[cmd2].isCmd = true;
+  H.act(s2, 'A', { type: 'activate', id: cp2, idx: 1 });
+  if (H.zone(s2, cp2) !== 'battlefield') return 'refus sans mana : Campfire doit rester sur le champ de bataille';
+  if (!s2.players.A.zones.command.includes(cmd2)) return 'refus sans mana : le commandant reste en zone de commandement';
+  // Première capacité : {1}, {T} → 2 PV.
+  const s3 = H.game(db);
+  const cp3 = H.add(s3, 'A', k('Campfire'), 'battlefield');
+  const fl = H.add(s3, 'A', k('Forest'), 'battlefield');
+  H.act(s3, 'A', { type: 'tapMana', id: fl });
+  H.act(s3, 'A', { type: 'activate', id: cp3, idx: 0 });
+  H.resolve(s3);
+  if (s3.players.A.life !== 22) return 'gain de vie attendu 2 (22 PV), vu ' + s3.players.A.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
