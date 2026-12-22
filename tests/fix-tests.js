@@ -54860,5 +54860,38 @@ t("Brago's Representative : un vote supplémentaire au vote (Tivit)", () => {
   return a2 === 2 && b2 === 2 ? true : 'Brago contrôlé par B : A 2 votes, B 2 votes attendus : ' + a2 + ' / ' + b2;
 });
 
+// 387. Breath of Fury : « When enchanted creature deals combat damage to a player, sacrifice it and attach this Aura
+// to a creature you control. If you do, untap all creatures you control and after this phase, there is an additional
+// combat phase. » Le déclencheur Forge était refusé (paramètre Attach.RememberAttached inconnu) et l'Attach « Object$
+// Self | Choices$ Creature.YouCtrl » (Choices$ = HÔTES, pas objets à déplacer) ne trouvait aucun hôte.
+t('Breath of Fury : blessure de combat → sacrifice, réattachement, dégagement et combat supplémentaire', () => {
+  const s = H.game(db);
+  const bo = H.add(s, 'A', k('Breath of Fury'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const elves = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  s.cards[bo].attachedTo = bear;
+  s.cards[elves].tapped = true;
+  s.players.B.life = 20;
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 2, true);
+  H.pickValue = giant;
+  try { H.resolve(s); } finally { H.pickValue = null; }
+  if (s.players.B.life !== 18) return 'vie B = ' + s.players.B.life + ' (18 attendu)';
+  if (!s.players.A.zones.graveyard.includes(bear)) return 'la créature enchantée n’est pas sacrifiée';
+  if (s.cards[bo].attachedTo !== giant) return 'aura attachée à ' + s.cards[bo].attachedTo + ' au lieu de ' + giant;
+  if (s.cards[elves].tapped) return 'les créatures du joueur ne sont pas dégagées';
+  if (!(s.turn.extraCombat > 0)) return 'aucune phase de combat supplémentaire';
+  // sans autre créature : pas de réattachement, donc « If you do » ne dégage ni n'ajoute de combat
+  const s2 = H.game(db);
+  const bo2 = H.add(s2, 'A', k('Breath of Fury'), 'battlefield');
+  const b2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  s2.cards[bo2].attachedTo = b2;
+  MT.Rules.dealDamage(s2, s2.cards[b2], 'A', { pid: 'B' }, 2, true);
+  H.resolve(s2);
+  if (s2.turn.extraCombat) return 'combat supplémentaire ajouté sans réattachement';
+  if (s2.cards[bo2].attachedTo) return 'aura encore attachée sans créature valide';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
