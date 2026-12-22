@@ -51148,5 +51148,75 @@ t('Timber Paladin : base 3/3, puis 5/5 vigilance, puis 10/10 vigilance et piéti
   return true;
 });
 
+// Ultimecia, Time Sorceress : coût Forge mixte « 4 U U B B ExileFromGrave<8/Card> » sur le déclencheur de
+// fin de tour (AB$ SetState Mode$ Transform) : payer le mana ET exiler 8 cartes du cimetière → la carte
+// se transforme (F:Transformed) → « Time Compression » : tour supplémentaire.
+t('Ultimecia, Time Sorceress : coût mixte mana + exil de 8 cartes du cimetière → transformation et tour supplémentaire', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'ultimecia-test';
+  const front = 'Whenever Ultimecia enters or attacks, surveil 2. (Look at the top two cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)\nAt the beginning of your end step, you may pay {4}{U}{U}{B}{B} and exile eight cards from your graveyard. If you do, transform Ultimecia.';
+  const back = 'Menace\nTime Compression — When this creature transforms into Ultimecia, Omnipotent, take an extra turn after this one.';
+  db2[key] = { key, name: 'Ultimecia, Time Sorceress // Ultimecia, Omnipotent', nameFr: null, img: null,
+    type: 'Legendary Creature — Human Warlock // Legendary Creature — Nightmare Warlock',
+    text: front + '\n//\n' + back, cost: '{1}{U}{B}{B}', cmc: 4, power: '4', toughness: '4', loyalty: null, layout: 'transform',
+    faces: [
+      { name: 'Ultimecia, Time Sorceress', type: 'Legendary Creature — Human Warlock', cost: '{1}{U}{B}{B}', text: front, power: '4', toughness: '4' },
+      { name: 'Ultimecia, Omnipotent', type: 'Legendary Creature — Nightmare Warlock', cost: '', text: back, power: '6', toughness: '6' },
+    ],
+    forge: 'Name:Ultimecia, Time Sorceress\n'
+      + 'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigSurveil | TriggerDescription$ Whenever NICKNAME enters or attacks, surveil 2. (Look at the top two cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)\n'
+      + 'T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigSurveil | TriggerZones$ Battlefield | Secondary$ True | TriggerDescription$ Whenever NICKNAME enters or attacks, surveil 2. (Look at the top two cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)\n'
+      + 'SVar:TrigSurveil:DB$ Surveil | Amount$ 2\n'
+      + 'T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | Execute$ TrigTransform | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of your end step, you may pay {4}{U}{U}{B}{B} and exile eight cards from your graveyard. If you do, transform NICKNAME.\n'
+      + 'SVar:TrigTransform:AB$ SetState | Cost$ 4 U U B B ExileFromGrave<8/Card> | Defined$ Self | Mode$ Transform\n'
+      + 'AlternateMode:DoubleFaced\nALTERNATE\nName:Ultimecia, Omnipotent\nK:Menace\n'
+      + 'T:Mode$ Transformed | ValidCard$ Card.Self | Execute$ TrigAddTurn | TriggerDescription$ Time Compression — When this creature transforms into CARDNAME, take an extra turn after this one.\n'
+      + 'SVar:TrigAddTurn:DB$ AddTurn | NumTurns$ 1',
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const totPool = (s) => Object.values(s.players.A.pool || {}).reduce((x, y) => x + (+y || 0), 0);
+  const prep = (nGy) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+    const ult = H.add(s, 'A', key, 'battlefield');
+    const gy = []; for (let i = 0; i < nGy; i++) gy.push(H.add(s, 'A', k('Hill Giant'), 'graveyard'));
+    const lands = [];
+    for (let i = 0; i < 4; i++) lands.push(H.add(s, 'A', k('Island'), 'battlefield'));
+    for (let i = 0; i < 4; i++) lands.push(H.add(s, 'A', k('Swamp'), 'battlefield'));
+    for (const l of lands) H.act(s, 'A', { type: 'tapMana', id: l });
+    return { s, ult, gy, lands };
+  };
+  // 1) 8 cartes au cimetière, le joueur paie : mana engagé, les 8 cartes sont exilées, la carte se transforme
+  //    et le déclencheur de la face verso donne un tour supplémentaire.
+  const a = prep(8);
+  H.yes = true; H.multiValues = a.gy.slice();
+  MT.Rules._fg.fire(a.s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(a.s, 12);
+  H.yes = true; H.multiValues = null;
+  if (!a.s.cards[a.ult].back) return 'la carte ne se transforme pas après paiement du coût';
+  for (const id of a.gy) if (H.zone(a.s, id) !== 'exile') return 'carte du cimetière non exilée : ' + H.zone(a.s, id);
+  if (!a.lands.every((id) => a.s.cards[id].tapped)) return 'le mana {4}{U}{U}{B}{B} n’a pas été réellement payé';
+  if (totPool(a.s) !== 0) return 'du mana non dépensé reste dans la réserve : ' + JSON.stringify(a.s.players.A.pool);
+  if (!(a.s.extraTurns || []).includes('A')) return 'Time Compression : aucun tour supplémentaire programmé';
+  // 2) Refus : rien n'est payé (le mana reste dans la réserve), aucune carte exilée, pas de transformation.
+  const b = prep(8);
+  H.yes = false;
+  MT.Rules._fg.fire(b.s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(b.s, 12);
+  H.yes = true;
+  if (b.s.cards[b.ult].back) return 'refus : la carte se transforme quand même';
+  if (b.gy.some((id) => H.zone(b.s, id) !== 'graveyard')) return 'refus : des cartes du cimetière ont été exilées';
+  if (totPool(b.s) !== 8) return 'refus : du mana a été dépensé (' + JSON.stringify(b.s.players.A.pool) + ')';
+  // 3) Cimetière trop court (< 8 cartes) : le coût n'est pas payable, pas de question, pas de transformation.
+  const c = prep(7);
+  H.yes = true;
+  MT.Rules._fg.fire(c.s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(c.s, 12);
+  if (c.s.cards[c.ult].back) return 'cimetière trop court : la carte se transforme';
+  if (totPool(c.s) !== 8) return 'cimetière trop court : du mana a été dépensé (' + JSON.stringify(c.s.players.A.pool) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
