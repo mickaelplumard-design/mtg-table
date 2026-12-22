@@ -2455,7 +2455,7 @@
         && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : styOk(p) ? 'fgsty' : zty(p) ? 'fgzty' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : shkw(p) ? 'fgshkw' : shgy(p) ? 'fgshgy' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : cb(p) ? 'fgcb' : cbc(p) ? 'fgcbc' : dcl(p) ? 'fg:DeclaresBlockers' : adjLand(p) ? 'fg:AdjustLandPlays' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
-      if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
+      const pushK = (p) => { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
           let fgActs0 = null;
           if (sc0 === 'fgty' && p.AddAbility) { fgActs0 = []; for (const n of String(p.AddAbility).split(' & ')) { const a = fgParams(sc.svar[n.trim()] || ''); if (!a || !a.AB || !a.SpellDescription) continue; const cs = ' ' + String(a.Cost || '').trim().split(/\s+/).map((w) => /^\d+$/.test(w) ? '{' + w + '}' : /^[WUBRGC]$/.test(w) ? '{' + w + '}' : w === 'T' ? '{T}' : w).join(' '); for (const x of parseActs(cs + ': ' + a.SpellDescription)) fgActs0.push(x); } if (!fgActs0.length) fgActs0 = null; }
           for (const sco of scopes) out.statics.push({ scope: sco, fg: p, sc, p: 0, t: 0, acts: sc0 === 'fgty' ? fgActs0 : undefined, kw: sc0 === 'fgrmkw' ? [].concat(...[p.RemoveKeyword, p.CantHaveKeyword].filter(Boolean).map((v) => String(v).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()))) : sc0 === 'fgshkw' ? String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k)).filter(Boolean) : sc0 === 'fgshgy' ? String(p.AddKeyword).split(' & ').map((k) => /^Landwalk$/i.test(k.trim()) ? 'walk' : fgKwKey(k)).filter(Boolean) : sc0 === 'fgcda' && p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()).filter(Boolean) : [] });
@@ -2464,7 +2464,8 @@
             const ksT = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wdT = ksT.map((k) => k.match(FG_WARD)).find(Boolean);
             out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [], ward: wdT ? (wdT[2] ? { life: +wdT[2] } : { cost: '{' + wdT[1] + '}' }) : undefined });
           }
-          if (sc0 === 'fglvl' && p.AddKeyword) out.statics.push({ scope: 'fglvlkw', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) }); } continue; }
+          if (sc0 === 'fglvl' && p.AddKeyword) out.statics.push({ scope: 'fglvlkw', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) }); };
+      if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) pushK(p); continue; }
       if (orc) continue;
       // « If an opponent would search a library, that player searches the top four cards of that library
       // instead » (Aven Mindcensor) : statique sur un JOUEUR (Player.Opponent), lue dans searchLimit.
@@ -2702,12 +2703,9 @@
       // (CantBlock / CantAttack…) portant la même condition — Putrid Imp : « Threshold — … gets +1/+1
       // and can't block. » (deux S:Mode$ Forge, l'un Continuous, l'autre CantBlock avec Condition$ Threshold).
       // … ou une CantBlockBy (Cryptic Coat : +1/+0 ET imblocable sur la même ligne Oracle).
-      if (!mine.length || !mine.every((p) => ok(p) || simple(p) || cb(p))) continue;
-      out.lines.push(l);
-      for (const p of mine) {
-        if (simple(p)) { for (const m0 of fgModes(p)) out.statics.push({ scope: 'fg:' + m0, fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
-        if (cb(p)) { out.statics.push({ scope: 'fgcb', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
-        const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
+      if (!mine.length || !mine.every((p) => ok(p) || kind(p))) continue;
+      out.lines.push(l); if (orc) out.drop.push(l);
+      for (const p of mine) { if (!ok(p)) { pushK(p); continue; } const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
         const wdx = ks.some((k) => /^Ward:X$/i.test(k)); // « Ward:X », X = marqueurs d'expérience (Minthara)
         const proCh = ks.some((k) => /^Protection:ChosenType$/i.test(k)); // protection contre le type choisi (Serra's Emissary)
         const proCol = ks.some((k) => /^Protection:Card\.ChosenColor(?::.*)?$/i.test(k)); // protection contre la couleur choisie (Benevolent Blessing)

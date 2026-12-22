@@ -53870,5 +53870,35 @@ t("Runadi, Behemoth Caller : créature cmc 6 → 2 marqueurs, cmc 4 → 0, avec 
   return true;
 });
 
+// Treefolk Umbra : « Enchanted creature gets +0/+2 and assigns combat damage equal to its toughness
+// rather than its power. » — ligne Oracle portée par DEUX statiques Forge de même Description
+// (Continuous AddToughness$ 2 + CombatDamageToughness, dans FG_PREFER) : la ligne n'était acceptée
+// que si un seul type de validateur la portait, donc statics restait vide et la carte bloquée.
+t("Treefolk Umbra : aura +0/+2, la créature enchantée frappe avec son endurance (4 au lieu de 2)", () => {
+  const cov = MT.Rules.coverage(db, k('Treefolk Umbra'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // 2/2
+  const aura = H.add(s, 'A', k('Treefolk Umbra'), 'battlefield');
+  s.cards[aura].attachedTo = bear;
+  MT.Rules.sba(s);
+  const p = MT.Rules.pt(s, s.cards[bear]);
+  if (p.p !== 2 || p.t !== 4) return 'force/endurance = ' + p.p + '/' + p.t + ' (2/4 attendu)';
+  s.players.B.life = 40;
+  s.turn.pid = 'A'; s.turn.step = 'combat';
+  s.combat = { attackers: { [bear]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s, false);
+  if (s.players.B.life !== 36) return 'B a ' + s.players.B.life + ' PV (36 attendus : 4 blessures d’endurance)';
+  // Sans l’aura : la créature frappe avec sa force (2).
+  const s2 = H.game(db);
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  s2.players.B.life = 40;
+  s2.turn.pid = 'A'; s2.turn.step = 'combat';
+  s2.combat = { attackers: { [bear2]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s2, false);
+  if (s2.players.B.life !== 38) return 'sans aura : B a ' + s2.players.B.life + ' PV (38 attendus)';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
