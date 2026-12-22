@@ -840,11 +840,13 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .ctx.opts .ttl.fold.closed .chev { transform: rotate(-90deg); }
 .ctx.opts .ttl.fold.lvl1 { padding: 8px 10px 4px 18px; font-size: 11px; }
 .ctx.opts .ttl.fold.lvl1 .chev { opacity: .65; }
+.ctx.opts .ttl.fold.fixe { cursor: default; }
+.ctx.opts .ttl.fold.fixe:hover { background: none; }
 .ctx.opts .it.chk { min-height: 42px; }
 .ctx.opts .it small { line-height: 1.35; }
 .ctx.opts .sep { margin: 3px 8px; background: #ffffff14; }
-.ctx.opts .menu-colpick { max-width: none; padding: 4px 10px 8px; gap: 8px; }
-.ctx.opts .menu-colpick .sw { width: 28px; height: 28px; }
+.ctx.opts .menu-colpick { max-width: none; padding: 4px 8px 8px; gap: 0; justify-content: space-between; }
+.ctx.opts .menu-colpick .sw { width: 18px; height: 18px; flex: 0 0 18px; aspect-ratio: 1; }
 html.touch .ctx .it, html.txt-grand .ctx .it { min-height: 40px; }
 html.touch .ctx.opts .it.chk { min-height: 48px; }
 .fbar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }

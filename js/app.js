@@ -6945,7 +6945,11 @@
     menu.innerHTML = items.map((it) => {
       if (it === '-') return '<div class="sep"></div>';
       if (it && it.sep) return '<div class="sep thin"></div>';
-      if (it.fold) return `<div class="ttl fold lvl${it.level || 0}${it.sub ? ' sub' : ''}${it.open ? '' : ' closed'}" data-fold="${esc(it.fold)}" role="button" tabindex="0"><span class="chev">▾</span><span>${manaTxt(it.label)}</span></div>`;
+      if (it.fold) {
+        // Sous-menus (niveau 1+) : titres fixes, toujours ouverts, pas rétractables (seuls les menus principaux se plient).
+        if ((it.level || 0) >= 1) return `<div class="ttl fold lvl${it.level || 0} sub fixe"><span>${manaTxt(it.label)}</span></div>`;
+        return `<div class="ttl fold lvl${it.level || 0}${it.sub ? ' sub' : ''}${it.open ? '' : ' closed'}" data-fold="${esc(it.fold)}" role="button" tabindex="0"><span class="chev">▾</span><span>${manaTxt(it.label)}</span></div>`;
+      }
       if (it.title) return `<div class="ttl ${it.cls || ''}">${esc(it.title)}</div>`;
       if (it.row) {
         const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${manaTxt(r.label)}</button>`; }).join('');
@@ -6965,7 +6969,7 @@
   }
   // Replis des sections du menu Options (mémorisés pour cet appareil ; ouvertes par défaut).
   const OPT_FOLD_KEY = 'mt.optFold';
-  const optFoldOpen = (id) => LS.get(OPT_FOLD_KEY, {})[id] !== false;
+  const optFoldOpen = (id) => String(id).includes('.') || LS.get(OPT_FOLD_KEY, {})[id] !== false;
   function toggleOptFold(id) {
     const m = Object.assign({}, LS.get(OPT_FOLD_KEY, {}));
     m[id] = !(m[id] !== false);
