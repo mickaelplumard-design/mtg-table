@@ -11192,7 +11192,7 @@
       if (p.PresentDefined && !String(p.PresentDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.PresentDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')
         && !(api === 'DealDamage' && /^(?:TargetedController|ParentTargetedController)$/.test(p.OptionalDecider))) return 'optionnel ' + p.OptionalDecider;
-      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer|Player\.EnchantedBy)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
+      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredDefendingPlayer|Player\.EnchantedBy)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       // Attach « Object$ Valid <filtre> » : « you may attach any number of Equipment you control to target creature you control »
       // (Beatrix, Loyal General) — les objets à attacher sont les permanents qui correspondent au filtre.
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)
@@ -14041,10 +14041,16 @@
               if (fgValid(s, me, p.Valid || 'Card', { card: s.cards[id], trigSrcs: it.ctxSrcs, sacIds: it.sacIds, sacKey: it.sacKey })) { found.push(id); tot += (s.db[s.cards[id].key] || {}).cmc || 0; } else shown.push(id);
             }
             if (!revealed.length) { L(s, caster, `${pn(s, who)} n'a pas de bibliothèque à révéler.`, [], 'sys'); return; }
+            // Forge : sans « FoundDestination », les cartes trouvées restent parmi les révélées et partent
+            // avec elles vers RevealedDestination (Balustrade Spy, Mirko Vosk, Trepanation Blade…) ;
+            // avec « FoundDestination », seules les autres suivent RevealedDestination.
+            // NoMoveRevealed$ True (Neera, cascade) : rien ne bouge, tout reste sur la bibliothèque.
             const hasFoundDest = p.FoundDestination != null;
+            const rd = ZD[p.RevealedDestination || 'Graveyard'];
+            const fd = hasFoundDest ? ZD[p.FoundDestination] : null;
             for (const id of found) {
-              if (!hasFoundDest) continue; // Forge : sans FoundDestination$, la carte trouvée reste sur la bibliothèque (Neera, cascade)
-              const to = ZD[p.FoundDestination];
+              if (!fd) continue;
+              const to = fd;
               if (to === 'battlefield') { const putPid = (p.GainControl === 'True') ? caster : who; St().moveCard(s, who, id, { zone: to, pid: putPid }, true); if (p.Tapped === 'True') s.cards[id].tapped = true;
                 // Attacking$ True : « Put that card onto the battlefield tapped and attacking » (Raph & Mikey) —
                 // même défenseur que les attaquantes déjà déclarées (celui de la source si elle attaque).
@@ -14056,10 +14062,10 @@
                 } }
               else St().moveCard(s, who, id, { zone: to }, true);
             }
-            const rd = ZD[p.RevealedDestination || 'Graveyard'];
-            if (p.NoMoveRevealed === 'True') { /* NoMoveRevealed : les autres cartes révélées restent dans la bibliothèque */ }
-            else if (rd === 'library') { P.zones.library = P.zones.library.filter((id) => !shown.includes(id)); const o = shown.slice(); if (p.RevealRandomOrder === 'True') o.sort(() => Math.random() - 0.5); if (p.RevealedLibraryPosition === '0') P.zones.library.unshift(...o); else P.zones.library.push(...o); }
-            else if (rd) for (const id of shown) St().moveCard(s, who, id, { zone: rd }, true);
+            const rest = fd ? shown : revealed;
+            if (p.NoMoveRevealed === 'True') { /* NoMoveRevealed : les cartes révélées restent dans la bibliothèque */ }
+            else if (rd === 'library') { P.zones.library = P.zones.library.filter((id) => !rest.includes(id)); const o = rest.slice(); if (p.RevealRandomOrder === 'True') o.sort(() => Math.random() - 0.5); if (p.RevealedLibraryPosition === '0') P.zones.library.unshift(...o); else P.zones.library.push(...o); }
+            else if (rd) for (const id of rest) St().moveCard(s, who, id, { zone: rd }, true);
             // Une aura qui arrive sur le champ de bataille doit enchâter quelque chose (règle 303.4f) :
             // un seul hôte possible → on l'attache ; plusieurs → le joueur choisit.
             for (const id of found) {
@@ -14069,15 +14075,18 @@
               if (hosts.length === 1) { c.attachedTo = hosts[0].id; L(s, caster, `§0 enchante §1.`, [c.key, hosts[0].key]); fgAttachEvent(s, c, hosts[0]); }
               else if (hosts.length > 1) addPick(s, caster, `§0 : choisis ce qu'elle enchante`, hosts.map((h) => h.id), { op: 'fgAttach', card: c.id }, c.key, null, hosts.map((h) => St().cardName(s, h)));
             }
-            if (found.length) {
+            if (found.length && fd) {
               const keys = found.map((id) => s.cards[id].key);
               const destLbl = hasFoundDest ? (({ Hand: 'main', Battlefield: 'champ de bataille', Graveyard: 'cimetière', Exile: 'exil' })[p.FoundDestination] || 'main') : 'reste en bibliothèque';
               if (hasFoundDest && p.FoundDestination === 'Battlefield' && p.GainControl === 'True') L(s, caster, `${pn(s, who)} révèle jusqu'à §0 → ${keys.map((_, k) => '§' + k).join(', ')} ; placée(s) sur le champ de bataille sous le contrôle de ${pn(s, caster)}.`, keys);
               else L(s, caster, `${pn(s, who)} révèle ${revealed.length} carte(s) : ${keys.map((_, k) => '§' + k).join(', ')} → ${destLbl}${p.NoMoveRevealed === 'True' ? ' ; les autres restent en bibliothèque' : ' ; les autres → ' + (({ library: 'bibliothèque', graveyard: 'cimetière', exile: 'exil' })[rd] || rd)}.`, keys);
+            } else if (found.length) {
+              const keys = revealed.slice(0, 10).map((id) => s.cards[id].key);
+              L(s, caster, `${pn(s, who)} révèle ${revealed.length} carte(s) (dont ${found.length} ${p.ValidDescription || 'carte(s)'}) : ${keys.map((_, k) => '§' + k).join(', ')}${revealed.length > 10 ? '…' : ''} → ${p.NoMoveRevealed === 'True' ? 'reste en bibliothèque' : (({ library: 'bibliothèque', graveyard: 'cimetière', exile: 'exil', hand: 'main', battlefield: 'champ de bataille' })[rd] || rd)}.`, keys);
             } else L(s, caster, `${pn(s, who)} révèle ${shown.length} carte(s) (aucune carte trouvée)${p.NoMoveRevealed === 'True' ? ' ; elles restent en bibliothèque' : ' ; → ' + (({ library: 'bibliothèque', graveyard: 'cimetière', exile: 'exil' })[rd] || rd)}.`, []);
             if (p.ForgetOtherRemembered === 'True' && found.length) me.fgMem = [];
             if (p.RememberFound === 'True') me.fgMem = (me.fgMem || []).concat(found);
-            if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(shown);
+            if (p.RememberRevealed === 'True') me.fgMem = (me.fgMem || []).concat(fd ? shown : revealed);
             if (p.ImprintFound === 'True' && me) for (const id of found) { const cf = s.cards[id]; me.fgImp = ((me.fgImp || []).filter((x) => x !== id)).concat(id); if (cf && zoneOf(s, id) === 'exile') cf.exBy = me.id; }
             if (p.Shuffle === 'True') St().shuffleLib(s, who);
           };
@@ -14094,6 +14103,9 @@
               else if (t.ctrl && s.players[t.ctrl]) pids.push(t.ctrl);
             }
             who = [...new Set(pids)];
+          } else if (p.Defined && /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredDefendingPlayer)$/.test(p.Defined)) {
+            // « that player reveals… » (Mirko Vosk) : le joueur du déclencheur (blessé, défenseur attaqué…)
+            who = [...new Set(defd(p.Defined).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q) => q && s.players[q]))];
           } else if (p.ValidTgts && /^(Opponent|Player|Player\.Opponent|Player\.You)$/.test(String(p.ValidTgts))) {
             const ts = (tg && tg.length ? tg : (it.targets || []));
             who = [...new Set(ts.map((t) => t && t.pid).filter((q) => q && s.players[q]))];

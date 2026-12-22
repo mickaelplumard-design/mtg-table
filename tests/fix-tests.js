@@ -52563,5 +52563,32 @@ t('Mechtitan Core : coût Exile (source + 4 autres), jeton 10/10 toutes couleurs
   if (H.zone(s2, core2) !== 'exile' || o2.some((id) => H.zone(s2, id) !== 'exile')) return 'chemin texte : coût non payé (' + [H.zone(s2, core2)].concat(o2.map((id) => H.zone(s2, id))).join(',') + ')';
   return true;
 });
+
+// 1097. Mirko Vosk, Mind Drinker : blessure de combat à un joueur → ce joueur révèle jusqu'à QUATRE terrains,
+// puis TOUTES les cartes révélées (terrains compris) vont au cimetière. Forge : DigUntil | Defined$ TriggeredTarget |
+// Amount$ 4 | Valid$ Land | RevealedDestination$ Graveyard, sans FoundDestination (les trouvées restent parmi les révélées).
+t('Mirko Vosk, Mind Drinker : révèle jusqu’à 4 terrains et met tout au cimetière', () => {
+  const dbM = Object.assign({}, db, {
+    mirko: { key: 'mirko', name: 'Mirko Vosk, Mind Drinker', type: 'Legendary Creature — Vampire', power: '2', toughness: '4', cmc: 5,
+      text: 'Flying\nWhenever Mirko Vosk deals combat damage to a player, that player reveals cards from the top of their library until they reveal four land cards, then puts those cards into their graveyard.',
+      forge: 'Name:Mirko Vosk, Mind Drinker\nK:Flying\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigDig | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, that player reveals cards from the top of their library until they reveal four land cards, then puts those cards into their graveyard.\nSVar:TrigDig:DB$ DigUntil | Defined$ TriggeredTarget | Amount$ 4 | Valid$ Land | ValidDescription$ land | RevealedDestination$ Graveyard' },
+  });
+  const cov = MT.Rules.coverage(dbM, 'mirko');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(dbM);
+  const mv = H.add(s, 'A', 'mirko', 'battlefield');
+  const keys = ['Forest', 'Grizzly Bears', 'Island', 'Hill Giant', 'Swamp', 'Llanowar Elves', 'Mountain', 'Sol Ring', 'Plains', 'Opt'].map((n) => k(n));
+  const lib = keys.map((key) => H.add(s, 'B', key, 'library'));
+  s.players.B.zones.library = lib.slice();
+  MT.Rules.dealDamage(s, s.cards[mv], 'A', { pid: 'B' }, 2, true);
+  if (!(s.stack || []).length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'avertissement manuel dans le journal';
+  for (const id of lib.slice(0, 7)) if (H.zone(s, id) !== 'graveyard') return 'carte révélée non descendue au cimetière : ' + H.zone(s, id);
+  if (s.players.B.zones.graveyard.length !== 7) return 'cimetière de B = ' + s.players.B.zones.graveyard.length + ' (7 attendu : 4 terrains + 3 non-terrains)';
+  if (s.players.B.zones.library.length !== 3 || s.players.B.zones.library[0] !== lib[7]) return 'bibliothèque de B inattendue : ' + s.players.B.zones.library.length;
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
