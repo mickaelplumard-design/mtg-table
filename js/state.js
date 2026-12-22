@@ -294,7 +294,7 @@
     s.players[from.pid].zones[from.zone].splice(from.i, 1);
     if (c.meldK && from.zone === 'battlefield' && to.zone !== 'battlefield') { c.copyOf = null; c.meldK = false; } // 712.4c : chaque carte reprend sa face
     if (c.mutU && from.zone === 'battlefield' && to.zone !== 'battlefield') { for (const x of c.mutU) { const o = s.cards[x]; if (!o) continue; if (o.token) { delete s.cards[x]; continue; } o.ctrl = o.owner; s.players[o.owner].zones[to.zone].push(x); } c.mutU = null; c.mutK = null; } // mutation : toutes les cartes partent ensemble
-    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0; // permissions liées à la zone quittée
+    c.mayPlay = null; c.castMaySrc = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0; // permissions liées à la zone quittée
     if (c.foreignPermNotCre && to.zone !== 'battlefield') delete c.foreignPermNotCre;
     if (c.exileLook) delete c.exileLook;
     if (from.zone === 'battlefield' && to.zone !== 'battlefield') { c.castHand = false; c.castFrom = null; } // « wasn't cast from your hand / from a graveyard » ne survit pas à un changement de zone
@@ -359,7 +359,7 @@
       if (r) { log(s, c.owner, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : r.zone === 'hand' ? `§0 retourne dans la main de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); zone = r.zone; if (r.shuffle) pos = null; if (r.ctr) gyCtr = r.ctr; if (r.zone === 'exile' && r.src) exBy = r.exWith ? (r.src.selfId || r.src.id) : r.src.id; if (r.spendMem && r.src) { if (r.src.fgMem) r.src.fgMem = r.src.fgMem.filter((x) => x !== c.id); if (r.src.emblem && !(r.src.fgMem || []).length && !(r.src.fgMemP || []).length) s.fgEmb = (s.fgEmb || []).filter((x) => x !== r.src.id); } if (r.playMV && zone === 'exile') vmp = { pid: r.src.ctrl, until: null, n: 0, land: true, lifeMV: true, myTurn: true, srcId: r.src.id }; gyr = r; }
     }
     if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
-    c.mayPlay = vmp; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0;
+    c.mayPlay = vmp; c.castMaySrc = null; c.onAdventure = false; c.foretold = 0; c.foretoldCost = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
       c.fgLastSv = l && l.zone === 'battlefield' ? (c.fgSv ? Object.assign({}, c.fgSv) : null) : null;

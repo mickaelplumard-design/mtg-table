@@ -52896,5 +52896,36 @@ t('Possibility Storm : exil du sort, fouille par type partagé, lancement gratui
   if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » dans le journal (B)';
   return true;
 });
+// Radiant Scrollwielder : « At the beginning of your upkeep, exile an instant or sorcery card at random from your
+// graveyard. You may cast it this turn. If a spell cast this way would be put into your graveyard, exile it instead. »
+// Le remplacement `ValidLKI$ Card.CastSa Spell.MayPlaySource` était refusé (« param Effect.ReplacementEffects ») :
+// toute la chaîne du déclencheur tombait (rien n'était exilé, pas de permission, pas d'exil à la résolution).
+t('Radiant Scrollwielder : éphémère exilé au hasard, lançable ce tour, exilé à la place du cimetière', () => {
+  const db2 = Object.assign({}, db, { 'test:radiant': {
+    key: 'test:radiant', name: 'Radiant Scrollwielder', type: 'Creature — Dwarf Cleric', cost: '{2}{R}{W}', cmc: 4, power: '2', toughness: '4',
+    text: 'Instant and sorcery spells you control have lifelink.\nAt the beginning of your upkeep, exile an instant or sorcery card at random from your graveyard. You may cast it this turn. If a spell cast this way would be put into your graveyard, exile it instead.',
+    forge: 'Name:Radiant Scrollwielder\nS:Mode$ Continuous | AddKeyword$ Lifelink | Affected$ Instant.YouCtrl,Sorcery.YouCtrl | AffectedZone$ Stack | Description$ Instant and sorcery spells you control have lifelink.\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigExile | TriggerDescription$ At the beginning of your upkeep, exile an instant or sorcery card at random from your graveyard. You may cast it this turn. If a spell cast this way would be put into your graveyard, exile it instead.\nSVar:TrigExile:DB$ ChangeZone | DefinedPlayer$ You | Destination$ Exile | ChangeNum$ 1 | ChangeType$ Instant.YouOwn,Sorcery.YouOwn | AtRandom$ True | Origin$ Graveyard | Hidden$ True | Mandatory$ True | RememberChanged$ True | SubAbility$ DBMayCast\nSVar:DBMayCast:DB$ Effect | RememberObjects$ RememberedCard | StaticAbilities$ Play | SubAbility$ DBCleanup | ExileOnMoved$ Stack | ReplacementEffects$ ReplaceGraveyard\nSVar:ReplaceGraveyard:Event$ Moved | ValidLKI$ Card.CastSa Spell.MayPlaySource | Origin$ Stack | Destination$ Graveyard | ReplaceWith$ MoveExile\nSVar:MoveExile:DB$ ChangeZone | Defined$ ReplacedCard | Origin$ Stack | Destination$ Exile\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True' } });
+  const s = H.game(db2); H.yes = true;
+  s.phase = 'game'; s.turn = { pid: 'A', n: 94, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'test:radiant', 'battlefield');
+  const tune = H.add(s, 'A', k('Tune the Narrative'), 'graveyard');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s);
+  if (H.zone(s, tune) !== 'exile') return 'l’éphémère n’est pas exilé (' + H.zone(s, tune) + ')';
+  if (H.zone(s, ours) !== 'graveyard') return 'la créature du cimetière a été exilée';
+  const mp = s.cards[tune].mayPlay;
+  if (!mp || mp.pid !== 'A') return 'la carte exilée n’est pas lançable ce tour : ' + JSON.stringify(mp);
+  const hand0 = s.players.A.zones.hand.length;
+  H.act(s, 'A', { type: 'cast', id: tune, free: true }); H.resolve(s);
+  if (H.zone(s, tune) !== 'exile') return 'le sort aurait dû être exilé à la résolution (' + H.zone(s, tune) + ')';
+  if (s.players.A.zones.hand.length <= hand0) return 'le sort ne s’est pas résolu (main inchangée)';
+  // sens négatif : un éphémère lancé normalement depuis la main va au cimetière
+  const ord = H.add(s, 'A', k('Tune the Narrative'), 'hand');
+  const isl = H.add(s, 'A', k('Island'), 'battlefield'); s.cards[isl].sick = false; H.act(s, 'A', { type: 'tapMana', id: isl });
+  H.act(s, 'A', { type: 'cast', id: ord }); H.resolve(s);
+  if (H.zone(s, ord) !== 'graveyard') return 'un sort ordinaire a été exilé (' + H.zone(s, ord) + ') : le remplacement est trop large';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
