@@ -50936,5 +50936,74 @@ t('The Book of Exalted Deeds : marqueur enlightened sur un Ange + remplacement �
   return true;
 });
 
+// The Dalek Emperor : déclencheur Forge Phase BeginCombat → VillainousChoice (chaque adversaire choisit
+// « sacrifie une créature » ou « tu crées un jeton Dalek 3/3 noir artefact créature avec la menace »).
+// La description Forge dit « sacrifices a creature they control » là où l'Oracle dit « of their choice » :
+// la normalisation fgLeft les rapproche (sinon ✋ à faire à la main et couverture bloquée), et la statique
+// « Other Daleks you control have haste » donne la célérité au jeton Dalek.
+t('The Dalek Emperor : choix crapuleux (sacrifice d’un adversaire ou jeton Dalek 3/3 menace) et célérité des autres Daleks', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'dalek-emperor-test';
+  db2[key] = { key, name: 'The Dalek Emperor', nameFr: "L'Empereur dalek", img: null, type: 'Legendary Artifact Creature — Dalek',
+    text: "Affinity for Daleks (This spell costs {1} less to cast for each Dalek you control.)\nOther Daleks you control have haste.\nAt the beginning of combat on your turn, each opponent faces a villainous choice — That player sacrifices a creature of their choice, or you create a 3/3 black Dalek artifact creature token with menace.",
+    cost: '{5}{B}{R}', cmc: 7, power: '6', toughness: '6', loyalty: null, layout: 'normal', faces: null,
+    forge: 'Name:The Dalek Emperor\nK:Affinity:Dalek\nS:Mode$ Continuous | Affected$ Dalek.Other+YouCtrl | AddKeyword$ Haste | Description$ Other Daleks you control have haste.\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigChoice | TriggerDescription$ At the beginning of combat on your turn, each opponent faces a villainous choice — That player sacrifices a creature they control, or you create a 3/3 black Dalek artifact creature token with menace.\nSVar:TrigChoice:DB$ VillainousChoice | Defined$ Opponent | Choices$ DBSacrifice,DBToken\nSVar:DBSacrifice:DB$ Sacrifice | Defined$ Remembered | SacValid$ Creature | SpellDescription$ Opponent sacrifices a creature.\nSVar:DBToken:DB$ Token | TokenScript$ b_3_3_a_dalek_menace | TokenOwner$ You | SpellDescription$ You create a 3/3 black Dalek artifact creature token with menace.' };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const old = H.pickValue;
+  try {
+    // 1) B choisit « sacrifie une créature » : une de ses deux créatures part, A ne reçoit pas de jeton.
+    const s = H.game(db2);
+    H.add(s, 'A', key, 'battlefield');
+    H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.pickValue = 'DBSacrifice';
+    MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'bcombat' });
+    H.resolve(s);
+    if (s.players.B.zones.battlefield.length !== 1) return 'sacrifice : B garde ' + s.players.B.zones.battlefield.length + ' créature(s) (1 attendue)';
+    if (s.players.A.zones.battlefield.some((id) => s.cards[id].token)) return 'sacrifice : A ne doit pas recevoir de jeton';
+    if (s.log.some((l) => l.kind === 'manual')) return 'journal : encore « ✋ à faire à la main » — ' + H.log(s, 8).join(' | ');
+    // 2) B choisit « tu crées » : jeton Dalek 3/3 noir artefact créature avec la menace pour A, célérité (statique), B garde sa créature.
+    const s2 = H.game(db2);
+    const dalek = H.add(s2, 'A', key, 'battlefield');
+    H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+    s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+    H.pickValue = 'DBToken';
+    MT.Rules._fg.fire(s2, 'F:Phase', { pid: 'A', step: 'bcombat' });
+    H.resolve(s2);
+    if (s2.players.B.zones.battlefield.length !== 1) return 'jeton : B a perdu sa créature (' + s2.players.B.zones.battlefield.length + ')';
+    const toks = s2.players.A.zones.battlefield.map((id) => s2.cards[id]).filter((c) => c.token);
+    if (toks.length !== 1) return 'jetons pour A = ' + toks.length + ' (1 attendu)';
+    const tk = toks[0];
+    if (!MT.Rules.isType(s2, tk, 'Dalek') || !MT.Rules.isType(s2, tk, 'Artifact') || !MT.Rules.isType(s2, tk, 'Creature')) return 'type du jeton : ' + MT.Rules.info(s2.db, tk).type;
+    const pt = MT.Rules.pt(s2, tk);
+    if (pt.p !== 3 || pt.t !== 3) return 'force/endurance du jeton : ' + pt.p + '/' + pt.t + ' (3/3 attendu)';
+    const kw = MT.Rules.kwOf(s2, tk);
+    if (!kw.menace) return 'le jeton Dalek n’a pas la menace : ' + JSON.stringify(kw);
+    if (!kw.haste) return 'le jeton Dalek (autre Dalek) n’a pas la célérité : ' + JSON.stringify(kw);
+    if (MT.Rules.kwOf(s2, s2.cards[dalek]).haste) return 'The Dalek Emperor ne se donne pas la célérité à lui-même (Other)';
+    // 3) Trois joueurs : chaque adversaire (B et C) a son propre choix crapuleux ; tous deux prennent le jeton.
+    const s3 = H.game3(db2);
+    H.add(s3, 'A', key, 'battlefield');
+    H.add(s3, 'B', k('Grizzly Bears'), 'battlefield');
+    H.add(s3, 'C', k('Grizzly Bears'), 'battlefield');
+    s3.turn = { pid: 'A', n: 3, step: 'main1' }; s3.prio = { pid: 'A', passed: [] };
+    H.pickValue = 'DBToken';
+    MT.Rules._fg.fire(s3, 'F:Phase', { pid: 'A', step: 'bcombat' });
+    for (let i = 0; i < 10 && s3.stack.length && !(s3.choices || []).length; i++) MT.Rules.action(s3, (s3.prio && s3.prio.pid) || 'A', { type: 'pass' });
+    const picks = () => (s3.choices || []).filter((c) => c.kind === 'pick');
+    if (!picks().length || picks()[0].pid !== 'B') return 'premier choix crapuleux attendu pour B : ' + JSON.stringify((s3.choices || []).map((c) => [c.kind, c.pid]));
+    H.answer(s3); // B choisit le jeton, puis C répond à son tour (choix séquentiels)
+    if (!picks().length || picks()[0].pid !== 'C') return 'choix crapuleux manquant pour C après B : ' + JSON.stringify((s3.choices || []).map((c) => [c.kind, c.pid]));
+    H.resolve(s3);
+    const toks3 = s3.players.A.zones.battlefield.map((id) => s3.cards[id]).filter((c) => c.token);
+    if (toks3.length !== 2) return 'en 3 joueurs : jetons pour A = ' + toks3.length + ' (2 attendus)';
+    if (s3.players.B.zones.battlefield.length !== 1 || s3.players.C.zones.battlefield.length !== 1) return 'en 3 joueurs : un adversaire a sacrifié alors qu’il avait choisi le jeton';
+    return true;
+  } finally { H.pickValue = old; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
