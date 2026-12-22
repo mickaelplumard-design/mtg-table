@@ -799,7 +799,7 @@
               const srX = scard || src;
               const d0 = scard && s.db[scard.key] ? s.db[scard.key] : null;
               const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
-              if (sc0 && sc0.svar && sc0.svar.X != null) { try { num = fgAmount(s, Object.assign({ ctrl: srX.ctrl, src: srX }, it0 ? { fgMemTrig: it0.fgMemTrig, x: it0.x } : {}), sc0, 'X', { me: srX, src: srX, lki: [] }); } catch (e) { num = null; } }
+              if (sc0 && sc0.svar && sc0.svar.X != null) { try { num = fgAmount(s, Object.assign({}, it0 || {}, { ctrl: srX.ctrl, src: srX }), sc0, 'X', { me: srX, src: srX, lki: [] }); } catch (e) { num = null; } }
               if (num == null) num = (src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0);
             }
           } else if (/^[A-Z][A-Za-z0-9]*$/.test(m[2])) {
@@ -811,7 +811,7 @@
             if (sc0 && sc0.svar && sc0.svar[m[2]] != null) {
               try {
                 const tid = (o && o.trigId) || (it0 && (it0.ctxId || it0.trigId));
-                num = fgAmount(s, Object.assign({ ctrl: src.ctrl, src, ctxId: tid }, it0 ? { fgMemTrig: it0.fgMemTrig, x: it0.x } : {}), sc0, m[2], { me: src, src, lki: [] });
+                num = fgAmount(s, Object.assign({}, it0 || {}, { ctrl: (sr0 || src).ctrl, src: sr0 || src, ctxId: tid }), sc0, m[2], { me: sr0 || src, src: sr0 || src, lki: [] });
               } catch (e) { num = null; }
             }
             if (num == null) num = 0;
@@ -1149,9 +1149,10 @@
           let xv = null;
           if (o && o.x != null) xv = +o.x;
           else {
-            const d0 = src && s.db[src.key] ? s.db[src.key] : null;
+            const scard = src && src.key ? src : (src && src.id && s.cards[src.id] ? s.cards[src.id] : null);
+            const d0 = scard && s.db[scard.key] ? s.db[scard.key] : null;
             const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
-            if (sc0 && sc0.svar && sc0.svar.X != null) { try { xv = fgAmount(s, Object.assign({ ctrl: src.ctrl, src }, it0 ? { fgMemTrig: it0.fgMemTrig, x: it0.x } : {}), sc0, 'X', { me: src, src, lki: [] }); } catch (e) { xv = null; } }
+            if (sc0 && sc0.svar && sc0.svar.X != null) { try { xv = fgAmount(s, Object.assign({}, it0 || {}, { ctrl: (scard || src).ctrl, src: scard || src }), sc0, 'X', { me: scard || src, src: scard || src, lki: [] }); } catch (e) { xv = null; } }
             if (xv == null) xv = (src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0);
           }
           const pv0 = pt(s, c);
@@ -10290,13 +10291,14 @@
       const c0 = it && it.ctxId && s.cards[it.ctxId];
       n = (c0 && fgValid(s, me || { ctrl: you }, mm[1].trim(), { card: c0 })) ? 1 : 0;
     }
-    else if (/^(TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness)$/.test(base)) {
-      // Force/endurance de la créature qui a déclenché (attaquante ou bloqueuse) : « it deals damage equal to its power »
-      // (Mage Slayer), « +X/+X où X est la différence entre sa force et son endurance » (Doran). Dernières informations
-      // connues (marqueurs au départ du champ) si elle est déjà partie.
+    else if (/^(TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) {
+      // Force/endurance/valeur de mana de la créature qui a déclenché (attaquante ou bloqueuse) : « it deals damage
+      // equal to its power » (Mage Slayer), « +X/+X où X est la différence entre sa force et son endurance » (Doran),
+      // « mana value less than that creature's mana value » (Arni Metalbrow). Dernières informations connues
+      // (marqueurs au départ du champ) si elle est déjà partie.
       const c = card(it.ctxId && s.cards[it.ctxId]); const gone = c && zoneOf(s, c.id) !== 'battlefield'; const lc = (gone && c.lastCounters) || {};
       const adj = (lc['+1/+1'] || 0) - (lc['-1/-1'] || 0); const q = c ? pt(s, c) : null;
-      n = !q ? 0 : base.endsWith('Power') ? q.p + adj : q.t + adj;
+      n = !c ? 0 : base.endsWith('ManaCost') ? ((s.db[c.key] || {}).cmc || 0) : !q ? 0 : base.endsWith('Power') ? q.p + adj : q.t + adj;
     }
     else if ((mm = base.match(/^Spawner>TriggeredCard\$CardCounters\.([A-Za-z0-9]+)$/))) {
       const ids = (me && me.fgMem) || []; const c0 = (it && it.ctxId && s.cards[it.ctxId]) || (ids.length ? cardOf(ids[ids.length - 1]) : null);
@@ -11372,7 +11374,7 @@
     else if (it.trig) {
       // « return it to the battlefield tapped and TRANSFORMED » : ChangeZone du script Forge ignore Transformed$,
       // la carte revenait face recto — le moteur de texte sait la faire revenir sur son autre face
-      const t = /tapped and transformed/i.test(String(it.text || '')) ? null : (c.fgTrig || i.trig).find((x) => x.eff === it.text && x.fgx);
+      const t = /tapped and transformed/i.test(String(it.text || '')) ? null : (() => { const list = c.fgTrig || i.trig; const okx = (x) => x.eff === it.text && !!x.fgx; return (it.fgEv && list.find((x) => okx(x) && x.ev === it.fgEv)) || list.find(okx); })();
       if (t) { ref = t.fgx; opt = !!t.fgOpt; desc = t.fgDesc || ''; }
     }
     else { const a = i.acts.find((x) => x.effect === it.text && x.fgx); if (a) ref = a.fgx; }
@@ -14067,8 +14069,8 @@
               : /^(ChosenPlayer|Player\.Chosen)$/.test(String(p.DefinedPlayer || '')) ? (((cardOf(me.id) || me).chosenPlayer) || ctrl) // Skullwinder : c'est le joueur choisi qui choisit dans son propre cimetière
               : ctrl;
             const wait = !!p.RememberChanged; // Scroll Rack : cartes exilées retenues, la suite attend le choix
-            // Attacking$ True : la carte arrive « engagée et attaquante » sur le défenseur de la source (Ilharg)
-            const atkPid = p.Attacking === 'True' ? ((s.combat && s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt || null) : null;
+            // Attacking$ True : la carte arrive « engagée et attaquante » sur le défenseur de la source (Ilharg) ou de la créature déclencheuse (Arni Metalbrow)
+            const atkPid = p.Attacking === 'True' ? ((s.combat && s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt || (it.ctxId && s.combat && s.combat.attackers && s.combat.attackers[it.ctxId]) || null) : null;
             // AtEOT$ Hand : « Return that creature to your hand at the beginning of the next end step » (Ilharg)
             // AtEOT$ Sacrifice : « Sacrifice it at the beginning of the next end step » (Purphoros, Bronze-Blooded)
             const eotHome = /^Hand$/i.test(String(p.AtEOT || ''));
@@ -14141,7 +14143,7 @@
             // Attacking$ True / AtEOT$ Hand|Sacrifice : « Return that card to the battlefield tapped and
             // attacking. Sacrifice it at the beginning of the next end step » (Thunderkin Awakener),
             // « Return it to its owner's hand at the beginning of your next end step » (Greasefang).
-            const atkPid = p.Attacking === 'True' ? ((s.combat && s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt || null) : null;
+            const atkPid = p.Attacking === 'True' ? ((s.combat && s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt || (it.ctxId && s.combat && s.combat.attackers && s.combat.attackers[it.ctxId]) || null) : null;
             startZonePick(s, ctrl, { what: 'card', n, dest: to === 'hand' ? 'hand' : to === 'library' ? 'top' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.TargetMin === '0', fg: p.ValidTgts, fgSrc: { id: me.id, ctrl }, attachTo: attTo, atkPid, eotHome: /^Hand$/i.test(String(p.AtEOT || '')), eotSac: /^Sacrifice$/i.test(String(p.AtEOT || '')), mem: p.RememberChanged === 'True' ? me.id : null, maxMv, fgThen: p.SubAbility && sc.svar[p.SubAbility] ? { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (p.SubAbility && sc.svar[p.SubAbility]) return; // la suite attend la carte choisie (Thwart the Grave : seconde cible)
             break;
@@ -22887,7 +22889,7 @@
   function matchSearch(s, c, spec) {
     if (!spec || !c || !c.key) return !!(c && c.key);
     if (spec.dp && (spec.powP || []).length && (spec.powP || []).includes(pt(s, c).p)) return false; // forces différentes : force déjà prise
-    if (spec.fg) return fgValid(s, spec.fgSrc, spec.fg, { card: c, trigId: spec.fgSrc && spec.fgSrc.trigId, remP: spec.remP != null ? spec.remP : (spec.fgSrc && spec.fgSrc.remP) }); // recherche d'un script Forge (« Land.Basic »)
+    if (spec.fg) return fgValid(s, spec.fgSrc, spec.fg, { card: c, trigId: spec.fgSrc && spec.fgSrc.trigId, remP: spec.remP != null ? spec.remP : (spec.fgSrc && spec.fgSrc.remP) }, spec.fgIt); // recherche d'un script Forge (« Land.Basic ») ; fgIt : déclencheur d'origine (cmcLTX)
     const d = s.db[c.key] || {};
     if (spec.distinctRoomNamesOf) {
       const used = unlockedRoomNames(s, spec.distinctRoomNamesOf);
@@ -22937,7 +22939,7 @@
     p.searching = true; p.peek = [];
     p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: !!o.optional, zone: o.zone || 'graveyard', fd: !!o.fd, foretold: !!o.foretold, foretoldCost: !!o.foretoldCost, atkPid: o.atkPid || null, eotHome: !!o.eotHome, eotSac: !!o.eotSac }, spec);
     if (o.dest === 'bottom' || (o.dest === 'top' && (o.zone === 'hand' || o.hide))) p.search.reveal = false; // carte cachée : pas révélée
-    if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
+    if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc, fgIt: o.fgIt || it || null }); // filtre Forge (« Creature.YouCtrl ») + déclencheur d'origine (cmcLTX)
     if (o.attachTo) p.search.attachTo = o.attachTo;                       // la carte choisie arrive attachée
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     if (o.srcId) p.search.srcId = o.srcId; // exilée AU NOM de cette source (« exiled with CARDNAME », empreinte)
@@ -22962,7 +22964,7 @@
     if (o.dp) Object.assign(p.search, { dp: true, powP: [] }); // forces différentes : forces déjà choisies
     if (o.srcId) p.search.srcId = o.srcId; // « cards exiled with CARDNAME » (Urianger) : la carte exilée garde sa source
     if (o.mayLook) p.search.mayLook = true; // WithMayLook$ True (Urianger) : le propriétaire peut regarder la carte exilée face cachée
-    if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
+    if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc, fgIt: o.fgIt || it || null }); // filtre Forge (« Creature.YouCtrl ») + déclencheur d'origine (cmcLTX)
     if (o.maxMv != null) Object.assign(p.search, { maxMv: o.maxMv, mvSum: 0, pickedIds: [] }); // plafond de la valeur de mana totale (Smelting Vat)
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     const DFR = { ex: 'en exil', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', hide: 'exilée face cachée (Dissimulation)', top: 'sur le dessus, dans l’ordre (la 1re choisie au-dessus)', bottom: 'au-dessous de la bibliothèque' };

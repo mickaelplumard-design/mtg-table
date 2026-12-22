@@ -54610,5 +54610,84 @@ t('Alacrian Armory : cible monture → sellée (pas de véhicule animé) ; cible
   return true;
 });
 
+// 1231. Arni Metalbrow : « Whenever a creature you control attacks or enters attacking, you may pay {1}{R}. If you do,
+// you may put a creature card with mana value less than that creature's mana value from your hand onto the battlefield
+// tapped and attacking. » (SVar X/Y = TriggeredAttacker/TriggeredCard$CardManaCost, filtre ChangeType$ Creature.cmcLTX/Y)
+t('Arni Metalbrow : attaque → paie {1}{R} et met une créature de valeur de mana inférieure, engagée et attaquante', () => {
+  const FG = "Name:Arni Metalbrow\n" +
+    "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Creature.YouCtrl+attacking | TriggerZones$ Battlefield | Execute$ TrigChangeZoneBis | TriggerDescription$ Whenever a creature you control attacks or a creature you control enters attacking, you may pay {1}{R}. If you do, you may put a creature card with mana value less than that creature's mana value from your hand onto the battlefield tapped and attacking.\n" +
+    "T:Mode$ Attacks | ValidCard$ Creature.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigChangeZone | Secondary$ True | TriggerDescription$ Whenever a creature you control attacks or a creature you control enters attacking, you may pay {1}{R}. If you do, you may put a creature card with mana value less than that creature's mana value from your hand onto the battlefield tapped and attacking.\n" +
+    "SVar:TrigChangeZone:AB$ ChangeZone | Cost$ 1 R | Origin$ Hand | Destination$ Battlefield | ChangeType$ Creature.cmcLTX+YouCtrl | ChangeNum$ 1 | Tapped$ True | Attacking$ True\n" +
+    "SVar:TrigChangeZoneBis:AB$ ChangeZone | Cost$ 1 R | Origin$ Hand | Destination$ Battlefield | ChangeType$ Creature.cmcLTY+YouCtrl | ChangeNum$ 1 | Tapped$ True | Attacking$ True\n" +
+    "SVar:X:TriggeredAttacker$CardManaCost\n" +
+    "SVar:Y:TriggeredCard$CardManaCost";
+  const db2 = Object.assign({}, db, {
+    farni: { key: 'farni', name: 'Arni Metalbrow', type: 'Legendary Creature — Human Berserker', cost: '{2}{R}', cmc: 4, power: '3', toughness: '3',
+      text: "Whenever a creature you control attacks or enters attacking, you may pay {1}{R}. If you do, you may put a creature card with mana value less than that creature's mana value from your hand onto the battlefield tapped and attacking.", forge: FG },
+  });
+  const s = H.game(db2);
+  H.add(s, 'A', 'farni', 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const tyrant = H.add(s, 'A', k('Carnage Tyrant'), 'hand');
+  const mts = H.lands(s, 'A', k('Mountain'), 2);
+  s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: giant, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp) return 'la fenêtre de choix dans la main ne s’ouvre pas';
+  if (!MT.Rules.matchSearch(s, s.cards[bears], sp)) return 'Grizzly Bears (valeur 2 < 4) devrait être proposée';
+  if (MT.Rules.matchSearch(s, s.cards[tyrant], sp)) return 'Carnage Tyrant (valeur 6) ne doit pas être proposée';
+  H.act(s, 'A', { type: 'searchPick', id: bears });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bears)) return 'Grizzly Bears n’arrive pas sur le champ de bataille';
+  if (!s.cards[bears].tapped) return 'Grizzly Bears n’arrive pas engagée';
+  if (s.combat.attackers[bears] !== 'B') return 'Grizzly Bears n’arrive pas attaquante de Bob';
+  if (!s.players.A.zones.hand.includes(tyrant)) return 'Carnage Tyrant ne doit pas quitter la main';
+  if (!mts.every((id) => s.cards[id].tapped)) return 'le coût {1}{R} n’est pas payé';
+  if (s.players.A.searching) return 'la fenêtre de choix reste ouverte';
+  return true;
+});
+
+// 1232. Arni Metalbrow : seconde moitié du déclencheur, une créature qui ARRIVE attaquante (ChangeZone, SVar Y).
+t('Arni Metalbrow : une créature qui arrive attaquante déclenche le choix (valeur de mana de la créature entrante)', () => {
+  const FG = "Name:Arni Metalbrow\n" +
+    "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Creature.YouCtrl+attacking | TriggerZones$ Battlefield | Execute$ TrigChangeZoneBis | TriggerDescription$ Whenever a creature you control attacks or a creature you control enters attacking, you may pay {1}{R}. If you do, you may put a creature card with mana value less than that creature's mana value from your hand onto the battlefield tapped and attacking.\n" +
+    "T:Mode$ Attacks | ValidCard$ Creature.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigChangeZone | Secondary$ True | TriggerDescription$ Whenever a creature you control attacks or a creature you control enters attacking, you may pay {1}{R}. If you do, you may put a creature card with mana value less than that creature's mana value from your hand onto the battlefield tapped and attacking.\n" +
+    "SVar:TrigChangeZone:AB$ ChangeZone | Cost$ 1 R | Origin$ Hand | Destination$ Battlefield | ChangeType$ Creature.cmcLTX+YouCtrl | ChangeNum$ 1 | Tapped$ True | Attacking$ True\n" +
+    "SVar:TrigChangeZoneBis:AB$ ChangeZone | Cost$ 1 R | Origin$ Hand | Destination$ Battlefield | ChangeType$ Creature.cmcLTY+YouCtrl | ChangeNum$ 1 | Tapped$ True | Attacking$ True\n" +
+    "SVar:X:TriggeredAttacker$CardManaCost\n" +
+    "SVar:Y:TriggeredCard$CardManaCost";
+  const db2 = Object.assign({}, db, {
+    farni: { key: 'farni', name: 'Arni Metalbrow', type: 'Legendary Creature — Human Berserker', cost: '{2}{R}', cmc: 4, power: '3', toughness: '3',
+      text: "Whenever a creature you control attacks or enters attacking, you may pay {1}{R}. If you do, you may put a creature card with mana value less than that creature's mana value from your hand onto the battlefield tapped and attacking.", forge: FG },
+  });
+  const s = H.game(db2);
+  H.add(s, 'A', 'farni', 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const tyrant = H.add(s, 'A', k('Carnage Tyrant'), 'hand');
+  const mts = H.lands(s, 'A', k('Mountain'), 2);
+  s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  s.combat.attackers[giant] = 'B';
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[giant], from: 'hand', to: 'battlefield' });
+  if (!s.stack.some((x) => x.trig && x.fgEv === 'F:ChangesZone')) return 'le déclencheur « arrive attaquante » ne part pas';
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp) return 'la fenêtre de choix dans la main ne s’ouvre pas';
+  if (!MT.Rules.matchSearch(s, s.cards[bears], sp)) return 'Grizzly Bears (valeur 2 < 4) devrait être proposée';
+  if (MT.Rules.matchSearch(s, s.cards[tyrant], sp)) return 'Carnage Tyrant (valeur 6) ne doit pas être proposée';
+  H.act(s, 'A', { type: 'searchPick', id: bears });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bears)) return 'Grizzly Bears n’arrive pas sur le champ de bataille';
+  if (!s.cards[bears].tapped) return 'Grizzly Bears n’arrive pas engagée';
+  if (s.combat.attackers[bears] !== 'B') return 'Grizzly Bears n’arrive pas attaquante de Bob';
+  if (!mts.every((id) => s.cards[id].tapped)) return 'le coût {1}{R} n’est pas payé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
