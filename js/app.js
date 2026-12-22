@@ -4638,15 +4638,26 @@
         return;
       }
     }
-    // Paiement manuel : on demande quelles sources engager avant de lancer (réglage dans ⚙)
+    // Paiement manuel : selon le réglage ⚙ « Sources pour payer », on demande quelles sources
+    // engager (toujours, ou seulement quand plusieurs choix de sources sont possibles).
     try {
       const cc = V.cards[id]; const dd = cc && DB[cc.key]; const mine = V.players[PID] && V.players[PID].zones.hand.includes(id);
-      if (LS.get('mt.manualPay', true) && mine && dd && /\{[^}]+\}/.test(dd.cost || '') && !opts.free && !opts.paySrc && !opts.opt) {
-        const srcs = (R().paySources && R().paySources(shim(), PID)) || [];
-        if (srcs.length && !paieSansChoix(shim(), PID, id, opts, chk)) { openModal({ type: 'pay', id, opts }); return; }
+      if (mine && dd && /\{[^}]+\}/.test(dd.cost || '') && !opts.free && !opts.paySrc && !opts.opt) {
+        const pm = payMode();
+        if (pm !== 'auto') {
+          const srcs = (R().paySources && R().paySources(shim(), PID)) || [];
+          const auto = pm === 'smart' && paieSansChoix(shim(), PID, id, opts, chk);
+          if (srcs.length && !auto) { openModal({ type: 'pay', id, opts }); return; }
+        }
       }
     } catch (e) { /* en cas de souci, paiement automatique */ }
     act(Object.assign({ type: 'cast', id }, opts));
+  }
+  // Réglage des sources de mana : automatique, demander seulement s'il y a plusieurs choix, ou toujours demander.
+  function payMode() {
+    const m = LS.get('mt.payMode', null);
+    if (m === 'auto' || m === 'smart' || m === 'always') return m;
+    return LS.get('mt.manualPay', true) === false ? 'auto' : 'smart';
   }
   // Paiement sans choix : quand une seule combinaison de sources peut payer le coût,
   // la fenêtre « quelles sources engager ? » est inutile : le jeu paie directement.
@@ -7003,9 +7014,6 @@
           items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
           items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
         }
-        // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
-        items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
-        items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
         // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
         const modeNow = LS.get('mt.pmode', (me() && me().pmode) || 'auto');
         const full = modeNow === 'full', idle = modeNow === 'idle';
@@ -7016,6 +7024,22 @@
           items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
           items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
         }
+      }
+      // Menu séparé pour le tri des plateaux
+      items.push(fold('sort', '▦ Tri des plateaux', 0));
+      if (optFoldOpen('sort')) {
+        const setSort = (v) => { autoSortOn = v; LS.set('mt.autoSort', v); renderGame(); };
+        items.push({ check: autoSortOn, cls: 'radio', label: 'Automatique : rangé par type', hint: 'Créatures, autres permanents et terrains sont rangés en rangées à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires.', fn: () => setSort(true) });
+        items.push({ check: !autoSortOn, cls: 'radio', label: 'Manuel : garder les positions d’origine', hint: 'Les cartes restent où elles ont été placées sur le plateau.', fn: () => setSort(false) });
+      }
+      // Menu séparé pour les sources qui paient les sorts
+      items.push(fold('pay', '💧 Sources pour payer', 0));
+      if (optFoldOpen('pay')) {
+        const pm = payMode();
+        const setPay = (m) => LS.set('mt.payMode', m);
+        items.push({ check: pm === 'smart', cls: 'radio', label: 'Demander s’il y a plusieurs choix', hint: 'Le jeu paie automatiquement quand une seule combinaison de sources est possible. S’il y a plusieurs façons de payer, il demande quelles sources engager.', fn: () => setPay('smart') });
+        items.push({ check: pm === 'always', cls: 'radio', label: 'Toujours demander', hint: 'Ouvre la fenêtre avant chaque sort pour cocher les sources à engager, même s’il n’y a qu’une seule façon de payer.', fn: () => setPay('always') });
+        items.push({ check: pm === 'auto', cls: 'radio', label: 'Toujours automatique', hint: 'Le jeu choisit seul les sources à engager.', fn: () => setPay('auto') });
       }
     }
     // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
@@ -7916,7 +7940,7 @@
       }
       const cardArt = (key) => {
         const d = db[key] || {};
-        const a = artCloud(key) || artMap[key] || {};
+        const a = artMap[key] || artCloud(key) || {};
         return a.img || d.img || '';
       };
       const roundThumb = (key, name, n, cls) => {
@@ -8094,7 +8118,7 @@
       }).join('')}</div>`).join('');
       const roundGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-thumbs">${grp.rows.map((e) => roundThumb(e.key, gName(e), e.n)).join('')}</div></div>`).join('');
       const cardGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-cards">${grp.rows.map((e) => {
-        const d = db[e.key] || {}; const nm = gName(e); const img = d.img || cardArt(e.key) || '';
+        const d = db[e.key] || {}; const nm = gName(e); const img = cardArt(e.key) || d.img || '';
         return `<div class="dv-card" data-key="${esc(e.key)}"${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''} title="Clic : changer l’illustration"><span class="dv-card-im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" draggable="false">` : '🃏'}${e.n > 1 ? `<b class="dv-th-n">${e.n}</b>` : ''}</span><span class="dv-card-n">${esc(nm)}</span></div>`;
       }).join('')}</div></div>`).join('');
       const listViews = `${edit ? '' : `<span class="dv-views" role="group" aria-label="Format d’affichage de la liste du deck">${[['text', 'Texte', 'Voir le deck en format texte'], ['round', 'Miniatures', 'Voir le deck en format miniature (rond)'], ['card', 'Cartes', 'Voir le deck en format carte normal, avec le nom de la carte en dessous']].map(([k, l, t]) => `<button type="button" class="small ${dvf === k ? 'primary' : 'ghost'}" data-dvview="${k}" data-tip="${esc(t)}" title="${esc(t)}" aria-pressed="${dvf === k ? 'true' : 'false'}">${l}</button>`).join('')}</span>`}`;
@@ -8108,7 +8132,7 @@
         gapPopHtml = `<b class="dv-fmt-tit">🔍 Automatisation — ${esc(dk.name)}</b><span class="dv-gap-msg"><b>${gapInfo.ok}/${gapInfo.total} cartes jouées entièrement.</b>${gapCards.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : gapCards.length ? ` Les ${gapCards.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</span>`;
         if (gapCards.length) gapPopHtml += gapCards.map((x) => {
           const def = x.img || ((dk.db || {})[x.k] || {}).img || '';
-          const saved = x.k ? (artCloud(x.k) || (LS.get('mt.arts', {}) || {})[x.k] || {}).img : '';
+          const saved = x.k ? (((LS.get('mt.arts', {}) || {})[x.k] || artCloud(x.k) || {}).img) : '';
           const img = saved || def;
           return `<span class="dv-fmt-row">${img ? `<span class="dv-th" data-zimg="${esc(img)}" data-img="${esc(img)}"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}<span class="grow"><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></span></span>`;
         }).join('');
@@ -8267,7 +8291,7 @@
         <p><b>${g.ok}/${g.total} cartes jouées entièrement.</b>${g.gaps.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : g.gaps.length ? ` Les ${g.gaps.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</p>
         ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => {
           const def = x.img || (DB[x.k] || {}).img || '';
-          const saved = x.k ? (artCloud(x.k) || (LS.get('mt.arts', {}) || {})[x.k] || {}).img : '';
+          const saved = x.k ? (((LS.get('mt.arts', {}) || {})[x.k] || artCloud(x.k) || {}).img) : '';
           const img = saved || def;
           return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${x.k ? ` data-key="${esc(x.k)}"` : ''} data-defimg="${esc(def)}" title="Survoler pour l’aperçu · clic : changer l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow"><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></span></li>`; }).join('')}</ul>` : ''}</div>`;
     } else if (modal.type === 'reveal') {
