@@ -5212,13 +5212,8 @@
     // la bulle nom/PV du joueur (voir le gestionnaire de #hud).
     return `${ctl}${mindHTML()}`;
   }
-  function passLabel() {
-    if ((V.choices || []).length) return 'En attente d’un choix';
-    if (V.stack.length) return 'OK, résoudre';
-    const st = V.turn.step;
-    if (V.turn.pid === PID) { if (st === 'main1') return 'Aller au combat'; if (st === 'main2') return 'Fin du tour'; }
-    return 'Passer';
-  }
+  // Note : le bouton « Suivant » en bas de l'écran (et la barre d'espace) fait avancer l'étape.
+  // Il n'y a plus de bouton d'action ni de titre dans le menu ⚙.
   // « Finir le tour » : on passe la priorité en boucle jusqu'à la fin du tour. Le jeu s'arrête net dès
   // qu'un effet réclame une décision (choix, cible, attaquants, bloqueurs) : c'est là qu'on reprend la main.
   let finTurnOn = false;
@@ -6684,7 +6679,7 @@
       if (strict() && !shiftDown) {
         if (!c.hidden && c.ctrl === PID) {
           if (c.tapped) toast('Tes permanents se dégagent au début de ton tour.');
-          else if (R().isCreature(DB, c)) toast('Une créature s’engage en attaquant (bouton « Aller au combat ») ou pour payer une capacité.');
+          else if (R().isCreature(DB, c)) toast('Une créature s’engage en attaquant (bouton « ▶ Suivant » à l’étape des attaquants) ou pour payer une capacité.');
           else if (abilityItems(id).length === 0) toast('Cette carte n’a pas de capacité à activer : son effet s’applique tout seul.');
         }
         return;
@@ -6898,9 +6893,7 @@
   // En salon, seules les options utiles hors partie sont proposées.
   function optionsItems() {
     const inGame = !!(V && V.phase === 'game' && me());
-    const items = [{ title: '⚙ Options' }];
-    // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
-    if (inGame && V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
+    const items = [];
     items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
     // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
     const gr = LS.get('mt.txtSize', 'normal') === 'grand';
@@ -8211,7 +8204,7 @@
       box.innerHTML = `<div class="mh"><h3>Commandes</h3><button data-close>Fermer</button></div><div class="mb">
         <h4>Déroulement automatique</h4>
         <ul>
-        <li>Le tour avance tout seul : dégagement, entretien, pioche, phases, combat, fin de tour. Le bouton doré en haut (ou <b>Espace</b>) passe la priorité : « Aller au combat », « Fin du tour », « OK, résoudre ».</li>
+        <li>Le tour avance tout seul : dégagement, entretien, pioche, phases, combat, fin de tour. Le bouton « ▶ Suivant » (ou <b>Espace</b>) passe la priorité et fait avancer l’étape.</li>
         <li><b>⏭ Finir le tour</b> (en bas de ton plateau) joue ton tour jusqu’au bout : il passe les phases, valide les déclarations d’attaquants et de bloqueurs vides, et ne s’arrête que si un effet demande une décision (choix ou cible à faire). Une bulle au centre de l’écran dit alors pourquoi il s’est arrêté.</li>
         <li><b>Double-clic</b> sur une carte en main : la lancer (elle va sur la pile) ou jouer le terrain. Tu peux aussi la glisser sur la pile. Les cartes jouables maintenant sont entourées de vert.</li>
         <li><b>Mana</b> : le coût est payé automatiquement avec tes terrains et sources de mana. Tu peux aussi cliquer sur un terrain pour mettre son mana dans ta réserve (pastilles à côté de ton nom) ; la réserve se vide à chaque étape.</li>
