@@ -55683,5 +55683,65 @@ t('Elven Passage : contempler un Elfe dégage le terrain cherché (sans Elfe, il
   return true;
 });
 
+// Fated Clash : « You may cast this spell as though it had flash if a creature is attacking and a creature
+// is blocking. » — statique Forge CastWithFlash | ValidCard$ Card.Self | IsPresent$ Creature.attacking |
+// CheckSVar$ X (SVar:X:Count$Valid Creature.blocking) | EffectZone$ All. Elle n'était pas reconnue (CheckSVar
+// et EffectZone$ All refusés par le lecteur de statiques simples) et surtout, portée par la carte elle-même,
+// elle ne pouvait pas être lue hors du champ de bataille (fgStat n'itère que bfCards) : le sort restait
+// refusé au combat alors que les conditions étaient réunies.
+t('Friday : Fated Clash — flash si une créature attaque et une créature bloque (statique CastWithFlash de la carte elle-même)', () => {
+  const key = 'test-fated-clash';
+  const forge = [
+    'Name:Fated Clash',
+    'S:Mode$ CastWithFlash | ValidCard$ Card.Self | ValidSA$ Spell | IsPresent$ Creature.attacking | CheckSVar$ X | EffectZone$ All | Caster$ You | Description$ You may cast this spell as though it had flash if a creature is attacking and a creature is blocking.',
+    'A:SP$ Pump | KW$ Indestructible | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature you control | SubAbility$ DBPumpOpp | SpellDescription$ Target creature you control and target creature an opponent controls each gain indestructible until end of turn.',
+    'SVar:DBPumpOpp:DB$ Pump | KW$ Indestructible | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | SubAbility$ DBDestroyAll',
+    'SVar:DBDestroyAll:DB$ DestroyAll | ValidCards$ Creature | SpellDescription$ Then destroy all creatures.',
+    'SVar:X:Count$Valid Creature.blocking',
+  ].join('\n');
+  const text = "You may cast this spell as though it had flash if a creature is attacking and a creature is blocking.\nTarget creature you control and target creature an opponent controls each gain indestructible until end of turn. Then destroy all creatures.";
+  const db2 = Object.assign({}, db, { [key]: { key, name: 'Fated Clash', type: 'Sorcery', cost: '{3}{W}{W}', cmc: 5, text, forge } });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  if (!MT.Rules.info(db2, { key, level: 99, counters: {} }).statics.some((x) => x.scope === 'fg:CastWithFlash' && x.fg && x.fg.ValidCard === 'Card.Self'))
+    return 'statique CastWithFlash Card.Self non produite : ' + JSON.stringify(MT.Rules.info(db2, { key, level: 99, counters: {} }).statics.map((x) => x.scope));
+  const mk = (o) => {
+    const s = H.game(db2);
+    const lands = []; for (let i = 0; i < 5; i++) lands.push(H.add(s, 'A', k('Plains'), 'battlefield'));
+    const hand = H.add(s, 'A', key, 'hand');
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const blk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const other = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.turn = { pid: 'A', n: 3, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+    if (o === 'both') s.combat = { attackers: { [atk]: 'B' }, blockers: { [blk]: atk }, blocked: { [atk]: blk }, pw: {} };
+    if (o === 'atk') s.combat = { attackers: { [atk]: 'B' }, blockers: {}, pw: {} };
+    if (o === 'blk') s.combat = { attackers: {}, blockers: { [blk]: atk }, pw: {} };
+    for (const id of lands) H.act(s, 'A', { type: 'tapMana', id });
+    return { s, hand, atk, blk, other };
+  };
+  // Négatifs : sans les deux créatures (attaquante ET bloqueuse), le sort n'est pas lançable au combat.
+  for (const mode of ['none', 'atk', 'blk']) {
+    const { s, hand } = mk(mode);
+    const r = MT.Rules.castCheck(s, 'A', hand);
+    if (r.ok) return `négatif ${mode} : lançable alors que les conditions ne sont pas réunies : ` + JSON.stringify(r);
+  }
+  // Positif : une créature attaque et une créature bloque → lançable au combat (flash).
+  const { s, hand, atk, blk, other } = mk('both');
+  const chk = MT.Rules.castCheck(s, 'A', hand);
+  if (!chk.ok) return 'castCheck refuse le flash : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: hand });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.nT !== 2) return 'objet de pile ou cibles attendues : ' + JSON.stringify(it && { nT: it.nT });
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: atk }, { id: blk }] });
+  H.resolve(s);
+  const logs = H.log(s, 30);
+  if (logs.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + logs.filter((l) => /✋/.test(l)).join(' | ');
+  if (H.zone(s, atk) !== 'battlefield' || H.zone(s, blk) !== 'battlefield') return 'les deux créatures ciblées devaient survivre (indestructible) : ' + H.zone(s, atk) + '/' + H.zone(s, blk);
+  if (H.zone(s, other) !== 'graveyard') return 'la créature non ciblée devait être détruite : ' + H.zone(s, other);
+  if (H.zone(s, hand) !== 'graveyard') return 'le sort devait aller au cimetière : ' + H.zone(s, hand);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2368,11 +2368,14 @@
         // « Spell.IsTargeting Valid <filtre> » conditionne le flash (lu par fgSelfFlash).
         const cfTgt = modes.includes('CastWithFlash') && /^Spell\.IsTargeting Valid [A-Za-z][A-Za-z0-9.!+]*$/.test(p.ValidSA || '')
           && fgKnown(String(p.ValidSA).replace(/^Spell\.IsTargeting Valid /, ''));
+        // EffectZone$ All : statique portée par la carte elle-même (« You may cast this spell as though it had
+        // flash if … », ValidCard$ Card.Self — Fated Clash, Illusion Spinners…), lue hors du champ de bataille.
+        const ezAll = p.EffectZone === 'All' && modes.length === 1 && modes[0] === 'CastWithFlash' && /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '').trim());
         return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'PresentZone', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare', 'CheckSVar', 'UnlessDefender', 'Phases', 'MustAttack'])
           && (p.MustAttack == null || (modes.includes('MustAttack') && SIMPLE_X.MustAttack.MustAttack.test(String(p.MustAttack)))) // direction forcée, lue au combat (Public Enemy, Galactus…)
           && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
           && (p.Phases == null || fgPhasesOk(p.Phases)) // « During combat, players can't … » (Yuriko, Hand to Hand) : fenêtre de phases d'une statique simple
-          && cles.every((k) => p[k] == null || fgKnown(p[k])) && (p.IsPresent == null || fgKnown(String(p.IsPresent).replace(/^Card\.Self$/, 'Card'))) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || (cfTgt && p.EffectZone === 'All'))
+          && cles.every((k) => p[k] == null || fgKnown(p[k])) && (p.IsPresent == null || fgKnown(String(p.IsPresent).replace(/^Card\.Self$/, 'Card'))) && cmp2(p.PresentCompare) && /^(Battlefield|Graveyard|Hand|Exile)?$/.test(p.PresentZone || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield' || ((cfTgt || ezAll) && p.EffectZone === 'All'))
           && (p.UnlessDefender == null || (modes.includes('CantAttack') && /^HasCardsInGraveyard_[A-Za-z.]+_GE\d+$/.test(p.UnlessDefender))) // Vantress Gargoyle : lu au moment d'attaquer
           && /^(You|Player)?$/.test(p.Caster || '') && (/^(Spell|Activated|Activated\.!ManaAbility|Activated\.!ManaAbility\+!Loyalty|Activated\.Loyalty|Activated\.Equip|Triggered)?$/.test(p.ValidSA || '') || cfTgt) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|ExtraTurn)?$/.test(p.Condition || '')
           && /^(Player|Opponent|You|Player\.EnchantedBy)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
@@ -4504,6 +4507,7 @@
       if (st.scope !== 'fg:CastWithFlash') continue;
       const p = st.fg || {};
       if (p.EffectZone !== 'All' || !/^Card\.Self$/i.test(String(p.ValidCard || ''))) continue;
+      if (!fgCond(s, c, st.sc, p, { ctrl: pid }, { me: c, src: c, lki: [] })) continue;
       const vs = String(p.ValidSA || '');
       if (!vs || vs === 'Spell') return { spec: '' };
       const m = /^Spell\.IsTargeting Valid (.+)$/.exec(vs); if (!m) continue;
