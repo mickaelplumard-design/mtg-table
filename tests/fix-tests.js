@@ -50674,5 +50674,91 @@ t('Friday — Taii Wakeen : {X} au déclencheur, +X aux blessures non-combat ce 
   return true;
 });
 
+// Friday — Taster of Wares : « target opponent reveals X cards from their hand… You choose one of those cards.
+// That player exiles it. If an instant or sorcery card is exiled this way, you may cast it for as long as you control
+// this creature, and mana of any type can be spent to cast that spell. »
+// (Forge : Reveal NumCards + ValidTgts Opponent, ChangeZone Hand→Exile Card.IsRemembered, Effect Duration$ AsLongAsControl)
+const tasterKey = 'test-taster-of-wares';
+const tasterText = 'When this creature enters, target opponent reveals X cards from their hand, where X is the number of Goblins you control. You choose one of those cards. That player exiles it. If an instant or sorcery card is exiled this way, you may cast it for as long as you control this creature, and mana of any type can be spent to cast that spell.';
+const tasterForge = [
+  'Name:Taster of Wares',
+  'ManaCost:2 B',
+  'Types:Creature Goblin Warlock',
+  'PT:3/2',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ OppRevealX | TriggerDescription$ When this creature enters, target opponent reveals X cards from their hand, where X is the number of Goblins you control. You choose one of those cards. That player exiles it. If an instant or sorcery card is exiled this way, you may cast it for as long as you control this creature, and mana of any type can be spent to cast that spell.',
+  'SVar:OppRevealX:DB$ Reveal | ValidTgts$ Opponent | NumCards$ X | RememberRevealed$ True | SubAbility$ PickOne',
+  'SVar:PickOne:DB$ ChangeZone | Origin$ Hand | Destination$ Exile | Chooser$ You | DefinedPlayer$ Targeted | ChangeType$ Card.IsRemembered | AlreadyRevealed$ True | Mandatory$ True | ForgetOtherRemembered$ True | RememberChanged$ True | SubAbility$ DBEffect',
+  'SVar:DBEffect:DB$ Effect | RememberObjects$ RememberedCard | StaticAbilities$ STPlay | SubAbility$ DBCleanup | ForgetOnMoved$ Exile | Duration$ AsLongAsControl | ConditionDefined$ Remembered | ConditionPresent$ Instant,Sorcery',
+  'SVar:STPlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.nonLand+IsRemembered | AffectedZone$ Exile | MayPlayIgnoreType$ True | Description$ You may cast that card for as long as you control EFFECTSOURCE, and mana of any type can be spent to cast that spell.',
+  'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+  'SVar:X:Count$Valid Goblin.YouCtrl'
+].join('\n');
+const tasterDb = Object.assign({}, db, {
+  [tasterKey]: { key: tasterKey, name: 'Taster of Wares', nameFr: null, type: 'Creature — Goblin Warlock', cost: '{2}{B}', cmc: 3, text: tasterText, textFr: null, power: '3', toughness: '2', layout: 'normal', img: null, forge: tasterForge }
+});
+
+t('Friday — Taster of Wares : révélation X par l’adversaire, exil choisi, lancer avec n’importe quel mana tant qu’on contrôle la créature', () => {
+  const cov = MT.Rules.coverage(tasterDb, tasterKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // 1) X = 2 (Taster + Skirk Prospector) : Bob révèle 2 des 3 cartes de sa main, Micka choisit celle à exiler.
+  const s = H.game(tasterDb); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ta = H.add(s, 'A', tasterKey, 'battlefield'); // gobelin
+  H.add(s, 'A', k('Skirk Prospector'), 'battlefield'); // 2e gobelin → X = 2
+  const nw = H.add(s, 'B', k("Night's Whisper"), 'hand');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'hand');
+  const forestB = H.add(s, 'B', k('Forest'), 'hand');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[ta], pid: 'A', from: 'hand', to: 'battlefield' });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'déclencheur sans cible à choisir';
+  if (!MT.Rules.tgtCands(s, 'A', it.sid, 0).some((t) => t.pid === 'B')) return 'l’adversaire n’est pas proposé comme cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  // Bob révèle Night's Whisper et Hill Giant ; Micka choisit la 1re des deux (Night's Whisper)
+  H.multiValues = [nw, giant];
+  H.resolve(s);
+  H.multiValues = null;
+  if (H.zone(s, nw) !== 'exile') return 'la carte choisie n’est pas en exil : ' + H.zone(s, nw);
+  if (H.zone(s, giant) !== 'hand' || H.zone(s, forestB) !== 'hand') return 'les cartes non choisies ont bougé';
+  const mp = s.cards[nw].mayPlay;
+  if (!mp || mp.pid !== 'A' || !mp.anyMana || mp.until !== 'control') return 'permission incorrecte : ' + JSON.stringify(mp);
+  // Mana de n'importe quelle couleur : Night's Whisper {1}{B} se lance avec deux Forêts (vert).
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+  H.lands(s, 'A', k('Forest'), 2);
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', nw);
+  if (!chk.ok || !chk.way || !chk.way.anyMana) return 'carte exilée non lançable avec un mana de n’importe quel type : ' + chk.why + ' | ' + JSON.stringify(chk.way);
+  const hA0 = s.players.A.zones.hand.length, lifeA0 = s.players.A.life;
+  H.act(s, 'A', { type: 'cast', id: nw }); H.resolve(s);
+  if (H.zone(s, nw) !== 'graveyard') return 'le sort exilé n’est pas résolu (zone : ' + H.zone(s, nw) + ')';
+  if (s.players.A.zones.hand.length !== hA0 + 2) return 'Night’s Whisper n’a pas fait piocher 2 cartes';
+  if (s.players.A.life !== lifeA0 - 2) return 'Night’s Whisper n’a pas fait perdre 2 PV';
+  // 2) carte exilée non-éphémère/sort (Hill Giant) : aucune permission
+  const s2 = H.game(tasterDb); s2.phase = 'game'; s2.turn = { pid: 'A', n: 4, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const tb = H.add(s2, 'A', tasterKey, 'battlefield'); // seul gobelin → X = 1, main de B = 1 carte : révélation d'office
+  const gh = H.add(s2, 'B', k('Hill Giant'), 'hand');
+  MT.Rules._fg.fire(s2, 'F:ChangesZone', { card: s2.cards[tb], pid: 'A', from: 'hand', to: 'battlefield' });
+  const it2 = s2.stack[s2.stack.length - 1];
+  H.act(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s2);
+  if (H.zone(s2, gh) !== 'exile') return 'créature non exilée : ' + H.zone(s2, gh);
+  if (s2.cards[gh].mayPlay) return 'permission accordée à une créature (pas un éphémère/sort) : ' + JSON.stringify(s2.cards[gh].mayPlay);
+  // 3) perte de contrôle de Taster : la permission tombe (« for as long as you control this creature »)
+  const s3 = H.game(tasterDb); s3.phase = 'game'; s3.turn = { pid: 'A', n: 4, step: 'main1' }; s3.prio = { pid: 'A', passed: [] };
+  const tc = H.add(s3, 'A', tasterKey, 'battlefield');
+  const nw3 = H.add(s3, 'B', k("Night's Whisper"), 'hand');
+  MT.Rules._fg.fire(s3, 'F:ChangesZone', { card: s3.cards[tc], pid: 'A', from: 'hand', to: 'battlefield' });
+  const it3 = s3.stack[s3.stack.length - 1];
+  H.act(s3, 'A', { type: 'setTargets', sid: it3.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s3);
+  H.lands(s3, 'A', k('Forest'), 2);
+  s3.turn.step = 'main1'; s3.prio = { pid: 'A', passed: [] };
+  const chk3 = MT.Rules.castCheck(s3, 'A', nw3);
+  if (!chk3.ok || !chk3.way || chk3.way.alt !== 'may') return 'permission absente avant la perte de contrôle : ' + chk3.why;
+  s3.cards[tc].ctrl = 'B'; MT.Rules.sba(s3);
+  const chk4 = MT.Rules.castCheck(s3, 'A', nw3);
+  if (chk4.ok) return 'la permission survit à la perte de contrôle de la créature : ' + JSON.stringify(chk4.way);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
