@@ -53353,5 +53353,22 @@ t("Spell Queller : sort exilé retenu, puis lançable gratuitement par son propr
   }
   return true;
 });
+// Static Orb : au plus deux permanents se dégagent pendant l'étape de dégagement, tant qu'il est dégagé
+t('Static Orb : deux permanents au maximum se dégagent (aucun plafond s’il est engagé)', () => {
+  const run = (orbTapped) => {
+    const s = H.game(db);
+    const orb = H.add(s, 'A', k('Static Orb'), 'battlefield');
+    const ids = [H.add(s, 'A', k('Forest'), 'battlefield'), H.add(s, 'A', k('Island'), 'battlefield'), H.add(s, 'A', k('Mountain'), 'battlefield')];
+    for (const id of ids) s.cards[id].tapped = true;
+    if (orbTapped) s.cards[orb].tapped = true;
+    for (let i = 0; i < 80 && ids.every((id) => s.cards[id].tapped); i++) H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+    return ids.filter((id) => !s.cards[id].tapped).length;
+  };
+  const n = run(false);
+  if (n !== 2) return `attendu 2 permanents dégagés avec l’orbe dégagé, obtenu ${n}`;
+  const m = run(true);
+  if (m !== 3) return `attendu 3 permanents dégagés avec l’orbe engagé, obtenu ${m}`;
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
