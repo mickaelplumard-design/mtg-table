@@ -12499,8 +12499,11 @@
         }
         if (rt && !lc && !dc && !pe && !dy) { // « … unless you return a creature you control to its owner's hand » (Quickling, Faerie Impostor, Karoo)
           const need = +rt[1], spec = rt[2];
-          const lbl = /^Creature/i.test(spec) ? 'une créature' : /^Artifact/i.test(spec) ? 'un artefact' : /^Permanent/i.test(spec) ? 'un permanent'
+          const lblBase = /^Creature/i.test(spec) ? 'une créature' : /^Artifact/i.test(spec) ? 'un artefact' : /^Permanent/i.test(spec) ? 'un permanent'
+            : /^Forest/i.test(spec) ? 'une forêt' : /^Island/i.test(spec) ? 'un îlot' : /^Swamp/i.test(spec) ? 'un marais'
+            : /^Mountain/i.test(spec) ? 'une montagne' : /^Plains/i.test(spec) ? 'une plaine'
             : /^Land/i.test(spec) ? 'un terrain' : spec.replace(/\./g, ' ').toLowerCase();
+          const lbl = lblBase + (/untapped/i.test(spec) ? (/^(Forest|Mountain|Plains)/i.test(spec) ? ' dégagée' : ' dégagé') : '');
           if (retCand.length >= need) {
             const oRet = { op: 'fgUnlessRet', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, need, spec, payers: payersAll.filter((q) => q !== payer) };
             if (need === 1) addPick(s, payer, `Renvoyer ${lbl} en main pour empêcher l’effet de ${St().cardName(s, me)} ?`,
@@ -21816,7 +21819,6 @@
       [/^roll a d4 and create a number of Treasure tokens equal to the result$/i, () => { mkNamed(ctrl, 'treasure', 1 + Math.floor(Math.random() * 4), false); }],
       [/^roll (?:a d\d+|two d\d+)(?: and ignore the lower roll)?$/i, () => { it.rollResult = 1 + Math.floor(Math.random() * 6); }],
       [/^sacrifice it at the beginning of your next end step$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard() || itCard(); if (c) s.delayed = (s.delayed || []).concat({ end: true, later: true, id: c.id, from: 'battlefield', to: 'graveyard', key: it.key }); }],
-      [/^sacrifice it unless you return an untapped Forest you control to its owner's hand$/i, () => { const l = bfCards(s).find((c) => c.ctrl === ctrl && !c.tapped && /\bForest\b/i.test(String(info(s.db, c).type || ''))); if (l) St().moveCard(s, ctrl, l.id, { zone: 'hand' }, true); else { const c = tCard() || (it.ctxId && s.cards[it.ctxId]); if (c) St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); } }],
       [/^shuffle that card into your library$/i, () => { const c = (it.ctxId && s.cards[it.ctxId]) || lastC || refCard(); const q = it.ctxPid || ctrl; if (c) { const lib = s.players[c.owner || q].zones.library; lib.push(c.id); St().moveCard(s, c.owner || q, c.id, { zone: 'library' }, true); } }],
       [/^spend mana as though it were mana of any color to cast that spell\."$/i, () => {}],
       [/^starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been chosen$/i, () => {}],

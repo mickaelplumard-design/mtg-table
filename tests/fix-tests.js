@@ -52325,5 +52325,51 @@ t('Hofri Ghostforge : jeton copie Esprit qui rend la carte exilée au cimetière
   return true;
 });
 
+// Jungle Basin : « When this land enters, sacrifice it unless you return an untapped Forest you control to its owner's hand. »
+// Mécanique Forge UnlessCost$ Return<N/filtre/description> : coût de renvoi d'un permanent dans la main de son propriétaire.
+t('Jungle Basin : UnlessCost Return<1/Forest.untapped/…> — renvoyer une forêt dégagée pour ne pas le sacrifier', () => {
+  const key = k('Jungle Basin');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const run = (opts) => {
+    const s = H.game(db);
+    const fo = opts.forest ? H.add(s, 'A', k('Forest'), 'battlefield') : null;
+    if (fo && opts.tapped) s.cards[fo].tapped = true;
+    const jb = H.add(s, 'A', key, 'hand');
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'cast', id: jb });
+    for (let i = 0; i < 10 && s.stack.length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ch = (s.choices || []).find((x) => x.op && x.op.op === 'fgUnlessRet') || null;
+    if (ch) {
+      const old = H.pickValue; H.pickValue = opts.choice === 'forest' ? fo : '__none';
+      H.answer(s); H.pickValue = old;
+    }
+    for (let i = 0; i < 12 && s.stack.length; i++) { if ((s.choices || []).length) H.answer(s); else H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+    return { s, fo, jb, asked: !!ch, ch };
+  };
+  // 1) Forêt dégagée : la question est posée, payer la renvoie en main et Jungle Basin reste sur le champ de bataille (engagé)
+  let r = run({ forest: true, choice: 'forest' });
+  if (!r.asked) return 'aucune question de renvoi posée avec une forêt dégagée';
+  if (H.zone(r.s, r.fo) !== 'hand' || !r.s.players.A.zones.hand.includes(r.fo)) return 'forêt non renvoyée en main (zone ' + H.zone(r.s, r.fo) + ')';
+  if (H.zone(r.s, r.jb) !== 'battlefield') return 'Jungle Basin sacrifié alors que le coût a été payé (zone ' + H.zone(r.s, r.jb) + ')';
+  if (!r.s.cards[r.jb].tapped) return 'Jungle Basin n’arrive pas engagé';
+  if ((r.s.choices || []).length) return 'la question de renvoi reste en attente après la réponse';
+  // 2) Refus : la forêt reste, Jungle Basin est sacrifié
+  r = run({ forest: true, choice: 'none' });
+  if (!r.asked) return 'aucune question posée avant le refus';
+  if (H.zone(r.s, r.fo) !== 'battlefield') return 'forêt renvoyée malgré le refus';
+  if (H.zone(r.s, r.jb) !== 'graveyard') return 'Jungle Basin non sacrifié après refus (zone ' + H.zone(r.s, r.jb) + ')';
+  // 3) Aucune forêt : aucune question, Jungle Basin est sacrifié
+  r = run({ forest: false });
+  if (r.asked) return 'question posée sans aucune forêt à renvoyer';
+  if (H.zone(r.s, r.jb) !== 'graveyard') return 'Jungle Basin non sacrifié sans forêt (zone ' + H.zone(r.s, r.jb) + ')';
+  // 4) Forêt engagée seulement : elle n'est pas une cible valide (untapped), Jungle Basin est sacrifié
+  r = run({ forest: true, tapped: true, choice: 'forest' });
+  if (r.asked) return 'question posée alors que la seule forêt est engagée';
+  if (H.zone(r.s, r.fo) !== 'battlefield') return 'forêt engagée renvoyée à tort';
+  if (H.zone(r.s, r.jb) !== 'graveyard') return 'Jungle Basin non sacrifié avec une forêt engagée (zone ' + H.zone(r.s, r.jb) + ')';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
