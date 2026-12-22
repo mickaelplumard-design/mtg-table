@@ -11084,7 +11084,7 @@
       if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^(?:Enchant|Bloodthirst):/i.test(k.trim()) || fgKwKey(k))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
-      if (api === 'Animate' && p.Replacements && !String(p.Replacements).split(' & ').every((n0) => { const v = sc.svar[n0.trim()], r0 = v && fgParams(v); return r0 && fgRepl(sc, r0); })) return 'param Animate.Replacements';
+      if (api === 'Animate' && p.Replacements && !String(p.Replacements).split(/[&,]/).filter((x) => x.trim()).every((n0) => { const v = sc.svar[n0.trim()], r0 = v && fgParams(v); return r0 && fgRepl(sc, r0); })) return 'param Animate.Replacements';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { const nmodes = [p.RepeatPlayers, p.RepeatCards, p.RepeatTypesFrom, p.DefinedCards].filter(Boolean).length; if (!p.RepeatSubAbility || nmodes !== 1) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|TargetedAndYou|Targeted|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; if (p.DefinedCards && !String(p.DefinedCards).split(' & ').every((x) => /^(?:DirectRemembered|RememberedLKI?|Targeted)$/.test(x.trim()) || /^Remembered\.[A-Za-z0-9_+.-]+$/.test(x.trim()))) return 'repeat ' + p.DefinedCards; if (p.RepeatTypesFrom) { const m = /^Valid(Library|Graveyard|Hand|Exile|Battlefield|Permanent)\s+(.+)$/.exec(String(p.RepeatTypesFrom).trim()); if (!m || !fgKnown(m[2])) return 'filtre ' + p.RepeatTypesFrom; } const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.PumpDuration && p.PumpDuration !== 'EOT') || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
@@ -14071,7 +14071,8 @@
           // Replacements$ <SVar> : le script accorde un remplacement à la carte (« It gains “If this creature would
           // deal combat damage to a player, prevent that damage…” », Sokrates) — lu par fgRepls jusqu'à la fin du tour.
           const gRepl = [];
-          if (p.Replacements) for (const nmR of String(p.Replacements).split(' & ')) {
+          if (p.Replacements) for (const nmR of String(p.Replacements).split(/[&,]/)) {
+            if (!nmR.trim()) continue;
             const v0 = sc.svar[nmR.trim()], r0 = v0 && fgParams(v0), rp0 = r0 && fgRepl(sc, r0);
             if (rp0) gRepl.push({ p: r0, rp: rp0 });
           }

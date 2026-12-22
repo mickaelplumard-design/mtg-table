@@ -50891,5 +50891,50 @@ t('The Belligerent : à l’attaque, jouer le dessus de la bibliothèque jusqu�
   return true;
 });
 
+// The Book of Exalted Deeds : capacité activée Forge (PutCounter ENLIGHTENED sur un Ange ciblé, puis Animate
+// Replacements$ DBYouCantLose,DBOppCantWin — SVars séparés par des VIRGULES) : le livre s'exile, l'Ange reçoit
+// son marqueur et ne peut plus faire perdre son contrôleur ; l'adversaire ne peut plus gagner.
+t('The Book of Exalted Deeds : marqueur enlightened sur un Ange + remplacement « ne peut pas perdre / adversaire ne peut pas gagner »', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'book-exalted-deeds-test';
+  db2[key] = { key, name: 'The Book of Exalted Deeds', nameFr: "Le livre d'exaltation suprême", type: 'Legendary Artifact — Book', cost: '{W}{W}{W}', cmc: 3,
+    text: 'At the beginning of your end step, if you gained 3 or more life this turn, create a 3/3 white Angel creature token with flying.\n{W}{W}{W}, {T}, Exile The Book of Exalted Deeds: Put an enlightened counter on target Angel. It gains "You can\'t lose the game and your opponents can\'t win the game." Activate only as a sorcery.',
+    forge: 'Name:The Book of Exalted Deeds\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | CheckSVar$ LifeGained | SVarCompare$ GE3 | Execute$ TrigToken | TriggerDescription$ At the beginning of your end step, if you gained 3 or more life this turn, create a 3/3 white Angel creature token with flying.\nSVar:TrigToken:DB$ Token | TokenScript$ w_3_3_angel_flying | TokenOwner$ You\nA:AB$ PutCounter | Cost$ W W W T Exile<1/CARDNAME> | ValidTgts$ Angel | TgtPrompt$ Select target Angel | CounterType$ ENLIGHTENED | CounterNum$ 1 | SorcerySpeed$ True | SubAbility$ DBAnimate | SpellDescription$ Put an enlightened counter on target Angel. It gains "You can\'t lose the game and your opponents can\'t win the game." Activate only as a sorcery.\nSVar:DBAnimate:DB$ Animate | Defined$ Targeted | Duration$ Permanent | Replacements$ DBYouCantLose,DBOppCantWin | StackDescription$ None\nSVar:DBYouCantLose:Event$ GameLoss | ValidPlayer$ You | Layer$ CantHappen | Description$ You can\'t lose the game and your opponents can\'t win the game.\nSVar:DBOppCantWin:Event$ GameWin | ValidPlayer$ Opponent | Layer$ CantHappen | Secondary$ True | Description$ You can\'t lose the game and your opponents can\'t win the game.\nSVar:LifeGained:Count$LifeYouGainedThisTurn' };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const keyA = 'book-angel-test';
+  db2[keyA] = { key: keyA, name: 'Test Angel', type: 'Creature — Angel', text: 'Flying', cost: '{3}{W}{W}', cmc: 5, power: '4', toughness: '4', forge: 'Name:Test Angel\nK:Flying\nPT:4/4' };
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const book = H.add(s, 'A', key, 'battlefield');
+  const angel = H.add(s, 'A', keyA, 'battlefield');
+  s.players.A.pool = { W: 5 };
+  const acts = MT.Rules.info(s.db, s.cards[book]).acts || [];
+  const idx = acts.findIndex((a) => !a.mana && /angel/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité non reconnue : ' + JSON.stringify(acts.map((a) => a.effect));
+  const chk = MT.Rules.activateCheck(s, 'A', book, idx);
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: book, idx });
+  const it = (s.stack || [])[s.stack.length - 1];
+  if (!it) return 'aucun objet sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: angel }] });
+  H.resolve(s);
+  if (H.zone(s, book) !== 'exile') return 'le livre n’est pas exilé : ' + H.zone(s, book);
+  if (((s.cards[angel].counters || {}).enlightened || 0) !== 1) return 'marqueur enlightened manquant : ' + JSON.stringify(s.cards[angel].counters);
+  const rpK = ((s.cards[angel].gRepl || []).map((g) => g.rp && g.rp.k));
+  if (!rpK.includes('loss') || !rpK.includes('win')) return 'remplacements accordés = ' + JSON.stringify(rpK);
+  // L'Ange protège son contrôleur : à -1 PV, il ne perd pas.
+  s.players.A.life = -1;
+  MT.Rules.sba(s);
+  if (s.players.A.lost) return 'le contrôleur perd la partie malgré le remplacement accordé';
+  // Témoin : sans la capacité, les PV négatifs font bien perdre.
+  const s2 = H.game(db2);
+  s2.players.A.life = -1;
+  MT.Rules.sba(s2);
+  if (!s2.players.A.lost) return 'témoin : la perte n’est pas appliquée sans l’Ange béni';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
