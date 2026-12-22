@@ -834,6 +834,12 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .ctx.opts .ttl { margin: 2px 2px 2px; padding: 10px 10px 5px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--accent, #5DB36B); border-top: 1px solid #ffffff12; }
 .ctx.opts .ttl:first-child { border-top: 0; padding-top: 6px; }
 .ctx.opts .ttl.sub { border-top: 0; padding-top: 6px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+.ctx.opts .ttl.fold { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.ctx.opts .ttl.fold:hover { background: #2f3844; border-radius: 10px; }
+.ctx.opts .ttl.fold .chev { flex: 0 0 12px; width: 12px; font-size: 11px; line-height: 1; opacity: .85; transition: transform .15s ease; }
+.ctx.opts .ttl.fold.closed .chev { transform: rotate(-90deg); }
+.ctx.opts .ttl.fold.lvl1 { padding: 8px 10px 4px 18px; font-size: 11px; }
+.ctx.opts .ttl.fold.lvl1 .chev { opacity: .65; }
 .ctx.opts .it.chk { min-height: 42px; }
 .ctx.opts .it small { line-height: 1.35; }
 .ctx.opts .sep { margin: 3px 8px; background: #ffffff14; }

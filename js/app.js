@@ -3812,8 +3812,23 @@
       deltaRow('Points de vie', 'Points de vie', (d) => actM({ type: 'life', pid: q, d })),
       '-', { title: 'Marqueurs' },
       ...PCTR.map(([k]) => { const lab = { poison: 'Poison', xp: 'Expérience', energy: 'Énergie', rad: 'Rad', ticket: 'Tickets' }[k]; return deltaRow(`${k === 'poison' ? '🟢' : PCTR_IC[k]} ${lab}`, lab, (d) => actM(k === 'poison' ? { type: 'poison', pid: q, d } : { type: 'pctr', pid: q, k, d })); }),
-      ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => deltaRow(`⚔ Blessure ${cname(c.key)} (${(p && p.cmdBy && p.cmdBy[c.id]) || 0}/21)`, 'Blessure de commandant', (d) => actM({ type: 'cmdDmg', pid: q, cid: c.id, d }))) : [])];
+      ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => deltaRow(`⚔ Blessure ${cname(c.key)} (${(p && p.cmdBy && p.cmdBy[c.id]) || 0}/21)`, 'Blessure de commandant', (d) => actM({ type: 'cmdDmg', pid: q, cid: c.id, d }))) : []),
+      '-', ...playerStatusItems(q)];
     showMenu(x, y, [{ title: (p ? p.name + ' — ' + p.life + ' PV' : 'Marqueurs') }, ...corr(rows)]);
+  }
+  // Statuts de partie d'un joueur (monarque, initiative…) : le même bloc dans son bandeau PV et son menu joueur.
+  function playerStatusItems(q) {
+    const p = V.players[q]; if (!p) return [];
+    const num = (titre, def, fn) => ({ label: titre, fn: () => { const n = askNum(titre, def); if (n != null) fn(n); } });
+    return [
+      { title: 'Statuts de partie', cls: 'sub' },
+      { label: V.monarch === q ? '👑 Retirer le monarque' : '👑 Donner le monarque', fn: () => actM({ type: 'status', k: 'monarch', pid: q }) },
+      { label: V.initiative === q ? '⚔ Retirer l’initiative' : '⚔ Donner l’initiative', fn: () => actM({ type: 'status', k: 'initiative', pid: q }) },
+      { label: `${p.blessing ? '✓ ' : ''}🏙 Bénédiction de la cité`, fn: () => actM({ type: 'status', k: 'blessing', pid: q }) },
+      { label: `${p.story ? '✓ ' : ''}📖 Histoire accomplie`, fn: () => actM({ type: 'status', k: 'story', pid: q }) },
+      num(`💍 Anneau — niveau (0 à 4, actuel ${p.ring || 0})`, p.ring || 0, (n) => actM({ type: 'status', k: 'ring', pid: q, n })),
+      num(`🏎 Vitesse (0 à 4, actuelle ${p.speed || 0})`, p.speed || 0, (n) => actM({ type: 'status', k: 'speed', pid: q, n })),
+    ];
   }
   // Étiquettes des mots-clés d'une créature en jeu (icône + abréviation ; le nom complet au survol)
   const KW_TAG = [['flying', '🪽', 'Vol', 'Vol'], ['reach', '🕸', 'Port', 'Portée'], ['haste', '⚡', 'Célé', 'Célérité'], ['vigilance', '👁', 'Vigi', 'Vigilance'],
@@ -6402,6 +6417,7 @@
   }
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (!LS.get('mt.artArrows', true)) return;
     if (zoomEl.hidden || !zoomFor) return;
     const champ = e.target.closest && e.target.closest('input, textarea, select');
     // Un champ de saisie garde ses flèches… sauf s'il est resté le focus derrière la fenêtre
@@ -6884,6 +6900,7 @@
     menu.innerHTML = items.map((it) => {
       if (it === '-') return '<div class="sep"></div>';
       if (it && it.sep) return '<div class="sep thin"></div>';
+      if (it.fold) return `<div class="ttl fold lvl${it.level || 0}${it.sub ? ' sub' : ''}${it.open ? '' : ' closed'}" data-fold="${esc(it.fold)}" role="button" tabindex="0"><span class="chev">▾</span><span>${manaTxt(it.label)}</span></div>`;
       if (it.title) return `<div class="ttl ${it.cls || ''}">${esc(it.title)}</div>`;
       if (it.row) {
         const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${manaTxt(r.label)}</button>`; }).join('');
@@ -6893,53 +6910,89 @@
         return `<div class="menu-colpick">${it.colors.map((c) => { menuItems.push(c.fn); return `<span class="sw${c.on ? ' on' : ''}" role="button" tabindex="0" data-mi="${menuItems.length - 1}" style="--c:${esc(c.c)}" title="Choisir cette couleur · ${esc(c.c)}" aria-label="Choisir la couleur ${esc(c.c)}"></span>`; }).join('')}</div>`;
       }
       menuItems.push(it.fn);
-      if (it.check != null) return `<div class="it chk ${it.check ? 'on' : ''} ${it.cls || ''}" data-mi="${menuItems.length - 1}"><span class="cbx"></span><span>${manaTxt(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
-      return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}">${it.html || manaTxt(it.label)}</div>`;
+      if (it.check != null) return `<div class="it chk ${it.check ? 'on' : ''} ${it.cls || ''}" data-mi="${menuItems.length - 1}"${it.close ? ' data-close="1"' : ''}><span class="cbx"></span><span>${manaTxt(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
+      return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}"${it.close ? ' data-close="1"' : ''}>${it.html || manaTxt(it.label)}</div>`;
     }).join('');
     menu.hidden = false;
     const r = menu.getBoundingClientRect();
     menu.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 8)) + 'px';
     menu.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 8)) + 'px';
   }
+  // Replis des sections du menu Options (mémorisés pour cet appareil ; ouvertes par défaut).
+  const OPT_FOLD_KEY = 'mt.optFold';
+  const optFoldOpen = (id) => LS.get(OPT_FOLD_KEY, {})[id] !== false;
+  function toggleOptFold(id) {
+    const m = Object.assign({}, LS.get(OPT_FOLD_KEY, {}));
+    m[id] = !(m[id] !== false);
+    LS.set(OPT_FOLD_KEY, m);
+  }
   // Menu ⚙ : le même dans le bandeau de la partie et dans celui du salon (texte, zoom, couleur).
   // En salon, seules les options utiles hors partie sont proposées.
   function optionsItems() {
     const inGame = !!(V && V.phase === 'game' && me());
+    const enJeu = !!(inGame && $('#game') && !$('#game').hidden);
+    const fold = (id, label, level, sub) => ({ fold: id, label, level, sub: !!sub, open: optFoldOpen(id) });
     const items = [];
-    items.push({ title: '🖥 Affichage' });
-    items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
-    // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
-    const gr = LS.get('mt.txtSize', 'normal') === 'grand';
-    items.push('-', { title: '🔠 Taille du texte', cls: 'sub' });
-    items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'La taille d’origine : journal, listes du salon et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
-    items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Agrandit le journal, les rappels, la pile, les listes du salon et de la bibliothèque, et les fenêtres : plus lisible sur un grand écran ou de loin.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
-    // Ma couleur : la palette du salon, utilisable aussi en cours de partie
-    const myN = majPseudo((LS.get('mt.name', '') || '').trim());
-    const curC = String(pendingColor || colorMemo(myN) || LS.get('mt.accent', '') || '').toLowerCase();
-    items.push('-', { title: '🎨 Ma couleur' });
-    items.push({ colors: MENU_COLORS.map((c) => ({ c, on: c.toLowerCase() === curC, fn: () => setMyColor(c) })) });
+    items.push(fold('aff', '🖥 Affichage', 0));
+    if (optFoldOpen('aff')) {
+      items.push(fold('aff.zoom', '🔍 Zoom', 1, true));
+      if (optFoldOpen('aff.zoom')) {
+        items.push({ check: LS.get('mt.zoom', true), label: 'Zoom au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+        items.push({ check: LS.get('mt.artArrows', true), label: 'Changer d’illustration avec les flèches', hint: 'Avec ← → sur une carte affichée en grand.', fn: () => LS.set('mt.artArrows', !LS.get('mt.artArrows', true)) });
+      }
+      // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
+      const gr = LS.get('mt.txtSize', 'normal') === 'grand';
+      items.push(fold('aff.txt', '🔠 Taille du texte', 1, true));
+      if (optFoldOpen('aff.txt')) {
+        items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'La taille d’origine : journal, listes du salon et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
+        items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Agrandit le journal, les rappels, la pile, les listes du salon et de la bibliothèque, et les fenêtres : plus lisible sur un grand écran ou de loin.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
+      }
+    }
+    // Ma couleur : la palette du salon (masquée en cours de partie)
+    if (!enJeu) {
+      if (items.length) items.push('-');
+      items.push(fold('color', '🎨 Ma couleur', 0));
+      if (optFoldOpen('color')) {
+        const myN = majPseudo((LS.get('mt.name', '') || '').trim());
+        const curC = String(pendingColor || colorMemo(myN) || LS.get('mt.accent', '') || '').toLowerCase();
+        items.push({ colors: MENU_COLORS.map((c) => ({ c, on: c.toLowerCase() === curC, fn: () => setMyColor(c) })) });
+      }
+    }
     if (inGame) {
-      items.push('-', { title: '🎲 Plateau et tour' });
-      items.push({ title: '▨ Hachures du tour en cours', cls: 'sub' });
-      const hatch = LS.get('mt.hatch', 'all');
-      items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
-      items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
-      items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
-      // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
-      items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
-      items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
-      // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
-      const modeNow = (me() && me().pmode) || 'auto';
-      const full = modeNow === 'full', idle = modeNow === 'idle';
-      const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
-      items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi', cls: 'sub' });
-      items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
-      items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
-      items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
+      if (items.length) items.push('-');
+      items.push(fold('play', '🎲 Plateau et tour', 0));
+      if (optFoldOpen('play')) {
+        items.push(fold('play.hatch', '▨ Hachures du tour en cours', 1, true));
+        if (optFoldOpen('play.hatch')) {
+          const hatch = LS.get('mt.hatch', 'all');
+          items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
+          items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
+          items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
+        }
+        // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
+        items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
+        items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
+        // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
+        const modeNow = (me() && me().pmode) || 'auto';
+        const full = modeNow === 'full', idle = modeNow === 'idle';
+        const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
+        items.push(fold('play.pause', '⏸ Quand le jeu s’arrête pour toi', 1, true));
+        if (optFoldOpen('play.pause')) {
+          items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
+          items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
+          items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
+        }
+      }
     }
     // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
-    items.push('-', { label: '↺ Rétablir l’affichage (zoom de la page)', fn: () => resetPageZoom() });
+    items.push('-', { label: '↺ Rétablir l’affichage (zoom de la page)', close: true, fn: () => resetPageZoom() });
     return items;
+  }
+  function rerendreOptions() {
+    if (menu.hidden || !menu.classList.contains('opts')) return;
+    const sc = menu.scrollTop;
+    showMenu(menuPos.x, menuPos.y, optionsItems(), true, 700, 'opts');
+    menu.scrollTop = sc;
   }
   function openOptionsMenu(x, y) {
     // Deuxième appui sur la bulle ⚙ : le menu Options déjà ouvert se referme.
@@ -6949,9 +7002,17 @@
     setTimeout(() => showMenu(x, y, optionsItems(), true, 700, 'opts'), 0);
   }
   menu.addEventListener('click', (e) => {
+    const fold = e.target.closest('[data-fold]');
+    if (fold) { e.stopPropagation(); toggleOptFold(fold.dataset.fold); rerendreOptions(); return; }
     const it = e.target.closest('[data-mi]'); if (!it) return;
     e.stopPropagation();
     const fn = menuItems[+it.dataset.mi];
+    const opts = menu.classList.contains('opts');
+    if (opts) {
+      fn && fn();
+      if (it.dataset.close === '1') hideMenu(); else rerendreOptions();
+      return;
+    }
     const keep = it.tagName === 'BUTTON';
     if (!keep) hideMenu();
     fn && fn();
@@ -7066,13 +7127,7 @@
     const items = [{ title: q.name }];
     if (!surPlateau) items.push(num('❤ Points de vie ?', q.life, (n) => actM({ type: 'setPLife', pid, n })));
     if (surPlateau) items.push({ label: '🪦 Meuler des cartes…', fn: () => { const n = askNum(`Combien de cartes meuler à ${q.name} ?`, 1); if (n) actM({ type: 'mill', pid, n }); } });
-    items.push('-', { title: 'Statuts de partie' });
-    items.push({ label: V.monarch === pid ? '👑 Retirer le monarque' : '👑 Donner le monarque', fn: () => actM({ type: 'status', k: 'monarch', pid }) });
-    items.push({ label: V.initiative === pid ? '⚔ Retirer l’initiative' : '⚔ Donner l’initiative', fn: () => actM({ type: 'status', k: 'initiative', pid }) });
-    items.push({ label: `${q.blessing ? '✓ ' : ''}🏙 Bénédiction de la cité`, fn: () => actM({ type: 'status', k: 'blessing', pid }) });
-    items.push({ label: `${q.story ? '✓ ' : ''}📖 Histoire accomplie`, fn: () => actM({ type: 'status', k: 'story', pid }) });
-    items.push(num(`💍 Anneau — niveau (0 à 4, actuel ${q.ring || 0})`, q.ring || 0, (n) => actM({ type: 'status', k: 'ring', pid, n })));
-    items.push(num(`🏎 Vitesse (0 à 4, actuelle ${q.speed || 0})`, q.speed || 0, (n) => actM({ type: 'status', k: 'speed', pid, n })));
+    items.push('-', ...playerStatusItems(pid));
     items.push('-', { label: q.lost ? '↩ Remettre en jeu' : '🏳 Déclarer perdant', fn: () => actM({ type: 'setLost', pid, on: !q.lost }) });
     return [{ title: q.name }, ...corr(items.slice(1))];
   }
@@ -7295,7 +7350,7 @@
     if (si) { showMenu(e.clientX, e.clientY, stackMenu(si.dataset.sid)); return; }
     const card = e.target.closest('.card[data-id]');
     const zoneEl = e.target.closest('[data-zone]');
-    if (card && !(zoneEl && zoneEl.dataset.zone === 'library' && !card.closest('#modal'))) {
+    if (card && !(zoneEl && ['library', 'graveyard', 'exile'].includes(zoneEl.dataset.zone) && !card.closest('#modal'))) {
       // Clic droit : le menu de la carte commence par « ✋ Correction manuelle… » (le bouton tactile
       // « Corrections » de la carte agrandie, lui, ouvre directement la liste via __corrDirect).
       const items = cardMenu(card.dataset.id, !!window.__corrDirect); if (items) showMenu(e.clientX, e.clientY, items); window.__corrDirect = false; return;
@@ -7331,7 +7386,6 @@
       const q = zoneEl.dataset.pid, qp = V.players[q] || {}, mineBf = q === PID;
       const boardCorr = [];
       if (mineBf) {
-        boardCorr.push({ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) });
         boardCorr.push({ label: '🪙 Créer un jeton… (manuel)', fn: () => openModal({ type: 'tokens', static: true, x, y, pid: q }) });
         boardCorr.push({ label: 'Dégager tous mes permanents', fn: () => act({ type: 'untapAll' }) });
         boardCorr.push({ label: 'Engager tous mes permanents', fn: () => actM({ type: 'corrTapAll', pid: q, v: true }) });
@@ -7340,14 +7394,13 @@
         boardCorr.push({ label: 'Dégager tous ses permanents', fn: () => actM({ type: 'untapAll', pid: q }) });
         boardCorr.push({ label: 'Engager tous ses permanents', fn: () => actM({ type: 'corrTapAll', pid: q, v: true }) });
       }
+      if (mineBf) {
+        boardCorr.push('-');
+        boardCorr.push({ label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } });
+        boardCorr.push({ label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) });
+      }
       boardCorr.push('-');
-      boardCorr.push({ label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } });
-      boardCorr.push({ label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) });
-      boardCorr.push('-');
-      boardCorr.push({ label: '↩ Annuler la dernière correction', fn: () => act({ type: 'corrUndo' }) });
-      boardCorr.push({ label: '↶ Annuler la dernière action (accord des autres)', fn: () => act({ type: 'undo' }) });
       boardCorr.push({ label: '🧽 Nettoyer les effets temporaires', fn: () => actM({ type: 'cleanTemp' }) });
-      if (mineBf) boardCorr.push({ label: '🔎 Chercher dans ma bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } });
       boardCorr.push('-');
       boardCorr.push({ label: '➡ Forcer l’étape suivante', fn: () => act({ type: 'forceStep', step: 'next' }) });
       boardCorr.push({ label: '⚔ Refaire la phase de combat', fn: () => act({ type: 'forceStep', step: 'bcombat', resetCombat: true }) });
