@@ -30366,17 +30366,20 @@ t('Dance of the Dead : réanimation engagée, +1/+1 et paiement {1}{B} à l’en
   if (p1.p !== 3 || p1.t !== 3) return 'la créature devrait être 3/3 (+1/+1) : ' + p1.p + '/' + p1.t;
   // Entretien : le contrôleur de la créature (Micka) peut payer {1}{B} pour la dégager.
   H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield');
-  s.turn = { pid: 'B', n: 4, step: 'upkeep' }; s.prio = null;
+  // L'entretien est celui du CONTROLEUR de la créature enchantée (« upkeep of enchanted creature's controller ») : A.
+  s.turn = { pid: 'A', n: 4, step: 'upkeep' }; s.prio = null;
   MT.Rules._fg.fire(s, 'upkeep', {});
-  s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  s.prio = { pid: 'A', passed: [] };
   H.yes = true; H.resolve(s);
   if (s.cards[bear].tapped) { H.yes = true; return 'la créature n’est pas dégagée après paiement de {1}{B}'; }
   if (s.players.A.zones.battlefield.filter((id) => s.cards[id].key === k('Swamp') && s.cards[id].tapped).length !== 2) { H.yes = true; return 'le coût {1}{B} n’a pas été payé (terrains engagés)'; }
   // Refus : elle reste engagée.
   s.cards[bear].tapped = true;
-  s.turn = { pid: 'B', n: 6, step: 'upkeep' };
+  s.turn = { pid: 'A', n: 6, step: 'upkeep' };
   MT.Rules._fg.fire(s, 'upkeep', {});
-  s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  s.prio = { pid: 'A', passed: [] };
   H.yes = false; H.resolve(s);
   H.yes = true;
   if (!s.cards[bear].tapped) return 'refus du paiement : la créature ne doit pas être dégagée';
@@ -53119,6 +53122,40 @@ t('Requiem Monolith : décision du contrôleur de la cible, blessure optionnelle
     if (s.players.B.zones.hand.length !== h0 + 2) return 'B pioche ' + (s.players.B.zones.hand.length - h0) + ' carte(s) (2 attendues pour 2 blessures)';
     if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
   }
+  return true;
+});
+// 1183. Righteous Authority : +1/+1 par carte en main du contrôleur de la créature enchantée,
+// et pioche supplémentaire à l'étape de pioche de CE contrôleur (Player.EnchantedController).
+t('Righteous Authority : +1/+1 par carte en main du contrôleur de la créature enchantée et pioche à son étape', () => {
+  const ra = {
+    key: 'test:ra', name: 'Righteous Authority', nameFr: null, img: null,
+    type: 'Enchantment — Aura', text: "Enchant creature\nEnchanted creature gets +1/+1 for each card in its controller's hand.\nAt the beginning of the draw step of enchanted creature's controller, that player draws an additional card.",
+    cost: '{3}{W}{U}', cmc: 5, layout: 'normal', faces: null,
+    forge: "Name:Righteous Authority\nManaCost:3 W U\nTypes:Enchantment Aura\nK:Enchant:Creature\nSVar:AttachAILogic:Pump\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddPower$ X | AddToughness$ X | Description$ Enchanted creature gets +1/+1 for each card in its controller's hand.\nSVar:X:Count$ValidHand Card.OwnedBy EnchantedController\nT:Mode$ Phase | Phase$ Draw | ValidPlayer$ Player.EnchantedController | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ At the beginning of the draw step of enchanted creature's controller, that player draws an additional card.\nSVar:TrigDraw:DB$ Draw | Defined$ TriggeredPlayer",
+  };
+  const db2 = Object.assign({}, db); db2[ra.key] = ra;
+  const s = H.game(db2);
+  // L'aura est contrôlée par A mais enchantée une créature de B : « son contrôleur » = B.
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', 'test:ra', 'battlefield');
+  s.cards[aura].attachedTo = bear;
+  for (let i = 0; i < 2; i++) H.add(s, 'B', k('Island'), 'hand');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'hand');
+  for (let i = 0; i < 2; i++) H.add(s, 'B', k('Island'), 'library');
+  const q = MT.Rules.pt(s, s.cards[bear]);
+  if (q.p !== 4 || q.t !== 4) return 'la créature enchantée est ' + q.p + '/' + q.t + ' (4/4 attendu : 2/2 + 2 cartes en main de B)';
+  const hB = s.players.B.zones.hand.length, hA = s.players.A.zones.hand.length;
+  s.turn = { pid: 'B', n: 4, step: 'draw' }; s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'draw', pid: 'B' });
+  H.resolve(s);
+  if (s.players.B.zones.hand.length !== hB + 1) return 'B pioche ' + (s.players.B.zones.hand.length - hB) + ' carte(s) à son étape de pioche (1 attendue)';
+  if (s.players.A.zones.hand.length !== hA) return 'A a pioché ' + (s.players.A.zones.hand.length - hA) + ' carte(s) pendant l’étape de B';
+  if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  s.turn = { pid: 'A', n: 5, step: 'draw' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'draw', pid: 'A' });
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== hA) return 'le déclencheur s’est déclenché à l’étape de pioche de A (' + (s.players.A.zones.hand.length - hA) + ' carte(s) en plus)';
+  if (s.players.B.zones.hand.length !== hB + 1) return 'B a pioché ' + (s.players.B.zones.hand.length - hB) + ' carte(s) au total (1 attendue)';
   return true;
 });
 console.log(`\n${ok} OK, ${ko} échec(s)`);
