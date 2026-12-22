@@ -55438,5 +55438,101 @@ t('Dovin, Hand of Control : −1 prévient les blessures subies et infligées pa
   return true;
 });
 
+// Dredger's Insight : meule 4 à l'arrivée, choix parmi les cartes meulées (artefact/créature/terrain),
+// et +1 PV « when one or more artifact and/or creature cards leave your graveyard » (une fois par événement).
+t("Dredger's Insight : meule 4, choisit une carte meulée, gagne 1 PV quand une carte quitte le cimetière", () => {
+  const DK = 'x:dredger';
+  const forge = "Name:Dredger's Insight\n"
+    + "T:Mode$ ChangesZoneAll | ValidCards$ Artifact.YouOwn,Creature.YouOwn | Origin$ Graveyard | Destination$ Any | TriggerZones$ Battlefield | Execute$ TrigGainLife | TriggerDescription$ Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.\n"
+    + "SVar:TrigGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 1\n"
+    + "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.\n"
+    + "SVar:TrigMill:DB$ Mill | NumCards$ 4 | RememberMilled$ True | SubAbility$ DBChangeZone | Defined$ You\n"
+    + "SVar:DBChangeZone:DB$ ChangeZone | Hidden$ True | Origin$ Graveyard,Exile | Destination$ Hand | ChangeType$ Artifact.IsRemembered,Creature.IsRemembered,Land.IsRemembered | SelectPrompt$ You may put an artifact, creature, or land card from among the milled cards into your hand | SubAbility$ DBCleanup\n"
+    + "SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True";
+  const db2 = Object.assign({}, db, { [DK]: { key: DK, name: "Dredger's Insight", type: 'Enchantment', cost: '{1}{G}', cmc: 2,
+    text: "Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.\nWhen this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.",
+    forge } });
+  const s = H.game(db2);
+  const libIds = ['Island', 'Hill Giant', 'Lightning Bolt', 'Sol Ring'].map((n) => H.add(s, 'A', k(n), 'library'));
+  const hillId = libIds[1];
+  const me = H.add(s, 'A', DK, 'hand');
+  H.act(s, 'A', { type: 'cast', id: me, free: true });
+  for (let i = 0; i < 12 && !(s.choices || []).length && s.stack.length; i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const gyAfterMill = s.players.A.zones.graveyard.map((id) => s.db[s.cards[id].key].name);
+  if (gyAfterMill.length !== 4) return 'cartes meulées = ' + gyAfterMill.join(', ') + ' (4 attendues)';
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucun choix après la meule : ' + H.log(s, 8).join(' | ');
+  const labels = (ch.items || []).map((x) => x.label);
+  if (labels.length !== 3) return 'options = ' + labels.join(', ') + ' (3 attendues : terrain, créature, artefact)';
+  if (!labels.some((l) => /Hill Giant/.test(l)) || !labels.some((l) => /Sol Ring/.test(l)) || !labels.some((l) => /Island/.test(l))) return 'options = ' + labels.join(', ');
+  if (labels.some((l) => /Lightning Bolt/.test(l))) return 'un éphémère est proposé : ' + labels.join(', ');
+  H.multiValues = [(ch.items || []).find((x) => /Hill Giant/.test(x.label)).v];
+  H.answer(s); H.multiValues = null;
+  H.resolve(s);
+  if (H.zone(s, hillId) !== 'hand') return 'Hill Giant en ' + H.zone(s, hillId) + ' (main attendue)';
+  // Déclencheur « quitte votre cimetière » : artefact → +1 PV ; terrain → rien ; carte adverse → rien.
+  s.players.A.life = 20;
+  const ringId = s.players.A.zones.graveyard.map((id) => s.cards[id]).filter((c) => /Sol Ring/.test(s.db[c.key].name)).map((c) => c.id)[0];
+  MT.State._.moveCard(s, 'A', ringId, { zone: 'exile' }, true); H.resolve(s);
+  if (s.players.A.life !== 21) return 'PV après départ d’un artefact du cimetière = ' + s.players.A.life + ' (21 attendu)';
+  s.players.A.life = 20;
+  const islId = s.players.A.zones.graveyard.map((id) => s.cards[id]).filter((c) => /Island/.test(s.db[c.key].name)).map((c) => c.id)[0];
+  MT.State._.moveCard(s, 'A', islId, { zone: 'hand' }, true); H.resolve(s);
+  if (s.players.A.life !== 20) return 'PV après départ d’un terrain = ' + s.players.A.life + ' (20 attendu)';
+  s.players.A.life = 20;
+  const oppRing = H.add(s, 'B', k('Sol Ring'), 'graveyard');
+  MT.State._.moveCard(s, 'B', oppRing, { zone: 'hand' }, true); H.resolve(s);
+  if (s.players.A.life !== 20) return 'PV après départ de l’artefact adverse = ' + s.players.A.life + ' (20 attendu)';
+  // « one or more » : deux cartes qui quittent le cimetière dans le même événement → un seul +1 PV.
+  s.players.A.life = 20;
+  const aId = H.add(s, 'A', k('Sol Ring'), 'graveyard');
+  const cId = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.State._.moveCard(s, 'A', aId, { zone: 'exile' }, true);
+  MT.State._.moveCard(s, 'A', cId, { zone: 'exile' }, true);
+  H.resolve(s);
+  if (s.players.A.life !== 21) return 'PV pour deux départs simultanés = ' + s.players.A.life + ' (21 attendu, un seul déclencheur)';
+  return true;
+});
+
+
+
+// Gyruda, Doom of Depths : « each player mills four cards. Put a creature card with an even mana value
+// from among the milled cards onto the battlefield under your control. » — même mécanique « meule puis
+// choix parmi les cartes meulées » que Dredger's Insight, chemin oublié : Mill ignore Defined$ (tous
+// les joueurs meulent), les cartes retenues sont dans le cimetière de N'IMPORTE QUEL joueur, et le
+// filtre Forge cmcM20 (valeur de mana paire) n'était pas reconnu.
+t("Gyruda, Doom of Depths : chaque joueur meule 4, puis choix d'une créature de valeur de mana paire dans n'importe quel cimetière", () => {
+  const GK = 'x:gyruda';
+  const forge = "Name:Gyruda, Doom of Depths\n"
+    + "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When NICKNAME enters, each player mills four cards. Put a creature card with an even mana value from those cards onto the battlefield under your control.\n"
+    + "SVar:TrigMill:DB$ Mill | NumCards$ 4 | Defined$ Player | RememberMilled$ True | SubAbility$ DBChangeZone\n"
+    + "SVar:DBChangeZone:DB$ ChangeZone | Origin$ Graveyard,Exile | Destination$ Battlefield | GainControl$ True | Mandatory$ True | Hidden$ True | ChangeNum$ 1 | ChangeType$ Card.Creature+IsRemembered+cmcM20 | SubAbility$ DBCleanup\n"
+    + "SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True";
+  const db2 = Object.assign({}, db, { [GK]: { key: GK, name: "Gyruda, Doom of Depths", type: 'Creature — Demon Kraken', cost: '{4}{U}{B}', cmc: 6, power: '6', toughness: '6',
+    text: "When Gyruda enters, each player mills four cards. Put a creature card with an even mana value from among the milled cards onto the battlefield under your control.",
+    forge } });
+  const s = H.game3(db2);
+  const libA = ['Grizzly Bears', 'Sol Ring', 'Lightning Bolt', 'Island'].map((n) => H.add(s, 'A', k(n), 'library'));
+  const libB = ['Hill Giant', 'Llanowar Elves', 'Sol Ring', 'Island'].map((n) => H.add(s, 'B', k(n), 'library'));
+  ['Llanowar Elves', 'Elvish Mystic', 'Opt', 'Forest'].forEach((n) => H.add(s, 'C', k(n), 'library'));
+  const bearsId = libA[0], hillId = libB[0];
+  const me = H.add(s, 'A', GK, 'hand');
+  H.act(s, 'A', { type: 'cast', id: me, free: true });
+  for (let i = 0; i < 12 && !(s.choices || []).length && s.stack.length; i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const gyA = s.players.A.zones.graveyard.length, gyB = s.players.B.zones.graveyard.length, gyC = s.players.C.zones.graveyard.length;
+  if (gyA !== 4 || gyB !== 4 || gyC !== 4) return `cimetières après meule A=${gyA} B=${gyB} C=${gyC} (4 chacun attendu)`;
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucun choix : ' + H.log(s, 8).join(' | ');
+  const labels = (ch.items || []).map((x) => x.label);
+  if (labels.length !== 2) return 'options = ' + labels.join(', ') + ' (2 attendues : Grizzly Bears et Hill Giant)';
+  if (!labels.some((l) => /Grizzly Bears/.test(l)) || !labels.some((l) => /Hill Giant/.test(l))) return 'options = ' + labels.join(', ');
+  if (labels.some((l) => /Llanowar|Elvish|Sol Ring|Island|Lightning Bolt/.test(l))) return 'carte non éligible proposée : ' + labels.join(', ');
+  H.multiValues = [hillId]; H.answer(s); H.multiValues = null; H.resolve(s);
+  if (H.zone(s, hillId) !== 'battlefield' || s.cards[hillId].ctrl !== 'A') return 'Hill Giant = ' + H.zone(s, hillId) + ' ctrl ' + (s.cards[hillId] && s.cards[hillId].ctrl) + ' (champ de bataille sous le contrôle de A attendu)';
+  if (H.zone(s, bearsId) !== 'graveyard') return 'Grizzly Bears = ' + H.zone(s, bearsId) + ' (cimetière attendu)';
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'manque signalé : ' + H.log(s, 10).join(' | ');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
