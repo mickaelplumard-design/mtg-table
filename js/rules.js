@@ -8404,7 +8404,10 @@
         return;
       }
       L(s, it.ctrl, `La copie de §0 se résout.`, [it.key], 'resolve');
-      runEffects(s, it, prepTxt || i.text, c);
+      // Une copie n'est jamais LANCÉE (707.10) : les déclencheurs « When you cast this spell, … » de la carte
+      // ne se déclenchent pas et ne doivent pas être lus comme des effets (sinon ✋ sur la ligne du déclencheur).
+      const ctext = prepTxt || String(i.text || '').split('\n').filter((l) => !/^(?:when|whenever)\s+you\s+cast\b/i.test(l.trim())).join('\n');
+      runEffects(s, it, ctext, c);
       return;
     }
     if (it.kind === 'spell') {
@@ -9511,6 +9514,7 @@
     if (/^ExiledWith\$(CardPower|CardToughness|CardManaCost|DifferentCardManaCost)$/.test(base)) return true; // Craft : cartes exilées avec la source ; Azor's Gateway : valeurs de mana distinctes
     if (base === 'ExiledWith$Amount') return true; // River Song's Diary : nombre de cartes exilées avec la source
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
+    { const m = base.match(/^Count\$DifferentCounterKinds_(.+)$/); if (m) return fgKnown(m[1]); } // Storm of Forms, Blitzball Stadium : nombre de sortes de marqueurs différentes parmi les cartes filtrées
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'PlayerCountOpponents$HasPropertyDefending') return true;    // Iron Mastiff : un dé par joueur attaqué
     if (base === 'PlayerCountOpponents$HasPropertylifeLTCount$YourLifeTotal') return true; // Great Unclean One : adversaires ayant moins de PV que vous
@@ -9737,13 +9741,26 @@
       else { const key2 = FG_CTR[t2.toUpperCase()] || t2.toLowerCase(); n = (cc0.counters && (cc0.counters[key2] || 0)) || 0; } }
     else if ((mm = base.match(/^Remembered\$CardCounters\.([A-Za-z0-9]+)$/))) { const rc = ctx.atk ? (s.cards[ctx.atk.id] || ctx.atk) : (me && (me.fgMem || []).length ? (s.cards[me.fgMem[me.fgMem.length - 1]] || lkiOf(s, me.fgMem[me.fgMem.length - 1])) : null); const t2 = mm[1]; // Nils : marqueurs de la créature attaquante retenue
       if (/^ALL$/i.test(t2)) n = Object.values((rc && rc.counters) || {}).reduce((a, x) => a + (+x || 0), 0);
-      else { const key2 = FG_CTR[t2.toUpperCase()] || t2.toLowerCase(); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
+      else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : (FG_CTR[String(t2).toUpperCase()] || t2.toLowerCase()); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
     else if ((mm = base.match(/^TriggeredTarget\$(?:Counters\.([A-Za-z0-9]+))$/))) {
       // Marqueurs d'un joueur cible du déclencheur (Whispering Specter : marqueurs poison du joueur blessé)
       const P = it.ctxPid != null ? s.players[it.ctxPid] : null;
       const kind = String(mm[1] || '').toUpperCase();
       const kk = kind.toLowerCase();
       n = P ? (kind === 'POISON' ? (P.poison || 0) : (((P.pc || {})[kk] || P[kk]) || 0)) : 0;
+    }
+    else if ((mm = base.match(/^Count\$DifferentCounterKinds_(.+)$/))) {
+      // Nombre de SORTES de marqueurs différentes parmi les cartes qui correspondent au filtre
+      // (Storm of Forms : « pour chaque sorte de marqueur parmi les permanents que tu contrôles » ;
+      // Blitzball Stadium : « différents marqueurs sur cette carte »). Card.Self = la carte source elle-même,
+      // tout autre filtre = les permanents du champ de bataille qui le valident (YouCtrl suit le contrôleur de l'effet).
+      const flt = mm[1].trim();
+      const selfC = me && (s.cards[me.id] || me);
+      const pool = /^Card\.Self$/i.test(flt) ? (selfC ? [selfC] : [])
+        : bfCards(s).filter((c) => fgValid(s, Object.assign({}, me, { ctrl: you }), flt, { card: c }));
+      const kinds = new Set();
+      for (const c of pool) for (const k of Object.keys(c.counters || {})) if ((c.counters[k] || 0) > 0) kinds.add(k);
+      n = kinds.size;
     }
     else if (base === 'PlayerCountOpponents$Amount') n = Math.max(0, living(s).length - 1);
     else if ((mm = base.match(/^PlayerCountOpponents\$Condition(GE|LE|EQ|GT|LT)(\d+) (CardsDrawn|ThisTurnEntered_Battlefield_Land(?:\.YouCtrl)?)$/))) {

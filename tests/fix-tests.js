@@ -50398,5 +50398,47 @@ t('Friday : Stoic Farmer — recherche un Plaines de base retenu après le méla
   return true;
 });
 
+t('Storm of Forms : copie le sort pour chaque SORTE de marqueur parmi les permanents contrôlés (Count$DifferentCounterKinds_Permanent.YouCtrl)', () => {
+  const SF = 'stormFormsTest';
+  const TXT = "When you cast this spell, copy it for each kind of counter among permanents you control. You may choose new targets for the copies.\nReturn target nonland permanent to its owner's hand.";
+  const FORGE = 'Name:Storm of Forms\nManaCost:3 U\nTypes:Instant\nT:Mode$ SpellCast | ValidCard$ Card.Self | Execute$ TrigCopy | TriggerDescription$ When you cast this spell, copy it for each kind of counter among permanents you control. You may choose new targets for the copies.\nSVar:TrigCopy:DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ X | MayChooseTarget$ True\nSVar:X:Count$DifferentCounterKinds_Permanent.YouCtrl\nA:SP$ ChangeZone | Origin$ Battlefield | Destination$ Hand | ValidTgts$ Permanent.nonLand | TgtPrompt$ Select target nonland permanent | SpellDescription$ Return target nonland permanent to its owner\'s hand.\nOracle:' + TXT.replace(/\n/g, '\\n');
+  const db2 = Object.assign({}, db);
+  db2[SF] = { key: SF, name: 'Storm of Forms', nameFr: null, img: null, type: 'Instant', text: TXT, cost: '{3}{U}', cmc: 4, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null, forge: FORGE };
+  const cov = MT.Rules.coverage(db2, SF);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const essai = (poser) => {
+    const s = H.game(db2);
+    const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const victim = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    poser(s, ring, giant);
+    const sf = H.add(s, 'A', SF, 'hand');
+    H.act(s, 'A', { type: 'cast', id: sf, free: true });
+    const it0 = s.stack.find((x) => x.kind === 'spell' && x.key === SF);
+    if (!it0) throw new Error('Storm of Forms n’est pas allé sur la pile');
+    H.act(s, 'A', { type: 'setTargets', sid: it0.sid, targets: [{ id: victim }] });
+    const y = H.yes; H.yes = false;
+    let copies = -1;
+    for (let i = 0; i < 12 && (s.stack.length || (s.choices || []).length); i++) {
+      copies = s.stack.filter((x) => x.copy).length;
+      if (copies > 0) break;
+      if ((s.choices || []).length) H.answer(s);
+      else MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    }
+    H.resolve(s); H.yes = y;
+    return { copies, zone: H.zone(s, victim), log: H.log(s, 40) };
+  };
+  const a = essai((s, ring, giant) => { s.cards[ring].counters = { charge: 1, flying: 1 }; s.cards[giant].counters = { shield: 1 }; });
+  if (a.copies !== 2) return '2 sortes de marqueurs (charge, vol) → ' + a.copies + ' copie(s) (2 attendues, la 3e sorte est chez l’adversaire)';
+  if (a.zone !== 'hand') return 'la cible non-terrain n’est pas renvoyée en main : ' + a.zone;
+  if (a.log.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(a.log.filter((l) => /✋/.test(l)));
+  const b = essai((s, ring, giant) => { s.cards[ring].counters = {}; s.cards[giant].counters = { shield: 1 }; });
+  if (b.copies !== 0) return 'aucun marqueur chez moi (un seul chez l’adversaire) → ' + b.copies + ' copie(s) (0 attendue)';
+  const c = essai((s, ring, giant) => { s.cards[ring].counters = { charge: 2 }; });
+  if (c.copies !== 1) return 'un seul type de marqueur (deux marqueurs identiques) → ' + c.copies + ' copie(s) (1 attendue : les sortes comptent, pas les marqueurs)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
