@@ -51509,5 +51509,75 @@ t('Fumiko la manante : bushido X = nombre de créatures attaquantes, et les cré
   return true;
 });
 
+// Friday — Venerated Loxodon / Zephyr Singer : « Defined$ Convoked » (les créatures qui ont convoqué le sort
+// reçoivent un marqueur +1/+1 / un marqueur vol à l'arrivée). Les identifiants des convoyeuses sont gardés
+// au lancement (c.convokedIds) et effacés pour une créature arrivée sans être lancée.
+const vlKey = 'test:venerated-loxodon';
+const zsKey = 'test:zephyr-singer';
+const vlForge = [
+  'Name:Venerated Loxodon',
+  'K:Convoke',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounterAll | TriggerDescription$ When CARDNAME enters, put a +1/+1 counter on each creature that convoked it.',
+  'SVar:TrigPutCounterAll:DB$ PutCounter | Defined$ Convoked | CounterType$ P1P1 | CounterNum$ 1'
+].join('\n');
+const zsForge = [
+  'Name:Zephyr Singer',
+  'K:Convoke', 'K:Flying', 'K:Vigilance',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounterAll | TriggerDescription$ When CARDNAME enters, put a flying counter on each creature that convoked it.',
+  'SVar:TrigPutCounterAll:DB$ PutCounter | Defined$ Convoked | CounterType$ Flying | CounterNum$ 1 | AILogic$ Always'
+].join('\n');
+const vlDb = Object.assign({}, db, {
+  [vlKey]: { key: vlKey, name: 'Venerated Loxodon', type: 'Creature — Elephant Cleric', cost: '{4}{W}', cmc: 5, power: '4', toughness: '4', layout: 'normal', faces: null,
+    text: "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nWhen this creature enters, put a +1/+1 counter on each creature that convoked it.", forge: vlForge },
+  [zsKey]: { key: zsKey, name: 'Zephyr Singer', type: 'Creature — Siren Pirate', cost: '{2}{U}{U}', cmc: 4, power: '3', toughness: '4', layout: 'normal', faces: null,
+    text: "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nFlying, vigilance\nWhen this creature enters, put a flying counter on each creature that convoked it.", forge: zsForge }
+});
+t('Friday — Venerated Loxodon : +1/+1 sur chaque créature qui a convoqué (Defined$ Convoked), rien sans convocation', () => {
+  for (const key of [vlKey, zsKey]) {
+    const cov = MT.Rules.coverage(vlDb, key);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  }
+  // 1. avec convocation (4 ours paient le générique, 1 plaine paie {W})
+  {
+    const s = H.game(vlDb);
+    const bears = []; for (let i = 0; i < 4; i++) bears.push(H.add(s, 'A', k('Grizzly Bears'), 'battlefield'));
+    H.add(s, 'A', k('Plains'), 'battlefield');
+    const lox = H.add(s, 'A', vlKey, 'hand');
+    const chk = MT.Rules.castCheck(s, 'A', lox, {});
+    if (!chk.ok) return 'lancement refusé : ' + (chk.why || JSON.stringify(chk));
+    if (!chk.convoke || chk.convoke.length !== 4) return 'convocation attendue sur 4 créatures : ' + JSON.stringify(chk.convoke);
+    H.act(s, 'A', { type: 'cast', id: lox });
+    H.resolve(s);
+    for (const id of bears) if (((s.cards[id].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur +1/+1 manquant sur une convoyeuse : ' + JSON.stringify(s.cards[id].counters);
+    if (((s.cards[lox].counters || {})['+1/+1'] || 0) !== 0) return 'le Loxodon lui-même a reçu un marqueur : ' + JSON.stringify(s.cards[lox].counters);
+    if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  }
+  // 2. sans convocation (5 plaines) : aucun marqueur, même sur une créature présente
+  {
+    const s = H.game(vlDb);
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Plains'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const lox = H.add(s, 'A', vlKey, 'hand');
+    H.act(s, 'A', { type: 'cast', id: lox });
+    H.resolve(s);
+    if (((s.cards[bear].counters || {})['+1/+1'] || 0) !== 0) return 'marqueur posé sans convocation : ' + JSON.stringify(s.cards[bear].counters);
+    if (((s.cards[lox].counters || {})['+1/+1'] || 0) !== 0) return 'marqueur posé sur le Loxodon sans convocation';
+  }
+  // 3. Zephyr Singer : marqueurs vol sur les deux ours convoyeuses
+  {
+    const s = H.game(vlDb);
+    const bears = []; for (let i = 0; i < 2; i++) bears.push(H.add(s, 'A', k('Grizzly Bears'), 'battlefield'));
+    for (let i = 0; i < 2; i++) H.add(s, 'A', k('Island'), 'battlefield');
+    const zs = H.add(s, 'A', zsKey, 'hand');
+    H.act(s, 'A', { type: 'cast', id: zs });
+    H.resolve(s);
+    for (const id of bears) if (((s.cards[id].counters || {}).flying || 0) !== 1) return 'marqueur vol manquant : ' + JSON.stringify(s.cards[id].counters);
+    if (((s.cards[zs].counters || {}).flying || 0) !== 0) return 'marqueur vol posé sur Zephyr Singer elle-même';
+    if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
