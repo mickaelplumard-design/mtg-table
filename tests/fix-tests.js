@@ -56481,5 +56481,40 @@ t('Hired Giant : chaque autre joueur peut chercher un terrain (PLAYER.OTHER) ; q
   return true;
 });
 
+// 1336. Stalwart Successor : « Whenever one or more counters are put on a creature you control, if it's the first
+// time counters have been put on that creature this turn, put a +1/+1 counter on that creature. » —
+// Script Forge : T:Mode$ CounterTypeAddedAll | ValidObject$ Creature.YouCtrl+inZoneBattlefield | TriggerZones$
+// Battlefield | FirstTime$ True | Execute$ TrigPutCounter ; SVar PutCounter P1P1 Defined$ TriggeredObjectLKICopy.
+// Le premier dépôt du tour sur une créature qu'on contrôle pose un +1/+1 en plus ; le 2e dépôt du tour ne relance
+// plus ; une créature adverse ne déclenche rien (ValidObject$ Creature.YouCtrl).
+t('Stalwart Successor : premier marqueur du tour → +1/+1 en plus, deuxième non, créature adverse non', () => {
+  const SS_TXT = "Menace\nWhenever one or more counters are put on a creature you control, if it's the first time counters have been put on that creature this turn, put a +1/+1 counter on that creature.";
+  const SS_FORGE = "Name:Stalwart Successor\nK:Menace\nT:Mode$ CounterTypeAddedAll | ValidObject$ Creature.YouCtrl+inZoneBattlefield | TriggerZones$ Battlefield | FirstTime$ True | Execute$ TrigPutCounter | TriggerDescription$ Whenever one or more counters are put on a creature you control, if it's the first time counters have been put on that creature this turn, put a +1/+1 counter on that creature.\nSVar:TrigPutCounter:DB$ PutCounter | CounterType$ P1P1 | CounterNum$ 1 | Defined$ TriggeredObjectLKICopy";
+  const db2 = Object.assign({}, db, {
+    stalwart: { key: 'stalwart', name: 'Stalwart Successor', nameFr: null, type: 'Creature — Human Warrior', text: SS_TXT, textFr: null,
+      cost: '{1}{B}{G}', cmc: 3, power: '3', toughness: '3', layout: 'normal', img: null, forge: SS_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'stalwart');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  H.add(s, 'A', 'stalwart', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.addCtr(s, s.cards[bear], '+1/+1', 1); // premier dépôt du tour sur la créature de A
+  H.resolve(s);
+  const n1 = (s.cards[bear].counters || {})['+1/+1'] || 0;
+  if (n1 !== 2) return `premier marqueur : ${n1} (2 attendu : 1 posé + 1 du déclencheur)`;
+  MT.Rules.addCtr(s, s.cards[bear], '+1/+1', 1); // deuxième dépôt du tour : plus de déclencheur
+  H.resolve(s);
+  const n2 = (s.cards[bear].counters || {})['+1/+1'] || 0;
+  if (n2 !== 3) return `deuxième marqueur du tour : ${n2} (3 attendu, pas de relance)`;
+  MT.Rules.addCtr(s, s.cards[foe], '+1/+1', 1); // créature adverse : hors ValidObject
+  H.resolve(s);
+  const nf = (s.cards[foe].counters || {})['+1/+1'] || 0;
+  if (nf !== 1) return `créature adverse : ${nf} (1 attendu)`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

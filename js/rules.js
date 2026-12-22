@@ -367,13 +367,13 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'TriggerController', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders', 'ValidDefender',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'CounterAmount', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment', 'Alone']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'CounterAmount', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment', 'Alone', 'FirstTime']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
     'LosesGame', 'TurnBegin', 'RolledDie', 'RolledDieOnce', 'Connive', 'Connives', 'Transformed', 'Mutates', 'BecomeMonarch',
     'SacrificedOnce', 'MilledOnce', 'LifeLostAll', 'SpellCastOrCopy', 'SpellCopy', 'Countered', 'CounterRemoved', 'PayLife', 'BecomesCrewed', 'ChangesController', 'SearchedLibrary',
-    'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin', 'Attached', 'Unattached', 'Forage']);
+    'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin', 'Attached', 'Unattached', 'Forage', 'CounterTypeAddedAll']);
   for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition', 'OrderDuplicates', 'IsSingleTarget', 'CanTargetOtherCondition']) FG_PARAMS.add(x);
   const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController', 'ValidAttachment'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end', Cleanup: 'cleanup' };
@@ -2994,6 +2994,9 @@
       case 'Discarded': case 'Sacrificed': case 'SacrificedOnce': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }); break;
       case 'LifeLost': case 'LifeGained': case 'LifeLostAll': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidSource', o ? { card: o } : null); break;
       case 'CounterAdded': case 'CounterAddedOnce': case 'CounterRemoved': r = ctrOk() && ctrAmtOk() && vc('ValidCard', { card: o }); break;
+      // « Whenever one or more counters are put on a creature you control », avec FirstTime$ True (Stalwart Successor) :
+      // ValidObject$ désigne l'objet qui reçoit les marqueurs ; FirstTime limite au premier dépôt du tour sur cet objet.
+      case 'CounterTypeAddedAll': r = !!o && (p.ValidObject == null || fgValid(s, c, p.ValidObject, { card: o })) && vc('ValidCard', { card: o }) && (p.FirstTime == null || !!ctx.first); break;
       case 'Drawn': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }) && (p.Number == null || +p.Number === ctx.nth); break;
       case 'BecomesTarget': {
         // « ValidSource$ Ability.numTargets EQ1 » (Agrus Kos) : la source est une CAPACITÉ (pas un sort)
@@ -9249,6 +9252,13 @@
   // « You can't lose the game and your opponents can't win the game » (Ange d'acier noir)
   function cantLose(s, pid) { for (const o of bfCards(s)) { if (o.ctrl !== pid) continue; for (const st of info(s.db, o).statics) if (st.noLose) return true; } return false; }
   function cantWin(s, pid) { for (const o of bfCards(s)) { if (o.ctrl === pid) continue; for (const st of info(s.db, o).statics) if (st.noWin) return true; } return false; }
+  // « Whenever one or more counters are put on a creature » (CounterTypeAddedAll) : un événement par dépôt,
+  // avec le drapeau « premier dépôt du tour sur cet objet » (FirstTime$ True — Stalwart Successor).
+  function fireCtrAll(s, c, k, n) {
+    if (!(n > 0) || !c || !s.cards || !s.cards[c.id]) return;
+    const first = !(s.turn && c.ctrTurn === s.turn.n); if (s.turn) c.ctrTurn = s.turn.n;
+    fire(s, 'F:CounterTypeAddedAll', { card: c, ctr: k, dmg: n, first });
+  }
   function addCtr(s, c, k, n) {
     if (!c || !n) return 0;
     if (n > 0 && s.players && zoneOf(s, c.id) === 'battlefield' && noCtrStatic(s, c, k)) return 0; // « ne peut pas recevoir de marqueurs -1/-1 » (Ange d'acier noir)
@@ -9285,7 +9295,7 @@
     if (n > 0 && s.turn && s.players && s.players[s.resCtrl != null ? s.resCtrl : c.ctrl]) { // historique du tour : qui a mis quels marqueurs sur quelle carte (Iridescent Hornbeetle)
       const whoC = s.resCtrl != null ? s.resCtrl : c.ctrl; const T = pst(s, whoC); if (T.n != null) (T.ctrAdd = T.ctrAdd || []).push({ id: c.id, ctr: k, n });
     }
-    if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n });
+    if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n }); fireCtrAll(s, c, k, n);
       // « if you put a counter on a creature this turn » (Lasting Tarfire) : on retient pour qui
       if (s.turn && /\bCreature\b/.test(String((s.db[c.key] || {}).type || ''))) { s.ctrOn = s.ctrOn || {}; const tn = s.turn.n; (s.ctrOn[tn] = s.ctrOn[tn] || {})[c.ctrl] = true; } }
     return n;
@@ -12707,9 +12717,10 @@
             // la carte déclencheuse EST le bloqueur (ctx.card) ; « l'autre » de l'événement est l'attaquant
             // (Woolly Razorback : « Whenever this creature blocks, remove an ice counter from it »).
             case 'TriggeredBlocker': case 'TriggeredBlockerLKICopy': { const bid = it.ctxBlocker || it.ctxOtherId; add(bid && s.cards[bid] ? { card: s.cards[bid] } : null); break; }
-            // « Defined$ TriggeredObjectLKICopy » (Grafted Exoskeleton : « sacrifice that permanent ») : le permanent
-            // dont la carte s'est détachée (passé en other de l'événement F:Unattached)
-            case 'TriggeredObject': case 'TriggeredObjectLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
+            // « Defined$ TriggeredObjectLKICopy » : l'autre objet de l'événement quand il existe (Grafted Exoskeleton :
+            // le permanent dont la carte s'est détachée, passé en other de F:Unattached), sinon la carte déclencheuse
+            // elle-même (Stalwart Successor : la créature qui vient de recevoir les marqueurs).
+            case 'TriggeredObject': case 'TriggeredObjectLKICopy': { const oid0 = it.ctxOtherId || (tc && tc.id); add(oid0 && s.cards[oid0] ? { card: s.cards[oid0] } : null); break; }
             case 'TriggeredCardOwner': add(tc ? { pid: tc.owner } : null); break;
             // « Defined$ TriggeredCardOpponent » (Heartwood Storyteller) : les adversaires du joueur qui a déclenché
             case 'TriggeredCardOpponent': case 'NonTriggeredCardController': { const tq = it.ctxPid || (tc && tc.ctrl) || ctrl; for (const q of living(s)) if (q !== tq) add({ pid: q }); break; }
@@ -13469,7 +13480,7 @@
           if (p.AtEOT === 'Exile' && p.AtEOTCondition) for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: me.key, eotCond: p.AtEOTCondition, srcId: me.id, pid: ctrl }); L(s, ctrl, `§0 sera exilé(e) au début de la prochaine étape de fin, sauf condition remplie (§1).`, [s.cards[id].key, me.key]); } // Tilonalli's Summoner
           if (p.AtEOT === 'Exile' && !p.AtEOTCondition) for (const id of made) s.cards[id].eotExile = true; // « Exile them at the beginning of the next end step. » (Chandra, Flamecaller)
           if (p.WithCountersType) { const cn = amt('WithCountersAmount') || 0;
-            if (cn > 0) for (const id of made) for (const ck of fgCtrNames(p.WithCountersType)) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); } }
+            if (cn > 0) for (const id of made) for (const ck of fgCtrNames(p.WithCountersType)) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); fireCtrAll(s, s.cards[id], ck, cn); } }
           break;
         }
         case 'TargetOnly': // « Target creature you control deals damage … » : la cible sert aux effets suivants (ParentTarget)
@@ -18616,7 +18627,7 @@
         const cnt = /^x$/i.test(m[1]) ? Math.max(0, creaturesOf().length - (other ? 1 : 0)) : N(m[1], it);
         for (const id of (s.lastTokIds || [])) { const c = s.cards[id]; if (!c) continue;
           c.counters = Object.assign({}, c.counters, { '+1/+1': (c.counters['+1/+1'] || 0) + cnt });
-          if (cnt) fire(s, 'F:CounterAdded', { card: c, ctr: '+1/+1', dmg: cnt }); }
+          if (cnt) { fire(s, 'F:CounterAdded', { card: c, ctr: '+1/+1', dmg: cnt }); fireCtrAll(s, c, '+1/+1', cnt); } }
         if (cnt) L(s, ctrl, `Les jetons arrivent avec ${cnt} marqueur(s) +1/+1.`, []);
       }],
       [/^if it had one or more -1\/-1 counters on it, its owner draws that many cards\.?$/i, () => {
@@ -30409,7 +30420,7 @@
         }
         if (ab.levelUp) { // 702.87 : un marqueur « niveau » ; P/T et capacités par palier via les statiques Forge
           c.counters = c.counters || {}; c.counters.level = (c.counters.level || 0) + 1;
-          fire(s, 'F:CounterAdded', { card: c, ctr: 'level', dmg: 1 });
+          fire(s, 'F:CounterAdded', { card: c, ctr: 'level', dmg: 1 }); fireCtrAll(s, c, 'level', 1);
           L(s, pid, `§0 passe au niveau ${c.counters.level}.`, [c.key], 'sys');
           if (s.prio) startPrio(s, pid);
           return true;
