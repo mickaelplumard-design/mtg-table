@@ -4369,7 +4369,9 @@
       if (p.ValidSA === 'Activated.!ManaAbility' && o2.manaAct) continue; // Pithing Needle : les capacités de mana restent activables
       if (p.ValidSA === 'Activated.!ManaAbility+!Loyalty' && (o2.manaAct || o2.loyalty)) continue; // Overwhelming Splendor : ni mana ni loyauté
       if (p.ValidSA === 'Activated.Loyalty' && !o2.loyalty) continue; // Teferi, Master of Time : n'autorise que les capacités de loyauté
-      if (p.ValidSA === 'Activated.Equip' && !o2.equip) continue; // Leonin Shikari : n'autorise que les capacités d'équipement
+      if (p.ValidSA === 'Activated.Equip' && !o2.equip) continue; // Léonin Shikari, Forge Anew : n'autorise que les capacités d'équipement
+      if (o2.loyalty && p.ValidSA !== 'Activated.Loyalty') continue; // une statique de flash de sorts ne touche pas la loyauté
+      if (o2.equip && p.ValidSA !== 'Activated.Equip') continue;
       if (p.CounterType && p.CounterType !== o2.ctr) continue; // « can't have -1/-1 counters / can't get poison counters »
       if (mode === 'CastWithFlash' && /IsTargeting/.test(String(p.ValidSA || ''))) continue; // flash conditionnel : lu par fgSelfFlash
       if (p.DrawLimit != null && (o2.drawn || 0) < +p.DrawLimit) continue; // « can't draw more than one card each turn »
@@ -28770,8 +28772,9 @@
       if (t.step === 'mulligan') return { ok: false, why: 'Attends la fin des mulligans.' };
       if (!ab.mana && (!s.prio || s.prio.pid !== pid || pending(s))) return { ok: false, why: 'Tu n’as pas la priorité.' };
       if (!ab.mana && splitSec(s)) return { ok: false, why: 'Un sort à « split second » est sur la pile : seules les capacités de mana sont possibles.' };
-      // « During your turn, you may activate equip abilities any time you could cast an instant » (Léonine… / Cranial Plating)
-      // et « You may activate equip abilities any time you could cast an instant » (Leonin Shikari : même hors de ton tour)
+      // « During your turn, you may activate equip abilities any time you could cast an instant » (Forge Anew)
+      // ou sans restriction de tour (« You may activate equip abilities … », Léonin Shikari) : texte
+      // (equipInstant + equipAnyTurn) ou statique Forge CastWithFlash | ValidSA$ Activated.Equip.
       const fastEquip = ab.equip && (bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.equipInstant && (x.equipAnyTurn || (s.turn && s.turn.pid === pid))))
         || !!fgStat(s, 'CastWithFlash', { card: c, pid, equip: true }));
       // Teferi, Master of Time : « You may activate loyalty abilities of CARDNAME on any player's turn any time you

@@ -52400,5 +52400,72 @@ t('Kari Zev, Skyship Raider : Ragavan arrive engagé et attaquant, puis est exil
   if ((s.delayed || []).some((d) => d.ecombat)) return 'effet de fin de combat non consommé';
   return true;
 });
+// 1095. Leonin Shikari : « You may activate equip abilities any time you could cast an instant. » — la statique
+// Forge (CastWithFlash | ValidSA$ Activated.Equip | Caster$ You, sans ValidCard) était refusée par le lecteur de
+// statiques et le texte n'était reconnu que dans sa variante « During your turn, … » (Forge Anew). L'équipement
+// restait donc bridé à ta phase principale, même avec Léonin Shikari en jeu.
+t('Leonin Shikari : équipement activable à vitesse d’éphémère (tour adverse), pas sans lui', () => {
+  const essai = (carte, ctrlCarte, tour, dbUse) => {
+    const s = H.game(dbUse || db);
+    const eq = H.add(s, 'A', k('Lightning Greaves'), 'battlefield');
+    const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    if (carte) H.add(s, ctrlCarte, k(carte), 'battlefield');
+    s.turn = { pid: tour, n: 3, step: 'combat', phase: 'combat' };
+    s.prio = { pid: 'A', passed: [] };
+    const idx = (MT.Rules.info(s.db, s.cards[eq]).acts || []).findIndex((a) => a.equip);
+    const chk = MT.Rules.activateCheck(s, 'A', eq, idx, {});
+    return { s, eq, ours, idx, chk };
+  };
+  // 1) sans Léonin Shikari : refus (phase principale) et aucune activation
+  {
+    const { s, eq, idx, chk } = essai(null, null, 'B');
+    if (chk.ok || !/phase principale/i.test(chk.why || '')) return 'sans Shikari, refus de phase attendu : ' + JSON.stringify(chk);
+    H.act(s, 'A', { type: 'activate', id: eq, idx });
+    if ((s.stack || []).length) return 'une activation a été empilée sans Léonin Shikari';
+  }
+  // 2) avec Léonin Shikari : équipement réellement attaché au tour de l'adversaire
+  {
+    const { s, eq, ours, idx, chk } = essai('Leonin Shikari', 'A', 'B');
+    if (!chk.ok) return 'avec Léonin Shikari, refus : ' + chk.why;
+    H.act(s, 'A', { type: 'activate', id: eq, idx });
+    const it = (s.stack || []).find((x) => x.kind === 'ability');
+    if (!it) return 'la capacité d’équipement n’est pas allée sur la pile';
+    if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ours }] });
+    H.resolve(s);
+    if (s.cards[eq].attachedTo !== ours) return 'l’équipement n’est pas attaché à la créature (attachedTo=' + s.cards[eq].attachedTo + ')';
+  }
+  // 3) Léonin Shikari contrôlé par l'adversaire : « Caster$ You » → A reste bridé
+  {
+    const { chk } = essai('Leonin Shikari', 'B', 'B');
+    if (chk.ok) return 'le Léonin Shikari adverse accorde le timming à A';
+  }
+  // 4) Forge Anew (« During your turn ») ne déborde pas sur le tour adverse
+  {
+    const { chk } = essai('Forge Anew', 'A', 'B');
+    if (chk.ok) return 'Forge Anew accorde le timming au tour adverse';
+  }
+  // 5) chemin Forge : texte reformulé (« at any time »), script CastWithFlash | ValidSA$ Activated.Equip
+  {
+    const key = k('Leonin Shikari');
+    const db2 = Object.assign({}, db);
+    db2[key] = Object.assign({}, db[key], { text: 'You may activate equip abilities at any time you could cast an instant.' });
+    const { s, chk } = essai('Leonin Shikari', 'A', 'B', db2);
+    const ls = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === key);
+    if (!MT.Rules.info(s.db, ls).statics.some((x) => x.scope === 'fg:CastWithFlash' && x.fg && x.fg.ValidSA === 'Activated.Equip'))
+      return 'statique Forge CastWithFlash Activated.Equip non reconnue : ' + JSON.stringify(MT.Rules.info(s.db, ls).statics.map((x) => x.scope));
+    if (!chk.ok) return 'chemin Forge : refus : ' + chk.why;
+  }
+  // 6) chemin texte seul (sans script Forge)
+  {
+    const key = k('Leonin Shikari');
+    const db3 = Object.assign({}, db);
+    db3[key] = Object.assign({}, db[key]); delete db3[key].forge;
+    const { s, chk } = essai('Leonin Shikari', 'A', 'B', db3);
+    const ls = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === key);
+    if (!MT.Rules.info(s.db, ls).statics.some((x) => x.equipInstant && x.equipAnyTurn)) return 'statique texte equipInstant + equipAnyTurn absente';
+    if (!chk.ok) return 'chemin texte : refus : ' + chk.why;
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
