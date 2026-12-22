@@ -55326,5 +55326,39 @@ t('Friday — Defenders of Humanity : capacité réservée (aucune créature, to
   return true;
 });
 
+t('Friday — Miles "Tails" Prower : Véhicule avec vol → pioche ; sinon marqueur vol', () => {
+  const tails = k('Miles "Tails" Prower');
+  const cov = MT.Rules.coverage(db, tails);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // Branche 1 : Véhicule avec vol → le joueur pioche une carte.
+  {
+    const s = H.game(db);
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Plains'), 'library');
+    H.add(s, 'A', tails, 'battlefield');
+    const vid = H.add(s, 'A', k('Skysovereign, Consul Flagship'), 'hand');
+    const n0 = s.players.A.zones.library.length;
+    H.act(s, 'A', { type: 'cast', id: vid, free: true });
+    H.resolve(s);
+    if (s.players.A.zones.library.length !== n0 - 1) return 'avec vol : bibliothèque ' + n0 + ' → ' + s.players.A.zones.library.length + ' (pioche attendue) | ' + H.log(s, 8);
+    if (s.cards[vid].counters && (s.cards[vid].counters.flying || 0)) return 'avec vol : marqueur vol posé à tort | ' + H.log(s, 8);
+    if (/✋/.test(H.log(s, 12).join(' '))) return '✋ dans le journal : ' + H.log(s, 12);
+  }
+  // Branche 2 : Véhicule sans vol → un marqueur vol, aucune pioche.
+  {
+    const s = H.game(db);
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Plains'), 'library');
+    H.add(s, 'A', tails, 'battlefield');
+    const vid = H.add(s, 'A', k('Cryptcaller Chariot'), 'hand');
+    const n0 = s.players.A.zones.library.length;
+    H.act(s, 'A', { type: 'cast', id: vid, free: true });
+    H.resolve(s);
+    if (!s.cards[vid].counters || s.cards[vid].counters.flying !== 1) return 'sans vol : marqueurs = ' + JSON.stringify(s.cards[vid].counters) + ' | ' + H.log(s, 8);
+    if (s.players.A.zones.library.length !== n0) return 'sans vol : pioche à tort (' + n0 + ' → ' + s.players.A.zones.library.length + ') | ' + H.log(s, 8);
+    if (/✋/.test(H.log(s, 12).join(' '))) return '✋ dans le journal : ' + H.log(s, 12);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
