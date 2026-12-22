@@ -50195,5 +50195,49 @@ t('Sokrates, Athenian Teacher : {T} accorde la prévention du combat qui fait pi
   return true;
 });
 
+// 391. Friday : Soul Immolation — coût supplémentaire Forge « RaiseCost | Cost$ Blight<X> » et borne « Announce$ X | XMax$ GrTo »
+// (X ≤ endurance la plus élevée parmi tes créatures ; X ramené au maximum), puis « DamageAll | ValidPlayers$ Player.Opponent |
+// ValidCards$ Creature.OppCtrl | NumDmg$ X » à la résolution.
+const soulKey = 'test-soul-immolation';
+const soulText = "As an additional cost to cast this spell, blight X. X can't be greater than the greatest toughness among creatures you control. (Put X -1/-1 counters on a creature you control.)\nSoul Immolation deals X damage to each opponent and each creature they control.";
+const soulForge = ["Name:Soul Immolation",
+  "S:Mode$ RaiseCost | ValidCard$ Card.Self | Activator$ You | Type$ Spell | Cost$ Blight<X> | EffectZone$ All | Description$ As an additional cost to cast this spell, blight X. X can't be greater than the greatest toughness among creatures you control. (Put X -1/-1 counters on a creature you control.)",
+  "A:SP$ DamageAll | NumDmg$ X | Announce$ X | XMax$ GrTo | ValidPlayers$ Player.Opponent | ValidCards$ Creature.OppCtrl | ValidDescription$ each opponent and each creature they control. | SpellDescription$ CARDNAME deals X damage to each opponent and each creature they control.",
+  "SVar:X:Count$xPaid",
+  "SVar:GrTo:Count$Valid Creature.YouCtrl$GreatestCardToughness"].join('\n');
+const soulDb = { ...db, [soulKey]: { key: soulKey, name: 'Soul Immolation', type: 'Sorcery', cost: '{3}{R}{R}', cmc: 5, colors: ['R'], colorIdentity: ['R'], text: soulText, forge: soulForge } };
+
+t('Friday : Soul Immolation — blight X borné par l’endurance la plus élevée, X blessures à chaque adversaire et à ses créatures', () => {
+  const cov = MT.Rules.coverage(soulDb, soulKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(soulDb);
+  const oursBears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // 2/2 → borne X = 2
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');                 // 1/1
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const id = H.add(s, 'A', soulKey, 'hand');
+  H.act(s, 'A', { type: 'cast', id, x: 5, free: true });            // X annoncé 5 → ramené à 2
+  const ch = (s.choices || [])[0];
+  if (!ch || !ch.op || ch.op.what !== 'blight') return 'choix blight attendu : ' + JSON.stringify(ch && ch.op);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: oursBears });
+  if ((s.cards[oursBears].counters || {})['-1/-1'] !== 2) return 'marqueurs -1/-1 = ' + JSON.stringify(s.cards[oursBears].counters);
+  const it = (s.stack || [])[0];
+  if (!it || it.x !== 2) return 'X du sort sur la pile = ' + JSON.stringify(it && it.x);
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'vie B = ' + s.players.B.life + ' (18 attendu)';
+  if (s.players.A.life !== 20) return 'vie A = ' + s.players.A.life + ' (20 attendu, A ne se blesse pas)';
+  if (s.players.B.zones.battlefield.length) return 'créatures de B survivantes : ' + s.players.B.zones.battlefield.length;
+  const ours = s.players.A.zones.battlefield.map((x) => s.cards[x].key);
+  if (ours.length !== 1 || ours[0] !== k('Llanowar Elves')) return 'champ A = ' + JSON.stringify(ours);
+  // sans créature, X est ramené à 0 : ni blight ni blessure, pas de question
+  const s2 = H.game(soulDb), id2 = H.add(s2, 'A', soulKey, 'hand');
+  H.act(s2, 'A', { type: 'cast', id: id2, x: 3, free: true });
+  if ((s2.choices || []).length) return 'aucune question attendue sans créature';
+  H.resolve(s2);
+  if (s2.players.B.life !== 20) return 'sans créature, vie B = ' + s2.players.B.life + ' (20 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

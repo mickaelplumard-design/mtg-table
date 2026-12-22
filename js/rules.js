@@ -2332,6 +2332,16 @@
         && !!p.CheckSVar && /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(String(p.SVarCompare || ''))
         && fgAmountOk(sc, p.CheckSVar);
       if (mine.length && mine.every(cycAlt)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgcycalt', cycAlt: true, fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+      // Coût supplémentaire « blight X » (Soul Immolation) : statique Forge RaiseCost Cost$ Blight<X> —
+      // au lancement, X marqueurs -1/-1 sur une créature qu'on contrôle (lu par castCheck0 et cast).
+      const blightN = (p) => { const m = /^Blight<(\d+|X)>$/i.exec(String(p.Cost || '').trim()); return m && p.Mode === 'RaiseCost'
+        && /^(?:Card\.)?Self$/i.test(String(p.ValidCard || 'Card.Self').trim()) && /^(You)?$/.test(String(p.Activator || '')) && /^(Spell)?$/.test(String(p.Type || ''))
+        && /^(All|Battlefield|Hand|Stack)?$/.test(String(p.EffectZone || '')) && only(p, ['Mode', 'ValidCard', 'Activator', 'Type', 'Cost', 'EffectZone', 'Description']) ? m[1] : null; };
+      if (mine.length && mine.every((p) => blightN(p) != null)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, blightCost: blightN(p), p: 0, t: 0, kw: [] });
+        continue;
+      }
       // « Craft with … » : le verso a les mots-clés des cartes exilées avec la source (SharedKeywordsZone)
       const shkw = (p) => p.Mode === 'Continuous' && p.EffectZone === 'Battlefield' && /^(Card\.)?Self$/i.test(String(p.Affected || '').trim())
         && p.SharedKeywordsZone === 'Exile' && p.SharedRestrictions === 'Card.ExiledWithSource' && !!p.AddKeyword
@@ -7004,9 +7014,23 @@
       for (let n = 1; n <= lim; n++) out.push({ k: 'rmctr:' + n, kind: 'rmctr', n, ctr: ck, per, max, lab: `retirer ${n} marqueur(s) ${ck} (−{${n * per}})` });
     }
     return out; }
+  // Borne X des sorts Forge (« Announce$ X | XMax$ <SVar> » — Soul Immolation, Open the Way) : maximum
+  // légal calculé sur l'état (endurance la plus élevée de tes créatures, nombre de joueurs…). null si absent.
+  function fgSpellXMax(s, pid, c, opts) {
+    try {
+      const d = (c && c.key && txtDb(s.db, c)) || (s.db && s.db[c.key]); if (!d || !d.forge) return null;
+      const sc = fgScript(d, d.name); const sp = sc && (sc.abil || []).filter((p) => p.SP && p.XMax != null);
+      if (!sp || sp.length !== 1 || !fgAmountOk(sc, sp[0].XMax)) return null;
+      const it = { ctrl: pid, targets: (opts && opts.targets) || [], x: (opts && opts.x) || 0, cardId: c.id };
+      const v = fgAmount(s, it, sc, sp[0].XMax, { me: c, src: c, lki: [] });
+      return Number.isFinite(v) ? Math.max(0, v) : null;
+    } catch (e) { return null; }
+  }
   function castCheck0(s, pid, id, opts) {
     opts = opts || {};
     const c = s.cards[id];
+    // Borne de X (XMax$ du script Forge) : au-delà du maximum légal, X annoncé est ramené à ce maximum
+    if (c && c.key && opts.x != null) { const cap = fgSpellXMax(s, pid, c, opts); if (cap != null && +opts.x > cap) opts = Object.assign({}, opts, { x: cap }); }
     { const w = c && c.key && s.turn && !isType(s.db, c, 'Land') && fgNoCast(s, pid, c); if (w) return { ok: false, why: w }; }
     // « Your opponents can't cast spells this turn » (Silence, Orim's Chant) : valable pour le tour en cours
     if (s.noCastTurn && s.turn && s.noCastTurn.n === s.turn.n && s.noCastTurn.by !== pid) return { ok: false, why: 'Tes adversaires ne peuvent pas lancer de sorts ce tour-ci.' };
@@ -7041,6 +7065,10 @@
     if (!loc) return { ok: false, why: 'Carte introuvable.' };
     if (loc.zone === 'battlefield') return { ok: false, why: 'Cette carte est déjà en jeu.' };
     const i = info(s.db, c);
+    // Coût supplémentaire « blight X » (statique Forge RaiseCost Cost$ Blight<X>) : si X > 0, il faut une créature à toi
+    if (!opts.force) { const bc = (i.statics || []).find((st) => st.blightCost != null);
+      if (bc) { const bx = String(bc.blightCost).toUpperCase() === 'X' ? (+opts.x || 0) : (+bc.blightCost || 0);
+        if (bx > 0 && !bfCards(s).some((o) => o.ctrl === pid && isCreature(s.db, o))) return { ok: false, why: `Il faut une créature à toi pour payer blight ${bx}.` }; } }
     const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
     // Un sort qui exige un sort / une capacité en cible ne peut pas être lancé sur une pile vide (601.2c) :
     // le jeu proposait les contresorts alors que rien n'était sur la pile.
@@ -7538,6 +7566,9 @@
   }
   function cast(s, pid, id, opts) {
     opts = opts || {};
+    // Borne de X (XMax$ du script Forge) : au-delà du maximum légal, X est ramené au maximum (journalisé)
+    { const c0 = s.cards[id]; if (c0 && c0.key && opts.x != null) { const cap = fgSpellXMax(s, pid, c0, opts);
+      if (cap != null && +opts.x > cap) { L(s, pid, `§0 : X ne peut pas dépasser ${cap} — X ramené à ${cap}.`, [c0.key], 'sys'); opts = Object.assign({}, opts, { x: cap }); } } }
     // La duplication est un déclencheur de lancement (702.56a) : elle se propose aussi quand un effet
     // lance le sort sans payer son coût de mana (cascade, rebond, suspension…), pas seulement depuis la main.
     const askReplicate = opts.replicate == null && !opts.manual && !opts.copy;
@@ -7778,6 +7809,14 @@
           if (cre.length === 1) { const got = addCtr(s, cre[0], '-1/-1', oc.n); L(s, pid, `${pn(s, pid)} : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [c.key, cre[0].key]); }
           else addPick(s, pid, `${St().cardName(s, c)} : mets ${oc.n} marqueur(s) -1/-1 sur une de tes créatures`, cre.map((x) => x.id), { op: 'fgPick', what: 'blight', n: oc.n, it: item, srcId: c.id, lki: [], rest: null }, c.key, 0, cre.map((x) => St().cardName(s, x))); }
         if (oc.kind === 'rmctr') { item.optN = oc.n; rmCtrCost(s, pid, c, item, oc.ctr, oc.n, oc.per); } } } 
+    // Coût supplémentaire « blight X » (statique Forge RaiseCost Cost$ Blight<X>, Soul Immolation) : X marqueurs
+    // -1/-1 sur une créature qu'on contrôle, au lancement (X = item.x, déjà borné par XMax$)
+    { const bc = (i.statics || []).find((st) => st.blightCost != null);
+      if (bc) { const bx = String(bc.blightCost).toUpperCase() === 'X' ? (+item.x || 0) : (+bc.blightCost || 0);
+        if (bx > 0) { const cre = bfCards(s).filter((x) => x.ctrl === pid && isCreature(s.db, x));
+          if (cre.length === 1) { const got = addCtr(s, cre[0], '-1/-1', bx); L(s, pid, `${pn(s, pid)} : ${got} marqueur(s) -1/-1 sur §1 (blight ${bx} de §0).`, [c.key, cre[0].key]); }
+          else if (cre.length > 1) addPick(s, pid, `${St().cardName(s, c)} : blight ${bx} — mets ${bx} marqueur(s) -1/-1 sur une de tes créatures`, cre.map((x) => x.id), { op: 'fgPick', what: 'blight', n: bx, it: item, srcId: c.id, lki: [], rest: null }, c.key, 0, cre.map((x) => St().cardName(s, x)));
+          else L(s, pid, `§0 : aucune créature pour payer blight ${bx}.`, [c.key], 'sys'); } } }
     // Aura « Enchant creature card in a graveyard » (Animate Dead) : la cible est une carte de créature d'un cimetière, choisie dans une liste
     if (aura && GY_AURA.test(i.text)) {
       item.gyAura = true; item.needT = false; item.nT = 0;
@@ -9147,7 +9186,7 @@
   const FG_BASE = ['ModeCost', 'ActivationZone', 'ThisDefinedAndTgts', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'UnlessAI', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'TargetsWithSameController', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionNotPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'CheckSVar', 'SVarCompare', 'IsPresent',
-    'PresentDefined', 'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'PlayerTurn', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation', 'ReduceCost', 'Boast'];
+    'PresentDefined', 'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'PlayerTurn', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation', 'ReduceCost', 'Boast', 'Exhaust', 'Announce', 'XMax'];
   // >>> ATTRACTIONS-DEBUT (généré par tools/forge-attractions.js depuis Forge, GPLv3 — ne pas éditer à la main)
   const FG_ATTRACTIONS = {
     "Balloon Stand": {"type":"Artifact — Attraction","img":"https://cards.scryfall.io/normal/front/2/6/26bb8928-8178-439b-803e-35f5681b8ff4.jpg?1783920526","text":"Visit — Choose one.\n• Create a 1/1 red Balloon creature token with flying.\n• Sacrifice a Balloon. If you do, target creature gains flying until end of turn.","lights":[2,6],"forge":"Name:Balloon Stand\nManaCost:no cost\nTypes:Artifact Attraction\nK:Visit:TrigCharm\nSVar:TrigCharm:DB$ Charm | Choices$ DBToken,DBPump\nSVar:DBToken:DB$ Token | TokenScript$ r_1_1_balloon_flying | TokenOwner$ You | SpellDescription$ Create a 1/1 red Balloon creature token with flying.\nSVar:DBPump:DB$ Pump | UnlessCost$ Sac<1/Balloon> | UnlessSwitched$ True | UnlessPayer$ You | ValidTgts$ Creature | KW$ Flying | SpellDescription$ Sacrifice a Balloon. If you do, target creature gains flying until end of turn.\nOracle:Visit — Choose one.\\n• Create a 1/1 red Balloon creature token with flying.\\n• Sacrifice a Balloon. If you do, target creature gains flying until end of turn.\n\n# --- VARIANTS ---\n\nVariant:A:Lights:2 6\nVariant:B:Lights:3 6\nVariant:C:Lights:4 6\nVariant:D:Lights:5 6"},
@@ -10932,6 +10971,10 @@
       // (Beatrix, Loyal General) — les objets à attacher sont les permanents qui correspondent au filtre.
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)
         && !(/^Valid\s+/i.test(String(p.Object).trim()) && fgKnown(String(p.Object).trim().replace(/^Valid\s+/i, '')))) return 'attach ' + p.Object;
+      // « Announce$ X | XMax$ GrTo » (Soul Immolation, Open the Way) : X annoncé, borné par un SVar
+      // (endurance la plus élevée de tes créatures, nombre de joueurs…) — borne lue au lancement (fgSpellXMax).
+      if (p.Announce != null && !/^[A-Z][A-Za-z0-9]*$/.test(String(p.Announce))) return 'annonce ' + p.Announce;
+      if (p.XMax != null && !fgAmountOk(sc, p.XMax)) return 'xmax ' + p.XMax;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TriggeredTarget|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^(?:Enchant|Bloodthirst):/i.test(k.trim()) || fgKwKey(k))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
