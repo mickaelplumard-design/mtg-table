@@ -9576,6 +9576,7 @@
     { const m = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/); if (m) return true; } // X: Count$Blessing.3.2
     if (base === 'PlayerCountPlayers$HasPropertyisMonarch') return true;
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
+    { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertyHasCardsInHand_Card_(GE|LE|EQ|GT|LT)(\d+)$/); if (m) return true; } // Wolfcaller's Howl : adversaires avec quatre cartes ou plus en main
     { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon ; Lost Monarch : un joueur blessé par un Zombie
     if (/^PlayerCountOpponents\$Condition(GE|LE|EQ|GT|LT)\d+ (CardsDrawn|ThisTurnEntered_Battlefield_Land(?:\.YouCtrl)?)$/.test(base)) return true; // Smuggler's Share : adversaires ayant pioché / fait arriver des terrains ce tour-ci
     if (/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurn$/.test(base)) return true; // Tymna the Weaver : « adversaires qui ont subi des blessures de combat ce tour-ci »
@@ -9934,6 +9935,16 @@
     else if ((mm = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/))) n = (me && s.players[me.ctrl] && s.players[me.ctrl].blessing) ? +mm[1] : +mm[2];
     else if (base === 'PlayerCountPlayers$HasPropertyisMonarch') n = hasMonarch(s) ? 1 : 0;
     else if ((mm = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/))) n = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= +mm[1]).length;
+    else if ((mm = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertyHasCardsInHand_Card_(GE|LE|EQ|GT|LT)(\d+)$/))) {
+      // Wolfcaller's Howl : nombre de joueurs (adversaires par défaut) avec N cartes ou plus en main
+      const grp = mm[1], op = mm[2], val = +mm[3];
+      n = living(s).filter((q) => {
+        if (!(grp === 'Players' || grp === 'DefinedRegistered' || q !== you)) return false;
+        const P = s.players[q]; if (!P) return false;
+        const h = (P.zones && P.zones.hand ? P.zones.hand.length : 0);
+        return op === 'GE' ? h >= val : op === 'LE' ? h <= val : op === 'EQ' ? h === val : op === 'GT' ? h > val : h < val;
+      }).length;
+    }
     else if (base === 'PlayerCountDefinedTriggeredPlayer$HasPropertyattackedYouTheirCurrentTurn') { // Faramir : le joueur du déclencheur différé (ctxPid) t'a-t-il attaqué ce tour ?
       const q = it.ctxPid != null ? [it.ctxPid] : (it.fgMemP || []);
       n = q.filter((p) => s.players[p] && s.players[p].atkYou && s.players[p].atkYou[you]).length; }

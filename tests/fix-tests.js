@@ -51304,5 +51304,58 @@ t('Friday : Vizier of Remedies — un marqueur -1/-1 de moins (remplacement Forg
   return true;
 });
 
+// Friday — Wolfcaller's Howl : « At the beginning of your upkeep, create X 2/2 green Wolf creature tokens, where X
+// is the number of your opponents with four or more cards in hand. » (Forge SVar X :
+// PlayerCountOpponents$HasPropertyHasCardsInHand_Card_GE4).
+const whKey = 'test:wolfcallers-howl';
+const whScript = [
+  "Name:Wolfcaller's Howl",
+  'T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigToken | TriggerDescription$ At the beginning of your upkeep, create X 2/2 green Wolf creature tokens, where X is the number of your opponents with four or more cards in hand.',
+  'SVar:TrigToken:DB$ Token | TokenAmount$ X | TokenScript$ g_2_2_wolf | TokenOwner$ You',
+  'SVar:X:PlayerCountOpponents$HasPropertyHasCardsInHand_Card_GE4'
+].join('\n');
+const whDb = Object.assign({}, db, {
+  [whKey]: {
+    key: whKey, name: "Wolfcaller's Howl", type: 'Enchantment', cost: '{3}{G}', cmc: 4,
+    layout: 'normal', faces: null, power: null, toughness: null,
+    text: 'At the beginning of your upkeep, create X 2/2 green Wolf creature tokens, where X is the number of your opponents with four or more cards in hand.',
+    forge: whScript
+  }
+});
+t("Friday — Wolfcaller's Howl : un jeton Loup 2/2 par adversaire ayant au moins quatre cartes en main", () => {
+  const cov = MT.Rules.coverage(whDb, whKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const run = (handA, handB, handC) => {
+    const s = H.game3(whDb);
+    s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', whKey, 'battlefield');
+    for (let i = 0; i < handA; i++) H.add(s, 'A', k('Forest'), 'hand');
+    for (let i = 0; i < handB; i++) H.add(s, 'B', k('Forest'), 'hand');
+    for (let i = 0; i < handC; i++) H.add(s, 'C', k('Forest'), 'hand');
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s);
+    return s;
+  };
+  // A a 5 cartes (il ne compte pas), B en a 4 (compte), C en a 3 (ne compte pas) → 1 seul jeton
+  const s = run(5, 4, 3);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (toks.length !== 1) return '1 jeton attendu (B a 4 cartes, C en a 3) : ' + toks.length;
+  const td = s.db[toks[0].key] || {};
+  if (!/Wolf|Loup/i.test(String(td.name || td.type || ''))) return 'type du jeton : ' + JSON.stringify([td.name, td.type]);
+  if (String(td.power) !== '2' || String(td.toughness) !== '2') return 'jeton ' + td.power + '/' + td.toughness + ' (2/2 attendu)';
+  if (!/\bG\b/.test(String(td.colors || td.color || 'G'))) return 'couleur du jeton : ' + JSON.stringify(td.colors);
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // personne à quatre cartes ou plus : aucun jeton, et aucune ✋
+  const s0 = run(5, 3, 2);
+  const t0 = s0.players.A.zones.battlefield.map((id) => s0.cards[id]).filter((c) => c.token);
+  if (t0.length !== 0) return 'aucun jeton attendu (3 et 2 cartes en main) : ' + t0.length;
+  if (s0.log.some((l) => l.kind === 'manual')) return '✋ présent sans adversaire à 4+ : ' + JSON.stringify(s0.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // deux adversaires à quatre cartes ou plus → deux jetons
+  const s2 = run(1, 4, 6);
+  const t2 = s2.players.A.zones.battlefield.map((id) => s2.cards[id]).filter((c) => c.token);
+  if (t2.length !== 2) return '2 jetons attendus (B 4 cartes, C 6 cartes) : ' + t2.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
