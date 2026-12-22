@@ -1667,9 +1667,11 @@
       r = body ? (body.DB === 'ReplaceEffect' && body.VarName === 'DamageAmount' && !body.SubAbility ? val(body.VarValue) : null) : FG_RNAME[p.ReplaceWith];
     else if (p.Event === 'GainLife' && only(['ValidPlayer']) && /^(You|Player|Opponent)?$/.test(p.ValidPlayer || ''))
       r = body ? (body.DB === 'ReplaceEffect' && body.VarName === 'LifeGained' && !body.SubAbility ? val(body.VarValue) : null) : FG_RNAME[p.ReplaceWith];
-    else if (p.Event === 'Moved' && p.Destination === 'Battlefield' && only(['ValidCard', 'Destination', 'IsPresent', 'PresentCompare']) && p.ValidCard && okSpec(p.ValidCard) && !/\bSelf\b/.test(p.ValidCard) && (p.IsPresent == null || fgKnown(p.IsPresent))
-      && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)) && body && body.DB === 'Tap' && body.ETB === 'True'
-      && Object.keys(body).every((k) => ['DB', 'ETB', 'Defined', 'SpellDescription'].includes(k)) && (!body.Defined || body.Defined === 'ReplacedCard')) r = {};
+    else if (p.Event === 'Moved' && p.Destination === 'Battlefield' && only(['ValidCard', 'Destination', 'IsPresent', 'PresentCompare', 'ValidCause']) && p.ValidCard && okSpec(p.ValidCard) && !/\bSelf\b/.test(p.ValidCard) && (p.IsPresent == null || fgKnown(p.IsPresent))
+      && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare))
+      && (p.ValidCause == null || String(p.ValidCause).split(',').every((x) => /^(Spell\.wasCast\+Permanent\+CastSa Spell\.OppCtrl|LandAbility\.OppCtrl)$/.test(x.trim())))
+      && body && body.DB === 'Tap' && body.ETB === 'True'
+      && Object.keys(body).every((k) => ['DB', 'ETB', 'Defined', 'SpellDescription'].includes(k)) && (!body.Defined || body.Defined === 'ReplacedCard')) r = p.ValidCause ? { cause: String(p.ValidCause) } : {};
     if (!r) return null;
     return Object.assign({ k: { CreateToken: 'tok', AddCounter: 'ctr', DamageDone: 'dmg', GainLife: 'life', Moved: 'etbTap' }[p.Event] }, r);
   }
@@ -1691,6 +1693,11 @@
   function fgSaSpec(x) { const r = String(x).trim().slice(6); const a = r.replace('+', '.'); return fgKnown(a) ? a : 'Card.' + r; }
   // Condition IsPresent$ d'une ligne R: (« tant que CARDNAME est engagée », Archelos) relue sur sa source en jeu
   const fgReplCond = (s, o, p) => !(p && p.IsPresent) || fgCond(s, o, null, p, { srcId: o.id, ctxId: o.id }, { me: o, src: o, lki: [] }, '');
+  // « Creatures played by your opponents enter tapped. » (Uphill Battle) : cause du remplacement d'arrivée
+  const etbCauseOk = (o, rp, c, from) => { if (!rp || !rp.cause) return true;
+    return String(rp.cause).split(',').some((x) => { x = x.trim();
+      if (/^Spell\.wasCast\+Permanent\+CastSa Spell\.OppCtrl$/.test(x)) return from === 'stack' && c.ctrl !== o.ctrl;
+      return false; }); };
   // Condition complète d'une ligne R: (IsPresent ET CheckSVar/SVarCompare) : `sc` est nécessaire pour lire le SVar.
   const fgReplOk = (s, o, sc, p) => !(p && (p.IsPresent || p.CheckSVar || p.SVarCompare)) || fgCond(s, o, sc, p, { srcId: o.id, ctxId: o.id }, { me: o, src: o, lki: [] }, '');
   function fgRepls(s, k) { const out = []; if (!s.players || !s.order) return out;
@@ -23199,7 +23206,7 @@
       }
     }
     if (s.phase === 'game' && c.ctrl && (/^Exploit\b/m.test(info(s.db, c).text || '') || kwOf(s, c).exploit)) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'You may sacrifice a creature.', exploit: true, targets: [] }); L(s, c.ctrl, '⚡ Capacité déclenchée de §0 : « Exploiter »', [c.key], 'trigger'); }
-    const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }) && fgReplCond(s, o, p));
+    const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p, rp]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }) && fgReplCond(s, o, p) && etbCauseOk(o, rp, c, from));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = attachedTo || (from === 'stack' ? c.attachedTo : null);
     if (attachedTo) c.attachRev = (c.attachRev || 0) + 1;
     if (from !== 'stack') c.convokedN = 0; // une créature arrivée sans être lancée n'a pas été convoquée

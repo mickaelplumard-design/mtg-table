@@ -51218,5 +51218,35 @@ t('Ultimecia, Time Sorceress : coût mixte mana + exil de 8 cartes du cimetière
   return true;
 });
 
+// Friday : Uphill Battle — les créatures jouées par les adversaires arrivent engagées (R:Event$ Moved + ValidCause).
+t('Friday : Uphill Battle — créature adverse lancée arrive engagée, la sienne non', () => {
+  const key = 't-uphill-battle';
+  const forge = 'Name:Uphill Battle\nManaCost:2 R\nTypes:Enchantment\n' +
+    'R:Event$ Moved | ValidCard$ Creature | ValidCause$ LandAbility.OppCtrl,Spell.wasCast+Permanent+CastSa Spell.OppCtrl | Destination$ Battlefield | ReplaceWith$ ETBTapped | ReplacementResult$ Updated | ActiveZones$ Battlefield | Description$ Creatures played by your opponents enter tapped.\n' +
+    'SVar:ETBTapped:DB$ Tap | ETB$ True | Defined$ ReplacedCard';
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Uphill Battle', type: 'Enchantment', cost: '{2}{R}', cmc: 3, text: 'Creatures played by your opponents enter tapped.', forge },
+    tcrea: { key: 'tcrea', name: 'Test Creature', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const cov = MT.Rules.coverage(db2, key);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length)
+    return 'couverture non vide : ' + JSON.stringify([cov.manual, cov.trigUnknown, cov.other]);
+  const s = H.game(db2);
+  H.add(s, 'A', key, 'battlefield');
+  const cB = H.add(s, 'B', 'tcrea', 'hand');
+  s.turn.pid = 'B'; s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: cB, free: true });
+  H.resolve(s);
+  if (H.zone(s, cB) !== 'battlefield') return 'la créature de B n’est pas arrivée en jeu';
+  if (!s.cards[cB].tapped) return 'la créature lancée par B (adversaire) doit arriver engagée';
+  const cA = H.add(s, 'A', 'tcrea', 'hand');
+  s.turn.pid = 'A'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: cA, free: true });
+  H.resolve(s);
+  if (H.zone(s, cA) !== 'battlefield') return 'la créature de A n’est pas arrivée en jeu';
+  if (s.cards[cA].tapped) return 'la créature lancée par A doit arriver dégagée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
