@@ -6997,6 +6997,7 @@
   let menuGuardMs = 250;   // délai pendant lequel un clic ailleurs ne ferme pas le menu qui vient de s'ouvrir
   document.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse' && Date.now() - dernierToucher < 900) return; menuDownAt = Date.now(); }, true);
   function showMenu(x, y, items, stable, guardMs, classe) {
+    const etaitOuvert = !menu.hidden;
     menuStable = !!stable;
     menuGuardMs = guardMs || 250;
     menu.classList.toggle('opts', classe === 'opts');
@@ -7023,6 +7024,9 @@
       return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}"${it.close ? ' data-close="1"' : ''}>${it.html || manaTxt(it.label)}</div>`;
     }).join('');
     menu.hidden = false;
+    // Nouvelle ouverture : repartir du haut (sinon le menu gardait le défilement de la fois précédente
+    // et, en salle d'attente, Vocal/Radio en tête restaient hors de vue).
+    if (!etaitOuvert) { try { menu.scrollTop = 0; } catch (e) { /* ignore */ } }
     const r = menu.getBoundingClientRect();
     menu.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 8)) + 'px';
     menu.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 8)) + 'px';
