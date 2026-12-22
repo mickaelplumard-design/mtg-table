@@ -5647,7 +5647,7 @@
     // en cours (ni carte à regarder), elle doit disparaître — sans dépendre de wasSearch, qui restait
     // faux quand la fenêtre avait été ouverte avant l'arrivée de la recherche (fetchland).
     if (modal && modal.type === 'library' && !m.searching && !(m.peek || []).length && !(searchCtx() && searchCtx().other)) {
-      modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
+      fermerModalSansAction();
     }
     if (modal && modal.type === 'library' && m.search) modal.wasSearch = true;
     if (targeting && !V.stack.some((x) => x.sid === targeting.sid)) { targeting = null; renderBanner(); }
@@ -7511,6 +7511,17 @@
     if (Math.min(screen.width, screen.height) <= 640) resetPageZoom();
     renderModal(true);
   }
+  // Fermeture sans action (fin de recherche, carte choisie, etc.) : même nettoyage que closeModal
+  // pour qu'iOS rende le focus, referme le clavier et remette l'échelle de la page.
+  function fermerModalSansAction() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
+    requestAnimationFrame(() => {
+      if (modal) return; // une autre fenêtre s'est rouverte entre-temps : ne pas lui couper l'herbe sous le pied
+      resetPageZoom(); veillerZoom(4000); window.scrollTo(0, 0);
+      fitZones(); fitBoards(); drawArrows();
+    });
+  }
   function closeModal() {
     // Un rapport ouvert depuis la consultation d'un deck : on revient au deck en fermant
     if (modal && modal.from) { const back = modal.from; modal = null; $('#modal').innerHTML = ''; openModal(back); return; }
@@ -7519,14 +7530,7 @@
       act({ type: 'endLook', shuffle });
     }
     // Le champ de recherche gardait le focus après la fermeture : iOS restait zoomé sur lui.
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
-    // iPhone : la fenêtre large (liste du deck, cimetière…) élargit la page ; en la fermant le navigateur
-    // ne recadre pas et on retrouve un plateau minuscule, dézoomé. On refait la mise en page nous-mêmes.
-    requestAnimationFrame(() => {
-      resetPageZoom(); veillerZoom(4000); window.scrollTo(0, 0);
-      fitZones(); fitBoards(); drawArrows();
-    });
+    fermerModalSansAction();
   }
   $('#modalWrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'modalWrap') closeModal(); });
   $('#modal').addEventListener('click', (e) => {
@@ -7693,7 +7697,7 @@
       if (card.classList.contains('match')) {
         act({ type: 'searchPick', id: card.dataset.id });
         // Ferme la fenêtre tout de suite : si la recherche continue, autoUI la rouvrira au rendu suivant.
-        modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
+        fermerModalSansAction();
         renderGame();
       }
       else toast('Cette carte ne correspond pas à la recherche.');
@@ -8215,7 +8219,9 @@
           }
           const t = e.target.closest('[data-lty]'); if (!t) return; modal.ty = t.dataset.lty; box.querySelectorAll('[data-lty]').forEach((x) => { x.classList.toggle('primary', x === t); x.classList.toggle('ghost', x !== t); }); fill();
         };
-        if (hadFocus || first) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+        // Sur un téléphone, ne pas ouvrir le clavier tout seul : iOS agrandit la page pour le champ et la laisse zoomée.
+        const petitEcran = Math.min(screen.width || 9999, screen.height || 9999) <= 640;
+        if (hadFocus || (first && !petitEcran)) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
       };
       if (sp) {
         // Filtres : « Valides » (par défaut), « Tout » (toute la bibliothèque, pour la consulter), puis chaque type présent.
@@ -8235,7 +8241,7 @@
           ${libBar(lib, valid)}
           <div class="grid search" id="libGrid"></div></div>`;
         fill(); bindBar(fill, 'valid');
-        { const nd = box.querySelector('[data-searchdone]'); if (nd) nd.onclick = () => { act({ type: 'searchDone' }); modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = ''; renderGame(); }; }
+        { const nd = box.querySelector('[data-searchdone]'); if (nd) nd.onclick = () => { act({ type: 'searchDone' }); fermerModalSansAction(); renderGame(); }; }
         if (sc0.other) { const h = box.querySelector('.mb p.muted'); if (h) h.textContent = h.textContent.replace('La bibliothèque sera mélangée automatiquement.', 'Tu contrôles cette recherche (Opposition Agent) : tu choisis à la place de l’adversaire, ou « Ne rien trouver ».'); }
         else { const oaNow = (MT.Rules && MT.Rules._fg && MT.Rules._fg.oaCtrl && V) ? MT.Rules._fg.oaCtrl(V) : null;
           if (oaNow && oaNow !== PID) { const h = box.querySelector('.mb p.muted'); if (h) h.textContent = `⚠ ${(V.players[oaNow] || {}).name || 'Un adversaire'} contrôle ta recherche (Opposition Agent) : les cartes sont choisies par ${(V.players[oaNow] || {}).name || 'cet adversaire'}. ` + h.textContent; } }
