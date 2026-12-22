@@ -51866,5 +51866,63 @@ t('Loki, the Deceiver : jeton copie d’un Vilain non attaquant → engagé et a
   return true;
 });
 
+// Emeritus of Ideation // Ancestral Recall : « Whenever this creature attacks, you may exile eight cards
+// from your graveyard. If you do, this creature becomes prepared. » (TrigPrepare : AB$ AlterAttribute |
+// Cost$ ExileFromGrave<8/Card> | Attributes$ Prepared) — coût ExileFromGrave<N/filtre> payé à la résolution.
+t('Emeritus of Ideation : à l’attaque, exiler 8 cartes du cimetière pour devenir prepared', () => {
+  const FO = "Name:Emeritus of Ideation\nK:Flying\nK:Ward:2\nK:ETBReplacement:Other:DBPrepare\nSVar:DBPrepare:DB$ AlterAttribute | Attributes$ Prepared | SpellDescription$ This creature enters prepared.\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigPrepare | TriggerDescription$ Whenever this creature attacks, you may exile eight cards from your graveyard. If you do, this creature becomes prepared.\nSVar:TrigPrepare:AB$ AlterAttribute | Cost$ ExileFromGrave<8/Card> | Attributes$ Prepared\nAlternateMode:Prepare\nALTERNATE\nCopyFaceFrom:Ancestral Recall";
+  const TXT = "Flying, ward {2}\nThis creature enters prepared.\nWhenever this creature attacks, you may exile eight cards from your graveyard. If you do, this creature becomes prepared.";
+  const db2 = Object.assign({}, db, {
+    eoi: { key: 'eoi', name: 'Emeritus of Ideation // Ancestral Recall', type: 'Creature — Human Wizard // Instant',
+      cost: '{3}{U}{U} // {U}', cmc: 5, power: '5', toughness: '5', loyalty: null, layout: 'prepare',
+      text: TXT + '\n//\nTarget player draws three cards.',
+      faces: [
+        { name: 'Emeritus of Ideation', type: 'Creature — Human Wizard', cost: '{3}{U}{U}', text: TXT, power: '5', toughness: '5' },
+        { name: 'Ancestral Recall', type: 'Instant', cost: '{U}', text: 'Target player draws three cards.' },
+      ], forge: FO },
+  });
+  const cov = MT.Rules.coverage(db2, 'eoi');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const attack = (s, id) => {
+    s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+  };
+  // 1. arrivée réelle : la créature est prepared (ETB), puis on remet à faux pour éprouver le déclencheur
+  const s = H.game(db2);
+  const gyIds = []; for (let i = 0; i < 8; i++) gyIds.push(H.add(s, 'A', k('Grizzly Bears'), 'graveyard'));
+  const em = H.add(s, 'A', 'eoi', 'hand');
+  MT.State._.moveCard(s, 'A', em, { zone: 'battlefield', pid: 'A' }, true);
+  if (!s.cards[em].prepared) return 'à l’arrivée, la créature n’est pas prepared';
+  s.cards[em].prepared = false; s.cards[em].sick = false;
+  attack(s, em);
+  const oldMV = H.multiValues; H.multiValues = gyIds.slice();
+  try { H.resolve(s); } finally { H.multiValues = oldMV; }
+  if (!s.cards[em].prepared) return 'après paiement du coût, la créature n’est pas devenue prepared';
+  if (s.players.A.zones.graveyard.length !== 0) return 'cimetière restant = ' + s.players.A.zones.graveyard.length + ' (0 attendu)';
+  if (s.players.A.zones.exile.length !== 8) return 'cartes exilées = ' + s.players.A.zones.exile.length + ' (8 attendues)';
+  if (!gyIds.every((id) => s.players.A.zones.exile.includes(id))) return 'les cartes exilées ne sont pas celles choisies';
+  // 2. moins de 8 cartes : le coût ne peut pas être payé, la créature ne devient pas prepared
+  const s2 = H.game(db2);
+  for (let i = 0; i < 7; i++) H.add(s2, 'A', k('Grizzly Bears'), 'graveyard');
+  const em2 = H.add(s2, 'A', 'eoi', 'battlefield');
+  attack(s2, em2); H.resolve(s2);
+  if (s2.cards[em2].prepared) return 'prepared sans pouvoir payer 8 cartes';
+  if (s2.players.A.zones.graveyard.length !== 7) return 'des cartes ont été exilées avec un cimetière trop court';
+  if ((s2.choices || []).length) return 'une question reste en attente : ' + s2.choices.length;
+  // 3. refus : rien n’est exilé, la créature ne devient pas prepared
+  const s3 = H.game(db2);
+  for (let i = 0; i < 8; i++) H.add(s3, 'A', k('Grizzly Bears'), 'graveyard');
+  const em3 = H.add(s3, 'A', 'eoi', 'battlefield');
+  H.yes = false;
+  try { attack(s3, em3); H.resolve(s3); } finally { H.yes = true; }
+  if (s3.cards[em3].prepared) return 'prepared malgré le refus de payer le coût';
+  if (s3.players.A.zones.graveyard.length !== 8 || s3.players.A.zones.exile.length !== 0) return 'le refus a quand même exilé des cartes';
+  if ((s3.choices || []).length) return 'question restée en attente après refus : ' + s3.choices.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
