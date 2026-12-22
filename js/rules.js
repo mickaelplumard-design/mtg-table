@@ -2975,7 +2975,16 @@
       case 'LifeLost': case 'LifeGained': case 'LifeLostAll': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidSource', o ? { card: o } : null); break;
       case 'CounterAdded': case 'CounterAddedOnce': case 'CounterRemoved': r = ctrOk() && ctrAmtOk() && vc('ValidCard', { card: o }); break;
       case 'Drawn': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }) && (p.Number == null || +p.Number === ctx.nth); break;
-      case 'BecomesTarget': r = vc('ValidTarget', { card: o }) && (p.ValidSource === 'Spell' ? !!ctx.spell : vc('ValidSource', ctx.other ? { card: ctx.other } : null)); break;
+      case 'BecomesTarget': {
+        // « ValidSource$ Ability.numTargets EQ1 » (Agrus Kos) : la source est une CAPACITÉ (pas un sort)
+        // et elle a exactement N cibles (les cibles de l'objet de pile en cours de ciblage).
+        const abS = /^Ability(?:\.numTargets\s+(EQ|LE|GE|LT|GT)\s*(\d+))?$/.exec(String(p.ValidSource || ''));
+        if (abS) {
+          const ti = ctx.item;
+          r = vc('ValidTarget', { card: o }) && !ctx.spell && !!ti && ti.kind === 'ability'
+            && (!abS[1] || fgCmp((ti.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length, abS[1], +abS[2]));
+        } else r = vc('ValidTarget', { card: o }) && (p.ValidSource === 'Spell' ? !!ctx.spell : vc('ValidSource', ctx.other ? { card: ctx.other } : null));
+        break; }
       case 'AttackersDeclared': { // « Whenever you attack with two or more creatures » : le NOMBRE d'attaquantes est un filtre à part
         const ids = (ctx.ids || []).filter((id) => s.cards[id] && (!p.ValidAttackers || fgValid(s, c, p.ValidAttackers, { card: s.cards[id] })));
         const am = p.ValidAttackersAmount ? String(p.ValidAttackersAmount).match(/^(\w\w)(\d+)$/) : null;

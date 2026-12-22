@@ -54254,5 +54254,247 @@ t('Miles "Tails" Prower : véhicule sans vol → marqueur flying ; avec vol → 
   return /marqueur\(s\) vol sur/.test(svc) ? true : 'journal français attendu, vu : ' + svc.slice(-200);
 });
 
+// Accursed Witch // Infectious Curse : « When this creature dies, return it to the battlefield transformed under your
+// control attached to target opponent » (Forge : TargetOnly | ValidTgts$ Opponent | IsCurse$ True → ChangeZone |
+// Defined$ TriggeredNewCardLKICopy | AttachedToPlayer$ ParentTarget | Transformed$ True | GainControl$ True) et
+// statique « Spells your opponents cast that target CARDNAME cost {1} less to cast. »
+t('Accursed Witch : revient transformée (Infectious Curse) attachée au joueur adverse ciblé, sorts adverses ciblant la sorcière à {1} de moins', () => {
+  const key = 'test:accursedwitch';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Accursed Witch // Infectious Curse', nameFr: null, img: null,
+    type: 'Creature — Human Shaman // Enchantment — Aura Curse',
+    text: "Spells your opponents cast that target this creature cost {1} less to cast.\nWhen this creature dies, return it to the battlefield transformed under your control attached to target opponent.\n//\nEnchant player\nSpells you cast that target enchanted player cost {1} less to cast.\nAt the beginning of enchanted player's upkeep, that player loses 1 life and you gain 1 life.",
+    cost: '{3}{B}', cmc: 4, power: '4', toughness: '2', loyalty: null, layout: 'transform',
+    faces: [
+      { name: 'Accursed Witch', type: 'Creature — Human Shaman', cost: '{3}{B}', text: "Spells your opponents cast that target this creature cost {1} less to cast.\nWhen this creature dies, return it to the battlefield transformed under your control attached to target opponent.", power: '4', toughness: '2' },
+      { name: 'Infectious Curse', type: 'Enchantment — Aura Curse', cost: '', text: "Enchant player\nSpells you cast that target enchanted player cost {1} less to cast.\nAt the beginning of enchanted player's upkeep, that player loses 1 life and you gain 1 life." },
+    ],
+    forge: "Name:Accursed Witch\nManaCost:{3}{B}\nTypes:Creature — Human Shaman\nPT:4/2\n" +
+      "S:Mode$ ReduceCost | ValidTarget$ Card.Self | Activator$ Player.Opponent | Type$ Spell | Amount$ 1 | Description$ Spells your opponents cast that target CARDNAME cost {1} less to cast.\n" +
+      "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigChoose | TriggerDescription$ When CARDNAME dies, return it to the battlefield transformed under your control attached to target opponent.\n" +
+      "SVar:TrigChoose:DB$ TargetOnly | ValidTgts$ Opponent | IsCurse$ True | SubAbility$ DBChange\n" +
+      "SVar:DBChange:DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Battlefield | AttachedToPlayer$ ParentTarget | Transformed$ True | GainControl$ True | AILogic$ Curse\n" +
+      "AlternateMode:DoubleFaced\nALTERNATE\nName:Infectious Curse\nK:Enchant:Player\n" +
+      "S:Mode$ ReduceCost | ValidTarget$ Player.EnchantedBy | Activator$ You | Type$ Spell | Amount$ 1 | Description$ Spells you cast that target enchanted player cost {1} less to cast.\n" +
+      "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player.EnchantedBy | TriggerZones$ Battlefield | Execute$ TrigDrain | TriggerDescription$ At the beginning of enchanted player's upkeep, that player loses 1 life and you gain 1 life.\n" +
+      "SVar:TrigDrain:DB$ LoseLife | Defined$ TriggeredPlayer | LifeAmount$ 1 | SubAbility$ DBGainLife\n" +
+      "SVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 1",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // statique : les sorts de l'adversaire qui ciblent la sorcière coûtent {1} de moins (pas les autres cibles, pas les tiens)
+  const s0 = H.game(db2); s0.phase = 'game'; s0.turn = Object.assign({}, s0.turn, { pid: 'B', n: 3, step: 'main1' }); s0.prio = { pid: 'B', passed: [] };
+  const w0 = H.add(s0, 'A', key, 'battlefield');
+  const bear = H.add(s0, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s0, 'B', k('Swamp'), 'battlefield');
+  const spellB = H.add(s0, 'B', k('Feed the Swarm'), 'hand');
+  const c1 = MT.Rules.castCheck(s0, 'B', spellB, { targets: [{ id: w0 }] });
+  if (!c1.ok || c1.adj !== -1) return 'remise attendue pour le sort adverse ciblant la sorcière : ok=' + c1.ok + ' adj=' + c1.adj + ' why=' + (c1.why || '');
+  const c2 = MT.Rules.castCheck(s0, 'B', spellB, { targets: [{ id: bear }] });
+  if (c2.ok || (c2.adj || 0) !== 0) return 'aucune remise attendue sur une autre créature : ok=' + c2.ok + ' adj=' + c2.adj;
+  s0.turn = Object.assign({}, s0.turn, { pid: 'A', n: 3, step: 'main1' }); s0.prio = { pid: 'A', passed: [] };
+  H.add(s0, 'A', k('Swamp'), 'battlefield');
+  const spellA = H.add(s0, 'A', k('Feed the Swarm'), 'hand');
+  const c3 = MT.Rules.castCheck(s0, 'A', spellA, { targets: [{ id: w0 }] });
+  if ((c3.adj || 0) !== 0) return 'aucune remise pour le contrôleur de la sorcière : adj=' + c3.adj;
+  // mort → déclencheur qui cible un adversaire → retour transformé, attaché à ce joueur
+  const s = H.game(db2); s.phase = 'game';
+  const witch = H.add(s, 'A', key, 'battlefield');
+  const killer = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[killer], 'A', s.cards[witch], 10, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, witch) !== 'graveyard') return 'la sorcière doit mourir : ' + H.zone(s, witch);
+  const it = (s.stack || []).find((x) => x.srcId === witch);
+  if (!it) return 'déclencheur de mort attendu sur la pile : ' + JSON.stringify((s.stack || []).map((x) => x.text));
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.pid);
+  if (!cands.includes('B') || cands.includes('A')) return 'cibles attendues : l’adversaire seulement, vu ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (H.zone(s, witch) !== 'battlefield') return 'la sorcière doit revenir sur le champ de bataille : ' + H.zone(s, witch);
+  if (!s.cards[witch].back) return 'elle doit revenir sur sa face verso (Infectious Curse)';
+  if (s.cards[witch].ctrl !== 'A') return 'elle doit revenir sous le contrôle de son propriétaire : ' + s.cards[witch].ctrl;
+  if (s.cards[witch].enchPlayer !== 'B') return 'Infectious Curse doit être attachée au joueur B : ' + s.cards[witch].enchPlayer;
+  // entretien du joueur enchanté : il perd 1 PV, tu en gagnes 1
+  s.players.A.skipTurn = s.turn.n;
+  for (let i = 0; i < 200; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    if (s.turn.pid === 'B' && s.turn.step === 'main1' && !(s.stack || []).length && s.turn.n >= 4) break;
+    H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+  }
+  if (s.players.B.life !== 19 || s.players.A.life !== 21) return 'entretien : A=' + s.players.A.life + ' B=' + s.players.B.life + ' (21/19 attendus)';
+  return true;
+});
+
+// Aeve, Progenitor Ooze : « Aeve isn't legendary if it's a token » (Forge : Mode$ Continuous | Affected$ Card.token+Self |
+// RemoveType$ Legendary) et « Aeve enters with a +1/+1 counter on it for each other Ooze you control » (K:etbCounter:P1P1:X
+// + SVar:X:Count$LastStateBattlefield Ooze.YouCtrl+Other) ; Déluge (tempête) crée des jetons copies.
+t("Aeve, Progenitor Ooze : jeton copié non légendaire, marqueurs à l'arrivée pour chaque autre limon, tempête", () => {
+  const key = 'test:aeve';
+  const oozeKey = 'test:ooze';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Aeve, Progenitor Ooze', nameFr: 'Aeve, progéniteur de limon', img: null,
+    type: 'Legendary Creature — Ooze', typeFr: 'Créature légendaire : limon',
+    text: "Storm (When you cast this spell, copy it for each spell cast before it this turn. Copies become tokens.)\nAeve isn't legendary if it's a token.\nAeve enters with a +1/+1 counter on it for each other Ooze you control.",
+    cost: '{2}{G}{G}{G}', cmc: 5, power: '2', toughness: '2', loyalty: null, layout: 'normal', faces: null,
+    forge: "Name:Aeve, Progenitor Ooze\nManaCost:{2}{G}{G}{G}\nTypes:Legendary Creature — Ooze\nPT:2/2\nK:Storm\n" +
+      "S:Mode$ Continuous | Affected$ Card.token+Self | RemoveType$ Legendary | Description$ CARDNAME isn't legendary if it's a token.\n" +
+      "K:etbCounter:P1P1:X:no Condition:NICKNAME enters with a +1/+1 counter on it for each other Ooze you control.\n" +
+      "SVar:X:Count$LastStateBattlefield Ooze.YouCtrl+Other",
+  };
+  db2[oozeKey] = {
+    key: oozeKey, name: 'Test Ooze', nameFr: 'Limon test', img: null,
+    type: 'Creature — Ooze', typeFr: 'Créature — limon', text: '', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2',
+    layout: 'normal', faces: null, forge: "Name:Test Ooze\nManaCost:{1}{G}\nTypes:Creature — Ooze\nPT:2/2\n",
+  };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // marqueurs à l'arrivée : un par AUTRE limon que tu contrôles (les limons adverses ne comptent pas)
+  const s = H.game(db2); s.phase = 'game';
+  H.add(s, 'A', oozeKey, 'battlefield');
+  H.add(s, 'A', oozeKey, 'battlefield');
+  H.add(s, 'B', oozeKey, 'battlefield');
+  const aeve = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: aeve, free: true });
+  H.resolve(s);
+  if (H.zone(s, aeve) !== 'battlefield') return 'Aeve doit arriver sur le champ de bataille : ' + H.zone(s, aeve);
+  const ctr = (s.cards[aeve].counters || {})['+1/+1'] || 0;
+  if (ctr !== 2) return 'marqueurs +1/+1 attendus = 2 (deux autres limons contrôlés), vus ' + ctr;
+  if (!/\bLegendary\b/.test(MT.Rules.info(s.db, s.cards[aeve]).type)) return 'Aeve elle-même reste légendaire : ' + MT.Rules.info(s.db, s.cards[aeve]).type;
+  // Déluge : un sort lancé avant Aeve → une copie, qui devient un jeton non légendaire (marqueur pour le limon déjà là)
+  const s2 = H.game(db2); s2.phase = 'game';
+  H.add(s2, 'A', oozeKey, 'battlefield');
+  const bear = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: bear, free: true });
+  H.resolve(s2);
+  const aeve2 = H.add(s2, 'A', key, 'hand');
+  H.act(s2, 'A', { type: 'cast', id: aeve2, free: true });
+  if (!(s2.stack || []).some((x) => x.copy && x.key === key)) return 'la tempête doit copier Aeve : ' + JSON.stringify((s2.stack || []).map((x) => x.key));
+  H.resolve(s2);
+  const bf = s2.players.A.zones.battlefield.map((id) => s2.cards[id]);
+  const tok = bf.find((c) => c.token && c.key.startsWith('tok:copy:'));
+  if (!tok) return 'la copie résolue doit être un jeton : ' + bf.map((c) => c.key).join(',');
+  const tinfo = MT.Rules.info(s2.db, tok);
+  if (/\bLegendary\b/.test(tinfo.type)) return 'le jeton copié ne doit pas être légendaire : ' + tinfo.type;
+  const tokCtr = (tok.counters || {})['+1/+1'] || 0;
+  if (tokCtr !== 1) return 'marqueur du jeton copié attendu = 1 (un autre limon), vu ' + tokCtr;
+  const origCtr = (s2.cards[aeve2].counters || {})['+1/+1'] || 0;
+  if (origCtr !== 2) return 'Aeve attendue = 2 marqueurs (limon + jeton copié), vu ' + origCtr;
+  MT.Rules.sba(s2);
+  if (!s2.players.A.zones.battlefield.includes(tok.id) || !s2.players.A.zones.battlefield.includes(aeve2)) return 'la règle des légendes ne doit pas emporter la copie ni Aeve';
+  if ((s2.choices || []).length) return 'aucune question de légende attendue, vu ' + JSON.stringify(s2.choices.map((c) => c.kind || (c.op && c.op.op)));
+  return true;
+});
+
+// Agrus Kos, Eternal Soldier : « Whenever CARDNAME becomes the target of an ability that targets only it, you may pay
+// {1}{R/W}. If you do, copy that ability for each other creature you control that ability could target. Each copy
+// targets a different one of those creatures. » (Forge : BecomesTarget | ValidSource$ Ability.numTargets EQ1 ;
+// CopySpellAbility | Cost$ 1 RW | Defined$ TriggeredSourceSA | CopyForEachCanTarget$ Creature.YouCtrl).
+t('Agrus Kos, Eternal Soldier : capacité ciblant seule Agrus → copie pour chaque autre créature contrôlée', () => {
+  const key = k('Agrus Kos, Eternal Soldier');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  const pt = (s, id) => { const q = MT.Rules.pt(s, s.cards[id]); return q.p + '/' + q.t; };
+  const setup = () => {
+    const s = H.game(db); s.phase = 'game';
+    const agrus = H.add(s, 'A', key, 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const nylea = H.add(s, 'A', k('Nylea, God of the Hunt'), 'battlefield');
+    s.players.A.pool = { R: 4, G: 4 };
+    const idx = (MT.Rules.info(s.db, s.cards[nylea]).acts || []).findIndex((a) => !a.mana);
+    if (idx < 0) throw new Error('capacité {3}{G} de Nylea introuvable');
+    return { s, agrus, bears, giant, nylea, idx };
+  };
+  const activateAt = (s, nylea, idx, targets) => {
+    H.act(s, 'A', { type: 'activate', id: nylea, idx });
+    const it = s.stack[s.stack.length - 1];
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets });
+    return it;
+  };
+  // 1) capacité ciblant SEULEMENT Agrus : paiement {1}{R/W}, une copie par autre créature contrôlée (pas Agrus)
+  let g = setup();
+  let s = g.s;
+  activateAt(s, g.nylea, g.idx, [{ id: g.agrus }]);
+  if (!(s.stack || []).some((x) => x.key === key)) return 'le déclencheur d’Agrus n’est pas posé sur la pile';
+  H.resolve(s);
+  if (pt(s, g.agrus) !== '5/6') return 'Agrus = ' + pt(s, g.agrus) + ' (5/6 attendu : capacité d’origine seulement)';
+  if (pt(s, g.bears) !== '4/4' || pt(s, g.giant) !== '5/5') return 'copies attendues 4/4 et 5/5, vues ' + pt(s, g.bears) + ' et ' + pt(s, g.giant);
+  if (!s.log.some((l) => /\{1\}\{R\/W\}/.test(l.msg) && /paie/.test(l.msg))) return 'paiement {1}{R/W} absent du journal';
+  if ((s.choices || []).length) return 'question restée en attente après résolution';
+  if (s.stack.length) return 'pile non vide après résolution';
+  // 2) refus : le joueur ne paie pas → aucune copie, la capacité d'origine résout quand même
+  g = setup(); s = g.s;
+  activateAt(s, g.nylea, g.idx, [{ id: g.agrus }]);
+  H.yes = false;
+  H.resolve(s);
+  H.yes = true;
+  if (pt(s, g.bears) !== '2/2' || pt(s, g.giant) !== '3/3') return 'refus : des copies ont été créées (' + pt(s, g.bears) + ', ' + pt(s, g.giant) + ')';
+  if (!s.log.some((l) => /\{1\}\{R\/W\}/.test(l.msg) && /ne paie pas/.test(l.msg))) return 'aucune trace du refus de paiement';
+  if (pt(s, g.agrus) !== '5/6') return 'Agrus = ' + pt(s, g.agrus) + ' après refus (capacité d’origine 5/6 attendue)';
+  if ((s.choices || []).length) return 'question restée en attente après refus';
+  // 3) négatif : capacité ciblant une autre créature → pas de déclencheur
+  g = setup(); s = g.s;
+  activateAt(s, g.nylea, g.idx, [{ id: g.bears }]);
+  if (s.stack.some((x) => x.key === key)) return 'Agrus ne doit pas se déclencher sur une capacité qui ne le cible pas';
+  // 4) négatif : sort ciblant Agrus (pas une capacité) → pas de déclencheur ; les autres créatures restent 2/2 et 3/3
+  g = setup(); s = g.s;
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bolt });
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: g.agrus }] });
+  if (s.stack.some((x) => x.key === key)) return 'Agrus ne doit pas se déclencher sur un sort';
+  H.resolve(s);
+  if (pt(s, g.bears) !== '2/2' || pt(s, g.giant) !== '3/3') return 'un sort ciblant Agrus ne doit pas copier : ' + pt(s, g.bears) + ', ' + pt(s, g.giant);
+  // 5) négatif : capacité à DEUX cibles (ValidSource$ Ability.numTargets EQ1) → pas de déclencheur
+  g = setup(); s = g.s;
+  const zi = H.add(s, 'A', k('Zimone, Paradox Sculptor'), 'battlefield');
+  s.players.A.pool.U = 4;
+  const zidx = (MT.Rules.info(s.db, s.cards[zi]).acts || []).findIndex((a) => !a.mana && /target/i.test(a.effect || ''));
+  if (zidx < 0) return 'capacité à deux cibles de Zimone introuvable';
+  H.act(s, 'A', { type: 'activate', id: zi, idx: zidx });
+  const zit = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: zit.sid, targets: [{ id: g.agrus }, { id: g.bears }] });
+  if (s.stack.some((x) => x.key === key)) return 'Agrus ne doit pas se déclencher sur une capacité à deux cibles';
+  return true;
+});
+
+// Zada, Hedron Grinder / Mirrorwing Dragon : « copy that spell for each other creature you control that spell could
+// target. Each copy targets a different one of those creatures. » (Forge : CopySpellAbility | Controller$ You /
+// TriggeredActivator | CopyForEachCanTarget$ Creature.YouCtrl / Creature.ControlledBy TriggeredActivator)
+t('Zada, Hedron Grinder / Mirrorwing Dragon : le sort ciblant seul le dragon est copié pour chaque autre créature', () => {
+  const pt = (s, id) => { const q = MT.Rules.pt(s, s.cards[id]); return q.p + '/' + q.t; };
+  const castAt = (s, id, tgt) => {
+    H.act(s, 'A', { type: 'cast', id });
+    const it = s.stack[s.stack.length - 1];
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: tgt }] });
+  };
+  for (const [nom, base, attendu] of [['Zada, Hedron Grinder', '6/6', '5/5'], ['Mirrorwing Dragon', '7/8', '5/5']]) {
+    for (const n of ['Zada, Hedron Grinder', 'Mirrorwing Dragon']) {
+      const cv = MT.Rules.coverage(db, k(n));
+      const gp = [].concat(cv.manual || [], cv.trigUnknown || [], cv.other || []);
+      if (gp.length) return n + ' encore signalé : ' + JSON.stringify(gp);
+    }
+    const s = H.game(db); s.phase = 'game';
+    const drag = H.add(s, 'A', k(nom), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.players.A.pool = { R: 4 };
+    const sp = H.add(s, 'A', k('Brute Force'), 'hand');
+    castAt(s, sp, drag);
+    H.resolve(s);
+    if (pt(s, drag) !== base) return nom + ' = ' + pt(s, drag) + ' (' + base + ' attendu)';
+    if (pt(s, bear) !== attendu || pt(s, giant) !== '6/6') return nom + ' : copies attendues ' + attendu + ' et 6/6, vues ' + pt(s, bear) + ' et ' + pt(s, giant);
+    if (pt(s, bearB) !== '2/2') return nom + ' : la créature adverse ne doit pas être copiée (' + pt(s, bearB) + ')';
+    if (s.players.A.zones.graveyard.length !== 1) return nom + ' : un seul sort au cimetière attendu (les copies cessent d’exister), vu ' + s.players.A.zones.graveyard.length;
+    if ((s.choices || []).length || s.stack.length) return nom + ' : pile ou question restante';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
