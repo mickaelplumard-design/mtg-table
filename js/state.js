@@ -735,7 +735,7 @@
           const i = L.indexOf(s.turn.step);
           step = L[Math.min(L.length - 1, i + 1)] || '';
         }
-        if (MT.Rules && MT.Rules._forceStep) MT.Rules._forceStep(s, step);
+        if (MT.Rules && MT.Rules._forceStep) MT.Rules._forceStep(s, step, !!a.resetCombat);
         break;
       }
       case 'setDeck': {

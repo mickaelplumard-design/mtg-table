@@ -3372,14 +3372,18 @@
     if (!ks.length && !pm) return '';
     return '<div class="counters">' + pm + ks.map((k) => {
       const n = c.counters[k];
+      const isLoy = k === 'loyalty' || k === 'loyauté';
       const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
       const emo = CTR_EMO[k];
       const label = k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `-${n}/-${n}` : emo ? `${emo} ${n}` : `${esc(CTR_FR[k] || k)} ${n}`;
       // Marqueur « réserve » (Tinybones) : rappelle la règle, c'est le seul marqueur qui autorise à jouer une carte
-      const ttl = k === 'stash'
+      const ttl = isLoy
+        ? `${esc(CTR_FR[k] || k)} : ${n} — modifiable uniquement par les capacités de loyauté`
+        : k === 'stash'
         ? `réserve : ${n} — cette carte peut être jouée depuis l’exil, mais seulement pendant ton tour`
         : `${esc(CTR_FR[k] || k)} : ${n} — clic : +1 · clic droit : −1`;
       if (ro) return `<span class="ctr ${cls}" title="${ttl}">${label}</span>`;
+      if (isLoy) return `<span class="ctr ${cls}" title="${ttl}">${label}</span>`;
       return `<span class="ctr ${cls}" data-ctr="${esc(k)}" title="${ttl}">${label}</span>`;
     }).join('') + '</div>';
   }
@@ -6773,6 +6777,7 @@
     if (b.dataset.pcadd) { pcMenu(b.dataset.pcadd, e.clientX, e.clientY); return; }
     if (b.dataset.open) { openModal({ type: 'zone', pid: b.dataset.pid, zone: b.dataset.open }); return; }
     if (b.classList.contains('ctr')) {
+      if (!b.dataset.ctr) return;
       const card = b.closest('.card'); actM({ type: 'counter', id: card.dataset.id, k: b.dataset.ctr, d: 1 }); return;
     }
     if (b.classList.contains('pile') && !e.target.closest('.card')) {
@@ -7280,7 +7285,7 @@
     // « Annuler » : le menu de l'annulation (dernière action / tout le tour)
     if (e.target.closest('[data-top="undo"]')) { showMenu(e.clientX, e.clientY, undoMenu()); return; }
     const ctr = e.target.closest('.ctr');
-    if (ctr) { actM({ type: 'counter', id: ctr.closest('.card').dataset.id, k: ctr.dataset.ctr, d: -1 }); return; }
+    if (ctr) { if (!ctr.dataset.ctr) return; actM({ type: 'counter', id: ctr.closest('.card').dataset.id, k: ctr.dataset.ctr, d: -1 }); return; }
     const pcc = e.target.closest('[data-pc]');
     if (pcc) { const k = pcc.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: pcc.dataset.pid, d: -1 } : { type: 'pctr', pid: pcc.dataset.pid, k, d: -1 }); return; }
     if (e.target.closest('[data-cmdc]')) return; // les blessures se règlent par le clic droit sur le bandeau
@@ -7300,20 +7305,23 @@
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       const mineBf = zoneEl.dataset.pid === PID;
       // Un seul point d'entrée : « ✋ Correction manuelle » (les manipulations sont dedans, signalées à tous)
-      showMenu(e.clientX, e.clientY, [{ title: 'Champ de bataille' }, ...corr([
-        ...(mineBf ? [{ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) }] : []),
-        { label: 'Créer un jeton… (manuel)', fn: () => openModal({ type: 'tokens', static: true, x, y }) },
-        { label: 'Dégager tout', fn: () => act({ type: 'untapAll' }) },
-        { label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } },
-        { label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) },
-        '-',
-        { label: '↩ Annuler la dernière correction', fn: () => act({ type: 'corrUndo' }) },
-        { label: '↶ Annuler la dernière action (accord des autres)', fn: () => act({ type: 'undo' }) },
-        { label: '🧽 Nettoyer les effets temporaires', fn: () => actM({ type: 'cleanTemp' }) },
-        { label: '🔎 Chercher dans ma bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
-        { label: '➡ Forcer l’étape suivante', fn: () => act({ type: 'forceStep', step: 'next' }) },
-        { label: '🐞 Signaler un bug (copier l’état)', fn: () => bugReport() },
-      ])]);
+      showMenu(e.clientX, e.clientY, [{ title: 'Champ de bataille' },
+        { label: '🪙 Créer un jeton… (manuel)', fn: asManual(() => openModal({ type: 'tokens', static: true, x, y })) },
+        { label: '⚔ Refaire la phase de combat', fn: () => actM({ type: 'forceStep', step: 'bcombat', resetCombat: true }) },
+        ...corr([
+          ...(mineBf ? [{ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) }] : []),
+          { label: 'Dégager tout', fn: () => act({ type: 'untapAll' }) },
+          { label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } },
+          { label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) },
+          '-',
+          { label: '↩ Annuler la dernière correction', fn: () => act({ type: 'corrUndo' }) },
+          { label: '↶ Annuler la dernière action (accord des autres)', fn: () => act({ type: 'undo' }) },
+          { label: '🧽 Nettoyer les effets temporaires', fn: () => actM({ type: 'cleanTemp' }) },
+          { label: '🔎 Chercher dans ma bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
+          { label: '➡ Forcer l’étape suivante', fn: () => act({ type: 'forceStep', step: 'next' }) },
+          { label: '🐞 Signaler un bug (copier l’état)', fn: () => bugReport() },
+        ])]);
+      return;
     }
     // Panneau d'un joueur : PV, marqueurs, statuts de partie
     const pdEl = e.target.closest('[data-pid]');

@@ -30186,7 +30186,14 @@
     return null;
   }
   // Saut d'étape manuel (correction) : on entre dans l'étape demandée comme le ferait le moteur.
-  function forceStep(s, step) { if (!s || !s.turn || STEPS.indexOf(step) < 0) return false; enter(s, step); return true; }
+  function forceStep(s, step, resetCombat) {
+    if (!s || !s.turn || STEPS.indexOf(step) < 0) return false;
+    if (resetCombat) {
+      if (step === 'bcombat') s.combat = null;
+      if (step === 'bcombat') L(s, s.turn.pid, '⚔ Phase de combat refaite (correction).', [], 'sys');
+    }
+    enter(s, step); return true;
+  }
   // Remplacement de pioche décrit par un script Forge (`R:Event$ Draw` + `ReplaceWith$`) : la chaîne
   // Forge s'exécute à la place de la pioche (une seule carte remplacée, la pioche ne se remplace pas elle-même).
   function runDrawRep(s, o, ref, pid) {
