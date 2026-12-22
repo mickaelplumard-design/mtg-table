@@ -55159,5 +55159,57 @@ t('Friday — Curse of the Nightly Hunt : créatures du joueur enchanté forcée
   return true;
 });
 
+// Friday — Dark Apostle : « The next noncreature spell you cast this turn has cascade »
+// (DB$ Effect | StaticAbilities$ GrantCascade | ForgetOnCast$ Card.nonCreature+YouCtrl ; statique
+// Continuous | AffectedZone$ Stack | AddKeyword$ Cascade). Le mot-clé n'est accordé qu'AU PROCHAIN
+// sort non-créature du joueur : un sort de créature ne le consomme pas, un second sort non-créature
+// du même tour ne l'a plus.
+const daKey = 'test-dark-apostle';
+const daText = "Gift of Chaos — {3}, {T}: The next noncreature spell you cast this turn has cascade. (When you cast that spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)";
+const daForge = [
+  'Name:Dark Apostle',
+  'ManaCost:3 R',
+  'Types:Creature — Astartes Warlock',
+  'PT:3/3',
+  'A:AB$ Effect | PrecostDesc$ Gift of Chaos — | Cost$ 3 T | StaticAbilities$ GrantCascade | ForgetOnCast$ Card.nonCreature+YouCtrl | SpellDescription$ The next noncreature spell you cast this turn has cascade. (When you cast that spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)',
+  'SVar:GrantCascade:Mode$ Continuous | Affected$ Card.nonCreature+YouCtrl | AffectedZone$ Stack | AddKeyword$ Cascade | Description$ The next noncreature spell you cast this turn has cascade.'
+].join('\n');
+const daBase = { key: daKey, name: 'Dark Apostle', nameFr: null, type: 'Creature — Astartes Warlock', cost: '{3}{R}', cmc: 4, text: daText, textFr: null, power: '3', toughness: '3', layout: 'normal', img: null };
+const daDb = { ...db, [daKey]: Object.assign({}, daBase, { forge: daForge }) };
+
+t('Friday — Dark Apostle : cascade au prochain sort non-créature du tour, pas au second ni à une créature', () => {
+  const cov = MT.Rules.coverage(daDb, daKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(daDb);
+  const da = H.add(s, 'A', daKey, 'battlefield');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 5 };
+  H.act(s, 'A', { type: 'activate', id: da, idx: 0 });
+  H.resolve(s);
+  if ((s.players.A.stkKw || []).length !== 1) return 'effet en attente attendu après Dark Apostle : ' + JSON.stringify(s.players.A.stkKw);
+  // un sort de créature ne correspond pas au filtre (Card.nonCreature) : pas de cascade, effet conservé
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: ours, free: true });
+  if (s.stack.some((x) => x.op === 'cascade')) return 'cascade accordée à un sort de créature';
+  H.resolve(s);
+  if (H.zone(s, ours) !== 'battlefield') return 'Grizzly Bears non résolu (' + H.zone(s, ours) + ')';
+  if ((s.players.A.stkKw || []).length !== 1) return 'un sort de créature a consommé l’effet';
+  // premier sort non-créature (Bar the Door, valeur 3) : cascade → Grizzly Bears (valeur 2) trouvé et lancé gratuitement
+  const div1 = H.add(s, 'A', k('Bar the Door'), 'hand');
+  const libBear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  H.yes = true;
+  H.act(s, 'A', { type: 'cast', id: div1, free: true });
+  if (!s.stack.some((x) => x.op === 'cascade' && x.max === 2)) return 'pas de cascade (max 2) sur le premier sort non-créature : ' + JSON.stringify(s.stack.map((x) => [x.op, x.max, x.text]));
+  H.resolve(s);
+  H.yes = true;
+  if (H.zone(s, libBear) !== 'battlefield') return 'la carte trouvée par cascade n’a pas été lancée (zone ' + H.zone(s, libBear) + ')';
+  if ((s.players.A.stkKw || []).length) return 'l’octroi devait être consommé par le lancement';
+  // second sort non-créature du tour : plus de cascade
+  const div2 = H.add(s, 'A', k('Bar the Door'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: div2, free: true });
+  if (s.stack.some((x) => x.op === 'cascade')) return 'second sort non-créature : cascade inattendue (l’effet devait être consommé)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

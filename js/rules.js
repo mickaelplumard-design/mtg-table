@@ -8299,6 +8299,21 @@
         if (nWM) L(s, pid, `⚡ Cascade (premier sort lancé depuis l’exil ce tour-ci) : §0.`, [c.key], 'trigger');
       }
     }
+    // « The next noncreature spell you cast this turn has cascade » (Dark Apostle) / « has storm »
+    // (Storm, Force of Nature) : effet Forge à usage unique (ForgetOnCast$), consommé par le premier
+    // sort de ce joueur qui correspond au filtre de la statique (Card.nonCreature+YouCtrl…).
+    if (s.fgEff && s.fgEff.length) {
+      for (const e of s.fgEff) {
+        if (e.k !== 'nextKw' || e.pid !== pid || e.used || !s.turn || e.n !== s.turn.n) continue;
+        let okE = false; try { okE = fgValid(s, s.cards[e.srcId] || { ctrl: e.ctrl }, e.fg, { card: c, spellCtrl: pid }); } catch (err) { okE = false; }
+        if (!okE) continue;
+        e.used = true;
+        if (e.kw === 'cascade') { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 }); L(s, pid, `⚡ Cascade de §0 (accordée par un effet).`, [c.key], 'trigger'); }
+        else if (e.kw === 'storm') { const n = s.order.reduce((a, q) => a + (s.players[q].castT && s.players[q].castT.n === s.turn.n ? s.players[q].castT.k : 0), 0) - 1; if (n > 0) { L(s, pid, `Tempête de §0 (accordée par un effet) : ${n} copie(s).`, [c.key]); copySpell(s, pid, item, n); } }
+        else if (e.kw === 'improvise') { if (s.players[pid]) s.players[pid].improviseT = s.turn.n; }
+      }
+      s.fgEff = s.fgEff.filter((e) => !e.used);
+    }
     // Cascade : capacité déclenchée au lancement, mise sur la pile au-dessus du sort (702.85a)
     for (const m of i.rmods) if (m.k === 'cascade') { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 }); L(s, pid, `⚡ Cascade de §0 sur la pile.`, [c.key], 'trigger'); }
     // Cascade accordée par un effet (« The next spell you cast this turn has cascade », TARDIS) : instance propre (702.85)
@@ -15744,6 +15759,14 @@
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], fgImp: imp0 && imp0.length ? imp0 : undefined, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
               L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${String(st.Description || '').replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
+            }
+            // « The next noncreature spell you cast this turn has cascade » (Dark Apostle) : le mot-clé
+            // va au PROCHAIN sort éligible du joueur (ForgetOnCast$), pas à tous ceux du tour ; cast()
+            // consomme l'entrée (e.used) au lancement du sort qui correspond au filtre.
+            if (k === 'nextKw') {
+              const np = /^Targeted$/.test(String(own0 || '')) ? ((defd('Targeted')[0] || {}).pid || ctrl) : ctrl;
+              s.fgEff = (s.fgEff || []).concat({ k: 'nextKw', pid: np, ctrl, fg: st.Affected, kw: String(st.AddKeyword).trim().toLowerCase(), srcId: me.id, until, n: n0 });
+              L(s, np, `${pn(s, np)} : le prochain sort éligible ${until === 'turn' ? 'de ce tour-ci' : (DUR[until] || '')} a ${String(st.AddKeyword).toLowerCase()} (§0).`, [me.key], 'sys');
             }
             if (k === 'flash') { s.fgEff = (s.fgEff || []).concat({ k: 'flash', pid: ctrl, fg: st.ValidCard || 'Card', srcId: me.id, until, n: n0 }); L(s, ctrl, `${pn(s, ctrl)} peut lancer des sorts comme s'ils avaient le flash ${DUR[until] || ''} (§0).`, [me.key]); }
             if (k === 'noCast') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) { // « can't cast noncreature spells until your next turn » (Hope of Ghirapur)
