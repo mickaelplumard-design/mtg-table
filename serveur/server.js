@@ -180,13 +180,16 @@ const SALLES_PING = 25000;
 // Doit rester aligné avec js/live.js (mêmes clés, mêmes libellés).
 const RADIOS = {
   fip: { name: 'FIP', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
-  franceinter: { name: 'France Inter', url: 'https://icecast.radiofrance.fr/franceinter-midfi.mp3' },
-  franceinfo: { name: 'France Info', url: 'https://icecast.radiofrance.fr/franceinfo-midfi.mp3' },
-  franceculture: { name: 'France Culture', url: 'https://icecast.radiofrance.fr/franceculture-midfi.mp3' },
-  francemusique: { name: 'France Musique', url: 'https://icecast.radiofrance.fr/francemusique-midfi.mp3' },
+  fipelectro: { name: 'FIP Electro', url: 'https://icecast.radiofrance.fr/fipelectro-midfi.mp3' },
+  fiprock: { name: 'FIP Rock', url: 'https://icecast.radiofrance.fr/fiprock-midfi.mp3' },
+  fipgroove: { name: 'FIP Groove', url: 'https://icecast.radiofrance.fr/fipgroove-midfi.mp3' },
+  fipnouveautes: { name: 'FIP Nouveautés', url: 'https://icecast.radiofrance.fr/fipnouveautes-midfi.mp3' },
   mouv: { name: 'Mouv’', url: 'https://icecast.radiofrance.fr/mouv-midfi.mp3' },
-  nova: { name: 'Nova', url: 'https://novazz.ice.infomaniak.ch/novazz-128.mp3' },
-  skyrock: { name: 'Skyrock', url: 'https://icecast.skyrock.net/s/natio_mp3_128k' },
+  groovesalad: { name: 'SomaFM Groove Salad', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
+  indiepop: { name: 'SomaFM Indie Pop', url: 'https://ice1.somafm.com/indiepop-128-mp3' },
+  beatblender: { name: 'SomaFM Beat Blender', url: 'https://ice1.somafm.com/beatblender-128-mp3' },
+  defcon: { name: 'SomaFM DEF CON', url: 'https://ice1.somafm.com/defcon-128-mp3' },
+  radioparadise: { name: 'Radio Paradise', url: 'https://stream.radioparadise.com/mp3-128' },
 };
 const VOX_MAX = 8; // participants au vocal intégré par salle (joueurs + spectateurs)
 const radioVide = () => ({ key: '', name: '', url: '', playing: false, by: '', at: 0 });

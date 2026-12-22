@@ -7,14 +7,17 @@
 
   // Même liste que serveur/server.js (RADIOS) : le serveur refuse toute clé inconnue.
   const STATIONS = [
-    { key: 'fip', name: 'FIP', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
-    { key: 'franceinter', name: 'France Inter', url: 'https://icecast.radiofrance.fr/franceinter-midfi.mp3' },
-    { key: 'franceinfo', name: 'France Info', url: 'https://icecast.radiofrance.fr/franceinfo-midfi.mp3' },
-    { key: 'franceculture', name: 'France Culture', url: 'https://icecast.radiofrance.fr/franceculture-midfi.mp3' },
-    { key: 'francemusique', name: 'France Musique', url: 'https://icecast.radiofrance.fr/francemusique-midfi.mp3' },
-    { key: 'mouv', name: 'Mouv’', url: 'https://icecast.radiofrance.fr/mouv-midfi.mp3' },
-    { key: 'nova', name: 'Nova', url: 'https://novazz.ice.infomaniak.ch/novazz-128.mp3' },
-    { key: 'skyrock', name: 'Skyrock', url: 'https://icecast.skyrock.net/s/natio_mp3_128k' },
+    { key: 'fip', name: 'FIP', hint: 'Éclectique · sans pub', url: 'https://icecast.radiofrance.fr/fip-midfi.mp3' },
+    { key: 'fipelectro', name: 'FIP Electro', hint: 'Électro, house, ambient · sans pub', url: 'https://icecast.radiofrance.fr/fipelectro-midfi.mp3' },
+    { key: 'fiprock', name: 'FIP Rock', hint: 'Rock, indie, metal · sans pub', url: 'https://icecast.radiofrance.fr/fiprock-midfi.mp3' },
+    { key: 'fipgroove', name: 'FIP Groove', hint: 'Funk, soul, disco · sans pub', url: 'https://icecast.radiofrance.fr/fipgroove-midfi.mp3' },
+    { key: 'fipnouveautes', name: 'FIP Nouveautés', hint: 'Sorties et découvertes · sans pub', url: 'https://icecast.radiofrance.fr/fipnouveautes-midfi.mp3' },
+    { key: 'mouv', name: 'Mouv’', hint: 'Rap, urbain · sans pub', url: 'https://icecast.radiofrance.fr/mouv-midfi.mp3' },
+    { key: 'groovesalad', name: 'SomaFM Groove Salad', hint: 'Chill, downtempo · sans pub', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
+    { key: 'indiepop', name: 'SomaFM Indie Pop', hint: 'Indie pop et rock · sans pub', url: 'https://ice1.somafm.com/indiepop-128-mp3' },
+    { key: 'beatblender', name: 'SomaFM Beat Blender', hint: 'Deep house, techno douce · sans pub', url: 'https://ice1.somafm.com/beatblender-128-mp3' },
+    { key: 'defcon', name: 'SomaFM DEF CON', hint: 'Électro, cyber · sans pub', url: 'https://ice1.somafm.com/defcon-128-mp3' },
+    { key: 'radioparadise', name: 'Radio Paradise', hint: 'Rock/pop éclectique · sans pub', url: 'https://stream.radioparadise.com/mp3-128' },
   ];
   const radioVide = () => ({ key: '', name: '', url: '', playing: false, by: '', at: 0 });
   const etat = {

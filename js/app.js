@@ -6607,6 +6607,20 @@
   }
   document.addEventListener('pointercancel', cancelDrag);
   function dropTarget(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? el.closest('[data-zone]') : null; }
+  // Position du coin haut-gauche de la carte lâchée, en coordonnées du plateau (0..1).
+  function dropPos(t, e, d) {
+    const r = (t.querySelector('.bfin') || t).getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return null;
+    let x = (e.clientX - d.ox - r.left) / r.width;
+    let y = (e.clientY - d.oy - r.top) / r.height;
+    if (t.dataset.pid !== PID) { const ch = (t.querySelector('.card') || {}).offsetHeight || 84; y = Math.max(0, 1 - y - ch / r.height); } // plateau adverse en miroir
+    // La carte déposée doit tenir entièrement dans le plateau : sinon elle atterrissait à moitié hors du champ.
+    const cwR = Math.min(0.6, (d.el.offsetWidth || 84) / r.width);
+    const chR = Math.min(0.9, (d.el.offsetHeight || 117) / r.height);
+    x = Math.max(0, Math.min(Math.max(0, 1 - cwR), x));
+    y = Math.max(0, Math.min(Math.max(0, 1 - chR), y));
+    return { x, y };
+  }
   document.addEventListener('pointerup', (e) => {
     if (!drag) return;
     const d = drag; drag = null;
@@ -6633,22 +6647,17 @@
       return;
     }
     if (fromZone === 'altplay') { if (inGame && (zone === 'stack' || zone === 'battlefield')) playAlt(d.id); return; }
-    if (zone === 'stack' || (zone === 'battlefield' && fromZone === 'hand' && inGame)) { tryCast(d.id); return; }
+    if (zone === 'stack' || (zone === 'battlefield' && fromZone === 'hand' && inGame)) {
+      // En tri manuel, un permanent lâché sur son plateau arrive exactement là où on le dépose.
+      const drop = (zone === 'battlefield' && !autoSortOn && pid === PID) ? dropPos(t, e, d) : null;
+      tryCast(d.id, drop ? { drop } : undefined); return;
+    }
     // Depuis la bibliothèque / le cimetière : si une carte en jeu le permet, on joue normalement
     if (zone === 'battlefield' && inGame && (fromZone === 'library' || fromZone === 'graveyard' || fromZone === 'command') && R().castCheck(shim(), PID, d.id, {}).ok) { tryCast(d.id); return; }
     const to = { zone, pid };
     if (zone === 'battlefield') {
-      const r = (t.querySelector('.bfin') || t).getBoundingClientRect();
-      to.x = (e.clientX - d.ox - r.left) / r.width;
-      to.y = (e.clientY - d.oy - r.top) / r.height;
-      if (pid !== PID) { const ch = (t.querySelector('.card') || {}).offsetHeight || 84; to.y = Math.max(0, 1 - to.y - ch / r.height); } // plateau adverse en miroir
-      // La carte déposée doit tenir entièrement dans le plateau : sinon elle atterrissait à moitié hors du champ.
-      if (r.width > 0 && r.height > 0) {
-        const cwR = Math.min(0.6, (d.el.offsetWidth || 84) / r.width);
-        const chR = Math.min(0.9, (d.el.offsetHeight || 117) / r.height);
-        to.x = Math.max(0, Math.min(Math.max(0, 1 - cwR), to.x));
-        to.y = Math.max(0, Math.min(Math.max(0, 1 - chR), to.y));
-      }
+      const p = dropPos(t, e, d);
+      if (p) { to.x = p.x; to.y = p.y; }
     }
     if (zone === 'library') to.pos = e.shiftKey ? 'bottom' : 'top';
     act({ type: 'move', id: d.id, to });
@@ -7031,12 +7040,12 @@
     menu.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 8)) + 'px';
     menu.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 8)) + 'px';
   }
-  // Replis des sections du menu Options (mémorisés pour cet appareil ; ouvertes par défaut).
-  const OPT_FOLD_KEY = 'mt.optFold';
-  const optFoldOpen = (id) => String(id).includes('.') || LS.get(OPT_FOLD_KEY, {})[id] !== false;
+  // Replis des sections du menu Options (mémorisés pour cet appareil ; repliées par défaut).
+  const OPT_FOLD_KEY = 'mt.optFold2';
+  const optFoldOpen = (id) => String(id).includes('.') || LS.get(OPT_FOLD_KEY, {})[id] === true;
   function toggleOptFold(id) {
     const m = Object.assign({}, LS.get(OPT_FOLD_KEY, {}));
-    m[id] = !(m[id] !== false);
+    m[id] = !(m[id] === true);
     LS.set(OPT_FOLD_KEY, m);
   }
   // Menu ⚙ : le même dans le bandeau de la partie et dans celui du salon (texte, zoom, couleur).
@@ -7071,11 +7080,11 @@
           if (rad.bloquee) items.push({ check: false, label: '▶ Écouter la radio', hint: 'Le navigateur a bloqué le son : touche ici pour l’autoriser.', fn: () => live.ecouterRadio() });
           else items.push({ check: !rad.muet, label: 'Son de la radio', hint: rad.muet ? 'Coupé sur cet appareil.' : 'Actif sur cet appareil.', fn: () => live.basculerMuetRadio() });
         }
-        for (const st of live.stations()) items.push({ check: rad.playing && rad.key === st.key, cls: 'radio', label: st.name, fn: () => live.choisirRadio(st.key) });
+        for (const st of live.stations()) items.push({ check: rad.playing && rad.key === st.key, cls: 'radio', label: st.name, hint: st.hint || '', fn: () => live.choisirRadio(st.key) });
         if (rad.playing) items.push({ label: '⏹ Couper la radio', fn: () => live.couperRadio() });
       }
     }
-    items.push(fold('aff', '🖥 Affichage', 0));
+    items.push(fold('aff', '🖼️ Affichage', 0));
     if (optFoldOpen('aff')) {
       items.push(fold('aff.zoom', 'Zoom', 1, true));
       if (optFoldOpen('aff.zoom')) {
@@ -7121,7 +7130,7 @@
         }
       }
       // Menu séparé pour le tri des plateaux
-      items.push(fold('sort', '▦ Tri des plateaux', 0));
+      items.push(fold('sort', '🧹 Tri des plateaux', 0));
       if (optFoldOpen('sort')) {
         const setSort = (v) => { autoSortOn = v; LS.set('mt.autoSort', v); renderGame(); };
         items.push({ check: autoSortOn, cls: 'radio', label: 'Automatique : rangé par type', hint: 'Créatures, permanents et terrains rangés par type, sans chevauchement.', fn: () => setSort(true) });

@@ -7666,6 +7666,8 @@
   }
   function cast(s, pid, id, opts) {
     opts = opts || {};
+    // Position de dépôt demandée par le glisser-déposer (tri manuel) : portée jusqu'à l'arrivée sur le plateau.
+    const dropAt = opts.drop && Number.isFinite(+opts.drop.x) && Number.isFinite(+opts.drop.y) ? { x: +opts.drop.x, y: +opts.drop.y } : null;
     // Borne de X (XMax$ du script Forge) : au-delà du maximum légal, X est ramené au maximum (journalisé)
     { const c0 = s.cards[id]; if (c0 && c0.key && opts.x != null) { const cap = fgSpellXMax(s, pid, c0, opts);
       if (cap != null && +opts.x > cap) { L(s, pid, `§0 : X ne peut pas dépasser ${cap} — X ramené à ${cap}.`, [c0.key], 'sys'); opts = Object.assign({}, opts, { x: cap }); } } }
@@ -7729,7 +7731,7 @@
     const fromEx = (St().locate(s, id) || {}).zone === 'exile';
     if (chk.back) c.mdfcB = true;
     if (chk.way && chk.way.mayKey) mayMark(s, pid, chk.way.mayKey);
-    if (chk.land) { if (chk.way && chk.way.maySrc) c.fgMaySrc = chk.way.maySrc; playLand(s, pid, id, chk.via); if (c) delete c.fgMaySrc; if (fromEx) fire(s, 'playExile', { pid }); return null; }
+    if (chk.land) { if (chk.way && chk.way.maySrc) c.fgMaySrc = chk.way.maySrc; playLand(s, pid, id, chk.via, dropAt); if (c) delete c.fgMaySrc; if (fromEx) fire(s, 'playExile', { pid }); return null; }
     // Escouade (squad) : coût additionnel facultatif payé autant de fois qu'on peut le payer.
     if (chk.ok && !opts.free && !opts.copy && opts.kick == null && c && c.key && /^Squad \{/m.test(info(s.db, c).text || '')) {
       const locSq = St().locate(s, id);
@@ -7862,7 +7864,7 @@
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
     const tapUpToX = !perm && !aura && TAP_UP_TO_X.test(modeText);
     if (tapUpToX) nT = Math.min(opts.x || 0, bfCards(s).filter((q) => isCreature(s.db, q)).length);
-    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, tapUpToX, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, kickN: c.kickN, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined, flashTgt: (chk.flashTgt && !sorceryTime(s, pid)) ? chk.flashTgt : undefined });
+    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, tapUpToX, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, kickN: c.kickN, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined, flashTgt: (chk.flashTgt && !sorceryTime(s, pid)) ? chk.flashTgt : undefined, dropAt });
     if (item && opts.copy) item.fgCopy = true; // copie lancée par un effet (Arcane Bombardment) : pas un sort LANCÉ (707.10)
     if (item && opts.targets && opts.targets.length) item.taxTgtPaid = true; // taxe ciblée déjà comptée par castCheck (cibles fournies)
     if (item && treSpent) item.treSpent = true;
@@ -8409,11 +8411,11 @@
     if (s.prio) startPrio(s, pid);
   }
 
-  function playLand(s, pid, id, via) {
+  function playLand(s, pid, id, via, pos) {
     const p = s.players[pid];
     p.landsPlayed = (p.landsPlayed || 0) + 1;
     const c = s.cards[id];
-    St().moveCard(s, pid, id, { zone: 'battlefield', pid }, !!via);
+    St().moveCard(s, pid, id, pos ? { zone: 'battlefield', pid, x: pos.x, y: pos.y } : { zone: 'battlefield', pid }, !!via);
     if (via) L(s, pid, `${p.name} joue §0 ${via}.`, [c.key]);
     fire(s, 'F:LandPlayed', { pid, card: c });
   }
@@ -8499,7 +8501,7 @@
         c.castXv = c.castX; // X du lancement, gardé pour la vie du permanent (« create X tokens » à l'arrivée)
         c.castFrom = it.copy ? null : it.from; // « s'ils ont été lancés depuis un cimetière » (Twilight Diviner) : lisible après résolution
         { const gm = it.giftAsk && i.text.match(GIFT_RE); if (gm) { const q = it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null; giftGive(s, it.ctrl, gm[1], q, c.key); } }
-        St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
+        St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : it.dropAt || null);
         c.zT = s.turn ? s.turn.n : 0; c.zFrom = it.from || 'stack'; // « entered this turn » (ThisTurnEntered) : un sort résolu arrive ce tour-ci
         c.castHand = it.from === 'hand' && !it.copy; // « if you didn't cast it from your hand » (Chainer, Twilight Diviner)
         if (tgt) { c.attachedTo = tgt.id; c.attachRev = (c.attachRev || 0) + 1; if (MT.State._.fanAttached) MT.State._.fanAttached(s, tgt); }
