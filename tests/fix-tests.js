@@ -52927,5 +52927,45 @@ t('Radiant Scrollwielder : éphémère exilé au hasard, lançable ce tour, exil
   if (H.zone(s, ord) !== 'graveyard') return 'un sort ordinaire a été exilé (' + H.zone(s, ord) + ') : le remplacement est trop large';
   return true;
 });
+// 1179. Rakdos, the Showstopper : « When Rakdos enters, flip a coin for each creature that isn't a Demon, Devil,
+// or Imp. Destroy each creature whose coin comes up tails. » Forge : RepeatEach RepeatCards$ Creature.nonDemon+nonDevil+nonImp
+// UseImprinted$ True → FlipCoin NoCall$ True | TailsSubAbility$ Pump/Bookkeeping RememberObjects$ Imprinted → DestroyAll
+// ValidCards$ Creature.IsRemembered → Cleanup. Ajouts : FlipCoin sans annonce (HeadsSubAbility/TailsSubAbility, une
+// exécution par pièce), UseImprinted dans RepeatEach (carte de l'itération empreinte), RememberObjects sur Pump/Bookkeeping.
+t('Rakdos, the Showstopper : pièce par créature hors Démon/Diable/Diablotin, les piles sont détruites', () => {
+  const key = k('Rakdos, the Showstopper');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  // A : Ours 2/2, Démon (exclu), Géant ; B : Elfe 1/1, Diable (exclu)
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const demon = H.add(s, 'A', k('Rune-Scarred Demon'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const elves = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const devil = H.add(s, 'B', k('Flayer of the Hatebound'), 'battlefield');
+  const rk = H.add(s, 'A', key, 'hand');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  // Ordre de la boucle RepeatEach (bfCards) : Ours, Géant, Elfe. Résultats : pile, face, pile.
+  const seq = [0.9, 0.1, 0.9]; let si = 0;
+  const old = Math.random; Math.random = () => (si < seq.length ? seq[si++] : 0.1);
+  try {
+    H.act(s, 'A', { type: 'cast', id: rk, free: true });
+    H.resolve(s);
+  } finally { Math.random = old; }
+  if (si !== 3) return 'nombre de pièces lancées = ' + si + ' (3 attendu : Ours, Géant, Elfe hors Démon/Diable)';
+  if (H.zone(s, bear) !== 'graveyard') return 'l’Ours (pile) aurait dû être détruit (' + H.zone(s, bear) + ')';
+  if (H.zone(s, giant) !== 'battlefield') return 'le Géant (face) a été détruit (' + H.zone(s, giant) + ')';
+  if (H.zone(s, elves) !== 'graveyard') return 'l’Elfe (pile) aurait dû être détruit (' + H.zone(s, elves) + ')';
+  if (H.zone(s, demon) !== 'battlefield') return 'le Démon a été affecté par un lancer (exclu par le filtre)';
+  if (H.zone(s, devil) !== 'battlefield') return 'le Diable a été affecté par un lancer (exclu par le filtre)';
+  if (H.zone(s, rk) !== 'battlefield') return 'Rakdos lui-même détruit (' + H.zone(s, rk) + ')';
+  if ((s.choices || []).length) return 'question restée en attente';
+  if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  // Enchaînement nettoyé : plus d'empreinte ni de cartes retenues sur Rakdos
+  const rc = s.cards[rk];
+  if ((rc.fgMem || []).length) return 'objets retenus non nettoyés : ' + JSON.stringify(rc.fgMem);
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -12792,6 +12792,13 @@
               L(s, q, `${pn(s, q)} a la protection contre ${vs.map((x) => pn(s, x)).join(', ')} jusqu'à son prochain tour (ne peut pas être ciblé(e) ni blessé(e)).`, [], 'sys'); }
             break;
           }
+          // « RememberObjects$ Imprinted » sur un Pump sans autre effet (Rakdos, the Showstopper) :
+          // mémorise l'objet désigné pour les maillons suivants de la chaîne.
+          if (api === 'Pump' && p.RememberObjects && !p.NumAtt && !p.NumDef && !p.KW && !p.KWChoice && !p.CounterType) {
+            const hostPm = cardOf(me.id) || me;
+            const idsPm = defd(p.RememberObjects).map((o) => o.card && o.card.id).filter(Boolean);
+            if (idsPm.length) { hostPm.fgMem = (hostPm.fgMem || []).concat(idsPm); me.fgMem = hostPm.fgMem; }
+          }
           const list = api === 'PumpAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
           // « Target instant or sorcery card in your graveyard gains flashback [coût] until end of turn »
           // (Archmage's Newt, Snapcaster Mage, Past in Flames) : PumpZone$ Graveyard + KW$ Flashback[:coût].
@@ -15658,6 +15665,17 @@
             }
             const c0 = cardOf(me.id) || me; c0.fgSv = Object.assign({}, c0.fgSv, { Wins: won });
             if (won && p.WinSubAbility) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.WinSubAbility, cx); ctx.ti = cx.ti; }
+            break;
+          }
+          // « NoCall$ True » sans Amount (Rakdos, the Showstopper) : pas d'annonce, la pièce tombe face (Heads)
+          // ou pile (Tails) — la sous-capacité correspondante est jouée selon le résultat.
+          if (p.NoCall === 'True') {
+            const wNo = coinWin(s, ctrl);
+            L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce : ${wNo ? 'face' : 'pile'} (§0).`, [me.key], 'roll');
+            fire(s, 'F:FlippedCoin', { pid: ctrl, win: wNo });
+            { const c0n = cardOf(me.id) || me; c0n.fgSv = Object.assign({}, c0n.fgSv, { Wins: wNo ? 1 : 0 }); }
+            const subNo = wNo ? p.HeadsSubAbility : p.TailsSubAbility;
+            if (subNo) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, subNo, cx); ctx.ti = cx.ti; }
             break;
           }
           const nCoins = p.Amount ? Math.max(0, amt('Amount')) : 1;
