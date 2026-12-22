@@ -323,7 +323,7 @@
       if (enVol.get(id) !== e) return;
       enVol.delete(id);
       try { if (V && V.phase === 'game' && !$('#game').hidden) renderGame(); } catch (err) { /* ignore */ }
-    }, 4000);
+    }, 15000);
     enVol.set(id, e);
     try { if (V && V.phase === 'game' && !$('#game').hidden) renderGame(); } catch (err) { /* ignore */ }
   }

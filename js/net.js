@@ -532,13 +532,22 @@
     function optStatut(t) { try { opts.onStatus(t, 'ok'); } catch (e) { /* ignore */ } }
     let annoncee = false;
     function statutOk() { if (!annoncee) { annoncee = true; try { opts.onStatus('Partie ouverte', 'ok'); } catch (e) { /* ignore */ } } }
+    function appliquerEtat(m) {
+      if (!m || !m.s) return;
+      if (m.db) Object.assign(db, m.db);
+      if (m.viewPid) viewPid = m.viewPid;
+      if (m.s.order) dernierOrdre = m.s.order;
+      views[m.s.me || viewPid] = m.s;
+      if (estHote) { if (Array.isArray(m.locals)) locals = new Set(m.locals); }
+      try { opts.onState(m.s, db); } catch (e) { /* ignore */ }
+    }
     function envoyerAction(a, aView) {
       chaine = chaine.then(() => postSalle(urlSalle(code, 'action'), { cid, viewPid: aView, a })).then((rep) => {
         if (closed || !rep) return;
         if (!rep.ok) {
           if (rep.status === 0) { opts.onStatus('Serveur injoignable, action non envoyée.', 'warn'); planifierReprise(); }
           else if (rep.j && rep.j.err) opts.onStatus(rep.j.err, 'warn');
-        }
+        } else if (rep.j && rep.j.s) appliquerEtat(rep.j);
       }).catch(() => { /* ignore */ });
     }
     function viderFile() { while (file.length) { const it = file.shift(); envoyerAction(it.a, it.v); } }
@@ -646,8 +655,17 @@
         if (!rep.ok) {
           if (rep.status === 0) opts.onStatus('Connexion perdue, l’action n’a pas été envoyée.', 'warn');
           else if (rep.j && rep.j.err) opts.onStatus(rep.j.err, 'warn');
-        }
+        } else if (rep.j && rep.j.s) appliquerEtat(rep.j);
       }).catch(() => { /* ignore */ });
+    }
+    function appliquerEtat(m) {
+      if (!m || !m.s) return;
+      if (m.db) Object.assign(db, m.db);
+      if (m.viewPid) viewPid = m.viewPid;
+      if (m.s.order) dernierOrdre = m.s.order;
+      views[m.s.me || viewPid] = m.s;
+      if (estHote) { if (Array.isArray(m.locals)) locals = new Set(m.locals); }
+      try { opts.onState(m.s, db); } catch (e) { /* ignore */ }
     }
     async function connecter(initial) {
       if (closed) return;

@@ -272,15 +272,19 @@ function sauverSalle(room) {
   }, 700);
 }
 
+function etatPourClient(room, client) {
+  const vue = MT.State.viewFor(room.state, client.viewKey);
+  const db = dbDelta(room.state, client.sent);
+  return { s: vue, db, locals: [...room.locals], viewPid: client.viewPid, hostPid: room.state.hostPid || room.ownerPid };
+}
+
 function diffuserSalle(room, opts) {
   if (!room || room.fermee || !MOTEUR_OK) return;
   majOnlineSalle(room);
   for (const client of room.clients.values()) {
     if (!client.res) continue;
     try {
-      const vue = MT.State.viewFor(room.state, client.viewKey);
-      const db = dbDelta(room.state, client.sent);
-      ecrireSSE(client, 'state', JSON.stringify({ s: vue, db, locals: [...room.locals], viewPid: client.viewPid, hostPid: room.state.hostPid || room.ownerPid }));
+      ecrireSSE(client, 'state', JSON.stringify(etatPourClient(room, client)));
     } catch (e) { /* un client en erreur ne bloque pas les autres */ }
   }
   sauverSalle(room);
@@ -504,8 +508,12 @@ async function traiterSalle(req, res, url) {
     if (!st.players[acteur]) return envoyer(res, 403, { ok: false, err: 'siège introuvable' });
     MT.State.apply(st, acteur, a, st.hostPid || room.ownerPid);
     room.lastAct = Date.now();
+    // L'état est renvoyé dans la réponse de l'action : le joueur qui agit est à jour tout de suite,
+    // même si le flux SSE est en retard ou coupé (sinon il continuait de cliquer sur l'ancienne carte).
+    let etat = null;
+    try { etat = etatPourClient(room, client); } catch (e) { etat = null; }
     diffuserSalle(room);
-    return envoyer(res, 200, { ok: true });
+    return envoyer(res, 200, etat ? Object.assign({ ok: true }, etat) : { ok: true });
   }
 
   if (req.method === 'POST' && action === 'local') {
