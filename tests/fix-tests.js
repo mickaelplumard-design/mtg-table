@@ -55031,5 +55031,37 @@ t('Friday — Miles "Tails" Prower : Véhicule parti avant la résolution → au
   return true;
 });
 
+// Friday : Confusion in the Ranks — « Whenever an artifact, creature, or enchantment enters, its controller
+// chooses target permanent another player controls that shares a card type with it. Exchange control of
+// those permanents. » (Forge TargetingPlayer$ TriggeredCardController + TargetsWithSharedCardType).
+t('Confusion in the Ranks : le contrôleur du permanent entré choisit un permanent d’un autre joueur qui partage un type, puis échange', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'pre' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Confusion in the Ranks'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  H.add(s, 'B', k('Forest'), 'battlefield');
+  const enter = H.add(s, 'B', k('Llanowar Elves'), 'hand');
+  MT.State._.moveCard(s, 'B', enter, { zone: 'battlefield', pid: 'B' });
+  let ch = null;
+  for (let i = 0; i < 30; i++) {
+    if ((s.choices || []).length) { ch = s.choices[0]; break; }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!ch) return 'aucune question posée pour choisir le permanent';
+  if (ch.pid !== 'B') return 'le choix doit revenir au contrôleur du permanent entré (B), pas à ' + ch.pid;
+  const opts = (ch.options || []).map((id) => s.cards[id]).filter(Boolean);
+  if (opts.length !== 2) return 'deux créatures attendues (ni Sol Ring, ni terrain, ni la carte entrée) : ' + opts.map((c) => c.key).join(',');
+  if (opts.some((c) => c.id === enter || c.key === k('Sol Ring') || c.key === k('Forest'))) return 'candidats invalides';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, value: bears });
+  for (let i = 0; i < 10 && ((s.stack || []).length || (s.choices || []).length); i++) { if ((s.choices || []).length) H.answer(s); else MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+  if (s.cards[enter].ctrl !== 'A') return 'le permanent entré doit passer sous le contrôle de A : ' + s.cards[enter].ctrl;
+  if (s.cards[bears].ctrl !== 'B') return 'la créature choisie doit passer sous le contrôle de B : ' + s.cards[bears].ctrl;
+  if (s.cards[giant].ctrl !== 'A' || s.cards[ring].ctrl !== 'A') return 'les permanents non choisis ne doivent pas changer de contrôleur';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

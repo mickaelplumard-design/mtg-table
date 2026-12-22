@@ -9489,7 +9489,7 @@
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'TargetValidTargeting', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
-    PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
+    PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged', 'TargetingPlayer', 'TargetsWithDefinedController', 'TargetsWithSharedCardType'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
 
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
     Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets', 'ImprintCards', 'RememberObjects', 'TargetingPlayer', 'TargetsWithDefinedController'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: ['ChooseFromList', 'ExcludeChosen', 'Defined', 'ValidCards', 'ValidDescription', 'AILogic'], PermanentCreature: ['ManaRestriction'],
@@ -11085,7 +11085,7 @@
       // TargetingPlayer : la cible choisie par l'adversaire (Karplusan Minotaur) ou par le contrôleur de la
       // carte déclencheuse (Pandemonium : « that creature's controller may have it deal damage … ») est
       // exécutée ; les autres formes (TriggeredPlayer…) restent bloquées plutôt que comptées à moitié.
-      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent|TriggeredCardController)$/.test(String(p.TargetingPlayer))) && !(api === 'TargetOnly' && fgDefOk(p.TargetingPlayer)) && !(api === 'PutCounter' && fgDefOk(p.TargetingPlayer))) return 'param ' + api + '.TargetingPlayer';
+      if (p.TargetingPlayer != null && !(api === 'DealDamage' && /^(Opponent|Player\.Opponent|TriggeredCardController)$/.test(String(p.TargetingPlayer))) && !(api === 'TargetOnly' && fgDefOk(p.TargetingPlayer)) && !(api === 'PutCounter' && fgDefOk(p.TargetingPlayer)) && !(api === 'ExchangeControl' && fgDefOk(p.TargetingPlayer))) return 'param ' + api + '.TargetingPlayer';
       if (api === 'PumpAll' && (p.SharedKeywordsZone != null || p.SharedRestrictions != null)
         && (p.SharedKeywordsZone !== 'Graveyard' || p.SharedRestrictions !== 'Creature.YouCtrl'
           || !p.KW || !p.KW.split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) return 'param PumpAll.SharedKeywordsZone';
@@ -11632,7 +11632,10 @@
         || (fgApi(spec) === 'PutCounter' && (() => { const n2 = spec.SubAbility && fgNode(fe.sc, spec.SubAbility); if (!n2 || fgApi(n2) !== 'Clone' || n2.CloneTarget !== 'ParentTarget' || !n2.Defined) return false; const n3 = n2.SubAbility && fgNode(fe.sc, n2.SubAbility); return !!n3 && fgApi(n3) === 'Animate' && n3.Defined === 'ParentTarget'; })())
         // Charm dont un mode porte MaxTotalTargetCMC (Orcus, Prince of Undeath) : le texte générique ignore le
         // plafond de valeur de mana totale, seul le script Forge l'applique.
-        || (fgApi(spec) === 'Charm' && String(spec.Choices || '').split(',').some((r) => { let nd2 = fgNode(fe.sc, r.trim()), gg = 0; while (nd2 && gg++ < 10) { if (nd2.MaxTotalTargetCMC != null) return true; nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; }));
+        || (fgApi(spec) === 'Charm' && String(spec.Choices || '').split(',').some((r) => { let nd2 = fgNode(fe.sc, r.trim()), gg = 0; while (nd2 && gg++ < 10) { if (nd2.MaxTotalTargetCMC != null) return true; nd2 = nd2.SubAbility ? fgNode(fe.sc, nd2.SubAbility) : null; } return false; }))
+        // « Son contrôleur choisit un permanent qu'un autre joueur contrôle et qui partage un type » (Confusion in the
+        // Ranks) : le motif de texte « exchange control of those permanents » ferait écran au script, seul porteur du choix.
+        || (fgApi(spec) === 'ExchangeControl' && !!spec.TargetingPlayer && !/^(?:You|Activator)$/i.test(String(spec.TargetingPlayer)));
       // RollDice Forge avec un nombre dynamique de dés (un dé par joueur attaqué) ou « garde le plus haut » :
       // le motif de texte générique « roll a d20 » ne pose que it.roll et ferait écran au script, qui seul porte la table.
       if (dry.dryOut.length || fe.mem || precise
@@ -16625,10 +16628,32 @@
         }
         case 'RemoveFromCombat': for (const c of cards('Self').filter(onBf)) if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; for (const b in s.combat.blockers) if (s.combat.blockers[b] === c.id) delete s.combat.blockers[b]; L(s, ctrl, `§1 est retiré(e) du combat (§0).`, [me.key, c.key]); } break;
         case 'ExchangeControl': {
-          const cs = [...(p.Defined ? defd(p.Defined) : []), ...(p.ValidTgts ? defd('Targeted') : [])].map((o) => o.card).filter(onBf);
-          if (cs.length < 2) break; const [a, b] = cs; const ca = a.ctrl; a.ctrl = b.ctrl; b.ctrl = ca;
-          if (p.RememberExchanged) me.fgMem = (me.fgMem || []).concat([b.id]); // « that creature » = la cible échangée
-          L(s, ctrl, `§0 et §1 échangent de contrôleur.`, [a.key, b.key]); break;
+          const defined = (p.Defined ? defd(p.Defined) : []).map((o) => o.card).filter(onBf);
+          const picked = (p.ValidTgts ? defd('Targeted') : []).map((o) => o.card).filter(onBf);
+          const doExch = (a, b) => { if (!a || !b || a.id === b.id) return; const ca = a.ctrl; a.ctrl = b.ctrl; b.ctrl = ca;
+            if (p.RememberExchanged) me.fgMem = (me.fgMem || []).concat([b.id]); // « that creature » = la cible échangée
+            L(s, ctrl, `§0 et §1 échangent de contrôleur.`, [a.key, b.key]); };
+          // Cible choisie par un autre joueur que le contrôleur de la capacité (TargetingPlayer$ TriggeredCardController,
+          // Confusion in the Ranks) : « son contrôleur choisit un permanent qu'un autre joueur contrôle et qui partage
+          // un type de carte avec elle ». Le filtre est évalué ici, avec la carte déclencheuse.
+          if (!picked.length && defined.length && p.TargetingPlayer && !/^(?:You|Activator)$/i.test(String(p.TargetingPlayer))) {
+            const a = defined[0];
+            const tp = defd(p.TargetingPlayer).map((o) => o.pid).filter((q) => q && s.players[q])[0] || ctrl;
+            const own = p.TargetsWithDefinedController ? new Set(defd(p.TargetsWithDefinedController).map((o) => o.pid).filter(Boolean)) : null;
+            const shareFrom = p.TargetsWithSharedCardType ? defd(p.TargetsWithSharedCardType).map((o) => o.card).filter(Boolean) : [];
+            const TYPES = ['Artifact', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Instant', 'Sorcery', 'Battle', 'Kindred'];
+            const shares = (x, y) => TYPES.some((t) => isType(s.db, x, t) && isType(s.db, y, t));
+            const pool = bfCards(s).filter((c) => c && c.id !== a.id && fgValid(s, me, p.ValidTgts || 'Card', { card: c })
+              && (!own || own.has(c.ctrl)) && (!shareFrom.length || shareFrom.some((d) => shares(c, d))));
+            if (!pool.length) break;
+            if (pool.length === 1) { doExch(a, pool[0]); break; }
+            addPick(s, tp, `${St().cardName(s, me)} : ${pn(s, tp)} choisit un permanent à échanger avec §0`, pool.map((c) => c.id),
+              { op: 'fgExchTgt', aId: a.id, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key, 0,
+              pool.map((c) => St().cardName(s, c) + ' (' + pn(s, c.ctrl) + ')'));
+            return;
+          }
+          const cs = [...defined, ...picked];
+          if (cs.length < 2) break; doExch(cs[0], cs[1]); break;
         }
         case 'StoreSVar': { const c0 = cardOf(me.id) || me; c0.fgSv = Object.assign({}, c0.fgSv); if (p.Type === 'Number') c0.fgSv[p.SVar] = +p.Expression; else if (p.Type === 'Calculate') c0.fgSv[p.SVar] = fgAmount(s, it, sc, p.Expression, ctx); else { sc.svar.__store = 'Count$' + p.Expression; c0.fgSv[p.SVar] = fgAmount(s, it, sc, '__store', ctx); } break; }
         case 'UnlockDoor': { const rooms = (p.Choices ? bfCards(s).filter((x) => fgValid(s, me, p.Choices, { card: x })) : cards('Targeted').filter(onBf)).filter((x) => x.doors);
@@ -23460,6 +23485,9 @@
           else if (/^TriggeredCardController$/.test(String(nd.TargetingPlayer || '').trim())) tgtTCC = true; // la cible est choisie par le contrôleur de la carte déclencheuse (Pandemonium)
           // « flip a coin. When you win/lose the flip, … » : les branches Win/Lose sont des déclencheurs immédiats (ImmediateTrigger) — leurs cibles se choisissent à leur mise sur la pile, pas au déclenchement du FlipCoin.
           if (fgApi(nd) === 'FlipCoin' && ['WinSubAbility', 'LoseSubAbility'].some((sx) => { const nb = nd[sx] && fgNode(sc2, nd[sx]); return nb && fgApi(nb) === 'ImmediateTrigger'; })) imm = true;
+          // Cible choisie par un autre joueur que le contrôleur du déclencheur (TargetingPlayer$ TriggeredCardController,
+          // Confusion in the Ranks) : elle se demande à la résolution, pas dans la fenêtre du contrôleur de la capacité.
+          if (nd.DB === 'ExchangeControl' && nd.ValidTgts && nd.TargetingPlayer && !/^(?:You|Activator)$/i.test(String(nd.TargetingPlayer))) { deferT = true; break; }
           if (nd.ValidTgts) {
             // TargetMin$ 0 = « jusqu'à N cible(s) » / « n'importe quel nombre de cibles » : le déclencheur reste
             // sur la pile même sans cible légale (603.3b ne vise que les cibles exigées).
@@ -23482,7 +23510,7 @@
             if (any) anyN++; if (sn > sT) sT = sn; sumT += sn;
           }
           nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
-        deferT = firstAnyTO && anyAll; // liste à cocher à la résolution (TargetOnly) : seulement si TOUTES les cibles de la chaîne sont « n'importe quel nombre »
+        deferT = deferT || (firstAnyTO && anyAll); // liste à cocher à la résolution (TargetOnly) : seulement si TOUTES les cibles de la chaîne sont « n'importe quel nombre » (et conserver le report décidé plus haut : cible choisie par un autre joueur)
         tgtDefer = deferT; tgtChain = optChain;
         if (optChain) nT = optChain.reduce((aO, x) => aO + x.mx, 0);
         else if (deferT) nT = 0; else if (anyN > 0) { if (sumT > 0) nT = sumT; } else if (sT > nT) nT = sT; else if (imm && !sT) nT = 0;
@@ -23530,7 +23558,7 @@
       // entrante choisit la cible ET répond au « may » (OptionalDecider$ TriggeredCardController).
       if (item && (tgtTCC || String((t.fg || {}).OptionalDecider || '') === 'TriggeredCardController') && ctx.card) {
         const qTCC = (s.cards[ctx.card.id] || ctx.card).ctrl;
-        if (qTCC && s.players[qTCC]) { item.fgOptPid = qTCC; if (tgtTCC) item.retarget = qTCC; }
+        if (qTCC && s.players[qTCC]) { item.fgOptPid = qTCC; if (tgtTCC && !tgtDefer) item.retarget = qTCC; }
       }
       // « it deals 4 damage to target opponent chosen at random » (Knight Rampager) : la cible se tire au hasard
       // à la mise sur la pile (TargetsAtRandom$ True) — aucune question au joueur.
@@ -25190,6 +25218,16 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'fgExchTgt') { // cible d'un échange choisi par un autre joueur (ExchangeControl | TargetingPlayer$)
+      if (!(ch.options || []).includes(value)) return false;
+      const a = s.cards[o.aId], b = s.cards[value];
+      if (!a || !b || zoneOf(s, a.id) !== 'battlefield' || zoneOf(s, b.id) !== 'battlefield') return true;
+      const ca = a.ctrl; a.ctrl = b.ctrl; b.ctrl = ca;
+      const me = s.cards[o.srcId];
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit §0 : échange de contrôleur avec §1.`, [b.key, a.key]);
+      if (o.rest && me) { const fe = fgEntry(s, o.it); if (fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
+      return true;
+    }
     if (o.op === 'chooseKw') { // Greymond : capacités choisies à l'arrivée (deux questions successives)
       const c0 = s.cards[o.id]; if (!c0 || !(ch.options || []).includes(value)) return false;
       const lab = (k) => { const x2 = KW_FR[k] || k; return x2.charAt(0).toUpperCase() + x2.slice(1); };
