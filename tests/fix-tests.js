@@ -53584,5 +53584,73 @@ t('T-45 Power Armor : énergie à l’entrée, +3/+3 et pas de dégagement, entr
   }
   return true;
 });
+// Tellah, Great Sage : déclencheur Forge SpellCast (Card.nonCreature), SVar X = TriggeredCard$CastTotalManaSpent.
+// Jeton Héros à chaque sort non-créature ; 4+ manas dépensés → pioche 2 cartes ; 8+ → Tellah sacrifié et
+// autant de blessures à chaque adversaire ; un sort de créature ne déclenche rien.
+t('Tellah, Great Sage : jeton Héros, pioche à 4 manas, sacrifice et blessures à 8 manas', () => {
+  const key = k('Tellah, Great Sage');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const S1 = 'x:tellah-spell1', S4 = 'x:tellah-spell4', S8 = 'x:tellah-spell8';
+  const db2 = Object.assign({}, db, {
+    [S1]: { key: S1, name: 'Tellah Spell One', type: 'Sorcery', cost: '{1}', cmc: 1, text: 'You gain 1 life.' },
+    [S4]: { key: S4, name: 'Tellah Spell Four', type: 'Sorcery', cost: '{4}', cmc: 4, text: 'You gain 1 life.' },
+    [S8]: { key: S8, name: 'Tellah Spell Eight', type: 'Sorcery', cost: '{8}', cmc: 8, text: 'You gain 1 life.' },
+  });
+  const run = (spKey, taps, three) => {
+    const s = three ? H.game3(db2) : H.game(db2);
+    s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    for (let i = 0; i < 20; i++) H.add(s, 'A', k('Island'), 'library');
+    const sp = H.add(s, 'A', spKey, 'hand');
+    for (const l of H.lands(s, 'A', k('Mountain'), taps)) H.act(s, 'A', { type: 'tapMana', id: l });
+    const libBefore = s.players.A.zones.library.length;
+    H.act(s, 'A', { type: 'cast', id: sp, targets: [] });
+    H.resolve(s, 120);
+    const bfs = s.players.A.zones.battlefield.map((id) => s.db[s.cards[id].key].name);
+    const hero = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => s.db[c.key].name === 'Hero');
+    const hpt = hero ? MT.Rules.pt(s, hero) : null;
+    return {
+      tokens: bfs.filter((n) => n === 'Hero').length, heroPt: hpt ? hpt.p + '/' + hpt.t : null,
+      drawn: libBefore - s.players.A.zones.library.length,
+      tellahBf: bfs.includes('Tellah, Great Sage'),
+      tellahGy: s.players.A.zones.graveyard.some((id) => s.db[s.cards[id].key].name === 'Tellah, Great Sage'),
+      lifeA: s.players.A.life, lifeB: s.players.B.life, lifeC: s.players.C ? s.players.C.life : null,
+      manual: s.log.some((l) => l.kind === 'manual'),
+    };
+  };
+  // 1) 1 mana dépensé → jeton Héros 1/1 seulement (pas de pioche, Tellah reste, aucun dégât)
+  let r = run(S1, 1, false);
+  if (r.manual) return 'ligne ✋ au déclencheur (1 mana)';
+  if (r.tokens !== 1 || r.heroPt !== '1/1') return 'jeton Héros = ' + r.tokens + ' (' + r.heroPt + ') (1 jeton 1/1 attendu)';
+  if (r.drawn !== 0) return '1 mana dépensé → ' + r.drawn + ' carte(s) piochée(s) (0 attendue)';
+  if (!r.tellahBf || r.tellahGy) return 'Tellah déplacé hors du champ de bataille à 1 mana';
+  if (r.lifeB !== 20) return 'blessure infligée à un adversaire à 1 mana : B = ' + r.lifeB;
+  // 2) 4 manas dépensés → jeton + pioche de 2 cartes, Tellah reste
+  r = run(S4, 4, false);
+  if (r.manual) return 'ligne ✋ au déclencheur (4 manas)';
+  if (r.tokens !== 1) return 'jeton Héros à 4 manas = ' + r.tokens + ' (1 attendu)';
+  if (r.drawn !== 2) return '4 manas dépensés → ' + r.drawn + ' carte(s) piochée(s) (2 attendues)';
+  if (!r.tellahBf || r.tellahGy) return 'Tellah sacrifié dès 4 manas';
+  // 3) 8 manas dépensés (3 joueurs) → jeton + pioche 2 + Tellah sacrifié + 8 blessures à chaque adversaire
+  r = run(S8, 8, true);
+  if (r.manual) return 'ligne ✋ au déclencheur (8 manas)';
+  if (r.tokens !== 1 || r.drawn !== 2) return 'jeton/pioche à 8 manas = ' + r.tokens + '/' + r.drawn + ' (1/2 attendus)';
+  if (r.tellahBf || !r.tellahGy) return 'Tellah non sacrifié à 8 manas (BF ' + r.tellahBf + ', cimetière ' + r.tellahGy + ')';
+  if (r.lifeB !== 12 || r.lifeC !== 12) return 'blessures aux adversaires = ' + r.lifeB + '/' + r.lifeC + ' (12/12 attendus)';
+  // 4) Sort de créature → aucun déclenchement (pas de jeton)
+  {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const sp = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    for (const l of H.lands(s, 'A', k('Forest'), 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+    H.act(s, 'A', { type: 'cast', id: sp, targets: [] });
+    H.resolve(s, 120);
+    const tok = s.players.A.zones.battlefield.filter((id) => s.db[s.cards[id].key].name === 'Hero').length;
+    if (tok) return 'jeton créé pour un sort de créature : ' + tok;
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
