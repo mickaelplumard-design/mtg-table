@@ -22848,7 +22848,8 @@ t('Cayth, Famed Mechanist : fabrication 1 accordée aux autres créatures non-je
 
 // Chandra, Acolyte of Flame : la capacité 0 lance « Token ... | PumpKeywords$ Haste | AtEOT$ Sacrifice »
 // (deux Élémentaires 1/1 célérité, sacrifiés au début de la prochaine étape de fin). Token.AtEOT manquait
-// à FG_API.Token et n'était pas appliqué ; une valeur inconnue reste refusée.
+// à FG_API.Token et n'était pas appliqué ; une valeur inconnue reste refusée (Exile, lui, est géré :
+// Chandra, Flamecaller).
 t('Chandra, Acolyte of Flame : deux jetons Élémentaires avec célérité, sacrifiés à la fin du tour', () => {
   const FX = 'Name:Chandra, Acolyte of Flame\nA:AB$ PutCounterAll | Cost$ AddCounter<0/LOYALTY> | Planeswalker$ True | ValidCards$ Planeswalker.YouCtrl+Red | CounterType$ LOYALTY | CounterNum$ 1 | SpellDescription$ Put a loyalty counter on each red planeswalker you control.\nA:AB$ Token | Cost$ AddCounter<0/LOYALTY> | Planeswalker$ True | TokenAmount$ 2 | TokenScript$ r_1_1_elemental | TokenOwner$ You | AtEOT$ Sacrifice | PumpKeywords$ Haste | SpellDescription$ Create two 1/1 red Elemental creature tokens. They gain haste. Sacrifice them at the beginning of the next end step.\nA:AB$ Play | Cost$ SubCounter<2/LOYALTY> | Planeswalker$ True | ValidTgts$ Instant.YouCtrl+cmcLE3,Sorcery.YouCtrl+cmcLE3 | TgtZone$ Graveyard | Optional$ True | ReplaceGraveyard$ Exile | ValidSA$ Spell | SpellDescription$ You may cast target instant or sorcery card with mana value 3 or less from your graveyard. If that spell would be put into your graveyard, exile it instead.';
   const db2 = Object.assign({}, db, {
@@ -22859,9 +22860,9 @@ t('Chandra, Acolyte of Flame : deux jetons Élémentaires avec célérité, sacr
   const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
   if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
   // Valeur AtEOT non gérée : refus explicite (pas de faux progrès).
-  const dbRef = { x: { name: 'Carte test', type: 'Planeswalker', text: '', forge: 'Name:Carte test\nA:AB$ Token | AtEOT$ Exile | TokenScript$ r_1_1_elemental | SpellDescription$ test' } };
+  const dbRef = { x: { name: 'Carte test', type: 'Planeswalker', text: '', forge: 'Name:Carte test\nA:AB$ Token | AtEOT$ Hand | TokenScript$ r_1_1_elemental | SpellDescription$ test' } };
   const why = MT.Rules._fg.fgWhy(MT.Rules._fg.fgScript(dbRef.x, 'Carte test'), 'A#0');
-  if (why !== 'mode Token.AtEOT') return 'Token.AtEOT Exile aurait dû être refusé, refus = ' + JSON.stringify(why);
+  if (why !== 'mode Token.AtEOT') return 'Token.AtEOT Hand aurait dû être refusé, refus = ' + JSON.stringify(why);
   // Activation de la capacité 0 : deux jetons Élémentaires 1/1 célérité, sacrifice programmé.
   const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
   const ch = H.add(s, 'A', 'tchandra', 'battlefield');
@@ -22879,6 +22880,38 @@ t('Chandra, Acolyte of Flame : deux jetons Élémentaires avec célérité, sacr
   const ids = toks.map((t) => t.id);
   H.nextTurn(s);
   if (ids.some((id) => s.cards[id] || s.players.A.zones.battlefield.includes(id))) return 'les jetons Élémentaires survivent à la fin du tour';
+  return true;
+});
+
+// Chandra, Flamecaller : « +1 : Create two 3/1 red Elemental creature tokens with haste. Exile them at
+// the beginning of the next end step. » (Forge Token ... | AtEOT$ Exile). Token.AtEOT$ Exile était
+// refusé par fgWhy et aucun exil n'était programmé : les jetons restaient sur le champ de bataille.
+t('Chandra, Flamecaller : +1 crée deux Élémentaires 3/1 célérité, exilés à la fin du tour', () => {
+  const FX = 'Name:Chandra, Flamecaller\nA:AB$ Token | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | TokenAmount$ 2 | TokenScript$ r_3_1_elemental_haste | AtEOT$ Exile | SpellDescription$ Create two 3/1 red Elemental creature tokens with haste. Exile them at the beginning of the next end step.\nA:AB$ Discard | Cost$ AddCounter<0/LOYALTY> | Planeswalker$ True | Defined$ You | Mode$ Hand | RememberDiscarded$ True | SubAbility$ DBDraw | SpellDescription$ Discard all the cards in your hand, then draw that many cards plus one.\nSVar:DBDraw:DB$ Draw | NumCards$ Y | Defined$ You | SubAbility$ DBCleanup\nSVar:Y:Remembered$Amount/Plus.1\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nA:AB$ DamageAll | Cost$ SubCounter<X/LOYALTY> | NumDmg$ X | ValidCards$ Creature | Planeswalker$ True | Ultimate$ True | ValidDescription$ each creature. | SpellDescription$ CARDNAME deals X damage to each creature.\nSVar:X:Count$xPaid';
+  const db2 = Object.assign({}, db, {
+    tflame: { key: 'tflame', name: 'Chandra, Flamecaller', type: 'Legendary Planeswalker — Chandra', cost: '{4}{R}{R}', cmc: 6, loyalty: '4',
+      text: '+1: Create two 3/1 red Elemental creature tokens with haste. Exile them at the beginning of the next end step.\n0: Discard all the cards in your hand, then draw that many cards plus one.\n−X: Chandra deals X damage to each creature.', forge: FX },
+  });
+  const cov = MT.Rules.coverage(db2, 'tflame');
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ch = H.add(s, 'A', 'tflame', 'battlefield');
+  s.cards[ch].counters['loyauté'] = 4; MT.Rules.sba(s);
+  const idx = MT.Rules.info(db2, s.cards[ch]).acts.findIndex((a) => /Elemental creature tokens/i.test(a.effect));
+  if (idx < 0) return 'capacité des jetons introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: ch, idx });
+  H.resolve(s, 20);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && c.ctrl === 'A' && MT.Rules.isType(s, c, 'Elemental'));
+  if (toks.length !== 2) return 'jetons Élémentaires = ' + toks.length + ' (2 attendus)';
+  for (const tk of toks) {
+    if (!MT.Rules.kwOf(s, tk).haste) return 'un jeton Élémentaire n’a pas la célérité';
+    if (!tk.eotExile) return 'le jeton ne sera pas exilé à la fin du tour';
+  }
+  const ids = toks.map((t) => t.id);
+  H.nextTurn(s);
+  if (ids.some((id) => s.cards[id] || s.players.A.zones.battlefield.includes(id))) return 'les jetons Élémentaires survivent à la fin du tour';
+  if (!s.log.some((l) => /exilé\(e\) à la fin du tour/i.test(l.msg || ''))) return 'le journal ne montre pas l’exil de fin de tour';
   return true;
 });
 

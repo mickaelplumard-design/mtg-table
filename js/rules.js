@@ -11097,11 +11097,12 @@
       if (p.Activator != null && !/^(Player|You)$/.test(p.Activator)) return 'param ' + api + '.Activator';
       // Animate.AtEOT : seules la fin de tour « sacrifice » (Sneak Attack) et « exile » (Molten Echoes) sont exécutées
       if (api === 'Animate' && p.AtEOT != null && !/^(Sacrifice|Exile)$/.test(p.AtEOT)) return 'mode Animate.AtEOT';
-      // Token.AtEOT : « sacrifice à la prochaine étape de fin » (Chandra, Acolyte of Flame) et
-      // « exile à la fin du combat » (Kari Zev, Skyship Raider ; Geist of Saint Traft)
+      // Token.AtEOT : « sacrifice à la prochaine étape de fin » (Chandra, Acolyte of Flame),
+      // « exil à la prochaine étape de fin » (Chandra, Flamecaller) et « exil à la fin du combat »
+      // (Kari Zev, Skyship Raider ; Geist of Saint Traft) sont exécutés.
       // AtEOT$ Exile avec condition (Tilonalli's Summoner : « exile those tokens unless you have the city's blessing ») :
       // la condition est un SVar évalué à la prochaine étape de fin.
-      if (api === 'Token' && p.AtEOT != null && !/^(Sacrifice|ExileCombat)$/i.test(p.AtEOT) && !(p.AtEOT === 'Exile' && p.AtEOTCondition && fgAmountOk(sc, p.AtEOTCondition))) return 'mode Token.AtEOT';
+      if (api === 'Token' && p.AtEOT != null && !/^(Sacrifice|ExileCombat)$/i.test(p.AtEOT) && !(p.AtEOT === 'Exile' && (!p.AtEOTCondition || fgAmountOk(sc, p.AtEOTCondition)))) return 'mode Token.AtEOT';
       // ChangeZone.AtEOT : seul « Hand » est exécuté (« Return that creature to your hand at the beginning
       // of the next end step » — Ilharg) ; les autres fins de tour restent bloquées plutôt que comptées à moitié.
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
@@ -13242,6 +13243,7 @@
           if (p.AtEOT === 'Sacrifice') for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // « Sacrifice them at the beginning of the next end step. » (Chandra, Acolyte of Flame)
           if (/^ExileCombat$/i.test(String(p.AtEOT || ''))) for (const id of made) { s.delayed = (s.delayed || []).concat({ ecombat: true, id, from: 'battlefield', to: 'exile', key: me.key }); L(s, ctrl, `§0 sera exilé(e) à la fin du combat (§1).`, [s.cards[id].key, me.key]); } // « Exile that token at end of combat. » (Kari Zev ; Geist of Saint Traft)
           if (p.AtEOT === 'Exile' && p.AtEOTCondition) for (const id of made) { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'exile', key: me.key, eotCond: p.AtEOTCondition, srcId: me.id, pid: ctrl }); L(s, ctrl, `§0 sera exilé(e) au début de la prochaine étape de fin, sauf condition remplie (§1).`, [s.cards[id].key, me.key]); } // Tilonalli's Summoner
+          if (p.AtEOT === 'Exile' && !p.AtEOTCondition) for (const id of made) s.cards[id].eotExile = true; // « Exile them at the beginning of the next end step. » (Chandra, Flamecaller)
           if (p.WithCountersType) { const cn = amt('WithCountersAmount') || 0;
             if (cn > 0) for (const id of made) for (const ck of fgCtrNames(p.WithCountersType)) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); } }
           break;
