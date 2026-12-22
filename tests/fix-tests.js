@@ -53271,5 +53271,87 @@ Oracle:You gain 1 life.`,
   if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
   return true;
 });
+// 1192. Spell Queller : le sort exilé est retenu, puis son propriétaire peut le lancer gratuitement à sa sortie.
+// Forge : ChangeZone (TargetType$ Spell, ValidTgts$ Card.cmcLE4, Origin$ Stack, RememberChanged$ True) →
+// Play (Defined$ Remembered.ExiledWithSource, Controller$ RememberedOwner, WithoutManaCost$ True, Optional$ True,
+// ConditionCheckSVar$ X = Remembered$Amount) → Bookkeeping ForgetObjects.
+t("Spell Queller : sort exilé retenu, puis lançable gratuitement par son propriétaire à la sortie du champ", () => {
+  const key = 'test:queller';
+  const db2 = Object.assign({}, db);
+  db2[key] = {
+    key, name: 'Spell Queller', nameFr: null, img: null, type: 'Creature — Spirit',
+    text: "Flash\nFlying\nWhen this creature enters, exile target spell with mana value 4 or less.\nWhen this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+    cost: '{1}{W}{U}', cmc: 3, power: '2', toughness: '3', layout: 'normal', faces: null,
+    forge: "Name:Spell Queller\nManaCost:{1}{W}{U}\nTypes:Creature Spirit\nPT:2/3\nK:Flash\nK:Flying\n" +
+      "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When CARDNAME enters, exile target spell with mana value 4 or less.\n" +
+      "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigPlay | TriggerDescription$ When CARDNAME leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.\n" +
+      "SVar:TrigExile:DB$ ChangeZone | TargetType$ Spell | ValidTgts$ Card.cmcLE4 | TgtZone$ Stack | Origin$ Stack | Destination$ Exile | IsCurse$ True | TgtPrompt$ Choose target spell with mana value 4 or less | RememberChanged$ True\n" +
+      "SVar:TrigPlay:DB$ Play | Defined$ Remembered.ExiledWithSource | Controller$ RememberedOwner | ValidSA$ Spell | WithoutManaCost$ True | Optional$ True | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ1 | SubAbility$ DBCleanup\n" +
+      "T:Mode$ ChangesZone | Origin$ Exile | Destination$ Any | Static$ True | ValidCard$ Card.IsRemembered+ExiledWithSource | Execute$ DBForget\n" +
+      "SVar:DBForget:DB$ Bookkeeping | ForgetObjects$ TriggeredCard\n" +
+      "SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:X:Remembered$Amount",
+  };
+  // Bob (B) lance une créature, Micka (A) répond avec Spell Queller ; le sort de Queller se résout → déclencheur en attente de cible.
+  const preparer = (nom) => {
+    const s = H.game(db2); s.phase = 'game';
+    for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+    const sort = H.add(s, 'B', k(nom || 'Grizzly Bears'), 'hand');
+    H.act(s, 'B', { type: 'cast', id: sort, free: true });
+    s.prio = { pid: 'A', passed: [] };
+    const sq = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id: sq, free: true });
+    H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+    const tr = (s.stack || []).find((x) => x.trig && x.key === key);
+    const sp = (s.stack || []).find((x) => x.kind === 'spell' && x.cardId === sort);
+    return { s, sq, sort, tr, sp };
+  };
+  // 1) Le sort ciblé est exilé, retenu par la source et lié à elle.
+  {
+    const { s, sq, sort, tr, sp } = preparer();
+    if (!tr || !sp) return 'déclencheur ou sort adverse absent';
+    if (MT.Rules.tgtCands(s, 'A', tr.sid, []).length !== 1) return 'la cible (sort de valeur de mana 2) n’est pas proposée';
+    H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ sid: sp.sid }] });
+    H.resolve(s);
+    if (H.zone(s, sort) !== 'exile') return 'le sort n’est pas exilé : ' + H.zone(s, sort);
+    if (!(s.cards[sq].fgMem || []).includes(sort)) return 'carte exilée non retenue (RememberChanged)';
+    if (s.cards[sort].exBy !== sq) return 'carte exilée non liée à la source (ExiledWithSource)';
+    // 2) Sortie du champ : la question est posée au PROPRIÉTAIRE de la carte (Bob) ; il accepte → lancement gratuit.
+    MT.Rules.dealDamage(s, s.cards[sq], 'A', s.cards[sq], 5, false); MT.Rules.sba(s);
+    for (let i = 0; i < 20 && (s.stack || []).length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch) return 'aucune question au propriétaire à la sortie de Spell Queller';
+    if (ch.pid !== 'B') return 'question posée à ' + ch.pid + ' (propriétaire B attendu)';
+    const y0 = H.yes; H.yes = true; H.resolve(s); H.yes = y0;
+    if (H.zone(s, sort) !== 'battlefield') return 'la carte exilée aurait dû être lancée gratuitement : ' + H.zone(s, sort);
+    if (s.cards[sort].ctrl !== 'B') return 'la créature revient sous le contrôle de ' + s.cards[sort].ctrl + ' (B attendu)';
+    if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  }
+  // 3) Refus du propriétaire : la carte reste en exil.
+  {
+    const { s, sq, sort, tr, sp } = preparer();
+    H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ sid: sp.sid }] });
+    H.resolve(s);
+    MT.Rules.dealDamage(s, s.cards[sq], 'A', s.cards[sq], 5, false); MT.Rules.sba(s);
+    const y0 = H.yes; H.yes = false; H.resolve(s); H.yes = y0;
+    if (H.zone(s, sort) !== 'exile') return 'refus : la carte a quitté l’exil (' + H.zone(s, sort) + ')';
+  }
+  // 4) Valeur de mana > 4 : le sort n'est pas une cible légale (ValidTgts$ Card.cmcLE4 s'applique aux sorts de la pile).
+  {
+    const { s, sort, tr } = preparer('Surrak Dragonclaw');
+    if (tr) return 'un déclencheur en attente de cible avec un sort de valeur de mana 5 sur la pile';
+    if (!H.log(s, 12).some((m) => /aucune cible légale/.test(m))) return 'déclencheur aurait dû être ignoré faute de cible légale';
+    H.resolve(s);
+    if (H.zone(s, sort) === 'exile') return 'un sort de valeur de mana 5 a été exilé';
+  }
+  // 5) Le ciblage appartient au DÉCLENCHEUR : la carte (créature, flash) se lance sans cible, pile vide comprise.
+  {
+    const s = H.game(db2); s.phase = 'game';
+    const sq = H.add(s, 'A', key, 'hand');
+    const chk = MT.Rules.castCheck(s, 'A', sq, { free: true });
+    if (!chk.ok) return 'Spell Queller refusé sur une pile vide : ' + chk.why;
+  }
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

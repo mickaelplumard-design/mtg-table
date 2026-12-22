@@ -7208,7 +7208,11 @@
       let vtg0 = '', ttype = '';
       try { const sc0 = fgScript(txtDb(s.db, c), i.name); const sp0 = sc0 && sc0.abil.filter((x) => x.SP);
         if (sp0 && sp0.length === 1) { vtg0 = String(sp0[0].ValidTgts || ''); ttype = String(sp0[0].TargetType || ''); } } catch (e) { /* pas de script */ }
-      const tAll = String(i.text || '') + ' ' + vtg0;
+      // Le texte de la carte ne compte que pour un éphémère ou un rituel : sur un permanent (Spell Queller,
+      // créature avec flash : « When this creature enters, exile target spell… »), la cible appartient à
+      // une capacité déclenchée, pas au sort — le texte annonçait « target spell » et la carte était refusée
+      // sur une pile vide. Le ValidTgts/TargetType du nœud A:SP$ (vrai sort) reste lu pour tous les types.
+      const tAll = (/\b(?:Instant|Sorcery)\b/.test(i.type) ? String(i.text || '') : '') + ' ' + vtg0;
       // « TargetType$ Spell » du script : le texte peut être en français (« Contrecarrez un sort ciblé »)
       // Proximité exigée : « Whenever you cast a creature spell » (Champions of the Perfect) ne cible rien
       // « Replace the target of a spell or ability… » (Untimely Malfunction) ne vise RIEN sur la pile :
@@ -7225,7 +7229,10 @@
       let onlySpell = /^Spell$/i.test(ttype) || (tgNoun('spells?').test(tTg) && !tgStackAbil0 && !tgNoun('abilities?').test(tTg));
       let wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || tgStackAbil0 || tgNoun('abilities?').test(tTg));
       // Repli sur le texte seul : script absent ou carte avec plusieurs capacités (le contresort restait jouable pile vide)
-      if (!onlySpell && !wantAbil) {
+      // Seulement pour un éphémère ou un rituel : sur un permanent, « When this creature enters, exile target spell… »
+      // (Spell Queller) ou « {U}, Sacrifice : counter target spell » décrit une capacité, pas une cible du SORT —
+      // le permanent se lance sans cible et était refusé à tort sur une pile vide.
+      if (!onlySpell && !wantAbil && /\b(?:Instant|Sorcery)\b/.test(i.type)) {
         const tx0 = String(i.text || '').trim();
         if (/^(?:contrecarrez|counter target)\b[^.]*\b(?:sort|spell)\b/i.test(tx0) && !/\b(?:capacité|ability)\b/i.test(tx0)) onlySpell = true;
         else if (/^(?:contrecarrez|counter target)\b[^.]*\b(?:capacité|ability)\b/i.test(tx0)) wantAbil = true;
@@ -9452,10 +9459,16 @@
       return true;
     });
   }
+  // « Defined$ Remembered.<filtre> » (Spell Queller : Remembered.ExiledWithSource) : le filtre Forge porte sur
+  // les cartes retenues par la source ; écrit sans type (« ExiledWithSource »), il se lit « Card.<filtre> ».
+  const FG_REMTY = /^(?:Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Basic|Snow|Token|Equipment|Aura|Vehicle|SpellAbility)$/;
+  const fgRemSpec = (f) => FG_REMTY.test(String(f).split(/[.,+]/)[0].trim()) ? String(f) : 'Card.' + String(f);
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (sx === 'Targeted.nonVehicle') return true;
     if (sx === 'OriginalHost') return true; // « Defined$ OriginalHost » (Grothama) : la carte qui a accordé le déclencheur
+    // « Defined$ Remembered.ExiledWithSource » (Spell Queller) : parmi les cartes retenues, celles qui passent le filtre
+    if (/^Remembered\.[A-Za-z0-9_+.-]+$/.test(sx)) return fgKnown(fgRemSpec(sx.slice(11)));
     if (/^ValidStack /.test(sx)) return fgStackSpecOk(sx.replace(/^ValidStack /, ''));
     const mTF = /^Targeted\.(.+)$/.exec(sx); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible, si c'est une créature
     if (mTF) return fgKnown(mTF[1]);
@@ -13304,6 +13317,13 @@
           }
           // « RememberObjects$ TriggeredDefendingPlayer » (Territorial Hellkite) : retenir le joueur défendu par
           // l'attaquant déclencheur (ou une carte) pour la suite (« Player.Opponent+!IsRemembered »).
+          // « ForgetObjects$ TriggeredCard » (Spell Queller) : la carte retenue a quitté la zone, elle n'est plus retenue
+          if (p.ForgetObjects) {
+            const hostF = cardOf(me.id) || me;
+            const idsF = defd(p.ForgetObjects).map((o) => o.card && o.card.id).filter(Boolean);
+            if (idsF.length) { hostF.fgMem = (hostF.fgMem || []).filter((x) => !idsF.includes(x)); me.fgMem = hostF.fgMem; }
+          }
+          // « RememberObjects$ Imprinted » (Rakdos, the Showstopper) : retient l'objet désigné pour la suite de la chaîne
           if (p.RememberObjects) {
             for (const o of defd(p.RememberObjects)) {
               if (o.pid && s.players[o.pid]) {
