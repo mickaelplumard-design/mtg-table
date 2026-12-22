@@ -50760,5 +50760,43 @@ t('Friday — Taster of Wares : révélation X par l’adversaire, exil choisi, 
   return true;
 });
 
+// Friday : Tectonic Instability — « Whenever a land enters, tap all lands its controller controls. » Le filtre
+// Forge « TriggeredCard.sharesControllerWith+Land » (les cartes qui partagent le contrôleur de celle du
+// déclencheur) est reconnu : quand un terrain entre, les terrains de SON contrôleur s'engagent, pas les autres.
+t('Friday : Tectonic Instability — TriggeredCard.sharesControllerWith (terrains du contrôleur du déclencheur)', () => {
+  const key = 't-tectonic-instability';
+  const forge = 'Name:Tectonic Instability\n'
+    + 'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Land | TriggerZones$ Battlefield | Execute$ TrigTap | TriggerDescription$ Whenever a land enters, tap all lands its controller controls.\n'
+    + 'SVar:TrigTap:DB$ TapAll | ValidCards$ TriggeredCard.sharesControllerWith+Land\n'
+    + 'SVar:NonStackingEffect:True';
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Tectonic Instability', type: 'Enchantment', cost: '{2}{R}', cmc: 3,
+      text: 'Whenever a land enters, tap all lands its controller controls.', forge },
+  });
+  const cov = MT.Rules.coverage(db2, key);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length)
+    return 'couverture non vide : ' + JSON.stringify([cov.manual, cov.trigUnknown, cov.other]);
+  const s = H.game(db2);
+  H.add(s, 'A', key, 'battlefield');
+  const a1 = H.add(s, 'A', k('Plains'), 'battlefield');
+  const a2 = H.add(s, 'A', k('Island'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Island'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Plains'), 'battlefield');
+  // Terrain posé par B : les terrains de B s'engagent, ceux de A restent dégagés
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[b2], pid: 'B', from: 'hand', to: 'battlefield' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  if (!s.cards[b1].tapped || !s.cards[b2].tapped) return 'terrains de B non engagés : ' + s.cards[b1].tapped + '/' + s.cards[b2].tapped;
+  if (s.cards[a1].tapped || s.cards[a2].tapped) return 'les terrains de A ont été engagés par le terrain de B';
+  // Terrain posé par A : seuls les terrains de A s'engagent (on dégage d'abord ceux de B)
+  s.cards[b1].tapped = false; s.cards[b2].tapped = false;
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[a1], pid: 'A', from: 'hand', to: 'battlefield' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé pour A';
+  H.resolve(s);
+  if (!s.cards[a1].tapped || !s.cards[a2].tapped) return 'terrains de A non engagés : ' + s.cards[a1].tapped + '/' + s.cards[a2].tapped;
+  if (s.cards[b1].tapped || s.cards[b2].tapped) return 'les terrains de B ont été engagés par le terrain de A';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
