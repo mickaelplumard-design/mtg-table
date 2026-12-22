@@ -9707,6 +9707,7 @@
     { const m = base.match(/^TriggeredObject\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Captain Marvel, Apex Avenger
     if (base === 'TargetedObjectsDistinct$Amount' || /^TargetedObjectsDistinct\$Valid (.+)$/.test(base)) { const m = base.match(/^TargetedObjectsDistinct\$Valid (.+)$/); return !m || fgKnown(m[1]); } // cibles distinctes d'un sort (Battlefield Thaumaturge, Hinata)
     if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
+    { const m = base.match(/^TriggerObjectsCurrentCastSpells\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Sentinel Tower : sorts du tour lancés avant le sort déclencheur
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (base === 'TriggeredPlayer$NumPowerSurgeLands') return true; // Power Surge : terrains non engagés du joueur actif au début du tour

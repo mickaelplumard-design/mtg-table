@@ -53214,5 +53214,62 @@ K:Crew:1`,
   if (R.activateCheck(s3, 'A', id3, 0).ok) return 'sans script Forge : Exhaust activable deux fois';
   return true;
 });
+// 1187. Sentinel Tower : « Whenever an instant or sorcery spell is cast during your turn, CARDNAME deals damage
+// to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn. »
+// SVar X = TriggerObjectsCurrentCastSpells$Valid Sorcery,Instant : les sorts du tour lancés AVANT celui-ci.
+t("Sentinel Tower : blessures = 1 + les éphémères/rituels lancés avant ce sort ce tour-ci", () => {
+  const sent = {
+    key: 'test:sent', name: 'Sentinel Tower', nameFr: null, img: null,
+    type: 'Artifact',
+    text: 'Whenever an instant or sorcery spell is cast during your turn, this artifact deals damage to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn.',
+    cost: '{4}', cmc: 4, power: null, toughness: null, layout: 'normal', faces: null,
+    forge: `Name:Sentinel Tower
+ManaCost:4
+Types:Artifact
+T:Mode$ SpellCast | ValidCard$ Instant,Sorcery | Execute$ TrigDmg | PlayerTurn$ True | TriggerZones$ Battlefield | TriggerDescription$ Whenever an instant or sorcery spell is cast during your turn, CARDNAME deals damage to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn.
+SVar:TrigDmg:DB$ DealDamage | ValidTgts$ Any | NumDmg$ X
+SVar:X:TriggerObjectsCurrentCastSpells$Valid Sorcery,Instant
+Oracle:Whenever an instant or sorcery spell is cast during your turn, this artifact deals damage to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn.`,
+  };
+  const charm = {
+    key: 'test:charmIS', name: 'Test Charme', nameFr: null, img: null, type: 'Instant',
+    text: 'You gain 1 life.', cost: '{R}', cmc: 1, power: null, toughness: null, layout: 'normal', faces: null,
+    forge: `Name:Test Charme
+ManaCost:R
+Types:Instant
+A:SP$ GainLife | LifeAmount$ 1 | SpellDescription$ You gain 1 life.
+Oracle:You gain 1 life.`,
+  };
+  const db2 = Object.assign({}, db); db2[sent.key] = sent; db2[charm.key] = charm;
+  const s = H.game(db2);
+  H.add(s, 'A', 'test:sent', 'battlefield');
+  const i1 = H.add(s, 'A', 'test:charmIS', 'hand');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const i2 = H.add(s, 'A', 'test:charmIS', 'hand');
+  MT.Rules.sba(s);
+  // lance un sort et règle le déclencheur de Sentinel Tower sur B
+  const castAndResolve = (id) => {
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    let tr = null;
+    for (let i = 0; i < 8 && !tr; i++) {
+      tr = s.stack.find((x) => x.key === 'test:sent') || null;
+      if (!tr) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    if (!tr) return null;
+    if (tr.needT) H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ pid: 'B' }] });
+    H.resolve(s);
+    return true;
+  };
+  // 1er éphémère : aucun sort avant lui → 1 + 0 = 1 blessure
+  if (!castAndResolve(i1)) return 'déclencheur absent au 1er éphémère';
+  if (s.players.B.life !== 19) return '1er éphémère : B a ' + s.players.B.life + ' PV (19 attendu, 1 blessure)';
+  // une créature lancée entre-temps ne compte pas dans les éphémères/rituels
+  H.act(s, 'A', { type: 'cast', id: bears, free: true }); H.resolve(s);
+  // 2e éphémère : un éphémère avant lui → 1 + 1 = 2 blessures
+  if (!castAndResolve(i2)) return 'déclencheur absent au 2e éphémère';
+  if (s.players.B.life !== 17) return '2e éphémère : B a ' + s.players.B.life + ' PV (17 attendus, 2 blessures)';
+  if (s.log.some((l) => l.kind === 'manual' || /✋/.test(l.msg))) return 'ligne « à faire à la main » dans le journal';
+  return true;
+});
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
