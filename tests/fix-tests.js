@@ -53967,5 +53967,195 @@ t("Urza, Chief Artificer : affinité pour les créatures-artefacts (coût rédui
   if (H.zone(s2, id2) === 'battlefield') return 'lancé avec 4 manas sans aucune créature-artefact (coût {3}{W}{U}{B} non réduit)';
   return true;
 });
+// Vexing Shusher : « {R/G} : Target spell can't be countered. » — capacité Forge Effect + ReplacementEffects
+// (TargetType/RememberObjects$ TargetedSource) : le sort ciblé devient incontrable, l'effet tombe quand il
+// quitte la pile (ForgetOnMoved$ Stack), et la carte elle-même reste incontrable.
+t("Vexing Shusher : la capacité {R/G} rend le sort ciblé incontrable, et la carte elle-même ne peut pas être contrecarrée", () => {
+  const shKey = 'test:vexing-shusher';
+  const forge = [
+    'Name:Vexing Shusher',
+    'ManaCost:R/G R/G',
+    'Types:Creature Goblin Shaman',
+    'PT:2/2',
+    "R:Event$ Counter | ValidCard$ Card.Self | ValidSA$ Spell | Layer$ CantHappen | Description$ This spell can't be countered.",
+    "A:AB$ Effect | Cost$ RG | ReplacementEffects$ AntiMagic | RememberObjects$ TargetedSource | ForgetOnMoved$ Stack | ValidTgts$ Card | TgtZone$ Stack | TargetType$ Spell | SpellDescription$ Target spell can't be countered.",
+    "SVar:AntiMagic:Event$ Counter | ValidCard$ Card.IsRemembered | ValidSA$ Spell | Layer$ CantHappen | Description$ This spell can't be countered.",
+  ].join('\n');
+  const db2 = Object.assign({}, db, {
+    [shKey]: { name: 'Vexing Shusher', type: 'Creature — Goblin Shaman', cost: '{R/G}{R/G}', cmc: 2, power: '2', toughness: '2',
+      text: "This spell can't be countered.\n{R/G}: Target spell can't be countered.", forge },
+  });
+  const cov = MT.Rules.coverage(db2, shKey);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // 1) sort protégé par la capacité : le contresort adverse échoue, le sort se résout
+  const s = H.game(db2);
+  const sh = H.add(s, 'A', shKey, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  for (const lk of ['Forest', 'Wastes', 'Mountain']) { const l = H.add(s, 'A', k(lk), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  H.act(s, 'A', { type: 'cast', id: bear });
+  const sp = s.stack.find((x) => x.cardId === bear);
+  if (!sp) return 'le sort de créature n’est pas sur la pile';
+  const chk = MT.Rules.activateCheck(s, 'A', sh, 0);
+  if (!chk.ok) return 'la capacité {R/G} doit être activable : ' + JSON.stringify(chk.why);
+  // B répond d'abord par un contresort, puis A active la capacité EN RÉPONSE : elle se résout avant le contresort
+  H.act(s, 'A', { type: 'pass' });
+  const cs = H.add(s, 'B', k('Counterspell'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: cs, free: true });
+  const csi = s.stack.find((x) => x.cardId === cs);
+  if (!csi) return 'le contresort témoin n’est pas sur la pile';
+  H.act(s, 'B', { type: 'setTargets', sid: csi.sid, targets: [{ sid: sp.sid }] });
+  H.act(s, 'B', { type: 'pass' });
+  H.act(s, 'A', { type: 'activate', id: sh, idx: 0 });
+  const ab = s.stack.find((x) => x.kind === 'ability' && x.srcId === sh);
+  if (!ab || !ab.needT) return 'la capacité n’est pas sur la pile avec sa cible à choisir';
+  const cands = MT.Rules.tgtCands(s, 'A', ab.sid, 0);
+  if (!cands.some((t) => t.sid === sp.sid) || cands.some((t) => !t.sid || t.sid === ab.sid)) return 'seuls les sorts sur la pile doivent être proposés : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: ab.sid, targets: [{ sid: sp.sid }] });
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'battlefield') return 'le sort protégé a quand même été contrecarré : ' + H.zone(s, bear);
+  if (H.zone(s, cs) !== 'graveyard') return 'le contresort doit être au cimetière : ' + H.zone(s, cs);
+  if ((s.fgEmb || []).length) return 'l’emblème du remplacement devait disparaître après la sortie de pile : ' + s.fgEmb.length;
+  // 2) témoin : sans la capacité, le même contresort contrecarre le sort
+  const s2 = H.game(db2);
+  H.add(s2, 'A', shKey, 'battlefield');
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  for (const lk of ['Forest', 'Wastes']) { const l = H.add(s2, 'A', k(lk), 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id: l }); }
+  H.act(s2, 'A', { type: 'cast', id: bear2 });
+  H.act(s2, 'A', { type: 'pass' });
+  const sp2 = s2.stack.find((x) => x.cardId === bear2);
+  const cs2 = H.add(s2, 'B', k('Counterspell'), 'hand');
+  H.act(s2, 'B', { type: 'cast', id: cs2, free: true });
+  H.act(s2, 'B', { type: 'setTargets', sid: s2.stack.find((x) => x.cardId === cs2).sid, targets: [{ sid: sp2.sid }] });
+  H.resolve(s2);
+  if (H.zone(s2, bear2) !== 'graveyard') return 'témoin : sans la capacité, le contresort doit contrecarrer (zone ' + H.zone(s2, bear2) + ')';
+  // 3) la carte elle-même : « This spell can't be countered »
+  const s3 = H.game(db2);
+  const sh3 = H.add(s3, 'A', shKey, 'hand');
+  for (const lk of ['Mountain', 'Forest']) { const l = H.add(s3, 'A', k(lk), 'battlefield'); H.act(s3, 'A', { type: 'tapMana', id: l }); }
+  H.act(s3, 'A', { type: 'cast', id: sh3 });
+  H.act(s3, 'A', { type: 'pass' });
+  const sp3 = s3.stack.find((x) => x.cardId === sh3);
+  if (!sp3) return 'Vexing Shusher n’est pas sur la pile';
+  const cs3 = H.add(s3, 'B', k('Counterspell'), 'hand');
+  H.act(s3, 'B', { type: 'cast', id: cs3, free: true });
+  H.act(s3, 'B', { type: 'setTargets', sid: s3.stack.find((x) => x.cardId === cs3).sid, targets: [{ sid: sp3.sid }] });
+  H.resolve(s3);
+  return H.zone(s3, sh3) === 'battlefield' || 'Vexing Shusher a été contrecarré : ' + H.zone(s3, sh3);
+});
+// Vraska the Unseen : +1 « Until your next turn, whenever a creature deals combat damage to CARDNAME, destroy
+// that creature » (déclencheur Forge accordé d'une durée qui traverse la fin de tour), −3 destruction ciblée,
+// −7 trois jetons Assassin (script Forge trouvé par le texte) dont « that player loses the game » frappe le
+// joueur blessé, pas le contrôleur.
+t("Vraska the Unseen : le déclencheur du +1 dure jusqu'au prochain tour et les jetons Assassin font perdre le joueur blessé", () => {
+  const vrKey = 'test:vraska-unseen';
+  const forge = [
+    'Name:Vraska the Unseen',
+    'A:AB$ Animate | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | Defined$ Self | Triggers$ TrigVraska | Duration$ UntilYourNextTurn | SpellDescription$ Until your next turn, whenever a creature deals combat damage to CARDNAME, destroy that creature.',
+    'SVar:TrigVraska:Mode$ DamageDone | ValidSource$ Creature | ValidTarget$ Card.Self | TriggerZones$ Battlefield | CombatDamage$ True | Execute$ VraskaGaze | TriggerDescription$ Until your next turn, whenever a creature deals combat damage to CARDNAME, destroy that creature.',
+    'SVar:VraskaGaze:DB$ Destroy | Defined$ TriggeredSourceLKICopy',
+    'A:AB$ Destroy | Cost$ SubCounter<3/LOYALTY> | Planeswalker$ True | ValidTgts$ Permanent.nonLand | SpellDescription$ Destroy target nonland permanent.',
+    'A:AB$ Token | Cost$ SubCounter<7/LOYALTY> | Planeswalker$ True | Ultimate$ True | TokenAmount$ 3 | TokenScript$ b_1_1_assassin_lose_con | TokenOwner$ You | SpellDescription$ Create three 1/1 black Assassin creature tokens with "Whenever this token deals combat damage to a player, that player loses the game."',
+  ].join('\n');
+  const text = '+1: Until your next turn, whenever a creature deals combat damage to Vraska, destroy that creature.\n' +
+    '−3: Destroy target nonland permanent.\n' +
+    '−7: Create three 1/1 black Assassin creature tokens with "Whenever this token deals combat damage to a player, that player loses the game."';
+  const db2 = Object.assign({}, db, { [vrKey]: { name: 'Vraska the Unseen', type: 'Legendary Planeswalker — Vraska', cost: '{2}{B}{G}', cmc: 4, loyalty: '5', power: null, toughness: null, text, forge } });
+  const cov = MT.Rules.coverage(db2, vrKey);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // 1) +1 : marqueur loyauté, déclencheur posé SANS être limité à la fin de tour
+  const s = H.game(db2);
+  const vr = H.add(s, 'A', vrKey, 'battlefield');
+  s.cards[vr].counters = { 'loyauté': 5 };
+  if (!MT.Rules.activateCheck(s, 'A', vr, 0).ok) return 'le +1 doit être activable';
+  H.act(s, 'A', { type: 'activate', id: vr, idx: 0 });
+  H.resolve(s);
+  if ((s.cards[vr].counters['loyauté'] || 0) !== 6) return 'le +1 doit ajouter un marqueur loyauté : ' + JSON.stringify(s.cards[vr].counters);
+  if (!(s.cards[vr].fgTrig || []).length) return 'le +1 doit accorder un déclencheur';
+  if (s.cards[vr].fgTrigEot) return 'le déclencheur « jusqu’à ton prochain tour » ne doit pas être marqué pour la fin de tour';
+  // 2) fin du tour de A : le déclencheur survit au tour de B et détruit la créature qui blesse Vraska
+  H.nextTurn(s);
+  if (s.turn.pid !== 'B') return 'au tour de B attendu';
+  if (!(s.cards[vr].fgTrig || []).length) return 'le déclencheur a disparu à la fin du tour de A (il dure jusqu’au prochain tour de A)';
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const nB = s.turn.n;
+  s.turn = { pid: 'B', n: nB, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  s.combat = { attackers: { [bear]: 'A' }, pw: { [bear]: vr }, blockers: {}, blocked: {}, declared: true };
+  MT.Rules._combatDamage(s, false);
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'graveyard') return 'la créature qui inflige des blessures de combat à Vraska doit être détruite : ' + H.zone(s, bear);
+  // 3) début du tour suivant de A : le déclencheur prend fin
+  H.nextTurn(s);
+  if (s.turn.pid !== 'A') return 'au tour de A attendu';
+  if ((s.cards[vr].fgTrig || []).some((t) => t.until === 'yourTurn')) return 'le déclencheur doit prendre fin au début du prochain tour de A';
+  // 4) −3 : destruction d'un permanent non-terrain ciblé
+  const s2 = H.game(db2);
+  const vr2 = H.add(s2, 'A', vrKey, 'battlefield');
+  s2.cards[vr2].counters = { 'loyauté': 5 };
+  const foe = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  H.act(s2, 'A', { type: 'activate', id: vr2, idx: 1 });
+  const ab = s2.stack[s2.stack.length - 1];
+  if (!ab || ab.kind !== 'ability') return 'le −3 doit être sur la pile';
+  H.act(s2, 'A', { type: 'setTargets', sid: ab.sid, targets: [{ id: foe }] });
+  H.resolve(s2);
+  if (H.zone(s2, foe) !== 'graveyard') return 'le −3 doit détruire la créature ciblée : ' + H.zone(s2, foe);
+  if ((s2.cards[vr2].counters['loyauté'] || 0) !== 2) return 'le −3 doit retirer 3 marqueurs loyauté : ' + (s2.cards[vr2].counters['loyauté'] || 0);
+  // 5) −7 : trois jetons Assassin avec le script Forge, et leur déclencheur fait perdre le joueur blessé
+  const s3 = H.game(db2);
+  const vr3 = H.add(s3, 'A', vrKey, 'battlefield');
+  s3.cards[vr3].counters = { 'loyauté': 7 };
+  H.act(s3, 'A', { type: 'activate', id: vr3, idx: 2 });
+  H.resolve(s3);
+  const toks = s3.players.A.zones.battlefield.map((id) => s3.cards[id]).filter((c) => c.token);
+  if (toks.length !== 3) return 'trois jetons Assassin attendus : ' + toks.length;
+  if (toks.some((t) => t.key !== 'tok:fg:b_1_1_assassin_lose_con')) return 'les jetons doivent réutiliser le script Forge du jeton Assassin : ' + toks.map((t) => t.key).join(', ');
+  const tok = toks[0];
+  const s4 = s3;
+  s4.turn = { pid: 'A', n: 3, step: 'attackers' }; s4.prio = { pid: 'A', passed: [] };
+  s4.combat = { attackers: { [tok.id]: 'B' }, pw: {}, blockers: {}, blocked: {}, declared: true };
+  MT.Rules._combatDamage(s4, false);
+  H.resolve(s4);
+  if (!s4.players.B.lost) return 'le joueur blessé par le jeton doit perdre la partie';
+  if (s4.players.A.lost) return 'le contrôleur du jeton ne doit pas perdre la partie';
+  return true;
+});
+
+// 1298. AnimateAll + Abilities$ (AB$ DealDamage) : « other creatures you control gain "{T}: This creature deals
+// 2 damage to any target" until end of turn » (Furystoke Giant, Lorehold Apprentice) était refusé
+// (« param AnimateAll.Abilities ») et la ligne de déclencheur, lue comme statique par grantLine, accordait la
+// capacité en permanence. La capacité est maintenant accordée par le script, pour le tour seulement.
+t('Furystoke Giant : AnimateAll accorde « {T}: CARDNAME deals 2 damage to any target » aux autres créatures, pour le tour', () => {
+  const dbF = Object.assign({}, db, {
+    furystoke: { key: 'furystoke', name: 'Furystoke Giant', type: 'Creature — Giant Warrior', power: '3', toughness: '3', cost: '{3}{R}{R}', cmc: 5,
+      text: "When this creature enters, other creatures you control gain \"{T}: This creature deals 2 damage to any target\" until end of turn.\nPersist",
+      forge: "Name:Furystoke Giant\nK:Persist\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigAnimate | TriggerDescription$ When CARDNAME enters, other creatures you control gain \"{T}: This creature deals 2 damage to any target\" until end of turn.\nSVar:TrigAnimate:DB$ AnimateAll | ValidCards$ Creature.StrictlyOther+YouCtrl | Abilities$ ABDealDamage | SpellDescription$ Other creatures you control gain \"{T}: This creature deals 2 damage to any target\" until end of turn.\nSVar:ABDealDamage:AB$ DealDamage | Cost$ T | ValidTgts$ Any | NumDmg$ 2 | SpellDescription$ CARDNAME deals 2 damage to any target." },
+  });
+  const cov = MT.Rules.coverage(dbF, 'furystoke');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(dbF);
+  const fur = H.add(s, 'A', 'furystoke', 'hand');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  if ((MT.Rules.info(s.db, s.cards[bear]).acts || []).length) return 'capacité accordée avant l’arrivée de Furystoke';
+  H.act(s, 'A', { type: 'cast', id: fur, free: true });
+  H.resolve(s);
+  const acts = MT.Rules.info(s.db, s.cards[bear]).acts || [];
+  const idx = acts.findIndex((a) => /deals 2 damage to any target/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité accordée absente : ' + JSON.stringify(acts.map((a) => a.effect));
+  if ((MT.Rules.info(s.db, s.cards[fur]).acts || []).some((a) => /deals 2 damage/i.test(a.effect || ''))) return 'Furystoke s’est accordé la capacité à lui-même (« other »)';
+  MT.Rules.action(s, 'A', { type: 'activate', id: bear, idx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'activation non mise sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'vie de B = ' + s.players.B.life + ' (18 attendu)';
+  if (!s.cards[bear].tapped) return 'la créature ne s’est pas engagée en coût';
+  H.nextTurn(s);
+  if ((MT.Rules.info(s.db, s.cards[bear]).acts || []).length) return 'la capacité accordée n’a pas expiré à la fin du tour (ligne de déclencheur lue comme statique ?)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

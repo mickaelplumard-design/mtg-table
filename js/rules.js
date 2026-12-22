@@ -438,7 +438,24 @@
     for (const nm of String(spec || '').split(' & ')) {
       const a = fgParams(sc.svar[nm.trim()] || '');
       const prod = String(a.Produced || '');
-      if (a.AB !== 'Mana' || !(/^Any$/.test(prod) || /^[WUBRGC]( [WUBRGC])*$/.test(prod))) return null;
+      // Capacité activée accordée (« {T}: CARDNAME deals 2 damage to any target », Furystoke Giant,
+      // Lorehold Apprentice) : coût reconstruit depuis Cost$, texte confié aux motifs des capacités
+      // imprimées (parseActs), qui est aussi le chemin d'exécution de l'activation.
+      if (a.AB !== 'Mana') {
+        if (String(a.AB || '') !== 'DealDamage') return null;
+        const cw = String(a.Cost || '').trim().split(/\s+/).filter(Boolean)
+          .map((w) => (w === 'T' ? '{T}' : /^\d+$/.test(w) ? '{' + w + '}' : /^[WUBRGC]$/.test(w) ? '{' + w + '}' : null));
+        if (!cw.length || cw.some((x) => x == null)) return null;
+        const desc = String(a.SpellDescription || '').trim()
+          .replace(/^(?:this (?:creature|permanent|artifact)|it)\b/i, 'CARDNAME')
+          .replace(/\bNICKNAME\b/g, 'CARDNAME');
+        if (!/^CARDNAME deals \d+ damage to (?:any target|each opponent|target player or planeswalker|target player or creature)\b/i.test(desc)) return null;
+        const actsD = parseActs(cw.join('') + ': ' + desc);
+        if (actsD.length !== 1) return null;
+        out.push(...actsD);
+        continue;
+      }
+      if (!(/^Any$/.test(prod) || /^[WUBRGC]( [WUBRGC])*$/.test(prod))) return null;
       const cost = String(a.Cost || '').trim().match(/Sac<\d+\/[^>]+>|\S+/g) || []; const cm = cost.map((w) => {
         if (w === 'T') return '{T}';
         if (/^\d+$/.test(w)) return '{' + w + '}';
@@ -3203,6 +3220,12 @@
   }
   // Octroi d'une capacité citée : « Equipped creature has "{2}, {T}: …" », « Assassins … you control have deathtouch and "…" »
   function grantLine(l) {
+    // Une ligne de DÉCLENCHEUR (« When CARDNAME enters, other creatures you control gain “…” »,
+    // « Magecraft — Whenever you cast … ») n'est pas une statique : lue ici, elle accordait la capacité en
+    // permanence tant que la source restait sur le champ de bataille (Furystoke Giant, Lorehold Apprentice).
+    // C'est l'effet du déclencheur qui l'accorde. Seul le texte HORS citation est examiné (un déclencheur
+    // accordé entre guillemets fait partie d'une vraie statique).
+    if (/\b(?:when|whenever|at the beginning of)\b/i.test(l.split('"')[0])) return null;
     const grab = (t) => { const a = []; const re = /"([^"]+)"/g; let x; while ((x = re.exec(t))) a.push(x[1]); return a; };
     let sel = null, body = null, m2;
     if ((m2 = l.match(/^Equipped creature (?:has|gains?) (.+)$/i))) { sel = { att: 'equip' }; body = m2[1]; }
@@ -9169,7 +9192,19 @@
     const name = words ? words.replace(/\b\w/g, (m) => m.toUpperCase()) : 'Jeton';
     const CL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
     const colors = (desc.toLowerCase().match(/\b(white|blue|black|red|green)\b/g) || []).map((x) => CL[x]).join('') || (/colorless/i.test(desc) ? 'c' : '');
-    return { key: 'tok:gen:' + (p + '/' + t + ' ' + desc + ' ' + (extra || '')).toLowerCase(), name, nameFr: name, colors, type: (/\bartifact\b/i.test(desc) ? 'Token Artifact Creature — ' : 'Token Creature — ') + name, typeFr: (/\bartifact\b/i.test(desc) ? 'Jeton créature artefact — ' : 'Jeton créature — ') + name, text: extra ? extra.replace(/^with /i, '').replace(/^["“'«]\s*|\s*["”'»]$/g, '').replace(/^./, (m) => m.toUpperCase()) : '', power: String(p), toughness: String(t), img: null };
+    const data = { key: 'tok:gen:' + (p + '/' + t + ' ' + desc + ' ' + (extra || '')).toLowerCase(), name, nameFr: name, colors, type: (/\bartifact\b/i.test(desc) ? 'Token Artifact Creature — ' : 'Token Creature — ') + name, typeFr: (/\bartifact\b/i.test(desc) ? 'Jeton créature artefact — ' : 'Jeton créature — ') + name, text: extra ? extra.replace(/^with /i, '').replace(/^["“'«]\s*|\s*["”'»]$/g, '').replace(/^./, (m) => m.toUpperCase()) : '', power: String(p), toughness: String(t), img: null };
+    // Jeton décrit par son texte (« three 1/1 black Assassin creature tokens with "Whenever …" ») :
+    // si un script de jeton Forge correspond exactement (couleur, type, force/endurance, texte), le prendre
+    // (nom français, illustration, déclencheurs lus par le moteur Forge au lieu du texte seul).
+    if (data.text && typeof MT !== 'undefined' && MT.FG_TOKENS) {
+      const tn = (x) => String(x || '').toLowerCase().replace(/cardname|this creature|this token|this permanent|~|nickname/g, '~').replace(/[^a-z0-9~]+/g, ' ').trim();
+      const want = tn(data.text), nm = tn(data.name), col = String(data.colors || '').toUpperCase();
+      const hit = Object.keys(MT.FG_TOKENS).find((k) => { const tk = MT.FG_TOKENS[k];
+        return String(tk.power) === String(data.power) && String(tk.toughness) === String(data.toughness)
+          && String(tk.colors || '').toUpperCase() === col && tn(tk.name) === nm && tn(tk.text) === want; });
+      if (hit) return fgToken(hit);
+    }
+    return data;
   }
   // Jeton NOMMÉ sans couleur ni force/endurance dans la phrase (« target opponent creates three Walker tokens »,
   // Hansk, Slayer Zealot) : FG_NAMED_TOKENS, puis le corpus Forge (MT.FG_TOKENS, nom ou clé), puis les jetons usuels.
@@ -11256,7 +11291,7 @@
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TriggeredTarget|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^(?:Enchant|Bloodthirst):/i.test(k.trim()) || fgKwKey(k))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
-      if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
+      if (/^Animate/.test(api) && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param ' + api + '.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Animate' && p.Replacements && !String(p.Replacements).split(/[&,]/).filter((x) => x.trim()).every((n0) => { const v = sc.svar[n0.trim()], r0 = v && fgParams(v); return r0 && fgRepl(sc, r0); })) return 'param Animate.Replacements';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
@@ -14491,8 +14526,12 @@
                   fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription, fgGrant: me.key }); // fgGrant : le script est celui de la source (Timothar : « return the exiled card… » lu par Defined$ Remembered sur le jeton)
               }
               if (trs.length) {
+                // Durée du déclencheur accordé : « jusqu'à ton prochain tour » traverse la fin de tour,
+                // « jusqu'à la fin de ton prochain tour » va plus loin encore (même nettoyage que lmods).
+                const durU = durY ? 'yourTurn' : /^UntilTheEndOfYourNextTurn$/.test(p.Duration || '') ? 'next' : null;
+                if (durU) for (const tr of trs) { tr.until = durU; tr.pid = ctrl; tr.tn = s.turn ? s.turn.n : 0; }
                 c.fgTrig = (c.fgTrig || []).concat(trs);
-                if (p.Duration !== 'Permanent') c.fgTrigEot = true; // accordé jusqu'à la fin du tour : retiré au nettoyage
+                if (p.Duration !== 'Permanent' && !durU) c.fgTrigEot = true; // accordé jusqu'à la fin du tour : retiré au nettoyage
                 for (const tr of trs) L(s, ctrl, `§0 gagne « ${String(tr.text || '').replace(/CARDNAME|NICKNAME/g, '~')} ».`, [c.key]);
               }
             }
@@ -28457,6 +28496,12 @@
       c.animDur = null; c.animT = false; c.anim = null; c.permKw = null;
       L(s, c.ctrl, `§0 reprend son apparence.`, [c.key], 'sys');
     }
+    // Déclencheur accordé « jusqu'à ton prochain tour » (Vraska l'Inapparente) : il traverse le tour adverse
+    for (const c of bfCards(s)) if (c.fgTrig && c.fgTrig.some((e) => (e.until === 'next' && old.pid === e.pid && old.n > e.tn) || (e.until === 'yourTurn' && next === e.pid))) {
+      c.fgTrig = c.fgTrig.filter((e) => !((e.until === 'next' && old.pid === e.pid && old.n > e.tn) || (e.until === 'yourTurn' && next === e.pid)));
+      if (!c.fgTrig.length) c.fgTrig = null;
+      L(s, c.ctrl, `Le déclencheur accordé à §0 prend fin.`, [c.key], 'sys');
+    }
     if (s.mind) mindEnd(s);
     s.turn = { pid: next, n: s.turn.n + 1, step: 'untap' };
     // Power Surge : terrains non engagés du joueur actif au début de ce tour (avant le dégagement)
@@ -28769,7 +28814,7 @@
       L(s, null, `${p.name} : ${lifeBefore[pid]} ${terms.join(' ')} = ${sum} PV${sum !== p.life ? ` → ${p.life} PV (autres effets)` : ''}${pois}.`, R, 'life');
     }
     sba(s);
-    for (const src of [...new Set(toPlayer)]) fire(s, 'cdmg', { card: src });
+    { const seenC = new Set(); for (const [src, tgt, n] of hits) if (n > 0 && src && tgt && tgt.pid) { const k = (src.id || '') + '|' + tgt.pid; if (seenC.has(k)) continue; seenC.add(k); fire(s, 'cdmg', { card: src, pid: tgt.pid }); } } // le joueur blessé (ctxPid) : « that player loses the game »
     for (const [src, tgt, n] of hits) if (n > 0 && tgt.pid) fire(s, 'allyCdmg', { card: src, dmg: n, pid: tgt.pid });
   }
 
