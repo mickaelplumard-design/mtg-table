@@ -51357,5 +51357,86 @@ t("Friday — Wolfcaller's Howl : un jeton Loup 2/2 par adversaire ayant au moin
   return true;
 });
 
+// Friday — Kairi, the Swirling Sky : « When Kairi dies, choose one — • Return any number of target nonland
+// permanents with total mana value 6 or less to their owners' hands. • Mill six cards, then return up to two
+// instant and/or sorcery cards from your graveyard to your hand. » (déclencheur Forge Charm : le mode se
+// choisit à la mise sur la pile, puis TargetMax$ X (= nombre de non-terrains) et MaxTotalTargetCMC$ 6 bornent
+// les cibles ; le second mode passe par Mill + ChangeZone cimetière).
+t('Friday — Kairi, the Swirling Sky : mort → mode retour plafonné à 6 de valeur de mana totale (8 refusé, terrain exclu) ; mode meule 6 puis 2 instants du cimetière', () => {
+  const dbK = Object.assign({}, db, {
+    tkairi: { key: 'tkairi', name: 'Kairi, the Swirling Sky', type: 'Legendary Creature — Dragon Spirit', cost: '{4}{U}{U}', cmc: 6,
+      power: '6', toughness: '6', layout: 'normal', faces: null,
+      text: 'Flying, ward {3}\nWhen Kairi dies, choose one —\n• Return any number of target nonland permanents with total mana value 6 or less to their owners\' hands.\n• Mill six cards, then return up to two instant and/or sorcery cards from your graveyard to your hand.',
+      forge: [
+        'Name:Kairi, the Swirling Sky',
+        'K:Flying',
+        'K:Ward:3',
+        'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigCharm | TriggerDescription$ When CARDNAME dies, ABILITY',
+        'SVar:TrigCharm:DB$ Charm | Choices$ Return,Mill',
+        "SVar:Return:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | TargetMin$ 0 | TargetMax$ X | MaxTotalTargetCMC$ 6 | ValidTgts$ Permanent.nonLand | TgtPrompt$ Select any number of target nonland permanents with total mana value 6 or less | SpellDescription$ Return any number of target nonland permanents with total mana value 6 or less to their owners' hands.",
+        'SVar:X:Count$Valid Permanent.nonLand',
+        'SVar:Mill:DB$ Mill | NumCards$ 6 | Defined$ You | SubAbility$ DBReturn | SpellDescription$ Mill six cards, then return up to two instant and/or sorcery cards from your graveyard to your hand.',
+        'SVar:DBReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | ChangeNum$ 2 | ChangeType$ Instant.YouOwn,Sorcery.YouOwn | SelectPrompt$ Select up to two instant and/or sorcery cards from your graveyard to return to your hand | Hidden$ True',
+      ].join('\n') },
+  });
+  const cov = MT.Rules.coverage(dbK, 'tkairi');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const death = (s, id) => { MT.Rules.dealDamage(s, s.cards[id], 'B', s.cards[id], 10, false); MT.Rules.sba(s); };
+  const pickMode = (s, i) => {
+    if (!(s.choices || []).length) return false;
+    const ch = s.choices[0];
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options[i] });
+    return true;
+  };
+  const drain = (s) => { for (let i = 0; i < 10 && (s.stack.length || (s.choices || []).length); i++) { if ((s.choices || []).length) H.answer(s); else H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); } };
+  // 1) mode retour : trois non-terrains (2 + 4 + 2) — total 8 refusé, deux cibles (2 + 4 = 6) acceptées
+  {
+    const s = H.game(dbK);
+    const kairi = H.add(s, 'A', 'tkairi', 'battlefield');
+    const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');   // 2
+    const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');     // 4
+    const b3 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');  // 2
+    const land = H.add(s, 'B', k('Island'), 'battlefield');
+    death(s, kairi);
+    if (!pickMode(s, 0)) return 'aucun choix de mode après la mort de Kairi';
+    const it = s.stack[0];
+    if (!it || it.needT !== true || it.nT !== 3 || it.optionalTargets !== true) return 'cibles attendues : jusqu’à 3 (non-terrains), optionnel : ' + JSON.stringify(it && { needT: it.needT, nT: it.nT, opt: it.optionalTargets });
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, []).map((t) => t.id);
+    if (cands.length !== 3 || cands.includes(land)) return 'candidats attendus : les 3 non-terrains seulement : ' + JSON.stringify(cands);
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b1 }, { id: b2 }, { id: b3 }] });
+    if ((it.targets || []).length) return 'total 8 : les cibles devaient être refusées (plafond 6), reçu ' + JSON.stringify(it.targets);
+    const cands2 = MT.Rules.tgtCands(s, 'A', it.sid, [{ id: b2 }]).map((t) => t.id);
+    if (!cands2.includes(b1) || cands2.includes(b2)) return 'avec le Hill Giant (4) choisi, il ne reste que les créatures à 2 : ' + JSON.stringify(cands2);
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b1 }, { id: b2 }] });
+    if ((it.targets || []).length !== 2) return 'deux cibles pour un total de 6 devaient être acceptées : ' + JSON.stringify(it.targets);
+    drain(s);
+    if (s.players.B.zones.hand.length !== 2 || !s.players.B.zones.hand.includes(b1) || !s.players.B.zones.hand.includes(b2)) return 'b1 et b2 en main de leur propriétaire : ' + JSON.stringify(s.players.B.zones.hand);
+    if (!s.players.B.zones.battlefield.includes(b3) || !s.players.B.zones.battlefield.includes(land)) return 'le 3e non-terrain et le terrain restent au champ';
+    if ((s.stack || []).length || (s.choices || []).length) return 'pile ou question restante (mode retour)';
+  }
+  // 2) mode meule : 6 cartes meulées, puis deux instants/sorts du cimetière en main (la créature y reste)
+  {
+    const s = H.game(dbK);
+    const kairi = H.add(s, 'A', 'tkairi', 'battlefield');
+    const i1 = H.add(s, 'A', k("Long River's Pull"), 'graveyard');
+    const s1 = H.add(s, 'A', k("Life's Legacy"), 'graveyard');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+    for (let q = 0; q < 9; q++) H.add(s, 'A', k('Island'), 'library');
+    death(s, kairi);
+    if (!pickMode(s, 1)) return 'aucun choix de mode (meule)';
+    drain(s);
+    if (s.players.A.zones.library.length !== 3) return '6 cartes meulées : bibliothèque à 3, vue ' + s.players.A.zones.library.length;
+    if (!s.players.A.search) return 'aucun choix de cartes du cimetière après la meule';
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: i1 }, 'A');
+    if (s.players.A.search) MT.Rules.action(s, 'A', { type: 'searchPick', id: s1 }, 'A');
+    if (s.players.A.search) MT.Rules.action(s, 'A', { type: 'searchDone' }, 'A');
+    const hand = s.players.A.zones.hand;
+    if (hand.length !== 2 || !hand.includes(i1) || !hand.includes(s1)) return 'deux instants/sorts en main : ' + JSON.stringify(hand);
+    if (!s.players.A.zones.graveyard.includes(bear)) return 'la créature reste au cimetière';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

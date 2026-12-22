@@ -5973,7 +5973,7 @@
       item.modePend = true; item.needT = false;
       addPick(s, item.ctrl, `${St().cardName(s, modal.card)} : choisis ${max > 1 ? 'un ou plusieurs modes, chacun pour un adversaire différent' : 'un mode'}`,
         sets.map((set) => set.join(',')), { op:'castMode', sid:item.sid, bullets }, item.key, null, modeLabels(s, item, { bullets, mcost:[] }, sets));
-    } else if (!(modal && fgApi(modalNode) === 'Charm' && String(modalNode.Choices || '').split(',').some((r) => { const m = fgNode(modal.sc, r.trim()); return m && m.ValidTgts; })) && !item.dry && !item.op && !item.modeSel && item.from !== 'copy' && item.text && item.kind !== 'mana') castMode(s, item);
+    } else if (!(modal && fgApi(modalNode) === 'Charm' && String(modalNode.Choices || '').split(',').some((r) => { const m = fgNode(modal.sc, r.trim()); return m && m.ValidTgts && !(String(m.TargetMin || '') === '0' || m.MaxTotalTargetCMC != null || (m.TargetMax != null && !/^(?:1|OneEach)$/.test(String(m.TargetMax)))); })) && !item.dry && !item.op && !item.modeSel && item.from !== 'copy' && item.text && item.kind !== 'mana') castMode(s, item);
     return item;
   }
   // Bloc modal d'un texte : « Choose one — • … », « Choose four / up to four / X », « Choose one. If …, choose both instead. »,
@@ -6357,6 +6357,20 @@
     if (c) St().placeCard(s, c.id, c.owner, 'hand');
     L(s, it.ctrl, c ? `§0 est renvoyé(e) de la pile dans la main de son propriétaire.` : `La copie de §0 quitte la pile.`, [o.key], 'sys');
   }
+  // Nœud Forge qui décrit les cibles de l'objet de pile. Pour un mode déjà choisi (it.modeSel, Charm d'un
+  // déclencheur ou d'un sort), ce sont les ValidTgts de la SVar du mode retenu : le nœud Charm lui-même n'en
+  // porte aucune (Kairi, the Swirling Sky : « Return any number of target nonland permanents … »).
+  function fgTgtStart(s, it, feIn) {
+    try {
+      const fe = feIn || fgEntry(s, it); if (!fe) return null;
+      let nd = fgNode(fe.sc, fe.ref);
+      if (nd && it.modeSel && it.modeSel.length && nd.Choices) {
+        const ch = String(nd.Choices).split(',').map((x) => x.trim());
+        if (it.modeSel.length === 1 && ch[it.modeSel[0]]) nd = fgNode(fe.sc, ch[it.modeSel[0]]) || nd;
+      }
+      return nd ? { fe, nd } : null;
+    } catch (e) { return null; }
+  }
   function tgtCands(s, pid, sid, picked) {
     const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return [];
     // `picked` : nombre de cibles déjà choisies, ou la LISTE des cibles choisies (app.js) — la liste sert à
@@ -6394,7 +6408,7 @@
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
     let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, sameC = false, perP = false, uniqT = false, mvCap = null, condNd = null;
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); condNd = nd0; vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); sameC = !!(nd0 && nd0.TargetsWithSameController === 'True'); perP = !!(nd0 && nd0.TargetMax === 'OneEach' && nd0.TargetsForEachPlayer === 'True');
+    try { const fe0 = fgEntry(s, it); const st0 = fgTgtStart(s, it, fe0); const nd0 = st0 ? st0.nd : (fe0 && fgNode(fe0.sc, fe0.ref)); condNd = nd0; vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); sameC = !!(nd0 && nd0.TargetsWithSameController === 'True'); perP = !!(nd0 && nd0.TargetMax === 'OneEach' && nd0.TargetsForEachPlayer === 'True');
       // MaxTotalTargetCMC (Forge) : plafond de la valeur de mana TOTALE des cibles (« total mana value 6 or less »)
       if (nd0 && fe0 && nd0.MaxTotalTargetCMC != null) { const vc = fgAmount(s, it, fe0.sc, String(nd0.MaxTotalTargetCMC), { me: src, src, lki: it.targets || [], ti: 0 }); if (vc > 0) mvCap = vc; }
       // Chaque nœud de la chaîne peut décrire SA cible : « target artifact you control becomes a copy of another
@@ -6488,6 +6502,13 @@
       if (x.id && moveFromFirst && nPicked === 0) {
         const cx = s.cards[x.id];
         if (cx && !Object.values(cx.counters || {}).some((n) => (n || 0) > 0)) return false;
+      }
+      // MaxTotalTargetCMC (Forge) : une cible qui ferait dépasser la valeur de mana TOTALE des cibles déjà
+      // choisies n'est plus proposée (Kairi, the Swirling Sky : total 6 ou moins).
+      if (mvCap != null && x.id && !x.pid && !x.sid && s.cards[x.id]) {
+        const c0m = s.cards[x.id];
+        const sumM = chosen.reduce((n, t) => n + ((t && t.id && s.cards[t.id] && ((s.db[s.cards[t.id].key] || {}).cmc || 0)) || 0), 0);
+        if (sumM + (((s.db[c0m.key] || {}).cmc) || 0) > mvCap) return false;
       }
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
@@ -25475,6 +25496,17 @@
       const bullets = o.bullets || modeSpec(it.text)?.bullets;
       const idx = v === 'none' ? [] : v.split(',').map(Number).filter((j) => bullets && bullets[j] != null);
       it.modeSel = idx; it.tText = idx.map((j) => bullets[j]).join('\n'); it.nT = it.distinctModes ? idx.length : countTargets(it.tText); it.needT = it.nT > 0; delete it.modePend;
+      // Nombre de cibles du mode : le nœud Forge retenu (« TargetMin$ 0 | TargetMax$ X ») prime sur le compte de
+      // « target » du texte — « Return any number of target nonland permanents … » (Kairi) n'offrait qu'une cible.
+      try { const stM = idx.length === 1 ? fgTgtStart(s, it) : null; const ndM = stM && stM.nd;
+        if (ndM && ndM.ValidTgts) {
+          if (String(ndM.TargetMin || '') === '0') it.optionalTargets = true;
+          if (ndM.TargetMax != null && ndM.TargetMax !== 'OneEach') {
+            const cM = s.cards[it.srcId] || s.cards[it.cardId] || null;
+            const mx = /^\d+$/.test(String(ndM.TargetMax)) ? +ndM.TargetMax : fgAmount(s, it, stM.fe.sc, String(ndM.TargetMax), { me: cM, src: cM, lki: [], ti: 0 });
+            if (mx > it.nT) { it.nT = mx; it.needT = true; }
+          }
+        } } catch (e) { /* nœud illisible : on garde le compte du texte */ }
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${(ch.labels || [])[k] || v} » (§0).`, [it.key]); return true; }
     if (o.op === 'mode') {
       if (!(ch.options || []).includes(String(value))) return false;
@@ -28969,8 +29001,9 @@
         // ValidTgts du nœud Forge qui décrit CHAQUE cible (Saheeli : la 2ᵉ est « un autre artefact ou créature »,
         // que targetLegal refuse parce que le texte parle d'abord d'un artefact). On l'ajoute en secours de
         // targetLegal quand le filtre du 2ᵉ nœud diffère de celui du 1ᵉʳ — jamais à sa place.
-        let fvt = [], ftw = [], sameT = false, sameC = false, perP = false, condNdS = null;
-        try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0; condNdS = nd;
+        let fvt = [], ftw = [], sameT = false, sameC = false, perP = false, condNdS = null, mvCap = null;
+        try { const fe0 = fgEntry(s, it); const stS = fgTgtStart(s, it, fe0); let nd = stS ? stS.nd : (fe0 && fgNode(fe0.sc, fe0.ref)), seen = 0, guard = 0; condNdS = nd;
+          if (nd && fe0 && nd.MaxTotalTargetCMC != null) { const cc0 = s.cards[it.srcId] || s.cards[it.cardId] || null; const vc = fgAmount(s, it, fe0.sc, String(nd.MaxTotalTargetCMC), { me: cc0, src: cc0, lki: a.targets || [], ti: 0 }); if (vc > 0) mvCap = vc; }
           while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : fgTmax(s, it, fe0.sc, nd); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetsWithSameController === 'True') sameC = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
         // Chaîne « jusqu'à une cible par nœud » (fgOptChain) : chaque cible doit correspondre à un nœud encore libre
@@ -29020,6 +29053,12 @@
         });
         if (!list.length && (a.targets || []).length) return true; // toutes refusées : on garde le choix des cibles ouvert
         if (it.fgOptChain) list.sort((x, y) => ((chainNode[x.id] != null ? chainNode[x.id] : 0) - (chainNode[y.id] != null ? chainNode[y.id] : 0)));
+        // MaxTotalTargetCMC (Forge) : la valeur de mana TOTALE des cibles ne dépasse pas le plafond du nœud
+        // (« Return any number of target nonland permanents with total mana value 6 or less », Kairi).
+        if (mvCap != null && list.length) {
+          const sumM = list.reduce((n, x) => n + ((x && x.id && s.cards[x.id] && ((s.db[s.cards[x.id].key] || {}).cmc || 0)) || 0), 0);
+          if (sumM > mvCap) { warn(s, pid, `Valeur de mana totale limitée à ${mvCap} pour §0 : retire une cible.`, [it.key]); return true; }
+        }
         // « une cible par joueur » (TargetMax$ OneEach + TargetsForEachPlayer$ True) : deux permanents du même joueur refusés
         if (perP) { const cs0 = list.filter((x) => x.id && s.cards[x.id]); if (cs0.some((x, i) => cs0.slice(0, i).some((y) => s.cards[y.id].ctrl === s.cards[x.id].ctrl))) { warn(s, pid, `Une seule cible par joueur pour §0.`, [it.key]); return true; } }
         // « deux créatures qui partagent un type de créature » (Secret Tunnel) : la paire est vérifiée à la validation
