@@ -28276,6 +28276,35 @@ t('Intégration Friday : Fluctuator se cumule avec un second Fluctuator', () => 
   return MT.Rules.specialCheck(s, 'A', st, 'cycling').ok ? true : 'cyclage {3} refusé avec deux Fluctuators';
 });
 
+// Mob Mentality : régression de couverture — « enchanted creature gets +X/+0 until end of turn, where X is the
+// number of attacking creatures » : au chemin dry de coverage (sans s.combat) la quantité reste non résolue
+// (X), sinon le texte devenait « +0/+0 » et la carte tombait en ✋ alors que le script Forge la pilote.
+t('Mob Mentality : « nombre de créatures attaquantes » non résolu en analyse, +X/+0 réel en jeu', () => {
+  const MM = 'Name:Mob Mentality\nK:Enchant:Creature\nSVar:AttachAILogic:Pump\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddKeyword$ Trample | Description$ Enchanted creature has trample.\nT:Mode$ AttackersDeclared | AttackingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPump | IsPresent$ Creature.YouCtrl+attacking+nonWall | PresentCompare$ EQX | TriggerDescription$ Whenever all non-Wall creatures you control attack, enchanted creature gets +X/+0 until end of turn, where X is the number of attacking creatures.\nSVar:TrigPump:DB$ Pump | Defined$ Enchanted | NumAtt$ +X\nSVar:X:Count$Valid Creature.YouCtrl+nonWall';
+  const db2 = Object.assign({}, db, {
+    mob: { key: 'mob', name: 'Mob Mentality', type: 'Enchantment — Aura', cost: '{R}', cmc: 1, loyalty: null, layout: 'normal',
+      text: 'Enchant creature\nEnchanted creature has trample.\nWhenever all non-Wall creatures you control attack, enchanted creature gets +X/+0 until end of turn, where X is the number of attacking creatures.', forge: MM },
+  });
+  const cov = MT.Rules.coverage(db2, 'mob');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // en jeu : deux créatures attaquent → la créature enchantée gagne +2/+0 jusqu'à la fin du tour
+  { const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 92, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const mem = H.add(s, 'A', 'mob', 'battlefield');
+    const urs = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const hill = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    s.cards[mem].attachedTo = urs;
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: urs, def: 'B' }); H.act(s, 'A', { type: 'attack', id: hill, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' });
+    const trig = (s.stack || []).find((x) => x.trig && /enchanted creature gets \+X\/\+0/i.test(String(x.text || '')));
+    if (!trig) return 'déclencheur de Mob Mentality absent de la pile : ' + JSON.stringify((s.stack || []).map((x) => String(x.text || '')));
+    H.resolve(s);
+    const pp = MT.Rules.pt(s, s.cards[urs]);
+    if (pp.p !== 4 || pp.t !== 2) return 'créature enchantée = ' + pp.p + '/' + pp.t + ' (4/2 attendu : 2/2 + 2 attaquantes)';
+  }
+  return true;
+});
+
 // Grumgully, the Generous : « Each other non-Human creature you control enters with an additional +1/+1 counter on it. »
 // (Forge : K:ETBReplacement:Other:AddExtraCounter sur Creature.YouCtrl+Other+nonHuman). Statique etbCtr avec
 // filtre de sous-type exclu (etbNoSub) : les Humains de son contrôleur sont écartés, les créatures adverses aussi.
@@ -51434,6 +51463,48 @@ t('Friday — Kairi, the Swirling Sky : mort → mode retour plafonné à 6 de v
     const hand = s.players.A.zones.hand;
     if (hand.length !== 2 || !hand.includes(i1) || !hand.includes(s1)) return 'deux instants/sorts en main : ' + JSON.stringify(hand);
     if (!s.players.A.zones.graveyard.includes(bear)) return 'la créature reste au cimetière';
+  }
+  return true;
+});
+
+// Fumiko la manante : « Fumiko has bushido X, where X is the number of attacking creatures. Creatures
+// your opponents control attack each combat if able. » (Forge : statique Continuous AddKeyword$ Bushido:X avec
+// SVar X:Count$Valid Creature.attacking, + MustAttack sur Creature.OppCtrl). Bushido X est accordé comme
+// déclencheur de blocage dont l'effet relit X à la résolution : deux créatures attaquantes → +2/+2.
+t('Fumiko la manante : bushido X = nombre de créatures attaquantes, et les créatures adverses doivent attaquer', () => {
+  const FU = 'Name:Fumiko the Lowblood\nManaCost:2 R R\nTypes:Legendary Creature Human Samurai\nPT:3/2\nS:Mode$ Continuous | AffectedDefined$ Self | AddKeyword$ Bushido:X | Description$ CARDNAME has bushido X, where X is the number of attacking creatures.\nS:Mode$ MustAttack | ValidCreature$ Creature.OppCtrl | Description$ Creatures your opponents control attack each combat if able.\nSVar:X:Count$Valid Creature.attacking';
+  const db2 = Object.assign({}, db, {
+    fum: { key: 'fum', name: 'Fumiko the Lowblood', type: 'Legendary Creature — Human Samurai', cost: '{2}{R}{R}', cmc: 4, power: 3, toughness: 2, loyalty: null, layout: 'normal',
+      text: 'Fumiko has bushido X, where X is the number of attacking creatures. (Whenever this creature blocks or becomes blocked, it gets +X/+X until end of turn.)\nCreatures your opponents control attack each combat if able.', forge: FU },
+  });
+  const cov = MT.Rules.coverage(db2, 'fum');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'lignes non couvertes : ' + JSON.stringify(gaps);
+  // bushido X : Fumiko (3/2) bloque avec deux créatures attaquantes adverses → +2/+2 jusqu'à la fin du tour
+  { const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'B', n: 90, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+    const fum = H.add(s, 'A', 'fum', 'battlefield');
+    const a1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const a2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'B', { type: 'attack', id: a1, def: 'A' }); H.act(s, 'B', { type: 'attack', id: a2, def: 'A' }); H.act(s, 'B', { type: 'confirmAttack' });
+    MT.Rules.enter(s, 'blockers');
+    H.act(s, 'A', { type: 'block', id: fum, att: a1 }); H.act(s, 'A', { type: 'confirmBlock' });
+    const trig = (s.stack || []).find((x) => x.trig && /gets \+X\/\+X/i.test(String(x.text || '')));
+    if (!trig) return 'déclencheur de bushido absent de la pile : ' + JSON.stringify((s.stack || []).map((x) => String(x.text || '')));
+    H.resolve(s);
+    const p1 = MT.Rules.pt(s, s.cards[fum]);
+    if (p1.p !== 5 || p1.t !== 4) return 'Fumiko = ' + p1.p + '/' + p1.t + ' (5/4 attendu : 3/2 + 2 attaquantes)';
+  }
+  // MustAttack : une créature de B qui peut attaquer doit être déclarée (confirmation refusée sinon)
+  { const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'B', n: 91, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+    H.add(s, 'A', 'fum', 'battlefield');
+    const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'B', { type: 'attack', id: b1, def: 'A' }); H.act(s, 'B', { type: 'confirmAttack' });
+    if (!s.lastWarn || !/doit attaquer/.test(s.lastWarn.msg || '')) return 'attaque incomplète acceptée malgré Fumiko : ' + JSON.stringify(s.lastWarn);
+    H.act(s, 'B', { type: 'attack', id: b2, def: 'A' }); H.act(s, 'B', { type: 'confirmAttack' });
+    if (!s.combat || !Object.keys(s.combat.attackers).includes(b2)) return 'les deux attaquantes ne sont pas déclarées';
   }
   return true;
 });

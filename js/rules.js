@@ -1782,7 +1782,7 @@
     const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted(?!ObjectsDistinct)|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN (sauf TargetedObjectsDistinct : cibles du sort, Battlefield Thaumaturge)
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && (p.Affected === 'You' || safe(p.Affected)) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
-      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^(Ward:X|Annihilator:X|Read ahead)$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Protection:Card\.ChosenColor(?::.*)?$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
+      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^(Ward:X|Annihilator:X|Read ahead)$/i.test(k.trim()) || (/^Bushido:X$/i.test(k.trim()) && /bushido X,? where X is /i.test(String(p.Description || ''))) || /^Protection:ChosenType$/i.test(k.trim()) || /^Protection:Card\.ChosenColor(?::.*)?$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
       && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Monarch|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed|FatefulHour)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     // « This Spacecraft » (vaisseau) doit se lire comme CARDNAME : fgNorm ne connaît que les types génériques,
@@ -2682,7 +2682,13 @@
         // « Annihilator:X » (Ulamog, the Defiler) : le nombre est un SVar (compteurs +1/+1 de la créature),
         // donc la capacité est accordée en déclencheur d'attaque dont l'effet lit les compteurs à la résolution.
         if (ks.some((k) => /^Annihilator:X$/i.test(k))) out.statics.push({ scope: 'fgtrig', fg: p, sc,
-          trs: [{ ev: 'attacks', f: { self: true }, cond: 'Whenever CARDNAME attacks', eff: 'Defending player sacrifices permanents equal to the number of +1/+1 counters on CARDNAME.', text: p.Description || 'CARDNAME has annihilator X' }], p: 0, t: 0, kw: [] }); }
+          trs: [{ ev: 'attacks', f: { self: true }, cond: 'Whenever CARDNAME attacks', eff: 'Defending player sacrifices permanents equal to the number of +1/+1 counters on CARDNAME.', text: p.Description || 'CARDNAME has annihilator X' }], p: 0, t: 0, kw: [] });
+        // « Bushido:X » (Fumiko la manante) : X est un SVar relu à la résolution — la capacité est accordée
+        // en déclencheur de blocage dont le texte garde « where X is … » (quantité évaluée par qtyOf).
+        if (ks.some((k) => /^Bushido:X$/i.test(k))) { const bx = String(p.Description || '').match(/bushido X,?\s+where X is (.+?)\.?$/i);
+          if (bx) out.statics.push({ scope: 'fgtrig', fg: p, sc,
+            trs: parseTriggers(`Whenever CARDNAME blocks or becomes blocked, CARDNAME gets +X/+X until end of turn, where X is ${bx[1]}.`).map((o) => Object.assign(o, { kwT: true })), p: 0, t: 0, kw: [] }); }
+      }
       // Statique secondaire sans Description (« Secondary$ True ») qui partage la ligne de la statique
       // principale (ex. CanAttackDefender de Colossus of Akros) : enregistrée comme les autres si son mode est simple.
       for (const p of mineD) { const sc0 = kind(p); if (sc0) for (const sco of (sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0])) out.statics.push({ scope: sco, fg: p, sc, p: 0, t: 0, kw: [] }); }
@@ -21920,6 +21926,7 @@
         const f = m[2].replace(/s$/, '');
         return bfCards(s).filter((c) => c.ctrl === ctrl && !(m[1] && src && c.id === src.id) && (/^permanent$/.test(f) || matchF(s, c, f))).length;
       }
+      if ((m = ph.match(/^the number of attacking creatures(?: you control)?$/))) return it.dry ? null : (s.combat && s.combat.attackers ? Object.keys(s.combat.attackers).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield' && (!/you control/.test(ph) || s.cards[id].ctrl === ctrl)).length : 0); // bushido X (Fumiko the Lowblood, Fumiko la manante)
       if ((m = ph.match(/^the number of (.+?) on the battlefield$/))) return bfCards(s).filter((c) => matchF(s, c, m[1].replace(/s$/, ''))).length;
       if (/^the number of cards in your hand$/.test(ph)) return s.players[ctrl].zones.hand.length;
       if (/^the number of cards in your graveyard$/.test(ph)) return s.players[ctrl].zones.graveyard.length;
