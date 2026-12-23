@@ -15559,7 +15559,7 @@
           }
           const sug = typeSuggestions(s, ctrl);
           const allT = sug.all.filter(okT), mineT = sug.mine.filter(okT);
-          addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de créature`, allT, { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, mineT.length);
+          addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de créature`, allT, { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, invalid: invT.length ? invT : null }, it.key, mineT.length);
           return;
         }
         case 'Charm': { // modes choisis au lancement (it.modeSel), sinon à la résolution (les cibles des modes non choisis sont sautées)
@@ -27149,6 +27149,7 @@
     }
     if (o.op === 'fgType') {
       const v = String(value || '').trim(); const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!v || !fe) return false;
+      if (o.invalid && o.invalid.includes(v.toLowerCase())) return false; // « other than Wall » : ce type n'est pas un choix légal
       me.chosenType = v.charAt(0).toUpperCase() + v.slice(1);
       const li = (ch.options || []).indexOf(v); const lab = li >= 0 && ch.labels && ch.labels[li] ? ch.labels[li] : null;
       L(s, ch.pid, lab ? `${pn(s, ch.pid)} choisit « ${lab} » (§0).` : `${pn(s, ch.pid)} choisit le type « ${me.chosenType} » (§0).`, [ch.key]);

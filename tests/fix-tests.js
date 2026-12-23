@@ -57350,5 +57350,45 @@ t('Michelangelo, Improviser : ChangeType$ EACH Creature & Land — une carte par
   return true;
 });
 
+// Friday — Mistform Mutant : « {1}{U} : Choose a creature type other than Wall. Target creature becomes that type
+// until end of turn. » (A:AB$ ChooseType … InvalidTypes$ Wall | SubAbility$ DBAnimate → Animate ValidTgts$ Creature |
+// Types$ ChosenType | RemoveCreatureTypes$ True). InvalidTypes$ exclut Wall des choix et du type accepté ;
+// Types$ ChosenType reprend le type choisi et remplace les types de créature de la cible.
+t('Friday — Mistform Mutant : type choisi (hors Wall) remplace les types de la créature cible jusqu’à la fin du tour', () => {
+  const key = 'x:mistform-mutant';
+  const card = { key, name: 'Mistform Mutant', type: 'Creature — Illusion Mutant', cost: '{4}{U}{U}', cmc: 6, power: '3', toughness: '4',
+    text: '{1}{U}: Choose a creature type other than Wall. Target creature becomes that type until end of turn.',
+    forge: 'Name:Mistform Mutant\nA:AB$ ChooseType | Cost$ 1 U | Defined$ You | Type$ Creature | InvalidTypes$ Wall | SubAbility$ DBAnimate | SpellDescription$ Choose a creature type other than Wall. Target creature becomes that type until end of turn.\nSVar:DBAnimate:DB$ Animate | ValidTgts$ Creature | Types$ ChosenType | RemoveCreatureTypes$ True' };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db2);
+  const mm = H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const isl = [H.add(s, 'A', k('Island'), 'battlefield'), H.add(s, 'A', k('Island'), 'battlefield')];
+  for (const id of isl) H.act(s, 'A', { type: 'tapMana', id });
+  H.act(s, 'A', { type: 'activate', id: mm, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'ability') return 'la capacité n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  for (let i = 0; i < 10 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucun choix de type de créature posé';
+  if ((ch.options || []).some((x) => /^wall$/i.test(x))) return 'Wall est proposé alors que InvalidTypes$ l’exclut';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Wall' });
+  if (!(s.choices || []).includes(ch)) return 'Wall a été accepté comme type de créature';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Elf' });
+  H.resolve(s);
+  const ty = MT.Rules.info(s.db, s.cards[bear]).type;
+  if (!/^Creature — Elf$/.test(ty)) return 'type de la créature : ' + ty + ' (Creature — Elf attendu)';
+  const mmTy = MT.Rules.info(s.db, s.cards[mm]).type;
+  if (!/Illusion/.test(mmTy)) return 'la source ne doit pas changer de type : ' + mmTy;
+  H.nextTurn(s); MT.Rules.sba(s);
+  const ty2 = MT.Rules.info(s.db, s.cards[bear]).type;
+  if (!/Bear/.test(ty2)) return 'à la fin du tour, la créature doit reprendre son type : ' + ty2;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
