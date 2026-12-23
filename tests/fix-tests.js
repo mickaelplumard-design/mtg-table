@@ -24863,7 +24863,7 @@ t('Great Unclean One : adversaires perdent 2 PV puis un jeton par adversaire sou
   const s = H.game3(db); s.phase = 'game';
   H.add(s, 'A', k('Great Unclean One'), 'battlefield');
   s.players.A.life = 20; s.players.B.life = 20; s.players.C.life = 15;
-  s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  s.turn = { pid: 'A', n: s.turn.n, step: 'end' }; s.prio = { pid: 'A', passed: [] };
   s.stack = []; s.combat = null;
   MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
   if (!s.stack.length) return 'le déclencheur de fin de tour ne s’est pas levé';
@@ -24882,7 +24882,7 @@ t('Great Unclean One : aucun adversaire sous vos PV → aucun jeton', () => {
   const s = H.game3(db); s.phase = 'game';
   H.add(s, 'A', k('Great Unclean One'), 'battlefield');
   s.players.A.life = 10; s.players.B.life = 20; s.players.C.life = 20;
-  s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  s.turn = { pid: 'A', n: s.turn.n, step: 'end' }; s.prio = { pid: 'A', passed: [] };
   s.stack = []; s.combat = null;
   MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
   H.resolve(s);
@@ -45840,7 +45840,7 @@ t('Friday — Death Is Irrelevant : assimile une créature du cimetière (artefa
   const cov = MT.Rules.coverage(dirDb, dirKey);
   const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
   if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
-  const s = H.game(dirDb); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  const s = H.game(dirDb); s.phase = 'game'; s.turn = { pid: 'A', n: s.turn.n, step: 'end' }; s.prio = { pid: 'A', passed: [] };
   H.add(s, 'A', dirKey, 'battlefield');
   const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
   MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
@@ -58216,6 +58216,75 @@ t('Friday : Shai-Hulud — permanents détruits retenus par contrôleur et fouil
   H.resolve(s3);
   if (s3.players.A.search) return 'fenêtre de recherche ouverte alors que rien n’a été détruit';
   const logs = H.log(s, 80).concat(H.log(s2, 80), H.log(s3, 80));
+  if (logs.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(logs.filter((l) => /✋/.test(l)));
+  return true;
+});
+
+// 1101. Reaper's Scythe : la ligne « Death Sickle — Equip {2} » (nom de saveur devant la capacité, cycle
+//       Job select) n'était pas lue par parseActs : aucune aptitude d'équipement dans info().acts, l'équipement
+//       restait scotché au jeton Héros créé par Job select. Le déclencheur de fin de tour met un marqueur âme
+//       par joueur ayant perdu des PV ce tour (PlayerCountPlayers$HasPropertyLostLifeThisTurn) ; la créature
+//       équipée gagne +1/+1 par marqueur et devient Assassin (statiques Forge fgty / fg).
+const rsForge = `Name:Reaper's Scythe
+K:Job select
+T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ At the beginning of your end step, put a soul counter on this Equipment for each player who lost life this turn.
+SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ SOUL | CounterNum$ X
+S:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ Y | AddToughness$ Y | AddType$ Assassin | Description$ Equipped creature gets +1/+1 for each soul counter on this Equipment and is an Assassin in addition to its other types.
+K:Equip:2:Flavor Death Sickle
+SVar:X:PlayerCountPlayers$HasPropertyLostLifeThisTurn
+SVar:Y:Count$CardCounters.SOUL`;
+const rsKey = 'test:reaper-scythe', rsBear = 'test:rs-bear';
+const rsDb = Object.assign({}, db, {
+  [rsKey]: { key: rsKey, name: "Reaper's Scythe", type: 'Artifact — Equipment', cmc: 2, cost: '{2}', layout: 'normal',
+    text: "Job select\nAt the beginning of your end step, put a soul counter on this Equipment for each player who lost life this turn.\nEquipped creature gets +1/+1 for each soul counter on this Equipment and is an Assassin in addition to its other types.\nDeath Sickle — Equip {2}",
+    forge: rsForge },
+  [rsBear]: { key: rsBear, name: 'Test Bear', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, cost: '{1}{G}', text: '' }
+});
+t("Friday : Reaper's Scythe — Equip à nom de saveur (Job select), marqueur âme par joueur ayant perdu des PV, +1/+1 et Assassin", () => {
+  const cv = MT.Rules.coverage(rsDb, rsKey);
+  if (cv.manual.length || cv.trigUnknown.length || cv.other.length) return 'couverture : ' + JSON.stringify({ m: cv.manual, t: cv.trigUnknown, o: cv.other });
+  const s = H.game(rsDb);
+  const sc = H.add(s, 'A', rsKey, 'hand');
+  MT.State._.moveCard(s, 'A', sc, { zone: 'battlefield', pid: 'A' }, true); // vraie arrivée (Job select)
+  const bf0 = s.players.A.zones.battlefield.map((id) => s.cards[id]);
+  const hero = bf0.find((c) => c.token);
+  if (!hero) return 'Job select : aucun jeton Héros créé';
+  if (s.cards[sc].attachedTo !== hero.id) return 'Job select : équipement attaché à ' + s.cards[sc].attachedTo + ' (' + hero.id + ' attendu)';
+  // 1) l'aptitude d'équipement à nom de saveur est lue
+  const acts = MT.Rules.info(s.db, s.cards[sc]).acts || [];
+  const idx = acts.findIndex((a) => a.equip && a.cost === '{2}');
+  if (idx < 0) return 'Equip {2} absent de info().acts : ' + JSON.stringify(acts);
+  // 2) équiper une autre créature en payant {2}
+  const bear = H.add(s, 'A', rsBear, 'battlefield');
+  const f1 = H.add(s, 'A', k('Forest'), 'battlefield'), f2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: f1 }); H.act(s, 'A', { type: 'tapMana', id: f2 });
+  const eq = MT.Rules.activateCheck(s, 'A', sc, idx, {});
+  if (!eq.ok) return 'activation refusée : ' + eq.why;
+  H.act(s, 'A', { type: 'activate', id: sc, idx });
+  const it = (s.stack || []).find((x) => x.kind === 'ability');
+  if (!it) return 'la capacité d’équipement n’est pas allée sur la pile';
+  if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.cards[sc].attachedTo !== bear) return 'non attaché à l’ours (attachedTo=' + s.cards[sc].attachedTo + ')';
+  // 3) fin de tour : A et B ont perdu des PV → 2 marqueurs âme (un par joueur)
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: rsBear, targets: [] }, 'Each opponent loses 3 life.', null); // B perd 3
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: rsBear, targets: [] }, 'Each opponent loses 3 life.', null); // A perd 3
+  s.turn = { pid: 'A', n: s.turn.n, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+  if (!(s.stack || []).length) return 'le déclencheur de fin de tour ne s’est pas levé';
+  H.resolve(s);
+  if ((s.cards[sc].counters || {}).soul !== 2) return 'marqueurs âme = ' + JSON.stringify(s.cards[sc].counters) + ' (2 attendus)';
+  const pb = MT.Rules.pt(s, s.cards[bear]);
+  if (pb.p !== 4 || pb.t !== 4) return 'ours équipé ' + pb.p + '/' + pb.t + ' (4/4 attendu : 2/2 + 2 marqueurs)';
+  if (!MT.Rules.isType(s, s.cards[bear], 'Assassin')) return 'la créature équipée n’est pas Assassin';
+  // 4) témoin : aucun joueur n'a perdu de PV → aucun marqueur
+  const s2 = H.game(rsDb);
+  const sc2 = H.add(s2, 'A', rsKey, 'battlefield');
+  s2.turn = { pid: 'A', n: 4, step: 'end' }; s2.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s2, 'F:Phase', { pid: 'A', step: 'end' });
+  H.resolve(s2);
+  if (((s2.cards[sc2].counters || {}).soul || 0) !== 0) return 'témoin : marqueurs âme = ' + JSON.stringify(s2.cards[sc2].counters) + ' (0 attendu)';
+  const logs = H.log(s, 80).concat(H.log(s2, 80));
   if (logs.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(logs.filter((l) => /✋/.test(l)));
   return true;
 });

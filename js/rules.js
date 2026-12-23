@@ -3207,6 +3207,10 @@
         const rollTbl = /roll (?:a|one) d\d+\.?\s*$/i.test(pe) || (/roll (?:a|one) d\d+/i.test(pe) && /\n\d+\s*(?:[—–−-]\s*\d+)?\s*\|/.test(pe));
         if (/^\s*\d+\s*(?:[—–−-]\s*\d+)?\s*\|/.test(line) && rollTbl) { out[out.length - 1].effect += '\n' + line.trim(); continue; }
       }
+      // Nom de saveur devant une capacité (« Death Sickle — Equip {2} », cycle Job select) : même préfixe
+      // que parseTriggers. On ne coupe que si un mot-clé d'aptitude activée suit (« Equip — Pay 3 life »
+      // garde son préfixe : c'est le mot-clé lui-même).
+      line = line.replace(/^[A-Z][\w' -]{2,40} — (?=(?:Equip|Reconfigure|Transfigure|Level up|Outlast|Craft)\b)/, '');
       // « Equip {2} », mais aussi les formes restreintes : « Equip worthy {1} » (Mjöllnir),
       // « Equip legendary creature {2} », « Equip Halfling {1} », « Equip Citizen {2} »…
       // La restriction part dans l'effet (« … to target worthy creature you control ») : c'est le
