@@ -479,6 +479,7 @@
     let cid = '', pid = opts.pid, viewPid = opts.pid, closed = false, es = null;
     let reconnectT = null, essais = 0, db = {}, dernierOrdre = (state.order || []).slice();
     let dernierEmi = 0, sallePerdue = false, repriseEnCours = null;
+    let dernierRev = null, dernierPing = Date.now(), etatEnCours = false;
     const vues = {};
     const file = [];
     let chaine = Promise.resolve();
@@ -502,12 +503,15 @@
     function ouvrirFlux() {
       if (closed || !cid) return;
       fermerFlux();
+      dernierPing = Date.now();
       const ex = es = new EventSource(urlSalle(code, 'stream') + '?cid=' + encodeURIComponent(cid));
       ex.addEventListener('state', (ev) => {
         if (ex !== es) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (!m || !m.s) return;
         if (m.emi && m.emi <= dernierEmi) return; // état en retard : ne pas réafficher une carte déjà partie
         if (m.emi) dernierEmi = m.emi;
+        dernierPing = Date.now();
+        if (typeof m.rev === 'number') dernierRev = m.rev;
         essais = 0;
         if (m.db) Object.assign(db, m.db);
         if (Array.isArray(m.locals)) locals = new Set(m.locals);
@@ -515,6 +519,12 @@
         if (m.s.order) dernierOrdre = m.s.order;
         vues[m.s.me || viewPid] = m.s;
         opts.onState(m.s, db);
+      });
+      ex.addEventListener('ping', (ev) => {
+        if (ex !== es) return;
+        dernierPing = Date.now();
+        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m && typeof m.rev === 'number' && dernierRev !== null && m.rev > dernierRev) rafraichirEtat();
       });
       ex.addEventListener('libDecks', (ev) => { try { const m = JSON.parse(ev.data); if (MT.Lib && m && m.decks) MT.Lib.merge(m.decks); } catch (e) { /* ignore */ } });
       ex.addEventListener('radio', (ev) => { try { const m = JSON.parse(ev.data); if (opts.onLive) opts.onLive('radio', m); } catch (e) { /* ignore */ } });
@@ -546,13 +556,20 @@
           if (rep.status === 404) { sallePerdue = true; opts.onStatus('Cette salle n’existe plus sur le serveur.', 'err'); }
           return false;
         }
-        appliquer(rep); dernierEmi = 0; optStatut('Partie ouverte');
+        appliquer(rep); dernierEmi = 0; dernierRev = null; dernierPing = Date.now(); optStatut('Partie ouverte');
         ouvrirFlux();
         try { opts.onState(rep.j.view, db); } catch (e) { /* ignore */ }
         return true;
       })().finally(() => { repriseEnCours = null; });
       return repriseEnCours;
     }
+    // Chien de garde : le flux SSE est vivant s'il envoie une balise toutes les 2 s. Sans nouvelle
+    // pendant 8 s (flux muet du navigateur), on redemande l'état et on rouvre le flux.
+    const chien = setInterval(() => {
+      if (closed || !cid) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - dernierPing > 8000) { dernierPing = Date.now(); rejoindre(); }
+    }, 3000);
     function planifierReprise() {
       if (closed || reconnectT || sallePerdue) return;
       const delai = Math.min(6000, 600 + 600 * (++essais));
@@ -569,12 +586,25 @@
       if (!m || !m.s) return;
       if (m.emi && m.emi <= dernierEmi) return; // état en retard : ne pas réafficher une carte déjà partie
       if (m.emi) dernierEmi = m.emi;
+      if (typeof m.rev === 'number') dernierRev = m.rev;
       if (m.db) Object.assign(db, m.db);
       if (Array.isArray(m.locals)) locals = new Set(m.locals);
       if (m.viewPid) viewPid = m.viewPid;
       if (m.s.order) dernierOrdre = m.s.order;
       vues[m.s.me || viewPid] = m.s;
       try { opts.onState(m.s, db); } catch (e) { /* ignore */ }
+    }
+    async function rafraichirEtat() {
+      if (closed || !cid || etatEnCours) return;
+      etatEnCours = true;
+      try {
+        const r = await fetch(urlSalle(code, 'etat') + '?cid=' + encodeURIComponent(cid), { cache: 'no-store' });
+        let j = null; try { j = await r.json(); } catch (e) { j = null; }
+        if (closed) return;
+        if (r.ok && j && j.ok && j.s) { appliquerEtat(j); return; }
+        if (r.status === 403 || r.status === 404) { if (!sallePerdue) rejoindre(); }
+      } catch (e) { /* réseau : le chien de garde reprend */ }
+      finally { etatEnCours = false; }
     }
     function envoyerAction(a, aView) {
       chaine = chaine.then(async () => {
@@ -647,12 +677,12 @@
       shareDecks(list) { if (!closed && cid) postSalle(urlSalle(code, 'decks'), { cid, decks: list }).catch(() => {}); },
       close(keep) {
         if (closed) return; closed = true;
-        fermerFlux(); clearTimeout(reconnectT);
+        fermerFlux(); clearTimeout(reconnectT); clearInterval(chien);
         if (cid) { try { fetch(urlSalle(code, 'leave'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid, keep: !!keep }), keepalive: true }); } catch (e) { /* ignore */ } }
       },
       forget() {
         const c = cid; cid = '';
-        fermerFlux(); clearTimeout(reconnectT);
+        fermerFlux(); clearTimeout(reconnectT); clearInterval(chien);
         if (c) { try { fetch(urlSalle(code) + '?cid=' + encodeURIComponent(c), { method: 'DELETE', keepalive: true }); } catch (e) { /* ignore */ } }
         try { forgetSave(code); } catch (e) { /* ignore */ }
       },
@@ -664,6 +694,7 @@
     let cid = '', pid = opts.pid, closed = false, es = null, reconnectT = null, essais = 0;
     let db = {}, viewPid = pid, estHote = false, dernierOrdre = [];
     let dernierEmi = 0;
+    let dernierRev = null, dernierPing = Date.now(), etatEnCours = false;
     const views = {};
     let locals = new Set();
     const file = [];
@@ -673,12 +704,15 @@
     function ouvrirFlux() {
       if (closed || !cid) return;
       fermerFlux();
+      dernierPing = Date.now();
       const ex = es = new EventSource(urlSalle(code, 'stream') + '?cid=' + encodeURIComponent(cid));
       ex.addEventListener('state', (ev) => {
         if (ex !== es) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (!m || !m.s) return;
         if (m.emi && m.emi <= dernierEmi) return; // état en retard : ne pas réafficher une carte déjà partie
         if (m.emi) dernierEmi = m.emi;
+        dernierPing = Date.now();
+        if (typeof m.rev === 'number') dernierRev = m.rev;
         essais = 0;
         if (m.db) Object.assign(db, m.db);
         if (m.viewPid) viewPid = m.viewPid;
@@ -686,6 +720,12 @@
         views[m.s.me || viewPid] = m.s;
         if (estHote) { if (Array.isArray(m.locals)) locals = new Set(m.locals); }
         opts.onState(m.s, db);
+      });
+      ex.addEventListener('ping', (ev) => {
+        if (ex !== es) return;
+        dernierPing = Date.now();
+        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m && typeof m.rev === 'number' && dernierRev !== null && m.rev > dernierRev) rafraichirEtat();
       });
       ex.addEventListener('libDecks', (ev) => { try { const m = JSON.parse(ev.data); if (MT.Lib && m && m.decks) MT.Lib.merge(m.decks); } catch (e) { /* ignore */ } });
       ex.addEventListener('radio', (ev) => { try { const m = JSON.parse(ev.data); if (opts.onLive) opts.onLive('radio', m); } catch (e) { /* ignore */ } });
@@ -723,12 +763,25 @@
       if (!m || !m.s) return;
       if (m.emi && m.emi <= dernierEmi) return; // état en retard : ne pas réafficher une carte déjà partie
       if (m.emi) dernierEmi = m.emi;
+      if (typeof m.rev === 'number') dernierRev = m.rev;
       if (m.db) Object.assign(db, m.db);
       if (m.viewPid) viewPid = m.viewPid;
       if (m.s.order) dernierOrdre = m.s.order;
       views[m.s.me || viewPid] = m.s;
       if (estHote) { if (Array.isArray(m.locals)) locals = new Set(m.locals); }
       try { opts.onState(m.s, db); } catch (e) { /* ignore */ }
+    }
+    async function rafraichirEtat() {
+      if (closed || !cid || etatEnCours) return;
+      etatEnCours = true;
+      try {
+        const r = await fetch(urlSalle(code, 'etat') + '?cid=' + encodeURIComponent(cid), { cache: 'no-store' });
+        let j = null; try { j = await r.json(); } catch (e) { j = null; }
+        if (closed) return;
+        if (r.ok && j && j.ok && j.s) { appliquerEtat(j); return; }
+        if (r.status === 403 || r.status === 404) reconnecter();
+      } catch (e) { /* réseau : le chien de garde reprend */ }
+      finally { etatEnCours = false; }
     }
     function reconnecter() {
       if (closed) return Promise.resolve(false);
@@ -757,6 +810,8 @@
       cid = j.cid;
       essais = 0;
       dernierEmi = 0;
+      dernierRev = null;
+      dernierPing = Date.now();
       estHote = !!j.isHost;
       if (j.db) Object.assign(db, j.db);
       if (estHote) {
@@ -784,6 +839,13 @@
       window.addEventListener('online', resync);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resync(); });
     } catch (e) { /* ignore */ }
+    // Chien de garde : le flux SSE est vivant s'il envoie une balise toutes les 2 s. Sans nouvelle
+    // pendant 8 s (flux muet du navigateur), on redemande l'état et on rouvre le flux.
+    const chien = setInterval(() => {
+      if (closed || !cid) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - dernierPing > 8000) { dernierPing = Date.now(); reconnecter(); }
+    }, 3000);
     connecter(true);
     return {
       code, serveur: true, get isHost() { return estHote; }, get spectator() { return !!opts.spectator; },
@@ -820,12 +882,12 @@
       shareDecks(list) { if (!closed && cid) postSalle(urlSalle(code, 'decks'), { cid, decks: list }).catch(() => {}); },
       close() {
         if (closed) return; closed = true;
-        fermerFlux(); clearTimeout(reconnectT);
+        fermerFlux(); clearTimeout(reconnectT); clearInterval(chien);
         if (cid) { try { fetch(urlSalle(code, 'leave'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid, keep: true }), keepalive: true }); } catch (e) { /* ignore */ } }
       },
       forget() {
         const c = cid; cid = '';
-        fermerFlux(); clearTimeout(reconnectT);
+        fermerFlux(); clearTimeout(reconnectT); clearInterval(chien);
         if (c) { try { fetch(urlSalle(code) + '?cid=' + encodeURIComponent(c), { method: 'DELETE', keepalive: true }); } catch (e) { /* ignore */ } }
         try { forgetSave(code); } catch (e) { /* ignore */ }
       },

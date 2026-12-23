@@ -183,6 +183,7 @@ try {
 const salles = new Map();         // code -> salle (état maître + abonnés SSE)
 const SALLES_EXPIRE = 60 * 60000; // salle sans aucun joueur connecté depuis 1 h : retirée de la mémoire (sauvegarde gardée)
 const SALLES_PING = 25000;
+const SALLES_PING_ETAT = 2000; // petite balise d'état : détecte un événement perdu en quelques secondes
 // Radios web communes : le serveur ne diffuse qu'un identifiant de cette liste (jamais une URL libre).
 // Doit rester aligné avec js/live.js (mêmes clés, mêmes libellés).
 const RADIOS = {
@@ -370,7 +371,7 @@ function etatPourClient(room, client) {
   // Numéro d'émission croissant : le client ignore un état plus ancien que celui déjà affiché
   // (une diffusion SSE en retard ne doit pas faire réapparaître une carte déjà jouée).
   room.emi = (room.emi || 0) + 1;
-  return { s: vue, db, emi: room.emi, locals: [...room.locals], viewPid: vp, hostPid: room.state.hostPid || room.ownerPid };
+  return { s: vue, db, emi: room.emi, rev: room.rev || 0, locals: [...room.locals], viewPid: vp, hostPid: room.state.hostPid || room.ownerPid };
 }
 
 function diffuserSalle(room, opts) {
@@ -390,7 +391,7 @@ function diffuserSalle(room, opts) {
 function nouvelleSalle(code, st, uid, localsInit) {
   const room = { code, state: st, uid: uid || null, clients: new Map(), locals: new Set(), lastAct: Date.now(),
     annSig: '', annT: 0, annTimer: null, annHidden: false, saveTimer: null, fermee: false, ownerPid: st.hostPid || null,
-    radio: radioVide(), voice: new Map() };
+    radio: radioVide(), voice: new Map(), rev: 0 };
   st.spectators = {};
   if (!st.hostPid && st.order && st.order.length) st.hostPid = st.order[0];
   room.ownerPid = st.hostPid || null;
@@ -657,6 +658,14 @@ async function traiterSalle(req, res, url) {
     return envoyer(res, 200, rep);
   }
 
+  if (req.method === 'GET' && action === 'etat') {
+    const room = trouverSalle(code); if (!room) return envoyer(res, 404, { ok: false, err: 'salle inconnue' });
+    const client = room.clients.get(String(url.searchParams.get('cid') || ''));
+    if (!client || client.closed) return envoyer(res, 403, { ok: false, err: 'session de salle expirée' });
+    try { return envoyer(res, 200, Object.assign({ ok: true }, etatPourClient(room, client))); }
+    catch (e) { return envoyer(res, 500, { ok: false, err: 'état indisponible' }); }
+  }
+
   if (req.method === 'GET' && action === 'stream') {
     const room = trouverSalle(code); if (!room) return envoyer(res, 404, { ok: false, err: 'salle inconnue' });
     const cid = String(url.searchParams.get('cid') || '');
@@ -676,7 +685,10 @@ async function traiterSalle(req, res, url) {
     try {
       ecrireSSE(client, 'state', JSON.stringify(etatPourClient(room, client)));
     } catch (e) { /* ignore */ }
-    const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) { /* fermé */ } }, SALLES_PING);
+    const ping = setInterval(() => {
+      try { res.write('event: ping\ndata: ' + JSON.stringify({ rev: room.rev || 0 }) + '\n\n'); }
+      catch (e) { /* fermé */ }
+    }, SALLES_PING_ETAT);
     let parti = false;
     const quitter = () => {
       if (parti) return; parti = true;
@@ -781,6 +793,7 @@ async function traiterSalle(req, res, url) {
     if (!st.players[acteur]) acteur = client.pid;
     if (!st.players[acteur]) return envoyer(res, 403, { ok: false, err: 'siège introuvable' });
     MT.State.apply(st, acteur, a, st.hostPid || room.ownerPid);
+    room.rev = (room.rev || 0) + 1;
     room.lastAct = Date.now();
     // L'état est renvoyé dans la réponse de l'action : le joueur qui agit est à jour tout de suite,
     // même si le flux SSE est en retard ou coupé (sinon il continuait de cliquer sur l'ancienne carte).
@@ -804,6 +817,7 @@ async function traiterSalle(req, res, url) {
       st.players[pid].local = true; st.players[pid].online = true;
       if (b.color && /^#[0-9a-f]{6}$/i.test(String(b.color))) st.players[pid].color = String(b.color);
       room.locals.add(pid);
+      room.rev = (room.rev || 0) + 1;
       room.lastAct = Date.now();
       diffuserSalle(room);
       return envoyer(res, 200, { ok: true, pid, locals: [...room.locals] });
@@ -816,6 +830,7 @@ async function traiterSalle(req, res, url) {
       delete st.players[pid];
       room.locals.delete(pid);
       if (client.viewPid === pid) { client.viewPid = client.pid; client.viewKey = client.pid; }
+      room.rev = (room.rev || 0) + 1;
       room.lastAct = Date.now();
       diffuserSalle(room);
       return envoyer(res, 200, { ok: true, locals: [...room.locals], viewPid: client.viewPid });
