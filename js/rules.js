@@ -2233,12 +2233,15 @@
           || (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs && /^[A-Z][A-Za-z]+\.TopLibrary\+YouCtrl$/.test(String(p.GainsAbilitiesOf || '').trim()) && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Planeswalker.Other' && p.GainsValidAbilities === 'Activated.Loyalty' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
+          // Trazyn the Infinite : « it has all activated abilities of all artifact cards in your graveyard »
+          // (filtre YouOwn dans le cimetière du contrôleur : Artifact.YouOwn, Elf.YouOwn, Land.YouOwn).
+          || (/^[A-Z][A-Za-z]+\.YouOwn$/.test(String(p.GainsAbilitiesOf || '').trim()) && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
           // Myr Welder : « CARDNAME has all activated abilities of all cards exiled with it. » (toute carte exilée avec la source)
           || (p.GainsAbilitiesOf === 'Card.IsImprinted+ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Card.IsImprinted+ExiledWithSource' ? 'selfExile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : (p.GainsAbilitiesOf === 'Card.counters_GE1_BRAIN' && p.GainsAbilitiesOfZones === 'Exile') ? 'exileCtr' : (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl') ? 'legendaryYouCtrl' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOfDefined === 'ExiledWith' ? 'craft' : p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Card.IsImprinted+ExiledWithSource' ? 'selfExile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : (p.GainsAbilitiesOfZones === 'Graveyard' && /^[A-Z][A-Za-z]+\.YouOwn$/.test(String(p.GainsAbilitiesOf || '').trim())) ? 'graveyardOwn' : p.GainsAbilitiesOf === 'Creature.OppCtrl' ? 'oppctrl' : (p.GainsAbilitiesOf === 'Card.counters_GE1_BRAIN' && p.GainsAbilitiesOfZones === 'Exile') ? 'exileCtr' : (p.GainsAbilitiesOf === 'Creature.Legendary+YouCtrl') ? 'legendaryYouCtrl' : null, gainConv: /^AnyType->AnyColor$/.test(String(p.ManaConversion || '')), gainLimit: p.GainsAbilitiesLimitPerTurn ? +p.GainsAbilitiesLimitPerTurn : 0, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -3439,6 +3442,17 @@
           // in all graveyards » (Necrotic Ooze) : chaque carte de créature dans n'importe quel cimetière.
           for (const q of s.order) for (const id of (s.players[q].zones.graveyard || [])) {
             const o = s.cards[id]; if (!o || !isCreature(s.db, o)) continue;
+            (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
+          }
+          continue;
+        }
+        if (st.gainFrom === 'graveyardOwn') {
+          // « As long as CARDNAME is on the battlefield, it has all activated abilities of all artifact cards
+          // in your graveyard » (Trazyn the Infinite) : filtre Forge GainsAbilitiesOf (Artifact.YouOwn…) lu par
+          // fgValid — YouOwn = le propriétaire de la carte comparé au contrôleur de la source.
+          for (const q of s.order) for (const id of (s.players[q].zones.graveyard || [])) {
+            const o = s.cards[id]; if (!o || o.token) continue;
+            if (!fgValid(s, c, st.fg.GainsAbilitiesOf, { card: o })) continue;
             (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
           }
           continue;

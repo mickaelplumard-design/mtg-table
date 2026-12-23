@@ -17986,6 +17986,33 @@ t('Necrotic Ooze : gagne les capacités activées des cartes de créature dans t
   return true;
 });
 
+// 899 bis. Trazyn the Infinite : « As long as CARDNAME is on the battlefield, it has all activated abilities of all
+// artifact cards in your graveyard. » (GainsAbilitiesOf$ Artifact.YouOwn + GainsAbilitiesOfZones$ Graveyard)
+t('Trazyn the Infinite : gagne les capacités activées des cartes d’artefact de ton cimetière seulement', () => {
+  const s = H.game(db);
+  const trazyn = H.add(s, 'A', k('Trazyn the Infinite'), 'battlefield');
+  H.add(s, 'A', k('Sol Ring'), 'graveyard');            // artefact dans TON cimetière → recopié
+  H.add(s, 'B', k('Sol Ring'), 'graveyard');            // artefact dans le cimetière adverse → pas recopié
+  H.add(s, 'A', k('Goblin Sharpshooter'), 'graveyard'); // créature non-artefact → pas recopiée
+  MT.Rules.sba(s);
+  const acts = () => MT.Rules.info(s.db, s.cards[trazyn]).acts || [];
+  const gy = acts().filter((x) => x.gainKey === k('Sol Ring'));
+  if (gy.length !== 1) return gy.length + ' capacité(s) de Sol Ring recopiée(s) (1 attendue)';
+  if (acts().some((x) => x.gainKey === k('Goblin Sharpshooter'))) return 'capacité d’une créature non-artefact recopiée';
+  const idx = acts().indexOf(gy[0]);
+  H.act(s, 'A', { type: 'activate', id: trazyn, idx });
+  H.resolve(s);
+  if ((s.players.A.pool || {}).C !== 2) return 'pool A : ' + JSON.stringify(s.players.A.pool) + ' (2 {C} attendus)';
+  if (!s.cards[trazyn].tapped) return 'Trazyn n’a pas payé le coût {T}';
+  // Sans artefact dans le cimetière du contrôleur, rien n’est recopié
+  const s2 = H.game(db);
+  const trazyn2 = H.add(s2, 'A', k('Trazyn the Infinite'), 'battlefield');
+  H.add(s2, 'A', k('Goblin Sharpshooter'), 'graveyard');
+  MT.Rules.sba(s2);
+  if ((MT.Rules.info(s2.db, s2.cards[trazyn2]).acts || []).some((x) => x.gainKey)) return 'capacité recopiée sans artefact au cimetière';
+  return true;
+});
+
 // 900. Dancer's Chakrams : capacité statique accordée à la créature équipée (« Other commanders you control get +2/+2
 // and have lifelink »), en plus du +2/+2, du lien de vie et du type Performer.
 t("Dancer's Chakrams : l'équipé et les autres commandants (capacité statique accordée)", () => {
