@@ -25399,6 +25399,10 @@
           L(s, o.ctrl, `§0 arrive sur le champ de bataille sous le contrôle de ${pn(s, o.ctrl)}${o.tapped ? ', engagée' : ''}${o.def ? ', attaquante' : ''}.`, [c.key]);
         }
         else if (o.to === 'exile') { St().moveCard(s, o.ctrl, v, { zone: 'exile' }, true); L(s, o.ctrl, `§0 est exilé(e).`, [c.key]); }
+        else if (o.to === 'library') {
+          St().moveCard(s, o.ctrl, v, { zone: 'library', pos: o.bottom ? 'bottom' : null }, true);
+          L(s, o.ctrl, o.bottom ? `§0 est mise au-dessous de la bibliothèque de ${pn(s, c.owner)}.` : `§0 est mise au-dessus de la bibliothèque de ${pn(s, c.owner)}.`, [c.key]);
+        }
         else { St().moveCard(s, o.ctrl, v, { zone: 'hand' }, true); L(s, o.ctrl, `§0 retourne dans la main de ${pn(s, c.owner)}.`, [c.key]); }
       }
       // « … search your graveyard and library …, exile them, then shuffle » (Chandra, Heart of Fire) : changer de
@@ -29682,12 +29686,15 @@
       return { ok: false, why: '§0 doit avoir un équipement attaché pour payer ce coût.' };
     const scm = !ab.sacSelf && ab.cost.match(/\bsacrifice (?:an?|another|one) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))\b/i);
     if (scm && !opts.force && !bfCards(s).some((o) => o.ctrl === pid && (!/another/i.test(ab.cost) || o.id !== id) && (/^permanent$/i.test(scm[1]) || matchF(s, o, scm[1].toLowerCase())))) return { ok: false, why: `Il faut un(e) ${scm[1].toLowerCase()} à sacrifier.` };
-    { // « Discard a card » (coût) : il faut assez de cartes en main (Jaxis : « {R}, {T}, Discard a card: … »)
-      const dm0 = String(ab.cost || '').match(/discard<(\d+)\/card>/i) || String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) cards?\b/i);
+    { // « Discard a card » / « Discard a land card » (coût) : il faut assez de cartes en main (Jaxis, Lluwen…)
+      const dmF = String(ab.cost || '').match(/discard<(\d+)\/(card|land)>/i);
+      const dmT = !dmF && String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) (land )?cards?\b/i);
+      const dm0 = dmF || dmT;
       if (dm0 && !opts.force) {
         const dn = /^\d+$/.test(dm0[1]) ? +dm0[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[dm0[1].toLowerCase()] || 1;
-        const have = ((s.players[pid] || {}).zones || { hand: [] }).hand.filter((x) => s.cards[x] && x !== id).length;
-        if (have < dn) return { ok: false, why: `Il faut défausser ${dn} carte(s) pour activer §0 (${have} en main).` };
+        const landOnly = dmF ? /^land$/i.test(dmF[2]) : !!(dmT && dmT[2]);
+        const have = ((s.players[pid] || {}).zones || { hand: [] }).hand.filter((x) => s.cards[x] && x !== id && (!landOnly || isType(s.db, s.cards[x], 'Land'))).length;
+        if (have < dn) return { ok: false, why: `Il faut défausser ${dn} carte(s)${landOnly ? ' de terrain' : ''} pour activer §0 (${have} en main).` };
       }
     }
     { // « Tap two untapped creatures you control » (Eladamri, Korvecdal ; Clock of Omens, Catapult Master…) :
@@ -30625,14 +30632,17 @@
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item, exhaust: !!ab.exhaust, mana: !!ab.mana });
           return true;
         }
-        // Coût « Discard<N/Card> » (« {R}, {T}, Discard a card: … », Jaxis) : le joueur choisit la carte à défausser
-        const dcm = String(ab.cost || '').match(/discard<(\d+)\/card>/i) || String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) cards?\b/i);
+        // Coût « Discard<N/Card> » (« {R}, {T}, Discard a card: … », Jaxis) et « Discard a land card » (Lluwen) :
+        // le joueur choisit la carte à défausser
+        const dcF = String(ab.cost || '').match(/discard<(\d+)\/(card|land)>/i);
+        const dcT = !dcF && String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) (land )?cards?\b/i);
+        const dcm = dcF || dcT;
         if (dcm && !/discard cardname/i.test(ab.cost || '')) {
           const dn = /^\d+$/.test(dcm[1]) ? +dcm[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[dcm[1].toLowerCase()] || 1;
           const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, sacSelfCost: ab.sacSelf, treSpentN: (chk.plan && chk.plan.treSpent) || 0 };
           if (ab.sacSelf) item.sacIds = [c.id];
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
-          addChoice(s, pid, 'discard', dn, null, `coût de ${St().cardName(s, c)}`, { op: 'abDisc', item });
+          addChoice(s, pid, 'discard', dn, (dcF ? /^land$/i.test(dcF[2]) : !!(dcT && dcT[2])) ? 'land' : null, `coût de ${St().cardName(s, c)}`, { op: 'abDisc', item });
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item, exhaust: !!ab.exhaust, mana: !!ab.mana });
           return true;
         }

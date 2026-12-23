@@ -57009,5 +57009,104 @@ t('Friday — Living Laser : attaque d’un planeswalker → les jetons copies a
   return true;
 });
 
+// Friday — Lluwen, Imperfect Naturalist : « When NICKNAME enters, mill four cards, then you may put a creature
+// or land card from among the milled cards on top of your library. » (Forge : Mill NumCards$ 4 RememberMilled$ True
+// → ChangeZone Origin$ Graveyard,Exile Destination$ Library LibraryPosition$ 0 ChangeType$ Creature.IsRemembered,
+// Land.IsRemembered) et capacité activée « {2}{B/G}{B/G}{B/G}, {T}, Discard a land card: create a 1/1 black and
+// green Worm token for each land card in your graveyard » (Token Cost$ … Discard<1/Land>, X:Count$ValidGraveyard Land.YouOwn).
+// Absente de tests/db-forge.json : fiche et script Forge réels fournis ici.
+const lwKey = 'test:lluwen';
+const lwScript = [
+  'Name:Lluwen, Imperfect Naturalist',
+  'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ When NICKNAME enters, mill four cards, then you may put a creature or land card from among the milled cards on top of your library.',
+  'SVar:TrigMill:DB$ Mill | NumCards$ 4 | RememberMilled$ True | SubAbility$ DBChangeZone',
+  'SVar:DBChangeZone:DB$ ChangeZone | Hidden$ True | Origin$ Graveyard,Exile | Destination$ Library | LibraryPosition$ 0 | ChangeType$ Creature.IsRemembered,Land.IsRemembered | SelectPrompt$ You may select a creature or land card | SubAbility$ DBCleanup',
+  'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+  'A:AB$ Token | Cost$ 2 BG BG BG T Discard<1/Land> | TokenAmount$ X | TokenScript$ bg_1_1_worm | TokenOwner$ You | SpellDescription$ Create a 1/1 black and green Worm creature token for each land card in your graveyard.',
+  'SVar:X:Count$ValidGraveyard Land.YouOwn'
+].join('\n');
+const lwDb = Object.assign({}, db, {
+  [lwKey]: {
+    key: lwKey, name: 'Lluwen, Imperfect Naturalist', type: 'Legendary Creature — Elf Druid', cost: '{2}{B}{G}{U}', cmc: 5,
+    power: '2', toughness: '4', layout: 'normal', faces: null,
+    text: 'When this creature enters, mill four cards, then you may put a creature or land card from among the milled cards on top of your library.\n{2}{B/G}{B/G}{B/G}, {T}, Discard a land card: Create a 1/1 black and green Worm creature token for each land card in your graveyard.',
+    forge: lwScript
+  }
+});
+const lwTrigger = (pickCreature) => {
+  const s = H.game(lwDb); s.turn.step = 'main1';
+  const libCreat = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const libLand = H.add(s, 'A', k('Island'), 'library');
+  const libBolt = H.add(s, 'A', k('Lightning Bolt'), 'library');
+  const libGiant = H.add(s, 'A', k('Hill Giant'), 'library');
+  const libRest = H.add(s, 'A', k('Forest'), 'library');
+  const lw = H.add(s, 'A', lwKey, 'hand');
+  H.act(s, 'A', { type: 'cast', id: lw, free: true });
+  let g = 0;
+  while ((s.stack || []).length && !(s.choices || []).length && g++ < 60) H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+  const ch = (s.choices || []).find((x) => x.kind === 'multi');
+  return { s, ch, libCreat, libLand, libBolt, libGiant, libRest, lw, pickCreature };
+};
+t('Friday — Lluwen, Imperfect Naturalist : meule 4 cartes puis remet une créature/un terrain meulé AU-DESSUS de la bibliothèque (et non en main)', () => {
+  const cov = MT.Rules.coverage(lwDb, lwKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const r = lwTrigger(true);
+  const s = r.s;
+  if (!r.ch) return 'aucun choix de carte meulée après la mêlée : ' + JSON.stringify((s.choices || []).map((c) => c.kind));
+  const vals = (r.ch.items || []).map((x) => x.v);
+  if (!vals.includes(r.libCreat) || !vals.includes(r.libLand)) return 'la créature et le terrain meulés doivent être proposés : ' + JSON.stringify(vals);
+  if (vals.includes(r.libBolt)) return 'la carte non-créature/non-terrain ne doit pas être proposée';
+  if (vals.includes(r.libRest)) return 'une carte non meulée ne doit pas être proposée';
+  H.act(s, 'A', { type: 'choose', cid: r.ch.cid, values: [r.libCreat] });
+  for (let i = 0; i < 10 && (s.stack || []).length; i++) { if ((s.choices || []).length) H.answer(s); else H.resolve(s); }
+  const lib = s.players.A.zones.library;
+  if (lib[0] !== r.libCreat) return 'la créature choisie doit être AU-DESSUS de la bibliothèque : ' + JSON.stringify(lib.map((id) => (s.db[(s.cards[id] || {}).key] || {}).name || id));
+  if (H.zone(s, r.libCreat) !== 'library') return 'la créature choisie n’est pas dans la bibliothèque';
+  if (H.zone(s, r.libBolt) !== 'graveyard' || H.zone(s, r.libGiant) !== 'graveyard' || H.zone(s, r.libLand) !== 'graveyard') return 'les autres cartes meulées restent au cimetière';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // variante « you may » : ne rien remettre
+  const r0 = lwTrigger(false);
+  const s0 = r0.s;
+  if (!r0.ch) return 'aucun choix (variante refus)';
+  H.act(s0, 'A', { type: 'choose', cid: r0.ch.cid, values: [] });
+  for (let i = 0; i < 10 && (s0.stack || []).length; i++) { if ((s0.choices || []).length) H.answer(s0); else H.resolve(s0); }
+  if (H.zone(s0, r0.libCreat) !== 'graveyard' || H.zone(s0, r0.libLand) !== 'graveyard') return 'en refusant, toutes les cartes meulées restent au cimetière';
+  if (s0.players.A.zones.library.includes(r0.libCreat)) return 'en refusant, la créature ne doit pas revenir en bibliothèque';
+  if (s0.log.some((l) => l.kind === 'manual')) return '✋ présent (refus) : ' + JSON.stringify(s0.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  return true;
+});
+t('Friday — Lluwen, Imperfect Naturalist : capacité {2}{B/G}{B/G}{B/G}, {T}, défausser un terrain → 1 jeton Worm par terrain au cimetière, refus sans terrain en main', () => {
+  const s = H.game(lwDb); s.turn.step = 'main1';
+  const lw = H.add(s, 'A', lwKey, 'battlefield');
+  H.add(s, 'A', k('Island'), 'graveyard');
+  const gy2 = H.add(s, 'A', k('Forest'), 'graveyard');
+  const handLand = H.add(s, 'A', k('Forest'), 'hand');
+  const handBolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const lands = []; for (let i = 0; i < 5; i++) lands.push(H.add(s, 'A', k('Forest'), 'battlefield'));
+  for (const id of lands) H.act(s, 'A', { type: 'tapMana', id });
+  const chk = MT.Rules.activateCheck(s, 'A', lw, 0);
+  if (!chk.ok) return 'activation refusée à tort : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: lw, idx: 0 });
+  const ch = (s.choices || []).find((x) => x.kind === 'discard');
+  if (!ch) return 'la défausse (coût « Discard a land card ») doit être demandée';
+  if (ch.filter !== 'land') return 'seuls les terrains doivent pouvoir payer le coût (filtre : ' + ch.filter + ')';
+  H.answer(s); H.resolve(s);
+  if (H.zone(s, handLand) !== 'graveyard') return 'le terrain en main doit être défaussé pour payer le coût';
+  if (H.zone(s, handBolt) !== 'hand') return 'la carte non-terrain ne doit pas être défaussée';
+  const worms = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && /Worm/i.test((s.db[c.key] || {}).name || ''));
+  if (worms.length !== 3) return '3 jetons Worm attendus (2 terrains au cimetière + le terrain défaussé) : ' + worms.length;
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  // refus : aucun terrain en main (seulement une carte non-terrain), mana disponible
+  const s2 = H.game(lwDb); s2.turn.step = 'main1';
+  const lw2 = H.add(s2, 'A', lwKey, 'battlefield');
+  H.add(s2, 'A', k('Lightning Bolt'), 'hand');
+  const lands2 = []; for (let i = 0; i < 5; i++) lands2.push(H.add(s2, 'A', k('Forest'), 'battlefield'));
+  for (const id of lands2) H.act(s2, 'A', { type: 'tapMana', id });
+  const chk2 = MT.Rules.activateCheck(s2, 'A', lw2, 0);
+  if (chk2.ok) return 'activation acceptée sans terrain à défausser en main';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
