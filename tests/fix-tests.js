@@ -58151,5 +58151,74 @@ t('Friday : Altar of the Wretched — craft (exil des matériaux, retour transfo
   return true;
 });
 
+
+// 1096. Shai-Hulud : « When this creature enters, destroy all artifacts and enchantments. For each player who
+//       controlled a permanent destroyed this way, search your library for a basic land card or a Desert card.
+//       Put those cards onto the battlefield tapped, then shuffle. » — DestroyAll RememberDestroyed (lkiCtrl gardé)
+//       + ChangeNum$ X lu par PlayerCountRememberedController$Amount.
+const shaiForge = `Name:Shai-Hulud
+K:Trample
+K:Indestructible
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDestroy | TriggerDescription$ When this creature enters, destroy all artifacts and enchantments. For each player who controlled a permanent destroyed this way, search your library for a basic land card or a Desert card. Put those cards onto the battlefield tapped, then shuffle.
+SVar:TrigDestroy:DB$ DestroyAll | ValidCards$ Artifact,Enchantment | RememberDestroyed$ True | SubAbility$ DBSearch
+SVar:DBSearch:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | ChangeType$ Land.Basic,Desert | ChangeTypeDesc$ basic land or Desert | Tapped$ True | ChangeNum$ X | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:X:PlayerCountRememberedController$Amount`;
+const shaiKey = 'test:shai-hulud', shaiArt = 'test:shai-art', shaiEnch = 'test:shai-ench', shaiForest = 'test:shai-forest', shaiDesert = 'test:shai-desert';
+const shaiDb = Object.assign({}, db, {
+  [shaiKey]: { key: shaiKey, name: 'Shai-Hulud', type: 'Creature — Wurm', power: '12', toughness: '12', cmc: 9, cost: '{6}{G}{G}{G}', layout: 'normal',
+    text: 'Trample, indestructible\nWhen this creature enters, destroy all artifacts and enchantments. For each player who controlled a permanent destroyed this way, search your library for a basic land card or a Desert card. Put those cards onto the battlefield tapped, then shuffle.',
+    forge: shaiForge },
+  [shaiArt]: { key: shaiArt, name: 'Test Relic', type: 'Artifact', cmc: 1, cost: '{1}', text: '' },
+  [shaiEnch]: { key: shaiEnch, name: 'Test Seal', type: 'Enchantment', cmc: 2, cost: '{1}{W}', text: '' },
+  [shaiForest]: { key: shaiForest, name: 'Test Forest', type: 'Basic Land — Forest', cmc: 0, cost: '', text: '' },
+  [shaiDesert]: { key: shaiDesert, name: 'Test Desert', type: 'Land — Desert', cmc: 0, cost: '', text: '' }
+});
+t('Friday : Shai-Hulud — permanents détruits retenus par contrôleur et fouille du nombre de joueurs concernés', () => {
+  const cv = MT.Rules.coverage(shaiDb, shaiKey);
+  if (cv.manual.length || cv.trigUnknown.length || cv.other.length) return 'couverture : ' + JSON.stringify({ m: cv.manual, t: cv.trigUnknown, o: cv.other });
+  // 1) un artefact chez A et un enchantement chez B : deux contrôleurs → A cherche deux cartes (base + Desert), engagées
+  const s = H.game(shaiDb);
+  const sh = H.add(s, 'A', shaiKey, 'battlefield');
+  const art = H.add(s, 'A', shaiArt, 'battlefield');
+  const ench = H.add(s, 'B', shaiEnch, 'battlefield');
+  const forest = H.add(s, 'A', shaiForest, 'library');
+  const desert = H.add(s, 'A', shaiDesert, 'library');
+  H.add(s, 'A', shaiForest, 'library');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[sh], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s);
+  if (H.zone(s, art) !== 'graveyard' || H.zone(s, ench) !== 'graveyard') return 'permanents non détruits : ' + H.zone(s, art) + '/' + H.zone(s, ench);
+  const sr = s.players.A.search;
+  if (!sr) return 'aucune fenêtre de recherche';
+  if (sr.n !== 2) return 'cartes cherchées = ' + sr.n + ' (2 attendu : contrôleurs A et B)';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: forest });
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: desert });
+  if (H.zone(s, forest) !== 'battlefield' || !s.cards[forest].tapped) return 'Forest : ' + H.zone(s, forest) + ', engagée=' + s.cards[forest].tapped;
+  if (H.zone(s, desert) !== 'battlefield' || !s.cards[desert].tapped) return 'Desert : ' + H.zone(s, desert) + ', engagé=' + s.cards[desert].tapped;
+  if (s.players.A.search) return 'fenêtre de recherche restée ouverte';
+  // 2) deux permanents détruits mais un seul contrôleur (A) : une seule carte cherchée
+  const s2 = H.game(shaiDb);
+  const sh2 = H.add(s2, 'A', shaiKey, 'battlefield');
+  H.add(s2, 'A', shaiArt, 'battlefield');
+  H.add(s2, 'A', shaiEnch, 'battlefield');
+  const f2 = H.add(s2, 'A', shaiForest, 'library');
+  MT.Rules._fg.fire(s2, 'F:ChangesZone', { card: s2.cards[sh2], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s2);
+  const sr2 = s2.players.A.search;
+  if (!sr2 || sr2.n !== 1) return 'cartes cherchées (même contrôleur) = ' + (sr2 && sr2.n) + ' (1 attendu)';
+  MT.Rules.action(s2, 'A', { type: 'searchPick', id: f2 });
+  if (H.zone(s2, f2) !== 'battlefield' || !s2.cards[f2].tapped) return 'Forest (cas 2) : ' + H.zone(s2, f2);
+  // 3) aucun artefact ni enchantement : X = 0, aucune fenêtre de recherche ne doit s'ouvrir
+  const s3 = H.game(shaiDb);
+  const sh3 = H.add(s3, 'A', shaiKey, 'battlefield');
+  H.add(s3, 'A', shaiForest, 'library');
+  MT.Rules._fg.fire(s3, 'F:ChangesZone', { card: s3.cards[sh3], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s3);
+  if (s3.players.A.search) return 'fenêtre de recherche ouverte alors que rien n’a été détruit';
+  const logs = H.log(s, 80).concat(H.log(s2, 80), H.log(s3, 80));
+  if (logs.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(logs.filter((l) => /✋/.test(l)));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

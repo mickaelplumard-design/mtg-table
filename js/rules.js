@@ -10120,6 +10120,7 @@
     if (base === 'PlayerCountPropertyYou$RingTemptedYou') return true; // Frodo, Adventurous Hobbit
     if (base === 'PlayerCountPropertyYou$CardsDiscardedThisTurn') return true; // Green Goblin, Revenant : « for each card you've discarded this turn »
     if (base === 'PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount') return true; // Oreskos Explorer
+    if (base === 'PlayerCountRememberedController$Amount') return true; // Shai-Hulud : joueurs ayant contrôlé un permanent détruit de cette façon
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
     { const m = base.match(/^TriggeredCardController\$ValidGraveyard (.+)$/); if (m) return fgKnown(m[1]); } // Herald of the Forgotten, Iname, Life Aspect : cartes du cimetière du contrôleur de la carte déclencheuse
@@ -10341,6 +10342,7 @@
       };
       n = living(s).filter((q) => q !== you && cmpf(cntP(q), thr)).length;
     }
+    else if (base === 'PlayerCountRememberedController$Amount') { const s0 = new Set(); for (const id of (me && me.fgMem) || []) { const c = s.cards[id] || lkiOf(s, id); if (!c) continue; const q = c.lkiCtrl != null ? c.lkiCtrl : c.ctrl; if (q && s.players[q]) s0.add(q); } n = s0.size; } // Shai-Hulud : nombre de joueurs ayant contrôlé un permanent détruit de cette façon
     else if (base === 'PlayerCountHasLost$Amount') n = s.order.filter((q) => s.players[q] && s.players[q].lost).length; // Hot Pursuit
     else if (base === 'PlayerCountDefinedTriggeredSourceController$LifeTotal') { // Celestial Mantle : PV du contrôleur de la source du déclencheur
       const cs = (it && it.ctxId && s.cards[it.ctxId]) || (it && it.ctxSrcs && it.ctxSrcs[0] && s.cards[it.ctxSrcs[0]]) || null;
@@ -13771,7 +13773,7 @@
           break;
         }
         case 'Destroy': { const seenC = new Set(); const dl = cards('Self').filter(onBf); for (const c of dl) { if (p.TargetsForEachPlayer === 'True') { if (seenC.has(c.ctrl)) continue; seenC.add(c.ctrl); } if (p.RememberLKI || p.RememberDestroyed) c.lkiCtrl = c.ctrl; destroy(s, c.id, ctrl); if (p.RememberLKI || (p.RememberDestroyed && zoneOf(s, c.id) !== 'battlefield')) me.fgMem = (me.fgMem || []).concat([c.id]); } if (p.RememberTargets === 'True') me.fgMem = (p.ForgetOtherTargets === 'True' ? [] : me.fgMem || []).concat(dl.map((c) => c.id)); break; } // TargetsForEachPlayer : une cible par joueur ; RememberLKI / RememberDestroyed : la carte détruite reste mémorisée pour la suite (Noxious Gearhulk, Tuktuk Scrapper) ; RememberTargets : les cibles survivent en mémoire (Sorin, Lord of Innistrad : « Return each card put into a graveyard this way »)
-        case 'DestroyAll': { const l = all(p.ValidCards); destroyAll(s, l, ctrl); if (p.RememberDestroyed) me.fgMem = (me.fgMem || []).concat(l.filter((c) => zoneOf(s, c.id) !== 'battlefield').map((c) => c.id)); break; }
+        case 'DestroyAll': { const l = all(p.ValidCards); if (p.RememberDestroyed) for (const c of l) c.lkiCtrl = c.ctrl; destroyAll(s, l, ctrl); if (p.RememberDestroyed) me.fgMem = (me.fgMem || []).concat(l.filter((c) => zoneOf(s, c.id) !== 'battlefield').map((c) => c.id)); break; }
         case 'Untap':         if (p.UntapType) { // « untap a creature you control » : le joueur choisit (exactement N si UntapExactly)
           const n = p.Amount ? amt('Amount') : 1; const cands = all(p.UntapType).filter(onBf); if (!cands.length) break;
           addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${p.UntapExactly === 'True' ? n : 'jusqu’à ' + n} permanent(s) à dégager.`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (c.tapped ? ' (engagé)' : ''), sel: j < n && c.tapped })),
@@ -14637,6 +14639,7 @@
           }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts) { // recherche dans la bibliothèque
             const n = p.ChangeNum ? amt('ChangeNum') : 1; // DefinedPlayer Player/Opponent : chaque joueur cherche (Field of Ruin)
+            if (!(n > 0)) continue; // X = 0 : aucune carte à chercher, aucune fenêtre (Shai-Hulud sans permanent détruit)
             const pRem = /^Player\.IsRemembered$/.test(String(p.DefinedPlayer || '')); // « each opponent may search » (Rootweaver : DefinedPlayer$ Player.IsRemembered = l'adversaire de la boucle RepeatEach)
             for (const ctrl of (p.DefinedPlayer === 'TargetedController' ? [...new Set((ctx.last || []).map((x) => x.id && s.cards[x.id] ? s.cards[x.id].ctrl : x.pid).filter(Boolean))] : pRem ? (ctx.remP != null ? [ctx.remP] : []) : p.DefinedPlayer === 'Player' ? s.order : p.DefinedPlayer === 'TriggeredPlayer' ? (it.ctxPid && s.players[it.ctxPid] ? [it.ctxPid] : []) : p.DefinedPlayer === 'RememberedController' ? [...new Set(defd('RememberedController').map((o) => o.pid).filter(Boolean))] : /^(Opponent|Player\.Opponent|Player\.Other)$/.test(String(p.DefinedPlayer || '')) ? s.order.filter((q) => q !== it.ctrl) : [it.ctrl]).filter((q) => !s.players[q].lost)) { const pl = s.players[ctrl];
             { const ns = noSearchFor(s, ctrl, it.ctrl);
