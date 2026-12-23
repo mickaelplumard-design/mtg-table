@@ -38,11 +38,21 @@
   // ---------- Flux en direct (SSE) ----------
   // ntfy sait pousser les annonces : la liste des salles et des parties en cours se met à jour toute
   // seule, sans attendre le sondage ni un appui sur « Actualiser ».
-  let fluxSSE = null, fluxRooms = {}, fluxCb = null, fluxAnnonce = 0;
+  let fluxSSE = null, fluxRooms = {}, fluxCb = null, fluxAnnonce = 0, fluxT = 0;
   function roomsFiltrees(src) {
     const now = Date.now() / 1000;
     // Même règle que listRooms : une partie en cours reste visible bien plus longtemps qu'un salon
     return Object.values(src).filter((x) => !x.closed && now - x.time < (x.phase === 'game' ? 3 * 3600 : 480)).sort((a, b) => b.time - a.time);
+  }
+  // Plusieurs annonces arrivent souvent en rafale (rejeu des 15 dernières minutes à la connexion,
+  // ouverture puis fermeture d'une même salle) : on attend 250 ms avant de prévenir l'écran, pour
+  // n'afficher que l'état final et éviter qu'une salle déjà fermée apparaisse puis disparaisse.
+  function notifierFlux() {
+    clearTimeout(fluxT);
+    fluxT = setTimeout(() => {
+      fluxT = 0;
+      if (fluxCb) { try { fluxCb(roomsFiltrees(fluxRooms)); } catch (e) { /* interface pas prête */ } }
+    }, 250);
   }
   function subscribeRooms(cb) {
     fluxCb = cb || null;
@@ -66,7 +76,7 @@
             try { const all = readSaves(); if (all[info.code]) { delete all[info.code]; writeSaves(all); } } catch (e) { /* stockage plein */ }
           }
         }
-        if (fluxCb) { try { fluxCb(roomsFiltrees(fluxRooms)); } catch (e) { /* interface pas prête */ } }
+        notifierFlux();
       };
       // Reconnexion automatique : on ne touche à rien ; las annonces manquées reviennent avec « since »
     } catch (e) { fluxSSE = null; }
