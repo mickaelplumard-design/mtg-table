@@ -2199,7 +2199,7 @@
             ${b('♾️ Mulligan', mm === 'all')}
           </div>
         </div>
-        <p class="muted small-note" style="margin:4px 0 0">Règles choisies par l’hôte — seul l’hôte peut les modifier.</p>`;
+        <p class="muted small-note" style="margin:4px 0 0">Règles de la salle.</p>`;
     };
     const hc = $('#hostControls');
     if (!net) {
@@ -2294,7 +2294,7 @@
       // « Go » n'apparaît qu'au moment où la partie peut démarrer.
       sb.hidden = !(ready && !(net && net.spectator));
     } else hc.innerHTML = (net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> ' : '') + reglesRo()
-      + `<p class="muted" style="margin:4px 0 0;font-size:12px">${net.spectator ? 'La partie n’a pas encore commencé.' : 'En attente du lancement par l’hôte…'}</p>`;
+      + `<p class="muted" style="margin:4px 0 0;font-size:12px">${net.spectator ? 'La partie n’a pas commencé.' : 'En attente du lancement…'}</p>`;
     // Partie en cours ramenée au salon (« Quitter » en partie) : « Go » disparaît pour ne pas écraser
     // la partie, et les réglages d'avant-partie (PV, mulligans) aussi. La partie se reprend depuis
     // la ligne de la salle dans « Salles ouvertes ».
@@ -4786,7 +4786,11 @@
   }
   function activateAb(id, idx) {
     const c = V.cards[id]; const ab = c && R().info(DB, c).acts[idx]; if (!ab) return;
-    let x; if (/\{X\}|\bX\b/.test(ab.cost + ab.effect)) { x = askNum('Valeur de X ?', 1); if (x == null) return; }
+    // X défini par la carte elle-même (« where X is the number of Islands you control ») :
+    // le moteur le calcule, inutile de demander une valeur au joueur. Seul un coût {X} se demande.
+    const eff = String(ab.effect || '');
+    const xAuto = !/\{X\}/i.test(String(ab.cost || '')) && /\bX\s+(?:is|equals|est|étant)\b/i.test(eff);
+    let x; if (!xAuto && /\{X\}|\bX\b/.test(ab.cost + ab.effect)) { x = askNum('Valeur de X ?', 1); if (x == null) return; }
     const any = /any color|any type|^choose a color/i.test(ab.effect);
     // « … in your commander's color identity » : les cinq couleurs ne sont jamais proposées (cf. Rules.manaColors)
     const cols = R().manaColors ? R().manaColors(shim(), PID, ab.effect + ' ' + (R().info(DB, c) || {}).text || '') : (any ? ['W', 'U', 'B', 'R', 'G'] : []);

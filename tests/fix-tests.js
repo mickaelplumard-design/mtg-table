@@ -20943,6 +20943,27 @@ t("Jace, Reality Sculptor : 0 conditionnel (≥ 25 loyauté), exil de toutes les
   return true;
 });
 
+// 500b. Jace, Reality Sculptor : +1 « Empower Jace X » — X = nombre d'îles contrôlées (calculé par le
+// moteur, script Forge comme repli texte), sans question X ni ✋. +1 loyauté pour le coût + X.
+t("Jace, Reality Sculptor : +1 ajoute 1 + X loyauté avec X = îles contrôlées, sans demander X", () => {
+  const key = k('Jace, Reality Sculptor');
+  for (const mode of ['forge', 'texte']) {
+    let useDb = db;
+    if (mode === 'texte') { useDb = Object.assign({}, db); useDb[key] = Object.assign({}, db[key]); delete useDb[key].forge; }
+    const s = H.game(useDb); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const ja = H.add(s, 'A', key, 'battlefield');
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'battlefield');
+    H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'B', k('Island'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: ja, idx: 0 });
+    if ((s.choices || []).length) return mode + ' : question posée au lieu de calculer X';
+    H.resolve(s);
+    const loy = s.cards[ja].counters && s.cards[ja].counters['loyauté'];
+    if (loy !== 4) return mode + ' : loyauté = ' + loy + ' (4 attendue : 1 + 3 îles)';
+    if (s.log.some((l) => /✋/.test(l.msg))) return mode + ' : ligne manuelle : ' + s.log.find((l) => /✋/.test(l.msg)).msg;
+  }
+  return true;
+});
+
 // 501. Plague Reaver : coût « Discard two cards, Sacrifice CARDNAME » (les deux parts payées),
 // cible un adversaire précis, retour sous SON contrôle à SON entretien suivant (DelayedTrigger +
 // RememberObjects$ Targeted & SacrificedCards, ValidPlayer$ Player.IsTriggerRemembered).

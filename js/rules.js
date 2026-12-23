@@ -20683,11 +20683,12 @@
         const n = bfCards(s).filter((o) => o.ctrl === ctrl && isCreature(s.db, o) && (!self0 || o.id !== self0.id) && mod(o)).length;
         for (const q of opps) { const b = s.players[q] ? s.players[q].life : 0; dealDamage(s, src, ctrl, { pid: q }, n); L(s, q, `🔥 §0 inflige ${n} blessure(s) : ${pn(s, q)} perd ${n} PV (PV : ${b} → ${s.players[q].life}).`, [it.key], 'life'); }
       }],
-      // Way of the Necromancer : « empower Jace 2 » (texte Oracle seul) — jeton Jace créé au besoin
-      [/^empower Jace (\d+)$/i, (m) => {
-        const N = +m[1];
+      // « Empower Jace X » (texte Oracle seul ; Jace, Reality Sculptor) : X = nombre d'îles contrôlées
+      // pour X défini par le texte, sinon « empower Jace 2 » (Way of the Necromancer).
+      [/^empower (?:Jace|CARDNAME|~) (?:(\d+)|X(?:, where X is the number of Islands you control)?)$/i, (m) => {
+        const N = m[1] ? +m[1] : bfCards(s).filter((c) => c.ctrl === ctrl && /\bIsland\b/.test(info(s.db, c).type || '')).length;
         const mine = () => bfCards(s).filter((c) => { if (!c || c.ctrl !== ctrl) return false; const d0 = info(s.db, c); return /\bPlaneswalker\b/.test(d0.type) && (/\bJace\b/.test(d0.type) || /\bJace\b/.test(d0.name || '')); }); // un Jace réel compte aussi (Way of the Healer)
-        if (!mine().length) makeTokens(s, ctrl, { key: 'tok:empower:jace', name: 'Jace', nameFr: 'Jace', colors: 'U', type: 'Token Legendary Planeswalker — Jace', typeFr: 'Jeton planeswalker légendaire — Jace', text: '[-1]: Surveil 1.\n[-3]: Draw a card.', loyalty: '3' }, 1, false);
+        if (!mine().length) makeTokens(s, ctrl, { key: 'tok:empower:jace', name: 'Jace', nameFr: 'Jace', colors: 'U', type: 'Token Legendary Planeswalker — Jace', typeFr: 'Jeton planeswalker légendaire — Jace', text: '[-1]: Surveil 1.\\n[-3]: Draw a card.', loyalty: '3' }, 1, false);
         const j = mine()[0];
         if (j) { const got = addCtr(s, j, FG_CTR.LOYALTY, N); L(s, ctrl, `§0 reçoit ${got} marqueur(s) loyauté (empower).`, [j.key]); }
       }],
