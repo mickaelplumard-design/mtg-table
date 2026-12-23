@@ -691,6 +691,7 @@
         if (cid) { try { fetch(urlSalle(code, 'leave'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid, keep: !!keep }), keepalive: true }); } catch (e) { /* ignore */ } }
       },
       forget() {
+        closed = true; // stoppe les reprises en attente et les écouteurs (pageshow, online, visibilité)
         const c = cid; cid = '';
         fermerFlux(); clearTimeout(reconnectT); clearInterval(chien);
         if (c) { try { fetch(urlSalle(code) + '?cid=' + encodeURIComponent(c), { method: 'DELETE', keepalive: true }); } catch (e) { /* ignore */ } }
@@ -896,6 +897,7 @@
         if (cid) { try { fetch(urlSalle(code, 'leave'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid, keep: true }), keepalive: true }); } catch (e) { /* ignore */ } }
       },
       forget() {
+        closed = true; // stoppe les reprises en attente et les écouteurs (pageshow, online, visibilité)
         const c = cid; cid = '';
         fermerFlux(); clearTimeout(reconnectT); clearInterval(chien);
         if (c) { try { fetch(urlSalle(code) + '?cid=' + encodeURIComponent(c), { method: 'DELETE', keepalive: true }); } catch (e) { /* ignore */ } }
