@@ -58090,5 +58090,66 @@ t('Friday : Path to Redemption — sacrifie l’Aura puis exile la créature enc
   return true;
 });
 
+t('Friday : Altar of the Wretched — craft (exil des matériaux, retour transformé, force totale et mots-clés partagés dont protection) et déclencheur d entrée', () => {
+  const altarW = {
+    key: 'altarW', name: 'Altar of the Wretched // Wretched Bonemass', nameFr: null, img: null, imgBack: null,
+    type: 'Artifact // Creature — Skeleton Horror', typeFr: null,
+    text: "When this artifact enters, you may sacrifice a nontoken creature. If you do, draw X cards, then mill X cards, where X is that creature's power.\nCraft with one or more creatures {2}{B}{B}\n{2}{B}: Return this card from your graveyard to your hand.\n//\nWretched Bonemass's power and toughness are each equal to the total power of the exiled cards used to craft it.\nThis creature has flying as long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.",
+    textFr: null, cost: '{2}{B}', cmc: 3, layout: 'transform', faces: [
+      { name: 'Altar of the Wretched', type: 'Artifact', cost: '{2}{B}', text: "When this artifact enters, you may sacrifice a nontoken creature. If you do, draw X cards, then mill X cards, where X is that creature's power.\nCraft with one or more creatures {2}{B}{B}\n{2}{B}: Return this card from your graveyard to your hand." },
+      { name: 'Wretched Bonemass', type: 'Creature — Skeleton Horror', cost: '', power: '*', toughness: '*', text: "Wretched Bonemass's power and toughness are each equal to the total power of the exiled cards used to craft it.\nThis creature has flying as long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance." }],
+    forge: "Name:Altar of the Wretched\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDraw | TriggerDescription$ When CARDNAME enters, you may sacrifice a nontoken creature. If you do, draw X cards, then mill X cards, where X is that creature's power.\nSVar:TrigDraw:AB$ Draw | Cost$ Sac<1/Creature.!token/nontoken creature> | NumCards$ Y | SubAbility$ DBMill\nSVar:DBMill:DB$ Mill | NumCards$ Y\nSVar:Y:Sacrificed$CardPower\nK:Craft:2 B B XMin1 ExileCtrlOrGrave<X/Creature.Other>\nSVar:X:Count$xPaid\nA:AB$ ChangeZone | Cost$ 2 B | Origin$ Graveyard | Destination$ Hand | ActivationZone$ Graveyard | SpellDescription$ Return CARDNAME from your graveyard to your hand.\nAlternateMode:DoubleFaced\nALTERNATE\nName:Wretched Bonemass\nS:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ CARDNAME's power and toughness are each equal to the total power of the exiled cards used to craft it.\nSVar:X:ExiledWith$CardPower\nS:Mode$ Continuous | EffectZone$ Battlefield | AffectedDefined$ Self | SharedKeywordsZone$ Exile | SharedRestrictions$ Card.ExiledWithSource | AddKeyword$ Flying & First Strike & Double Strike & Deathtouch & Haste & Hexproof & Indestructible & Lifelink & Menace & Protection & Reach & Trample & Vigilance | Description$ CARDNAME has flying as long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance."
+  };
+  const db2 = Object.assign({}, db, {
+    altarW,
+    altBear: { key: 'altBear', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    altKw: { key: 'altKw', name: 'Test Mot-clés', type: 'Creature — Horror', cost: '{1}', cmc: 1, power: '4', toughness: '4',
+      text: 'Flying, deathtouch, trample, vigilance, protection from black',
+      forge: 'Name:Test Mot-clés\nK:Flying\nK:Deathtouch\nK:Trample\nK:Vigilance\nK:Protection:Black' },
+    altLib: { key: 'altLib', name: 'Test Carte', type: 'Sorcery', cost: '{1}', cmc: 1, text: '' },
+    altSwamp: { key: 'altSwamp', name: 'Test Marais', type: 'Basic Land — Swamp', cost: '', cmc: 0, text: '({T}: Add {B}.)', forge: 'Name:Test Marais\nA:AB$ Mana | Cost$ T | Produced$ B | Amount$ 1 | SpellDescription$ Add {B}.' },
+  });
+  const cov = MT.Rules.coverage(db2, 'altarW');
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length) return 'couverture incomplète : ' + JSON.stringify([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).slice(0, 3));
+  // 1) Craft : matériaux exilés avec la source, retour transformé, force/endurance = puissance totale, mots-clés partagés
+  const s = H.game(db2);
+  const altar = H.add(s, 'A', 'altarW', 'battlefield');
+  const ours = H.add(s, 'A', 'altBear', 'battlefield');
+  const mk = H.add(s, 'A', 'altKw', 'graveyard');
+  for (let i = 0; i < 4; i++) { const sw = H.add(s, 'A', 'altSwamp', 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: sw }); }
+  MT.Rules.action(s, 'A', { type: 'activate', id: altar, idx: 0, craftIds: [ours, mk] });
+  H.resolve(s);
+  if (H.zone(s, altar) !== 'battlefield' || !s.cards[altar].back) return 'carte non revenue transformée : zone ' + H.zone(s, altar) + ' back=' + (s.cards[altar] && s.cards[altar].back);
+  if (H.zone(s, ours) !== 'exile' || s.cards[ours].exBy !== altar) return 'matériau du champ non exilé avec la source : ' + H.zone(s, ours) + ' exBy=' + (s.cards[ours] && s.cards[ours].exBy);
+  if (H.zone(s, mk) !== 'exile' || s.cards[mk].exBy !== altar) return 'matériau du cimetière non exilé avec la source : ' + H.zone(s, mk);
+  const pt = MT.Rules.pt(s, s.cards[altar]);
+  if (pt.p !== 6 || pt.t !== 6) return 'force/endurance = ' + pt.p + '/' + pt.t + ' (6/6 attendu : 2 + 4)';
+  const kw = MT.Rules.kwOf(s, s.cards[altar]);
+  for (const want of ['flying', 'deathtouch', 'trample', 'vigilance', 'pro:B']) if (!kw[want]) return 'mot-clé non partagé : ' + want + ' (' + JSON.stringify(kw) + ')';
+  // 2) Déclencheur d'entrée : sacrifier une créature non-jeton → piocher X puis meuler X, X = sa force
+  const s2 = H.game(db2);
+  const altar2 = H.add(s2, 'A', 'altarW', 'hand');
+  const bear2 = H.add(s2, 'A', 'altBear', 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s2, 'A', 'altLib', 'library');
+  for (let i = 0; i < 3; i++) { const sw = H.add(s2, 'A', 'altSwamp', 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id: sw }); }
+  H.act(s2, 'A', { type: 'cast', id: altar2 });
+  H.resolve(s2);
+  if (H.zone(s2, bear2) !== 'graveyard') return 'créature non sacrifiée : ' + H.zone(s2, bear2);
+  if (s2.players.A.zones.hand.length !== 2) return 'pioche = ' + s2.players.A.zones.hand.length + ' (2 attendues)';
+  if (s2.players.A.zones.library.length !== 1) return 'bibliothèque restante = ' + s2.players.A.zones.library.length + ' (2 piochées + 2 meulées attendues)';
+  if (s2.players.A.zones.graveyard.length !== 3) return 'cimetière = ' + s2.players.A.zones.graveyard.length + ' (créature sacrifiée + 2 cartes meulées attendues)';
+  // 3) Refus : aucune créature → ni sacrifice ni pioche
+  const s3 = H.game(db2);
+  const altar3 = H.add(s3, 'A', 'altarW', 'hand');
+  for (let i = 0; i < 5; i++) H.add(s3, 'A', 'altLib', 'library');
+  for (let i = 0; i < 3; i++) { const sw = H.add(s3, 'A', 'altSwamp', 'battlefield'); H.act(s3, 'A', { type: 'tapMana', id: sw }); }
+  H.act(s3, 'A', { type: 'cast', id: altar3 });
+  H.resolve(s3);
+  if (s3.players.A.zones.hand.length !== 0 || s3.players.A.zones.library.length !== 5) return 'sans créature : main ' + s3.players.A.zones.hand.length + ', bibliothèque ' + s3.players.A.zones.library.length;
+  const log = H.log(s, 80).concat(H.log(s2, 80), H.log(s3, 80));
+  if (log.some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(log.filter((l) => /✋/.test(l)));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

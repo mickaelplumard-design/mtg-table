@@ -4316,7 +4316,12 @@
           if (FX_IN) continue; FX_IN++;
           try {
             for (const id in s.cards) { const x = s.cards[id]; if (!x || x.exBy !== o.id || zoneOf(s, id) !== 'exile') continue;
-              const kx = kwOf(s, x); for (const kw of st.kw || []) if (kx[kw]) r.kw[kw] = true; }
+              const kx = kwOf(s, x);
+              for (const kw of st.kw || []) {
+                // « protection » sans qualité désigne la classe entière : reprendre chaque protection de la carte exilée
+                if (kw === 'pro:all') { for (const q in kx) if (/^pro:/.test(q) && kx[q]) r.kw[q] = true; continue; }
+                if (kx[kw]) r.kw[kw] = true;
+              } }
           } finally { FX_IN--; }
           continue;
         }
