@@ -4419,6 +4419,9 @@
           }
         }
       }
+      // Marqueurs « hone » (Sting, Bilbo's Sword ; Dwalin, Weaponmaster) : chaque marqueur hone sur un équipement
+      // donne +1/+0 à la créature équipée (règle rappelée par la carte).
+      if (cre && o.attachedTo === c.id && (o.counters || {}).hone && isType(s.db, o, 'Equipment')) r.p += o.counters.hone;
     }
     // Emblèmes à statique continue (fgCont), et emblèmes porteurs d'une phrase (grantTxt relu par info)
     if (!FX_IN) for (const id of s.fgEmb || []) { const e = s.cards[id]; if (!e) continue;

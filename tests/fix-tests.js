@@ -57638,5 +57638,43 @@ t('Friday : Nissa, Worldsoul Speaker — 8 énergie à la place du coût de mana
   return true;
 });
 
+
+// vendredi : Sting, Bilbo's Sword — marqueur hone par créature de l'adversaire ciblé, puis attachement
+// (ThisTargetedPlayer$Valid, Attach ciblé, bonus +1/+0 des marqueurs hone sur l'équipement).
+t("Friday : Sting, Bilbo's Sword — hone counter par créature de l'adversaire ciblé + attachement + bonus hone", () => {
+  const SCRIPT = "Name:Sting, Bilbo's Sword\nK:Flash\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounter | TriggerDescription$ When NICKNAME enters, put a hone counter on NICKNAME for each creature target opponent controls. Attach NICKNAME to up to one target creature you control. (Each hone counter on an Equipment grants +1/+0 to equipped creature.)\nSVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Opponent | Defined$ Self | CounterType$ HONE | CounterNum$ X | SubAbility$ DBAttach\nSVar:DBAttach:DB$ Attach | ValidTgts$ Creature.YouCtrl | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Select target creature you control\nSVar:X:ThisTargetedPlayer$Valid Creature.YouCtrl\nK:Equip:3";
+  const card = { key: 'test-sting', name: "Sting, Bilbo's Sword", type: 'Artifact — Equipment',
+    text: "Flash\nWhen Sting enters, put a hone counter on Sting for each creature target opponent controls. Attach Sting to up to one target creature you control. (Each hone counter on an Equipment grants +1/+0 to equipped creature.)\nEquip {3}",
+    cost: '{2}', cmc: 2, forge: SCRIPT };
+  const db2 = Object.assign({}, db, { 'test-sting': card });
+  const cov = MT.Rules.coverage(db2, 'test-sting');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  H.add(s, 'B', k('Forest'), 'battlefield'); // terrain : ne compte pas
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const id = H.add(s, 'A', 'test-sting', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  MT.Rules.action(s, 'A', { type: 'pass' }); MT.Rules.action(s, 'B', { type: 'pass' });
+  if (H.zone(s, id) !== 'battlefield') return 'Sting n’est pas arrivé : ' + H.zone(s, id);
+  const tr = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === id && x.needT);
+  if (!tr) return 'aucun déclencheur en attente de cible (pile : ' + JSON.stringify((s.stack || []).map((x) => ({ k: x.kind, nT: x.nT, needT: x.needT }))) + ')';
+  // ciblage : 1re cible = adversaire, 2e = créature que nous contrôlons
+  const c0 = MT.Rules.tgtCands(s, 'A', tr.sid, 0), c1 = MT.Rules.tgtCands(s, 'A', tr.sid, 1);
+  if (!c0.some((x) => x.pid === 'B') || c0.some((x) => x.pid === 'A')) return '1re cible (adversaire) : ' + JSON.stringify(c0);
+  if (!c1.some((x) => x.id === ours) || c1.some((x) => x.pid === 'B')) return '2e cible (créature que tu contrôles) : ' + JSON.stringify(c1);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ pid: 'B' }, { id: ours }] });
+  H.resolve(s); MT.Rules.sba(s);
+  const c = s.cards[id];
+  const hn = (c.counters || {}).hone || 0;
+  if (hn !== 2) return 'marqueurs hone sur Sting = ' + hn + ' (2 attendus : Hill Giant + Llanowar Elves)';
+  if (c.attachedTo !== ours) return 'Sting n’est pas attaché à Grizzly Bears (attachedTo=' + c.attachedTo + ')';
+  const pb = MT.Rules.pt(s, s.cards[ours]);
+  if (pb.p !== 4 || pb.t !== 2) return `Grizzly Bears équipé = ${pb.p}/${pb.t} (4/2 attendu : 2/2 + deux marqueurs hone)`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
