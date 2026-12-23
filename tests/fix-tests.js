@@ -59159,5 +59159,48 @@ t('Willie Lumpkin, Postman : la cible qui paie en piochant ne peut plus attaquer
   return true;
 });
 
+// Campagne 631 — Wren's Run Packmaster : Champion an Elf (702.72) — « quand il arrive, sacrifie-le à moins
+// d'exiler un autre Elfe que tu contrôles ; quand il quitte le champ de bataille, cette carte revient sur le
+// champ de bataille » (script Forge : K:Champion:Elf, capacité de jeton et statique « Wolves have deathtouch »).
+t("Wren's Run Packmaster : champion un Elfe — exilé à l'arrivée, rendu à son départ, ou sacrifié", () => {
+  const cov = MT.Rules.coverage(db, k("Wren's Run Packmaster"));
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'couverture : ' + JSON.stringify([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []));
+  // 1) Un autre Elfe est en jeu : proposé, accepté, exilé ; le champion reste sur le champ de bataille.
+  const s = H.game(db); s.phase = 'game';
+  const w = H.add(s, 'A', k("Wren's Run Packmaster"), 'hand');
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.State._.moveCard(s, 'A', w, { zone: 'battlefield', pid: 'A' }, true);
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'champion');
+  if (!ch) return 'aucun choix de champion posé';
+  const opts = ch.options || [];
+  if (!opts.includes(elf) || !opts.includes('none')) return 'options : ' + JSON.stringify(opts);
+  if (opts.includes(bear)) return 'une créature qui n’est pas un Elfe est proposée';
+  H.pickValue = elf; H.resolve(s); H.pickValue = null;
+  if (H.zone(s, elf) !== 'exile') return 'Elfe non exilé : ' + H.zone(s, elf);
+  if (H.zone(s, w) !== 'battlefield') return 'le champion a quitté le champ : ' + H.zone(s, w);
+  // 2) Le champion quitte le champ de bataille : l'Elfe exilé revient sur le champ de bataille, dégagé, chez son propriétaire.
+  MT.State._.moveCard(s, 'A', w, { zone: 'graveyard' }, true);
+  if (H.zone(s, elf) !== 'battlefield') return 'Elfe non rendu : ' + H.zone(s, elf);
+  if (s.cards[elf].tapped) return 'Elfe rendu engagé';
+  if (s.cards[elf].ctrl !== 'A') return 'Elfe rendu sous un autre contrôleur : ' + s.cards[elf].ctrl;
+  // 3) Refus (« Non ») : le champion est sacrifié, l'Elfe reste en jeu.
+  const s2 = H.game(db); s2.phase = 'game';
+  const w2 = H.add(s2, 'A', k("Wren's Run Packmaster"), 'hand');
+  const elf2 = H.add(s2, 'A', k('Llanowar Elves'), 'battlefield');
+  MT.State._.moveCard(s2, 'A', w2, { zone: 'battlefield', pid: 'A' }, true);
+  H.pickValue = 'none'; H.resolve(s2); H.pickValue = null;
+  if (H.zone(s2, w2) !== 'graveyard') return 'champion non sacrifié : ' + H.zone(s2, w2);
+  if (H.zone(s2, elf2) !== 'battlefield') return 'Elfe déplacé alors que le champion s’est sacrifié';
+  // 4) Sans autre Elfe : sacrifice immédiat, aucune question.
+  const s3 = H.game(db); s3.phase = 'game';
+  const w3 = H.add(s3, 'A', k("Wren's Run Packmaster"), 'hand');
+  H.add(s3, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.State._.moveCard(s3, 'A', w3, { zone: 'battlefield', pid: 'A' }, true);
+  if (H.zone(s3, w3) !== 'graveyard') return 'sans Elfe : champion en ' + H.zone(s3, w3);
+  if ((s3.choices || []).length) return 'sans Elfe : question posée alors que rien à exiler';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

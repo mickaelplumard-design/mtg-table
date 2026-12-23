@@ -105,6 +105,7 @@
       if (/^Prototype \{/i.test(line)) { kw.prototype = true; continue; } // 702.144 : coût alternatif lu par handAlts
       if (/^Emerge(?: from (?:artifact|creature))? \{[^}]+\}/i.test(line)) { kw.emerge = true; continue; } // 702.146 : coût alternatif lu par handAlts
       if (/^More Than Meets the Eye \{[^}]+\}/i.test(line)) { kw.mtme = true; continue; } // Transformers : coût alternatif lu par handAlts (carte convertie)
+      { const cm = /^Champion (?:a |an )?(.+?)(?:\s*\(|$)/i.exec(line.trim()); if (cm) { kw['champion:' + cm[1].trim().replace(/^./, (x) => x.toUpperCase())] = true; continue; } } // Champion un X (702.72) : traité à l'arrivée (onEnter)
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
       const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|freerunning|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+|firebending \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
@@ -24748,6 +24749,18 @@
       }
     }
     if (/CARDNAME enters(?: the battlefield)? tapped\.?$/im.test(i.text)) c.tapped = true;
+    // Champion un X (702.72) : « quand il arrive, sacrifie-le à moins d'exiler un autre X que tu contrôles.
+    // Quand il quitte le champ de bataille, cette carte revient sur le champ de bataille. »
+    if (s.phase === 'game' && c.ctrl) {
+      const chk0 = Object.keys(i.kw || {}).map((x) => /^champion:(.+)$/.exec(x)).find(Boolean);
+      if (chk0) {
+        const typ = chk0[1];
+        const cands = bfCards(s).filter((o) => o.id !== c.id && o.ctrl === c.ctrl && isType(s.db, o, typ));
+        if (!cands.length) { L(s, c.ctrl, `${pn(s, c.ctrl)} sacrifie §0 (champion : aucun ${typ} à exiler).`, [c.key]); St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: c.ctrl, card: c }); }
+        else addPick(s, c.ctrl, `${St().cardName(s, c)} : champion — exiler quel ${typ} pour le garder ?`, cands.map((o) => o.id).concat('none'),
+          { op: 'champion', id: c.id, typ }, c.key, 0, cands.map((o) => St().cardName(s, o)).concat('Non (le sacrifier)'));
+      }
+    }
     enterTappedUnless(s, c, i);
     const ec = i.text.match(/CARDNAME enters(?: the battlefield)?( tapped)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|X|\d+) ([+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it\.?$/im); // « a shield counter », « X charge counters », « enters tapped with five slumber counters », « ten ice counters » (Dark Depths)
     if (ec) { if (ec[1]) c.tapped = true; const ck = /^[+-]1\/[+-]1$/.test(ec[3]) ? ec[3] : String(ec[3]).trim().toLowerCase(); addCtr(s, c, ck, N(ec[2], { x: from === 'stack' ? c.castX || 0 : 0 })); }
@@ -26741,6 +26754,23 @@
       if (!card) return false;
       St().moveCard(s, ch.pid, card.id, { zone: 'exile' }, true);
       L(s, ch.pid, `${pn(s, ch.pid)} exile §0 (Gemstone Caverns).`, [card.key]);
+      return true;
+    }
+    if (o.op === 'champion') { // Champion un X (702.72) : exiler la créature choisie, ou sacrifier le champion
+      const ch0 = s.cards[o.id];
+      if (!ch0 || zoneOf(s, ch0.id) !== 'battlefield') return true;
+      if (value === 'none') {
+        L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (champion : aucun ${o.typ} exilé).`, [ch0.key]);
+        St().moveCard(s, ch0.ctrl, ch0.id, { zone: 'graveyard' }, true);
+        fire(s, 'F:Sacrificed', { pid: ch.pid, card: ch0 });
+        return true;
+      }
+      const ex0 = s.cards[value];
+      if (!ex0 || zoneOf(s, ex0.id) !== 'battlefield') return false;
+      St().moveCard(s, ch0.ctrl, ex0.id, { zone: 'exile' }, true);
+      ex0.exBy = ch0.id;
+      ch0.linkedExile = (ch0.linkedExile || []).filter((x) => x !== ex0.id).concat(ex0.id); // rendue au départ du champion
+      L(s, ch.pid, `${pn(s, ch.pid)} exile §0 (champion de §1).`, [ex0.key, ch0.key]);
       return true;
     }
     if (o.op === 'moxDiscard') { // Mox Diamond : défausser un terrain pour rester en jeu
