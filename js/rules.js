@@ -17911,6 +17911,19 @@
     else if (aura) askDeathAttachments(s, pid, o, false);
   }
   const NO_MONARCH_CLAUSE = /^if there is no monarch,\s*/i;
+  // « if this is the Nth time this ability has resolved this turn » : une résolution par objet de pile et par tour.
+  function resolvedThisTurnCount(s, it, src) {
+    if (it._resN != null) return it._resN;
+    if (it.dry) return 1;
+    const id = (src && src.id) || it.srcId || '?';
+    const ab = String(it.fgRef || it.text || '');
+    const turn = (s.turn && s.turn.n) || 0;
+    if (!s._ablRes || s._ablRes.turn !== turn) s._ablRes = { turn, by: {} };
+    const kk = id + '|' + ab;
+    s._ablRes.by[kk] = (s._ablRes.by[kk] || 0) + 1;
+    it._resN = s._ablRes.by[kk];
+    return it._resN;
+  }
   function applyEffects(s, it, text, src) {
     if (NO_MONARCH_CLAUSE.test(String(text || '').trim())) {
       if (!it.dry && hasMonarch(s)) return;
@@ -22803,7 +22816,7 @@
       [/^if you put a Town card into your hand this way, you gain 2 life$/i, () => { gainLife(s, ctrl, 2); }],
       [/^if you revealed a Dragon card or chose a Dragon as you cast CARDNAME, CARDNAME deals damage equal to the power of that card or creature instead$/i, () => {}],
       [/^if you have an enduring story, CARDNAME deals X damage to each opponent$/i, () => { if (s.players[ctrl] && s.players[ctrl].story) for (const q of opps) dealDamage(s, { kind: 'player', pid: q }, q, src, it.x || 0); }],
-      [/^if this is the second time this ability has resolved this turn, you draw two cards$/i, () => { St().draw(s, ctrl, 2); }],
+      [/^if this is the second time this ability has resolved this turn, you draw two cards$/i, () => { if (resolvedThisTurnCount(s, it, src) === 2) St().draw(s, ctrl, 2); }],
       [/^if the discarded card was a creature card, amass Orcs 1$/i, () => {}],
       [/^put that many \+1\/\+1 counters on CARDNAME$/i, () => { const c = srcCard() || itCard(); if (c) addCtr(s, c, '+1/+1', it.x || 0); }],
       [/^put a \+1\/\+1 counter on target creature you control if it's legendary$/i, () => { const c = tCard(); if (c && /\bLegendary\b/i.test(String(info(s.db, c).type || ''))) addCtr(s, c, '+1/+1', 1); }],
@@ -23517,7 +23530,17 @@
         if (/more/.test(xc[2]) ? v < +xc[1] : v > +xc[1]) continue;
         sent = xc[3];
       }
-      if (/^(?:you may )?search your library for /i.test(sent)) { if (!it.dry) startSearch(s, ctrl, sent, it); continue; }
+      if (/^(?:you may )?search your library for /i.test(sent)) {
+        if (!it.dry) {
+          let sentS = sent;
+          const idxS = sentences.indexOf(sent0);
+          const nextS = String(sentences[idxS + 1] || '');
+          const destS = nextS.match(/^put (?:those cards|these cards|them) onto the battlefield( tapped)?/i);
+          if (destS) { sentS = sent + ' put them onto the battlefield' + (destS[1] ? ' tapped' : '') + '.'; sentences[idxS + 1] = ''; }
+          startSearch(s, ctrl, sentS, it);
+        }
+        continue;
+      }
       // « If that spell would be put into a graveyard, exile it instead » (Wrexial, Dire Fleet Daredevil) :
       // déjà appliqué au lancement — `ReplaceGraveyard$ Exile` sur le nœud `Play`, ou (Dire Fleet Daredevil)
       // une ligne `R:Event$ Moved | Origin$ Stack | Destination$ Graveyard | ReplaceWith$ …Exile` portée par
@@ -23726,7 +23749,8 @@
       if (ns) { L(s, pid, `${pn(s, pid)} ne peut pas chercher dans sa bibliothèque : un adversaire contrôle §0.`, [ns.key], 'sys'); return; } }
     const body = sent.replace(/^(?:you may )?search your library for /i, '');
     const m = body.match(/^(?:up to )?(a|an|one|two|three|four|five|x|\d+) (.*?)\bcards?\b(.*)$/i);
-    const n = m ? N(m[1], it) : 1;
+    const yourSpeed = /,?\s*where x is your speed\b/i.test(body);
+    const n = yourSpeed && m && /^x$/i.test(m[1]) ? ((s.players[pid] || {}).speed || 0) : (m ? N(m[1], it) : 1);
     let filter = m ? m[2].trim() : '';
     let rest = m ? m[3] : body;
     let name = null, mv = null, mm;

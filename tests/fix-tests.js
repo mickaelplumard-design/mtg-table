@@ -59202,5 +59202,150 @@ t("Wren's Run Packmaster : champion un Elfe — exilé à l'arrivée, rendu à s
   return true;
 });
 
+// 1099. Ms. Bumbleflower : « Whenever you cast a spell, target opponent draws a card. Put a +1/+1 counter on target
+// creature. It gains flying until end of turn. If this is the second time this ability has resolved this turn, you
+// draw two cards. » Forge : T:SpellCast ValidActivatingPlayer$ You → Draw ValidTgts$ Opponent (SubAbility PutCounter
+// ValidTgts$ Creature → Pump Defined$ Targeted.Creature KW$ Flying → Draw NumCards$ 2 | ConditionCheckSVar$ Resolved
+// | ConditionSVarCompare$ EQ2) ; Resolved:Count$ResolvedThisTurn. La 1re cible est l'adversaire (pas une créature),
+// et la pioche de 2 cartes ne revient qu'à la 2e résolution du même tour (3e : plus de pioche).
+t('Ms. Bumbleflower : cible adversaire + créature, et pioche de 2 cartes à la seule 2e résolution du tour', () => {
+  const key = k('Ms. Bumbleflower');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const bumble = H.add(s, 'A', key, 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 12; i++) { H.add(s, 'A', 'Island', 'library'); H.add(s, 'B', 'Island', 'library'); }
+  const cast = () => {
+    const sp = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    const hA = s.players.A.zones.hand.length, hB = s.players.B.zones.hand.length, lA = s.players.A.zones.library.length;
+    H.act(s, 'A', { type: 'cast', id: sp, free: true });
+    const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === bumble);
+    if (!it) return { err: 'déclencheur absent de la pile' };
+    if (it.nT !== 2 || !it.needT) return { err: 'cibles demandées : ' + it.nT + ' (2 attendues)' };
+    const c0 = MT.Rules.tgtCands(s, 'A', it.sid, 0) || [];
+    const c1 = MT.Rules.tgtCands(s, 'A', it.sid, 1) || [];
+    if (c0.length !== 1 || c0[0].pid !== 'B') return { err: '1re cible (adversaire) incorrecte : ' + JSON.stringify(c0) };
+    if (!c1.some((x) => x.id === bears)) return { err: '2e cible (créature) manquante : ' + JSON.stringify(c1) };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }, { id: bears }] });
+    H.resolve(s);
+    if ((s.choices || []).length) return { err: 'question non consommée : ' + JSON.stringify((s.choices || []).map((c) => c.kind)) };
+    if (s.log.some((l) => /✋/.test(l.msg))) return { err: '✋ dans le journal : ' + JSON.stringify(H.log(s, 8)) };
+    return { dHB: s.players.B.zones.hand.length - hB, dHA: s.players.A.zones.hand.length - hA,
+      dLibA: s.players.A.zones.library.length - lA, ctr: (s.cards[bears].counters || {})['+1/+1'] || 0,
+      fly: !!MT.Rules.kwOf(s, s.cards[bears]).flying };
+  };
+  const r1 = cast();
+  if (r1.err) return '1er lancement : ' + r1.err;
+  if (r1.dHB !== 1) return '1re résolution : l’adversaire ciblé devrait piocher 1 carte, pioche = ' + r1.dHB;
+  if (r1.dHA !== -1 || r1.dLibA !== 0) return '1re résolution : pas de pioche de 2 cartes pour moi (main ' + r1.dHA + ', bibliothèque ' + r1.dLibA + ')';
+  if (r1.ctr !== 1 || !r1.fly) return '1re résolution : marqueur +1/+1 et vol attendus sur la créature, ctr=' + r1.ctr + ' flying=' + r1.fly;
+  const r2 = cast();
+  if (r2.err) return '2e lancement : ' + r2.err;
+  if (r2.dHB !== 1) return '2e résolution : l’adversaire ciblé devrait piocher 1 carte, pioche = ' + r2.dHB;
+  if (r2.dHA !== 1 || r2.dLibA !== -2) return '2e résolution : 2 cartes à piocher en plus du sort lancé (main ' + r2.dHA + ' attendu 1, bibliothèque ' + r2.dLibA + ' attendu -2)';
+  if (r2.ctr !== 2 || !r2.fly) return '2e résolution : deuxième marqueur +1/+1 et vol attendus, ctr=' + r2.ctr + ' flying=' + r2.fly;
+  const r3 = cast();
+  if (r3.err) return '3e lancement : ' + r3.err;
+  if (r3.dHB !== 1) return '3e résolution : l’adversaire ciblé devrait piocher 1 carte, pioche = ' + r3.dHB;
+  if (r3.dHA !== -1 || r3.dLibA !== 0) return '3e résolution : la capacité ne pioche que la 2e fois du tour (main ' + r3.dHA + ', bibliothèque ' + r3.dLibA + ')';
+  if (r3.ctr !== 3 || !r3.fly) return '3e résolution : troisième marqueur +1/+1 et vol attendus, ctr=' + r3.ctr + ' flying=' + r3.fly;
+  return true;
+});
+
+// Friday — Point the Way : « {3}{G}, Sacrifice this enchantment: Search your library for up to X basic land cards,
+// where X is your speed. Put those cards onto the battlefield tapped, then shuffle. » (Forge ChangeNum$ Count$YourSpeed).
+const ptwKey = 'test:point-the-way';
+const ptwScript = [
+  'Name:Point the Way',
+  'K:Start your engines',
+  'A:AB$ ChangeZone | Cost$ 3 G Sac<1/CARDNAME/this enchantment> | Origin$ Library | Destination$ Battlefield | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land | ChangeNum$ Count$YourSpeed | Tapped$ True | SpellDescription$ Search your library for up to X basic land cards, where X is your speed. Put those cards onto the battlefield tapped, then shuffle.'
+].join('\n');
+const ptwText = "Start your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\n{3}{G}, Sacrifice this enchantment: Search your library for up to X basic land cards, where X is your speed. Put those cards onto the battlefield tapped, then shuffle.";
+const ptwDb = Object.assign({}, db, {
+  [ptwKey]: {
+    key: ptwKey, name: 'Point the Way', type: 'Enchantment', cost: '{3}{G}', cmc: 5,
+    layout: 'normal', faces: null, power: null, toughness: null,
+    text: ptwText, forge: ptwScript
+  }
+});
+t('Friday — Point the Way : recherche de jusqu’à X terrains de base (X = vitesse), arrivée engagée', () => {
+  const cov = MT.Rules.coverage(ptwDb, ptwKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(ptwDb);
+  const ptw = H.add(s, 'A', ptwKey, 'battlefield');
+  const basics = [H.add(s, 'A', k('Forest'), 'library'), H.add(s, 'A', k('Island'), 'library'), H.add(s, 'A', k('Mountain'), 'library')];
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.speed = 3;
+  // mana : {3}{G} avec quatre forêts
+  for (let i = 0; i < 4; i++) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Forest'), 'battlefield') });
+  const acts = MT.Rules.info(ptwDb, s.cards[ptw]).acts || [];
+  const idx = acts.findIndex((a) => !a.mana && /basic land|vitesse|speed/i.test(String(a.effect || a.text || '')));
+  if (idx < 0) return 'capacité de recherche absente : ' + JSON.stringify(acts.map((a) => [a.effect, !!a.mana]));
+  H.act(s, 'A', { type: 'activate', id: ptw, idx });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp || !s.players.A.searching) return 'aucune fenêtre de recherche ouverte';
+  if (sp.n !== 3) return 'nombre de cartes cherchées = ' + sp.n + ' (3 attendu, vitesse 3)';
+  for (const id of basics) H.act(s, 'A', { type: 'searchPick', id });
+  const bf = s.players.A.zones.battlefield.map((id) => s.cards[id]);
+  const moved = basics.filter((id) => s.players.A.zones.battlefield.includes(id));
+  if (moved.length !== 3) return 'terrains arrivés sur le champ de bataille : ' + moved.length + ' (3 attendus)';
+  for (const id of moved) if (!s.cards[id].tapped) return 'un terrain est arrivé dégagé : ' + (s.db[s.cards[id].key] || {}).name;
+  const bearLeft = s.players.A.zones.library.some((id) => s.cards[id] && (s.db[s.cards[id].key] || {}).name === 'Grizzly Bears');
+  if (!bearLeft) return 'la créature de la bibliothèque a été déplacée';
+  if (!s.players.A.zones.graveyard.includes(ptw)) return 'l’enchantement n’a pas été sacrifié';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  if (bf.length < 4) return 'champ de bataille incohérent';
+  return true;
+});
+
+
+// Friday : Thraben Doomsayer — « Heure fatidique » (Condition$ FatefulHour) : statique Forge lue sur les PV du
+// contrôleur (5 ou moins), +2/+2 aux AUTRES créatures du contrôleur seulement ; Village Survivors (vigilance) suit.
+t('Friday : Thraben Doomsayer — Heure fatidique (Condition$ FatefulHour) sur les statiques', () => {
+  const key = 't-thraben-doomsayer';
+  const forge = 'Name:Thraben Doomsayer\n'
+    + 'A:AB$ Token | Cost$ T | TokenScript$ w_1_1_human | TokenOwner$ You | SpellDescription$ Create a 1/1 white Human creature token.\n'
+    + 'S:Mode$ Continuous | Affected$ Creature.YouCtrl+Other | AddPower$ 2 | AddToughness$ 2 | Condition$ FatefulHour | Description$ Fateful hour — As long as you have 5 or less life, other creatures you control get +2/+2.';
+  const keyV = 't-village-survivors';
+  const forgeV = 'Name:Village Survivors\n'
+    + 'S:Mode$ Continuous | Affected$ Creature.YouCtrl+Other | AddKeyword$ Vigilance | Condition$ FatefulHour | Description$ Fateful hour — As long as you have 5 or less life, other creatures you control have vigilance.';
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Thraben Doomsayer', type: 'Creature — Human Cleric', cost: '{1}{W}{W}', cmc: 3, power: '2', toughness: '2',
+      text: '{T}: Create a 1/1 white Human creature token.\nFateful hour — As long as you have 5 or less life, other creatures you control get +2/+2.', forge },
+    [keyV]: { key: keyV, name: 'Village Survivors', type: 'Creature — Human', cost: '{4}{G}', cmc: 5, power: '4', toughness: '5',
+      text: 'Fateful hour — As long as you have 5 or less life, other creatures you control have vigilance.', forge: forgeV },
+  });
+  for (const kk of [key, keyV]) {
+    const cov = MT.Rules.coverage(db2, kk);
+    if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length)
+      return 'couverture non vide : ' + JSON.stringify([cov.manual, cov.trigUnknown, cov.other]);
+  }
+  const s = H.game(db2);
+  H.add(s, 'A', key, 'battlefield'); H.add(s, 'A', keyV, 'battlefield');
+  const ours = s.cards[H.add(s, 'A', k('Grizzly Bears'), 'battlefield')];
+  const theirs = s.cards[H.add(s, 'B', k('Grizzly Bears'), 'battlefield')];
+  const ds = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === key);
+  const vs = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === keyV);
+  // 20 PV : aucune statique active (l'Ours reste 2/2, sans vigilance)
+  let pt = MT.Rules.pt(s, ours), kw = MT.Rules.kwOf(s, ours);
+  if (pt.p !== 2 || pt.t !== 2 || kw.vigilance) return '20 PV : ' + JSON.stringify(pt) + ' vigilance=' + !!kw.vigilance;
+  // 5 PV : Heure fatidique active → +2/+2 et vigilance pour la créature du contrôleur, pas la sienne ni les sources
+  s.players.A.life = 5;
+  pt = MT.Rules.pt(s, ours); kw = MT.Rules.kwOf(s, ours);
+  if (pt.p !== 4 || pt.t !== 4 || !kw.vigilance) return '5 PV : ' + JSON.stringify(pt) + ' vigilance=' + !!kw.vigilance;
+  if (MT.Rules.pt(s, ds).p !== 2 || MT.Rules.pt(s, ds).t !== 2) return 'Thraben doit rester 2/2 : ' + JSON.stringify(MT.Rules.pt(s, ds));
+  if (MT.Rules.pt(s, vs).p !== 6 || MT.Rules.pt(s, vs).t !== 7) return 'Village Survivors : 4/5 +2/+2 = 6/7 attendu : ' + JSON.stringify(MT.Rules.pt(s, vs));
+  if (MT.Rules.pt(s, theirs).p !== 2 || MT.Rules.kwOf(s, theirs).vigilance) return 'créature adverse touchée : ' + JSON.stringify(MT.Rules.pt(s, theirs));
+  // 6 PV : la condition retombe
+  s.players.A.life = 6;
+  pt = MT.Rules.pt(s, ours); kw = MT.Rules.kwOf(s, ours);
+  if (pt.p !== 2 || pt.t !== 2 || kw.vigilance) return '6 PV : ' + JSON.stringify(pt) + ' vigilance=' + !!kw.vigilance;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
