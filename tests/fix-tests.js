@@ -57390,5 +57390,46 @@ t('Friday — Mistform Mutant : type choisi (hors Wall) remplace les types de la
   return true;
 });
 
+// Friday — My Precious : « Equipped creature has hexproof and can't be blocked. » + « Equip—{2}, Pay 2 life. ».
+// Deux statiques Forge sur une même ligne Oracle (AddKeyword$ Hexproof sur Creature.EquippedBy + CantBlockBy
+// Secondary$ True) et un coût d'équipement en mana ET en points de vie.
+t('Friday — My Precious : équipé = hexproof et imblocable, coût {2} + 2 PV', () => {
+  const key = 'x:my-precious';
+  const card = { key, name: 'My Precious', type: 'Legendary Artifact — Equipment', cost: '{3}', cmc: 3, layout: 'normal',
+    text: `Equipped creature has hexproof and can't be blocked.\nEquip—{2}, Pay 2 life.`,
+    forge: `Name:My Precious\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddKeyword$ Hexproof | Description$ Equipped creature has hexproof and can't be blocked.\nS:Mode$ CantBlockBy | ValidAttacker$ Creature.EquippedBy | Secondary$ True | Description$ Equipped creature has hexproof and can't be blocked.\nK:Equip:2 PayLife<2>` };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const s = H.game(db2);
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const eq = H.add(s, 'A', key, 'battlefield');
+  const hob = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const inf = MT.Rules.info(s.db, s.cards[eq]);
+  const idx = (inf.acts || []).findIndex((a) => a.equip);
+  if (idx < 0) return 'aucune capacité d’équipement reconnue : ' + JSON.stringify((inf.acts || []).map((a) => a.cost));
+  if (MT.Rules.canBlockAtt(s, s.cards[hob], s.cards[bears]) !== true) return 'avant équipement, le bloqueur doit pouvoir bloquer';
+  // refus si le joueur n'a pas 2 PV
+  const vie0 = s.players.A.life; s.players.A.life = 1;
+  for (const l of H.lands(s, 'A', k('Forest'), 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+  const refus = MT.Rules.activateCheck(s, 'A', eq, idx, {});
+  s.players.A.life = vie0;
+  if (refus.ok) return 'l’équipement doit être refusé avec 1 PV seulement';
+  // activation réelle : {2} + 2 PV, puis ciblage de la créature
+  H.act(s, 'A', { type: 'activate', id: eq, idx });
+  const it = s.stack.find((x) => x.kind === 'ability');
+  if (!it) return 'la capacité d’équipement n’est pas sur la pile';
+  if (s.players.A.life !== vie0 - 2) return 'PV après activation : ' + s.players.A.life + ' (attendu ' + (vie0 - 2) + ')';
+  if (it.nT !== 1) return 'l’équipement demande ' + it.nT + ' cible(s) au lieu de 1';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  if (s.cards[eq].attachedTo !== bears) return 'l’équipement n’est pas attaché à la créature';
+  if (!MT.Rules.kwOf(s, s.cards[bears]).hexproof) return 'la créature équipée n’a pas hexproof : ' + JSON.stringify(MT.Rules.kwOf(s, s.cards[bears]));
+  if (MT.Rules.canBlockAtt(s, s.cards[hob], s.cards[bears])) return 'la créature équipée est encore bloquable';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

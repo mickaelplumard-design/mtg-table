@@ -3182,6 +3182,13 @@
       // « Equip legendary creature {2} », « Equip Halfling {1} », « Equip Citizen {2} »…
       // La restriction part dans l'effet (« … to target worthy creature you control ») : c'est le
       // texte que `targetLegal` relit pour filtrer les créatures proposées.
+      // « Equip—{2}, Pay 2 life. » (My Precious) / « Equip—Pay 3 life. » (Nightmare Lash, Stormforged Armor) :
+      // coût d'équipement en mana et/ou en points de vie (payLife payé par activateCheck et exec).
+      const eql = line.match(/^Equip\s*[—–-]\s*(?:((?:\{[^}]+\})+)\s*,\s*)?Pay (\d+) life\b(.*)$/i);
+      if (eql && /^(?:\.?\s*(?:\([^)]*\))?\.?)$/.test(eql[3].trim())) {
+        out.push({ cost: (eql[1] ? eql[1] + ', ' : '') + 'Pay ' + eql[2] + ' life', effect: 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false, payLife: +eql[2] });
+        continue;
+      }
       const eqm = line.match(/^Equip\s+(.+)$/i);
       if (eqm) {
         const cm = eqm[1].match(/^([^{]*?)\s*((?:\{[^}]+\})+)/);
