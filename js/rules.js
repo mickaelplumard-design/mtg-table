@@ -314,6 +314,7 @@
         // « with mana value N or greater / or less » : la condition porte sur la valeur de mana du sort lancé (Mathise)
         const mvC = cond.match(/^whenever you cast .*?spell with mana value (\d+) or (greater|more|less)\b/); if (mvC) f.mvCmp = { n: +mvC[1], ge: mvC[2] !== 'less' };
       }
+      if (/^whenever (?:a|any) player casts a spell$/.test(cond)) { evs.push('cast'); f.anyCaster = true; }
       if (/^whenever an opponent casts/.test(cond)) evs.push('oppcast');
       if (/^whenever an opponent draws (a|one or more) cards?/.test(cond)) evs.push('oppdraw');
       else if (/^whenever (a|each) player draws (a|one or more) cards?/.test(cond)) evs.push('anydraw');
@@ -21486,8 +21487,13 @@
       // « All creatures get -X/-X until end of turn » (Déluge toxique), « Creatures your opponents control get -1/-1 »
       [/^all creatures get ([+-]\d+)\/([+-]\d+) until end of turn$/, (m) => { for (const c of creaturesOf()) c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); }],
       [/^creatures your opponents control get ([+-]\d+)\/([+-]\d+) until end of turn$/, (m) => { for (const c of creaturesOf()) if (c.ctrl !== ctrl) c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); }],
-      // Terrains « karoo » : « return a land you control to its owner's hand »
-      [/^return (a|an|one|two) (land|creature|artifact|enchantment|permanent|nonland permanent)s? you control to (?:its|their) owner's hand$/, (m) => addChoice(s, ctrl, 'bounce', N(m[1], it), m[2], reason)],
+      // Renvoi non ciblé : le joueur désigné choisit parmi les permanents qu’il contrôle.
+      [/^(return|(?:that player|they) returns?) (a|an|one|two) (land|creature|artifact|enchantment|permanent|nonland permanent)s? (you|they) control to (?:its|their) owner['’]s hand$/, (m) => {
+        const own = /^return$/i.test(m[1]);
+        const pid = own ? ctrl : it.ctxPid;
+        if (own !== /^you$/i.test(m[4]) || !s.players[pid]) return false;
+        addChoice(s, pid, 'bounce', N(m[2], it), m[3].toLowerCase(), reason);
+      }],
       // « Transform CARDNAME »
       [/^transform CARDNAME$/, () => { const c = self(); if (!c) return false; c.back = !c.back; L(s, ctrl, `§0 se transforme.`, [c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); if (c.back) fgTransformRepl(s, ctrl, c); }],
       // « you lose life equal to … » déjà réécrit ; « target player / each opponent gains/loses » couverts plus bas
@@ -24148,7 +24154,7 @@
       case 'youAttack': return ctx.pid === c.ctrl && (!f.filter || (ctx.ids || []).some((id) => s.cards[id] && matchF(s, s.cards[id], f.filter)));
       case 'snowCreatureCast': return ctx.pid === c.ctrl;
       case 'cast': {
-        if (ctx.pid !== c.ctrl) return false;
+        if (!f.anyCaster && ctx.pid !== c.ctrl) return false;
         if (f.mvCmp) { // valeur de mana du sort lancé (« with mana value 3 or greater »)
           const itm = ctx.item; const cc = itm && itm.cardId ? s.cards[itm.cardId] : null;
           const mv = cc ? mvOf(s, cc) : (itm && itm.key && s.db[itm.key] ? (+s.db[itm.key].cmc || 0) : null);

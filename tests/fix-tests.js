@@ -57142,5 +57142,42 @@ t('Friday — Lost in the Maze : X cibles engagées (X payé), marqueur commotio
   return true;
 });
 
+t('Mana Breach : le lanceur choisit un terrain qu’il contrôle et le rend à son propriétaire', () => {
+  const key = 'test:mana-breach';
+  const text = "Whenever a player casts a spell, that player returns a land they control to its owner's hand.";
+  const forge = [
+    'Name:Mana Breach',
+    'T:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ Player | TriggerZones$ Battlefield | Execute$ TrigBounce | TriggerDescription$ ' + text,
+    'SVar:TrigBounce:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | ChangeNum$ 1 | ChangeType$ Land | Mandatory$ True | DefinedPlayer$ TriggeredActivator | Chooser$ TriggeredActivator | Hidden$ True',
+  ].join('\n');
+  for (const script of [forge, undefined]) {
+    const s = H.game({ ...db, [key]: { name: 'Mana Breach', type: 'Enchantment', cost: '{2}{U}', text, forge: script } });
+    H.add(s, 'A', key, 'battlefield');
+    const ownA = H.add(s, 'A', k('Forest'), 'battlefield');
+    const ownB = H.add(s, 'B', k('Island'), 'battlefield');
+    const borrowed = H.add(s, 'A', k('Plains'), 'battlefield');
+    s.players.A.zones.battlefield = s.players.A.zones.battlefield.filter((id) => id !== borrowed);
+    s.players.B.zones.battlefield.push(borrowed);
+    s.cards[borrowed].ctrl = 'B';
+    const spell = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    s.turn.pid = 'B';
+    s.prio = { pid: 'B', passed: [] };
+    H.act(s, 'B', { type: 'cast', id: spell, free: true });
+    const trigger = s.stack.find((x) => x.key === key);
+    if (!trigger || trigger.needT) return 'un déclencheur sans cible doit se placer au-dessus du sort';
+    for (let i = 0; i < 4 && s.stack.includes(trigger); i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const ch = (s.choices || []).find((x) => x.kind === 'bounce');
+    if (!ch || ch.pid !== 'B') return 'le lanceur B doit choisir un de ses terrains à la résolution';
+    H.act(s, 'B', { type: 'choose', cid: ch.cid, id: ownA });
+    if (!s.choices.includes(ch)) return 'le terrain contrôlé par A ne doit pas être accepté';
+    H.act(s, 'B', { type: 'choose', cid: ch.cid, id: borrowed });
+    if (s.choices.includes(ch) || !s.players.A.zones.hand.includes(borrowed) || H.zone(s, ownB) !== 'battlefield') return 'seul le terrain choisi revient dans la main de son propriétaire A';
+    if (s.log.some((x) => x.kind === 'manual')) return 'le renvoi ne doit pas nécessiter de manipulation manuelle';
+    H.resolve(s);
+    if (H.zone(s, spell) !== 'battlefield') return 'le sort initial doit encore se résoudre';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
