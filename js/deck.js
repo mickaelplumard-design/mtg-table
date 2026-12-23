@@ -649,6 +649,287 @@
     '9b21e056-57e7-4e39-b2b4-2fdf8719d0d2': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-jin-woo.webp?v=1', imgBack: '', set: 'Illustration perso', lang: 'fr', artist: '', year: '' },
     ],
+    '90d2e092-6eb8-4d13-bdad-19e7325a8b36': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-90d2e092-steel-of-the-godhead.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '4f5f2792-0cc4-4caa-b798-2ee9597f2524': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-4f5f2792-sigarda-s-aid.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '6ad8011d-3471-4369-9d68-b264cc027487': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-6ad8011d-sol-ring.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '7c521612-21c6-4c4b-b10e-66e70928609b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-7c521612-ardenn-intrepid-archaeologist.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'd0a1f39b-cda4-4925-83f8-2161f575edfb': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d0a1f39b-argentum-armor.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '3952c288-5633-4e40-abe6-18940d079644': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-3952c288-thran-power-suit.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '20283c4a-f1f0-42f0-bc08-6da87474426b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-20283c4a-breeding-pool.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'bf1341dd-41a3-49f6-87ec-63170dde4324': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-bf1341dd-boseiju-who-endures.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'a178a789-1f5f-46ca-a90b-574bd236a671': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-a178a789-winged-boots.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'c8b143ad-43ec-4e0d-a440-e348daa31391': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-c8b143ad-swiftfoot-boots.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '0bc7f093-bef0-4f1a-852c-4b75ebf54838': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-0bc7f093-arcane-signet.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'eb70939f-c4ce-4224-ab74-acc24771d7f0': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-eb70939f-belt-of-giant-strength.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'b4dbbf56-d7df-4183-bb48-cfc6b4d0468f': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-b4dbbf56-armored-skyhunter.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '35d458fb-dfdb-41e4-92e3-f0fd392e1c69': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-35d458fb-masterwork-of-ingenuity.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'd683d985-9888-4d21-8b5f-69e69ce4a03b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d683d985-path-to-exile.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '495e52e6-4c2b-4574-9474-eadbdcc8b4ac': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-495e52e6-farseek.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '2ae77795-6a80-498b-bf69-6fd612f601e4': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-2ae77795-seaside-citadel.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'f496ff42-3644-494a-9f21-27f781ee880b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-f496ff42-codsworth-handy-helper.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'f5f4dd28-f4ae-4d39-b9b8-6ebfd63c93fe': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-f5f4dd28-basilisk-collar.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '3dc364f3-3094-4660-80ca-9418588c7fde': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-3dc364f3-mithril-coat.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '4b6377da-83e7-4519-9582-16a9c16b8faa': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-4b6377da-danitha-capashen-paragon.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '971b30a8-4ab4-4e96-9d50-597da4d52994': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-971b30a8-danitha-new-benalia-s-light.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'd9abda7e-6ca2-42ea-ab24-c542e57014f1': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d9abda7e-steelshaper-s-gift.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '74d3277a-38e5-4732-afed-084a56148f20': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-74d3277a-mana-drain.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'd75b9c82-1b49-4c3e-a1b5-aeef57d6644b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d75b9c82-cyclonic-rift.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'f1750962-a87c-49f6-b731-02ae971ac6ea': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-f1750962-hallowed-fountain.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '3378fef3-4d8c-4d9e-a338-4abb6f70d410': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-3378fef3-aqueous-form.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'b34bb2dc-c1af-4d77-b0b3-a0fb342a5fc6': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-b34bb2dc-forest.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '09dd85aa-47bc-4713-a9b9-8b52ff2285ed': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-09dd85aa-misty-rainforest.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '30c0df75-9822-4016-a52b-d2e69dd58124': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-30c0df75-vaughnhalter.webp?v=1', imgBack: '', set: 'Zelda — Vaughnhalter', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-30c0df75-kimura.webp?v=1', imgBack: '', set: 'Zelda — Kimura', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-30c0df75-yagamifire.webp?v=1', imgBack: '', set: 'Zelda — Yagamifire', lang: 'fr', artist: '', year: '' },
+    ],
+    'f3c7af78-a77d-4134-82a2-a5ce84285a84': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-f3c7af78-flooded-strand.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'acfc3e07-757f-4ccf-a65e-bee07ce87f40': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-acfc3e07-halvar-god-of-battle.webp?v=1', imgBack: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-acfc3e07-sword-of-the-realms.webp?v=1', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '74b7fe23-5d3a-4092-8d78-7c0eba8f6f73': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-74b7fe23-tropical-island.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '24882fa2-3fe9-4c1b-aa3d-0e6488b9db27': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-24882fa2-heroic-intervention.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'f413a83d-a40d-434c-b20a-4c707c0527fa': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-f413a83d-temple-garden.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '3233af43-7826-4895-b67e-03c6102c2cd5': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-3233af43-kutzil-malamet-exemplar.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '751f22bc-bcea-4213-a37b-b5f72448a4c4': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-751f22bc-the-reality-chip.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'dca51281-fb21-45b6-beb4-1f13397caee2': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-dca51281-blackblade-reforged.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '29737a60-3ebd-40d9-b935-c4f54b90d45d': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-29737a60-windswept-heath.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '7424560f-557f-4bc9-a3e7-eb890c73aaa3': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-7424560f-mantle-of-the-ancients.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '8ec03b88-8d3a-4a32-8b7c-7da59b0c03d0': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-8ec03b88-colossus-hammer.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'e3955573-3db5-490e-903e-65e0172a9202': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-e3955573-hammer-of-nazahn.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '672e190d-8ea0-4a2e-b74f-5d35304631e4': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-672e190d-sea-of-clouds.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '358789f9-7d87-411d-919e-d597da665cbd': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-358789f9-stoneforge-mystic.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '2fc070dc-f2f7-4648-8069-31d74790a39c': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-2fc070dc-hall-of-heliod-s-generosity.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '98aa9424-5912-4bd6-9300-b3972a31d8af': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-98aa9424-noble-hierarch.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'd3a0b660-358c-41bd-9cd2-41fbf3491b1a': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d3a0b660-birds-of-paradise.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '44661108-d72f-4d02-9303-7e4b0ecf7e9c': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-44661108-bear-umbra.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '8b27326f-e7b8-4a4d-b589-df459246d19a': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-8b27326f-shadowspear.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'e9b6a394-691c-425a-9307-76d8edc7375e': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-e9b6a394-otawara-soaring-city.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '2ecf7771-8061-4710-ad2e-80b092ae0b4b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-2ecf7771-open-the-armory.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '74a62c7b-4753-4af2-b7a1-9a4ae8988801': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-74a62c7b-puresteel-paladin.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'f29dc596-2121-4421-8463-15f6c2e8b9b3': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-f29dc596-rogue-s-passage.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'bc71ebf6-2056-41f7-be35-b2e5c34afa99': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-bc71ebf6-plains.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '339a7418-9a29-4eae-a3c2-ea590d175936': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-339a7418-imprisoned-in-the-moon.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '761cb262-f83b-4a99-9345-b773182a7671': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-761cb262-bountiful-promenade.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '0d4ecdb1-ec90-497f-a7a4-1c68092b8757': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-0d4ecdb1-teferi-s-protection.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'c5229c17-b7be-4b05-b683-f2277edc4849': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-c5229c17-enlightened-tutor.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '3123ec89-8e95-4761-ba17-747ec667509f': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-3123ec89-spara-s-headquarters.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '9d2d6479-531c-4ce1-b52b-00e36fa63b64': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-9d2d6479-rancor.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '4df579df-fdbb-418a-af2d-709e140ee569': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-4df579df-forge-anew.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '097992a9-7b88-4c3f-8191-1ff10a4a735d': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-097992a9-strong-back.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '36cd2364-d113-47d1-b2c4-b088d9eb88dd': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-36cd2364-brainstorm.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'b1544f21-7e98-461b-aed5-e748b0168c52': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-b1544f21-swords-to-plowshares.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '416f49e2-feb1-43e7-befc-b0e02181b202': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-416f49e2-robe-of-stars.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'a3da7d5b-2c2b-45fe-b9c5-413b8c8fc0a2': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-a3da7d5b-academy-ruins.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '78826359-fe63-44ad-adc4-a17ffcd710e4': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-78826359-nature-s-lore.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '703243f0-8cb3-420f-958f-5fd4bde30293': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-703243f0-savannah.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '5def9f38-0a0b-4e8d-9f9d-29dcb46520b4': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-5def9f38-esper-sentinel.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'd1620449-930a-4895-a143-fd2a0a3c8b17': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d1620449-rejuvenating-springs.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '7e00b0cd-d212-4604-ba07-da21f4fe00b0': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-7e00b0cd-sram-senior-edificer.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '0fc64fd6-f057-4056-9dca-47accb7ff036': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-0fc64fd6-sythis-harvest-s-hand.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'cf14d4e5-5965-45ad-97f7-26facf2884b5': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-cf14d4e5-fertile-ground.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '709d2f10-1585-48c3-9058-ddd5f62f0452': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-709d2f10-overgrown-farmland.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '02418479-9455-417f-a6a1-004356faff37': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-02418479-tundra.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '13575cf9-65c1-4861-b21e-eb2155e07766': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-13575cf9-sensei-s-divining-top.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '0895c9b7-ae7d-4bb3-af17-3b75deb50a25': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-0895c9b7-command-tower.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'a4d751e0-41c1-4e90-853d-512f385acd81': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-a4d751e0-all-that-glitters.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'a492a323-df8a-40fd-bff0-50091baa7700': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-a492a323-kenrith-s-transformation.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '1b882a0e-0ede-4d1a-bd1a-9b7cffbcde8e': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-1b882a0e-three-visits.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '86df1de7-967a-4420-847f-7a77d0217a15': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-86df1de7-holy-avenger.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '27b047e3-0d41-45e2-98e9-9391d7923a1e': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-27b047e3-exotic-orchard.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '706ae742-1807-44b7-a4fa-f2e26f61519a': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-706ae742-wild-growth.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '8dd5f5af-d2d8-4356-8617-8381081b930c': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-8dd5f5af-yavimaya-cradle-of-growth.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '50330e48-db74-4c5f-a0bc-f9a8607e8f31': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-50330e48-lion-sash.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '4c6a0c30-b547-4eff-8ff4-0ca25803c076': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-4c6a0c30-urza-s-saga.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '5e060d58-4d6e-425c-b7d4-727669fcce5b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-5e060d58-buster-sword.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '2ccdc60a-49a9-44b9-a7af-0ebf18b26785': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-2ccdc60a-sword-of-fire-and-ice.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'd0901053-6de0-46d0-9ee3-8d40510236c1': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d0901053-sword-of-feast-and-famine.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'd79cbc61-6c15-48ea-bbba-3cffb819ccba': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d79cbc61-sword-of-the-animist.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '00d8efa6-a2d9-4249-8da7-b45173675329': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-00d8efa6-utopia-sprawl.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    '53236dd7-845a-444c-96d5-f41ed7325d8f': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-53236dd7-rhystic-study.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
+    'b2c6aa39-2d2a-459c-a555-fb48ba993373': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-b2c6aa39-island.webp?v=1', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+    ],
   };
 
   // Autres impressions (illustrations) d'une carte, en français en priorité.
