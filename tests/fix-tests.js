@@ -57221,5 +57221,57 @@ t('Friday — Mavinda : sort lancé du cimetière, +{8} hors de ses créatures, 
   return true;
 });
 
+// Mindclaw Shaman : « When this creature enters, target opponent reveals their hand. You may cast an
+// instant or sorcery spell from among those cards without paying its mana cost. » — le script Forge porte
+// Play | Valid$ Card.TargetedPlayerCtrl | ValidZone$ Hand : le filtre désigne la main du joueur CIBLÉ par
+// le déclencheur (tgPids), le sort est lancé gratuitement depuis SA main, sous le contrôle du lanceur.
+t('Mindclaw Shaman : lance gratuitement un éphémère de la main de l’adversaire ciblé', () => {
+  const key = 'x:mindclaw-shaman', sk = 'x:test-draw-instant';
+  const drawInst = { key: sk, name: 'Test Draw Instant', type: 'Instant', cost: '{1}{U}', cmc: 2, text: 'Draw a card.',
+    forge: 'Name:Test Draw Instant\nManaCost:1 U\nTypes:Instant\nA:SP$ Draw | Defined$ You | NumCards$ 1 | SpellDescription$ Draw a card.' };
+  const card = { key, name: 'Mindclaw Shaman', type: 'Creature — Lizard Shaman', power: 2, toughness: 2, cost: '{4}{R}', cmc: 5,
+    text: 'When this creature enters, target opponent reveals their hand. You may cast an instant or sorcery spell from among those cards without paying its mana cost.',
+    forge: 'Name:Mindclaw Shaman\nManaCost:4 R\nTypes:Creature Lizard Shaman\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigReveal | TriggerDescription$ When CARDNAME enters, target opponent reveals their hand. You may cast an instant or sorcery spell from among those cards without paying its mana cost.\nSVar:TrigReveal:DB$ RevealHand | ValidTgts$ Opponent | SubAbility$ TrigPlay\nSVar:TrigPlay:DB$ Play | Valid$ Card.TargetedPlayerCtrl | ValidSA$ Instant,Sorcery | ValidZone$ Hand | WithoutManaCost$ True | Optional$ True' };
+  const db2 = Object.assign({}, db, { [key]: card, [sk]: drawInst });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const run = (oui) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    for (let i = 0; i < 8; i++) H.add(s, 'A', k('Mountain'), 'battlefield');
+    for (let i = 0; i < 10; i++) H.add(s, 'A', k('Island'), 'library');
+    H.add(s, 'B', sk, 'hand');
+    H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    H.add(s, 'A', sk, 'hand');
+    const mc = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id: mc, targets: [] });
+    for (let i = 0; i < 12 && !s.stack.some((x) => x.trig); i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const it = s.stack.find((x) => x.trig);
+    if (!it) return { err: 'déclencheur non levé' };
+    if (!it.needT || !it.nT) return { err: 'cible du déclencheur non demandée (needT=' + it.needT + ')' };
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    const libA = s.players.A.zones.library.length;
+    H.yes = oui;
+    try { H.resolve(s, 80); } finally { H.yes = true; }
+    return {
+      handB: s.players.B.zones.hand.map((id) => s.db[s.cards[id].key].name),
+      gyB: s.players.B.zones.graveyard.map((id) => s.db[s.cards[id].key].name),
+      handA: s.players.A.zones.hand.map((id) => s.db[s.cards[id].key].name),
+      drawnA: libA - s.players.A.zones.library.length,
+    };
+  };
+  let r = run(true);
+  if (r.err) return r.err;
+  if (r.handB.includes('Test Draw Instant')) return 'l’éphémère est resté dans la main de B';
+  if (!r.gyB.includes('Test Draw Instant')) return 'l’éphémère de B n’est pas allé au cimetière : ' + JSON.stringify(r.gyB);
+  if (r.drawnA !== 1) return 'A n’a pas pioché 1 carte : ' + r.drawnA;
+  if (!r.handB.includes('Grizzly Bears')) return 'la créature de B a été déplacée';
+  if (!r.handA.includes('Test Draw Instant')) return 'le sort de la main de A a été lancé (hors filtre TargetedPlayerCtrl)';
+  r = run(false);
+  if (r.err) return r.err;
+  if (!r.handB.includes('Test Draw Instant') || r.drawnA !== 0) return 'refus : ' + JSON.stringify(r);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

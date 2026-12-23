@@ -16441,7 +16441,7 @@
           // those cards » — la main de l'adversaire ciblé) : les joueurs ciblés par le déclencheur font partie du contexte.
           const plTgt = (it.targets || []).filter((t) => t && t.pid && s.players[t.pid]).map((t) => t.pid);
           const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => zs.reduce((a, z) => a.concat((psc && z === 'hand' && q !== ctrl) ? [] : (s.players[q].zones[z] || [])), []))).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c, tgPid: plTgt[0], tgPids: plTgt })))
-            .filter((c) => c && (!p.Valid || fgValid(s, me, p.Valid, { card: c })));
+            .filter((c) => c && (!p.Valid || fgValid(s, me, p.Valid, { card: c, tgPid: plTgt[0], tgPids: plTgt })));
           let whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
           // « Controller$ TriggeredCardController » (Knowledge Pool) : « that player exiles it … they may cast » —
           // le joueur qui lance est celui du déclencheur (it.ctxPid), pas le contrôleur de la source.
