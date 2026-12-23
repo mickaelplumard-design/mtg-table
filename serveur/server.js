@@ -141,6 +141,15 @@ const delSave = db.prepare('DELETE FROM saves WHERE code = ?');
 const markSaveDeleted = db.prepare('INSERT INTO saves_supprimees (code, at) VALUES (?, ?) ON CONFLICT(code) DO UPDATE SET at = excluded.at');
 const listSaveDeleted = db.prepare('SELECT code, at FROM saves_supprimees WHERE at >= ? ORDER BY at DESC LIMIT 500');
 
+// Nettoyage : une sauvegarde dont l'état contient déjà un gagnant ne doit plus jamais rester
+// dans « Salles ouvertes » (ancien « Retour au salon » qui passait la partie finie en lobby).
+try {
+  for (const r of db.prepare('SELECT code, state FROM saves').all()) {
+    let st = null; try { st = JSON.parse(r.state); } catch (e) { st = null; }
+    if (st && st.winner) { delSave.run(r.code); markSaveDeleted.run(r.code, Date.now()); }
+  }
+} catch (e) { /* base ancienne : rien à nettoyer */ }
+
 const insBug = db.prepare('INSERT INTO bugs (pseudo, desc, ctx, at) VALUES (?, ?, ?, ?)');
 const listBug = db.prepare('SELECT pseudo, desc, ctx, at FROM bugs WHERE at >= ? ORDER BY at DESC LIMIT 200');
 const insCartes = db.prepare('INSERT INTO cartes (pseudo, deck, json, at) VALUES (?, ?, ?, ?)');
@@ -318,7 +327,7 @@ function sauverSalle(room) {
     if (room.fermee || !room.state) return;
     const st = room.state, code = room.code;
     try {
-      if (st.phase === 'game' && st.winner) { delSave.run(code); diffuserSaves(); return; }
+      if (st.winner) { clearTimeout(room.saveTimer); room.saveTimer = null; delSave.run(code); markSaveDeleted.run(code, Date.now()); diffuserSaves(); return; }
       const players = (Array.isArray(st.order) ? st.order : [])
         .map((q) => champ(((st.players || {})[q] || {}).name, 30)).filter(Boolean).slice(0, 6);
       const host = champ(((st.players || {})[st.hostPid] || {}).name, 30) || null;
@@ -1305,8 +1314,9 @@ const traiter = async (req, res) => {
       // Même joueur, autre appareil (téléphone le lendemain) : la partie se reprend et l'hôte change de machine
       if (!concerne(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
     }
-    // Partie terminee : plus rien a reprendre, on libere la place
-    if (st.phase === 'game' && st.winner) { delSave.run(code); diffuserSaves(); return envoyer(res, 200, { ok: true, closed: true }); }
+    // Partie terminee : plus rien a reprendre, on libere la place (la sauvegarde est marquee
+    // supprimee pour que les autres appareils ne la fassent pas revenir via leur cache local).
+    if (st.winner) { delSave.run(code); markSaveDeleted.run(code, Date.now()); diffuserSaves(); return envoyer(res, 200, { ok: true, closed: true }); }
     // Une partie en cours ne peut etre ecrasee ni par un etat de salon (ancien onglet, reprise
     // ratee) ni par une sauvegarde plus ancienne (autre onglet reste sur un etat depasse).
     if (avant) {

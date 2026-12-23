@@ -58,6 +58,8 @@
     const oublierLocal = () => {
       etats.delete(code); etats.delete(cle);
       liste = liste.filter((x) => String(x.code || '').toUpperCase() !== cle);
+      srvSupprimees[cle] = Date.now();
+      try { localStorage.setItem(SAVES_CACHE, JSON.stringify({ saves: liste, supprimees: srvSupprimees })); } catch (e) { /* stockage plein */ }
       clearTimeout(minuterie); // un envoi déjà programmé recreerait la sauvegarde qu'on supprime
     };
     if (absent) { oublierLocal(); return true; } // API absente (GitHub Pages, hors ligne) : stockage local

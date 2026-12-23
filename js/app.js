@@ -82,6 +82,7 @@
   const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
 
   let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
+  let finRetourT = 0;
   MT.Lib.load().then(() => { try { loadArtsCloud(); renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync().then(() => { prefetchDecks(); }); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); try { MT.Deck.synchroniserBase(); } catch (e) { /* base indisponible : Scryfall prend le relais */ } });
   // Tous les decks du site sont complétés en arrière-plan dès l'arrivée : un clic dans la bibliothèque est instantané.
   let prefetching = false;
@@ -1994,6 +1995,7 @@
     else if (V.phase === 'lobby') { show('room'); renderRoom(); }
     else if (V.auSalon) { show('room'); renderRoom(); }   // « Retour au salon » en cours de partie : la partie continue
     else { show('game'); renderGame(); }
+    try { programmerRetourFin(); } catch (e) { /* ignore */ }
     if (V.lastWarn && V.lastWarn.pid === PID && V.lastWarn.t > lastWarnT) {
       lastWarnT = V.lastWarn.t;
       toast(String(V.lastWarn.msg || '').replace(/§\d+/g, 'la carte').replace(/Si une carte le permet : clic droit → « ✋ Correction manuelle »\./, 'Maintiens Maj pour le faire quand même (ou clic droit → « ✋ Correction manuelle »).'));
@@ -2553,7 +2555,7 @@
     // Le compteur suit ce qui est réellement affiché : filtre (Tous / mes decks / un joueur) puis recherche.
     try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${list.length})`; } catch (e) { /* ignore */ }
     const triListe = (a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name));
-    const listNormale = list.slice().sort(triListe);
+    const listNormale = list.filter((d) => !favs.has(d.id)).sort(triListe);
     const listEpinglee = list.filter((d) => favs.has(d.id)).sort(triListe);
     const nbFav = listEpinglee.length;
     const listeAffichee = nbFav ? listEpinglee.concat(listNormale) : listNormale;
@@ -2601,6 +2603,7 @@
         ${thumb}
         <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}</span></span>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
+        <button class="small ghost dl-fav${favs.has(d.id) ? ' on' : ''}" type="button" data-dfav="${esc(d.id)}" title="${favs.has(d.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-label="${favs.has(d.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${favs.has(d.id) ? 'true' : 'false'}">⭐</button>
         ${brHtml}</li>`;
     }).join('') : `<li class="muted">${scoped.length ? 'Aucun deck ne correspond.' : (who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : 'Aucun deck. Importe ta liste ci-dessous.')}</li>`;
   }
@@ -2709,7 +2712,13 @@
     }
   }
   $('#deckList').onclick = async (e) => {
-    const pick = e.target.closest('[data-pick]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]'), gp = e.target.closest('[data-gaps]'), artOf = e.target.closest('[data-art-of]');
+    const pick = e.target.closest('[data-pick]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]'), gp = e.target.closest('[data-gaps]'), artOf = e.target.closest('[data-art-of]'), favBtn = e.target.closest('[data-dfav]');
+    if (favBtn) {
+      const on = toggleFav(favBtn.dataset.dfav);
+      toast(on ? 'Deck épinglé en favori.' : 'Deck retiré des favoris.');
+      renderDeckList();
+      return;
+    }
     if (gp) {
       const d = await fullDeck(MT.Lib.get(gp.dataset.gaps)); if (!d) return;
       if (!MT.Rules || !MT.Rules.coverage) { toast('Le moteur n’est pas encore chargé.'); return; }
@@ -3026,8 +3035,37 @@
   // « Quitter » en partie : on quitte la table ET la salle pour revenir à l'écran d'arrivée, comme
   // à la connexion : aucune salle rejointe, onglets Créer / Rejoindre et « Salles ouvertes ».
   // La partie reste gardée sur le serveur : elle est reprenable depuis « Salles ouvertes ».
-  function quitterPartieVersSalon() {
-    try { if (net && net.close) net.close(true); } catch (e) { /* ignore */ }
+  // Fin de partie : plus de « Rejouer » ni de salon avec un gagnant ; on laisse voir le gagnant
+  // un court instant, puis on quitte la salle (elle est supprimée côté serveur et local) et on
+  // revient au salon. Un F5 sur l'écran de fin ne peut plus faire réapparaître la salle.
+  function programmerRetourFin() {
+    if (!(V && V.winner && net)) { if (finRetourT) { clearTimeout(finRetourT); finRetourT = 0; } return; }
+    if (finRetourT) return;
+    finRetourT = setTimeout(() => {
+      finRetourT = 0;
+      const nom = (V && V.players && V.players[V.winner] && V.players[V.winner].name) || '';
+      quitterPartieVersSalon(true);
+      if (nom) { try { toast(`🏆 ${nom} gagne la partie.`); } catch (e) { /* ignore */ } }
+    }, 1800);
+  }
+  function quitterPartieVersSalon(finie) {
+    if (!finie && V && V.winner) finie = true; // partie finie : même bouton, même nettoyage
+    const codeFin = (net && net.code) || '';
+    const hoteFin = !!(net && net.isHost);
+    try {
+      if (finie) {
+        // Partie finie : l'hôte ferme et supprime la salle + sa sauvegarde ; l'invité se détache.
+        if (hoteFin && net && net.forget) net.forget();
+        else if (net && net.close) net.close();
+      } else if (net && net.close) net.close(true);
+    } catch (e) { /* ignore */ }
+    if (finRetourT) { clearTimeout(finRetourT); finRetourT = 0; }
+    if (finie && codeFin) {
+      const cle = String(codeFin).toUpperCase();
+      sallesFermees.add(cle);
+      setTimeout(() => { try { sallesFermees.delete(cle); } catch (e) { /* ignore */ } }, 30000);
+      try { lastRooms = (lastRooms || []).filter((r) => String(r.code || '').toUpperCase() !== cle); renderRooms(lastRooms); } catch (e) { /* ignore */ }
+    }
     net = null; V = null;
     try { LS.set('mt.lastroom', null); } catch (e) { /* ignore */ }
     try { sessionStorage.removeItem('mt.joined'); } catch (e) { /* ignore */ }
@@ -3095,6 +3133,7 @@
   }
   function leave(confirmed) {
     if (confirmed === false) return; // le bouton passe true après confirmation ; les autres appels quittent directement
+    if (finRetourT) { clearTimeout(finRetourT); finRetourT = 0; }
     try { clearInterval(roomsTimer); } catch (e) { /* ignore */ }
     // Partie en cours : on part sans fermer la salle ni jeter la sauvegarde (on pourra la reprendre).
     // Un simple salon, lui, se referme : c'était une salle vide laissée ouverte.
@@ -5419,9 +5458,6 @@
     if (V.undoReq && V.undoReq.need.includes(PID) && !V.undoReq.ok.includes(PID)) {
       const b = document.querySelector('#banner [data-top="undoYes"]'); if (b) { b.click(); return true; }
     }
-    if (V.winner && V.restartReq && V.restartReq.need.includes(PID) && !V.restartReq.ok.includes(PID)) {
-      const b = document.querySelector('#banner [data-top="restartYes"]'); if (b) { b.click(); return true; }
-    }
     const ch = myChoice();
     if (ch) {
       if (ch.kind === 'ask') { const b = document.querySelector('#banner [data-ask="1"]'); if (b) { b.click(); return true; } }
@@ -5589,17 +5625,8 @@
     const t = V.turn; const m = me();
     if (V.winner) {
       big = true;
-      const rq = V.restartReq;
-      const askMe = rq && rq.need.includes(PID) && !rq.ok.includes(PID);
-      h = `<div>🏆 <b>${esc(V.players[V.winner].name)}</b> gagne la partie !</div>`;
-      if (askMe) {
-        h += `<div>↻ <b>${esc(V.players[rq.by].name)}</b> a proposé de rejouer. Veux-tu rejouer ?</div>
-          <div class="row"><button class="primary" data-top="restartYes">Oui, rejouer</button><button data-top="restartNo">Non, merci</button></div>`;
-      } else {
-        if (rq && rq.by === PID) h += `<div class="muted">Demande envoyée : en attente des autres joueurs…</div>`;
-        else if (rq) h += `<div class="muted">${esc(V.players[rq.by].name)} veut rejouer — en attente des autres joueurs…</div>`;
-        h += `<div class="row"><button class="primary" data-top="restart">↻ Rejouer</button><button data-top="lobby">🏠 Retour au salon</button><button data-top="quit">🚪 Quitter</button></div>`;
-      }
+      h = `<div>🏆 <b>${esc(V.players[V.winner].name)}</b> gagne la partie !</div>
+        <div class="muted">Retour au salon…</div>`;
     }
     else if (V.undoReq && V.undoReq.need.includes(PID) && !V.undoReq.ok.includes(PID)) {
       big = true;
@@ -7017,9 +7044,6 @@
       case 'dice': { const n = askNum('Nombre de faces du dé ?', LS.get('mt.dice', 20)); if (n) { LS.set('mt.dice', n); act({ type: 'roll', sides: n }); } break; }
       case 'coin': act({ type: 'coin' }); break;
       case 'link': copyLink(); break;
-      case 'restart': act({ type: 'restartAsk' }); break;
-      case 'restartYes': act({ type: 'restartAnswer', yes: true }); break;
-      case 'restartNo': act({ type: 'restartAnswer', yes: false }); break;
       case 'quit': leave(); break;
       case 'seat': if (Date.now() - tapHandledAt > 800) soloSwitch(b.dataset.seat); break; // déjà fait au doigt
       case 'gAbandon': case 'gLobby': case 'gQuit': case 'gForce':

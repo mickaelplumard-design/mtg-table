@@ -794,16 +794,16 @@
       }
       // N'importe quel joueur de la table peut revenir au salon (bouton « Quitter » en partie) :
       // la partie en cours n'est pas détruite, tout le monde la reprend d'un appui sur « Reprendre ».
-      case 'toLobby': if (pid === hostPid || s.winner || (s.players && s.players[pid])) {
-        // Partie FINIE : on revient vraiment au salon pour en lancer une autre.
-        if (s.winner) { s.phase = 'lobby'; s.restartReq = null; log(s, pid, `${who} renvoie tout le monde au salon.`, [], 'sys'); }
+      // Partie FINIE : on ne repasse plus par un salon avec un gagnant (la salle doit se fermer et
+      // disparaître de « Salles ouvertes » ; l'écran revient au salon et la sauvegarde est supprimée).
+      case 'toLobby': if (!s.winner && (pid === hostPid || (s.players && s.players[pid]))) {
         // Partie EN COURS : on ne la détruit pas. Tout le monde revient au salon, et « Reprendre la
         // partie » ramène à la table là où on en était (même tour, mêmes cartes).
-        else { s.auSalon = true; log(s, pid, `${who} ramène tout le monde au salon (la partie reste en cours).`, [], 'sys'); }
+        s.auSalon = true; log(s, pid, `${who} ramène tout le monde au salon (la partie reste en cours).`, [], 'sys');
       } break;
       case 'reprendre': if (s.phase === 'game' && s.auSalon) { s.auSalon = false; log(s, pid, `${who} reprend la partie.`, [], 'sys'); } break;
-      case 'restartAsk': askRestart(s, pid); break;
-      case 'restartAnswer': answerRestart(s, pid, !!a.yes); break;
+      // Fin de partie : plus de « rejouer » (ni en attente d'accord, ni nouvelle manche depuis le salon).
+      case 'restartAsk': case 'restartAnswer': break;
       case 'draw': {
         const k = draw(s, pid, a.n || 1);
         const manual = s.phase === 'game' && s.turn && s.turn.step !== 'mulligan';

@@ -2844,15 +2844,18 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
   height: 0;
   min-height: 0;
   padding: 0;
-  margin: 2px 0;
+  margin: 0;
   border: 0;
-  border-top: 1px solid #3a434f;
+  border-top: 1px solid var(--accent, #3a434f);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   cursor: default;
   pointer-events: none;
 }
+/* Étoile des favoris dans la bibliothèque : à droite du bouton Deck */
+.deck-list li .dl-fav { opacity: .45; padding: 4px 6px; }
+.deck-list li .dl-fav.on { opacity: 1; border-color: var(--accent); }
 
 /* ---------- Gestion du deck sur téléphone (iPhone) : tout se replie au lieu de déborder ----------
    Safari agrandit la modale si un enfant flex refuse de rétrécir (les 8 bulles d'action sur une
