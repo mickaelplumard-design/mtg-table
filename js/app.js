@@ -8305,10 +8305,16 @@
         const a = artMap[key] || artCloud(key) || {};
         return a.img || d.img || '';
       };
+      const cardBack = (key, img) => {
+        const d = db[key] || {};
+        const a = artMap[key] || artCloud(key) || {};
+        return backOf(d, { img: img || a.img || d.img || '', imgBack: a.imgBack || '' });
+      };
       const roundThumb = (key, name, n, cls) => {
         const img = key ? cardArt(key) : '';
+        const back = img ? cardBack(key, img) : '';
         const ttl = `${n > 1 ? n + '× ' : ''}${name || '?'}`;
-        const attrs = `${key ? ` data-key="${esc(key)}"` : ''}${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''}`;
+        const attrs = `${key ? ` data-key="${esc(key)}"` : ''}${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''}${back ? ` data-back="${esc(back)}"` : ''}`;
         return `<span class="dv-th-item"${attrs} title="${esc(ttl)}">${img
           ? `<span class="dv-th${cls ? ' ' + cls : ''}"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>`
           : `<span class="dv-th none${cls ? ' ' + cls : ''}">🃏</span>`}${n > 1 ? `<b class="dv-th-n">${n}</b>` : ''}</span>`;
@@ -8476,12 +8482,13 @@
         const d = db[e.key] || {}; const a = myArtsV[e.key]; const i = dk.cards.indexOf(e);
         const tools = edit && !grp.comp ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}</span>` : '';
         const img = (a && a.img) || d.img || '';
-        return `<div class="dv-r" data-key="${esc(e.key)}" title="Clic : changer l’illustration"><span class="grow"><span class="dv-nm" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}">${e.n} ${esc(gName(e))}${a ? ' <span class="muted">🎨</span>' : ''}</span></span>${tools}</div>`;
+        const back = backOf(d, { img, imgBack: (a && a.imgBack) || '' });
+        return `<div class="dv-r" data-key="${esc(e.key)}" title="Clic : changer l’illustration"><span class="grow"><span class="dv-nm" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}"${back ? ` data-back="${esc(back)}"` : ''}>${e.n} ${esc(gName(e))}${a ? ' <span class="muted">🎨</span>' : ''}</span></span>${tools}</div>`;
       }).join('')}</div>`).join('');
       const roundGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-thumbs">${grp.rows.map((e) => roundThumb(e.key, gName(e), e.n)).join('')}</div></div>`).join('');
       const cardGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-cards">${grp.rows.map((e) => {
-        const d = db[e.key] || {}; const nm = gName(e); const img = cardArt(e.key) || d.img || '';
-        return `<div class="dv-card" data-key="${esc(e.key)}"${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''} title="Clic : changer l’illustration"><span class="dv-card-im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" draggable="false">` : '🃏'}${e.n > 1 ? `<b class="dv-th-n">${e.n}</b>` : ''}</span><span class="dv-card-n">${esc(nm)}</span></div>`;
+        const d = db[e.key] || {}; const nm = gName(e); const img = cardArt(e.key) || d.img || ''; const back = cardBack(e.key, img);
+        return `<div class="dv-card" data-key="${esc(e.key)}"${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''}${back ? ` data-back="${esc(back)}"` : ''} title="Clic : changer l’illustration"><span class="dv-card-im">${img ? `<img src="${esc(img)}" alt="" loading="lazy" draggable="false">` : '🃏'}${e.n > 1 ? `<b class="dv-th-n">${e.n}</b>` : ''}</span><span class="dv-card-n">${esc(nm)}</span></div>`;
       }).join('')}</div></div>`).join('');
       const listViews = `${edit ? '' : `<span class="dv-views" role="group" aria-label="Format d’affichage de la liste du deck">${[['text', 'Texte', 'Voir le deck en format texte'], ['round', 'Miniatures', 'Voir le deck en format miniature (rond)'], ['card', 'Cartes', 'Voir le deck en format carte normal, avec le nom de la carte en dessous']].map(([k, l, t]) => `<button type="button" class="small ${dvf === k ? 'primary' : 'ghost'}" data-dvview="${k}" data-tip="${esc(t)}" title="${esc(t)}" aria-pressed="${dvf === k ? 'true' : 'false'}">${l}</button>`).join('')}</span>`}`;
       const listHtml = dvf === 'round' ? `<div class="dv-groups">${roundGroups}</div>` : dvf === 'card' ? `<div class="dv-groups">${cardGroups}</div>` : `<div class="dv">${textGroups}</div>`;
