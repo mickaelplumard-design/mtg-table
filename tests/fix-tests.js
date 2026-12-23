@@ -37205,7 +37205,7 @@ t("Bamboozling Beeble : le joueur ciblé lance un dé de plus et son contrôleur
     key: KB, name: 'Bamboozling Beeble', nameFr: null, img: null, type: 'Creature — Beeble',
     text: "Protection from Robots\n{1}, {T}: The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.",
     textFr: null, cost: '{U}', cmc: 1, power: '1', toughness: '1', layout: 'normal',
-    forge: "Name:Bamboozling Beeble\nK:Protection:Robot\nA:AB$ Effect | Cost$ 1 T | ValidTgts$ Player | ReplacementEffects$ RigRoll | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.\nSVar:RigRoll:Event$ RollDice | ValidPlayer$ Player.IsRemembered | ReplaceWith$ PlusRoll | Description$ The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.\nSVar:PlusRoll:DB$ ReplaceEffect | VarName$ Number | VarValue$ ReplaceCount$Number/Plus.1 | SubAbility$ IgnoreRoll\nSVar:IgnoreRoll:DB$ ReplaceEffect | VarName$ IgnoreChosen | VarType$ Map | VarKey$ You | VarValue$ 1 | SubAbility$ DBExileEffect\nSVar:DBExileEffect:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile",
+    forge: "Name:Bamboozling Beeble\nK:Protection:Robot\nA:AB$ Effect | Cost$ 1 T | ValidTgts$ Player | ReplacementEffects$ RigRoll,RigPlanarRoll | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SpellDescription$ The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.\nSVar:RigRoll:Event$ RollDice | ValidPlayer$ Player.IsRemembered | ReplaceWith$ PlusRoll | Description$ The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.\nSVar:RigPlanarRoll:Event$ RollPlanarDice | ValidPlayer$ Player.IsRemembered | ReplaceWith$ PlusRoll | Secondary$ True | Description$ The next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore.\nSVar:PlusRoll:DB$ ReplaceEffect | VarName$ Number | VarValue$ ReplaceCount$Number/Plus.1 | SubAbility$ IgnoreRoll\nSVar:IgnoreRoll:DB$ ReplaceEffect | VarName$ IgnoreChosen | VarType$ Map | VarKey$ You | VarValue$ 1 | SubAbility$ DBExileEffect\nSVar:DBExileEffect:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile",
   };
   const die = {
     key: KB2, name: 'Test des 2 dés', nameFr: null, img: null, type: 'Artifact', text: '{T}: Roll two d6. Gain that much life.',
@@ -59345,6 +59345,103 @@ t('Friday : Thraben Doomsayer — Heure fatidique (Condition$ FatefulHour) sur l
   pt = MT.Rules.pt(s, ours); kw = MT.Rules.kwOf(s, ours);
   if (pt.p !== 2 || pt.t !== 2 || kw.vigilance) return '6 PV : ' + JSON.stringify(pt) + ' vigilance=' + !!kw.vigilance;
   return true;
+});
+
+
+// Monitor Monitor — « Once each turn, you may pay {1} to reroll one or more dice you rolled. » :
+// statique Forge RollDiceReroll (ModsLimit$ 1, Cost$ 1, OneOrMore$ True), relance proposée après le lancer,
+// paiement réel du {1}, dés choisis relancés, une seule fois par tour (même avec du mana disponible).
+t("Monitor Monitor : paie {1} pour relancer un ou plusieurs dés, une seule fois par tour", () => {
+  const KM = 'test:monitor-monitor', KD = 'test:monitor-die';
+  const mon = {
+    key: KM, name: 'Monitor Monitor', nameFr: null, img: null, type: 'Creature — Human Employee',
+    text: "When this creature enters, open an Attraction. (Put the top card of your Attraction deck onto the battlefield.)\nOnce each turn, you may pay {1} to reroll one or more dice you rolled.",
+    textFr: null, cost: '{2}{U}{U}', cmc: 4, power: '2', toughness: '5', layout: 'normal',
+    forge: "Name:Monitor Monitor\nManaCost:2 U U\nTypes:Creature Human Employee\nPT:2/5\n" +
+      "T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigOpenAttraction | TriggerDescription$ When CARDNAME enters the battlefield, open an Attraction.\n" +
+      "SVar:TrigOpenAttraction:DB$ OpenAttraction\n" +
+      "S:Mode$ RollDiceReroll | ModsLimit$ 1 | Cost$ 1 | ValidPlayer$ You | OneOrMore$ True | Description$ Once each turn, you may pay {1} to reroll one or more dice you rolled.",
+  };
+  const die = {
+    key: KD, name: 'Test des dés', nameFr: null, img: null, type: 'Artifact', text: '{T}: Roll two d6. Gain that much life.',
+    textFr: null, cost: '{0}', cmc: 0, power: null, toughness: null, layout: 'normal',
+    forge: 'Name:Test des dés\nA:AB$ RollDice | Cost$ T | Sides$ 6 | Amount$ 2 | ResultSVar$ Result | SubAbility$ DBGain | SpellDescription$ Roll two d6. Gain that much life.\nSVar:DBGain:DB$ GainLife | LifeAmount$ Result',
+  };
+  const db2 = Object.assign({}, db, { [KM]: mon, [KD]: die });
+  for (const kk of [KM, KD]) {
+    const cov = MT.Rules.coverage(db2, kk);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'encore bloquée (' + kk + ') : ' + JSON.stringify(gaps);
+  }
+  const stepToChoice = (s) => {
+    for (let i = 0; i < 60 && !(s.choices || []).length && (s.stack || []).length; i++) {
+      const pid = s.prio ? s.prio.pid : 'A'; H.act(s, pid, { type: 'pass' });
+    }
+  };
+  const rnd0 = Math.random; const queue = [];
+  Math.random = () => (queue.length ? queue.shift() : 0.5);
+  try {
+    // 1) A contrôle Monitor + deux îles + le dé : [1,3], paie {1} par une île et relance le 2e dé en 6 → 1+6 = 7 PV
+    const s = H.game(db2);
+    H.add(s, 'A', KM, 'battlefield');
+    const d = H.add(s, 'A', KD, 'battlefield');
+    const lands = H.lands(s, 'A', k('Island'), 2);
+    const acts = MT.Rules.info(s.db, s.cards[d]).acts || [];
+    const idx = acts.findIndex((a) => !a.mana && a.fgx);
+    if (idx < 0) return 'capacité du dé absente';
+    queue.length = 0; queue.push(0.10, 0.40);
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'activate', id: d, idx });
+    stepToChoice(s);
+    let ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'multi' || (ch.items || []).length !== 2) return 'question de relance (2 dés) attendue : ' + JSON.stringify(ch && { kind: ch.kind, n: (ch.items || []).length });
+    if (!/payer \{1\} pour relancer/.test(ch.q)) return 'question inattendue : ' + ch.q;
+    queue.push(0.90);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: ['1'] });
+    H.resolve(s);
+    if (s.choices.length) return 'question de relance restée en attente';
+    if (s.players.A.life !== 27) return 'vie après relance = ' + s.players.A.life + ' (27 attendue : 1 + 6)';
+    if (lands.filter((id) => s.cards[id].tapped).length !== 1) return 'une île devait être engagée pour payer {1}';
+    // 2) même tour, encore du mana (2e île) : Monitor a déjà servi → pas de nouvelle question, 1+1 = 2 PV
+    s.cards[d].tapped = false; queue.length = 0; queue.push(0.0, 0.0);
+    s.prio = { pid: 'A', passed: [] };
+    H.act(s, 'A', { type: 'activate', id: d, idx });
+    stepToChoice(s);
+    if ((s.choices || []).length) return 'seconde relance proposée dans le même tour : ' + JSON.stringify(s.choices[0].q);
+    H.resolve(s);
+    if (s.players.A.life !== 29) return 'vie au 2e lancer = ' + s.players.A.life + ' (29 attendue)';
+    if (lands.filter((id) => s.cards[id].tapped).length !== 1) return 'aucun mana ne devait être payé au 2e lancer';
+
+    // 3) refus : la vie reste 1+3 = 4, l'île reste dégagée, et le droit est encore disponible au lancer suivant
+    const s2 = H.game(db2);
+    H.add(s2, 'A', KM, 'battlefield');
+    const d2 = H.add(s2, 'A', KD, 'battlefield');
+    const land2 = H.lands(s2, 'A', k('Island'), 1)[0];
+    const acts2 = MT.Rules.info(s2.db, s2.cards[d2]).acts || [];
+    const idx2 = acts2.findIndex((a) => !a.mana && a.fgx);
+    queue.length = 0; queue.push(0.10, 0.40);
+    s2.prio = { pid: 'A', passed: [] };
+    H.act(s2, 'A', { type: 'activate', id: d2, idx: idx2 });
+    stepToChoice(s2);
+    ch = (s2.choices || [])[0];
+    if (!ch || ch.kind !== 'multi') return 'question de relance (refus) attendue';
+    MT.Rules.action(s2, 'A', { type: 'choose', cid: ch.cid, values: [] });
+    H.resolve(s2);
+    if (s2.players.A.life !== 24) return 'vie après refus = ' + s2.players.A.life + ' (24 attendue : 1+3)';
+    if (s2.cards[land2].tapped) return 'le refus ne doit rien engager';
+    s2.cards[d2].tapped = false; queue.length = 0; queue.push(0.90, 0.50);
+    s2.prio = { pid: 'A', passed: [] };
+    H.act(s2, 'A', { type: 'activate', id: d2, idx: idx2 });
+    stepToChoice(s2);
+    ch = (s2.choices || [])[0];
+    if (!ch || ch.kind !== 'multi') return 'refus : une nouvelle question doit être posée au lancer suivant';
+    queue.push(0.99);
+    MT.Rules.action(s2, 'A', { type: 'choose', cid: ch.cid, values: ['0'] });
+    H.resolve(s2);
+    if (s2.players.A.life !== 34) return 'vie après relance différée = ' + s2.players.A.life + ' (34 attendue : 24 + 4 + 6) | log=' + JSON.stringify(s2.log.slice(-10).map((x) => x.msg));
+    if (!s2.cards[land2].tapped) return 'le paiement de la relance différée doit engager l’île';
+    return true;
+  } finally { Math.random = rnd0; }
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);

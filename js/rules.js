@@ -1617,6 +1617,14 @@
       const b1 = sc.svar[body.SubAbility] ? fgParams(sc.svar[body.SubAbility]) : null;
       if (b1 && b1.DB === 'ReplaceEffect' && b1.VarName === 'IgnoreChosen' && /^1$/.test(String(b1.VarValue || ''))) return { k: 'roll', choose: true };
     }
+    // Même remplacement sur le dé planaire (« RigPlanarRoll », Secondary$ True chez Bamboozling Beeble) :
+    // le moteur ne lance pas de dé planaire, mais la règle doit être reconnue pour que l'effet qui porte
+    // aussi RigRoll (RollDice) ne soit pas rejeté en bloc ; k distinct pour ne pas s'appliquer aux d6.
+    if (p.Event === 'RollPlanarDice' && only(['ValidPlayer', 'Secondary']) && /^(?:You|Player|Opponent|Player\.Opponent|Player\.IsRemembered)$/.test(p.ValidPlayer || 'You')
+      && body && body.DB === 'ReplaceEffect' && body.VarName === 'Number' && /Plus\.1$/.test(String(sc.svar[body.VarValue] || body.VarValue || ''))) {
+      const b1 = sc.svar[body.SubAbility] ? fgParams(sc.svar[body.SubAbility]) : null;
+      if (b1 && b1.DB === 'ReplaceEffect' && b1.VarName === 'IgnoreChosen' && /^1$/.test(String(b1.VarValue || ''))) return { k: 'rollPlanar', choose: true };
+    }
     // « If you would copy a spell, copy it an additional time » (Twinning Staff)
     if (p.Event === 'CopySpell' && only(['ValidPlayer', 'ValidSpell']) && p.ValidPlayer === 'You' && /^(Spell)?$/.test(p.ValidSpell || '') && body && body.DB === 'ReplaceEffect' && (/Plus\.1$/.test(body.VarValue || '') || /Plus\.1$/.test(sc.svar[body.VarValue] || '')) && !body.SubAbility) return { k: 'copy' };
     // « If an opponent would mill one or more cards, they mill twice that many / that many plus four » (Bruvac, The Water Crystal)
@@ -2136,6 +2144,18 @@
         for (const p of sc.stat) if (p.Mode === 'ForetellAnyTurn' && /^(You|Player)?$/.test(p.ValidPlayer || '')
           && Object.keys(p).every((k) => ['Mode', 'ValidPlayer', 'Secondary', 'Description', 'EffectZone'].includes(k)))
           out.statics.push({ scope: 'player', fg: p, sc, foretellAnyTurn: true, p: 0, t: 0, kw: [] });
+        continue;
+      }
+      // « Once each turn, you may pay {1} to reroll one or more dice you rolled. » (Monitor Monitor) :
+      // S:Mode$ RollDiceReroll | ModsLimit$ 1 | Cost$ 1 | ValidPlayer$ You | OneOrMore$ True
+      // La relance est proposée après le lancer (rollContFg), une fois par tour et par source.
+      const rollReroll = (p) => p.Mode === 'RollDiceReroll' && p.ValidPlayer === 'You' && String(p.Cost || '') === '1'
+        && String(p.ModsLimit || '') === '1' && p.OneOrMore === 'True' && !p.Sides && !p.ValidResult && !p.NewRoller
+        && Object.keys(p).every((k) => ['Mode', 'ValidPlayer', 'Cost', 'ModsLimit', 'OneOrMore', 'Description', 'EffectZone', 'Secondary'].includes(k))
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      if (mine.length && mine.every(rollReroll)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, rerollOnce: { cost: '{1}' }, p: 0, t: 0, kw: [] });
         continue;
       }
       // « Spells that target CARDNAME cost {N} less / more to cast » (Spellwild Ouphe, Elderwood Scion,
@@ -15729,8 +15749,7 @@
               return;
             }
           }
-          if (dieModCan(s, ctrl)) { dieModAsk(s, ctrl, rolls, sides, { fg: true, it, p, md, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, me.key); return; }
-          rollFinFg(s, it, sc, p, ctrl, rolls, md, me, ctx);
+          if (rollContFg(s, it, sc, p, ctrl, rolls, md, me, ctx, false, false)) return;
           break;
         }
         case 'ChooseType': { // « Choose a creature type. … » : la suite de la chaîne attend le choix
@@ -25247,6 +25266,29 @@
       if (o.aura) askDeathAttachments(s, ch.pid, o, false);
       return;
     }
+    if (ch.op && ch.op.op === 'fgRollReroll') { // Monitor Monitor : payer {1} pour relancer un ou plusieurs dés du lancer
+      const src = s.cards[ch.op.sourceId];
+      const picked = [...new Set(Array.isArray(values) ? values : [])].map((x) => +x)
+        .filter((j) => Number.isInteger(j) && j >= 0 && j < ch.op.rolls.length);
+      let rolls = ch.op.rolls.slice();
+      const skip = (ch.op.skip || []).slice();
+      if (src && picked.length) {
+        const plan = planPay(s, ch.pid, ch.op.cost, 0, 0);
+        if (!plan.ok) { warn(s, ch.pid, `Pas assez de mana pour ${ch.op.cost}.`); skip.push(src.id); }
+        else {
+          const paid = execPay(s, ch.pid, plan); expend(s, ch.pid, plan.spent);
+          src.rerollT = s.turn ? s.turn.n : 0;
+          const olds = picked.map((j) => rolls[j]);
+          for (const j of picked) rolls[j] = 1 + Math.floor(Math.random() * (ch.op.sides || 6));
+          L(s, ch.pid, `🎲 ${pn(s, ch.pid)} paie ${ch.op.cost}${paid && paid.length ? ' (engage : ' + paid.join(', ') + ')' : ''} et relance ${picked.length} dé(s) de ${St().cardName(s, src)} : ${olds.join(', ')} → ${picked.map((j) => rolls[j]).join(', ')}.`, [src.key], 'roll');
+        }
+      } else if (src) {
+        skip.push(src.id);
+        L(s, ch.pid, `${pn(s, ch.pid)} ne relance pas les dés (${St().cardName(s, src)}).`, [src.key]);
+      }
+      const me = s.cards[ch.op.srcId]; const fe = me && fgEntry(s, ch.op.it);
+      if (me && fe) rollContFg(s, ch.op.it, fe.sc, ch.op.p, ch.pid, rolls, ch.op.md || 0, me, { me, src: me, lki: ch.op.lki || [], ti: ch.op.ti || 0 }, ch.op.skipDieMod, true, skip);
+      return true; }
     if (ch.op && ch.op.op === 'fgExileGraveN') { // cartes exilées du cimetière pour le coût « ExileFromGrave<N/Card> »
       const oG = ch.op; const me = s.cards[oG.srcId]; const fe = me && fgEntry(s, oG.it); if (!fe) return;
       const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; }))].slice(0, oG.n);
@@ -27378,12 +27420,12 @@
           else { rolls[j0] = bp.t; sc2.anim = Object.assign({}, sc2.anim || {}, { p: bp.p, t: r0 }); }
           L(s, ch.pid, `🎲 ${pn(s, ch.pid)} échange le résultat ${r0} contre ${st === 'p' ? 'la force' : "l'endurance"} de base de §0 : le dé devient ${rolls[j0]} et §0 devient ${sc2.anim.p}/${sc2.anim.t}.`, [sc2.key], 'roll'); } }
       const th = o.then || {};
-      if (th.fg) { const me = s.cards[th.srcId]; const fe = me && fgEntry(s, th.it); if (me && fe) rollFinFg(s, th.it, fe.sc, th.p, ch.pid, rolls, th.md || 0, me, { me, src: me, lki: th.lki || [], ti: th.ti || 0, last: th.last }, true); return true; }
+      if (th.fg) { const me = s.cards[th.srcId]; const fe = me && fgEntry(s, th.it); if (me && fe) rollContFg(s, th.it, fe.sc, th.p, ch.pid, rolls, th.md || 0, me, { me, src: me, lki: th.lki || [], ti: th.ti || 0, last: th.last }, true, true); return true; }
       return true; }
     if (o.op === 'rollIgnore') { const v = String(value); if (!(ch.options || []).includes(v)) return false; const j0 = Number(v); const rest = o.rolls.filter((_, j) => j !== j0);
       L(s, ch.pid, `🎲 ${pn(s, ch.pid)} ignore le résultat ${o.rolls[j0]} (reste ${rest.join(' + ')}).`, [], 'roll');
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it);
-      if (me && fe) rollFinFg(s, o.it, fe.sc, o.p, o.pid, rest, o.md || 0, me, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }, true);
+      if (me && fe) rollContFg(s, o.it, fe.sc, o.p, o.pid, rest, o.md || 0, me, { me, src: me, lki: o.lki, ti: o.ti }, true, true);
       return true; }
     if (o.op === 'dieMod') { const v = String(value); if (!(ch.options || []).includes(v)) return false; const rolls = o.rolls.slice(); const P = s.players[ch.pid];
       if (v !== 'none' && P) { const [si, j, d] = v.split(':').map(Number); const src = (o.srcs || [])[si]; const sc2 = src && s.cards[src.id]; const r = src && src.r; const n = (src && src.n) || 1;
@@ -28697,6 +28739,32 @@
     if (c.anim && c.anim.p != null && c.anim.t != null && /^-?[0-9]+$/.test(String(c.anim.p)) && /^-?[0-9]+$/.test(String(c.anim.t))) return { p: +c.anim.p, t: +c.anim.t };
     const d = s.db[c.key] || {};
     return /^-?[0-9]+$/.test(String(d.power)) && /^-?[0-9]+$/.test(String(d.toughness)) ? { p: +d.power, t: +d.toughness } : null;
+  }
+  // « Once each turn, you may pay {1} to reroll one or more dice you rolled. » (Monitor Monitor)
+  // La static RollDiceReroll est lue par forgeStatics (st.rerollOnce) ; la question porte sur les dés du lancer.
+  function fgRollRerollAsk(s, it, p, ctrl, rolls, md, me, ctx, skipDieMod, skip) {
+    if (!rolls || !rolls.length) return false;
+    const cx = ctx || {}, tn = s.turn ? s.turn.n : 0;
+    let src = null, st = null;
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== ctrl || (skip || []).includes(o.id)) continue;
+      for (const x of info(s.db, o).statics) if (x.rerollOnce && o.rerollT !== tn && planPay(s, ctrl, x.rerollOnce.cost, 0, 0).ok) { src = o; st = x; break; }
+      if (src) break;
+    }
+    if (!src) return false;
+    const cost = st.rerollOnce.cost;
+    const items = rolls.map((r, j) => ({ v: String(j), label: `Dé ${j + 1} : ${r}`, sel: false }));
+    addMulti(s, ctrl, `${St().cardName(s, src)} : payer ${cost} pour relancer un ou plusieurs de ces dés ? (${rolls.join(', ')})`, items,
+      { op: 'fgRollReroll', sourceId: src.id, cost, rolls: rolls.slice(), sides: +(p.Sides || 6), pid: ctrl, fg: true, it, p, md: md || 0, srcId: me && me.id, lki: cx.lki, ti: cx.ti, skipDieMod: !!skipDieMod, skip: (skip || []).slice() }, me.key);
+    return true;
+  }
+  // Après le lancer (et les remplacements de lancer) : relance Monitor Monitor, puis modification « After you roll ».
+  function rollContFg(s, it, sc, p, ctrl, rolls, md, me, ctx, skipDieMod, resume, skip) {
+    if (fgRollRerollAsk(s, it, p, ctrl, rolls, md, me, ctx, skipDieMod, skip)) return true;
+    const cx = ctx || {};
+    if (!skipDieMod && dieModCan(s, ctrl)) { dieModAsk(s, ctrl, rolls, +(p.Sides || 6), { fg: true, it, p, md, srcId: me.id, lki: cx.lki, ti: cx.ti }, me.key); return true; }
+    rollFinFg(s, it, sc, p, ctrl, rolls, md, me, cx, resume);
+    return false;
   }
   function rollFinFg(s, it, sc, p, ctrl, rolls, md, me, ctx, resume) { const k = rolls.length, sides = +(p.Sides || 6);
     const hi = p.UseHighestRoll === 'True'; // « roll a d20 for each player being attacked and ignore all but the highest roll » (Iron Mastiff)
