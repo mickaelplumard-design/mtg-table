@@ -551,7 +551,7 @@
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
       // « ValidSource$ Ability.numTargets EQ1 » (Agrus Kos, Eternal Soldier) : la capacité source doit avoir N cibles
       if (ty === 'Ability' && rest.length === 1 && /^numTargets\s+(?:EQ|LE|GE|LT|GT)\s*\d+$/.test(rest[0])) return true;
-      if (/^(You|Opponent|Player|EnchantedController)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { if (/^HasCardsInCommand_/.test(x)) { const h = FG_HCC.exec(ty + '.' + x); return !!h && /^Effect(?:\.[A-Za-z]+)?[.+]?named.+$/.test(h[2]); } const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|EnchantedController|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?TriggeredCardController|!?isMonarch|!?CardOwner|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « Player.!TriggeredCardController » (Lucy MacLean : « target player other than its controller ») // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
+      if (/^(You|Opponent|Player|EnchantedController)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => { if (/^HasCardsInCommand_/.test(x)) { const h = FG_HCC.exec(ty + '.' + x); return !!h && /^Effect(?:\.[A-Za-z]+)?[.+]?named.+$/.test(h[2]); } const mWA = /^wasAttackedThisTurnBy\s+(.+)$/.exec(x); return mWA ? fgKnown(mWA[1]) : /^(You|Opponent|Other|Chosen|descended|attackedYouTheirLastTurn|!?IsRemembered|IsTriggerRemembered|!?IsCorrupted|withMostLife|withMoreLandsThanYou|lifeEQX|NonActive|!?Active|LostLifeThisTurn(?: (?:GE|LE|EQ|GT|LT)[0-9]+)?|!?EnchantedBy|EnchantedController|wasDealtCombatDamageThisTurnBySource|castSpellThisTurn|attackedWithCreaturesThisTurn|!?Triggered(?:Activator|Player)|!?TriggeredCardController|!?isMonarch|!?CardOwner|!?MaxSpeed|Condition Counters\.(?:RAD|POISON|ENERGY|EXPERIENCE))$/.test(x); }); // « Player.!MaxSpeed » (Outpace Oblivion) // « Player.!TriggeredCardController » (Lucy MacLean : « target player other than its controller ») // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth) ; « Player.isMonarch » (Okoye) ; « Player.Condition Counters.RAD » (Nightkin Ambusher) ; « Player.Opponent+lifeEQX » (The Master, Gallifrey's End) ; « Player.Other+wasAttackedThisTurnBy Assassin.YouCtrl » (Ramses, Assassin Lord)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -694,6 +694,14 @@
           if (!(s.turn && s.castsT && s.castsT.n === s.turn.n && (s.castsT.by || []).includes(o.pid))) return false; }
         if (props.includes('attackedWithCreaturesThisTurn')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
           if (!(s.turn && s.players[o.pid] && s.players[o.pid].atkTurn === s.turn.n)) return false; }
+        // « Player.!MaxSpeed » (Outpace Oblivion) : ce joueur n'a pas la vitesse maximale (4)
+        if (props.some((x) => /^!?MaxSpeed$/.test(x))) {
+          if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
+          const spd = ((s.players[o.pid] || {}).speed || 0) >= 4;
+          if (props.includes('MaxSpeed') && !spd) return false;
+          if (props.includes('!MaxSpeed') && spd) return false;
+          return true;
+        }
         // « Player.Opponent+IsCorrupted » (Phyrexian Atlas, Feed the Infection) / « Opponent.IsCorrupted » :
         // un joueur corrompu a trois marqueurs poison ou plus
         if (props.some((x) => /^!?IsCorrupted$/.test(x))) {
@@ -9813,6 +9821,7 @@
     // « Player.Opponent+IsCorrupted » (Phyrexian Atlas) / « Opponent.IsCorrupted » (Feed the Infection, Ixhel) :
     // un joueur corrompu a trois marqueurs poison ou plus
     if (/^(?:Player\.)?(?:You|Opponent|Other|Player(?:\.(?:Opponent|Other))?)[.+]!?IsCorrupted$/.test(sx)) return true;
+    if (/^(?:Player|You|Opponent)\.!?MaxSpeed$/.test(sx)) return true; // « Defined$ Player.!MaxSpeed » (Outpace Oblivion)
     // « Opponent.HasCardsInCommand_Effect.named<X>_GE1 » (Gollum, Obsessed Stalker) : joueurs ayant l'effet nommé Forge
     { const mHCC = FG_HCC.exec(sx); if (mHCC) return /^Effect(?:\.[A-Za-z]+)?[.+]?named.+$/.test(mHCC[2]); }
     if (/^Player(?:\.[A-Za-z]+)?(?:\+controls(?:Legendary\.)?[A-Za-z]+(?:_|\.)?(?:LE|GE|LT|GT|EQ)\d+)+$/.test(sx)) return true;
@@ -12651,6 +12660,11 @@
         for (const d0 of String(def || dflt).split(' & ').map((x) => x.trim())) {
           const add = (o) => { if (o) out.push(o); };
           const tc = it.ctxId && s.cards[it.ctxId];
+          // « Defined$ Player.!MaxSpeed » (Outpace Oblivion) : chaque joueur qui n'a pas la vitesse max
+          if (/^(?:Player|You|Opponent)\.!?MaxSpeed$/.test(d0)) {
+            for (const q of living(s)) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
+            continue;
+          }
           if (d0.indexOf('.!') > 0 && !/^Valid\b/i.test(d0)) { // « Remembered.!ChosenCard » (pas les filtres « Valid X.!token ») 
             const pz = d0.split('.!');
             if (/^(?:Player\.)?IsRemembered$/.test(pz[1])) { // « Opponent.!IsRemembered » (Professor Onyx) : joueurs qui n'ont pas été retenus

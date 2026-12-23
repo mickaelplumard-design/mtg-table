@@ -57672,7 +57672,41 @@ t("Friday : Sting, Bilbo's Sword — hone counter par créature de l'adversaire 
   if (hn !== 2) return 'marqueurs hone sur Sting = ' + hn + ' (2 attendus : Hill Giant + Llanowar Elves)';
   if (c.attachedTo !== ours) return 'Sting n’est pas attaché à Grizzly Bears (attachedTo=' + c.attachedTo + ')';
   const pb = MT.Rules.pt(s, s.cards[ours]);
-  if (pb.p !== 4 || pb.t !== 2) return `Grizzly Bears équipé = ${pb.p}/${pb.t} (4/2 attendu : 2/2 + deux marqueurs hone)`;
+  if (pb.p !== 4 || pb.t !== 2) return `Grizzly Bears équipé = ${pb.p}/${pb.t} (4/2 attendu : 2/2 + deux marqueurs hone)`;  return true;
+});
+
+t('Friday — Outpace Oblivion : Defined$ Player.!MaxSpeed (2 blessures à chaque joueur sans vitesse max)', () => {
+  const key = 'test:outpace-oblivion';
+  const SCRIPT = "Name:Outpace Oblivion\nK:Start your engines\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDamage | TriggerDescription$ When this enchantment enters, it deals 5 damage to up to one target creature or planeswalker.\nSVar:TrigDamage:DB$ DealDamage | ValidTgts$ Creature,Planeswalker | TgtPrompt$ Select up to one target creature or planeswalker | TargetMin$ 0 | TargetMax$ 1 | NumDmg$ 5\nA:AB$ DealDamage | Cost$ 2 Sac<1/CARDNAME/this enchantment> | Defined$ Player.!MaxSpeed | NumDmg$ 2 | StackDescription$ SpellDescription | SpellDescription$ It deals 2 damage to each player who doesn't have max speed.";
+  const card = { key, name: 'Outpace Oblivion', type: 'Enchantment', cost: '{2}{R}', cmc: 3,
+    text: "Start your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\nWhen this enchantment enters, it deals 5 damage to up to one target creature or planeswalker.\n{2}, Sacrifice this enchantment: It deals 2 damage to each player who doesn't have max speed.",
+    forge: SCRIPT };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const s = H.game3(db2);
+  s.players.A.speed = 4; // vitesse max
+  s.players.B.speed = 2;
+  s.players.C.speed = 0;
+  const enc = H.add(s, 'A', key, 'battlefield');
+  H.lands(s, 'A', k('Mountain'), 2);
+  for (const id of s.players.A.zones.battlefield.filter((x) => s.cards[x].key === k('Mountain'))) H.act(s, 'A', { type: 'tapMana', id });
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: enc, idx: 0 });
+  H.resolve(s);
+  if (s.players.A.life !== 20) return 'A (vitesse max) a perdu des PV : ' + s.players.A.life;
+  if (s.players.B.life !== 18) return 'B (vitesse 2) : ' + s.players.B.life + ' PV (18 attendus)';
+  if (s.players.C.life !== 18) return 'C (sans vitesse) : ' + s.players.C.life + ' PV (18 attendus)';
+  if (!s.players.A.zones.graveyard.includes(enc)) return 'l enchantement n a pas été sacrifié (zone : ' + H.zone(s, enc) + ')';
+  // tous à vitesse max : plus personne n'est touché
+  const s2 = H.game3(db2);
+  for (const p of ['A', 'B', 'C']) s2.players[p].speed = 4;
+  const enc2 = H.add(s2, 'A', key, 'battlefield');
+  H.lands(s2, 'A', k('Mountain'), 2);
+  for (const id of s2.players.A.zones.battlefield.filter((x) => s2.cards[x].key === k('Mountain'))) H.act(s2, 'A', { type: 'tapMana', id });
+  s2.turn.pid = 'A'; s2.turn.step = 'main1'; s2.prio = { pid: 'A', passed: [] };
+  H.act(s2, 'A', { type: 'activate', id: enc2, idx: 0 });
+  H.resolve(s2);
+  if (s2.players.A.life !== 20 || s2.players.B.life !== 20 || s2.players.C.life !== 20) return 'des PV perdus alors que tous ont la vitesse max : ' + [s2.players.A.life, s2.players.B.life, s2.players.C.life].join('/');
+
   return true;
 });
 
