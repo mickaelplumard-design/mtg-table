@@ -58289,5 +58289,110 @@ t("Friday : Reaper's Scythe — Equip à nom de saveur (Job select), marqueur â
   return true;
 });
 
+// Assaultron Dominator : deux marqueurs d'énergie à l'entrée ; quand une créature-artefact qu'on contrôle
+// attaque, on peut payer {E} pour poser sur ELLE, au choix, un marqueur +1/+1, initiative ou piétinement
+// (CounterType$ P1P1,First Strike,Trample = choix, Defined$ TriggeredAttackerLKICopy = l'attaquant).
+t('Friday : Assaultron Dominator — énergie à l entrée, {E} optionnel et choix du marqueur sur l attaquant', () => {
+  const key = k('Assaultron Dominator');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture incomplète : ' + JSON.stringify(gaps.slice(0, 3));
+  const run = (pick, pay) => {
+    const s = H.game(db);
+    const as = H.add(s, 'A', key, 'hand');
+    const m1 = H.add(s, 'A', k('Mountain'), 'battlefield'), m2 = H.add(s, 'A', k('Mountain'), 'battlefield');
+    H.act(s, 'A', { type: 'tapMana', id: m1 }); H.act(s, 'A', { type: 'tapMana', id: m2 });
+    H.act(s, 'A', { type: 'cast', id: as }); H.resolve(s); MT.Rules.sba(s);
+    if (H.zone(s, as) !== 'battlefield') return { err: 'Assaultron non arrivée sur le champ : ' + H.zone(s, as) };
+    const en0 = (s.players.A.pc || {}).energy || 0;
+    if (en0 !== 2) return { err: 'énergie à l’entrée = ' + en0 + ' (2 attendus)' };
+    const att = H.add(s, 'A', k('Ornithopter'), 'battlefield'); s.cards[att].sick = false;
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, pw: {}, blockers: {} };
+    H.act(s, 'A', { type: 'attack', id: att, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    const qs = [];
+    H.yes = pay; if (pick) H.pickValue = pick;
+    for (let g = 0; g < 30 && ((s.stack || []).length || (s.choices || []).length); g++) {
+      const ch = (s.choices || [])[0];
+      if (ch) { qs.push(ch.q); H.answer(s); continue; }
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    H.yes = true; H.pickValue = null;
+    return { s, att, as, qs, en: (s.players.A.pc || {}).energy || 0 };
+  };
+  // 1) paiement refusé : aucune question de choix de marqueur, aucun marqueur, énergie intacte
+  const no = run(null, false);
+  if (no.err) return no.err;
+  if ((no.s.cards[no.att].counters || {}) && Object.keys(no.s.cards[no.att].counters || {}).length) return 'paiement refusé mais marqueur posé : ' + JSON.stringify(no.s.cards[no.att].counters);
+  if (no.en !== 2) return 'paiement refusé mais énergie dépensée : ' + no.en;
+  // 2) les trois choix : +1/+1, initiative, piétinement — sur l'attaquant, jamais sur l'Assaultron
+  for (const [pick, test] of [['P1P1', (s, c) => ((s.cards[c].counters || {})['+1/+1'] || 0) === 1],
+    ['First Strike', (s, c) => !!(MT.Rules.kwOf(s, s.cards[c]) || {})['first strike']],
+    ['Trample', (s, c) => !!(MT.Rules.kwOf(s, s.cards[c]) || {})['trample']]]) {
+    const r = run(pick, true);
+    if (r.err) return r.err;
+    if (r.en !== 1) return pick + ' : énergie après paiement = ' + r.en + ' (1 attendue)';
+    if (!test(r.s, r.att)) return pick + ' : marqueur absent sur l’attaquant (' + JSON.stringify(r.s.cards[r.att].counters) + ' / ' + JSON.stringify(MT.Rules.kwOf(r.s, r.s.cards[r.att])) + ')';
+    if (Object.keys(r.s.cards[r.as].counters || {}).length) return pick + ' : marqueur posé sur l’Assaultron (' + JSON.stringify(r.s.cards[r.as].counters) + ')';
+  }
+  return true;
+});
+
+// 1438. Rottenmouth Viper : « As an additional cost to cast CARDNAME, you may sacrifice any number of nonland
+// permanents. CARDNAME costs {1} less to cast for each permanent sacrificed this way. » Coût additionnel facultatif
+// (optCosts → « sacperm:N », castCheck0 ajuste le coût, cast/sacPermCost sacrifie les permanents choisis).
+t('Rottenmouth Viper : coût additionnel facultatif — sacrifier N permanents non-terrain coûte {N} de moins', () => {
+  const RV_TXT = "As an additional cost to cast this spell, you may sacrifice any number of nonland permanents. This spell costs {1} less to cast for each permanent sacrificed this way.\nWhenever this creature enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent or discards a card.";
+  const RV_FORGE = "Name:Rottenmouth Viper\nA:SP$ PermanentCreature | Cost$ 5 B Sac<X/Permanent.nonLand/nonland permanent> | AILogic$ SacToReduceCost | AdditionalDesc$ This spell costs {1} less to cast for each permanent sacrificed this way.\nS:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ X | EffectZone$ All | Relative$ True\nSVar:X:Count$xPaid\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounter | TriggerDescription$ Whenever CARDNAME enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent or discards a card.\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigPutCounter | Secondary$ True | TriggerDescription$ Whenever CARDNAME enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent or discards a card.\nSVar:TrigPutCounter:DB$ PutCounter | CounterType$ BLIGHT | CounterNum$ 1 | SubAbility$ DBRepeat\nSVar:DBRepeat:DB$ Repeat | MaxRepeat$ Y | RepeatSubAbility$ RepeatTorment | AILogic$ MaxY | StackDescription$ Each opponent loses 4 life unless that player sacrifices a nonland permanent or discards a card.\nSVar:RepeatTorment:DB$ GenericChoice | Defined$ Opponent | TempRemember$ Chooser | Choices$ SacNonland,Discard | FallbackAbility$ LoseLifeFallback | AILogic$ PayUnlessCost\nSVar:Discard:DB$ LoseLife | Defined$ Remembered | LifeAmount$ 4 | UnlessCost$ Discard<1/Card> | UnlessPayer$ Remembered | SpellDescription$ You lose 4 life unless you discard a card.\nSVar:SacNonland:DB$ LoseLife | Defined$ Remembered | LifeAmount$ 4 | UnlessCost$ Sac<1/Permanent.nonLand/nonland permanent> | UnlessPayer$ Remembered | SpellDescription$ You lose 4 life unless you sacrifice a nonland permanent.\nSVar:LoseLifeFallback:DB$ LoseLife | Defined$ Remembered | LifeAmount$ 4\nSVar:Y:Count$CardCounters.BLIGHT";
+  const db2 = Object.assign({}, db, {
+    trv: { key: 'trv', name: 'Rottenmouth Viper', type: 'Creature — Snake', text: RV_TXT,
+      cost: '{5}{B}', cmc: 6, power: '6', toughness: '6', forge: RV_FORGE },
+  });
+  const cov = MT.Rules.coverage(db2, 'trv');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 70, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const lands = H.lands(s, 'A', k('Swamp'), 6);
+  const id = H.add(s, 'A', 'trv', 'hand');
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const c3 = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const c4 = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const ocs = MT.Rules.optCosts(s, 'A', s.cards[id]);
+  const keys = ocs.map((x) => x.k);
+  if (keys.join(',') !== 'sacperm:1,sacperm:2,sacperm:3,sacperm:4') return 'options : ' + JSON.stringify(keys);
+  if (ocs.some((x) => x.per !== 1 || x.kind !== 'sacperm')) return 'options incorrectes : ' + JSON.stringify(ocs);
+  const chk3 = MT.Rules.castCheck(s, 'A', id, { force: true, opt: 'sacperm:3' });
+  if (!chk3.ok || chk3.adj !== -3) return 'aperçu −3 : ' + JSON.stringify({ ok: chk3.ok, adj: chk3.adj, why: chk3.why });
+  if (MT.Rules.castCheck(s, 'A', id, { force: true, opt: 'sacperm:9' }).ok) return 'option impossible (9) acceptée';
+  for (const lid of lands.slice(0, 3)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  H.act(s, 'A', { type: 'cast', id, opt: 'sacperm:3' });
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'sacPermCost');
+  if (!ch) return 'aucun choix des permanents à sacrifier : ' + JSON.stringify((s.choices || []).map((x) => x.op && x.op.op));
+  const offered = ch.items.map((x) => x.v);
+  if (offered.includes(foe)) return 'un permanent adverse est proposé au sacrifice';
+  if (lands.some((lid) => offered.includes(lid))) return 'un terrain est proposé au sacrifice (nonland attendu)';
+  if (![c1, c2, c3, c4].every((x) => offered.includes(x))) return 'un permanent non-terrain contrôlé manque : ' + JSON.stringify(offered);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [c1, c2, c3] });
+  // Contrôle AVANT la résolution : le déclencheur d'entrée (blight + « unless that player sacrifices … »)
+  // peut ensuite consommer un permanent restant ; seul le coût additionnel doit avoir sacrifié c1, c2, c3.
+  if (H.zone(s, c4) !== 'battlefield') return 'le 4e permanent (non choisi) a été sacrifié à tort';
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Rottenmouth Viper pas sur le champ : ' + H.zone(s, id) + ' — ' + H.log(s, 12).join(' | ');
+  for (const x of [c1, c2, c3]) if (H.zone(s, x) !== 'graveyard') return 'permanent choisi non sacrifié : ' + H.zone(s, x);
+  if (H.zone(s, foe) !== 'battlefield') return 'le permanent adverse a été sacrifié';
+  const tapped = lands.filter((lid) => s.cards[lid].tapped).length;
+  if (tapped !== 3) return tapped + ' marais engagé(s) (3 attendus pour {2}{B})';
+  // Sans le coût additionnel, le coût imprimé reste {5}{B} (aucune remise)
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 71, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  H.lands(s2, 'A', k('Swamp'), 3);
+  const id2 = H.add(s2, 'A', 'trv', 'hand');
+  const chk0 = MT.Rules.castCheck(s2, 'A', id2, { force: true });
+  if (chk0.ok || (chk0.adj || 0) !== 0) return 'sans coût additionnel : ' + JSON.stringify({ ok: chk0.ok, adj: chk0.adj });
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

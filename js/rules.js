@@ -4047,6 +4047,11 @@
       // this way. » (Hierophant Bio-Titan) : coût additionnel facultatif et remise qui en dépendent (optCosts, castCheck0, cast).
       if ((m = l.match(/^(?:[A-Z][\w' -]+ — )?As an additional cost to cast CARDNAME, you may remove any number of ([+-]\d+\/[+-]\d+) counters? from among ([^.]*)\. CARDNAME costs \{(\d+)\} less to cast for each counter removed this way\.?$/i)))
         out.push({ k: 'optRmCtr', ctr: m[1].replace(/\s+/g, ''), f: m[2].trim(), per: +m[3] });
+      // « As an additional cost to cast CARDNAME, you may sacrifice any number of nonland permanents. CARDNAME costs
+      // {1} less to cast for each permanent sacrificed this way. » (Rottenmouth Viper) : même schéma que le coût
+      // en marqueurs ci-dessus, le paiement est un sacrifice (optCosts, castCheck0, cast/sacPermCost).
+      if ((m = l.match(/^(?:[A-Z][\w' -]+ — )?As an additional cost to cast (?:this spell|CARDNAME), you may sacrifice any number of ([^.]*)\. (?:CARDNAME|This spell) costs \{(\d+)\} less to cast for each (?:[^.]*?) sacrificed this way\.?$/i)))
+        out.push({ k: 'optSac', f: m[1].trim(), per: +m[2] });
     }
     return out;
   }
@@ -7449,6 +7454,16 @@
       const lim = Math.max(1, Math.min(max, Math.ceil(gen / per) || 1));
       for (let n = 1; n <= lim; n++) out.push({ k: 'rmctr:' + n, kind: 'rmctr', n, ctr: ck, per, max, lab: `retirer ${n} marqueur(s) ${ck} (−{${n * per}})` });
     }
+    // Coût additionnel « vous pouvez sacrifier n'importe quel nombre de permanents non-terrain » : une option par
+    // nombre utile, plafonné aux génériques du coût (Rottenmouth Viper).
+    for (const rm of (i.rmods || [])) if (rm.k === 'optSac') {
+      const per = rm.per || 1; const gen = parseCost(String(i.cost || '')).generic || 0;
+      const fL = String(rm.f || '').trim();
+      const cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, fL) && !fgStat(s, 'CantSacrifice', { card: o }));
+      const lim = Math.min(cands.length, Math.ceil(gen / per) || 0);
+      const labF = fL.replace(/\bnonland\b/gi, 'non-terrain').replace(/\bpermanents?\b/i, 'permanent(s)');
+      for (let n = 1; n <= lim; n++) out.push({ k: 'sacperm:' + n, kind: 'sacperm', n, f: fL, per, lab: `sacrifier ${n} ${labF} (−{${n * per}})` });
+    }
     return out; }
   // Borne X des sorts Forge (« Announce$ X | XMax$ <SVar> » — Soul Immolation, Open the Way) : maximum
   // légal calculé sur l'état (endurance la plus élevée de tes créatures, nombre de joueurs…). null si absent.
@@ -7850,6 +7865,7 @@
     const oc = opts.opt ? optCosts(s, pid, c).find((o) => o.k === opts.opt) : null; if (opts.opt && !oc) return { ok: false, why: 'Ce coût additionnel ne peut pas être payé.' };
     if (oc && oc.k === 'reveal' && !oc.cands.includes(opts.optPick)) return { ok: false, why: 'Choisis la carte à révéler (ou le permanent).' };
     if (oc && oc.kind === 'rmctr') { const red2 = oc.per * (oc.n || 0); if (red2) { adj -= red2; adjTxt.push('−' + red2 + ' (retrait de marqueurs)'); } }
+    if (oc && oc.kind === 'sacperm') { const red2 = oc.per * (oc.n || 0); if (red2) { adj -= red2; adjTxt.push('−' + red2 + ' (sacrifice)'); } }
     if (oc && oc.k === 'waterbend') cost = String(cost || '') + '{' + oc.n + '}';
     if (oc && oc.k === 'offspring') cost = String(cost || '') + oc.cost;
     if (oc && oc.k === 'defiler') cost = String(cost).replace('{G}', '');
@@ -8057,6 +8073,26 @@
     addPick(s, pid, `${St().cardName(s, card)} : de quelle créature retirer des marqueurs ${CTRL(kctr)} (coût additionnel, ${left} à retirer) ?`,
       cands.map((o) => o.id), { op: 'rmCtrCost', kctr, left, per, cardId: card.id }, card.key, 0,
       cands.map((o) => `${St().cardName(s, o)} (${(o.counters || {})[kctr] || 0})`));
+  }
+  // Coût additionnel « sacrifiez n'importe quel nombre de permanents non-terrain » (Rottenmouth Viper) :
+  // les N permanents choisis sont sacrifiés (choix multiple s'il y a plus de candidats que nécessaire).
+  function sacPermCost(s, pid, card, n, flt, per) {
+    const cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, flt) && !fgStat(s, 'CantSacrifice', { card: o }));
+    const need = Math.min(n, cands.length);
+    if (!(need > 0)) { L(s, pid, `§0 : aucun permanent à sacrifier pour le coût additionnel.`, [card.key], 'sys'); return; }
+    const pay = (ids) => {
+      for (const id of ids.slice(0, need)) {
+        const cc = s.cards[id]; if (!cc || zoneOf(s, id) !== 'battlefield' || cc.ctrl !== pid) continue;
+        if (fgStat(s, 'CantSacrifice', { card: cc })) continue;
+        St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
+        L(s, pid, `${pn(s, pid)} sacrifie §0 pour §1 (coût −{${per}}).`, [cc.key, card.key]);
+        fire(s, 'F:Sacrificed', { pid, card: cc });
+      }
+    };
+    if (cands.length <= need) { pay(cands.map((o) => o.id)); return; }
+    addMulti(s, pid, `${St().cardName(s, card)} : choisis ${need} ${flt} à sacrifier (coût additionnel, −{${need * per}})`,
+      cands.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })),
+      { op: 'sacPermCost', n: need, f: flt, per, cardId: card.id }, card.key);
   }
   function cast(s, pid, id, opts) {
     opts = opts || {};
@@ -8318,7 +8354,8 @@
         if (oc.k === 'blight') { const cre = bfCards(s).filter((x) => x.ctrl === pid && isCreature(s.db, x));
           if (cre.length === 1) { const got = addCtr(s, cre[0], '-1/-1', oc.n); L(s, pid, `${pn(s, pid)} : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [c.key, cre[0].key]); }
           else addPick(s, pid, `${St().cardName(s, c)} : mets ${oc.n} marqueur(s) -1/-1 sur une de tes créatures`, cre.map((x) => x.id), { op: 'fgPick', what: 'blight', n: oc.n, it: item, srcId: c.id, lki: [], rest: null }, c.key, 0, cre.map((x) => St().cardName(s, x))); }
-        if (oc.kind === 'rmctr') { item.optN = oc.n; rmCtrCost(s, pid, c, item, oc.ctr, oc.n, oc.per); } } } 
+        if (oc.kind === 'rmctr') { item.optN = oc.n; rmCtrCost(s, pid, c, item, oc.ctr, oc.n, oc.per); }
+        if (oc.kind === 'sacperm') { item.optN = oc.n; sacPermCost(s, pid, c, oc.n, oc.f, oc.per); } } }
     // Coût supplémentaire « blight X » (statique Forge RaiseCost Cost$ Blight<X>, Soul Immolation) : X marqueurs
     // -1/-1 sur une créature qu'on contrôle, au lancement (X = item.x, déjà borné par XMax$)
     { const bc = (i.statics || []).find((st) => st.blightCost != null);
@@ -25223,6 +25260,23 @@
       for (const i of idx) { const r = 1 + Math.floor(Math.random() * sides); st[i] = r; fire(s, 'F:RolledDie', { pid: ch.pid, dmg: r }); }
       src.storedRolls = st;
       L(s, ch.pid, `🎲 ${pn(s, ch.pid)} relance ${idx.length} dé(s) de §0 : ${olds.join(', ')} → ${idx.map((i) => st[i]).join(', ')} (stockés : ${st.join(', ')}).`, [src.key], 'roll');
+      return true;
+    }
+    if (o.op === 'sacPermCost') { // Rottenmouth Viper : permanents choisis sacrifiés pour le coût additionnel
+      const n = o.n || 1;
+      const valid = new Set((ch.items || []).map((x) => x.v).filter((v) => { const cc = s.cards[v]; return cc && zoneOf(s, v) === 'battlefield' && cc.ctrl === ch.pid && matchF(s, cc, o.f) && !fgStat(s, 'CantSacrifice', { card: cc }); }));
+      const ids = (Array.isArray(values) ? values : (values ? [values] : [])).filter((v) => valid.has(v));
+      if (ids.length < n) {
+        warn(s, ch.pid, `Il faut choisir ${n} permanent(s) à sacrifier.`, []);
+        addMulti(s, ch.pid, ch.q, (ch.items || []).map((x) => Object.assign({}, x, { sel: ids.includes(x.v) })), ch.op, ch.key);
+        return true;
+      }
+      for (const id of ids.slice(0, n)) {
+        const cc = s.cards[id]; if (!cc) continue;
+        St().moveCard(s, ch.pid, id, { zone: 'graveyard' }, true);
+        L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (coût additionnel).`, [cc.key]);
+        fire(s, 'F:Sacrificed', { pid: ch.pid, card: cc });
+      }
       return true;
     }
     if (o.op === 'craft') { // 702.167 : choix des matériaux avant le paiement ; l'activation réelle exile coûts + matériaux
