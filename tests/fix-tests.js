@@ -59091,5 +59091,73 @@ t('Weeping Angel : n’est plus créature après un sort adverse, redevient cré
   return true;
 });
 
+// Willie Lumpkin, Postman : « Whenever Willie Lumpkin deals combat damage to an opponent, you draw a card and that
+// player may draw a card. If they do, that player can't attack you or permanents you control during their next turn. »
+// (Effect | UnlessCost$ Draw<1/Player.TriggeredTarget> | UnlessPayer$ TriggeredTarget | UnlessSwitched$ True |
+//  EffectOwner$ TriggeredTarget | RememberObjects$ You | StaticAbilities$ STCantAttack).
+t('Willie Lumpkin, Postman : la cible qui paie en piochant ne peut plus attaquer le contrôleur ni ses permanents', () => {
+  const db2 = Object.assign({}, db, {
+    willieX: { key: 'willieX', name: 'Willie Lumpkin, Postman', type: 'Legendary Creature — Human Citizen', cost: '{W}{U}', cmc: 2, power: '1', toughness: '3',
+      text: "Willie Lumpkin can't be blocked.\nWhenever Willie Lumpkin deals combat damage to an opponent, you draw a card and that player may draw a card. If they do, that player can't attack you or permanents you control during their next turn.",
+      forge: "Name:Willie Lumpkin, Postman\nManaCost:WU\nTypes:Legendary Creature Human Citizen\nPT:1/3\nS:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | Description$ NICKNAME can't be blocked.\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Opponent | TriggerZones$ Battlefield | CombatDamage$ True | Execute$ TrigDraw | TriggerDescription$ Whenever NICKNAME deals combat damage to an opponent, you draw a card and that player may draw a card. If they do, that player can't attack you or permanents you control during their next turn.\nSVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ 1 | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | UnlessCost$ Draw<1/Player.TriggeredTarget> | UnlessPayer$ TriggeredTarget | UnlessSwitched$ True | UnlessAI$ AttackTaxDraw | EffectOwner$ TriggeredTarget | RememberObjects$ You | StaticAbilities$ STCantAttack | Duration$ UntilTheEndOfYourNextTurn | SubAbility$ DBCleanup\nSVar:STCantAttack:Mode$ CantAttack | ValidCard$ Creature.YouCtrl | Target$ Player.IsRemembered,Permanent.RememberedPlayerCtrl | Description$ You can't attack remembered player or permanents they control during your next turn.\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True" } });
+  const cov = MT.Rules.coverage(db2, 'willieX');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // 1) B paie (pioche) : restriction posée sur B, il ne peut attaquer ni A ni le planeswalker de A.
+  const s = H.game(db2); s.phase = 'game';
+  const w = H.add(s, 'A', 'willieX', 'battlefield');
+  const pw = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+  const hA0 = s.players.A.zones.hand.length, hB0 = s.players.B.zones.hand.length;
+  s.turn = { pid: 'A', n: 3, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: { [w]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s, false);
+  for (let i = 0; i < 30 && !(s.choices || []).length && s.stack.length; i++) { const p = (s.prio && s.prio.pid) || 'A'; MT.Rules.action(s, p, { type: 'pass' }); }
+  if (!(s.choices || []).length) return 'aucune question posée au joueur blessé';
+  const q = s.choices[0];
+  if (q.pid !== 'B' || q.kind !== 'ask') return 'question attendue pour B (ask), reçue : ' + q.pid + ' ' + q.kind;
+  const yes0 = H.yes; H.yes = true; H.resolve(s); H.yes = yes0;
+  if (s.players.A.zones.hand.length - hA0 !== 1) return 'A devrait piocher 1 carte';
+  if (s.players.B.zones.hand.length - hB0 !== 1) return 'B (paiement) devrait piocher 1 carte';
+  const rests = (s.fgEff || []).filter((x) => x.k === 'noAtk');
+  if (rests.length !== 1 || rests[0].pid !== 'B' || rests[0].remP !== 'A') return 'effet attendu pour B protégeant A : ' + JSON.stringify(rests.map((x) => ({ pid: x.pid, remP: x.remP })));
+  if ((s.choices || []).length) return 'question restée en attente après la réponse';
+  const atk = (pid, id, def, n) => {
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    s.turn = { pid, n, step: 'attackers' }; s.prio = { pid, passed: [] };
+    MT.Rules.action(s, pid, { type: 'attack', id, def });
+    return !!s.combat.attackers[id];
+  };
+  if (atk('B', bears, 'A', 4)) return 'B a pu attaquer A malgré sa pioche';
+  if (atk('B', bears, 'pw:' + pw, 4)) return 'B a pu attaquer le planeswalker de A malgré sa pioche';
+  // La restriction tient pendant toute la durée (fin du tour de A), puis tombe à la fin du prochain tour de B.
+  s.combat = null; s.stack = []; s.choices = []; s.turn = { pid: 'A', n: 3, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  H.nextTurn(s);
+  if ((s.fgEff || []).filter((x) => x.k === 'noAtk').length !== 1) return 'la restriction tombe à la fin du tour de A (elle doit durer jusqu\u2019au prochain tour de B)';
+  if (s.turn.pid !== 'B') return 'tour attendu : B (reçu ' + s.turn.pid + ')';
+  if (atk('B', bears, 'A', s.turn.n)) return 'B a pu attaquer A pendant son propre tour malgré la restriction';
+  s.combat = null; s.stack = []; s.choices = []; s.turn = { pid: 'B', n: s.turn.n, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.nextTurn(s);
+  if ((s.fgEff || []).some((x) => x.k === 'noAtk' && x.pid === 'B')) return 'la restriction de B survit à son prochain tour';
+  // 2) B refuse : ne pioche pas, aucune restriction.
+  const s2 = H.game(db2); s2.phase = 'game';
+  const w2 = H.add(s2, 'A', 'willieX', 'battlefield');
+  const b2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s2, 'A', k('Island'), 'library'); H.add(s2, 'B', k('Forest'), 'library');
+  const hB2 = s2.players.B.zones.hand.length;
+  s2.turn = { pid: 'A', n: 3, step: 'combat' }; s2.prio = { pid: 'A', passed: [] };
+  s2.combat = { attackers: { [w2]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s2, false);
+  H.yes = false; H.resolve(s2); H.yes = yes0;
+  if (s2.players.B.zones.hand.length - hB2 !== 0) return 'B (refus) ne devrait pas piocher';
+  if ((s2.fgEff || []).some((x) => x.k === 'noAtk')) return 'restriction posée alors que B a refusé';
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  s2.turn = { pid: 'B', n: 4, step: 'attackers' }; s2.prio = { pid: 'B', passed: [] };
+  MT.Rules.action(s2, 'B', { type: 'attack', id: b2, def: 'A' });
+  if (!s2.combat.attackers[b2]) return 'B (refus) ne peut plus attaquer A';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -11282,7 +11282,7 @@
       // (The Second Doctor) : l'effet appartient à chaque adversaire retenu (EffectOwner$ RememberedOwner.Opponent),
       // ses créatures ne peuvent plus attaquer le joueur mémorisé (RememberObjects$ You) ni ses permanents.
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.YouCtrl' && /^Player\.IsRemembered,Permanent\.RememberedPlayerCtrl$/.test(String(st.Target || ''))
-        && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects === 'You' && p.EffectOwner === 'RememberedOwner.Opponent' && FG_EDUR[dur] !== null) out.push({ k: 'noAtkDr', st });
+        && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects === 'You' && (p.EffectOwner === 'RememberedOwner.Opponent' || p.EffectOwner === 'TriggeredTarget') && FG_EDUR[dur] !== null) out.push({ k: 'noAtkDr', st });
       // « Creatures can't attack you this combat » (Champions of Minas Tirith) : statique CantAttack portée par
       // l'effet, sans carte mémorisée — le joueur protégé est le contrôleur de l'effet (Target$ You).
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature' && st.Target && fgKnown(st.Target) && !p.RememberObjects && eot
@@ -11733,6 +11733,7 @@
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
             ? ((/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || /^Draw<\d+\/(?:Player\.Activator|Player\.You|You)>$/.test(uc)))
+              || (!p.UnlessResolveSubs && /^Draw<\d+\/Player\.TriggeredTarget>$/.test(uc) && /^TriggeredTarget$/.test(String(p.UnlessPayer || ''))) // « that player may draw a card. If they do, … » (Willie Lumpkin, Postman) : la cible du déclencheur paie en piochant, ce qui ouvre l'effet
               || (!p.UnlessResolveSubs && /^PayLife<\d+>$/.test(uc)) // « You may pay N life. If you do, … » (Gix) : payer les PV ouvre l'effet, sans sous-capacité à déclencher
               || (ucHalf && /^Player$/.test(String(p.UnlessPayer || ''))) // Temporal Extortion : n'importe quel joueur peut payer la moitié de ses PV (arrondie au supérieur) pour contrer le sort
               || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
@@ -11741,7 +11742,7 @@
               || (!p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) // « you may pay one or more {E}. If you do, … » (Rampaging Aetherhood) : coût en énergie choisi à la résolution
               || (!p.UnlessResolveSubs && !!tapU && /^You$/i.test(String(p.UnlessPayer || '')) && fgKnown(tapU[1]))) // « You may tap an untapped artifact you control. If you do, draw a card. » (Saheeli, Filigree Master) : engager OUVRE l'effet
             : (!p.UnlessResolveSubs && unlPayOk);
-        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|EnchantedPlayer|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen|DefendingPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
+        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredTarget|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|TriggeredSourceController|Opponent|Player|Player\.Opponent|EnchantedPlayer|Remembered|RememberedPlayer|ChosenPlayer|Player\.Chosen|DefendingPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -13228,7 +13229,7 @@
         const payer = uh ? payersAll[0] : (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid;
         const payLife = lc || uh; // coût « payer des PV » : chiffre fixe (PayLife<N>) ou moitié des PV du payeur
         const n = uh ? Math.ceil(Math.max(0, payer && s.players[payer] ? s.players[payer].life : 0) / 2) : lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : dy ? fgAmount(s, it, sc, dy[1], ctx) : dw ? +dw[1] : mcU ? 0 : /^\d+$/.test(uc0) ? +uc0 : fgAmount(s, it, sc, uc0, ctx);
-        const dwDrawer = dw ? (/^Player\.Activator$/i.test(dw[2]) ? ctrl : (/^(?:Player\.)?You$/i.test(dw[2]) ? payer : null)) : null; // Player.Activator = le joueur qui a déclenché (l'attaquant)
+        const dwDrawer = dw ? (/^Player\.Activator$/i.test(dw[2]) ? ctrl : (/^(?:Player\.)?You$/i.test(dw[2]) ? payer : (/^Player\.TriggeredTarget$/i.test(dw[2]) ? ((defd('TriggeredTarget')[0] || {}).pid || null) : null))) : null; // Player.Activator = le joueur qui a déclenché (l'attaquant) ; Player.TriggeredTarget = la cible du déclencheur (Willie Lumpkin, Postman)
         const cost = dw ? `la pioche de ${n} carte(s) par ${pn(s, dwDrawer || ctrl)}` : payLife || dc || dy || rt || exG ? null : pe ? `${n} énergie` : (mcU || '{' + n + '}');
         if (uh && !payer) { L(s, ctrl, `Aucun joueur à interroger pour ${St().cardName(s, me)} : l’effet ne s’applique pas.`, [me.key], 'sys'); return; }
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
@@ -16164,10 +16165,15 @@
             // « Chaque adversaire qui pioche ne peut pas t'attaquer lors de SON prochain tour » (The Second Doctor) :
             // les cartes piochées sont retenues (RememberDrawn$ True) → leur propriétaire est l'adversaire concerné.
             if (k === 'noAtkDr') {
+              // Deux formes : The Second Doctor (EffectOwner$ RememberedOwner.Opponent — les joueurs ont pioché via
+              // RememberDrawn$ True) et Willie Lumpkin, Postman (EffectOwner$ TriggeredTarget — la cible du
+              // déclencheur a payé en piochant, UnlessCost$ Draw<1/Player.TriggeredTarget>).
               const seenDr = new Set();
-              for (const idD of (me.fgMem || [])) {
-                const cD = cardOf(idD) || s.cards[idD]; const qD = cD && cD.owner;
-                if (!qD || qD === ctrl || !s.players[qD] || seenDr.has(qD)) continue; seenDr.add(qD);
+              const qDr = p.EffectOwner === 'TriggeredTarget'
+                ? [...new Set((defd(p.EffectOwner) || []).map((o) => o.pid || (o.card && o.card.ctrl)).filter((q) => q && q !== ctrl && s.players[q]))]
+                : (me.fgMem || []).map((idD) => { const cD = cardOf(idD) || s.cards[idD]; return cD && cD.owner; }).filter((q) => q && q !== ctrl && s.players[q]);
+              for (const qD of qDr) {
+                if (!qD || seenDr.has(qD)) continue; seenDr.add(qD);
                 s.fgEff = (s.fgEff || []).concat({ k: 'noAtk', pid: qD, tgt: st.Target, remP: ctrl, ctrl, srcId: me.id, until: 'next', exp: ctrl, n: n0 });
                 L(s, ctrl, `${pn(s, qD)} a pioché : ses créatures ne peuvent pas attaquer ${pn(s, ctrl)} ni ses permanents lors de son prochain tour (§0).`, [me.key]);
               }
