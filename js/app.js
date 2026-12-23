@@ -1661,7 +1661,14 @@
   }
 
   // ---- Statistiques par période (bloc du salon) ----
-  let statsWin = LS.get('mt.statsWin', 'w') || 'w';
+  let statsWin = LS.get('mt.statsWin', 'y') || 'y';
+  // Période par défaut : 2 ans. Les appareils qui gardaient l'ancien défaut (« semaine ») sont
+  // basculés une seule fois ; ensuite le choix fait par l'utilisateur reste respecté.
+  if (!LS.get('mt.statsDefaut2ans', '')) {
+    statsWin = 'y';
+    LS.set('mt.statsWin', 'y');
+    LS.set('mt.statsDefaut2ans', '1');
+  }
   const STATS_WIN = { w: 7 * 864e5, m: 31 * 864e5, y: 730 * 864e5 };
   // Infobulle des statistiques : détail par deck et par adversaire
   const statsTipEl = document.createElement('div'); statsTipEl.id = 'statsTip'; statsTipEl.hidden = true; document.body.appendChild(statsTipEl);
@@ -1749,7 +1756,7 @@
   const nomSeatSolo = (n) => { const s = String(n == null ? '' : n).trim(); return /^(?:joueur|j)\s*\d+$/i.test(s) || /\s*\(\d+\)$/.test(s); };
   const partieSoloHist = (h) => !!(h && Array.isArray(h.p) && h.p.some(nomSeatSolo));
   function statsRows(winKey) {
-    const since = Date.now() - (STATS_WIN[winKey] || STATS_WIN.w);
+    const since = Date.now() - (STATS_WIN[winKey] || STATS_WIN.y);
     // Statistiques communes : dès que le serveur répond, il est la seule source (mêmes chiffres
     // sur tous les ordinateurs). Sans serveur (GitHub Pages, hors ligne), on retombe sur l'historique local.
     const srvOk = !!(MT.StatsSrv && MT.StatsSrv.etat() === 'ok');

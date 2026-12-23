@@ -1024,6 +1024,24 @@ function lirePartie(b, now) {
 }
 
 // Même forme que le client : hist[{t,p,w,d}] et pstats{nom:{g,w,l,d,vs{adv:{w,l,d}}}}
+// Anciens noms de deck restés en anglais dans l'historique : on les affiche avec le nom français
+// officiel de la carte quand la base des cartes en connaît un (sans toucher à la partie enregistrée).
+const deckFrCache = new Map();
+function nomDeckFr(nom) {
+  const s = String(nom == null ? '' : nom).trim();
+  if (!s || s === 'deck non enregistré' || !baseDb) return s;
+  if (deckFrCache.has(s)) return deckFrCache.get(s);
+  let res = s;
+  const m = s.match(/^(precon\s*:\s*)(.+)$/i);
+  const cible = (m ? m[2] : s).trim();
+  try {
+    const r = baseDb.prepare("SELECT json_extract(json, '$.nf') AS nf FROM cartebase WHERE json_extract(json, '$.n') = ? LIMIT 1").get(cible);
+    const nf = r && r.nf ? String(r.nf).trim() : '';
+    if (nf) res = m ? m[1] + nf : nf;
+  } catch (e) { /* base indisponible : on garde le nom enregistré */ }
+  deckFrCache.set(s, res);
+  return res;
+}
 function agreger(lignes) {
   const hist = [];
   const pstats = Object.create(null); // un pseudo ne peut pas heriter de Object.prototype
@@ -1032,6 +1050,9 @@ function agreger(lignes) {
     try { players = JSON.parse(g.players); decks = JSON.parse(g.decks); } catch (e) { continue; }
     if (!Array.isArray(players) || players.length < 2) continue;
     if (players.some(nomSeatSolo)) continue; // parties solo : jamais dans les stats
+    if (decks && typeof decks === 'object' && !Array.isArray(decks)) {
+      for (const n of Object.keys(decks)) decks[n] = nomDeckFr(decks[n]);
+    }
     const w = g.winner || null;
     hist.push({ t: g.played_at, p: players, w, d: decks });
     for (const me of players) {
