@@ -58548,5 +58548,49 @@ t('She-Hulk : power-up — coût réduit si arrivée ce tour-ci, une seule activ
   return true;
 });
 
+// Sigurd, Jarl of Ravensthorpe : « Boast — {1}: Put a lore counter on target Saga you control or remove one from
+// it. » — le script Forge (AddOrRemoveCounter, Boast$ True) choisit d'ajouter ou de retirer le marqueur lore.
+t('Sigurd, Jarl of Ravensthorpe : boast — retirer ou ajouter un marqueur lore sur un Saga', () => {
+  const mk = (lore) => {
+    const s = H.game(db);
+    const sig = H.add(s, 'A', k('Sigurd, Jarl of Ravensthorpe'), 'battlefield');
+    const saga = H.add(s, 'A', k('Vault 12: The Necropolis'), 'battlefield');
+    H.add(s, 'A', k('Mountain'), 'battlefield');
+    s.cards[sig].atkTurn = s.turn.n;
+    if (lore) s.cards[saga].counters = { lore };
+    return { s, sig, saga };
+  };
+  const activate = (o, pick) => {
+    MT.Rules.action(o.s, 'A', { type: 'activate', id: o.sig, idx: 0 });
+    const it = o.s.stack[o.s.stack.length - 1];
+    if (!it) return 'capacité non mise sur la pile : ' + JSON.stringify(H.log(o.s, 3));
+    MT.Rules.action(o.s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: o.saga }] });
+    H.pickValue = pick; H.resolve(o.s); H.pickValue = null;
+    return null;
+  };
+  // 1. Retirer : 1 marqueur lore → plus aucun
+  const a = mk(1);
+  let err = activate(a, '-lore');
+  if (err) return err;
+  if ((a.s.cards[a.saga].counters || {}).lore) return 'retrait : lore = ' + JSON.stringify(a.s.cards[a.saga].counters);
+  // 2. Ajouter : 0 marqueur → 1 marqueur lore
+  const b = mk(0);
+  err = activate(b, '+lore');
+  if (err) return err;
+  if ((b.s.cards[b.saga].counters || {}).lore !== 1) return 'ajout : lore = ' + JSON.stringify(b.s.cards[b.saga].counters);
+  // 3. Refus si la créature n'a pas attaqué ce tour-ci
+  const c = mk(0); c.s.cards[c.sig].atkTurn = 0;
+  MT.Rules.action(c.s, 'A', { type: 'activate', id: c.sig, idx: 0 });
+  if (c.s.stack.length) return 'activation acceptée sans avoir attaqué';
+  // 4. Une seule activation par tour (boast)
+  const d = mk(0);
+  MT.Rules.action(d.s, 'A', { type: 'activate', id: d.sig, idx: 0 });
+  if (!d.s.stack.length) return '1re activation refusée';
+  d.s.stack = []; d.s.choices = []; d.s.players.A.pool.R = 1; d.s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(d.s, 'A', { type: 'activate', id: d.sig, idx: 0 });
+  if (d.s.stack.length) return '2e boast accepté le même tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
