@@ -2921,7 +2921,7 @@ details.dv-sec > summary > .dv-sec-h { display: flex; flex-wrap: wrap; align-ite
 /* Bloc replié : on cache les filtres de vue et les badges de mécaniques (ils n'ont de sens qu'ouverts) */
 details.dv-sec:not([open]) .dv-views, details.dv-sec:not([open]) .dv-ana-mechs { display: none; }
 .dv-sec-c .dv-brd { margin-top: 0; padding-top: 0; border-top: 0; }
-.dv-sec-ana .dv-sec-h .dv-ana-mechs { flex: 1 1 160px; justify-content: center; }
+.dv-sec-ana .dv-sec-h .dv-ana-mechs { flex: 1 1 160px; justify-content: flex-start; }
 .dv-sec-list .dv-views { margin-left: auto; }
 /* Upgrades EDHREC */
 .dv-up > .muted:first-child { font-size: 12px; }
