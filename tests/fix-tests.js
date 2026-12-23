@@ -58673,5 +58673,60 @@ t('Sanctum of Eternity : commandant possédé renvoyé en main (Forge puis texte
   return true;
 });
 
+// Scourglass : « {T}, Sacrifice this artifact: Destroy all permanents except for artifacts and lands.
+// Activate only during your upkeep. » — activation en entretien seulement (refusée en phase principale
+// et pendant l'entretien adverse), détruit créatures et enchantements des deux camps, garde artefacts
+// et terrains ; marche avec le script Forge (DestroyAll ValidCards$ Permanent.nonArtifact+nonLand) comme
+// sans (motif texte « destroy all permanents except for … »).
+t('Scourglass : destruction des permanents hors artefacts/terrains, activation en entretien seulement', () => {
+  const sgK = 'scourglass-test';
+  const SCRIPT = 'Name:Scourglass\nA:AB$ DestroyAll | Cost$ T Sac<1/CARDNAME> | ValidCards$ Permanent.nonArtifact+nonLand | PlayerTurn$ True | ActivationPhases$ Upkeep | SpellDescription$ Destroy all permanents except for artifacts and lands. Activate only during your upkeep.';
+  const TXT = '{T}, Sacrifice this artifact: Destroy all permanents except for artifacts and lands. Activate only during your upkeep.';
+  const run = (withForge) => {
+    const db2 = Object.assign({}, db, { [sgK]: { key: sgK, name: 'Scourglass', nameFr: null, img: null, type: 'Artifact', text: TXT, cost: '{3}{W}{W}', cmc: 5, power: null, toughness: null, loyalty: null, layout: 'normal', forge: withForge ? SCRIPT : undefined } });
+    const cov = MT.Rules.coverage(db2, sgK);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+    const s = H.game(db2);
+    const sg = H.add(s, 'A', sgK, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const ench = H.add(s, 'A', k('Assault Formation'), 'battlefield');
+    const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+    const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+    const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const ringB = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+    // Hors entretien (phase principale) : refusé.
+    const main = MT.Rules.activateCheck(s, 'A', sg, 0, {});
+    if (main.ok) return 'la capacité ne doit pas s’activer en phase principale';
+    if (!/entretien/.test(String(main.why || ''))) return 'refus hors entretien inattendu : ' + main.why;
+    // En entretien : la capacité se résout et détruit créatures + enchantement des deux camps.
+    s.turn.step = 'upkeep';
+    H.act(s, 'A', { type: 'activate', id: sg, idx: 0 });
+    if (!s.stack || !s.stack.length) return 'la capacité devrait aller sur la pile : ' + JSON.stringify(MT.Rules.info(s.db, s.cards[sg]).acts);
+    H.resolve(s, 12);
+    const z = { bear: H.zone(s, bear), ench: H.zone(s, ench), giant: H.zone(s, giant), ring: H.zone(s, ring), forest: H.zone(s, forest), ringB: H.zone(s, ringB), sg: H.zone(s, sg) };
+    if (z.bear !== 'graveyard') return 'Grizzly Bears devrait être détruit : ' + JSON.stringify(z);
+    if (z.ench !== 'graveyard') return 'Assault Formation (enchantement) devrait être détruit : ' + JSON.stringify(z);
+    if (z.giant !== 'graveyard') return 'Hill Giant (adverse) devrait être détruit : ' + JSON.stringify(z);
+    if (z.ring !== 'battlefield') return 'Sol Ring (artefact) devrait survivre : ' + JSON.stringify(z);
+    if (z.ringB !== 'battlefield') return 'Sol Ring adverse (artefact) devrait survivre : ' + JSON.stringify(z);
+    if (z.forest !== 'battlefield') return 'Forest (terrain) devrait survivre : ' + JSON.stringify(z);
+    if (z.sg !== 'graveyard') return 'Scourglass (sacrifié en coût) devrait être au cimetière : ' + JSON.stringify(z);
+    // Entretien adverse (tour de B) : « Activate only during your turn » refuse.
+    const s2 = H.game(db2);
+    const sg2 = H.add(s2, 'A', sgK, 'battlefield');
+    s2.turn = { pid: 'B', n: 3, step: 'upkeep' }; s2.prio = { pid: 'A', passed: [] };
+    const cc = MT.Rules.activateCheck(s2, 'A', sg2, 0);
+    if (cc.ok) return 'la capacité ne doit pas s’activer pendant l’entretien adverse';
+    if (!/(seulement pendant ton tour|entretien)/.test(String(cc.why || ''))) return 'refus du tour adverse inattendu : ' + cc.why;
+    return true;
+  };
+  const r1 = run(true);
+  if (r1 !== true) return 'Forge : ' + r1;
+  const r2 = run(false);
+  if (r2 !== true) return 'texte seul : ' + r2;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

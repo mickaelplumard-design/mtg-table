@@ -20893,6 +20893,14 @@
         const T = { creatures: 'Creature', artifacts: 'Artifact', enchantments: 'Enchantment', lands: 'Land', planeswalkers: 'Planeswalker' }[m[1]];
         destroyAll(s, bfCards(s).filter((c) => T ? isType(s.db, c, T) : m[1] === 'permanents' || !isType(s.db, c, 'Land')), ctrl);
       }],
+      // « Destroy all permanents except for artifacts and lands » (Scourglass, texte seul) : on garde les
+      // types cités après « except for » (liste « X and Y »), tout le reste est détruit.
+      [/^destroy all permanents except for (.+)$/, (m) => {
+        const EX = { creatures: 'Creature', artifacts: 'Artifact', enchantments: 'Enchantment', lands: 'Land', planeswalkers: 'Planeswalker' };
+        const keep = String(m[1]).split(/,? and |, | or /i).map((x) => x.trim().toLowerCase());
+        if (!keep.length || keep.some((x) => !EX[x])) return false;
+        for (const c of bfCards(s)) if (!keep.some((x) => isType(s.db, c, EX[x]))) destroy(s, c.id, ctrl);
+      }],
       // Midnight Clock : « shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME. »
       [/^shuffle your (?:hand and graveyard|graveyard and hand) into your library$/, () => {
         const p = s.players[ctrl]; let n = 0;
