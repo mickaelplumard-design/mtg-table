@@ -1552,6 +1552,7 @@
   }
   // Statistiques partagees du serveur (VPS) : le bloc se recharge quand elles arrivent ; sans /api, rien ne change
   if (MT.StatsSrv) MT.StatsSrv.load().then(() => { try { statsTab(); } catch (e) { /* avant init */ } }).catch(() => {});
+  if (MT.StatsSrv && MT.StatsSrv.sur) MT.StatsSrv.sur(() => { try { statsTab(); } catch (e) { /* avant init */ } });
   refreshRooms();
   // Les annonces arrivent en direct (SSE) : la liste se met à jour seule. Le sondage reste en secours,
   // toutes les 90 s, pour les réseaux qui coupent les connexions longues.

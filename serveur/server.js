@@ -12,7 +12,7 @@ const MAX_BODY = 120 * 1024;      // une partie = quelques centaines d'octets
 const MAX_SAVE = 8 * 1024 * 1024; // un etat de partie complet (plateau, cimetieres, cartes)
 const MAX_DECK = 900 * 1024;      // un deck = liste + fiches de cartes
 const MAX_DECKS = 8 * 1024 * 1024;
-const MAX_PAR_MINUTE = Math.max(10, Number(process.env.MTG_QUOTA) || 60); // par IP (MTG_QUOTA pour les tests)
+const MAX_PAR_MINUTE = Math.max(10, Number(process.env.MTG_QUOTA) || 300); // par IP (MTG_QUOTA pour les tests)
 const MAX_FORGE_PAR_MINUTE = Math.max(60, Number(process.env.MTG_FORGE_QUOTA) || 1200); // scripts Forge : un import en demande ~100 d'un coup
 const NTFY_SALLES = process.env.MTG_NTFY || 'https://ntfy.sh/mtgtable-fr-v1-salles-k7q2'; // topic public des salles ouvertes
 
@@ -1194,7 +1194,10 @@ const traiter = async (req, res) => {
   const ip = String(req.headers['cf-connecting-ip'] || '').trim()
     || (req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress);
   const forgeSeul = req.method === 'GET' && url.pathname === '/api/forge';
-  if (trop(res, ip, forgeSeul ? forgeAppels : appels, forgeSeul ? MAX_FORGE_PAR_MINUTE : MAX_PAR_MINUTE)) return;
+  // Le flux SSE /api/flux ouvre une connexion persistante par page : l'exempter du quota évite
+  // qu'une rafale de F5 ne fasse échouer les mises à jour en direct.
+  const fluxSeul = req.method === 'GET' && url.pathname === '/api/flux';
+  if (!fluxSeul && trop(res, ip, forgeSeul ? forgeAppels : appels, forgeSeul ? MAX_FORGE_PAR_MINUTE : MAX_PAR_MINUTE)) return;
 
   // ---- Flux en direct : les pages ouvertes sont prévenues dès qu'une sauvegarde change.
   // Remplace l'attente du minuteur (30 s) : la liste des salles se met à jour à l'instant.

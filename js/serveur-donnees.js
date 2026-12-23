@@ -8,6 +8,13 @@
   let absent = false;
   let liste = [];                       // dernières sauvegardes connues (sans les états)
   let srvSupprimees = {};               // codes supprimés côté serveur → date (ms)
+  const SAVES_CACHE = 'mt.srvSavesCache';
+  // Dernière liste connue du serveur : pendant une rafale de 429 (F5) ou une coupure réseau,
+  // les salles déjà vues restent affichées avec leurs couleurs au lieu de disparaître.
+  try {
+    const c = JSON.parse(localStorage.getItem(SAVES_CACHE) || 'null');
+    if (c && Array.isArray(c.saves)) { liste = c.saves; srvSupprimees = (c.supprimees && typeof c.supprimees === 'object') ? c.supprimees : {}; }
+  } catch (e) { /* cache illisible */ }
   const etats = new Map();              // code -> { code, t, state } prêts à reprendre
   let minuterie = null, dernierEnvoi = 0;
   const MAX_ETAT = 3 * 1024 * 1024;     // au-delà, on ne pousse pas (le serveur accepte 8 Mo)
@@ -75,6 +82,7 @@
     if (!j || !Array.isArray(j.saves)) return etatsListe();
     liste = j.saves;
     srvSupprimees = (j.supprimees && typeof j.supprimees === 'object') ? j.supprimees : {};
+    try { localStorage.setItem(SAVES_CACHE, JSON.stringify({ saves: liste, supprimees: srvSupprimees })); } catch (e) { /* stockage plein */ }
     // Les états complets ne sont demandés que pour « Reprendre » : la liste reste légère.
     return etatsListe();
   }
