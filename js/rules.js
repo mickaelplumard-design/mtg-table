@@ -12856,7 +12856,9 @@
             case 'RememberedFirst': { const q0 = (me.fgMem || []).find((id) => zoneOf(s, id) === 'exile') || (me.fgMem || [])[0]; if (q0) add({ card: lkiOf(s, q0) || cardOf(q0) }); break; } // sommet de la pile exilée (Parallel Thoughts)
             case 'Enchanted': case 'Equipped': add(me.attachedTo ? { card: cardOf(me.attachedTo) } : null); break;
             default: { const mTF = /^Targeted\.(.+)$/.exec(d0); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible parente filtrée par un type
-              if (mTF) { for (const o of defd('Targeted')) if (o.card && fgValid(s, me, mTF[1], { card: o.card })) add(o); break; }
+              if (mTF) { // filtre sans type (« Targeted.YouDontCtrl », Lost in the Maze) : lu comme « Card.<filtre> »
+                const sp = /^(?:Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Token|Battle|Legendary|Basic|Snow|Equipment|Aura|Vehicle)(?:\.|\+|$)/i.test(mTF[1]) ? mTF[1] : 'Card.' + mTF[1];
+                for (const o of defd('Targeted')) if (o.card && fgValid(s, me, sp, { card: o.card })) add(o); break; }
               { const mHCC = FG_HCC.exec(d0); if (mHCC) { // « Defined$ Opponent.HasCardsInCommand_Effect.named<X>_GE1 » (Gollum) : joueurs ayant l'effet nommé
                 const pool = mHCC[1] === 'You' ? [ctrl] : mHCC[1] === 'Opponent' ? opps : living(s);
                 for (const q of pool) { const k0 = fgEffNameCount(s, q, mHCC[2]); if (k0 != null && fgCmp(k0, mHCC[3], +mHCC[4])) add({ pid: q }); }
@@ -13323,7 +13325,7 @@
           const remEx = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && zoneOf(s, c.id) === 'exile') : [];
           const remBf = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && onBf(c)) : [];
           const perDefined = p.CounterNumPerDefined != null;
-          let list = api === 'PutCounterAll' ? all(p.ValidCards) : /^Convoked$/.test(String(p.Defined || '')) ? defd(p.Defined).map((o) => o.card).filter((c) => c && onBf(c)) : remEx.length ? remEx : /^Remembered$/.test(String(p.Defined || '')) ? remBf : /^Targeted$/.test(String(p.Defined || '')) ? cards('Targeted').filter(onBf) : /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\b/.test(String(p.Defined || '')) ? defd(p.Defined).map((o) => o.card).filter((x) => x && onBf(x)) : cards('Self').filter(onBf);
+          let list = api === 'PutCounterAll' ? all(p.ValidCards) : /^Convoked$/.test(String(p.Defined || '')) ? defd(p.Defined).map((o) => o.card).filter((c) => c && onBf(c)) : remEx.length ? remEx : /^Remembered$/.test(String(p.Defined || '')) ? remBf : /^Targeted(?:\.|$)/.test(String(p.Defined || '')) ? defd(p.Defined).map((o) => o.card).filter((c) => c && onBf(c)) : /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\b/.test(String(p.Defined || '')) ? defd(p.Defined).map((o) => o.card).filter((x) => x && onBf(x)) : cards('Self').filter(onBf);
           if (perDefined && p.ValidTgts && (!p.Defined || p.Defined === 'Targeted')) {
             // Seulement les cibles de ce nœud encore légales, jamais les cibles du nœud précédent.
             list = tg.filter((target) => target.id && targetOk(s, target, it)).map((target) => cardOf(target.id)).filter((c) => {
@@ -13610,6 +13612,16 @@
             pool.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })),
             { op: 'fgCard', n, tap: true, mand, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, g: then && then.op === 'fgRest' ? then.g : null }, me.key),
             { it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: p.RememberTapped === 'True' })) return;
+          break;
+        }
+        if (p.ValidTgts || (p.Defined && !/^(?:Self|You)$/i.test(String(p.Defined)))) {
+          // « Tap | ValidTgts$ Creature | TargetMin$ X | TargetMax$ X » (Lost in the Maze) ou Defined$ Targeted : ce sont
+          // les cibles du nœud (tg) qui sont engagées, pas la source elle-même.
+          const seenT = new Set(), listT = [];
+          const pushT = (c) => { if (c && onBf(c) && !seenT.has(c.id)) { seenT.add(c.id); listT.push(c); } };
+          if (p.ValidTgts) for (const t of (tg.length ? tg : ctx.last || [])) pushT(t.id ? cardOf(t.id) : null);
+          if (p.Defined && !/^(?:Self|You)$/i.test(String(p.Defined))) for (const o of defd(p.Defined)) pushT(o.card);
+          for (const c of listT) { tapSet(s, c, api === 'Tap'); L(s, ctrl, `§1 est ${api === 'Tap' ? 'engagé(e)' : 'dégagé(e)'} (§0).`, [me.key, c.key]); }
           break;
         }
         for (const c of cards('Self').filter(onBf)) { tapSet(s, c, api === 'Tap'); L(s, ctrl, `§1 est ${api === 'Tap' ? 'engagé(e)' : 'dégagé(e)'} (§0).`, [me.key, c.key]); } break;
@@ -23896,6 +23908,10 @@
           // Confusion in the Ranks) : elle se demande à la résolution, pas dans la fenêtre du contrôleur de la capacité.
           if (nd.DB === 'ExchangeControl' && nd.ValidTgts && nd.TargetingPlayer && !/^(?:You|Activator)$/i.test(String(nd.TargetingPlayer))) { deferT = true; break; }
           if (nd.ValidTgts) {
+            // X payé du sort qui a déclenché (Lost in the Maze : « tap X target creatures ») : le déclencheur le garde.
+            const xvT = (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined));
+            const itT = { ctrl: c.ctrl, x: xvT, xPaid: xvT, scryN: ctx.scryN != null ? ctx.scryN : undefined };
+            const amtT = (v) => { if (v == null) return 0; if (/^\d+$/.test(String(v))) return +v; if (!fgAmountOk(sc2, v)) return 0; try { return fgAmount(s, itT, sc2, v, { me: c, src: c, lki: [] }); } catch (e) { return 0; } };
             // TargetMin$ 0 = « jusqu'à N cible(s) » / « n'importe quel nombre de cibles » : le déclencheur reste
             // sur la pile même sans cible légale (603.3b ne vise que les cibles exigées).
             if (String(nd.TargetMin || '') === '0') optT = true;
@@ -23909,14 +23925,15 @@
             const any = String(nd.TargetMin || '') === '0' && nd.TargetMax && !/^\d+$/.test(String(nd.TargetMax)) && !perAmt;
             if (firstV) { firstAnyTO = any && nd.DB === 'TargetOnly'; firstV = false; }
             if (!any && !anyN) { // premier nœud à cibles fixes : comportement d'origine (on s'arrête là)
-              let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
-              // « up to X target … » (Elvish Mariner, Elrond) : X se calcule au déclenchement avec le contexte (TriggerCount$ScryNum)
-              if (nd.TargetMin === '0' && nd.TargetMax && fgAmountOk(sc2, nd.TargetMax)) { try { const dm = fgAmount(s, { ctrl: c.ctrl, scryN: ctx.scryN != null ? ctx.scryN : undefined }, sc2, nd.TargetMax, { me: c, src: c, lki: [] }); if (dm > 0) sn = dm; } catch (e) {} }
+              let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, amtT(nd.TargetMin || 1)));
+              // « up to X target … » (Elvish Mariner, Elrond) ou « TargetMin$ X | TargetMax$ X » : X se calcule au déclenchement avec le contexte
+              if (nd.TargetMax && nd.TargetMax !== 'OneEach' && !/^\d+$/.test(String(nd.TargetMax)) && (String(nd.TargetMin || '') === '0' || !/^\d+$/.test(String(nd.TargetMin || '1')))) { const dm = amtT(nd.TargetMax); if (dm > 0) sn = dm; }
               if (sn > sT) sT = sn; break;
             }
             if (!any || nd.DB !== 'TargetOnly') anyAll = false;
-            let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
+            let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, amtT(nd.TargetMin || 1)));
             if (nd.TargetMax && fgAmountOk(sc2, nd.TargetMax)) { try { const dm = fgAmount(s, { ctrl: c.ctrl, scryN: ctx.scryN != null ? ctx.scryN : undefined }, sc2, nd.TargetMax, { me: c, src: c, lki: [] }); if (dm >= 0 && (any || dm > 0)) sn = dm; } catch (e) {} }
+            if (nd.TargetMax && nd.TargetMax !== 'OneEach' && !/^\d+$/.test(String(nd.TargetMax)) && (String(nd.TargetMin || '') === '0' || !/^\d+$/.test(String(nd.TargetMin || '1')))) { const dm = amtT(nd.TargetMax); if (dm > 0) sn = dm; }
             if (any) anyN++; if (sn > sT) sT = sn; sumT += sn;
           }
           nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }

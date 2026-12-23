@@ -57108,5 +57108,39 @@ t('Friday — Lluwen, Imperfect Naturalist : capacité {2}{B/G}{B/G}{B/G}, {T}, 
   return true;
 });
 
+t('Friday — Lost in the Maze : X cibles engagées (X payé), marqueur commotion sur les créatures adverses, hexproof aux créatures engagées qu’on contrôle', () => {
+  const s = H.game(db);
+  const maze = H.add(s, 'A', k('Lost in the Maze'), 'hand');
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const a2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'cast', id: maze, free: true, x: 3 });
+  for (let i = 0; i < 4 && !(s.stack || []).some((x) => x.kind === 'ability' && x.needT); i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  const item = (s.stack || []).find((x) => x.kind === 'ability');
+  if (!item) return 'capacité déclenchée absente';
+  if (item.nT !== 3) return 'nT attendu 3 (X payé) : ' + item.nT;
+  const cands = MT.Rules.tgtCands(s, 'A', item.sid, 0).map((x) => x.id);
+  if (cands.length !== 3) return '3 créatures ciblables attendues : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: item.sid, targets: cands.map((id) => ({ id })) });
+  for (let i = 0; i < 8 && (s.stack || []).length; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if ((s.stack || []).length) return 'la pile doit se vider';
+  for (const id of [a1, a2, b1]) if (!s.cards[id].tapped) return 'créature non engagée : ' + id;
+  if (((s.cards[b1].counters || {}).stun || 0) !== 1) return 'marqueur commotion attendu sur la créature adverse : ' + JSON.stringify(s.cards[b1].counters);
+  if ((s.cards[a1].counters || {}).stun || (s.cards[a2].counters || {}).stun) return 'aucun marqueur commotion sur mes créatures';
+  MT.Rules.sba(s);
+  if (!MT.Rules.kwOf(s, s.cards[a1]).hexproof || !MT.Rules.kwOf(s, s.cards[a2]).hexproof) return 'mes créatures engagées doivent avoir le hexproof';
+  if (MT.Rules.kwOf(s, s.cards[b1]).hexproof) return 'la créature adverse ne doit pas avoir le hexproof';
+  s.cards[a1].tapped = false; MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[a1]).hexproof) return 'une créature dégagée ne doit plus avoir le hexproof';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
