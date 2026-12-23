@@ -17943,7 +17943,7 @@
     it._resN = s._ablRes.by[kk];
     return it._resN;
   }
-  function applyEffects(s, it, text, src) {
+  function applyEffects(s, it, text, src, ctxRest) {
     if (NO_MONARCH_CLAUSE.test(String(text || '').trim())) {
       if (!it.dry && hasMonarch(s)) return;
       text = String(text).trim().replace(NO_MONARCH_CLAUSE, '');
@@ -18124,7 +18124,7 @@
     const opps = living(s).filter((q) => q !== ctrl);
     let ti = 0;
     const nextT = () => it.targets[ti++];
-    let lastC = null, lastPow = null; // dernière cible (« its controller », « its power »)
+    let lastC = ctxRest ? ctxRest.c : null, lastPow = ctxRest ? ctxRest.p : null; // dernière cible (« its controller », « its power »)
     let lastEx = null; // cartes exilées par la phrase précédente (« you may play those cards »)
     let lastTok = null; // jetons créés par la phrase précédente (« That token gains haste »)
     let warpOwner = null, lastRev = null, lastLook = it.look || null; // Chaos Warp : propriétaire du permanent mélangé, carte révélée
@@ -23691,7 +23691,7 @@
           break;
         }
       }
-      if (restTxt && s.choices && s.choices.length) { const lc = s.choices[s.choices.length - 1]; lc.restText = restTxt; lc.restIt = it; lc.restCard = src; }
+      if (restTxt && s.choices && s.choices.length) { const lc = s.choices[s.choices.length - 1]; lc.restText = restTxt; lc.restIt = it; lc.restCard = src; lc.restLast = lastC ? { c: lastC, p: lastPow } : null; } // conserve la cible pour « its controller… » après une question (ex. commandant remis en zone de commandement)
     }
     const nameKey = src ? src.key : it.key;
     if (manual.length && it.dry) { it.dryOut.push(...manual); return; }
@@ -23702,7 +23702,7 @@
     if (!ch || !ch.restText) return;
     if ((s.choices || []).length) return;              // d'autres questions du même groupe attendent encore
     const t = ch.restText; delete ch.restText;
-    try { applyEffects(s, ch.restIt || { ctrl: ch.pid, key: ch.restCard ? ch.restCard.key : null, kind: 'ability' }, String(t).replace(/^if you do,\s*/i, ''), ch.restCard || null); }
+    try { applyEffects(s, ch.restIt || { ctrl: ch.pid, key: ch.restCard ? ch.restCard.key : null, kind: 'ability' }, String(t).replace(/^if you do,\s*/i, ''), ch.restCard || null, ch.restLast || null); }
     catch (e) { /* une reprise ne doit jamais bloquer la partie */ }
   }
   // Phrase française correspondant à une phrase anglaise du texte Oracle : même ligne (les textes FR / EN ont en général
@@ -26282,7 +26282,7 @@
       }
       const next = s.choices[s.choices.length - 1];
       if (ch.restText && next && next !== ch) {
-        next.restText = ch.restText; next.restIt = o.it; next.restCard = ch.restCard; delete ch.restText;
+        next.restText = ch.restText; next.restIt = o.it; next.restCard = ch.restCard; next.restLast = ch.restLast; delete ch.restText;
       } else if (ch.restText) ch.restIt = o.it;
       return true;
     }

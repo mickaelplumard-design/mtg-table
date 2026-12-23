@@ -59444,5 +59444,34 @@ t("Monitor Monitor : paie {1} pour relancer un ou plusieurs dés, une seule fois
   } finally { Math.random = rnd0; }
 });
 
+// Path to Exile sur un commandant : la recherche de terrain de base n'est pas perdue après la question « zone de commandement »
+t("Path to Exile : commandant remis en zone de commandement → son contrôleur cherche un terrain de base", () => {
+  H.yes = true;
+  const s = H.game(db);
+  const spell = H.add(s, 'A', k('Path to Exile'), 'hand');
+  H.lands(s, 'A', k('Plains'), 2);
+  const tb = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[tb].isCmd = true;
+  const libPl = H.add(s, 'B', k('Plains'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'A', k('Plains'), 'library');
+  H.act(s, 'A', { type: 'cast', id: spell, targets: [{ id: tb }] });
+  if (s.stack[0]) H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ id: tb }] });
+  for (let i = 0; i < 30; i++) {
+    const ch = (s.choices || [])[0];
+    if (ch) { H.answer(s); continue; }
+    if (s.players.B.search) break;
+    if (!s.stack.length) break;
+    H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (s.log.some((l) => l.kind === 'manual')) return 'relance manuelle : ' + JSON.stringify(s.log.slice(-5).map((l) => l.msg));
+  if (!s.players.B.search) return 'aucune recherche ouverte pour Bob';
+  if (s.players.B.search.label.indexOf('terrain de base') < 0) return 'recherche inattendue : ' + s.players.B.search.label;
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: libPl });
+  if (s.players.B.search) MT.Rules.action(s, 'B', { type: 'searchDone' });
+  const land = s.players.B.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === k('Plains'));
+  if (!land) return 'terrain non mis sur le champ de bataille';
+  if (!land.tapped) return 'le terrain doit arriver engagé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
