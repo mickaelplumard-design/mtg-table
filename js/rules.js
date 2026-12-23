@@ -9883,7 +9883,7 @@
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed', 'RememberRevealedPlayer'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
-    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'RememberChanged'],
+    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ForgetChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'RememberChanged'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'TargetValidTargeting', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
@@ -10149,6 +10149,7 @@
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/); if (m) return fgKnown(m[2]); } // Émérite de la trêve : « if an opponent controls more creatures than you »
     if (base === 'Revealed$CardPower') return true;
     if (base === 'Remembered$CardManaCost') return true;
+    if (/^Remembered\$Card(Power|Toughness)$/.test(base)) return true; // The Mimeoplasm : force/endurance de la carte retenue (l'autre carte exilée)
     if (base === 'Remembered$DifferentCardManaCost') return true; // Atemsis : nombre de valeurs de mana différentes parmi les cartes retenues
     if (base === 'Remembered$GreatestCardManaCost') return true; // The Kenriths' Royal Funeral : plus grande valeur de mana parmi les cartes retenues
     { const m = base.match(/^Count\$MostProminentCreatureType (.+)$/); if (m) return fgKnown(m[1]); } // Skemfar Shadowsage
@@ -10593,6 +10594,7 @@
     else if (base === 'Count$TriggerRememberAmount') n = (it && it.trigAmt) || 0; // montant retenu par le déclencheur immédiat (§ blessures prévenues)
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
+    else if ((mm = base.match(/^Remembered\$Card(Power|Toughness)$/))) { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && (s.cards[id0] || lkiOf(s, id0)); if (c0) { const q = pt(s, c0); n = mm[1] === 'Power' ? q.p : q.t; } } // The Mimeoplasm : force de l'autre carte exilée
     else if (base === 'Remembered$DifferentCardManaCost') { // Atemsis : nombre de valeurs de mana différentes parmi les cartes révélées et retenues
       n = new Set(((me && me.fgMem) || []).map((id) => s.cards[id] || lkiOf(s, id)).filter(Boolean).map((c) => (s.db[c.key] || {}).cmc || 0)).size; }
     else if (base === 'Remembered$GreatestCardManaCost') { // The Kenriths' Royal Funeral : plus grande valeur de mana parmi les cartes retenues
@@ -13999,6 +14001,7 @@
           }
         } break;
         case 'Cleanup':
+          if (me.copyPendChain) { me.copyPendChain = false; me.copyPending = false; } // The Mimeoplasm : la chaîne de remplacement d'arrivée est finie (un Clone a suivi, ou pas)
           if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; me.fgMemP = []; }
           if (p.ClearImprinted) { const hsC = cardOf(me.id) || me; for (const oid of (hsC.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id) oc.mayPlay = null; } hsC.fgImp = []; } // Mimic Vat : les anciennes empreintes retournent au cimetière
           if (p.ClearChosenCard === 'True') { const bo = cardOf(me.id) || me; bo.chosenCards = []; bo.lkiChosen = null; } // Kamiz : la carte choisie n'est plus retenue
@@ -16844,9 +16847,9 @@
             break; // la suite (SubAbility) est lue par la boucle ; les conditions relisent chosenCards
           }
           const chItems = cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' && !p.DefinedCards ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n }));
-          if (p.Optional === 'True') chItems.push({ v: 'none', label: 'Non' });
+          if (p.Optional === 'True' || (it && it.fgOptLeft > 0)) { if (it && !(p.Optional === 'True')) it.fgOptLeft--; chItems.push({ v: 'none', label: 'Non' }); }
           addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, chItems,
-            { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, imp: p.ImprintChosen === 'True', rev: p.Reveal === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null, remP: ctx.remP, g: ctx.voteGrp || null }, it.key);
+            { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, forget: p.ForgetChosen === 'True', imp: p.ImprintChosen === 'True', rev: p.Reveal === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null, after: ctx.reAfter || null, remP: ctx.remP, g: ctx.voteGrp || null }, it.key);
           if (ctx.voteGrp && s.fgGrp && s.fgGrp[ctx.voteGrp]) s.fgGrp[ctx.voteGrp].left++; // vote à vote multiple : la suite attend la réponse
           return;
         }
@@ -24614,6 +24617,16 @@
       if (fcp) {
         const sc2 = fgScript(s.db[c.copyOf || c.key], i.name);
         const b = sc2 && sc2.svar[fcp[1]] ? fgParams(sc2.svar[fcp[1]]) : null;
+        // Remplacement d'arrivée « copie » Forge dont la chaîne ne commence pas par un Clone de champ de
+        // bataille (The Mimeoplasm : ChooseCard en cimetière → exil → Clone) : la chaîne entière est jouée
+        // par fgRun, comme un ETBReplacement:Other.
+        if (b && b.DB !== 'Clone' && fgChainOk(sc2, fcp[1])) {
+          c.etbDone = true;
+          c.copyPending = true; c.copyPendChain = true; // pas de mort SBA (0/0) avant la fin de la chaîne (The Mimeoplasm)
+          const itO = { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, targets: [], text: '', fgRef: fcp[1] };
+          if (fcp[2] === 'Optional') itO.fgOptLeft = 1;
+          forgeRun(s, itO, sc2, fcp[1], { me: c, src: c, lki: [], ti: 0 });
+        } else {
         const cands = b && b.Choices ? bfCards(s).filter((o) => o.id !== c.id && fgValid(s, c, b.Choices, { card: o })) : [];
         if (cands.length) {
           c.copyPending = true;
@@ -24624,6 +24637,7 @@
           addPick(s, c.ctrl, `${St().cardName(s, c)} : copier quel permanent ?${b.IntoPlayTapped === 'True' ? ' (arrive engagée)' : ''}`, cands.map((o) => o.id).concat('none'),
             { op: 'copyEnter', id: c.id, except: ex.join(', '), extra: (b.IntoPlayTapped === 'True' ? 'enters tapped' : ''), addTypes: b.AddTypes || '', tapped: b.IntoPlayTapped === 'True' }, c.key, null,
             cands.map((o) => `${St().cardName(s, o)} (${pn(s, o.ctrl)})`).concat('Ne rien copier'));
+        }
         }
       }
     }
@@ -25664,7 +25678,7 @@
     if (o.op === 'fgCard') { // ChooseCard : cartes choisies (complétées si obligatoire), puis suite de la chaîne
       const pick = values.filter((x) => x !== 'none' && ch.items.some((y) => y.v === x)).slice(0, o.n);
       if (o.mand) for (const y of ch.items) if (pick.length < Math.min(o.n, ch.items.length) && !pick.includes(y.v)) pick.push(y.v);
-      const me = s.cards[o.srcId]; if (!me) return; me.chosenCards = o.g ? (me.chosenCards || []).concat(pick) : pick; if (o.mem) me.fgMem = (me.fgMem || []).concat(pick); if (o.imp) me.fgImp = (me.fgImp || []).filter((x) => !pick.includes(x)).concat(pick);
+      const me = s.cards[o.srcId]; if (!me) return; me.chosenCards = o.g ? (me.chosenCards || []).concat(pick) : pick; if (o.mem) me.fgMem = (me.fgMem || []).concat(pick); if (o.forget) me.fgMem = (me.fgMem || []).filter((x) => !pick.includes(x)); if (o.imp) me.fgImp = (me.fgImp || []).filter((x) => !pick.includes(x)).concat(pick);
       if (o.untap) for (const x of pick) { const c = s.cards[x]; if (c && zoneOf(s, x) === 'battlefield') { tapSet(s, c, false); L(s, ch.pid, `§0 est dégagé(e).`, [c.key]); } }
       if (o.tap) for (const x of pick) { const c = s.cards[x]; if (c && zoneOf(s, x) === 'battlefield' && !c.tapped) { tapSet(s, c, true); L(s, ch.pid, `§0 est engagé(e).`, [c.key]); } }
       if (o.sac) for (const x of pick) { const c = s.cards[x]; if (!c || zoneOf(s, x) !== 'battlefield') continue; if (c.token) { s.fgTokLki = s.fgTokLki || {}; s.fgTokLki[x] = c; } St().moveCard(s, ch.pid, x, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: ch.pid, card: c }); }
@@ -31739,7 +31753,7 @@
       if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up|Mutate)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l) || /^(?:Bloodthirst|Unleash|Renown)\b/i.test(l)) continue;
       // Remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>) : sa SpellDescription EST la ligne du script
       // (Neverwinter Hydra : « As CARDNAME enters, roll X d6… »), exécutée par onEnter quand la chaîne est comprise.
-      if (sc) { const em = /^K:ETBReplacement:Other:(\w+)$/m.exec(String((db[key] || {}).forge || ''));
+      if (sc) { const em = /^K:ETBReplacement:(?:Other|Copy):(\w+)(?::\w+)?$/m.exec(String((db[key] || {}).forge || ''));
         // Le rappel entre parenthèses du script n'est pas dans info().text (Ferocious Tigorilla :
         // « (A creature with menace can't be blocked except by two or more creatures.) ») : le retirer
         // avant la comparaison, sinon une carte qui joue déjà reste comptée comme un manque.

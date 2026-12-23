@@ -58728,5 +58728,75 @@ t('Scourglass : destruction des permanents hors artefacts/terrains, activation e
   return true;
 });
 
+// The Mimeoplasm : « As CARDNAME enters, you may exile two creature cards from graveyards. If you do,
+// it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal
+// to the power of the other card. » — remplacement d'arrivée Forge (K:ETBReplacement:Copy) dont la
+// chaîne part d'un ChooseCard en cimetière : exil des deux cartes, choix de celle à copier, marqueurs
+// +1/+1 = force de l'autre carte ; le refus (« Non ») n'exile rien et ne copie pas.
+t('The Mimeoplasm : exil de deux créatures du cimetière puis copie de l\'une avec +1/+1 = force de l\'autre', () => {
+  const mk = 'mimeo-test';
+  const SCRIPT = 'Name:The Mimeoplasm\nK:ETBReplacement:Copy:MimeoChooseTwo:Optional\n' +
+    'SVar:MimeoChooseTwo:DB$ ChooseCard | ConditionCheckSVar$ MimeoInYard | ConditionSVarCompare$ GE2 | Defined$ You | Amount$ 2 | AILogic$ Clone | ChoiceTitle$ Choose creature to exile | Choices$ Creature | ChoiceZone$ Graveyard | RememberChosen$ True | SubAbility$ MimeoExile | SpellDescription$ As CARDNAME enters, you may exile two creature cards from graveyards. If you do, it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal to the power of the other card.\n' +
+    'SVar:MimeoExile:DB$ ChangeZoneAll | ConditionCheckSVar$ MimeoNumRemembered | ConditionSVarCompare$ EQ2 | Origin$ Graveyard | Destination$ Exile | ChangeType$ Card.IsRemembered | RememberChanged$ True | ForgetOtherRemembered$ True | SubAbility$ MimeoChooseCopy\n' +
+    'SVar:MimeoChooseCopy:DB$ ChooseCard | ConditionCheckSVar$ MimeoNumRemembered | ConditionSVarCompare$ EQ2 | Defined$ You | Amount$ 1 | Mandatory$ True | AILogic$ Clone | ChoiceTitle$ Choose creature to copy | Choices$ Creature.IsRemembered | ChoiceZone$ Exile | ForgetChosen$ True | SubAbility$ MimeoAddCounters\n' +
+    'SVar:MimeoAddCounters:DB$ PutCounter | ETB$ True | Defined$ Self | ConditionCheckSVar$ MimeoNumRemembered | ConditionSVarCompare$ EQ1 | CounterType$ P1P1 | CounterNum$ MimeoX | SubAbility$ MimeoCopyChosen\n' +
+    'SVar:MimeoCopyChosen:DB$ Clone | Defined$ ChosenCard | ConditionCheckSVar$ MimeoNumRemembered | ConditionSVarCompare$ EQ1 | SubAbility$ DBCleanup\n' +
+    'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearChosenCard$ True\n' +
+    'SVar:MimeoInYard:Count$ValidGraveyard Creature\n' +
+    'SVar:MimeoNumRemembered:Remembered$Amount\n' +
+    'SVar:MimeoX:Remembered$CardPower\n' +
+    'SVar:NeedsToPlayVar:MimeoInYard GE2';
+  const TXT = 'As The Mimeoplasm enters, you may exile two creature cards from graveyards. If you do, it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal to the power of the other card.';
+  const db2 = Object.assign({}, db, { [mk]: { key: mk, name: 'The Mimeoplasm', nameFr: 'Le Ronéoplasme', img: null, type: 'Legendary Creature — Ooze', text: TXT, cost: '{2}{B}{G}{U}', cmc: 5, power: '0', toughness: '0', loyalty: null, layout: 'normal', forge: SCRIPT } });
+  const cov = MT.Rules.coverage(db2, mk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const passUntil = (s, stopChoices) => {
+    for (let g = 0; g < 20 && (s.stack || []).length; g++) {
+      if (stopChoices && (s.choices || []).length) return;
+      if ((s.choices || []).length) { H.answer(s); continue; }
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  const s = H.game(db2);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard'); // 2/2
+  const giant = H.add(s, 'B', k('Hill Giant'), 'graveyard'); // 3/3
+  const mimeo = H.add(s, 'A', mk, 'hand');
+  H.act(s, 'A', { type: 'cast', id: mimeo, free: true });
+  passUntil(s, true);
+  if (!(s.choices || []).length) return 'aucun choix d\'exil posé';
+  let ch = s.choices[0];
+  if (!(ch.items || []).some((i) => i.v === 'none')) return 'option « Non » absente : ' + JSON.stringify((ch.items || []).map((i) => i.label));
+  const exOpts = ch.items.filter((i) => i.v !== 'none').map((i) => i.v);
+  if (exOpts.length !== 2) return 'candidats à l\'exil : ' + exOpts.length;
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [bear, giant] });
+  passUntil(s, true);
+  if (!(s.choices || []).length) return 'aucun choix de copie posé';
+  ch = s.choices[0];
+  const cpOpts = ch.items.filter((i) => i.v !== 'none').map((i) => i.v);
+  if (cpOpts.length !== 2) return 'candidats à la copie : ' + cpOpts.length;
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [bear] });
+  passUntil(s, false); MT.Rules.sba(s);
+  if (H.zone(s, bear) !== 'exile' || H.zone(s, giant) !== 'exile') return 'cartes non exilées : ' + H.zone(s, bear) + '/' + H.zone(s, giant);
+  const c = s.cards[mimeo];
+  if (c.copyOf !== k('Grizzly Bears')) return 'copie de ' + c.copyOf + ' (Grizzly Bears attendu)';
+  if ((c.counters['+1/+1'] || 0) !== 3) return 'marqueurs ' + JSON.stringify(c.counters) + ' (3 attendus = force de Hill Giant)';
+  const p = MT.Rules.pt(s, c);
+  if (p.p !== 5 || p.t !== 5) return 'force/endurance ' + p.p + '/' + p.t + ' (5/5 attendu)';
+  // Refus : « Non » — aucune carte exilée, pas de copie.
+  const s2 = H.game(db2);
+  const b2 = H.add(s2, 'A', k('Grizzly Bears'), 'graveyard');
+  const g2 = H.add(s2, 'B', k('Hill Giant'), 'graveyard');
+  const m2 = H.add(s2, 'A', mk, 'hand');
+  H.act(s2, 'A', { type: 'cast', id: m2, free: true });
+  passUntil(s2, true);
+  if (!(s2.choices || []).length) return 'aucun choix au refus';
+  MT.Rules.action(s2, 'A', { type: 'choose', cid: s2.choices[0].cid, values: ['none'] });
+  passUntil(s2, false); MT.Rules.sba(s2);
+  if (H.zone(s2, b2) !== 'graveyard' || H.zone(s2, g2) !== 'graveyard') return 'refus : cartes exilées à tort';
+  if (s2.cards[m2].copyOf) return 'refus : copie appliquée à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
