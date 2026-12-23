@@ -6201,7 +6201,11 @@
   let dernierToucher = 0;
   // Instant du dernier déplacement réel de souris (les `mouseover` de synthèse après un tap n'en ont pas).
   let sourisBouge = 0;
+  let dernierPointerMove = 0;
   document.addEventListener('mousemove', (e) => { if (e.movementX || e.movementY) sourisBouge = Date.now(); }, { passive: true });
+  // Un vrai déplacement de souris/trackpad : les `pointerover` provoqués par un simple décalage de
+  // mise en page (ouverture d’une section, défilement) ne bougent pas le pointeur et sont ignorés.
+  document.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') dernierPointerMove = Date.now(); }, { passive: true });
   document.addEventListener('mouseover', (e) => {
     // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant (le survol simulé par le
     // navigateur après un appui long ne doit pas la refermer).
@@ -6215,6 +6219,19 @@
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     ouvrirApercu(e.target, e.clientX, e.clientY);
   });
+  // Liste du deck en format texte : toute la ligne est survolable (y compris le vide à droite du nom).
+  // On écoute pointerover (souris/pointeur uniquement) pour ne pas dépendre du garde-fou `sourisBouge`
+  // des survols simulés par iOS : entrer n'importe où dans la ligne ouvre l'aperçu de cette carte.
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    if (Date.now() - dernierPointerMove > 400) return;
+    const row = e.target.closest && e.target.closest('.dv-r[data-key]');
+    if (!row || !row.closest('#modal')) return;
+    if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
+    if (Date.now() - dernierToucher < 800) return;
+    if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
+    ouvrirApercu(row, e.clientX, e.clientY);
+  }, true);
   // iOS émet un `mousedown` de synthèse en relâchant un appui long : il refermait l'aperçu tout en
   // laissant le fond assombri (écran grisé, plus rien dessus). Au doigt, seule une nouvelle touche
   // referme — comme sur le fond `zoomBg`.
@@ -8431,7 +8448,7 @@
         }).join('')}` : '<div class="muted">Aucun combo reconnu dans le catalogue.</div>'}</div>
       </details>`;
       const anaSec = an && !edit ? `<details class="dv-sec dv-sec-ana" data-dvsec="ana"${secOpen('ana', 1)}>
-        <summary><span class="dv-sec-h"><span class="blk-title">📊 Analyse</span>${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="blk-title dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</span></summary>
+        <summary><span class="dv-sec-h"><span class="blk-title">📊 Analyse</span>${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</span></summary>
         <div class="dv-sec-c">
           <div class="dv-ana-c">
             <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
