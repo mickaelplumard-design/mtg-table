@@ -9880,7 +9880,7 @@
     ChooseType: ['Type', 'AILogic', 'InvalidTypes', 'ValidTypes', 'TypesFromDefined', 'Note'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ChoiceZone', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCreatureTypes', 'CloneZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'RememberLKI', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ForgetOnCast', 'ExileOnMoved', 'ImprintOnHost', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner', 'Unique', 'SetChosenNumber', 'ImprintCards', 'TargetType', 'Description'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional', 'ChoiceZone', 'ChoiceNum'], RemoveCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'AllCounters', 'AllCounterTypes', 'ValidZone', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], ExchangeLife: ['RememberOwnLoss'], AddTurn: ['NumTurns', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], ControlPlayer: ['Combat', 'Condition', 'ConditionOptionalPaid'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose', 'Amount', 'NoCall', 'HeadsSubAbility', 'TailsSubAbility', 'RememberNumber', 'RememberWinner', 'RememberLoser'], ChooseColor: ['TwoColors', 'OrColors'], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random', 'ChooseSubAbility', 'CantChooseSubAbility', 'Secretly'], ChooseNumber: ['Min', 'Max', 'ListTitle', 'ChooseAnyNumber', 'Secretly', 'RemoveChoices', 'Guesser', 'GuessWrong', 'GuessCorrect', 'RememberChosen'],
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed', 'RememberRevealedPlayer'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ForgetChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'RememberChanged'],
@@ -14002,7 +14002,7 @@
         } break;
         case 'Cleanup':
           if (me.copyPendChain) { me.copyPendChain = false; me.copyPending = false; } // The Mimeoplasm : la chaîne de remplacement d'arrivée est finie (un Clone a suivi, ou pas)
-          if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; me.fgMemP = []; }
+          if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; me.fgMemP = []; me.fgRemNum = []; }
           if (p.ClearImprinted) { const hsC = cardOf(me.id) || me; for (const oid of (hsC.fgImp || [])) { const oc = s.cards[oid]; if (oc && oc.mayPlay && oc.mayPlay.impHost === me.id) oc.mayPlay = null; } hsC.fgImp = []; } // Mimic Vat : les anciennes empreintes retournent au cimetière
           if (p.ClearChosenCard === 'True') { const bo = cardOf(me.id) || me; bo.chosenCards = []; bo.lkiChosen = null; } // Kamiz : la carte choisie n'est plus retenue
           if (p.ClearChosenColor === 'True') { const cc0 = cardOf(me.id) || me; cc0.chosenColor = null; cc0.chosenColors = null; } // Skrelv : la couleur choisie ne sert plus
@@ -16616,8 +16616,17 @@
           return;
         }
         case 'ChooseNumber': {
-          const lo = p.Min ? amt('Min') : 0, hi = p.Max ? amt('Max') : 20; const opts2 = []; for (let j = lo; j <= hi; j++) opts2.push(String(j));
-          addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : ${p.ListTitle || 'choisis un nombre'}`, opts2, { op: 'fgPick', what: 'number', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+          const lo = p.Min ? amt('Min') : 0, hi = p.Max ? amt('Max') : 20;
+          // « RemoveChoices$ Remembered » (The Toymaker's Trap) : les nombres déjà retenus par cette carte ne sont plus proposés
+          const remN = p.RemoveChoices && /^Remembered$/i.test(String(p.RemoveChoices).trim()) ? (me.fgRemNum || []) : [];
+          const opts2 = []; for (let j = lo; j <= hi; j++) if (!remN.includes(j)) opts2.push(String(j));
+          const gAll = []; for (let j = lo; j <= hi; j++) gAll.push(String(j));
+          if (!opts2.length) break; // tous les nombres ont déjà été choisis : rien ne se passe
+          addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : ${p.ListTitle || 'choisis un nombre'}`, opts2,
+            { op: 'fgPick', what: 'number', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null,
+              secret: p.Secretly === 'True', remChosen: p.RememberChosen === 'True',
+              guesser: /^Opponent$/i.test(String(p.Guesser || '').trim()) ? 'opp' : null,
+              gWrong: p.GuessWrong || null, gRight: p.GuessCorrect || null, gOpts: gAll }, it.key);
           return;
         }
         case 'ImmediateTrigger': { // capacité réflexive (« When you do, … ») : nouvelle capacité sur la pile, cibles choisies maintenant
@@ -27372,7 +27381,27 @@
         cps.forEach((cp) => { cp.targets = [{ id: z.id }]; cp.nT = 1; cp.needT = false; });
         L(s, ch.pid, `${pn(s, ch.pid)} choisit §0 pour la copie (§1).`, [z.key, ch.key]);
       }
-      if (o.what === 'number') { me.chosenNumber = parseInt(value, 10) || 0; L(s, ch.pid, `${pn(s, ch.pid)} choisit le nombre ${me.chosenNumber} (§0).`, [ch.key]); }
+      if (o.what === 'number') {
+        const num = parseInt(value, 10) || 0;
+        if (o.guess) { // « Guesser$ Opponent » (The Toymaker's Trap) : un adversaire devine, puis on révèle le nombre
+          if (!(ch.options || []).includes(String(num))) return false;
+          const secret = me.chosenNumber;
+          L(s, ch.pid, `${pn(s, ch.pid)} devine le nombre ${num} (§0).`, [ch.key]);
+          L(s, ch.pid, `${pn(s, ch.pid)} révèle le nombre choisi : ${secret}.`, [ch.key], 'sys');
+          me.chosenNumber = num; // « LifeAmount$ Count$ChosenNumber » = le nombre deviné (pas le secret)
+          const sub = num === secret ? o.gRight : o.gWrong;
+          if (sub && fe) forgeRun(s, o.it, fe.sc, sub, { me, src: me, lki: o.lki || [], ti: o.ti || 0, remP: ch.pid });
+          return true;
+        }
+        me.chosenNumber = num;
+        if (o.remChosen) me.fgRemNum = (me.fgRemNum || []).concat(num);
+        if (o.secret) L(s, ch.pid, `${pn(s, ch.pid)} choisit un nombre en secret (§0).`, [ch.key]);
+        else L(s, ch.pid, `${pn(s, ch.pid)} choisit le nombre ${me.chosenNumber} (§0).`, [ch.key]);
+        if (o.guesser === 'opp' && fe) {
+          const opp = living(s).filter((q) => q !== ch.pid && s.players[q] && !s.players[q].lost);
+          if (opp.length) addPick(s, opp[0], `${St().cardName(s, me)} : devine le nombre choisi`, o.gOpts || [], { op: 'fgPick', what: 'number', guess: true, it: o.it, srcId: o.srcId, lki: o.lki || [], ti: o.ti || 0, gWrong: o.gWrong, gRight: o.gRight }, ch.key);
+        }
+      }
       if (o.what === 'ring') { if (!s.cards[value] || zoneOf(s, value) !== 'battlefield') return false; ringBear(s, ch.pid, value); }
       if (o.what === 'door') { if (!doorOp(s, ch.pid, value)) return false; }
       if (o.what === 'readahead') { const k = parseInt(value, 10); if (!(k >= 1)) return false; me.counters = me.counters || {}; me.counters.lore = (me.counters.lore || 0) + k - 1; addCtr(s, me, 'lore', 1);

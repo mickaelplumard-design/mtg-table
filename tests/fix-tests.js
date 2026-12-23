@@ -58798,5 +58798,75 @@ t('The Mimeoplasm : exil de deux créatures du cimetière puis copie de l\'une a
   return true;
 });
 
+// The Toymaker's Trap : « At the beginning of your upkeep, secretly choose a number between 1 and 5
+// that hasn't been chosen. If you do, an opponent guesses which number you chose, then you reveal the
+// number you chose. If they guessed wrong, they lose life equal to the number they guessed and you draw
+// a card. If they guessed right, sacrifice CARDNAME. » — ChooseNumber Forge (Secretly, RemoveChoices$ Remembered,
+// Guesser$ Opponent, GuessWrong / GuessCorrect, RememberChosen) : le nombre secret n'est pas journalisé,
+// un adversaire devine, mauvais choix = il perd autant de PV que son nombre et on pioche, bon choix = sacrifice,
+// et le nombre déjà choisi n'est plus proposé au tour suivant.
+t("The Toymaker's Trap : nombre secret, devinette d'un adversaire, perte de vie + pioche si faux, sacrifice si juste", () => {
+  const mk = 'toymaker-test';
+  const SCRIPT = "Name:The Toymaker's Trap\n" +
+    "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigChooseNumber | TriggerDescription$ At the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses which number you chose, then you reveal the number you chose. If they guessed wrong, they lose life equal to the number they guessed and you draw a card. If they guessed right, sacrifice CARDNAME.\n" +
+    "SVar:TrigChooseNumber:DB$ ChooseNumber | Secretly$ True | Min$ 1 | Max$ 5 | RemoveChoices$ Remembered | Guesser$ Opponent | GuessWrong$ DBLoseLife | GuessCorrect$ DBSac | RememberChosen$ True\n" +
+    "SVar:DBLoseLife:DB$ LoseLife | Defined$ RememberedPlayer | LifeAmount$ Count$ChosenNumber | SubAbility$ DBDraw\n" +
+    "SVar:DBDraw:DB$ Draw\n" +
+    "SVar:DBSac:DB$ Sacrifice\n" +
+    "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | Static$ True | ValidCard$ Card.Self | Execute$ DBCleanup\n" +
+    "SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True";
+  const TXT = "At the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses which number you chose, then you reveal the number you chose. If they guessed wrong, they lose life equal to the number they guessed and you draw a card. If they guessed right, sacrifice CARDNAME.";
+  const db2 = Object.assign({}, db, { [mk]: { key: mk, name: "The Toymaker's Trap", nameFr: null, img: null, type: 'Enchantment', text: TXT, cost: '{2}{B}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'normal', forge: SCRIPT } });
+  const cov = MT.Rules.coverage(db2, mk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const passUntil = (s, stopChoices) => {
+    for (let g = 0; g < 20 && (s.stack || []).length; g++) {
+      if (stopChoices && (s.choices || []).length) return;
+      if ((s.choices || []).length) { H.answer(s); continue; }
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+  };
+  const setup = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+    for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+    const card = H.add(s, 'A', mk, 'battlefield');
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    passUntil(s, true);
+    return { s, card };
+  };
+  // Mauvais choix : A choisit 3 en secret, B devine 2 → B perd 2 PV, A pioche, la carte reste.
+  let { s, card } = setup();
+  let ch = (s.choices || [])[0];
+  if (!ch || ch.pid !== 'A' || (ch.options || []).join(',') !== '1,2,3,4,5') return 'choix du nombre par A absent/faux : ' + JSON.stringify((s.choices || []).map((c) => c.pid + ':' + (c.options || []).join('/')));
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '3' });
+  if (!s.log.some((l) => /choisit un nombre en secret/.test(l.msg))) return 'le nombre secret est dévoilé dans le journal';
+  ch = (s.choices || [])[0];
+  if (!ch || ch.pid !== 'B' || (ch.options || []).join(',') !== '1,2,3,4,5') return 'devinette de B absente/fausse : ' + JSON.stringify((s.choices || []).map((c) => c.pid + ':' + (c.options || []).join('/')));
+  if (s.log.some((l) => /révèle le nombre choisi/.test(l.msg))) return 'le nombre est révélé trop tôt';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, value: '2' });
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'B à ' + s.players.B.life + ' PV (18 attendus)';
+  if (s.players.A.life !== 20) return 'A à ' + s.players.A.life + ' PV (20 attendus)';
+  if (s.players.A.zones.library.length !== 5) return 'A bibliothèque à ' + s.players.A.zones.library.length + ' (5 attendues : 1 pioche)';
+  if (H.zone(s, card) !== 'battlefield') return 'carte partie à tort : ' + H.zone(s, card);
+  // Tour suivant (même partie) : le nombre 3 n'est plus proposé.
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  passUntil(s, true);
+  ch = (s.choices || [])[0];
+  if (!ch || (ch.options || []).join(',') !== '1,2,4,5') return 'options du tour suivant : ' + JSON.stringify((ch && ch.options) || null) + ' (1,2,4,5 attendues)';
+  // Bon choix : A choisit 3, B devine 3 → aucune perte de vie, aucune pioche, CARDNAME sacrifié.
+  ({ s, card } = setup());
+  ch = (s.choices || [])[0];
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '3' });
+  ch = (s.choices || [])[0];
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, value: '3' });
+  H.resolve(s);
+  if (s.players.B.life !== 20) return 'bonne devinette : B à ' + s.players.B.life + ' PV (20 attendus)';
+  if (s.players.A.zones.library.length !== 6) return 'bonne devinette : pioche à tort (' + s.players.A.zones.library.length + ')';
+  if (H.zone(s, card) !== 'graveyard') return 'bonne devinette : CARDNAME en ' + H.zone(s, card) + ' (cimetière attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
