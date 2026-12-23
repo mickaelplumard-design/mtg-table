@@ -2987,6 +2987,13 @@ html.txt-grand #modal .dv-up-s, html.txt-grand #modal .dv-loop-res, html.txt-gra
 /* Miniature au survol dans « Salles ouvertes » : le liseré dépasse de 2 px, on lui laisse
    de la place dans la ligne (sinon overflow:hidden du .grow le coupait en haut et en bas). */
 #roomsList li .grow:has(.cmdart) { padding: 3px 4px; margin: -3px -4px; }
+/* « Reprendre » dans les salles : sur iPhone portrait, seul le ▶️ reste pour élargir la place
+   des noms de joueurs (l'ordinateur garde le texte). */
+.rr-ico { display: none; }
+@media (max-width: 519px) {
+  #room #roomsList .rr-full { display: none; }
+  #room #roomsList .rr-ico { display: inline; line-height: 1; }
+}
 /* Boutons « Rejoindre » (liste et code) et « Créer la salle » : skin des choix actifs */
 #room #createBtn, #room #joinBtn,
 #room #roomsList li > button.small[data-rjoin] {

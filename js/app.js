@@ -1154,6 +1154,8 @@
     // l'annonce encore quelques secondes (sinon on voit une salle ouverte impossible à rejoindre).
     if (sallesFermees.size) rooms = (Array.isArray(rooms) ? rooms : []).filter((r) => !sallesFermees.has(String(r.code || '').toUpperCase()));
     rooms = rooms || [];
+    // Sur iPhone, « Reprendre » devient un simple ▶️ pour laisser plus de place aux noms des joueurs.
+    const lblReprendre = '<span class="rr-full">Reprendre</span><span class="rr-ico" aria-hidden="true">▶️</span>';
     const tips = new Map();
     const last = LS.get('mt.lastjoin', null);
     let saves = MT.Net.savedGames();
@@ -1335,7 +1337,7 @@
         needState: paused && (!st || playersTip.some((p) => p.bf === null)) });
       return `<li class="mine"><span class="grow"><b class="room-name" data-rtip="${esc(codeCle)}">${esc(g.code)}</b>
         <span class="muted">${who}</span></span>
-        <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''}${(paused && !cannotPlay) ? ' data-rrep="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
+        <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''}${(paused && !cannotPlay) ? ' data-rrep="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? lblReprendre : 'Rejoindre')}</button>
         ${(estHote || estAdmin) ? `<button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button>` : ''}</li>`;
     });
     // 2) Salles ouvertes par d'autres
@@ -1375,7 +1377,7 @@
         ${inGame
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
-          ? ((inPlayers || hostedByMe ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}${inPlayers ? ' data-rrep="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>` : '')
+          ? ((inPlayers || hostedByMe ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}${inPlayers ? ' data-rrep="1" title="Reprendre" aria-label="Reprendre"' : ''}>${inPlayers ? lblReprendre : 'Rejoindre'}</button>` : '')
             + (hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
           : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     });
@@ -1391,7 +1393,7 @@
     const pausedHere = pausedHereOk
       ? `<li class="here"><span class="grow"><b class="room-name" data-rtip="${esc(curCode)}">${esc(curCode)}</b>
         <span class="muted">${plTxtGame({ pl: plTxtJeu(V), code: curCode })}</span></span>
-        <button class="small primary" data-rreprendre="1" title="Reprendre la partie là où elle en était">Reprendre</button></li>` : '';
+        <button class="small primary" data-rreprendre="1" title="Reprendre la partie là où elle en était">${lblReprendre}</button></li>` : '';
     const rl = $('#roomsList');
     // La liste est bloquée à 4 salles ouvertes visibles (salles annoncées et mes parties sauvegardées,
     // hors salle où je suis déjà). Ma partie en pause dans la salle courante reste au-dessus sans
