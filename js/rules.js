@@ -2438,7 +2438,7 @@
       const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(?:Graveyard|Exile|Library|Hand|Command)(?:,(?:Graveyard|Exile|Library|Hand|Command))*$/.test(p.AffectedZone || '')
         && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
         && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|PayEnergy<\d+>|0|[WUBRG](?: ?[WUBRG])*)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
-        && /^(ActivePlayer|You)?$/.test(p.MayPlayPlayer || '') && /^(True)?$/.test(p.MayPlayIgnoreColor || '') && /^(True)?$/.test(p.MayPlayIgnoreType || '')
+        && /^(ActivePlayer|You|Card\.?Owner)?$/.test(p.MayPlayPlayer || '') && /^(True)?$/.test(p.MayPlayIgnoreColor || '') && /^(True)?$/.test(p.MayPlayIgnoreType || '')
         && (!p.MayPlaySnowIgnoreColor || (p.MayPlaySnowIgnoreColor === 'True' && p.MayPlay === 'True' && p.AffectedZone === 'Exile' && !p.MayPlayDontGrantZonePermissions))
         && (!p.ValidAfterStack || (/^Spell(\.[A-Za-z0-9+_]+)?$/.test(p.ValidAfterStack) && fgKnown('Card' + p.ValidAfterStack.replace(/^Spell/, '')))) && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar));
       const zkw = (p) => p.Mode === 'Continuous' && p.AddKeyword && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Condition', 'EffectZone', 'Description', 'CheckSVar', 'SVarCompare', '__desc']) && /^(Hand|Graveyard|Exile|Stack)(,(Hand|Graveyard|Exile|Stack))*$/.test(p.AffectedZone || '')
@@ -7103,7 +7103,10 @@
       for (const [o, fp, sc, j] of fgMays(s)) {
         if (!fp.MayPlay || !String(fp.AffectedZone || '').split(',').includes(ZN[loc.zone]) || (fp.Condition === 'PlayerTurn' && !my)) continue;
         // « During each player's turn, that player may play … » (Share the Spoils : MayPlayPlayer$ ActivePlayer)
-        if (o.ctrl !== pid && !(fp.MayPlayPlayer === 'ActivePlayer' && my)) continue;
+        // ou « Each player may play … cards they exiled with CARDNAME » (Uba Mask : MayPlayPlayer$ CardOwner : seul le
+        // PROPRIÉTAIRE de la carte la joue, même si c'est un autre joueur qui contrôle la source).
+        if (/^Card\.?Owner$/i.test(String(fp.MayPlayPlayer || ''))) { if (c.owner !== pid) continue; }
+        else if (o.ctrl !== pid && !(fp.MayPlayPlayer === 'ActivePlayer' && my)) continue;
         if (fp.MayPlayDontGrantZonePermissions === 'True') continue; // permission de zone déjà accordée ailleurs (le gratuit est traité par fgMayFree)
         if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c, liveCounters: loc.zone === 'exile' }))) continue;
         if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
@@ -31900,7 +31903,11 @@
   // Forge s'exécute à la place de la pioche (une seule carte remplacée, la pioche ne se remplace pas elle-même).
   function runDrawRep(s, o, ref, pid) {
     const sc = fgScript(s.db[o.copyOf || o.key], info(s.db, o).name); if (!sc) return false;
-    forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '', repChain: true }, sc, ref, { me: o, lki: [], ti: 0 });
+    // s.resSrc = la source pendant la chaîne : une carte exilée par le remplacement (Uba Mask, Dig → exil)
+    // est marquée « exilée avec CARDNAME » (exBy) comme elle l'est pendant la résolution d'un effet.
+    const keepSrc = s.resSrc; s.resSrc = o.id;
+    try { forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '', repChain: true }, sc, ref, { me: o, lki: [], ti: 0 }); }
+    finally { s.resSrc = keepSrc; }
     // Permission « ils peuvent la jouer ce tour-ci » (MayPlayPlayer$ CardOwner, Urabrask) posée APRÈS
     // le remplacement, sur la carte que la chaîne vient de mémoriser.
     const ml = o.mayLate;

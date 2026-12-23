@@ -58910,5 +58910,55 @@ t("The Toymaker's Trap : nombre secret, devinette d'un adversaire, perte de vie 
   return true;
 });
 
+// Uba Mask : « If a player would draw a card, that player exiles it face up instead. Each player may play lands
+// and cast spells from among cards they exiled with this artifact this turn. » — le remplacement de pioche
+// (déjà en place) doit marquer la carte « exilée avec CARDNAME » (exBy) et la statique MayPlay à
+// MayPlayPlayer$ CardOwner doit être reconnue et ouvrir le lancement au seul PROPRIÉTAIRE de la carte.
+t('Uba Mask : pioche remplacée par un exil, cartes exilées avec lui jouables par leur propriétaire ce tour-ci', () => {
+  const key = k('Uba Mask');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const uba = H.add(s, 'A', key, 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const island = H.add(s, 'B', k('Island'), 'library');
+  const hill = H.add(s, 'B', k('Hill Giant'), 'library');
+  H.add(s, 'B', k('Island'), 'library');
+  s.turn = { pid: 'B', n: 5, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  // 1. La pioche de B est remplacée : la carte du dessus part en exil, liée à Uba Mask.
+  const h0 = s.players.B.zones.hand.length;
+  MT.State._.draw(s, 'B', 1);
+  if (s.players.B.zones.hand.length !== h0) return 'B a pioché alors que sa pioche était remplacée';
+  if (H.zone(s, bears) !== 'exile') return 'la carte n’est pas partie en exil (' + H.zone(s, bears) + ')';
+  if (s.cards[bears].exBy !== uba) return 'lien ExiledWithSource absent';
+  // 2. B (propriétaire) peut lancer le sort exilé ; A (contrôleur d'Uba Mask) ne le peut pas.
+  s.players.B.pool = { W: 0, U: 0, B: 0, R: 0, G: 2, C: 0 };
+  const cb = MT.Rules.castCheck(s, 'B', bears);
+  if (!cb.ok) return 'B ne peut pas lancer sa carte exilée : ' + cb.why;
+  s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 2, C: 0 };
+  if (MT.Rules.castCheck(s, 'A', bears).ok) return 'A (contrôleur d’Uba Mask) peut lancer la carte exilée de B';
+  s.turn = { pid: 'B', n: 5, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bears }); H.resolve(s);
+  if (H.zone(s, bears) !== 'battlefield') return 'le sort exilé n’a pas été lancé (' + H.zone(s, bears) + ')';
+  // 3. Un terrain exilé de la même façon est jouable depuis l'exil par son propriétaire.
+  MT.State._.draw(s, 'B', 1);
+  if (H.zone(s, island) !== 'exile') return 'le terrain n’est pas parti en exil (' + H.zone(s, island) + ')';
+  const cl = MT.Rules.castCheck(s, 'B', island);
+  if (!cl.ok || !cl.land) return 'B ne peut pas jouer le terrain exilé : ' + cl.why;
+  H.act(s, 'B', { type: 'cast', id: island }); H.resolve(s);
+  if (H.zone(s, island) !== 'battlefield') return 'le terrain exilé n’arrive pas sur le champ de bataille';
+  // 4. « this turn » : la carte exilée ce tour-ci ne l'est plus au tour suivant.
+  MT.State._.draw(s, 'B', 1);
+  if (H.zone(s, hill) !== 'exile') return 'Hill Giant n’est pas parti en exil (' + H.zone(s, hill) + ')';
+  s.players.B.pool = { W: 0, U: 0, B: 0, R: 4, G: 0, C: 0 };
+  if (!MT.Rules.castCheck(s, 'B', hill).ok) return 'B ne peut pas lancer Hill Giant exilé ce tour-ci';
+  s.turn = { pid: 'B', n: 6, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  s.players.B.pool = { W: 0, U: 0, B: 0, R: 4, G: 0, C: 0 };
+  if (MT.Rules.castCheck(s, 'B', hill).ok) return 'B peut encore lancer la carte au tour suivant (« this turn »)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
