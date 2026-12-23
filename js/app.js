@@ -2683,7 +2683,7 @@
       if (o.disabled || o.value === 'all') continue;
       items.push({ label: o.textContent, cls: cur === o.value ? 'on' : '', fn: () => setDeckWho(o.value) });
     }
-    showMenu(r.left, r.bottom + 4, items);
+    showMenu(r.left, r.bottom + 4, items, true, 700);
   };
   // Après le dé : faire défiler la liste (sans bouger la page) pour montrer la ligne surlignée.
   function revealSelDeck() {
@@ -6941,7 +6941,8 @@
     if (zone === 'battlefield' && c.ctrl === PID && !c.hidden && !shiftDown) {
       const abs = abilityItems(id);
       if (abs.length === 1 && abs[0].mana) { tapForMana(id, e.clientX, e.clientY); return; }
-      if (abs.length) { const x = e.clientX, y = e.clientY; setTimeout(() => showMenu(x, y, [{ title: cname(c.key) }, ...abs, '-', { label: '✖ Annuler', cls: 'cancel', fn: () => {} }]), 0); return; }
+      // Menu stable : un rafraîchissement de l'état (action de l'autre joueur) ne doit pas le refermer.
+      if (abs.length) { const x = e.clientX, y = e.clientY; setTimeout(() => showMenu(x, y, [{ title: cname(c.key) }, ...abs, '-', { label: '✖ Annuler', cls: 'cancel', fn: () => {} }], true, 700), 0); return; }
     }
     if (zone === 'battlefield') {
       if (!(c.ctrl === PID || c.owner === PID)) return;
