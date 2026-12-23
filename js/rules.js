@@ -1517,6 +1517,11 @@
     }
     const val = (v) => { const x = String(sc.svar[v] || v || ''); let m; if ((m = x.match(/^ReplaceCount\$\w+\/(Twice|Thrice|HalfDown|HalfUp|Plus\.(\d+)|Plus\.([A-Za-z]\w*)|Times\.(\d+)|Minus\.(\d+))$/))) return /^Half/.test(m[1]) ? { keep: m[1] === 'HalfDown' ? 'down' : 'up' } : m[1] === 'Twice' ? { mult: 2 } : m[1] === 'Thrice' ? { mult: 3 } : m[4] ? { mult: +m[4] } : m[5] ? { minus: +m[5] } : m[3] ? (String(sc.svar[m[3]] || '') === 'Count$ChosenNumber' ? { plusChosen: true } : String(sc.svar[m[3]] || '') === 'Count$CardPower' ? { plusPow: true } : null) : { plus: +m[2] }; return null; };
     const okSpec = (v) => v == null || fgKnown(String(v).split(',').filter((a) => !/^(Emblem|Player)\b/.test(a.trim())).join(',') || 'Card');
+    // « The next time a black or red source of your choice would deal damage this turn, prevent that damage » (Penance) :
+    // règle de remplacement portée par un effet, visant la source choisie (ChosenCardStrict). Le corps
+    // (ChangeZone Self → Exile) retire seulement l'effet : le bouclier lui-même est posé par la branche Effect.
+    if (p.Event === 'DamageDone' && p.PreventionEffect === 'True' && only(['ValidSource', 'PreventionEffect']) && /ChosenCard/.test(p.ValidSource || '') && okSpec(p.ValidSource)
+      && body && body.DB === 'ChangeZone' && body.Destination === 'Exile' && /^(Self|EffectSource)$/.test(body.Defined || '')) return { k: 'dmg', prevent: true };
     // « If a creature would deal combat damage to CARDNAME, prevent that damage and put a +1/+1 counter on CARDNAME »
     // (Ironscale Hydra) : prévention avec un nombre FIXE de marqueurs sur la carte elle-même (PreventionEffect$ True,
     // AlwaysReplace$ True, ExecuteMode$ PerSource, ValidSource$ Creature, IsCombat$ True).
@@ -9076,6 +9081,13 @@
       }
     }
     const n0 = n; const prev = () => { fire(s, 'F:DamagePreventedOnce', { card: src, other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n0 }); return 0; };
+    // « La prochaine fois que la source choisie infligerait des blessures ce tour-ci, prévenez-les » (Penance) :
+    // bouclier posé sur la carte source, valable pour tout destinataire et consommé au premier événement.
+    if (!noPrev && src && src.fgSrcPrev && s.turn && src.fgSrcPrev.n === s.turn.n) {
+      delete src.fgSrcPrev;
+      L(s, srcCtrl, `🛡 Les blessures infligées par §0 sont prévenues (source choisie).`, src.key ? [src.key] : []);
+      return prev();
+    }
     if (!tgt.noCome && s.comeup && s.turn) {
       const sc0 = srcCtrl != null ? srcCtrl : (src && src.ctrl != null ? src.ctrl : null);
       const tc0 = tgt.id && s.cards[tgt.id];
@@ -15763,6 +15775,12 @@
               const ch = ((cardOf(me.id) || me).chosenCards || [])[0]; if (ch) srcShield(s, ctrl, ch, me.id, !!(b && b.DB === 'DealDamage' && b.Defined === 'ChosenCardController'), keep0); break; }
             const rrs = rps.map((x) => ({ fg: x, rp: fgRepl(sc, x, true) })).filter((x) => x.rp);
             if (rrs.length) {
+            if (!p.StaticAbilities && !p.Triggers && rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && !rp.ValidTarget) { // Penance : la prochaine fois que la source choisie infligerait des blessures ce tour-ci
+              const ch = ((cardOf(me.id) || me).chosenCards || [])[0];
+              if (ch && s.cards[ch]) { s.cards[ch].fgSrcPrev = { n: s.turn ? s.turn.n : 0, by: ctrl };
+                L(s, ctrl, `🛡 La prochaine fois que §0 infligerait des blessures ce tour-ci, elles seront prévenues.`, [s.cards[ch].key]); }
+              break;
+            }
               const id = 'c' + s.nextId++; const n0 = s.turn ? s.turn.n : 0;
               // « … that would be dealt to you this turn » sans Duration$ (Riot Control) : sans ça l'effet
               // restait pour toujours et prévenait toutes les blessures jusqu'à la fin de la partie.
@@ -22810,7 +22828,6 @@
       [/^that permanent's controller may sacrifice a land of their choice$/i, () => { const c = tCard() || (it.ctxId && s.cards[it.ctxId]); const q = c ? c.ctrl : anyPid(); if (q) { const l = bfCards(s).find((x) => x.ctrl === q && isType(s.db, x, 'Land')); if (l) St().moveCard(s, q, l.id, { zone: 'graveyard' }, true); } }],
       [/^the next artifact creature spell and the next Spacecraft spell you cast this turn have undaunted$/i, () => {}],
       [/^the next red or green creature spell you cast this turn can be cast without paying its mana cost$/i, () => {}],
-      [/^the next time a black or red source of your choice would deal damage this turn, prevent that damage$/i, () => {}],
       [/^the next time that creature would deal combat damage this turn, prevent that damage$/i, () => {}],
       [/^they block this turn if able$/i, () => {}],
       [/^they exile a nonland card from their graveyard$/i, () => { const q = anyPid(); if (!q) return true; const id = s.players[q].zones.graveyard.find((x) => s.cards[x] && !isType(s.db, s.cards[x], 'Land')); if (id) St().moveCard(s, q, id, { zone: 'exile' }, true); }],
@@ -25791,6 +25808,13 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'putLibCost') { // coût « Put a card from your hand on top of your library » (Penance) : rappelle l'activation
+      const src0 = s.cards[o.id]; if (!src0 || zoneOf(s, o.id) !== 'battlefield' || !s.players[ch.pid]) return true;
+      if (!s.cards[value] || !(((s.players[ch.pid].zones || {}).hand) || []).includes(value)) return false;
+      s.choices = s.choices.filter((x) => x !== ch); // la question est consommée : sinon l'activation se croit en attente (pending)
+      action(s, ch.pid, { type: 'activate', id: o.id, idx: o.idx, x: o.x, putLibId: value, putLibDone: true });
+      return true;
+    }
     if (o.op === 'fgExchTgt') { // cible d'un échange choisi par un autre joueur (ExchangeControl | TargetingPlayer$)
       if (!(ch.options || []).includes(value)) return false;
       const a = s.cards[o.aId], b = s.cards[value];
@@ -29606,6 +29630,14 @@
     if (!n) return null;
     return { k: m[2].includes('/') ? m[2] : m[2].toLowerCase(), n };
   }
+  // Coût « Put a card from your hand on top of your library » (Forge PutCardToLibFromHand<1/0/Card>, Penance)
+  const putLibCostOf = (cost) => {
+    const c0 = String(cost || '').trim();
+    const m = /^put (a|an|one|two|three|\d+) cards? from your hand on top of your library$/i.exec(c0) || /^PutCardToLibFromHand<(\d+)\//i.exec(c0);
+    if (!m) return null;
+    const n = /^\d+$/.test(m[1]) ? +m[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[m[1].toLowerCase()] || 0;
+    return n ? { n } : null;
+  };
   // 702.167 Craft : matériaux acceptés selon la formulation (« one or more creatures », « nonland cards with activated abilities »…)
   function craftMatOk(s, o, craft) {
     const mats = String((craft && craft.mats) || '').toLowerCase();
@@ -29832,6 +29864,9 @@
       if (!srcN) return { ok: false, why: `Il faut ${ab.sacName} sur le champ de bataille pour payer ce coût.` };
       if (fgStat(s, 'CantSacrifice', { card: srcN, cost: true })) return { ok: false, why: `${ab.sacName} ne peut pas être sacrifié(e).` };
     }
+    { const pl = putLibCostOf(ab0 && ab0.cost); // « Put a card from your hand on top of your library » (coût)
+      if (pl && !opts.force && !opts.putLibDone && (((s.players[pid] || {}).zones || { hand: [] }).hand || []).length < pl.n)
+        return { ok: false, why: `Il faut ${pl.n} carte(s) en main pour activer §0.` }; }
     // « Unattach an Equipment from CARDNAME » : il faut un équipement attaché
     // (opts.x != null : le coût a déjà été payé — l'aptitude repart après le choix de l'équipement à détacher)
     if (/unattach an equipment/i.test(ab.cost || '') && opts.x == null && !bfCards(s).some((o) => o.attachedTo === id && /\bEquipment\b/.test(info(s.db, o).type || '')))
@@ -30554,6 +30589,14 @@
             a.gyCostDone = true;
           }
         }
+        // Coût « Put a card from your hand on top of your library » (PutCardToLibFromHand, Penance) : la carte est
+        // choisie avant de payer ; répondre rappelle l'activation avec putLibId.
+        if (putLibCostOf(ab.cost) && a.putLibId == null) {
+          const handIds = ((s.players[pid].zones || {}).hand || []).slice();
+          if (!handIds.length) { warn(s, pid, `Il faut une carte en main pour payer le coût de §0.`, [c.key]); return true; }
+          addPick(s, pid, `${St().cardName(s, c)} : choisis une carte de ta main à mettre au-dessus de ta bibliothèque (coût).`, handIds, { op: 'putLibCost', id: c.id, idx: a.idx, x: a.x }, c.key, 0, handIds.map((x) => St().cardName(s, s.cards[x])));
+          return true;
+        }
         // Coût « Unattach an Equipment from CARDNAME » avec PLUSIEURS équipements : le choix se fait AVANT
         // le paiement, sinon le {N} était payé deux fois (une fois avant le choix, une fois après).
         if (/unattach an equipment/i.test(ab.cost || '') && a.x == null) {
@@ -30650,6 +30693,14 @@
           const meEx = s.cards[c.id] || c; meEx.fgExCards = exAll;
           L(s, pid, `§0 : ${chosenEx.length} permanent(s) exilé(s)${fgExCost.self ? ' avec la source' : ''} (coût).`, [c.key], 'sys');
           paid.push(`${chosenEx.length + (fgExCost.self ? 1 : 0)} exilé(s)`);
+        }
+        if (putLibCostOf(ab.cost) && a.putLibId != null) { // paiement du coût « une carte de la main au-dessus de la bibliothèque »
+          const hc = s.cards[a.putLibId]; const P2 = s.players[pid];
+          if (hc && P2 && ((P2.zones || {}).hand || []).includes(a.putLibId)) {
+            St().moveCard(s, pid, a.putLibId, { zone: 'library' }, true);
+            L(s, pid, `${pn(s, pid)} met §0 au-dessus de sa bibliothèque (coût).`, [hc.key], 'sys');
+            paid.push('1 carte au-dessus de la bibliothèque');
+          }
         }
         if (ab.tap) tapSet(s, c, true);
         { // Coût « Tap X untapped <type> you control » : on engage vraiment les X permanents choisis (Hazel, Aryel…)

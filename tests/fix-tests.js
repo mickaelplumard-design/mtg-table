@@ -57710,5 +57710,50 @@ t('Friday — Outpace Oblivion : Defined$ Player.!MaxSpeed (2 blessures à chaqu
   return true;
 });
 
+t('Friday : Penance — coût (carte de la main au-dessus de la bibliothèque), source rouge choisie, blessures prévenues', () => {
+  const key = k('Penance'), srcKey = k("Dáin's Company"), bearKey = k('Grizzly Bears');
+  const s = H.game(db);
+  const pen = H.add(s, 'A', key, 'battlefield');
+  const handCard = H.add(s, 'A', k('Forest'), 'hand');
+  const red = H.add(s, 'B', srcKey, 'battlefield');
+  const bear = H.add(s, 'B', bearKey, 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: pen, idx: 0 });
+  const ch1 = (s.choices || [])[0];
+  if (!ch1) return 'le coût « une carte de la main au-dessus de la bibliothèque » n’est pas demandé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch1.cid, value: handCard });
+  if (s.players.A.zones.library[0] !== handCard) return 'la carte choisie n’est pas allée au-dessus de la bibliothèque';
+  if (s.players.A.zones.hand.includes(handCard)) return 'la carte est restée en main après le paiement';
+  H.pickValue = red; H.resolve(s); H.pickValue = null;
+  MT.Rules.dealDamage(s, s.cards[red], 'B', { pid: 'A' }, 4, false);
+  if (s.players.A.life !== 20) return 'les blessures de la source rouge choisie n’ont pas été prévenues : ' + s.players.A.life + ' PV';
+  MT.Rules.dealDamage(s, s.cards[bear], 'B', { pid: 'A' }, 2, false);
+  if (s.players.A.life !== 18) return 'une autre source aurait été prévenue : ' + s.players.A.life + ' PV';
+  MT.Rules.dealDamage(s, s.cards[red], 'B', { pid: 'A' }, 4, false);
+  if (s.players.A.life !== 14) return 'le bouclier n’a pas été consommé : ' + s.players.A.life + ' PV';
+  return true;
+});
+
+t('Friday : Penance — refus sans carte en main, sources rouge/noire seulement', () => {
+  const s = H.game(db);
+  const pen = H.add(s, 'A', k('Penance'), 'battlefield');
+  const green = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const red = H.add(s, 'B', k("Dáin's Company"), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  const chk0 = MT.Rules.activateCheck(s, 'A', pen, 0, {});
+  if (chk0.ok) return 'capacité activable sans carte en main pour payer le coût';
+  const handCard = H.add(s, 'A', k('Forest'), 'hand');
+  H.act(s, 'A', { type: 'activate', id: pen, idx: 0 });
+  const ch1 = (s.choices || [])[0];
+  if (!ch1) return 'coût non demandé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch1.cid, value: handCard });
+  for (let i = 0; i < 20 && (s.stack || []).length && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const chS = (s.choices || [])[0];
+  if (!chS) return 'aucun choix de source proposé';
+  if (!(chS.options || []).includes(red)) return 'la source rouge n’est pas proposée';
+  if ((chS.options || []).includes(green)) return 'une source verte est proposée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
