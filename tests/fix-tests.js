@@ -58428,5 +58428,82 @@ t('Bello sans Forge : anime les permanents admissibles et fait piocher une fois 
   return true;
 });
 
+
+// Whiskervale Forerunner : Vaillant (Forge « Valiant$ True » = première fois chaque tour que la créature devient la
+// cible d'un sort ou d'une capacité du joueur) → PeekAndReveal 5 → ChooseCard (créature de valeur de mana ≤ 3) →
+// ChangeZone sur le champ de bataille si c'est ton tour (ConditionPlayerTurn$ True + Optional$ True), sinon en main ;
+// le reste au-dessous de la bibliothèque. Avant : le déclencheur partait du texte et lâchait trois ✋.
+t('Whiskervale Forerunner : Vaillant — regarde 5, révèle une créature ≤ 3, la met sur le champ de bataille (ton tour) ou en main, le reste au-dessous', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'whiskervale-test';
+  db2[key] = { key, name: 'Whiskervale Forerunner', nameFr: null, img: null, type: 'Creature — Mouse Bard',
+    text: "Valiant — Whenever this creature becomes the target of a spell or ability you control for the first time each turn, look at the top five cards of your library. You may reveal a creature card with mana value 3 or less from among them. You may put it onto the battlefield if it's your turn. If you don't put it onto the battlefield, put it into your hand. Put the rest on the bottom of your library in a random order.",
+    cost: '{3}{W}', cmc: 4, power: '3', toughness: '4', loyalty: null, layout: 'normal', faces: null,
+    forge: "Name:Whiskervale Forerunner\nT:Mode$ BecomesTarget | ValidTarget$ Card.Self | ValidSource$ SpellAbility.YouCtrl | TriggerZones$ Battlefield | Valiant$ True | Execute$ TrigPeekAndReveal | TriggerDescription$ Valiant — Whenever CARDNAME becomes the target of a spell or ability you control for the first time each turn, look at the top five cards of your library. You may reveal a creature card with mana value 3 or less from among them. You may put it onto the battlefield if it's your turn. If you don't put it onto the battlefield, put it into your hand. Put the rest on the bottom of your library in a random order.\nSVar:TrigPeekAndReveal:DB$ PeekAndReveal | Defined$ You | PeekAmount$ 5 | NoReveal$ True | RememberPeeked$ True | SubAbility$ PickOne\nSVar:PickOne:DB$ ChooseCard | Defined$ You | Amount$ 1 | ChoiceTitle$ Choose a creature card to reveal | Choices$ Card.Creature+cmcLE3+IsRemembered | ChoiceZone$ Library | Reveal$ True | SubAbility$ DBChangeZoneBattlefield\nSVar:DBChangeZoneBattlefield:DB$ ChangeZone | Origin$ Library | Destination$ Battlefield | Defined$ ChosenCard | ConditionPlayerTurn$ True | ConditionDefined$ Remembered | ConditionPresent$ Card.ChosenCard | ConditionCompare$ EQ1 | Optional$ True | SubAbility$ DBChangeZoneHand\nSVar:DBChangeZoneHand:DB$ ChangeZone | Defined$ ChosenCard | Origin$ Library | Destination$ Hand | ConditionDefined$ Remembered | ConditionPresent$ Card.ChosenCard+inZoneBattlefield | ConditionCompare$ EQ0 | SubAbility$ DBRestRandomOrder\nSVar:DBRestRandomOrder:DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Library | Destination$ Library | LibraryPosition$ -1 | RandomOrder$ True | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearChosenCard$ True | ClearRemembered$ True" };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // Partie : le Forerunner est ciblé par un Lightning Bolt du joueur A. Bibliothèque (dessus = 1re posée) :
+  // Grizzly Bears (2/2, cmc 2, candidat), Island, Hill Giant (cmc 4, écarté), Grizzly Bears, Island.
+  const jeu = (yes, tourB, deux) => {
+    const s = H.game(db2);
+    if (tourB) s.turn = { pid: 'B', n: 3, step: 'main1' };
+    const wy = H.add(s, 'A', key, 'battlefield');
+    H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
+    H.add(s, 'A', k('Hill Giant'), 'library'); H.add(s, 'A', k('Island'), 'library');
+    H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const lancer = () => {
+      const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+      H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+      const it = s.stack[s.stack.length - 1];
+      H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: wy }] });
+    };
+    lancer();
+    for (let g = 0; g < 30 && (s.stack.length || (s.choices || []).length); g++) {
+      if ((s.choices || []).length) {
+        const ch = s.choices[0];
+        if (ch.kind === 'multi') { const it = (ch.items || []).find((x) => (s.db[s.cards[x.v].key] || {}).name === 'Grizzly Bears'); H.multiValues = it ? [it.v] : []; }
+        else if (ch.kind === 'ask') H.yes = yes;
+        const n = JSON.stringify(s.choices); H.answer(s); if (JSON.stringify(s.choices) === n) s.choices.shift();
+        continue;
+      }
+      const p = s.prio ? s.prio.pid : 'A'; H.act(s, p, { type: 'pass' });
+    }
+    H.yes = true; H.multiValues = null;
+    if (deux) { // même tour : deuxième ciblage → pas de nouveau déclenchement (Vaillant = 1re fois par tour)
+      s.prio = { pid: 'A', passed: [] };
+      lancer();
+      for (let g = 0; g < 20 && (s.stack.length || (s.choices || []).length); g++) {
+        if ((s.choices || []).length) { const ch = s.choices[0]; if (ch.kind === 'multi') H.multiValues = []; const n = JSON.stringify(s.choices); H.answer(s); if (JSON.stringify(s.choices) === n) s.choices.shift(); continue; }
+        const p = s.prio ? s.prio.pid : 'A'; H.act(s, p, { type: 'pass' });
+      }
+      H.multiValues = null;
+    }
+    return s;
+  };
+  const nomDe = (s, ids) => ids.map((id) => (s.db[s.cards[id].key] || {}).name);
+  // 1. Ton tour, accepté : Grizzly Bears sur le champ de bataille, aucune carte en main, 4 cartes au-dessous.
+  const s1 = jeu(true, false, false);
+  if (!nomDe(s1, s1.players.A.zones.battlefield).includes('Grizzly Bears')) return 'ton tour : le Grizzly Bears n’est pas arrivé sur le champ de bataille';
+  if (s1.players.A.zones.hand.length) return 'ton tour : la main n’est pas vide';
+  if (s1.players.A.zones.library.length !== 4) return 'ton tour : bibliothèque à ' + s1.players.A.zones.library.length + ' (4 attendues)';
+  // Le déclencheur a bien tourné par Forge (aucun ✋ dans le journal).
+  if (H.log(s1, 40).some((l) => /✋/.test(l))) return 'des ✋ subsistent : ' + JSON.stringify(H.log(s1, 40).filter((l) => /✋/.test(l)));
+  // 2. Ton tour, refusé : la carte va en main.
+  const s2 = jeu(false, false, false);
+  if (!nomDe(s2, s2.players.A.zones.hand).includes('Grizzly Bears')) return 'refus : le Grizzly Bears n’est pas en main';
+  if (nomDe(s2, s2.players.A.zones.battlefield).includes('Grizzly Bears')) return 'refus : la carte est quand même arrivée en jeu';
+  // 3. Tour adversaire : pas de mise sur le champ de bataille, la carte va en main.
+  const s3 = jeu(true, true, false);
+  if (!nomDe(s3, s3.players.A.zones.hand).includes('Grizzly Bears')) return 'tour adverse : la carte n’est pas en main';
+  if (nomDe(s3, s3.players.A.zones.battlefield).includes('Grizzly Bears')) return 'tour adverse : mise en jeu interdite (ConditionPlayerTurn)';
+  if (s3.players.A.zones.library.length !== 4) return 'tour adverse : bibliothèque à ' + s3.players.A.zones.library.length + ' (4 attendues)';
+  // 4. Deux ciblages le même tour : un seul déclenchement.
+  const s4 = jeu(true, false, true);
+  const decl = H.log(s4, 60).filter((l) => /Capacité déclenchée de Whiskervale Forerunner/.test(l)).length;
+  if (decl !== 1) return 'deux ciblages le même tour → ' + decl + ' déclenchement(s) (1 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

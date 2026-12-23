@@ -368,7 +368,7 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'TriggerController', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders', 'ValidDefender',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'CounterAmount', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment', 'Alone', 'FirstTime']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'CounterAmount', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'OneOff', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ExcludedDestinations', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment', 'Alone', 'FirstTime', 'Valiant']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
@@ -9816,7 +9816,7 @@
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
   const FG_BASE = ['ModeCost', 'ActivationZone', 'ThisDefinedAndTgts', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'UnlessAI', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'TargetsWithSameController', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
-    'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionNotPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'CheckSVar', 'SVarCompare', 'IsPresent',
+    'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionNotPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'ConditionPlayerTurn', 'ConditionPlayerDefined', 'ConditionPlayerContains', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentDefined', 'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'PlayerTurn', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation', 'ReduceCost', 'Boast', 'Exhaust', 'Announce', 'XMax'];
   // >>> ATTRACTIONS-DEBUT (généré par tools/forge-attractions.js depuis Forge, GPLv3 — ne pas éditer à la main)
   const FG_ATTRACTIONS = {
@@ -24141,7 +24141,7 @@
         const doOnce = /do this only once each turn/i.test(t.text) || (t.fg && t.fg.ResolvedLimit === '1');
         const onceK = ev + '|' + t.cond;
         if (doOnce) { if ((c.onceT || {})[onceK] === s.turn.n) continue; }
-        else if (/triggers only once each turn|for the first time each turn/i.test(t.text)) { c.onceT = c.onceT || {}; if (c.onceT[onceK] === s.turn.n) continue; c.onceT[onceK] = s.turn.n; }
+        else if (/triggers only once each turn|for the first time each turn/i.test(t.text) || (t.fg && t.fg.Valiant === 'True')) { c.onceT = c.onceT || {}; if (c.onceT[onceK] === s.turn.n) continue; c.onceT[onceK] = s.turn.n; }
         const once = doOnce ? { id: c.id, k: onceK, may: !!t.fgOpt || /\byou may\b/i.test(t.text) } : null;
         found.push({ c, t, once });
         if (!c.emblem) for (let k = fgHarm(s, c, t, ev, ctx); k > 0; k--) found.push({ c, t, once });
