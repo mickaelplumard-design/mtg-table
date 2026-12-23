@@ -57487,5 +57487,115 @@ t('Friday : Nightshade Assassin — révéler n’importe quel nombre de cartes 
   return true;
 });
 
+// Friday : Moonshae Pixie — mécanique déjà couverte (SVar Forge PlayerCountOpponents$HasProperty
+// wasDealtCombatDamageThisTurn + aventure). Vérifie le nombre de cartes piochées à l'arrivée selon les
+// adversaires réellement blessés au combat ce tour-ci (0, 1 ou 2), et la moitié Aventure (vol + exil).
+t('Friday : Moonshae Pixie — pioche égale aux adversaires blessés au combat, aventure vol + exil', () => {
+  const mpK = 'x:moonshae-pixie-temoin';
+  const mpCard = {
+    key: mpK, name: 'Moonshae Pixie', type: 'Creature — Faerie // Instant — Adventure',
+    text: 'Flying\nWhen this creature enters, draw cards equal to the number of opponents who were dealt combat damage this turn.\n//\nUp to three target creatures gain flying until end of turn. (Then exile this card. You may cast the creature later from exile.)',
+    textFr: null, cost: '{3}{U}', cmc: 4, power: '2', toughness: '2', layout: 'adventure',
+    faces: [{ name: 'Moonshae Pixie', type: 'Creature — Faerie', cost: '{3}{U}', text: 'Flying\nWhen this creature enters, draw cards equal to the number of opponents who were dealt combat damage this turn.', power: '2', toughness: '2' },
+      { name: 'Pixie Dust', type: 'Instant — Adventure', cost: '{1}{U}', text: 'Up to three target creatures gain flying until end of turn.' }],
+    forge: 'Name:Moonshae Pixie\nK:Flying\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDraw | TriggerDescription$ When CARDNAME enters, draw cards equal to the number of opponents who were dealt combat damage this turn.\n'
+      + 'SVar:TrigDraw:DB$ Draw | NumCards$ X\nSVar:X:PlayerCountOpponents$HasPropertywasDealtCombatDamageThisTurn\nAlternateMode:Adventure\nALTERNATE\n'
+      + 'Name:Pixie Dust\nA:SP$ Pump | TargetMin$ 0 | TargetMax$ 3 | KW$ Flying | ValidTgts$ Creature | TgtPrompt$ Select up to three target creatures | SpellDescription$ Up to three target creatures gain flying until end of turn.\n',
+  };
+  const db2 = Object.assign({}, db, { [mpK]: mpCard });
+  const cov = MT.Rules.coverage(db2, mpK);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const run = (damaged) => {
+    const s = H.game3(db2);
+    for (let i = 0; i < 6; i++) H.add(s, 'A', k('Island'), 'library');
+    s.players.A.pool = { U: 4 };
+    if (damaged.includes('B')) s.players.B.cmbT = { n: s.turn.n, by: { x: 1 } };
+    if (damaged.includes('C')) s.players.C.cmbT = { n: s.turn.n, by: { y: 2 } };
+    const pix = H.add(s, 'A', mpK, 'hand');
+    H.act(s, 'A', { type: 'cast', id: pix });
+    H.resolve(s, 80);
+    return 6 - s.players.A.zones.library.length;
+  };
+  if (run('') !== 0) return 'aucun adversaire blessé : ' + run('') + ' carte(s) piochée(s) (0 attendue)';
+  if (run('B') !== 1) return 'un adversaire blessé : ' + run('B') + ' carte(s) piochée(s) (1 attendue)';
+  if (run('BC') !== 2) return 'deux adversaires blessés : ' + run('BC') + ' carte(s) piochée(s) (2 attendues)';
+  // Moitié Aventure : jusqu'à trois créatures gagnent le vol, la carte part à l'exil, puis se relance
+  const s = H.game3(db2);
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Island'), 'library');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b3 = H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { U: 6 };
+  s.players.B.cmbT = { n: s.turn.n, by: { x: 1 } };
+  const pix = H.add(s, 'A', mpK, 'hand');
+  H.act(s, 'A', { type: 'cast', id: pix, half: 1 });
+  const sid = s.stack[s.stack.length - 1] && s.stack[s.stack.length - 1].sid;
+  if (!sid || s.stack[s.stack.length - 1].kind !== 'spell') return 'aventure : sort absent de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid, targets: [{ id: b1 }, { id: b2 }, { id: b3 }] });
+  H.resolve(s, 80);
+  if (H.zone(s, pix) !== 'exile') return 'aventure : carte en ' + H.zone(s, pix) + ' (exil attendu)';
+  if (!MT.Rules.kwOf(s, s.cards[b1]).flying || !MT.Rules.kwOf(s, s.cards[b2]).flying || !MT.Rules.kwOf(s, s.cards[b3]).flying) return 'aventure : vol manquant sur une des trois créatures';
+  const chk = MT.Rules.castCheck(s, 'A', pix);
+  if (!chk.ok) return 'créature non relançable depuis l’exil : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: pix });
+  H.resolve(s, 80);
+  if (H.zone(s, pix) !== 'battlefield') return 'créature relancée non arrivée en jeu : ' + H.zone(s, pix);
+  return true;
+});
+
+// Friday : correction — aventure dont le sort ne se résout pas (toutes cibles illégales ou contrecarré) :
+// la carte au cimetière redevient une carte de CRÉATURE (elle ne garde pas la demi-face Aventure, Instant).
+t('Friday : correction — aventure interrompue : la carte au cimetière reprend sa face de créature', () => {
+  const mpK = 'x:moonshae-pixie-corr';
+  const mpCard = {
+    key: mpK, name: 'Moonshae Pixie', type: 'Creature — Faerie // Instant — Adventure',
+    text: 'Flying\nWhen this creature enters, draw cards equal to the number of opponents who were dealt combat damage this turn.\n//\nUp to three target creatures gain flying until end of turn. (Then exile this card. You may cast the creature later from exile.)',
+    textFr: null, cost: '{3}{U}', cmc: 4, power: '2', toughness: '2', layout: 'adventure',
+    faces: [{ name: 'Moonshae Pixie', type: 'Creature — Faerie', cost: '{3}{U}', text: 'Flying\nWhen this creature enters, draw cards equal to the number of opponents who were dealt combat damage this turn.', power: '2', toughness: '2' },
+      { name: 'Pixie Dust', type: 'Instant — Adventure', cost: '{1}{U}', text: 'Up to three target creatures gain flying until end of turn.' }],
+    forge: 'Name:Moonshae Pixie\nK:Flying\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDraw | TriggerDescription$ When CARDNAME enters, draw cards equal to the number of opponents who were dealt combat damage this turn.\n'
+      + 'SVar:TrigDraw:DB$ Draw | NumCards$ X\nSVar:X:PlayerCountOpponents$HasPropertywasDealtCombatDamageThisTurn\nAlternateMode:Adventure\nALTERNATE\n'
+      + 'Name:Pixie Dust\nA:SP$ Pump | TargetMin$ 0 | TargetMax$ 3 | KW$ Flying | ValidTgts$ Creature | TgtPrompt$ Select up to three target creatures | SpellDescription$ Up to three target creatures gain flying until end of turn.\n',
+  };
+  const db2 = Object.assign({}, db, { [mpK]: mpCard });
+  const check = (s, pix, cas) => {
+    if (H.zone(s, pix) !== 'graveyard') return cas + ' : carte en ' + H.zone(s, pix) + ' (cimetière attendu)';
+    const c = s.cards[pix], inf = MT.Rules.info(db2, c);
+    if (!MT.Rules.isCreature(db2, c)) return cas + ' : carte du cimetière non reconnue créature (' + inf.type + ' — ' + inf.name + ')';
+    if (c.half) return cas + ' : demi-face restée collée à la carte au cimetière (half=' + c.half + ')';
+    return true;
+  };
+  // 1) cible devenue illégale avant la résolution : le sort ne se résout pas
+  let s = H.game3(db2);
+  s.players.A.pool = { U: 6 };
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  let pix = H.add(s, 'A', mpK, 'hand');
+  H.act(s, 'A', { type: 'cast', id: pix, half: 1 });
+  let it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'spell') return 'aventure : sort absent de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { id: bear }, 9, false); MT.Rules.sba(s);
+  H.resolve(s, 80);
+  let r = check(s, pix, 'cible illégale');
+  if (r !== true) return r;
+  // 2) contresort : la carte va au cimetière, face créature
+  s = H.game3(db2);
+  s.players.A.pool = { U: 6 };
+  pix = H.add(s, 'A', mpK, 'hand');
+  H.act(s, 'A', { type: 'cast', id: pix, half: 1 });
+  const hsp = s.stack.find((x) => x.cardId === pix);
+  const cs = H.add(s, 'B', k('Counterspell'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  MT.Rules.action(s, 'B', { type: 'cast', id: cs, free: true }, 'A');
+  const csi = s.stack.find((x) => x.key === k('Counterspell'));
+  if (!hsp || !csi) return 'contresort ou aventure absent de la pile';
+  MT.Rules.action(s, 'B', { type: 'setTargets', sid: csi.sid, targets: [{ sid: hsp.sid }] });
+  H.resolve(s, 120);
+  r = check(s, pix, 'contresort');
+  if (r !== true) return r;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
