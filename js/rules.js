@@ -9743,7 +9743,7 @@
     Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn', 'Reveal'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'ExcessSVar', 'ExcessDamage', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'DividerOnResolution', 'ReplaceDyingDefined', 'TargetingPlayer', 'DamageMap', 'TargetsAtRandom', 'CardChoices', 'PlayerChoices', 'Condition'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled', 'Imprint', 'Mode', 'ShowMilledCards'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum', 'KWChoice', 'RememberObjects', 'AIManaPref'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration', 'SharedKeywordsZone', 'SharedRestrictions', 'PumpZone'],
-    PutCounter: ['ETB', 'Placer', 'Chooser', 'TargetingPlayer', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator', 'RememberCostMana'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
+    PutCounter: ['ETB', 'Placer', 'Chooser', 'TargetingPlayer', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterNumPerDefined', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'PowerUp', 'Bolster', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut', 'RememberCards', 'RememberAmount', 'ChoiceAmount', 'MinChoiceAmount', 'Mandatory', 'DividedAsYouChoose', 'PutOnDefined', 'OnlyNewKind', 'TriggeredCounterMap', 'UniqueType', 'RandomType', 'Activator', 'RememberCostMana'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut', 'RememberCards', 'TriggeredCounterMap', 'UniqueType', 'RandomType'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'TokenRemembered', 'ImprintTokens', 'RememberSource', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount', 'AtEOT', 'AtEOTCondition', 'AtEOTDesc'], // jeton-aura attaché à la cible (Scriv, the Obligator) ; AtEOT$ Sacrifice (Chandra, Acolyte of Flame) ; AtEOT$ Exile conditionnel (Tilonalli's Summoner)
     Destroy: ['NoRegen', 'RememberLKI', 'RememberDestroyed', 'RememberTargets', 'ForgetOtherTargets', 'TargetsWithDefinedController', 'Condition', 'ConditionOptionalPaid'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden', 'ValidDescription'],
@@ -11612,6 +11612,8 @@
       if (api === 'Reveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || (p.RevealDefined && !FG_DEF.test(p.RevealDefined)) || (!p.RevealValid && !p.RevealDefined && p.Random !== 'True' && !(p.NumCards && p.ValidTgts && /^(Opponent|Player[.]Opponent|Player|You|Targeted)$/.test(String(p.ValidTgts)) && fgAmountOk(sc, p.NumCards))))) return 'révéler';
       if (api === 'SkipPhase' && (!(p.Step === 'Draw' || p.Step === 'Untap' || /^(BeginCombat|Main)$/.test(p.Phase || '')) || !/^(EndOfTurn)?$/.test(p.Duration || ''))) return 'sauter ' + (p.Phase || p.Step);
       if (api === 'PutCounter' && p.Monstrosity != null && (p.CounterType || !fgAmountOk(sc, p.Monstrosity))) return 'monstruosité';
+      if (api === 'PutCounter' && p.Bolster != null && (p.CounterType || !fgAmountOk(sc, p.Bolster) || p.Monstrosity != null)) return 'renfort ' + p.Bolster;
+      if (api === 'PutCounter' && p.RememberCards != null && p.RememberCards !== 'True') return 'param PutCounter.RememberCards';
       if (api === 'PeekAndReveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || !fgAmountOk(sc, p.PeekAmount) || (p.ImprintRevealed != null && p.ImprintRevealed !== 'True'))) return 'regard';
       if (api === 'CopySpellAbility' && p.Controller && !/^(You|TriggeredActivator|NonTriggeredCardController)$/.test(p.Controller)) return 'copie contrôleur';
       if (api === 'CopySpellAbility' && ((p.SetPower != null && !fgAmountOk(sc, p.SetPower)) || (p.SetToughness != null && !fgAmountOk(sc, p.SetToughness)) || (p.AddTypes && !/^[A-Za-zÀ-ÿ' -]+( & [A-Za-zÀ-ÿ' -]+)*$/.test(String(p.AddTypes))))) return 'copie modifiée';
@@ -11739,7 +11741,7 @@
   function fgEntry(s, it) {
     const c = (it.kind === 'spell' ? s.cards[it.cardId] : s.cards[it.srcId]) || (it.fgCardSnap && it.fgCardSnap.id === it.srcId ? it.fgCardSnap : null);
     if (!c || !c.key) return null;
-    const i = info(s.db, c); const sd = (it.fgSrcKey || (c.emblem && c.fgKey) || null) && s.db[it.fgSrcKey || c.fgKey]; let sc = sd ? fgScript(sd, sd.name) : fgScript(txtDb(s.db, c), i.name); if (!sc) return null;
+    const i = info(s.db, c); const faceN = (c.emblem && c.fgFace) || i.name; const sd = (it.fgSrcKey || (c.emblem && c.fgKey) || null) && s.db[it.fgSrcKey || c.fgKey]; let sc = sd ? fgScript(sd, sd.name) : fgScript(txtDb(s.db, c), faceN); if (!sc) return null;
     let ref = null, opt = false, desc = '';
     if (it.fgRef) { ref = it.fgRef; opt = !!it.fgOpt; desc = it.fgDesc || ''; // déclencheur immédiat (ImmediateTrigger) : la sous-capacité Execute
       // La carte s'est transformée pendant la résolution (« convert Ratchet. When you do, … ») : elle est déjà sur
@@ -13418,6 +13420,18 @@
             for (const c of cards('Self').filter(onBf)) { if (c.monstrous) continue; const got = addCtr(s, c, '+1/+1', amt('Monstrosity')); c.monstrous = true;
               L(s, ctrl, `§1 devient monstrueux/monstrueuse : ${got} marqueur(s) +1/+1 (§0).`, [me.key, c.key]); fire(s, 'F:BecomeMonstrous', { card: c, pid: c.ctrl }); }
             break;
+          }
+          if (p.Bolster != null) { // Renfort N (PutCounter | Bolster$ N) : la créature d'endurance la plus faible
+            const nB = amt('Bolster'); const cre = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x));
+            if (!cre.length || !nB) break;
+            const tv = (x) => { const q = pt(s, x); return (Number(q.t) || 0); };
+            const min = Math.min(...cre.map(tv)), cands = cre.filter((x) => tv(x) === min);
+            const putB = (id) => { const c2 = s.cards[id]; if (!c2) return; const got = addCtr(s, c2, '+1/+1', nB);
+              if (p.RememberCards === 'True') me.fgMem = (me.fgMem || []).concat([id]); // RememberCards$ True : le nœud suivant lit Defined$ Remembered
+              L(s, ctrl, `${pn(s, ctrl)} met ${got} marqueur(s) +1/+1 sur §0 (renfort).`, [c2.key], 'sys'); };
+            if (cands.length === 1) { putB(cands[0].id); break; }
+            addPick(s, ctrl, `Renfort ${nB} : créature d'endurance la plus faible (${min})`, cands.map((x) => x.id), { op: 'fgBolster', n: nB, mem: p.RememberCards === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, cands.map((x) => St().cardName(s, x)));
+            return;
           }
           // « PutCounter | Defined$ Remembered » sur une carte retenue EN EXIL (Taigam : quatre marqueurs temps
           // sur le sort exilé). Les cartes du champ de bataille gardent le chemin habituel.
@@ -15317,7 +15331,7 @@
               const sub = (String(q).match(/SubAbility\$ (\w+)/) || [])[1]; return sub ? hasSp(sub, d0 + 1) : false; };
             if (it.ctxId && s.cards[it.ctxId] && hasSp(tp.Execute, 0) && !mem.includes(it.ctxId)) mem.push(it.ctxId); }
           const tr = { ev: 'F:' + tp.Mode, fg: tp, f: {}, cond: '', eff: tp.TriggerDescription, text: tp.TriggerDescription, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription };
-          s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: p.ThisTurn === 'True' ? 'turn' : null, n: n0, once: true, from: p.NextTurn === 'True' ? n0 + 1 : 0 }, fgTrig: [tr], fgMem: mem, fgMemP: memP.length ? memP : undefined, selfId: me.selfId || me.id, fgKey: it.fgSrcKey || null, counters: {}, mods: [], kwTemp: {} };
+          s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: p.ThisTurn === 'True' ? 'turn' : null, n: n0, once: true, from: p.NextTurn === 'True' ? n0 + 1 : 0 }, fgTrig: [tr], fgMem: mem, fgMemP: memP.length ? memP : undefined, selfId: me.selfId || me.id, fgKey: it.fgSrcKey || null, fgFace: info(s.db, me).name, counters: {}, mods: [], kwTemp: {} };
           s.fgEmb = (s.fgEmb || []).concat(id);
           break;
         }
@@ -27020,6 +27034,13 @@
       return true;
     }
     if (o.op === 'bolster') { const c2 = s.cards[value]; if (!c2 || zoneOf(s, value) !== 'battlefield') return false; addCtr(s, c2, '+1/+1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} met ${o.n || 1} marqueur(s) +1/+1 sur §0 (renfort).`, [c2.key], 'sys'); return true; }
+    if (o.op === 'fgBolster') { // Renfort Forge (PutCounter | Bolster$) avec égalité : la créature choisie, puis la suite de la chaîne
+      const c2 = s.cards[value]; if (!c2 || zoneOf(s, value) !== 'battlefield') return false;
+      const got = addCtr(s, c2, '+1/+1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} met ${got} marqueur(s) +1/+1 sur §0 (renfort).`, [c2.key], 'sys');
+      const me = s.cards[o.srcId]; if (me && o.mem) me.fgMem = (me.fgMem || []).concat([value]);
+      if (o.rest && me) { const fe = fgEntry(s, o.it); if (fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
+      return true;
+    }
     if (o.op === 'selfSacOpt') { // « you may sacrifice it. If you do, … » : le coût optionnel d'un déclencheur
       if (/^none$/.test(String(value))) { ch.restText = null; const me0 = s.cards[o.src]; if (me0) L(s, ch.pid, `§0 n'est pas sacrifié(e) : « If you do » ne s'applique pas.`, [me0.key], 'sys'); return true; }
       const c = s.cards[value]; if (!c || zoneOf(s, value) !== 'battlefield' || c.ctrl !== ch.pid || fgStat(s, 'CantSacrifice', { card: c })) return false;

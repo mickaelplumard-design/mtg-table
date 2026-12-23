@@ -57755,5 +57755,94 @@ t('Friday : Penance — refus sans carte en main, sources rouge/noire seulement'
   return true;
 });
 
+// Friday — Optimus Prime, Hero : Forge PutCounter | Bolster$ (renfort, RememberCards$ True), DelayedTrigger
+// sur Card.IsTriggerRemembered, conversion différée (SetState Transform) et retour transformé depuis le cimetière.
+const optKey = 'x:optimus-prime-hero';
+const optFront = "More Than Meets the Eye {2}{U}{R}{W} (You may cast this card converted for {2}{U}{R}{W}.)\nAt the beginning of each end step, bolster 1. (Choose a creature with the least toughness among creatures you control and put a +1/+1 counter on it.)\nWhen Optimus Prime dies, return it to the battlefield converted under its owner's control.";
+const optBack = "Living metal (During your turn, this Vehicle is also a creature.)\nTrample\nWhenever you attack, bolster 2. The chosen creature gains trample until end of turn. When that creature deals combat damage to a player this turn, convert Optimus Prime.";
+const optForge = [
+  'Name:Optimus Prime, Hero',
+  'K:More Than Meets the Eye:2 U R W',
+  'T:Mode$ Phase | Phase$ End of Turn | TriggerZones$ Battlefield | Execute$ TrigBolster | TriggerDescription$ At the beginning of each end step, bolster 1. (Choose a creature with the least toughness among creatures you control and put a +1/+1 counter on it.)',
+  'SVar:TrigBolster:DB$ PutCounter | Bolster$ 1',
+  'T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigReturn | TriggerDescription$ When NICKNAME dies, return it to the battlefield converted under its owner\'s control.',
+  'SVar:TrigReturn:DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Battlefield | Transformed$ True',
+  'AlternateMode:DoubleFaced',
+  'ALTERNATE',
+  'Name:Optimus Prime, Autobot Leader',
+  'K:Living metal',
+  'K:Trample',
+  'T:Mode$ AttackersDeclared | AttackingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigBolster | TriggerDescription$ Whenever you attack, bolster 2. The chosen creature gains trample until end of turn. When that creature deals combat damage to a player this turn, convert NICKNAME.',
+  'SVar:TrigBolster:DB$ PutCounter | Bolster$ 2 | RememberCards$ True | SubAbility$ DBPump',
+  'SVar:DBPump:DB$ Pump | Defined$ Remembered | KW$ Trample | SubAbility$ DBDelayedTrigger',
+  'SVar:DBDelayedTrigger:DB$ DelayedTrigger | Mode$ DamageDone | RememberObjects$ Remembered | ValidSource$ Card.IsTriggerRemembered | ValidTarget$ Player | CombatDamage$ True | ThisTurn$ True | Execute$ TrigConvert | TriggerDescription$ When that creature deals combat damage to a player this turn, convert NICKNAME.',
+  'SVar:TrigConvert:DB$ SetState | Mode$ Transform | SubAbility$ DBCleanup',
+  'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True'
+].join('\n');
+const optDb = Object.assign({}, db, { [optKey]: { key: optKey, name: 'Optimus Prime, Hero // Optimus Prime, Autobot Leader', nameFr: null, img: null,
+  type: 'Legendary Artifact Creature — Robot // Legendary Artifact — Vehicle', text: optFront + '\n//\n' + optBack, textFr: null,
+  cost: '{3}{U}{R}{W}', cmc: 6, power: '4', toughness: '8', layout: 'transform',
+  faces: [{ name: 'Optimus Prime, Hero', nameFr: null, type: 'Legendary Artifact Creature — Robot', cost: '{3}{U}{R}{W}', text: optFront, power: '4', toughness: '8' },
+    { name: 'Optimus Prime, Autobot Leader', nameFr: null, type: 'Legendary Artifact — Vehicle', cost: '', text: optBack, power: '6', toughness: '8' }], forge: optForge } });
+
+t('Friday — Optimus Prime, Hero : More Than Meets the Eye (coût converti), métal vivant, mort → revient transformé', () => {
+  const cov = MT.Rules.coverage(optDb, optKey);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  // 1) coût converti et arrivée face verso
+  let s = H.game(optDb); s.phase = 'game';
+  const opt = H.add(s, 'A', optKey, 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[opt]);
+  const optAltIdx = alts.findIndex((a) => a.back);
+  if (optAltIdx < 0 || alts[optAltIdx].cost !== '{2}{U}{R}{W}') return 'coût converti absent : ' + JSON.stringify(alts.map((a) => a.cost));
+  s.players.A.pool = { C: 2, U: 1, R: 1, W: 1 };
+  H.act(s, 'A', { type: 'cast', id: opt, hAlt: optAltIdx });
+  H.resolve(s);
+  if (H.zone(s, opt) !== 'battlefield' || !s.cards[opt].back) return 'arrivée convertie attendue : zone=' + H.zone(s, opt) + ' back=' + !!s.cards[opt].back;
+  MT.Rules.sba(s);
+  if (!MT.Rules.isCreature(optDb, s.cards[opt])) return 'métal vivant : créature attendue pendant son tour';
+  if (!MT.Rules.kwOf(s, s.cards[opt]).trample) return 'piétinement absent de la face verso';
+  s.turn.pid = 'B'; s.turn.step = 'main1'; MT.Rules.sba(s);
+  if (MT.Rules.isCreature(optDb, s.cards[opt])) return 'métal vivant : le Véhicule ne doit pas être une créature au tour adverse';
+  // 2) mort face recto : revient transformée
+  s = H.game(optDb); s.phase = 'game';
+  const o2 = H.add(s, 'A', optKey, 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[o2], 'A', s.cards[o2], 20, false);
+  MT.Rules.sba(s); H.resolve(s);
+  if (H.zone(s, o2) !== 'battlefield' || !s.cards[o2].back) return 'retour transformé attendu : zone=' + H.zone(s, o2) + ' back=' + !!s.cards[o2].back;
+  return true;
+});
+
+t('Friday — Optimus Prime : renfort 2 à l’attaque, transformation aux blessures, renfort 1 de fin de tour', () => {
+  // 1) face verso : attaque seule → renfort 2 sur elle-même, puis blessures au joueur → conversion
+  let s = H.game(optDb); s.phase = 'game';
+  const opt = H.add(s, 'A', optKey, 'battlefield'); s.cards[opt].back = true; s.cards[opt].sick = false;
+  s.turn.pid = 'A'; s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  MT.Rules.sba(s);
+  MT.Rules.action(s, 'A', { type: 'attack', id: opt, def: 'B' }, 'A');
+  MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+  H.resolve(s);
+  if (((s.cards[opt].counters || {})['+1/+1'] || 0) !== 2) return 'renfort 2 attendu sur Optimus : ' + JSON.stringify(s.cards[opt].counters);
+  if (!(s.fgEmb || []).length) return 'déclencheur différé (conversion aux blessures) absent';
+  s.turn.step = 'combat'; s.combat.blockers = {}; s.combat.blocked = {}; s.combat.pw = {}; s.combat.attackers = { [opt]: 'B' };
+  const pvB = s.players.B.life;
+  MT.Rules._combatDamage(s, false); MT.Rules.sba(s); H.resolve(s);
+  if (s.players.B.life >= pvB) return 'aucune blessure au joueur B : ' + s.players.B.life;
+  if (s.cards[opt].back) return 'conversion attendue après les blessures de combat (face recto)';
+  // 2) face recto : fin de tour, renfort 1 sur la créature d'endurance la plus faible
+  s = H.game(optDb); s.phase = 'game';
+  const o2 = H.add(s, 'A', optKey, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  if (((s.cards[bear].counters || {})['+1/+1'] || 0) !== 1) return 'renfort 1 attendu sur Grizzly Bears : ' + JSON.stringify(s.cards[bear].counters);
+  if (((s.cards[giant].counters || {})['+1/+1'] || 0) !== 0) return 'renfort 1 posé sur Hill Giant (3/3) à tort';
+  if (((s.cards[o2].counters || {})['+1/+1'] || 0) !== 0) return 'renfort 1 posé sur Optimus (4/8) à tort';
+  if (s.log.some((l) => l.kind === 'manual')) return '✋ présent : ' + JSON.stringify(s.log.filter((l) => l.kind === 'manual').map((l) => l.msg));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
