@@ -155,6 +155,7 @@ const listBug = db.prepare('SELECT pseudo, desc, ctx, at FROM bugs WHERE at >= ?
 const insCartes = db.prepare('INSERT INTO cartes (pseudo, deck, json, at) VALUES (?, ?, ?, ?)');
 const listCartes = db.prepare('SELECT pseudo, deck, json, at FROM cartes WHERE at >= ? ORDER BY at DESC LIMIT 200');
 
+const getDeck = db.prepare('SELECT json FROM decks WHERE id = ?');
 const putDeck = db.prepare(`INSERT INTO decks (id, author, v, deleted, json, updated_at)
   VALUES (?, ?, ?, ?, ?, ?)
   ON CONFLICT(id) DO UPDATE SET author = decks.author, v = excluded.v, deleted = excluded.deleted,
@@ -1051,6 +1052,41 @@ function nomDeckFr(nom) {
   deckFrCache.set(s, res);
   return res;
 }
+// Un deck renommé garde son historique : les parties déjà enregistrées sous l'ancien nom
+// du même auteur sont réécrites vers le nouveau nom (fusion dans les stats « Par deck »).
+// Si un autre deck actif du même auteur porte encore l'ancien nom, on ne touche à rien.
+function baseAuteur(x) { return String(x == null ? '' : x).replace(/\s*\(admin\)\s*$/i, '').trim().toLowerCase(); }
+function fusionnerStatsRenommage(oldDeck, newDeck) {
+  if (!oldDeck || !newDeck || oldDeck.deleted || newDeck.deleted) return 0;
+  const oldName = String(oldDeck.name == null ? '' : oldDeck.name).trim();
+  const newName = String(newDeck.name == null ? '' : newDeck.name).trim();
+  if (!oldName || !newName || oldName === newName) return 0;
+  const auteur = baseAuteur(oldDeck.author);
+  if (!auteur || auteur !== baseAuteur(newDeck.author)) return 0;
+  try {
+    for (const r of db.prepare('SELECT id, json FROM decks WHERE deleted = 0').all()) {
+      if (r.id === newDeck.id) continue;
+      let d; try { d = JSON.parse(r.json); } catch (e) { continue; }
+      if (!d || d.deleted) continue;
+      if (baseAuteur(d.author) === auteur && String(d.name == null ? '' : d.name).trim() === oldName) return 0;
+    }
+  } catch (e) { return 0; }
+  let modifiees = 0;
+  try {
+    const rows = db.prepare('SELECT id, decks FROM games').all();
+    const maj = db.prepare('UPDATE games SET decks = ? WHERE id = ?');
+    for (const g of rows) {
+      let dk; try { dk = JSON.parse(g.decks); } catch (e) { continue; }
+      if (!dk || typeof dk !== 'object' || Array.isArray(dk)) continue;
+      let change = false;
+      for (const k of Object.keys(dk)) {
+        if (baseAuteur(k) === auteur && String(dk[k] == null ? '' : dk[k]).trim() === oldName) { dk[k] = newName; change = true; }
+      }
+      if (change) { maj.run(JSON.stringify(dk), g.id); modifiees++; }
+    }
+  } catch (e) { /* stats indisponibles : le renommage du deck reste enregistré */ }
+  return modifiees;
+}
 function agreger(lignes) {
   const hist = [];
   const pstats = Object.create(null); // un pseudo ne peut pas heriter de Object.prototype
@@ -1437,7 +1473,7 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
     try { b = JSON.parse(await corps(req, MAX_DECKS)); } catch (e) { return refus(res, e); }
     const list = b && Array.isArray(b.decks) ? b.decks.slice(0, 200) : null;
     if (!list) return envoyer(res, 400, { ok: false, err: 'decks attendus' });
-    const now = Date.now(); let mis = 0;
+    const now = Date.now(); let mis = 0, renommes = 0;
     for (const d of list) {
       if (!d || typeof d.id !== 'string' || d.id.length > 64 || !Number.isFinite(d.v)) continue;
       // Les identifiants reels sont « d<horodatage>… » : on ignore les decks de test des sondes
@@ -1447,9 +1483,14 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
       if (!d.deleted && (!Array.isArray(d.cards) || !d.db || typeof d.db !== 'object')) continue;
       const json = JSON.stringify(d);
       if (json.length > MAX_DECK) continue;
-      mis += putDeck.run(d.id, champ(d.author, 40) || null, Math.round(d.v), d.deleted ? 1 : 0, json, now).changes;
+      const oldRow = getDeck.get(d.id);
+      const changes = putDeck.run(d.id, champ(d.author, 40) || null, Math.round(d.v), d.deleted ? 1 : 0, json, now).changes;
+      mis += changes;
+      if (changes && oldRow && !d.deleted) {
+        try { const old = JSON.parse(oldRow.json); if (old && old.id === d.id) renommes += fusionnerStatsRenommage(old, d); } catch (e) { /* ancien json illisible */ }
+      }
     }
-    return envoyer(res, 200, { ok: true, mis });
+    return envoyer(res, 200, { ok: true, mis, renommes });
   }
 
   if (req.method === 'GET' && url.pathname === '/api/decks') {

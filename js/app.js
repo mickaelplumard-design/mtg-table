@@ -2455,7 +2455,7 @@
         const r = cbtn.getBoundingClientRect();
         showMenu(r.left, r.bottom + 4, GC_COLOR_OPTS.map(([v, l]) => ({ html: gcColorHTML(v), cls: gcState.color === v ? 'on' : '', fn: () => {
           gcState.color = v; const b = $('#gcColorBtn'); if (b) { b.innerHTML = gcColorHTML(v); b.classList.toggle('fil-on', v !== 'all'); } renderGCList_();
-        } })));
+        } })), true, 700);
         return;
       }
       // Au doigt (iPhone), toucher la miniature ouvre l'aperçu comme le survol sur ordinateur
@@ -3476,8 +3476,23 @@
   // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
   function deckEditSave(patch) {
     if (!modal || modal.type !== 'deckView') return;
+    const avant = MT.Lib.get(modal.deck.id);
     const nd = MT.Lib.update(modal.deck.id, patch);
     if (!nd) { toast('Impossible de modifier ce deck.'); return; }
+    if (patch && patch.name && avant && avant.name !== nd.name) {
+      // Historique local de cet appareil (utilisé sans serveur) : même fusion que côté serveur.
+      try {
+        const auteur = String(avant.author || '').trim();
+        const hist = LS.get('mt.hist', []);
+        let change = false;
+        if (auteur) for (const h of hist) {
+          if (h && h.d && h.d[auteur] === avant.name) { h.d[auteur] = nd.name; change = true; }
+        }
+        if (change) LS.set('mt.hist', hist);
+      } catch (e) { /* jamais bloquant */ }
+      // Le serveur fusionne les parties du même auteur à la réception du deck : recharger les stats ensuite.
+      setTimeout(() => { if (MT.StatsSrv && typeof MT.StatsSrv.load === 'function') MT.StatsSrv.load().catch(() => {}); }, 800);
+    }
     if (net && net.shareDecks) net.shareDecks([nd]);
     modal.deck = nd; renderModal();
   }
@@ -3994,7 +4009,7 @@
       ...PCTR.map(([k]) => { const lab = { poison: 'Poison', xp: 'Expérience', energy: 'Énergie', rad: 'Rad', ticket: 'Tickets' }[k]; return deltaRow(`${k === 'poison' ? '🟢' : PCTR_IC[k]} ${lab}`, lab, (d) => actM(k === 'poison' ? { type: 'poison', pid: q, d } : { type: 'pctr', pid: q, k, d })); }),
       ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => deltaRow(`⚔ Blessure ${cname(c.key)} (${(p && p.cmdBy && p.cmdBy[c.id]) || 0}/21)`, 'Blessure de commandant', (d) => actM({ type: 'cmdDmg', pid: q, cid: c.id, d }))) : []),
       '-', ...playerStatusItems(q)];
-    showMenu(x, y, [{ title: (p ? p.name + ' — ' + p.life + ' PV' : 'Marqueurs') }, ...corr(rows)]);
+    showMenu(x, y, [{ title: (p ? p.name + ' — ' + p.life + ' PV' : 'Marqueurs') }, ...corr(rows)], true, 700);
   }
   // Statuts de partie d'un joueur (monarque, initiative…) : le même bloc dans son bandeau PV et son menu joueur.
   function playerStatusItems(q) {
@@ -4678,7 +4693,7 @@
           html: `${f.land ? '🌍 Jouer le terrain' : '✨ Lancer'} « ${esc(f.nm)} » (${vers})${f.cost ? ' ' + manaTxt(f.cost) : ''}`,
           fn: () => tryCast(id, Object.assign({}, opts, { back }))
         });
-        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, row(f0, 'recto', false), row(f1, 'verso', true)]), 0);
+        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, row(f0, 'recto', false), row(f1, 'verso', true)], true, 700), 0);
         return;
       }
       if (!cf.ok && cr.ok) opts.back = true;
@@ -4691,7 +4706,7 @@
       const ok = R().castCheck(shim(), PID, id, Object.assign({}, opts)).ok;
       if (!ok) { act({ type: 'special', id, kind: 'cycling' }); return; }
       const isLand = /\bLand\b/.test(faceD.type || '');
-      setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: isLand ? '🌍 Jouer le terrain' : '✨ Lancer le sort', fn: () => tryCast(id, Object.assign({}, opts, { noCycle: true })) }, { label: cycleLabel(cm), fn: () => act({ type: 'special', id, kind: 'cycling' }) }]), 0);
+      setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: isLand ? '🌍 Jouer le terrain' : '✨ Lancer le sort', fn: () => tryCast(id, Object.assign({}, opts, { noCycle: true })) }, { label: cycleLabel(cm), fn: () => act({ type: 'special', id, kind: 'cycling' }) }], true, 700), 0);
       return;
     }
     const cost = String(faceD.cost || '');
@@ -4712,7 +4727,7 @@
         && R().specialCheck(shim(), PID, id, m.k).ok);
       if (sp.length === 1) { act({ type: 'special', id, kind: sp[0].k }); return; }
       if (sp.length > 1) {
-        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...sp.map((m) => ({ label: m.k === 'ninjutsu' ? `🥷 Ninjutsu ${m.cost}` : `🔮 Prédire (${m.cost})`, fn: () => act({ type: 'special', id, kind: m.k }) }))]), 0);
+        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...sp.map((m) => ({ label: m.k === 'ninjutsu' ? `🥷 Ninjutsu ${m.cost}` : `🔮 Prédire (${m.cost})`, fn: () => act({ type: 'special', id, kind: m.k }) }))], true, 700), 0);
         return;
       }
       toast(chk.why + ' (⚡ Forcé, ou Maj maintenue, pour le faire quand même)'); return;
@@ -4729,7 +4744,7 @@
         for (const x of h.cands.slice(0, 8))
           items.push({ label: `🩸 ${PICKV[h.pick] || 'Choisir'} ${cname(V.cards[x].key)} à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, pick: x, castAlt: true })) });
       }
-      if (items.length > 1) { setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; }
+      if (items.length > 1) { setTimeout(() => showMenu(ptr.x, ptr.y, items, true, 700), 0); return; }
     }
     // Aventure : le double-clic (geste naturel) doit demander « créature » ou « aventure »
     if (chk.ok && d.layout === 'adventure' && d.faces && d.faces[1] && opts.half == null) {
@@ -4739,7 +4754,7 @@
         const n0 = d.faces[0].nameFr || d.faces[0].name, n1 = d.faces[1].nameFr || d.faces[1].name;
         setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) },
           { label: `Lancer « ${n0} » (créature)`, fn: () => tryCast(id, Object.assign({}, opts, { half: 0 })) },
-          { label: `🗺 Lancer l’aventure « ${n1} » ${d.faces[1].cost || ''}`, html: `🗺 Lancer l’aventure « ${esc(n1)} » ${manaTxt(d.faces[1].cost || '')}`, fn: () => tryCast(id, Object.assign({}, opts, { half: 1 })) }]), 0);
+          { label: `🗺 Lancer l’aventure « ${n1} » ${d.faces[1].cost || ''}`, html: `🗺 Lancer l’aventure « ${esc(n1)} » ${manaTxt(d.faces[1].cost || '')}`, fn: () => tryCast(id, Object.assign({}, opts, { half: 1 })) }], true, 700), 0);
         return;
       }
       if (advOk && !creOk) opts.half = 1;
@@ -4749,7 +4764,7 @@
     const km = k0 && { 1: k0[2], multi: k0[1] === 'Multikicker', lbl: k0[1] === 'Offspring' ? 'progéniture' : 'kicker' };
     if (km && km.multi && chk.ok) { const r = prompt(`Multikicker ${km[1]} : combien de fois ?`, 0); if (r == null) return; opts.kick = Math.max(0, parseInt(r, 10) || 0) || false; }
     else if (km && chk.ok && R().castCheck(shim(), PID, id, Object.assign({}, opts, { kick: true })).ok) {
-      setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: 'Avec ' + km.lbl, html: `✨ Avec ${km.lbl} (+${manaTxt(km[1])})`, fn: () => tryCast(id, Object.assign({}, opts, { kick: true })) }, { label: 'Sans ' + km.lbl, fn: () => tryCast(id, Object.assign({}, opts, { kick: false })) }]), 0);
+      setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: 'Avec ' + km.lbl, html: `✨ Avec ${km.lbl} (+${manaTxt(km[1])})`, fn: () => tryCast(id, Object.assign({}, opts, { kick: true })) }, { label: 'Sans ' + km.lbl, fn: () => tryCast(id, Object.assign({}, opts, { kick: false })) }], true, 700), 0);
       return;
     }
     // Coût additionnel facultatif (blight, waterbend, révéler un Dragon, Defiler of Vigor)
@@ -4757,7 +4772,7 @@
     if (ocs.length) { const items = [{ title: cname(c.key) }];
       for (const o of ocs) { if (o.k === 'reveal') { for (const x of o.cands.slice(0, 12)) items.push({ label: `Avec ${o.lab} : ${cname(V.cards[x].key)}`, fn: () => tryCast(id, Object.assign({}, opts, { opt: o.k, optPick: x })) }); }
         else if (R().castCheck(shim(), PID, id, Object.assign({}, opts, { opt: o.k })).ok) items.push({ label: `Avec ${o.lab}`, fn: () => tryCast(id, Object.assign({}, opts, { opt: o.k })) }); }
-      if (items.length > 1) { items.push({ label: 'Sans coût additionnel', fn: () => tryCast(id, Object.assign({}, opts, { opt: false })) }); setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; } }
+      if (items.length > 1) { items.push({ label: 'Sans coût additionnel', fn: () => tryCast(id, Object.assign({}, opts, { opt: false })) }); setTimeout(() => showMenu(ptr.x, ptr.y, items, true, 700), 0); return; } }
     // Sort à modes (Tiered, « Choisissez un mode », Spree, Entwine, modes conditionnels…) : choisir le mode AVANT de payer,
     // après le kicker / le coût additionnel (certains modes dépendent de « si le sort a été kické / si le coût a été payé »).
     if (opts.modeSel == null && chk.ok && R().castModeChoices) {
@@ -4766,7 +4781,7 @@
       const okC = mc && mc.choices ? mc.choices.filter((x) => x.ok) : [];
       if (okC.length > 1) {
         const lab = (x) => { const suf = x.cost ? ' (' + x.cost + ')' : ''; let s2 = x.label || ''; if (suf && s2.endsWith(suf) && s2.slice(0, -suf.length).includes(x.cost)) s2 = s2.slice(0, -suf.length); return s2; };
-        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...okC.map((x) => ({ label: lab(x), html: manaTxt(lab(x)), fn: () => tryCast(id, Object.assign({}, opts, { modeSel: x.idx })) }))]), 0);
+        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...okC.map((x) => ({ label: lab(x), html: manaTxt(lab(x)), fn: () => tryCast(id, Object.assign({}, opts, { modeSel: x.idx })) }))], true, 700), 0);
         return;
       }
       if (okC.length === 1) { opts.modeSel = okC[0].idx; chk = R().castCheck(shim(), PID, id, opts); }
@@ -4781,7 +4796,7 @@
           { title: cname(c.key) },
           { label: '🕶 Jouer face cachée', html: `🕶 Face cachée (${h.morph}) : ${manaTxt(h.cost || '{3}')} — créature 2/2 sans nom`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: mi })) },
           { label: '✨ Jouer face visible', html: `✨ Face visible : ${manaTxt(d.cost || '')}`, fn: () => tryCast(id, Object.assign({}, opts, { noMorph: true })) },
-        ]), 0);
+        ], true, 700), 0);
         return;
       }
     }
@@ -4835,7 +4850,7 @@
         { label: 'Mana habituel' + (units ? ' (' + units.map((u) => u.join('/')).join(', ') + ')' : ''),
           html: 'Mana habituel' + (units ? ' — ' + manaTxt(units.map((u) => '{' + u[0] + '}').join('')) : ''), fn: () => act({ type: 'tapMana', id }) },
         { label: '💧 {T} : ajouter {C}{C}', html: '💧 {T} : ajouter {C}{C}', fn: () => act({ type: 'tapMana', id, grant: 1 }) },
-        '-', { label: '✖ Annuler', cls: 'cancel', fn: () => hideMenu() }]);
+        '-', { label: '✖ Annuler', cls: 'cancel', fn: () => hideMenu() }], true, 700);
       return true;
     }
     if (!units) return false;
@@ -4847,11 +4862,11 @@
     const own = ownColors(c).filter((col) => multi.includes(col));
     if (own.length && own.length < multi.length) {
       if (own.length === 1) { act({ type: 'tapMana', id, color: own[0] }); return true; }
-      showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...own.map(item), '-', { label: '🌈 Autre couleur…', fn: () => setTimeout(() => showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item), '-', { label: '✖ Annuler', fn: () => hideMenu() }]), 0) },
-        { label: '✖ Annuler', fn: () => hideMenu() }]);
+      showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...own.map(item), '-', { label: '🌈 Autre couleur…', fn: () => setTimeout(() => showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item), '-', { label: '✖ Annuler', fn: () => hideMenu() }], true, 700), 0) },
+        { label: '✖ Annuler', fn: () => hideMenu() }], true, 700);
       return true;
     }
-    showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item), '-', { label: '✖ Annuler', fn: () => hideMenu() }]);
+    showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item), '-', { label: '✖ Annuler', fn: () => hideMenu() }], true, 700);
     return true;
   }
   function ownColors(c) {
@@ -4875,7 +4890,7 @@
     const cols = R().manaColors ? R().manaColors(shim(), PID, ab.effect + ' ' + (R().info(DB, c) || {}).text || '') : (any ? ['W', 'U', 'B', 'R', 'G'] : []);
     if (ab.mana && cols.length > 1) {
       setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Quelle couleur ?' }, ...cols.map((col) => ({ label: COLOR_FR[col], html: `${manaTxt('{' + col + '}')} ${COLOR_FR[col]}`, fn: () => act({ type: 'activate', id, idx, x, color: col }) })),
-        '-', { label: '✖ Annuler', fn: () => hideMenu() }]), 0); // rien n'est payé tant que la couleur n'est pas choisie
+        '-', { label: '✖ Annuler', fn: () => hideMenu() }], true, 700), 0); // rien n'est payé tant que la couleur n'est pas choisie
       return;
     }
     act({ type: 'activate', id, idx, x });
@@ -7529,7 +7544,7 @@
       { title: `Régler ${m[1]}/${m[2]}` },
       { label: 'Jusqu’à la fin du tour', fn: () => actM({ type: 'corrPT', id, p: +m[1], t: +m[2] }) },
       { label: 'De façon durable (valeur de base)', fn: () => actM({ type: 'corrPT', id, p: +m[1], t: +m[2], perm: true }) },
-    ]);
+    ], true, 700);
   }
   const CORR_KW_LIST = ['flying', 'reach', 'trample', 'haste', 'vigilance', 'indestructible', 'hexproof', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'ward', 'shroud', 'flash', 'defender', 'unblockable'];
   function kwMenu(id) {
@@ -7541,7 +7556,7 @@
     items.push('-', { title: 'Durable (ne s’efface pas en fin de tour)' });
     for (const k of ['flying', 'trample', 'haste', 'indestructible', 'hexproof', 'deathtouch', 'lifelink']) items.push({ label: `✓✓ ${FR(k)}`, fn: () => actM({ type: 'corrKw', id, k, on: true, perm: true }) });
     items.push('-', { label: 'Tout retirer (mots-clés manuels)', fn: () => actM({ type: 'corrKwClear', id }) });
-    showMenu(menuPos.x, menuPos.y, items);
+    showMenu(menuPos.x, menuPos.y, items, true, 700);
   }
   function animAsk(id) {
     const r = prompt('Nouveaux types (ex. : Artifact Creature — Golem 3/3) ?', 'Creature 3/3');
@@ -7617,7 +7632,7 @@
     const man = [], rest = [];
     const hosts = ((V.players[PID] || {}).zones.battlefield || []).map((hid) => V.cards[hid]).filter((x) => x && !x.phased).slice(0, 14);
     const linkItem = hosts.length && loc.zone !== 'battlefield' ? { label: '📥 Exiler sous un de mes permanents…', fn: () => {
-      setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Sous quel permanent ?' }, ...hosts.map((h) => ({ label: cname(h.key), fn: () => actM({ type: 'corrLink', id, host: h.id }) }))]), 0);
+      setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Sous quel permanent ?' }, ...hosts.map((h) => ({ label: cname(h.key), fn: () => actM({ type: 'corrLink', id, host: h.id }) }))], true, 700), 0);
     } } : null;
     const moveCorr = () => {
       const mv = moveItems(id, loc.zone === 'library' ? null : loc.zone, c.owner || PID);
@@ -7673,7 +7688,7 @@
       if (!isLand) sub.push({ label: 'Lancer sans payer son coût', fn: asManual(() => tryCast(id, { force: true, free: true, manual: true })) });
       if (withBf) sub.push({ label: 'Mettre directement sur le champ de bataille', fn: () => actM({ type: 'move', id, to: { zone: 'battlefield', pid: PID } }) });
       sub.push({ label: 'Jouer face cachée', fn: () => actM({ type: 'move', id, to: { zone: 'battlefield', pid: PID, faceDown: true } }) });
-      setTimeout(() => showMenu(menuPos.x, menuPos.y, sub), 0);
+      setTimeout(() => showMenu(menuPos.x, menuPos.y, sub, true, 700), 0);
     } });
     const normal = R().castCheck(shim(), PID, id, {});
     // Cartes doubles (« Dusk // Dawn ») : une ligne par moitié ; aftermath : la 2e moitié depuis le cimetière.
@@ -8100,7 +8115,7 @@
       else toast('Cette carte ne correspond pas à la recherche.');
       return;
     }
-    if (card) { const items = cardMenu(card.dataset.id); if (items) { e.stopPropagation(); showMenu(e.clientX, e.clientY, items); } }
+    if (card) { const items = cardMenu(card.dataset.id); if (items) { e.stopPropagation(); showMenu(e.clientX, e.clientY, items, true, 900); } }
   });
 
   // Filtres de la fenêtre de bibliothèque (type + nom, en français ou en anglais)
