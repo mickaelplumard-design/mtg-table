@@ -58009,5 +58009,40 @@ t("Friday : Painter's Servant — couleur choisie ajoutée à toutes les cartes 
   return true;
 });
 
+t('Friday : Path to Redemption — sacrifie l’Aura puis exile la créature enchantée et crée un Allié', () => {
+  const key = 'path-to-redemption-test';
+  const card = { key, name: 'Path to Redemption', type: 'Enchantment — Aura', cost: '{1}{W}',
+    text: "Enchant creature\nEnchanted creature can't attack or block.\n{5}, Sacrifice this Aura: Exile enchanted creature. Create a 1/1 white Ally creature token. Activate only during your turn.",
+    forge: "Name:Path to Redemption\nK:Enchant:Creature\nS:Mode$ CantAttack,CantBlock | ValidCard$ Creature.EnchantedBy | Description$ Enchanted creature can't attack or block.\nA:AB$ ChangeZone | Cost$ 5 Sac<1/CARDNAME/this Aura> | PlayerTurn$ True | Defined$ Enchanted | Origin$ Battlefield | Destination$ Exile | SubAbility$ DBToken | SpellDescription$ Exile enchanted creature. Create a 1/1 white Ally creature token. Activate only during your turn.\nSVar:DBToken:DB$ Token | TokenScript$ w_1_1_ally" };
+  for (const mode of ['normal', 'forge', 'oracle']) for (const blink of [false, true]) {
+    const data = Object.assign({}, card); if (mode === 'oracle') delete data.forge;
+    const s = H.game({ ...db, [key]: data });
+    const aura = H.add(s, 'A', key, 'battlefield');
+    const host = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const bystander = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    s.cards[aura].attachedTo = host;
+    s.players.A.pool = { C: 5 };
+    s.turn.pid = 'B';
+    if (MT.Rules.activateCheck(s, 'A', aura, 0).ok) return 'activation autorisée pendant le tour adverse';
+    s.turn.pid = 'A';
+    H.act(s, 'A', { type: 'activate', id: aura, idx: 0 });
+    if (H.zone(s, aura) !== 'graveyard') return 'l’Aura n’a pas été sacrifiée au paiement';
+    if (H.zone(s, host) !== 'battlefield' || !s.stack.length || s.stack.at(-1).needT) return 'la créature est déplacée avant la résolution, ou ciblée';
+    if (s.players.A.pool.C) return 'les cinq manas n’ont pas été payés';
+    // Exercer aussi Defined$ Enchanted, sans laisser l’Oracle intercepter cette branche.
+    if (mode === 'forge') s.stack.at(-1).fgForce = true;
+    if (blink) {
+      MT.State._.moveCard(s, 'B', host, { zone: 'exile' }, true);
+      MT.State._.moveCard(s, 'B', host, { zone: 'battlefield', pid: 'B' }, true);
+    }
+    H.resolve(s);
+    if (H.zone(s, host) !== (blink ? 'battlefield' : 'exile')) return `${mode}, retour=${blink} : créature en ${H.zone(s, host)}`;
+    if (H.zone(s, bystander) !== 'battlefield') return 'la créature témoin a bougé';
+    if (bfCardsOf(s, 'A').filter((c) => c.token && MT.Rules.isType(s, c, 'Ally')).length !== 1) return 'pas exactement un jeton Allié';
+    if (s.log.some((e) => /✋/.test(e.msg))) return 'résolution manuelle';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

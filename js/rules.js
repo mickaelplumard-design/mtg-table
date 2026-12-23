@@ -11986,6 +11986,14 @@
     St().moveCard(s, it.ctrl, pickId, { zone: 'battlefield' }, true);
     L(s, it.ctrl, `§0 arrive sur le champ de bataille sous le contrôle de ${pn(s, it.ctrl)}.`, [c2.key]);
   }
+  // L'hôte juste avant que la source soit sacrifiée (608.2h) ; un aller-retour en fait un nouvel objet.
+  function effectHost(s, it, src) {
+    const saved = it.sacHost;
+    const id = saved ? saved.id : src && src.attachedTo;
+    const host = id && s.cards[id];
+    if (!host || zoneOf(s, id) !== 'battlefield' || (saved && (host.bfVisit || 0) !== saved.visit)) return null;
+    return host;
+  }
   function runEffects(s, it, text, src) {
     // Un nouvel objet au cimetière (même carte physique) ne satisfait pas le « si » du déclencheur.
     if (it.gyVisit != null && (!src || zoneOf(s, src.id) !== 'graveyard' || (src.gyVisit || 0) !== it.gyVisit)) return;
@@ -13002,7 +13010,7 @@
             case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); (me.fgMemP || []).forEach((q) => { if (s.players[q]) add({ pid: q }); }); break;
             case 'Remembered': case 'RememberedCard': case 'RememberedLKI': case 'DirectRemembered': if (ctx.remP) add({ pid: ctx.remP }); else if (ctx.remC) add({ card: cardOf(ctx.remC) }); else (me.fgMem || []).forEach((id) => add({ card: lkiOf(s, id) })); break;
             case 'RememberedFirst': { const q0 = (me.fgMem || []).find((id) => zoneOf(s, id) === 'exile') || (me.fgMem || [])[0]; if (q0) add({ card: lkiOf(s, q0) || cardOf(q0) }); break; } // sommet de la pile exilée (Parallel Thoughts)
-            case 'Enchanted': case 'Equipped': add(me.attachedTo ? { card: cardOf(me.attachedTo) } : null); break;
+            case 'Enchanted': case 'Equipped': { const host = effectHost(s, it, me); if (host) add({ card: host }); break; }
             default: { const mTF = /^Targeted\.(.+)$/.exec(d0); // « Defined$ Targeted.Creature » (Azure Beastbinder) : la cible parente filtrée par un type
               if (mTF) { // filtre sans type (« Targeted.YouDontCtrl », Lost in the Maze) : lu comme « Card.<filtre> »
                 const sp = /^(?:Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Token|Battle|Legendary|Basic|Snow|Equipment|Aura|Vehicle)(?:\.|\+|$)/i.test(mTF[1]) ? mTF[1] : 'Card.' + mTF[1];
@@ -20818,6 +20826,13 @@
         for (const z of ['hand', 'graveyard']) for (const id of (p.zones[z] || []).slice()) { if (!s.cards[id]) continue; St().moveCard(s, ctrl, id, { zone: 'library' }, true); n++; }
         if (St().shuffleLib) St().shuffleLib(s, ctrl);
         L(s, ctrl, `${pn(s, ctrl)} mélange sa main et son cimetière (${n} carte(s)) dans sa bibliothèque.`, [], 'sys');
+      }],
+      [/^exile (?:enchanted|equipped) creature$/, () => {
+        const c = effectHost(s, it, src);
+        if (c) {
+          St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true);
+          L(s, ctrl, `§0 est exilé(e).`, [c.key]);
+        }
       }],
       [/^exile (?:cardname|this [a-z]+)$/, () => { const c = self() || (src && ['stack', 'graveyard'].includes(zoneOf(s, src.id)) ? src : null) || (it.cardId && s.cards[it.cardId]) || (it.srcId && s.cards[it.srcId]); if (!c) return false; St().moveCard(s, c.owner || ctrl, c.id, { zone: 'exile' }, true); L(s, ctrl, `§0 est exilé(e).`, [c.key]); }],
       [/^exile (?:up to (?:one|two|three|\d+) )?(?:another |other )?target .+$/, () => {
