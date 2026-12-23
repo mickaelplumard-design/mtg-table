@@ -59055,5 +59055,41 @@ t('Vronos, Masked Inquisitor : −7 anime l’artefact en 9/9 Construction imblo
   return true;
 });
 
+// Weeping Angel : « Whenever an opponent casts a creature spell, this creature isn't a creature until end of turn. »
+// (Animate | RemoveTypes$ Creature) et « If this creature would deal combat damage to a creature, prevent that
+// damage and that creature's owner shuffles it into their library. » (ChangeZone Defined$ ReplacedTarget → Library).
+t('Weeping Angel : n’est plus créature après un sort adverse, redevient créature, et mélange la créature blessée', () => {
+  const db2 = Object.assign({}, db, {
+    weeping: { key: 'weeping', name: 'Weeping Angel', type: 'Artifact Creature — Alien Angel', cmc: 3, cost: '{1}{U}{B}', power: '2', toughness: '2',
+      text: 'Flash\nFirst strike, vigilance\nWhenever an opponent casts a creature spell, this creature isn\'t a creature until end of turn.\nIf this creature would deal combat damage to a creature, prevent that damage and that creature\'s owner shuffles it into their library.',
+      forge: 'Name:Weeping Angel\nK:Flash\nK:First Strike\nK:Vigilance\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidSource$ Card.Self | ValidTarget$ Creature | IsCombat$ True | ReplaceWith$ ShuffleCreature | AlwaysReplace$ True | PreventionEffect$ True | Description$ If CARDNAME would deal combat damage to a creature, prevent that damage and that creature\'s owner shuffles it into their library.\nSVar:ShuffleCreature:DB$ ChangeZone | Defined$ ReplacedTarget | Origin$ Battlefield | Destination$ Library | Shuffle$ True\nT:Mode$ SpellCast | ValidCard$ Creature | ValidActivatingPlayer$ Opponent | TriggerZones$ Battlefield | Execute$ TrigAnimate | TriggerDescription$ Whenever an opponent casts a creature spell, CARDNAME isn\'t a creature until end of turn.\nSVar:TrigAnimate:DB$ Animate | RemoveTypes$ Creature' } });
+  const cov = MT.Rules.coverage(db2, 'weeping');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const w = H.add(s, 'A', 'weeping', 'battlefield');
+  if (!MT.Rules.isCreature(s.db, s.cards[w])) return 'l’Ange n’est pas une créature à l’arrivée : ' + MT.Rules.info(s.db, s.cards[w]).type;
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  s.turn = { pid: 'B', n: 3, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bears, free: true });
+  H.resolve(s);
+  if (MT.Rules.isCreature(s.db, s.cards[w])) return 'toujours une créature après le sort adverse : ' + MT.Rules.info(s.db, s.cards[w]).type;
+  const ty = MT.Rules.info(s.db, s.cards[w]).type;
+  if (!/Artifact/.test(ty) || /Creature/.test(ty)) return 'type après déclencheur : ' + ty;
+  H.nextTurn(s);
+  if (!MT.Rules.isCreature(s.db, s.cards[w])) return 'reste une non-créature au tour suivant : ' + MT.Rules.info(s.db, s.cards[w]).type;
+  // 2) Combat vers une créature : blessures prévenues et la créature mélangée dans la bibliothèque de son propriétaire.
+  const s2 = H.game(db2); const w2 = H.add(s2, 'A', 'weeping', 'battlefield'); const b2 = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[w2], 'A', { id: b2 }, 2, true);
+  if (s2.players.B.zones.battlefield.includes(b2)) return 'la créature blessée reste sur le champ de bataille';
+  if (!s2.players.B.zones.library.some((id) => s2.cards[id] && s2.cards[id].key === k('Grizzly Bears'))) return 'la créature blessée n’est pas dans la bibliothèque de son propriétaire : ' + H.log(s2, 6).join(' | ');
+  if (!H.log(s2, 8).some((l) => /mélangé/.test(l))) return 'journal sans mention du mélange : ' + H.log(s2, 8).join(' | ');
+  // 3) Contrôle négatif : hors combat, les blessures sont infligées normalement.
+  const s3 = H.game(db2); const w3 = H.add(s3, 'A', 'weeping', 'battlefield'); const b3 = H.add(s3, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s3, s3.cards[w3], 'A', { id: b3 }, 1, false);
+  if (H.zone(s3, b3) !== 'battlefield' || (s3.cards[b3].damage || 0) !== 1) return 'contrôle négatif : zone ' + H.zone(s3, b3) + ', blessures ' + s3.cards[b3].damage;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
