@@ -57844,5 +57844,45 @@ t('Friday — Optimus Prime : renfort 2 à l’attaque, transformation aux bless
   return true;
 });
 
+t('Friday : Chandra, Acolyte of Flame — lancer un éphémère/rituel {3} ou moins du cimetière, puis l’exiler', () => {
+  const key = 't-chandra-aof';
+  const forge = 'Name:Chandra, Acolyte of Flame\n'
+    + 'A:AB$ PutCounterAll | Cost$ AddCounter<0/LOYALTY> | Planeswalker$ True | ValidCards$ Planeswalker.YouCtrl+Red | CounterType$ LOYALTY | CounterNum$ 1 | SpellDescription$ Put a loyalty counter on each red planeswalker you control.\n'
+    + 'A:AB$ Token | Cost$ AddCounter<0/LOYALTY> | Planeswalker$ True | TokenAmount$ 2 | TokenScript$ r_1_1_elemental | TokenOwner$ You | AtEOT$ Sacrifice | PumpKeywords$ Haste | SpellDescription$ Create two 1/1 red Elemental creature tokens. They gain haste. Sacrifice them at the beginning of the next end step.\n'
+    + 'A:AB$ Play | Cost$ SubCounter<2/LOYALTY> | Planeswalker$ True | ValidTgts$ Instant.YouCtrl+cmcLE3,Sorcery.YouCtrl+cmcLE3 | TgtZone$ Graveyard | TgtPrompt$ Select target instant or sorcery card with mana cost 3 or less | AILogic$ ReplaySpell | ValidSA$ Spell | Optional$ True | ReplaceGraveyard$ Exile | SpellDescription$ You may cast target instant or sorcery card with mana cost 3 or less from your graveyard. If that card would be put into your graveyard this turn, exile it instead.';
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Chandra, Acolyte of Flame', type: 'Legendary Planeswalker — Chandra', cost: '{1}{R}{R}', cmc: 3, loyalty: '4',
+      text: '0: Put a loyalty counter on each red planeswalker you control.\n0: Create two 1/1 red Elemental creature tokens. They gain haste. Sacrifice them at the beginning of the next end step.\n−2: You may cast target instant or sorcery card with mana value 3 or less from your graveyard. If that spell would be put into your graveyard, exile it instead.',
+      forge },
+  });
+  const s = H.game(db2); s.players.A.pool = { R: 5, C: 5 };
+  const id = H.add(s, 'A', key, 'battlefield'); s.cards[id].counters['loyauté'] = 5;
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  MT.Rules.action(s, 'A', { type: 'activate', id, idx: 2 }, 'A');
+  const it = (s.stack || []).find((x) => x.sid && x.kind === 'ability');
+  if (!it) return 'capacité −2 non mise sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, []).map((x) => x.id || x);
+  if (!cands.includes(bolt)) return 'la carte du cimetière n’est pas une cible légale : ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bolt }] }, 'A');
+  const before = s.log.length;
+  H.resolve(s);
+  const msgs = s.log.slice(before).map((e) => String(e.msg || ''));
+  const bad = msgs.find((m) => /À faire à la main.*cast target instant or sorcery/i.test(m));
+  if (bad) return '✋ journalisé alors que Forge joue la capacité : ' + bad.slice(0, 140);
+  if ((s.players.A.zones.graveyard || []).includes(bolt)) return 'le sort ciblé n’a pas été lancé (toujours au cimetière)';
+  if (!(s.players.A.zones.exile || []).includes(bolt)) return 'le sort devrait être exilé au lieu d’aller au cimetière (zone=' + H.zone(s, bolt) + ')';
+  if ((s.cards[id].counters['loyauté'] || 0) !== 3) return 'loyauté après −2 : ' + s.cards[id].counters['loyauté'];
+  // refus : la carte reste au cimetière
+  const s2 = H.game(db2); s2.players.A.pool = { R: 5, C: 5 };
+  const id2 = H.add(s2, 'A', key, 'battlefield'); s2.cards[id2].counters['loyauté'] = 5;
+  const bolt2 = H.add(s2, 'A', k('Lightning Bolt'), 'graveyard');
+  MT.Rules.action(s2, 'A', { type: 'activate', id: id2, idx: 2 }, 'A');
+  const it2 = (s2.stack || []).find((x) => x.sid && x.kind === 'ability');
+  MT.Rules.action(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: bolt2 }] }, 'A');
+  H.yes = false; H.resolve(s2); H.yes = true;
+  if (!(s2.players.A.zones.graveyard || []).includes(bolt2)) return 'refus : la carte devait rester au cimetière (zone=' + H.zone(s2, bolt2) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
