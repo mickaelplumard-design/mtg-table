@@ -22447,6 +22447,52 @@ t('Friday : Hatchery Sliver — octroi limité aux Slivoïdes du contrôleur et 
   return true;
 });
 
+t('Friday : Hatchery Sliver — un éphémère de clan avec changelin reçoit aussi la duplication', () => {
+  const key = 'kindred-replicate-test', sliver = k('Hatchery Sliver');
+  for (const [type, changeling] of [['Kindred Instant', true], ['Tribal Instant', true], ['Kindred Instant', false]]) {
+    const card = { key, name: 'Éphémère témoin', type: type + ' — Shapeshifter', cost: '{1}{U}', cmc: 2,
+      text: (changeling ? 'Changeling (This card is every creature type.)\n' : '') + 'Draw a card.' };
+    const s = H.game({ ...db, [key]: card });
+    H.add(s, 'A', sliver, 'battlefield');
+    const id = H.add(s, 'A', key, 'hand');
+    const a = H.add(s, 'A', k('Grizzly Bears'), 'library'), b = H.add(s, 'A', k('Hill Giant'), 'library');
+    s.players.A.pool = { C: 2, U: 2 };
+    H.act(s, 'A', { type: 'cast', id });
+    const ch = (s.choices || []).find((q) => q.op && q.op.op === 'replicateCast');
+    if (!!ch !== changeling) return `Duplication inattendue ou manquante : ${type}, changelin ${changeling}`;
+    if (ch) H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'pay' });
+    const left = changeling ? 0 : 1;
+    if ((s.players.A.pool.C || 0) !== left || (s.players.A.pool.U || 0) !== left) return 'mauvais coût de mana';
+    H.resolve(s);
+    if (H.zone(s, id) !== 'graveyard' || H.zone(s, a) !== 'hand' || H.zone(s, b) !== (changeling ? 'hand' : 'library')) return 'la copie n’a pas produit la deuxième pioche attendue';
+    if (s.log.some((e) => /✋/.test(e.msg))) return 'une partie de la résolution est restée manuelle';
+  }
+  return true;
+});
+
+t('Friday : changelin sur un sort de clan — Quick Sliver lui donne le flash (rituel Kindred lancé pendant le combat)', () => {
+  const k1 = 'kindred-flash-test', k2 = 'kindred-flash-test-nc';
+  const db2 = Object.assign({}, db, {
+    [k1]: { key: k1, name: 'Rituel témoin', type: 'Kindred Sorcery — Shapeshifter', cost: '{1}{U}', cmc: 2,
+      text: 'Changeling (This card is every creature type.)\nDraw a card.' },
+    [k2]: { key: k2, name: 'Rituel témoin sans changelin', type: 'Kindred Sorcery — Shapeshifter', cost: '{1}{U}', cmc: 2,
+      text: 'Draw a card.' },
+  });
+  const s = H.game(db2);
+  H.add(s, 'A', k('Quick Sliver'), 'battlefield');
+  const id = H.add(s, 'A', k1, 'hand'), idNC = H.add(s, 'A', k2, 'hand');
+  const lib = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.pool = { C: 4, U: 4 };
+  s.turn.step = 'combat';
+  if (MT.Rules.castCheck(s, 'A', idNC).ok) return 'contrôle : le rituel sans changelin ne devrait pas être lançable en combat';
+  const chk = MT.Rules.castCheck(s, 'A', id);
+  if (!chk.ok) return 'refusé en combat : ' + (chk.why || '');
+  H.act(s, 'A', { type: 'cast', id });
+  if (!(s.stack || []).some((x) => x.key === k1)) return 'le sort n’est pas parti sur la pile';
+  H.resolve(s);
+  return H.zone(s, id) === 'graveyard' && H.zone(s, lib) === 'hand' ? true : 'résolution inattendue';
+});
+
 t('Friday : Hatchery Sliver — cascade propose la duplication payante et crée un jeton', () => {
   const cs = { key: 'cascade-temoin', name: 'Cascade témoin', type: 'Creature — Elf', cost: '{3}', cmc: 3, power: '2', toughness: '2', text: 'Cascade' };
   const s = H.game(Object.assign({}, db, { [cs.key]: cs }));

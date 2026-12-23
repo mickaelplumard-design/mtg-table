@@ -783,7 +783,9 @@
       // controller controls. ») : le type cite la carte de RÉFÉRENCE du déclencheur (pas un type de carte), le
       // qualificatif « Land » reste un type ; le filtre retient les cartes qui partagent SON contrôleur.
       const trigRef = props.includes('sharesControllerWith') && /^Triggered(?:Card|CardLKICopy|Source|SourceLKICopy|Attacker|AttackerLKICopy)$/.test(ty);
-      if (!trigRef && !/^(Card|Permanent|Token|SpellAbility)$/.test(ty) && !hasTy(ty) && !(kwOf(s, c).changeling && isCreature(s.db, c) && !/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Equipment|Aura|Vehicle)$/.test(ty))) return false;
+      // Changelin : tous les types de créature, y compris sur un sort de clan (Kindred/Tribal) non-créature.
+      const chg = !!kwOf(s, c).changeling && (isCreature(s.db, c) || /\b(?:Kindred|Tribal)\b/.test(i.type));
+      if (!trigRef && !/^(Card|Permanent|Token|SpellAbility)$/.test(ty) && !hasTy(ty) && !(chg && !/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Equipment|Aura|Vehicle)$/.test(ty))) return false;
       return props.every((x0) => (x0.startsWith('!') ? !prop(x0.slice(1)) : prop(x0)));
       function prop(x) {
         let m;
@@ -1198,7 +1200,7 @@
           let nr = 0; if (rec) for (const kk of Object.keys(rec)) { if (ct && kk !== ct) continue; for (const q of Object.keys(rec[kk] || {})) { if (m[4] && (m[4] === 'You' ? q !== (src && src.ctrl) : q === (src && src.ctrl))) continue; nr += rec[kk][q] || 0; } }
           return fgCmp(nr, m[1], +m[2]);
         }
-        if (FG_CTYPES.has(x.toLowerCase())) return new RegExp('\\b' + x + '\\b').test(i.type) || !!(c.allTypes && isCreature(s.db, c)) || !!(kwOf(s, c).changeling && isCreature(s.db, c));
+        if (FG_CTYPES.has(x.toLowerCase())) return new RegExp('\\b' + x + '\\b').test(i.type) || !!(c.allTypes && isCreature(s.db, c)) || !!(kwOf(s, c).changeling && (isCreature(s.db, c) || /\b(?:Kindred|Tribal)\b/.test(i.type)));
         if (FG_ATYPES.has(x.toLowerCase())) return new RegExp('\\b' + x + '\\b').test(i.type);
         if (FG_LTYPES.has(x.toLowerCase())) return new RegExp('\\b' + x + '\\b', 'i').test(i.type);
         return false;
@@ -5121,8 +5123,9 @@
       else if (w === 'card' || w === 'cards') ok = true;
       else {
         ok = new RegExp('\\b' + w.replace(/s$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?\\b', 'i').test(i.type);
-        // Changelin : tous les types de créature
-        if (!ok && /^[a-z]+$/.test(w) && !/^(creature|artifact|enchantment|land|planeswalker|instant|sorcery|battle|legendary|basic|token|snow|tribal|kindred)s?$/.test(w) && /\bCreature\b/.test(i.type) && /^Changeling(?: \(|$)/im.test(i.text)) ok = true;
+        // Changelin : tous les types de créature, même pour les sorts de clan non-créature.
+        if (!ok && /^[a-z]+$/.test(w) && !/^(creature|artifact|enchantment|land|planeswalker|instant|sorcery|battle|legendary|basic|token|snow|tribal|kindred)s?$/.test(w) &&
+            (/\bCreature\b/.test(i.type) || (/\b(?:Kindred|Tribal)\b/.test(i.type) && (FG_CTYPES.has(w) || FG_CTYPES.has(w.replace(/s$/, ''))))) && /^Changeling(?: \(|$)/im.test(i.text)) ok = true;
       }
       return neg ? !ok : ok;
     });
