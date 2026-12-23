@@ -2409,7 +2409,7 @@
       const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayPlayDontGrantZonePermissions', 'MayPlayPlayer', 'MayPlayIgnoreColor', 'MayPlayIgnoreType', 'MayPlaySnowIgnoreColor', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
       const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(?:Graveyard|Exile|Library|Hand|Command)(?:,(?:Graveyard|Exile|Library|Hand|Command))*$/.test(p.AffectedZone || '')
         && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
-        && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|0|[WUBRG](?: ?[WUBRG])*)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
+        && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|PayEnergy<\d+>|0|[WUBRG](?: ?[WUBRG])*)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
         && /^(ActivePlayer|You)?$/.test(p.MayPlayPlayer || '') && /^(True)?$/.test(p.MayPlayIgnoreColor || '') && /^(True)?$/.test(p.MayPlayIgnoreType || '')
         && (!p.MayPlaySnowIgnoreColor || (p.MayPlaySnowIgnoreColor === 'True' && p.MayPlay === 'True' && p.AffectedZone === 'Exile' && !p.MayPlayDontGrantZonePermissions))
         && (!p.ValidAfterStack || (/^Spell(\.[A-Za-z0-9+_]+)?$/.test(p.ValidAfterStack) && fgKnown('Card' + p.ValidAfterStack.replace(/^Spell/, '')))) && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar));
@@ -7273,14 +7273,24 @@
     // rather than paying its mana cost » (Demon of Fate's Design) : la permission vient d'une statique Forge
     // (MayPlay + PayLife<ConvertedManaCost>) portée sur la MAIN. Les autres zones listées par la même statique
     // (cimetière, exil, bibliothèque, commandement) ne sont PAS ouvertes (MayPlayDontGrantZonePermissions).
+    // Même chemin pour « You may pay eight {E} rather than pay the mana cost for permanent spells you cast »
+    // (Nissa, Worldsoul Speaker) : MayPlayAltManaCost$ PayEnergy<N>.
     for (const [o, fp, sc2, j] of fgMays(s)) {
-      if (o.ctrl !== pid || fp.MayPlay !== 'True' || !/PayLife<ConvertedManaCost>/.test(String(fp.MayPlayAltManaCost || ''))) continue;
+      if (o.ctrl !== pid || fp.MayPlay !== 'True') continue;
+      const payE = /^PayEnergy<(\d+)>$/.exec(String(fp.MayPlayAltManaCost || ''));
+      const payL = /PayLife<ConvertedManaCost>/.test(String(fp.MayPlayAltManaCost || ''));
+      if (!payE && !payL) continue;
       if (!String(fp.AffectedZone || '').split(',').includes('Hand')) continue;
       if (fp.Condition === 'PlayerTurn' && (!s.turn || s.turn.pid !== pid)) continue;
       if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
       try { if (!fgCond(s, o, sc2, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue; } catch (e) { continue; }
       const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (me.fgMayU || {})[key];
       if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
+      if (payE) {
+        const nE = +payE[1]; const have = ((me.pc || {}).energy || 0);
+        out.push({ via: `en payant ${nE} énergie (${St().cardName(s, o)})`, cost: null, free: true, life: 0, energy: nE, pick: null, pf: '', cands: [], evoke: false, ok: have >= nE, why: `Il faut ${nE} énergie.`, mayKey: lim ? key : null });
+        continue;
+      }
       const mv = i.cmc || (s.db[c.key] || {}).cmc || 0;
       out.push({ via: `en payant ${mv} PV (${St().cardName(s, o)})`, cost: null, free: true, life: mv, pick: null, pf: '', cands: [], evoke: false, ok: me.life >= mv, why: `Il faut ${mv} PV.`, mayKey: lim ? key : null });
     }
@@ -8295,6 +8305,7 @@
       const h = way.hAlt; const pk = s.cards[way.pick];
       if (h.sneak) { if (s.turn) c.sneakT = s.turn.n; item.sneakDef = (pk && s.combat && s.combat.attackers[pk.id] != null) ? s.combat.attackers[pk.id] : null; }
       if (h.life) { loseLife(s, pid, h.life); paidLife(s, pid, h.life); L(s, pid, `${pn(s, pid)} paie ${h.life} PV pour lancer §0 ${h.via}.`, [c.key], 'life'); }
+      if (h.energy) { const PE = s.players[pid]; PE.pc = PE.pc || {}; PE.pc.energy = (PE.pc.energy || 0) - h.energy; energySpent(s, pid, h.energy); L(s, pid, `${pn(s, pid)} paie ${h.energy} énergie pour lancer §0 ${h.via}.`, [c.key], 'sys'); }
       if (h.pick === 'exile' && pk) { St().moveCard(s, pid, pk.id, { zone: 'exile' }, true); L(s, pid, `${pn(s, pid)} exile §0 de sa main pour lancer §1.`, [pk.key, c.key]); }
       if (h.pick === 'return' && pk) { St().moveCard(s, pk.owner, pk.id, { zone: 'hand' }, true); L(s, pid, `${pn(s, pid)} renvoie §0 dans sa main pour lancer §1.`, [pk.key, c.key]); }
       if (h.pick === 'sac' && pk) { St().moveCard(s, pid, pk.id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} sacrifie §0 pour lancer §1.`, [pk.key, c.key]); fire(s, 'F:Sacrificed', { pid, card: pk }); }

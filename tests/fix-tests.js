@@ -57597,5 +57597,46 @@ t('Friday : correction — aventure interrompue : la carte au cimetière reprend
   return true;
 });
 
+// Friday : Nissa, Worldsoul Speaker — statique Forge MayPlay + MayPlayAltManaCost$ PayEnergy<8> sur la main :
+// « You may pay eight {E} rather than pay the mana cost for permanent spells you cast ». Trois sens : le coût en
+// énergie est proposé pour un sort de permanent non-terrain, refusé avec moins de 8 {E}, et prélevé sans mana au
+// lancement (le sort arrive en jeu) ; un terrain n'y a pas droit.
+t('Friday : Nissa, Worldsoul Speaker — 8 énergie à la place du coût de mana d’un permanent', () => {
+  const cov = MT.Rules.coverage(db, k('Nissa, Worldsoul Speaker'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  const prep = (energy) => {
+    const s = H.game(db);
+    s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Nissa, Worldsoul Speaker'), 'battlefield');
+    if (energy) s.players.A.pc = { energy };
+    return s;
+  };
+  // 1) 8 énergie : coût proposé et payable sans mana
+  let s = prep(8);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[bear]);
+  const a = alts.findIndex((h) => h.energy === 8);
+  if (a < 0) return 'aucun coût alternatif en énergie proposé : ' + JSON.stringify(alts.map((x) => x.via));
+  if (!alts[a].ok) return 'coût en énergie refusé avec 8 {E} : ' + alts[a].why;
+  const normal = MT.Rules.castCheck(s, 'A', bear, { force: true });
+  if (normal.ok) return 'le sort se lance sans mana ni coût alternatif';
+  const chk = MT.Rules.castCheck(s, 'A', bear, { hAlt: a });
+  if (!chk.ok) return 'castCheck a refusé le coût en énergie : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: bear, hAlt: a }); H.resolve(s, 60);
+  if (((s.players.A.pc || {}).energy || 0) !== 0) return 'énergie = ' + ((s.players.A.pc || {}).energy) + ' après lancement (0 attendue)';
+  if (!bfCardsOf(s, 'A').some((c) => c.id === bear)) return "la créature n'est pas arrivée sur le champ de bataille";
+  // 2) 7 énergie : le coût est proposé mais refusé faute d'énergie
+  s = prep(7);
+  const bear2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const poor = MT.Rules.handAlts(s, 'A', s.cards[bear2]).find((h) => h.energy === 8);
+  if (!poor || poor.ok) return 'coût en énergie accepté avec 7 {E}';
+  if (MT.Rules.castCheck(s, 'A', bear2, { hAlt: MT.Rules.handAlts(s, 'A', s.cards[bear2]).findIndex((h) => h.energy === 8) }).ok) return 'castCheck a laissé passer le lancement avec 7 {E}';
+  // 3) un terrain n'est pas un « permanent spell » : aucune option en énergie
+  const land = H.add(s, 'A', k('Forest'), 'hand');
+  if (MT.Rules.handAlts(s, 'A', s.cards[land]).some((h) => h.energy > 0)) return 'le coût en énergie est proposé pour un terrain';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
