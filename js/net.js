@@ -523,6 +523,19 @@
       ex.onopen = () => { if (ex === es) { essais = 0; opts.onStatus('Partie ouverte', 'ok'); } };
       ex.onerror = () => { if (ex !== es || closed) return; fermerFlux(); planifierReprise(); };
     }
+    // Retour sur la page (autre appli, écran verrouillé, réseau revenu) : sur iPhone le flux SSE
+    // peut rester muet sans déclencher d'erreur. On redemande l'état au serveur et on rouvre le flux.
+    let resyncT = 0;
+    const resync = () => {
+      if (closed || sallePerdue) return;
+      const now = Date.now(); if (now - resyncT < 2000) return; resyncT = now;
+      rejoindre();
+    };
+    try {
+      window.addEventListener('pageshow', (e) => { if (e.persisted) resync(); });
+      window.addEventListener('online', resync);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resync(); });
+    } catch (e) { /* ignore */ }
     function rejoindre() {
       if (closed || sallePerdue) return Promise.resolve(false);
       if (repriseEnCours) return repriseEnCours;
@@ -758,6 +771,19 @@
       viderFile();
       return true;
     }
+    // Retour sur la page (autre appli, écran verrouillé, réseau revenu) : sur iPhone le flux SSE
+    // peut rester muet sans déclencher d'erreur. On redemande l'état au serveur et on rouvre le flux.
+    try {
+      let resyncT = 0;
+      const resync = () => {
+        if (closed) return;
+        const now = Date.now(); if (now - resyncT < 2000) return; resyncT = now;
+        reconnecter();
+      };
+      window.addEventListener('pageshow', (e) => { if (e.persisted) resync(); });
+      window.addEventListener('online', resync);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resync(); });
+    } catch (e) { /* ignore */ }
     connecter(true);
     return {
       code, serveur: true, get isHost() { return estHote; }, get spectator() { return !!opts.spectator; },
