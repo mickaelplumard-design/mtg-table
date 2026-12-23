@@ -58394,5 +58394,39 @@ t('Rottenmouth Viper : coût additionnel facultatif — sacrifier N permanents n
   return true;
 });
 
+t('Bello sans Forge : anime les permanents admissibles et fait piocher une fois par blessure de combat', () => {
+  const key = k('Bello, Bard of the Brambles');
+  const oracle = { ...db, [key]: { ...db[key], forge: null } };
+  const s = H.game(oracle);
+  s.turn = { pid: 'A', n: 50, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  const lotus = H.add(s, 'A', k('Gilded Lotus'), 'battlefield');
+  const barbs = H.add(s, 'A', k('Manabarbs'), 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const enemy = H.add(s, 'B', k('Thran Dynamo'), 'battlefield');
+  MT.Rules.sba(s);
+  for (const id of [lotus, barbs]) {
+    const c = s.cards[id], p = MT.Rules.pt(s, c), kw = MT.Rules.kwOf(s, c);
+    if (!MT.Rules.isType(s, c, 'Creature') || !MT.Rules.isType(s, c, 'Elemental') || p.p !== 4 || p.t !== 4 || !kw.haste || !kw.indestructible)
+      return 'le permanent admissible ne devient pas une 4/4 Élémental avec célérité et indestructible';
+  }
+  if ([ring, enemy].some(id => MT.Rules.isType(s, s.cards[id], 'Creature'))) return 'un artefact hors filtre est animé';
+  H.add(s, 'A', k('Mountain'), 'library');
+  const hand = s.players.A.zones.hand.length;
+  MT.Rules.dealDamage(s, s.cards[lotus], 'A', { pid: 'B' }, 1, false);
+  H.resolve(s, 8);
+  if (s.players.A.zones.hand.length !== hand) return 'la blessure hors combat fait piocher';
+  s.combat = { attackers: { [lotus]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  const life = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  H.resolve(s, 8);
+  if (s.players.B.life !== life - 4) return 'le Lotus animé ne blesse pas le défenseur de 4';
+  if (s.players.A.zones.hand.length !== hand + 1) return 'une seule pioche attendue après la blessure de combat';
+  s.turn = { pid: 'B', n: 51, step: 'main1' }; MT.Rules.sba(s);
+  const c = s.cards[lotus];
+  if (MT.Rules.isType(s, c, 'Creature') || MT.Rules.kwOf(s, c).haste) return 'l’animation survit au changement de tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1867,6 +1867,16 @@
   // Mot-clé déclencheur accordé (« have afflict 3 », « have poisonous 1 ») : ligne de mot-clé relue par kwRules / parseTriggers
   function fgKwTrig(k) { const m = String(k).trim().match(/^(Afflict|Poisonous|Annihilator|Bushido|Afterlife|Mobilize|Firebending):(\d+)$/); const l = m ? m[1] + ' ' + m[2] : /^Battle cry$/i.test(String(k).trim()) ? 'Battle cry' : null;
     return l && parseTriggers(l).length ? l : null; }
+  // Repli Oracle pour l’animation additive des artefacts/enchantements pendant son tour.
+  function oracleAnimation(line) {
+    const m = line.match(/^During your turn, each non-Equipment artifact and non-Aura enchantment you control with mana value (\d+) or greater is an? (\d+)\/(\d+) ([A-Za-z-]+) creature in addition to its other types and has ([a-z, ]+?),? and ["“](Whenever (?:CARDNAME|this creature) deals combat damage to a player, draw a card\.)["”]\.?$/i);
+    if (!m) return null;
+    const keywords = m[5].split(/,\s*/);
+    if (!keywords.every(fgKwKey)) return null;
+    return { scope: 'fgty', sc: null, oracleLine: line, grants: [m[6].replace(/this creature/i, 'CARDNAME')], p: 0, t: 0, kw: [],
+      fg: { Affected: `Artifact.nonEquipment+YouCtrl+cmcGE${m[1]},Enchantment.nonAura+YouCtrl+cmcGE${m[1]}`,
+        Condition: 'PlayerTurn', AddType: 'Creature & ' + m[4], SetPower: m[2], SetToughness: m[3], AddKeyword: keywords.join(' & ') } };
+  }
   function forgeStatics(d, name, text) {
     const out = { statics: [], lines: [], rmods: [], drop: [] }; const sc = d && d.forge ? fgScript(d, name) : null; if (!sc) return out;
     // K:Escape:<coût mana> Exile<1/Land> ExileFromGrave<5/Card.Other/other> : évasion lue sur le script Forge,
@@ -4197,6 +4207,10 @@
       kw: Object.assign(parseKw(otx), ...((c.tyMod && c.tyMod.kw) || []).map((k) => { const x = fgKwKey(k); return x ? { [x]: true } : {}; })), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: dsc ? forgeActs(dsc, f.name, parseActs(text)) : parseActs(text), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
     if (c.proto) { const pc = parseCost(c.proto.cost); r.cmc = pc.generic + pc.sym.length + pc.x; } // valeur de mana du coût de prototype
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
+    for (const line of lines2(otx)) if (!fst.lines.includes(line)) {
+      const animation = oracleAnimation(line);
+      if (animation) r.statics.push(animation);
+    }
     // Déclencheur d'une statique Forge (AddTrigger, palier Station « STATION N+ … ») : s'il correspond à une ligne
     // Oracle déjà lue par parseTriggers, on lui donne l'exécution Forge (fgx) au lieu d'ajouter un second déclencheur.
     if (r.statics.some((st) => st.scope === 'fgtrig')) {
@@ -28800,6 +28814,7 @@
         if (st.acts && st.acts.length) for (const a of st.acts) if (!acts.some((x) => JSON.stringify(x) === JSON.stringify(a))) acts.push(a); // capacité de mana accordée
         if (st.eq && st.eq.acts) for (const a of st.eq.acts) if (!acts.some((x) => JSON.stringify(x) === JSON.stringify(a))) acts.push(a); // équipement accordé (Gemcutter)
         if (st.eq && st.eq.grants) for (const g of st.eq.grants) if (!grants.includes(g)) grants.push(g); // texte accordé à l'équipé (Gemcutter)
+        if (st.grants) grants.push(...st.grants);
       }
       const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || nm != null || kw.length || acts.length || grants.length || allTypes ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, nm, p: sp, t: st2, kw, acts: acts.length ? acts : undefined, grants: grants.length ? grants : undefined, allTypes: allTypes || undefined } : null;
       if (JSON.stringify(m) !== JSON.stringify(c.tyMod || null)) { c.tyMod = m; ch = true; }
@@ -31693,7 +31708,7 @@
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue; if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
       if (/enter(?: the battlefield)?(?: tapped)? as a copy of|^Craft with\b|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow|Squad) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Sneak \{|^Infiltration \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
-      if ((i.fgCov || []).includes(l)) continue;
+      if ((i.fgCov || []).includes(l) || i.statics.some((st) => st.oracleLine === l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
       if (/^LEVEL\b.*\{T\}: Add\b/i.test(l)) { out.other.push(l); continue; } // un palier de mana non adopté n’est pas structurel
