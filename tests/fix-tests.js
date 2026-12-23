@@ -57965,5 +57965,49 @@ t('Friday : Overclocked Electromancer — blessures en trop à une créature →
   return true;
 });
 
+// Painter's Servant : « As this creature enters, choose a color. All cards that aren't on the battlefield, spells,
+// and permanents are the chosen color in addition to their other colors. » (statique Forge AddColor$ ChosenColor,
+// AffectedZone$ All). La couleur choisie s'ajoute à celle de chaque carte, dans toutes les zones, et cesse dès
+// que le permanent quitte le champ de bataille.
+t("Friday : Painter's Servant — couleur choisie ajoutée à toutes les cartes (toutes zones), protection comprise", () => {
+  const key = k("Painter's Servant");
+  const prep = (couleur) => {
+    const s = H.game(db);
+    const ps = H.add(s, 'A', key, 'hand');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');   // verte
+    const orni = H.add(s, 'A', k('Ornithopter'), 'battlefield');     // incolore
+    const ct = H.add(s, 'B', k('Counterspell'), 'hand');             // bleue, dans une main adverse
+    const pk = H.add(s, 'B', k('Phyrexian Crusader'), 'battlefield'); // protection contre le rouge et le blanc
+    if (MT.Rules.protects(s, s.cards[pk], s.cards[bear])) return 'avant : l’Ours (vert) est déjà protégé';
+    s.players.A.pool = { C: 2 };
+    H.act(s, 'A', { type: 'cast', id: ps });
+    H.pickValue = couleur; H.resolve(s); H.pickValue = null;
+    return { s, ps, bear, orni, ct, pk };
+  };
+  const r = prep('Red');
+  if (typeof r === 'string') return r;
+  const { s, ps, bear, orni, ct, pk } = r;
+  if (H.zone(s, ps) !== 'battlefield') return 'Painter’s Servant non arrivé : ' + H.zone(s, ps);
+  if (s.cards[ps].chosenColor !== 'Red') return 'couleur choisie : ' + s.cards[ps].chosenColor;
+  const cols = (id) => MT.Rules.permColors(s, s.cards[id]).slice().sort().join('');
+  if (cols(bear) !== 'GR') return 'couleurs de l’Ours = ' + cols(bear) + ' (GR attendu)';
+  if (cols(orni) !== 'R') return 'couleurs de l’Ornithoptère = ' + cols(orni) + ' (R attendu)';
+  if (cols(ct) !== 'RU') return 'couleurs du Contresort en main = ' + cols(ct) + ' (RU attendu)';
+  if (cols(pk) !== 'BR') return 'couleurs du Croisé en jeu = ' + cols(pk) + ' (BR attendu)';
+  if (!MT.Rules.protects(s, s.cards[pk], s.cards[bear])) return 'la protection contre le rouge n’atteint pas l’Ours devenu rouge';
+  // Le permanent quitte le champ de bataille : les couleurs redeviennent celles imprimées.
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', s.cards[ps], 5, false); MT.Rules.sba(s);
+  if (H.zone(s, ps) !== 'graveyard') return 'Painter’s Servant n’est pas mort : ' + H.zone(s, ps);
+  if (cols(bear) !== 'G' || cols(orni) !== '') return 'couleurs après sa mort : Ours ' + cols(bear) + ', Ornithoptère ' + cols(orni);
+  if (MT.Rules.protects(s, s.cards[pk], s.cards[bear])) return 'la protection survit à la mort de Painter’s Servant';
+  // Autre couleur choisie → autre couleur ajoutée (la statique suit le choix, pas une couleur fixe).
+  const r2 = prep('Blue');
+  if (typeof r2 === 'string') return r2;
+  const c2 = MT.Rules.permColors(r2.s, r2.s.cards[r2.bear]).slice().sort().join('');
+  if (c2 !== 'GU') return 'couleurs de l’Ours avec le bleu choisi = ' + c2 + ' (GU attendu)';
+  if (MT.Rules.protects(r2.s, r2.s.cards[r2.pk], r2.s.cards[r2.bear])) return 'protection à tort contre un ours bleu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

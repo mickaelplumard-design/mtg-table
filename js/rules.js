@@ -2776,6 +2776,20 @@
       // (CantBlock / CantAttack…) portant la même condition — Putrid Imp : « Threshold — … gets +1/+1
       // and can't block. » (deux S:Mode$ Forge, l'un Continuous, l'autre CantBlock avec Condition$ Threshold).
       // … ou une CantBlockBy (Cryptic Coat : +1/+0 ET imblocable sur la même ligne Oracle).
+      // Statique qui donne une couleur à TOUTES les cartes, sorts et permanents (Painter's Servant) :
+      // S:Mode$ Continuous | Affected$ Card | AddColor$ ChosenColor | AffectedZone$ All. Lue par permColors :
+      // la couleur choisie s'ajoute à celles de chaque carte, dans toutes les zones.
+      const colorAll = (p) => {
+        if (!(p.Mode === 'Continuous' && /^Card$/.test(String(p.Affected || '').trim()) && p.AffectedZone === 'All' && p.AddColor
+          && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddColor', 'Description', 'EffectZone'])
+          && (!p.EffectZone || p.EffectZone === 'Battlefield'))) return null;
+        const raw = String(p.AddColor).trim();
+        if (/^ChosenColor$/i.test(raw)) return 'chosen';
+        const col = raw.split(/ & |,/).map((x) => FG_COLOR[x.trim()] || '').join('');
+        return /^[WUBRG]+$/.test(col) ? col : null;
+      };
+      if (mine.length && mine.every(colorAll)) { out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'fgAddColor', fg: p, sc, colAll: colorAll(p), p: 0, t: 0, kw: [] }); continue; }
       if (!mine.length || !mine.every((p) => ok(p) || kind(p))) continue;
       out.lines.push(l); if (orc) out.drop.push(l);
       for (const p of mine) { if (!ok(p)) { pushK(p); continue; } const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
@@ -5401,11 +5415,25 @@
   // Couleurs d'un permanent (d'après son coût de mana, ou la couleur indiquée pour les jetons)
   function permColors(s, o) {
     const extra = o.colAdd ? [...String(o.colAdd)] : []; // « is a black Zombie in addition to its other colors » (Liliana)
+    // « All cards that aren't on the battlefield, spells, and permanents are the chosen color in addition to
+    // their other colors. » (Painter's Servant) : statiques Forge fgAddColor des permanents en jeu. La couleur
+    // s'ajoute aux autres, dans toutes les zones (sorts sur la pile, mains, cimetières, exil…).
+    if (s && s.order && s.players) for (const pid of s.order) {
+      const z0 = (s.players[pid] && s.players[pid].zones && s.players[pid].zones.battlefield) || [];
+      for (const id0 of z0) {
+        const b = s.cards[id0]; if (!b || !b.key || b.faceDown || b.phased) continue;
+        for (const st of (info(s.db, b).statics || [])) {
+          if (st.scope !== 'fgAddColor') continue;
+          const cc = st.colAll === 'chosen' ? (b.chosenColor ? (FG_COLOR[b.chosenColor] || String(b.chosenColor)) : '') : st.colAll;
+          for (const ch of String(cc || '')) if ('WUBRG'.includes(ch)) extra.push(ch);
+        }
+      }
+    }
     const fin = (a) => [...new Set([...a].concat(extra))];
     if (o.faceDown) return []; // une carte face cachée n'a pas de coût de mana : elle est incolore
     if (o.anim && o.anim.cols) return fin(o.anim.cols.split('')); // 613.1d : couleur fixée par une animation (Oko : « becomes a green Elk »)
     if (o.tyMod && o.tyMod.col != null) return fin(o.tyMod.col.split('')); // 613.1d : couleur fixée par un effet
-    const d = s.db[o.key] || {}; const out = new Set(); if (/^Devoid\b/m.test(d.text || "")) return fin([]); // 702.114 : incolore
+    const d = s.db[o.key] || {}; const out = new Set(); if (/^Devoid\b/m.test(d.text || "")) return []; // 702.114 : incolore (aucun effet ne lui donne de couleur)
     if (o.proto && o.proto.cost) { // 702.144 : la couleur est celle du coût de prototype
       for (const m of String(o.proto.cost).matchAll(/\{([^}]+)\}/g)) for (const ch of m[1]) if ('WUBRG'.includes(ch)) out.add(ch);
       return fin([...out]);
