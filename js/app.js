@@ -6217,15 +6217,36 @@
     if (Date.now() - sourisBouge > 400) return;
     if (Date.now() - dernierToucher < 800) return;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
-    ouvrirApercu(e.target, e.clientX, e.clientY);
+    // Même rattrapage que pour pointerover : le vide à droite de la dernière colonne (près de la barre
+    // de défilement) et la gouttière entre colonnes appartiennent à la ligne .dv-r voisine. Sinon ce
+    // mouseover sur .mb appelait ouvrirApercu(null) et refermait l’aperçu ouvert par pointerover.
+    const cible = (e.target.closest && e.target.closest('.dv-r[data-key]')) || ligneDeckSous(e.clientX, e.clientY) || e.target;
+    ouvrirApercu(cible, e.clientX, e.clientY);
   });
+  // Ligne .dv-r sous le pointeur dans la liste du deck. Si le pointeur est dans le vide à droite de la
+  // dernière colonne (jusqu'à la barre de défilement) ou dans la gouttière entre deux colonnes, on
+  // rattache la ligne de la colonne de gauche la plus proche pour que toute la largeur de la ligne
+  // reste survolable, sans changer la largeur ni l'alignement des colonnes.
+  function ligneDeckSous(x, y) {
+    const mb = document.querySelector('#modal .mb'); if (!mb) return null;
+    const r = mb.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    let best = null, bestD = 24;
+    document.querySelectorAll('#modal .dv-sec-list .dv-r[data-key], #modal #deckRows .dv-r[data-key]').forEach((row) => {
+      const b = row.getBoundingClientRect();
+      if (b.height < 2 || y < b.top || y > b.bottom) return;
+      if (x >= b.left && x <= b.right) { best = row; bestD = 0; return; }
+      if (x > b.right && x - b.right < bestD) { best = row; bestD = x - b.right; }
+    });
+    return best;
+  }
   // Liste du deck en format texte : toute la ligne est survolable (y compris le vide à droite du nom).
   // On écoute pointerover (souris/pointeur uniquement) pour ne pas dépendre du garde-fou `sourisBouge`
   // des survols simulés par iOS : entrer n'importe où dans la ligne ouvre l'aperçu de cette carte.
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
     if (Date.now() - dernierPointerMove > 400) return;
-    const row = e.target.closest && e.target.closest('.dv-r[data-key]');
+    const row = (e.target.closest && e.target.closest('.dv-r[data-key]')) || ligneDeckSous(e.clientX, e.clientY);
     if (!row || !row.closest('#modal')) return;
     if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
     if (Date.now() - dernierToucher < 800) return;
