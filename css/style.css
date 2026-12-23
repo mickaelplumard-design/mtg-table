@@ -2945,6 +2945,10 @@ html.txt-grand #room #playerList li .grow b { font-size: 17px; }
 html.txt-grand #room #playerList li .muted, html.txt-grand #room #playerList li .pinfo { font-size: 15px; }
 html.txt-grand #room #deckList li, html.txt-grand #room #roomsList li, html.txt-grand #room #statsList li { font-size: 15px; }
 html.txt-grand #room #deckList li, html.txt-grand #room #roomsList li, html.txt-grand #room #statsList li, html.txt-grand #room #playerList li { height: auto; min-height: 48px; }
+/* Le trait séparateur n'est pas une ligne de deck : il garde une hauteur nulle même en grand texte
+   (sinon il occupe 48 px de vide transparent et la liste des non-favoris semble décollée du trait). */
+html.txt-grand #room #deckList > li.deck-sep,
+html.txt-grand #deckPanel .deck-list > li.deck-sep { height: 0; min-height: 0; padding: 0; margin: 0; }
 html.txt-grand #room .panel .muted, html.txt-grand #room #noRoom .muted { font-size: 14px; }
 html.txt-grand #room .status { font-size: 15px; }
 html.txt-grand #modal .dv-sec, html.txt-grand #modal .dv-r, html.txt-grand #modal .dv-g h4 { font-size: 15px; }
