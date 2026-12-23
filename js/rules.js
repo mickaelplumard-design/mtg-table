@@ -504,6 +504,16 @@
         out.push({ mode: 'CantAttack', p, sc });
         continue;
       }
+      // Mode$ CantBlockBy sur la créature animée (« This creature can't be blocked. », Vronos) : restriction
+      // portée par la carte elle-même, lue au combat par fgNoBlock.
+      if (p.Mode === 'CantBlockBy' && p.ValidAttacker) {
+        const okB = ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description'];
+        if (!Object.keys(p).every((k) => okB.includes(k))) return null;
+        if (!/^(Self|Card\.Self|Creature\.Self|Card|Creature)$/i.test(String(p.ValidAttacker).trim())) return null;
+        if (p.ValidBlocker && !fgKnown(p.ValidBlocker)) return null;
+        out.push({ mode: 'CantBlockBy', p, sc });
+        continue;
+      }
       // Mode$ Continuous avec SetPower/SetToughness (Svogthos : « power and toughness are each equal to
       // the number of creature cards in your graveyard ») : F/E dynamiques évaluées à la demande par pt().
       if (p.Mode === 'Continuous' && (p.SetPower != null || p.SetToughness != null)) {
@@ -29727,6 +29737,11 @@
       if (e.k === 'cbAll') { // « Creatures can't be blocked this turn » (Venser, Tezzeret, Veiling Oddity)
         const srcE = s.cards[e.srcId] || { id: e.srcId, ctrl: e.ctrl };
         if (fgValid(s, srcE, e.fg.ValidAttacker, { card: at }) && (!e.fg.ValidBlocker || fgValid(s, srcE, e.fg.ValidBlocker, { card: b }))) return true; } }
+    // « This creature can't be blocked. » accordé par une animation (Animate | staticAbilities$ : Vronos)
+    if (at && at.anim && at.anim.stModes) for (const sm of at.anim.stModes) {
+      if (sm.mode !== 'CantBlockBy') continue;
+      if (!sm.p.ValidBlocker || fgValid(s, at, sm.p.ValidBlocker, { card: b })) return true;
+    }
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgcb') continue; const p = st.fg;
       const dfn = (s.combat && s.combat.attackers && s.combat.attackers[at.id]) || b.ctrl; // défenseur de CETTE attaquante (Nightkin Ambusher)

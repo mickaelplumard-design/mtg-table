@@ -59014,5 +59014,46 @@ t('Ulalek, Fused Atrocity : payer {C}{C} copie les sorts et capacités contrôl�
   return true;
 });
 
+// Vronos, Masked Inquisitor : la capacité −7 (Animate | staticAbilities$ CantBlockBy, ValidAttacker$ Creature.Self)
+// est reconnue (aucune ✋) ; l'artefact ciblé devient 9/9 artefact créature Construction, vigilance + indestructible,
+// et ne peut plus être bloqué. Sans l'animation, la même créature reste bloquable (contrôle négatif).
+t('Vronos, Masked Inquisitor : −7 anime l’artefact en 9/9 Construction imblocable', () => {
+  const db2 = Object.assign({}, db, {
+    vronos: { key: 'vronos', name: 'Vronos, Masked Inquisitor', type: 'Legendary Planeswalker — Vronos', cmc: 5, cost: '{4}{U}', loyalty: '5',
+      text: '+1: Up to two other target planeswalkers you control phase out at the beginning of the next end step.\n−2: For each opponent, return up to one target nonland permanent that player controls to its owner\'s hand.\n−7: Target artifact you control becomes a 9/9 Construct artifact creature and gains vigilance, indestructible, and "This creature can\'t be blocked."',
+      forge: 'Name:Vronos, Masked Inquisitor\nA:AB$ TargetOnly | Cost$ AddCounter<1/LOYALTY> | ValidTgts$ Planeswalker.YouCtrl+Other | TargetMin$ 0 | TargetMax$ 2 | SubAbility$ DelayedTrig | Planeswalker$ True | SpellDescription$ Up to two other target planeswalkers you control phase out at the beginning of the next end step.\nSVar:DelayedTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ End Of Turn | ValidPlayer$ Player | Execute$ TrigPhase | RememberObjects$ Targeted | TriggerDescription$ Up to two other target planeswalkers you control phase out at the beginning of the next end step.\nSVar:TrigPhase:DB$ Phases | Defined$ DelayTriggerRememberedLKI\nA:AB$ ChangeZone | Origin$ Battlefield | Cost$ SubCounter<2/LOYALTY> | Destination$ Hand | Planeswalker$ True | ValidTgts$ Permanent.nonLand+OppCtrl | TargetMin$ 0 | TargetMax$ OneEach | TargetsForEachPlayer$ True | SpellDescription$ For each opponent, return up to one target nonland permanent that player controls to its owner\'s hand.\nSVar:OneEach:PlayerCountOpponents$Amount\nA:AB$ Animate | ValidTgts$ Artifact.YouCtrl | Cost$ SubCounter<7/LOYALTY> | Duration$ Permanent | Planeswalker$ True | Ultimate$ True | Power$ 9 | RemoveCreatureTypes$ True | Toughness$ 9 | Keywords$ Vigilance & Indestructible | staticAbilities$ Unblockable | Types$ Artifact,Creature,Construct | SpellDescription$ Target artifact you control becomes a 9/9 Construct artifact creature and gains vigilance, indestructible, and "This creature can\'t be blocked."\nSVar:Unblockable:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | Description$ This creature can\'t be blocked.' } });
+  const k2 = (n) => Object.keys(db2).find((x) => db2[x].name === n);
+  const cov = MT.Rules.coverage(db2, 'vronos');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const v = H.add(s, 'A', 'vronos', 'battlefield'); s.cards[v].counters = { 'loyauté': 7 };
+  const art = H.add(s, 'A', k2('Darksteel Plate'), 'battlefield');
+  const bear = H.add(s, 'B', k2('Grizzly Bears'), 'battlefield');
+  const acts = MT.Rules.info(s.db, s.cards[v]).acts || [];
+  const idx = acts.findIndex((a) => /9\/9 Construct/i.test(a.text || a.effect || ''));
+  if (idx < 0) return 'capacité −7 introuvable : ' + JSON.stringify(acts.map((a) => a.text));
+  H.act(s, 'A', { type: 'activate', id: v, idx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.sid) return 'aucune capacité sur la pile';
+  if (it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: art }] });
+  H.resolve(s);
+  if (H.log(s, 12).some((l) => l.includes('✋'))) return 'ligne ✋ : ' + H.log(s, 12).filter((l) => l.includes('✋')).join(' | ');
+  const c = s.cards[art];
+  if ((c.counters['loyauté'] || 0) !== 0) return 'loyauté restante : ' + c.counters['loyauté'];
+  if (!MT.Rules.isType(s, c, 'Creature') || !MT.Rules.isType(s, c, 'Artifact') || !MT.Rules.isType(s, c, 'Construct')) return 'types : ' + MT.Rules.info(s.db, c).type;
+  const p = MT.Rules.pt(s, c); if (p.p !== 9 || p.t !== 9) return 'F/E : ' + p.p + '/' + p.t;
+  const kw = MT.Rules.kwOf(s, c); if (!kw.vigilance || !kw.indestructible) return 'mots-clés : ' + JSON.stringify(Object.keys(kw));
+  // Combat : la créature animée ne peut pas être bloquée ; la même créature non animée reste bloquable.
+  s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] }; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: art, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' });
+  if (MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[art])) return 'l’artefact animé peut être bloqué';
+  const plain = H.add(s, 'A', k2('Grizzly Bears'), 'battlefield');
+  s.turn = { pid: 'A', n: 4, step: 'attackers' }; s.prio = { pid: 'A', passed: [] }; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: plain, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' });
+  if (!MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[plain])) return 'contrôle négatif : une créature normale devrait être bloquable';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
