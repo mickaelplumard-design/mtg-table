@@ -58624,5 +58624,54 @@ t('Sword Coast Sailor : le commandant attaquant ne peut pas être bloqué si auc
   return true;
 });
 
+// Sanctum of Eternity : « {2}, {T}: Return target commander you own from the battlefield to your hand.
+// Activate only during your turn. » — ciblage limité au commandant possédé (pas une autre créature, pas le
+// commandant adverse), coût payé, retour en main ; même résultat sans script Forge (texte seul).
+t('Sanctum of Eternity : commandant possédé renvoyé en main (Forge puis texte seul), cible filtrée, tour adverse refusé', () => {
+  const sanK = 'sanctum-eternity-test';
+  const SCRIPT = 'Name:Sanctum of Eternity\nA:AB$ Mana | Cost$ T | Produced$ C | SpellDescription$ Add {C}.\nA:AB$ ChangeZone | Cost$ 2 T | ValidTgts$ Card.IsCommander+YouOwn | TgtPrompt$ Select target commander you own | Origin$ Battlefield | Destination$ Hand | PlayerTurn$ True | SpellDescription$ Return target commander you own from the battlefield to your hand. Activate only during your turn.';
+  const TXT = '{T}: Add {C}.\n{2}, {T}: Return target commander you own from the battlefield to your hand. Activate only during your turn.';
+  const base = { key: sanK, name: 'Sanctum of Eternity', nameFr: null, img: null, type: 'Land', text: TXT, cost: '', cmc: 0, power: null, toughness: null, loyalty: null, layout: 'normal' };
+  const run = (withForge) => {
+    const db2 = Object.assign({}, db, { [sanK]: Object.assign({}, base, withForge ? { forge: SCRIPT } : {}) });
+    const cov = MT.Rules.coverage(db2, sanK);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+    const s = H.game(db2);
+    const san = H.add(s, 'A', sanK, 'battlefield');
+    const cmd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[cmd].isCmd = true;
+    const other = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const bc = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bc].isCmd = true;
+    s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+    H.act(s, 'A', { type: 'activate', id: san, idx: 1 });
+    const it = s.stack && s.stack[s.stack.length - 1];
+    if (!it) return 'la capacité devrait aller sur la pile : ' + JSON.stringify(MT.Rules.info(s.db, s.cards[san]).acts);
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id).sort();
+    if (JSON.stringify(cands) !== JSON.stringify([cmd])) return 'seul le commandant possédé doit être ciblable, reçu : ' + JSON.stringify(cands) + ' (cmd ' + cmd + ', autre ' + other + ', adversaire ' + bc + ')';
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: cmd }] });
+    H.resolve(s, 12);
+    if (H.zone(s, cmd) !== 'hand') return 'le commandant devrait revenir en main (zone ' + H.zone(s, cmd) + ')';
+    if (!s.cards[cmd].isCmd) return 'le statut de commandant est perdu';
+    if (!s.cards[san].tapped) return 'le coût {T} n’a pas été payé';
+    if ((s.players.A.pool.C || 0) !== 0) return 'le coût {2} n’a pas été payé (réserve ' + JSON.stringify(s.players.A.pool) + ')';
+    if (H.zone(s, other) !== 'battlefield' || H.zone(s, bc) !== 'battlefield') return 'une autre créature a quitté le champ de bataille';
+    // Tour adverse : activation refusée par « Activate only during your turn ».
+    const s2 = H.game(db2);
+    s2.turn = { pid: 'B', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+    const san2 = H.add(s2, 'A', sanK, 'battlefield');
+    const cmd2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield'); s2.cards[cmd2].isCmd = true;
+    s2.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+    const cc = MT.Rules.activateCheck(s2, 'A', san2, 1);
+    if (cc.ok) return 'la capacité ne doit pas s’activer pendant le tour adverse';
+    if (!/seulement pendant ton tour/.test(String(cc.why || ''))) return 'refus du tour adverse inattendu : ' + cc.why;
+    return true;
+  };
+  const r1 = run(true);
+  if (r1 !== true) return 'Forge : ' + r1;
+  const r2 = run(false);
+  if (r2 !== true) return 'texte seul : ' + r2;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

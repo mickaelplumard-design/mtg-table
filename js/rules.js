@@ -6571,7 +6571,8 @@
       const types = PTYPES.filter((t) => new RegExp('\\b(?<!non)' + t.toLowerCase() + 's?\\b').test(d));
       const perm = /\bpermanents?\b/.test(d);
       const tok = /\btokens?\b/.test(d);
-      if (!types.length && !perm && !tok) { if (!wantsPlayer) return true; if (!x.pid) return false; if (/\bopponent\b/.test(d) && x.pid === pid) return false; return true; } // « target opponent » : un adversaire seulement
+      const cmdC = /\bcommander\b/.test(d) && !/\bnon-?commander\b/.test(d); // « target commander » (Sanctum of Eternity)
+      if (!types.length && !perm && !tok && !cmdC) { if (!wantsPlayer) return true; if (!x.pid) return false; if (/\bopponent\b/.test(d) && x.pid === pid) return false; return true; } // « target opponent » : un adversaire seulement
       if (x.pid) return wantsPlayer;
       const c = s.cards[x.id]; if (!c) return false;
       if (pid && cantTargetStatic(s, c, pid)) return false;
@@ -6607,6 +6608,10 @@
       }
       if (/(?<!un)\btapped\b/.test(d) && !c.tapped) return false;
       if (/\buntapped\b/.test(d) && c.tapped) return false;
+      // « target commander » (Sanctum of Eternity, Witch's Clinic, Forge of Heroes…) : seul un permanent
+      // qui porte le statut de commandant (isCmd) est ciblable ; « noncommander » (Shield Broker) l'exclut.
+      if (/\bnon-?commander\b/.test(d)) { if (c.isCmd) return false; }
+      else if (cmdC && !c.isCmd) return false;
       // Type normalisé en anglais : la base du site peut renvoyer les types en français (« Créature », « Artefact »…),
       // auquel cas aucune comparaison ne correspondait et le sort n'avait jamais de cible.
       // Type déduit avec le même prédicat que le reste du moteur (info().type est vide sur ces cartes)
@@ -6615,7 +6620,7 @@
       if (!isPerm) return false;
       for (const t of PTYPES) if (new RegExp('\\bnon' + t + '\\b').test(d) && normTy(info(s.db, c).type || ty).includes(t)) return false;
       if (tok && !c.token) return false;
-      return perm || tok || types.some((t) => ty.includes(t));
+      return perm || tok || cmdC || types.some((t) => ty.includes(t));
     });
   }
   // « TargetValidTargeting$ You,Creature.YouCtrl » (Siren Stormtamer) : le sort ou la capacité ciblé doit
@@ -21002,6 +21007,15 @@
         St().moveCard(s, ctrl, c.id, { zone: 'hand' });
       }],
       [/^return target .+? to (?:its|their) owner's hand$/, () => { const c = tCard(); if (!c) return true; St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
+      // « Return target commander you own from the battlefield to your hand » (Sanctum of Eternity) :
+      // un permanent ciblé revient dans la main de son propriétaire (dest « hand » de moveCard).
+      [/^return target .+? from the battlefield to your hand\.?$/, () => {
+        const t = nextT(); if (!t) return false;
+        const c = t.id && zoneOf(s, t.id) === 'battlefield' ? s.cards[t.id] : null;
+        if (!c) return false;
+        lastC = c; lastPow = pt(s, c).p;
+        St().moveCard(s, ctrl, c.id, { zone: 'hand' });
+      }],
       [/^return (?:CARDNAME|this permanent|this creature) to (?:its owner's|your) hand$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       // Deflecting Swat, Bolt Bend… : le contrôleur de ce sort choisit les nouvelles cibles (bouton 🎯 sur la pile)
       [/^(?:you may )?(?:choose new targets for|change the targets? of) target (?:instant or sorcery )?(?:spell or ability|spell|ability|activated or triggered ability)(?: with a single target)?$/, () => {
