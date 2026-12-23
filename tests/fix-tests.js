@@ -57884,5 +57884,42 @@ t('Friday : Chandra, Acolyte of Flame — lancer un éphémère/rituel {3} ou mo
   return true;
 });
 
+t('Friday : Prophet of the Scarab — pioche le maximum entre Zombies contrôlés et cartes Zombie de son cimetière, sans ✋', () => {
+  const key = 't-prophet-scarab';
+  const forge = 'Name:Prophet of the Scarab\n'
+    + 'K:Vigilance\n'
+    + 'T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDraw | TriggerDescription$ When this creature enters, draw cards equal to the number of Zombies you control or the number of Zombie cards in your graveyard, whichever is greater.\n'
+    + 'SVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ X\n'
+    + 'SVar:X:Count$Valid Zombie.YouCtrl/LimitMin.Y\n'
+    + 'SVar:Y:Count$ValidGraveyard Zombie.YouOwn';
+  const db2 = Object.assign({}, db, {
+    [key]: { key, name: 'Prophet of the Scarab', type: 'Creature — Zombie Wizard', cost: '{4}{U}', cmc: 5, power: '3', toughness: '4',
+      text: 'Vigilance\nWhen this creature enters, draw cards equal to the number of Zombies you control or the number of Zombie cards in your graveyard, whichever is greater.', forge },
+  });
+  const K2 = {}; for (const d of Object.values(db2)) K2[d.name] = d.key;
+  const cov = MT.Rules.coverage(db2, key);
+  if ((cov.manual || []).length || (cov.trigUnknown || []).length || (cov.other || []).length)
+    return 'couverture non vide : ' + JSON.stringify([cov.manual, cov.trigUnknown, cov.other]);
+  const run = (bf, gyOwn, gyOpp) => {
+    const s = H.game(db2);
+    for (let i = 0; i < 12; i++) H.add(s, 'A', K2['Grizzly Bears'], 'library');
+    for (let i = 0; i < bf; i++) H.add(s, 'A', K2['Gleaming Overseer'], 'battlefield');
+    for (let i = 0; i < gyOwn; i++) H.add(s, 'A', K2['Gleaming Overseer'], 'graveyard');
+    for (let i = 0; i < gyOpp; i++) H.add(s, 'B', K2['Gleaming Overseer'], 'graveyard');
+    const id = H.add(s, 'A', key, 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+    if (s.log.some((e) => /À faire à la main.*equal to the number of Zombies/i.test(String(e.msg || ''))))
+      return '✋ journalisé alors que Forge joue le déclencheur';
+    return s.players.A.zones.hand.length;
+  };
+  // 2 Zombies contrôlés + le Prophète (lui-même Zombie) = 3, contre 2 au cimetière (ceux de l'adversaire ne comptent pas) → 3
+  let n = run(2, 2, 2); if (n !== 3) return 'contrôlés 3 vs cimetière 2 : ' + n + ' cartes piochées (3 attendues)';
+  // aucun Zombie contrôlé hors le Prophète (1) vs 2 cartes Zombie au cimetière → 2
+  n = run(0, 2, 0); if (n !== 2) return 'cimetière 2 > contrôlés 1 : ' + n + ' cartes piochées (2 attendues)';
+  // aucun au cimetière : le Prophète compte (1) contre 0 → 1
+  n = run(0, 0, 0); if (n !== 1) return 'contrôlés 1 vs cimetière 0 : ' + n + ' cartes piochées (1 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

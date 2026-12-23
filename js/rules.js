@@ -10145,7 +10145,7 @@
       return Object.values(sc.svar || {}).some((x) => dyn.test(String(x)));
     }
     const [base, ...ops] = String(e).split('/');
-    return ops.every((o) => FG_AOPS.test(o) || (/^(Times|Plus|Minus|DivideEvenlyDown|DivideEvenlyUp)\.[A-Za-z]\w*$/.test(o) && (d || 0) < 4 && fgAmountOk(sc, o.split('.')[1], (d || 0) + 1))) && fgBaseOk(sc, base, d || 0);
+    return ops.every((o) => FG_AOPS.test(o) || (/^(Times|Plus|Minus|DivideEvenlyDown|DivideEvenlyUp|LimitMax|LimitMin)\.[A-Za-z]\w*$/.test(o) && (d || 0) < 4 && fgAmountOk(sc, o.split('.')[1], (d || 0) + 1))) && fgBaseOk(sc, base, d || 0);
   }
   // Nombre de créatures avec lesquelles un joueur a attaqué ce tour-ci (« attacked with two or more creatures »).
   // Compteur posé à la déclaration d'attaquants (les attaquantes mortes depuis comptent encore) ; repli sur
