@@ -58960,5 +58960,59 @@ t('Uba Mask : pioche remplacée par un exil, cartes exilées avec lui jouables p
   return true;
 });
 
+// Ulalek, Fused Atrocity : « Whenever you cast an Eldrazi spell, you may pay {C}{C}. If you do, copy all spells you
+// control, then copy all other activated and triggered abilities you control. You may choose new targets for the
+// copies. » — script Forge Defined$ ValidStack Spell.YouCtrl / Ability.YouCtrl+otherAbility, MayChooseTarget,
+// IgnoreFreeze : la chaîne doit être reconnue (aucune ✋) et payer {C}{C} copie le sort Eldrazi et la capacité
+// activée déjà sur la pile ; le refus ne copie rien et ne paie rien.
+t('Ulalek, Fused Atrocity : payer {C}{C} copie les sorts et capacités contrôlés (refus : aucune copie)', () => {
+  const uk = k('Ulalek, Fused Atrocity');
+  const cov = MT.Rules.coverage(db, uk);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'couverture : ' + JSON.stringify(gaps);
+  const mkDb = () => Object.assign({}, db, { trelic: { key: 'trelic', name: 'Test Relic', type: 'Artifact', cost: '{1}', cmc: 1, text: '{T}: You gain 1 life.', img: null } });
+  const setup = () => {
+    const s = H.game(mkDb());
+    const ul = H.add(s, 'A', uk, 'battlefield');
+    const relic = H.add(s, 'A', 'trelic', 'battlefield');
+    const eld = H.add(s, 'A', k('Eldritch Immunity'), 'hand');
+    const acts = MT.Rules.info(s.db, s.cards[relic]).acts || [];
+    const idx = acts.findIndex((x) => /gain 1 life/i.test(x.effect || ''));
+    H.act(s, 'A', { type: 'activate', id: relic, idx });
+    H.act(s, 'A', { type: 'cast', id: eld, free: true });
+    const sp = s.stack.find((x) => x.kind === 'spell');
+    if (sp && sp.needT) H.act(s, 'A', { type: 'setTargets', sid: sp.sid, targets: [{ id: ul }] });
+    if (!s.stack.some((x) => x.trig)) throw new Error('déclencheur de Ulalek absent : ' + H.log(s, 8).join(' | '));
+    s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+    return { s, ul, relic };
+  };
+  const toAsk = (s) => { for (let i = 0; i < 12 && !(s.choices || []).length; i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' }); };
+  // 1) On paie {C}{C} : le sort Eldrazi et la capacité activée sont copiés ; « Non » aux nouvelles cibles.
+  let { s, ul } = setup();
+  toAsk(s);
+  if (!(s.choices || []).length) return 'aucune question de paiement {C}{C} : ' + H.log(s, 12).join(' | ');
+  H.yes = true; H.answer(s);
+  for (let i = 0; i < 12 && (s.choices || []).length; i++) { H.yes = false; H.answer(s); }
+  H.yes = true;
+  const spells = s.stack.filter((x) => x.kind === 'spell');
+  if (spells.length !== 2 || spells.filter((x) => x.copy).length !== 1) return 'sort copié ' + spells.filter((x) => x.copy).length + ' fois sur ' + spells.length + ' sort(s) en pile';
+  if (s.stack.filter((x) => x.kind === 'ability' && x.copy && !x.trig).length !== 1) return 'capacité copiée ' + s.stack.filter((x) => x.kind === 'ability' && x.copy).length + ' fois (1 attendue)';
+  if ((s.players.A.pool.C || 0) !== 0) return 'les {C}{C} n’ont pas été payés : ' + JSON.stringify(s.players.A.pool);
+  if (H.log(s, 30).some((l) => l.includes('✋'))) return 'ligne ✋ : ' + H.log(s, 30).filter((l) => l.includes('✋')).join(' | ');
+  H.resolve(s);
+  if (s.players.A.life !== 22) return 'PV ' + s.players.A.life + ' (22 attendus : la capacité copiée résout aussi)';
+  if (!MT.Rules.kwOf(s, s.cards[ul])['pro:colors']) return 'la copie du sort n’a pas donné la protection : ' + JSON.stringify(MT.Rules.kwOf(s, s.cards[ul]));
+  // 2) Refus : rien n'est copié, {C}{C} reste en réserve.
+  ({ s, ul } = setup());
+  toAsk(s);
+  H.yes = false; H.answer(s); H.yes = true;
+  if (s.stack.filter((x) => x.kind === 'spell').length !== 1) return 'refus : un sort a été copié à tort';
+  if (s.stack.filter((x) => x.kind === 'ability' && x.copy).length) return 'refus : une capacité a été copiée à tort';
+  if ((s.players.A.pool.C || 0) !== 2) return 'refus : le mana a été dépensé : ' + JSON.stringify(s.players.A.pool);
+  H.resolve(s);
+  if (s.players.A.life !== 21) return 'refus : PV ' + s.players.A.life + ' (21 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

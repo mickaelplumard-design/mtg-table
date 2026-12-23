@@ -9901,7 +9901,7 @@
     ImmediateTrigger: ['Execute', 'TriggerAmount', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects', 'RememberSVarAmount'], RevealHand: ['RememberRevealed', 'RememberRevealedPlayer'], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'RememberObjects', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'CopyFromChosenName', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC', 'PlayCost', 'ImprintPlayed', 'AllowRepeats'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ForgetChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional', 'PlayerTurn', 'DefinedCards'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional', 'FaceDownPower', 'FaceDownToughness', 'FaceDownSetType', 'RememberChanged'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'TargetValidTargeting', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined', 'Guess', 'TargetType', 'DamageMap'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'TargetValidTargeting', 'NonLegendary', 'RememberNewCard', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'SetPower', 'SetToughness', 'AddTypes', 'IgnoreFreeze'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
 
@@ -9922,17 +9922,18 @@
   const FG_DEF = /^(RememberedFirst|Spawner>Sacrificed|Spawner>TriggeredCard|Spawner>TriggeredSpellAbility|Spawner>TriggeredTarget|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledWithSource|ExiledCards|ExiledCards\.Other|Exiled|ImprintedLKI|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|ImprintedController|TopOfLibrary|ReplacedPlayer|ReplacedCard|ReplacedCardLKIController|TriggeredAttackingPlayer|TriggeredDefendingPlayer|DefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|TriggeredOpponentVotedSame|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|ThisTargetedCard|ThisTargetedPlayer|ThisTargetedController|ThisTargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|TargetedSource|Player\.Other|Player\.IsRemembered|RememberedPlayer|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Sacrificed|SacrificedCards|Convoked|Enchanted|Equipped|ParentTarget|ParentTargetedController|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy|EnchantedPlayer|Player\.attackedBySourceThisCombat)$/;
   // Filtre de pile (« Defined$ ValidStack Spell.OppCtrl,Activated.OppCtrl,Triggered.OppCtrl ») : un objet de la pile
   // désigné par son genre (Spell / Activated / Triggered / SpellAbility) et son contrôleur (YouCtrl / OppCtrl).
-  const FG_STACK_ALT = /^(?:(?:Spell|Activated|Triggered|SpellAbility|Card)?(?:\.(?:YouCtrl|OppCtrl|YouOwn|OppOwn))?)$/;
+  const FG_STACK_ALT = /^(?:(?:Spell|Activated|Triggered|SpellAbility|Ability|Card)?(?:\.(?:YouCtrl|OppCtrl|YouOwn|OppOwn))?)(?:\+otherAbility)*$/;
   const fgStackSpecOk = (spec) => String(spec || '').split(',').every((x) => !x.trim() || FG_STACK_ALT.test(x.trim()));
   function fgStackMatch(s, x, srcCtrl, spec) {
     return String(spec || '').split(',').some((alt0) => {
-      const alt = alt0.trim(); if (!alt) return false;
+      const raw = alt0.trim(); if (!raw) return false;
+      const alt = raw.split('+')[0]; // « Ability.YouCtrl+otherAbility » (Ulalek) : modificateurs après « + »
       const pz = alt.split('.'); const kind = pz[0] || ''; const who = pz[1] || '';
       const isSpell = x.kind === 'spell';
       if (kind === 'Spell' && !isSpell) return false;
       if (kind === 'Activated' && (isSpell || x.trig)) return false;
       if (kind === 'Triggered' && (isSpell || !x.trig)) return false;
-      if (kind === 'SpellAbility' && isSpell) return false;
+      if ((kind === 'SpellAbility' || kind === 'Ability') && isSpell) return false;
       if (who === 'YouCtrl' && x.ctrl !== srcCtrl) return false;
       if (who === 'OppCtrl' && x.ctrl === srcCtrl) return false;
       if (who === 'YouOwn' || who === 'OppOwn') {
