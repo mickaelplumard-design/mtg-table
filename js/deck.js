@@ -1023,6 +1023,9 @@
     'f0e4dda1-2ffb-4353-a292-dcbc966967b4': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-f0e4dda1-yuan-ti-malison.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
     ],
+    'd209b948-9afb-4fd1-a961-72c87282878c': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/goku-dbz-d209b948-kenrith-the-returned-king.webp?v=1', imgBack: '', set: 'Dragon Ball', lang: 'fr', artist: '', year: '' },
+    ],
   };
 
   // Autres impressions (illustrations) d'une carte, en français en priorité.
