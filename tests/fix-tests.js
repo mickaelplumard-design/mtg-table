@@ -57273,5 +57273,82 @@ t('Mindclaw Shaman : lance gratuitement un éphémère de la main de l’adversa
   return true;
 });
 
+// Michelangelo, Improviser : « Whenever Michelangelo deals combat damage to a player, you may put a creature card
+// and/or a land card from your hand onto the battlefield. » — script Forge : ChangeZone | Origin$ Hand |
+// Destination$ Battlefield | ChangeType$ EACH Creature & Land | Optional$ True. « EACH » = un filtre par CLASSE
+// (« & ») : un choix facultatif de une carte par classe, l'un après l'autre (créature ET/OU terrain), et la
+// classe sans carte légale dans la zone est sautée avec un message.
+t('Michelangelo, Improviser : ChangeType$ EACH Creature & Land — une carte par classe depuis la main', () => {
+  const key = 'x:michelangelo-improviser';
+  const card = { key, name: 'Michelangelo, Improviser', type: 'Legendary Creature — Mutant Ninja Turtle', power: 4, toughness: 4, cost: '{3}{G}', cmc: 4,
+    text: 'Sneak {2}{G}{G} (You may cast this spell for {2}{G}{G} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nWhenever Michelangelo deals combat damage to a player, you may put a creature card and/or a land card from your hand onto the battlefield.',
+    forge: 'Name:Michelangelo, Improviser\nManaCost:3 G\nTypes:Legendary Creature Mutant Ninja Turtle\nPT:4/4\nK:Sneak:2 G G\nT:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigChangeZone | TriggerZones$ Battlefield | TriggerDescription$ Whenever NICKNAME deals combat damage to a player, you may put a creature card and/or a land card from your hand onto the battlefield.\nSVar:TrigChangeZone:DB$ ChangeZone | Origin$ Hand | Destination$ Battlefield | ChangeType$ EACH Creature & Land | ChangeTypeDesc$ creature and/or land card | Optional$ True' };
+  const db2 = Object.assign({}, db, { [key]: card });
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps.slice(0, 2));
+  // Joue le combat (Michelangelo 4/4 non bloqué blesse B), répond à la question facultative puis à chaque
+  // fenêtre de choix : `pickIdx` donne la carte à prendre pour la classe proposée ('bear', 'forest', ou null).
+  const play = (yes, pickIdx) => {
+    const s = H.game(db2);
+    const mc = H.add(s, 'A', key, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    const forest = H.add(s, 'A', k('Forest'), 'hand');
+    H.add(s, 'A', k('Lightning Bolt'), 'hand'); // ni créature ni terrain : jamais proposé
+    s.combat = { attackers: { [mc]: 'B' }, pw: {}, blockers: {}, declared: true }; s.cards[mc].atkTurn = s.turn.n;
+    const chres = () => { for (let k = 0; k < 40 && (s.stack.length || (s.choices || []).length); k++) { if ((s.choices || []).length) H.answer(s); else H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); } };
+    H.yes = yes;
+    try { MT.Rules._combatDamage(s, false); chres(); } finally { H.yes = true; }
+    const filters = []; let i = 0;
+    for (let k = 0; k < 8 && s.players.A.searching && s.players.A.search; k++) {
+      filters.push(s.players.A.search.fg);
+      const which = pickIdx[i++];
+      const id = which === 'bear' ? bear : which === 'forest' ? forest : null;
+      if (id) H.act(s, 'A', { type: 'searchPick', id }); else H.act(s, 'A', { type: 'endLook' });
+      chres();
+    }
+    const names = (z) => s.players.A.zones[z].map((x) => s.db[s.cards[x].key].name);
+    return { filters, bf: names('battlefield'), hand: names('hand'), manual: (s.log || []).filter((l) => l.kind === 'manual').length };
+  };
+  // 1. Oui, une créature ET un terrain : les deux classes sont proposées l'une après l'autre
+  let r = play(true, ['bear', 'forest']);
+  if (r.filters.join(',') !== 'Creature,Land') return 'classes proposées dans l’ordre Creature,Land attendu : ' + JSON.stringify(r.filters);
+  if (!r.bf.includes('Grizzly Bears') || !r.bf.includes('Forest')) return 'la créature ET le terrain devaient arriver : ' + JSON.stringify(r.bf);
+  if (r.hand.includes('Grizzly Bears') || r.hand.includes('Forest')) return 'cartes restées en main : ' + JSON.stringify(r.hand);
+  if (r.manual) return 'ligne ✋ dans le journal : ' + r.manual;
+  // 2. Oui, mais on ne prend que le terrain (classe créature refusée) : un seul choix, chacun est facultatif
+  r = play(true, [null, 'forest']);
+  if (r.err) return r.err;
+  if (!r.bf.includes('Forest') || r.bf.includes('Grizzly Bears')) return 'seul le terrain devait arriver : ' + JSON.stringify(r.bf);
+  if (!r.hand.includes('Grizzly Bears')) return 'la créature devait rester en main';
+  // 3. Oui, mais on ne prend que la créature (classe terrain refusée)
+  r = play(true, ['bear', null]);
+  if (r.err) return r.err;
+  if (!r.bf.includes('Grizzly Bears') || r.bf.includes('Forest')) return 'seule la créature devait arriver : ' + JSON.stringify(r.bf);
+  // 4. Non : aucune fenêtre de choix, rien ne bouge
+  r = play(false, ['bear', 'forest']);
+  if (r.err) return r.err;
+  if (r.filters.length) return 'refus : aucune fenêtre attendue, vu ' + JSON.stringify(r.filters);
+  if (r.bf.includes('Grizzly Bears') || r.bf.includes('Forest')) return 'refus : une carte a été mise en jeu';
+  if (!r.hand.includes('Grizzly Bears') || !r.hand.includes('Forest')) return 'refus : la main a changé : ' + JSON.stringify(r.hand);
+  // 5. Une seule classe possible (pas de terrain en main) : la classe terrain est sautée, pas bloquante
+  {
+    const s = H.game(db2);
+    const mc = H.add(s, 'A', key, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    s.combat = { attackers: { [mc]: 'B' }, pw: {}, blockers: {}, declared: true }; s.cards[mc].atkTurn = s.turn.n;
+    H.yes = true;
+    try { MT.Rules._combatDamage(s, false); } finally { H.yes = true; }
+    const chres = () => { for (let k = 0; k < 40 && (s.stack.length || (s.choices || []).length); k++) { if ((s.choices || []).length) H.answer(s); else H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); } };
+    chres();
+    if (!s.players.A.searching || !s.players.A.search) return 'aucune fenêtre de choix pour la créature';
+    if (s.players.A.search.fg !== 'Creature') return 'classe attendue Creature : ' + s.players.A.search.fg;
+    H.act(s, 'A', { type: 'searchPick', id: bear }); chres();
+    if (s.players.A.searching) return 'fenêtre restée ouverte après la seule classe disponible';
+    if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature devait arriver sur le champ de bataille';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
