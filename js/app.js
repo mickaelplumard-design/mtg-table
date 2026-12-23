@@ -5994,7 +5994,7 @@
   function ouvrirApercu(cible, mx, my) {
     if (Date.now() - dernierActeTactile < 900) return;
     const e = { clientX: mx, clientY: my, target: cible };
-    const card = cible && cible.closest ? cible.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
+    const card = cible && cible.closest ? cible.closest('.card[data-id], .sitem[data-key], .cref[data-key], .dv-r[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
@@ -6179,7 +6179,7 @@
     if (zoomEl.classList.contains('touch')) return; // au doigt, pas de nouvelle ouverture parasite
     const el = document.elementFromPoint(lastMouse.x, lastMouse.y);
     if (!el || zoomEl.contains(el)) return;
-    const card = el.closest && el.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
+    const card = el.closest && el.closest('.card[data-id], .sitem[data-key], .cref[data-key], .dv-r[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (!card) return;
     if (card.dataset.deck || card.dataset.pdeck || card.dataset.emb) { zoomFor = card; return; }
     // Comparer l'image de l'aperçu à celle de la carte re-rendue : si seul le plateau a été
@@ -8431,7 +8431,7 @@
         }).join('')}` : '<div class="muted">Aucun combo reconnu dans le catalogue.</div>'}</div>
       </details>`;
       const anaSec = an && !edit ? `<details class="dv-sec dv-sec-ana" data-dvsec="ana"${secOpen('ana', 1)}>
-        <summary><span class="dv-sec-h"><span class="blk-title">📊 Analyse</span>${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="dv-badge dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</span></summary>
+        <summary><span class="dv-sec-h"><span class="blk-title">📊 Analyse</span>${mechs.length ? `<span class="dv-ana-mechs">${mechs.map((m) => `<span class="blk-title dv-mech" data-tip="${esc(m.label + ' — ' + m.count + ' carte' + (m.count > 1 ? 's' : '') + ' : ' + m.note)}">${esc(m.label)}</span>`).join('')}</span>` : ''}</span></summary>
         <div class="dv-sec-c">
           <div class="dv-ana-c">
             <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
