@@ -1210,7 +1210,7 @@
   // Déclencheurs d'une carte : ceux de parseTriggers (trig), sauf pour les lignes que le script Forge décrit entièrement (Forge l'emporte).
   // Déclencheur Forge entièrement compris (modes / paramètres / filtres connus)
   function fgTOk(sc, p, eff) {
-    const cmpOk = (v) => { if (v == null) return true; const m = String(v).match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/); return !!m && (/^\d+$/.test(m[2]) || fgAmountOk(sc, m[2])); }; // GECount$OppGreatestLifeTotal (Guild Artisan)
+    const cmpOk = (v) => { if (v == null) return true; const m = String(v).match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/); return !!m && (/^\d+$/.test(m[2]) || fgAmountOk(sc, m[2])); }; // GECount$OppGreatestLifeTotal (Guild Artisan) / SVarCompare$ GECount$… (Sword Coast Sailor)
     // « if the amount of mana spent to cast that spell is greater than CARDNAME's power » (Liberator) :
     // Spell.ManaSpent GTX, X désignant un SVar de la carte source (Count$CardPower).
     const msOk = (x) => { const ms = /^Spell\.ManaSpent\s*(GE|LE|EQ|GT|LT|NE)?(\d+|[A-Za-z]\w*)$/.exec(String(x).trim()); return !!ms && (/^\d+$/.test(ms[2]) || fgAmountOk(sc, ms[2])); };
@@ -10031,7 +10031,7 @@
   function pstAdd(s, q, k, v) { const T = pst(s, q); if (T.n != null) T[k] = (T[k] || 0) + (v == null ? 1 : v); }
   const FGX_PP = /^(LifeTotal|CardsInHand|CardsInLibrary|CardsInGraveyard|LifeLostThisTurn|LifeGainedThisTurn|CardsDiscardedThisTurn|SpellsCastThisTurn|Amount|StartingLife|PoisonCounters|NonCombatDamageDealtThisTurn|DamageThisTurn)$/;
   const FGX_CP = /^(Card(Power|Toughness|ManaCost)(LKI)?|CardCounters\.[A-Z0-9_]+|CardTypes|CardNumColors|CardNumNotedTypes)$/;
-  const FGX_D = /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCard|TriggeredCardLKICopy|TriggerRemembered|TriggeredSpellAbility|Targeted|TargetedPlayer|TargetedCard|Remembered|RememberedLKI|Enchanted|Equipped|Sacrificed|You|Self)$/;
+  const FGX_D = /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCard|TriggeredCardLKICopy|TriggeredSpellAbility|TriggeredDefendingPlayer|TriggerRemembered|Targeted|TargetedPlayer|TargetedCard|Remembered|RememberedLKI|Enchanted|Equipped|Sacrificed|You|Self)$/;
   function fgxOk(base) { let m;
     if ((m = base.match(/^(\w+)\$(\w+(?:\.[A-Z0-9_]+)?)$/)) && FGX_D.test(m[1]) && (FGX_PP.test(m[2]) || FGX_CP.test(m[2]))) return true;
     if ((m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|Remembered|RememberedOwner)\$(Highest|Lowest)?(\w+)$/)) && FGX_PP.test(m[3])) return true;
@@ -10057,6 +10057,7 @@
       switch (d) {
         case 'TriggeredTarget': case 'Spawner>TriggeredTarget': return it.ctxOtherId && C(it.ctxOtherId) ? [{ card: C(it.ctxOtherId) }] : it.ctxPid ? [{ pid: it.ctxPid }] : [];
         case 'TriggeredPlayer': case 'TriggeredActivator': return it.ctxPid ? [{ pid: it.ctxPid }] : [];
+        case 'TriggeredDefendingPlayer': { const qd = (it.ctxTgt != null && s.players[it.ctxTgt]) ? it.ctxTgt : (it.ctxId && s.combat && s.combat.attackers && s.combat.attackers[it.ctxId] != null ? s.combat.attackers[it.ctxId] : null); return qd && s.players[qd] ? [{ pid: qd }] : []; } // joueur défendu par la créature attaquante (Sword Coast Sailor)
         case 'TriggeredCard': case 'TriggeredCardLKICopy': return it.ctxId && C(it.ctxId) ? [{ card: C(it.ctxId) }] : [];
         // « TriggerRemembered$CardCounters.P1P1 » (Ochre Jelly) : la carte retenue par le déclencheur différé / immédiat
         case 'TriggerRemembered': return (((it && it.fgMemTrig) || []).slice(-1).concat((me && me.fgMem) || [])).filter((id) => C(id)).map((id) => ({ card: C(id) }));

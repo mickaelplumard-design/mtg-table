@@ -58592,5 +58592,37 @@ t('Sigurd, Jarl of Ravensthorpe : boast — retirer ou ajouter un marqueur lore 
   return true;
 });
 
+// Sword Coast Sailor : capacité déclenchée accordée aux créatures-commandants (« if no opponent has more life than that player »)
+t('Sword Coast Sailor : le commandant attaquant ne peut pas être bloqué si aucun adversaire n’a plus de PV que le joueur attaqué', () => {
+  const db2 = Object.assign({}, db, {
+    tscs: { key: 'tscs', name: 'Sword Coast Sailor', type: 'Legendary Enchantment — Background', cost: '{1}{U}', cmc: 2,
+      text: "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, this creature can't be blocked this turn.\"",
+      forge: 'S:Mode$ Continuous | Affected$ Creature.IsCommander+YouOwn | AddTrigger$ AttacksPlayer | Description$ Commander creatures you own have "Whenever this creature attacks a player, if no opponent has more life than that player, this creature can\'t be blocked this turn."\nSVar:AttacksPlayer:Mode$ Attacks | ValidCard$ Card.Self | Attacked$ Player | CheckSVar$ TriggeredDefendingPlayer$LifeTotal | SVarCompare$ GECount$OppGreatestLifeTotal | Execute$ TrigUnblockable | TriggerDescription$ Whenever CARDNAME attacks a player, if no opponent has more life than that player, CARDNAME can\'t be blocked this turn.\nSVar:TrigUnblockable:DB$ Effect | RememberObjects$ TriggeredAttacker | ExileOnMoved$ Battlefield | StaticAbilities$ Unblockable\nSVar:Unblockable:Mode$ CantBlockBy | ValidAttacker$ Card.IsRemembered | Description$ EFFECTSOURCE can\'t be blocked this turn.' },
+  });
+  const run = (lifeC) => {
+    const s = lifeC == null ? H.game(db2) : H.game3(db2);
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', 'tscs', 'battlefield');
+    const cmd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[cmd].isCmd = true; s.cards[cmd].sick = false;
+    s.players.A.life = 20; s.players.B.life = 20; if (s.players.C && lifeC != null) s.players.C.life = lifeC;
+    s.combat = { attackers: {}, pw: {} };
+    MT.Rules.action(s, 'A', { type: 'attack', id: cmd, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+    for (let i = 0; i < 20 && (s.stack || []).length; i++) {
+      if ((s.choices || []).length) { const ch = s.choices[0]; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: '0' }, ch.pid); continue; }
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    H.resolve(s);
+    return { unb: !!(MT.Rules.kwOf(s, s.cards[cmd]) || {}).unblockable, log: H.log(s, 20) };
+  };
+  const duel = run(null);
+  if (!duel.unb) return 'duel : le commandant devrait être imblocable : ' + JSON.stringify(duel.log);
+  if (!run(20).unb) return 'multi (adversaire à PV égaux) : le commandant devrait être imblocable';
+  const ko = run(30);
+  if (ko.unb) return 'multi (un adversaire a plus de PV que le joueur attaqué) : la capacité ne devrait pas se déclencher';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
