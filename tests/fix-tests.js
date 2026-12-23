@@ -57179,5 +57179,47 @@ t('Mana Breach : le lanceur choisit un terrain qu’il contrôle et le rend à s
   return true;
 });
 
+// Friday — Mavinda, Students' Advocate : « You may cast target instant or sorcery card from your graveyard this turn. If that
+// spell doesn't target a creature you control, it costs {8} more to cast this way. If that spell would be put into your
+// graveyard, exile it instead. » (statique Forge RaiseCost portée par l'effet, remplacement Moved→Graveyard → exil)
+t('Friday — Mavinda : sort lancé du cimetière, +{8} hors de ses créatures, exil au lieu du cimetière', () => {
+  const s = H.game(db);
+  const mav = H.add(s, 'A', k("Mavinda, Students' Advocate"), 'battlefield');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  const own = H.add(s, 'A', k('Gigantosaurus'), 'battlefield');   // 10/10 : survit à 3 blessures
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');    // 2/2
+  H.add(s, 'A', k('Mountain'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  // 1. {0} : la cible est l'éclair au cimetière → permission de le lancer ce tour-ci (embleme : mayPlay.src)
+  H.act(s, 'A', { type: 'activate', id: mav, idx: 0 });
+  const ab = s.stack.find((x) => x.key === k("Mavinda, Students' Advocate"));
+  if (!ab) return 'capacité {0} non mise sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: ab.sid, targets: [{ id: bolt }] });
+  H.resolve(s);
+  const mp = s.cards[bolt].mayPlay || {};
+  if (mp.pid !== 'A') return 'permission de lancer absente : ' + JSON.stringify(mp);
+  if (!(s.fgEmb || []).length) return 'emblème de l’effet absent (majoration / remplacement perdus)';
+  // 2. Coût selon la cible (castCheck, cibles connues) : +{8} hors de ses créatures, rien sur les siennes
+  const chkFoe = MT.Rules.castCheck(s, 'A', bolt, { targets: [{ id: foe }] });
+  const chkOwn = MT.Rules.castCheck(s, 'A', bolt, { targets: [{ id: own }] });
+  if (chkFoe.adj !== 8) return 'cible adverse : coût modifié = ' + chkFoe.adj + ' (attendu 8)';
+  if ((chkOwn.adj || 0) !== 0) return 'créature contrôlée : coût modifié = ' + chkOwn.adj + ' (attendu 0)';
+  if (!chkOwn.ok) return 'lancer sur sa propre créature refusé : ' + chkOwn.why;
+  if (chkFoe.ok) return 'lancer hors de ses créatures accepté avec {R} seul';
+  // 3. Vrai lancement : l'interface paie avant le ciblage, la majoration est due au choix des cibles
+  H.act(s, 'A', { type: 'cast', id: bolt });
+  const it = s.stack.find((x) => x.cardId === bolt);
+  if (!it) return 'le sort n’est pas parti depuis le cimetière';
+  if (!it.raiseAfter) return 'majoration différée non armée sur le sort';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: foe }] });
+  if ((it.targets || []).length || !it.needT) return 'cible adverse acceptée sans payer les {8} de plus';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: own }] });
+  if ((it.targets || []).length !== 1) return 'cible sur sa créature refusée : ' + JSON.stringify(it.targets);
+  H.resolve(s);
+  if ((s.cards[own].damage || 0) !== 3) return 'Gigantosaurus doit avoir subi 3 blessures : ' + (s.cards[own].damage || 0);
+  if (H.zone(s, bolt) !== 'exile') return 'le sort aurait dû être exilé au lieu du cimetière : ' + H.zone(s, bolt);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

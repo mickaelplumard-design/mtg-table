@@ -7006,7 +7006,7 @@
     if (loc.zone === 'graveyard') {
       if (own && land && (rm.gyLands || (p.gyCastPerm && p.gyCastPerm.land))) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
-      if (!own || land) { if (mp && (!land || mp.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp.anyTime, exileAfter: mp.exileAfter, cost: mp.cost, mayKey: mpMayKey }); if (land) fgMayWays(); return out; }
+      if (!own || land) { if (mp && (!land || mp.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp.anyTime, exileAfter: mp.exileAfter, cost: mp.cost, mayKey: mpMayKey, maySrc: mp.srcId }); if (land) fgMayWays(); return out; }
       if (rmk('selfGy')) {
         // « You may cast CARDNAME from your graveyard using its warp ability » (Timeline Culler) :
         // la permission ouvre le coût de warp, pas un lancement au coût de mana normal.
@@ -7015,7 +7015,7 @@
         else out.push({ alt: 'selfGy', via: 'depuis son cimetière' });
       }
       const fb = rmk('flashback'); if (fb) out.push({ alt: 'flashback', via: 'avec flashback', cost: fb.cost, exileAfter: true });
-      if (mp) out.push({ alt: 'may', via: mp.harmonize ? 'avec harmonisation' : mp.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp.anyTime, exileAfter: mp.exileAfter || mp.flashback || mp.harmonize, cost: mp.cost, mayKey: mpMayKey });
+      if (mp) out.push({ alt: 'may', via: mp.harmonize ? 'avec harmonisation' : mp.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp.anyTime, exileAfter: mp.exileAfter || mp.flashback || mp.harmonize, cost: mp.cost, mayKey: mpMayKey, maySrc: mp.srcId });
       const escR = i.rmods.filter((m) => m.k === 'escape'), es = escR.find((m) => m.land) || escR[0];
       if (es && p.zones.graveyard.length - 1 >= (es.n || 0)) out.push({ alt: 'escape', via: 'avec évasion', cost: es.cost, exileN: es.n || 0, exileLand: es.land || 0 });
       // Évasion accordée (Underworld Breach : coût de mana de la carte + exiler N autres cartes)
@@ -7706,6 +7706,27 @@
         if (kA) { adj -= kA; adjTxt.push('−' + kA + ' (affinité)'); }
       }
     }
+    // « If that spell doesn't target a creature you control, it costs {8} more to cast this way »
+    // (Mavinda, Students' Advocate) : statique Forge RaiseCost portée par l'effet, lue sur le sort lancé grâce
+    // à SA permission (way.maySrc). Cibles connues (opts.targets) → décision immédiate ; sinon l'interface a
+    // déjà payé avant le ciblage : la majoration est réservée et réclamée au choix des cibles (setTargets).
+    let raiseLater = null;
+    if (way && way.maySrc != null && !opts.free) {
+      const srcE = s.cards[way.maySrc] || null;
+      for (const e of (s.fgEff || [])) if (e.k === 'raiseCost' && e.srcId === way.maySrc && e.pid === pid && srcE) {
+        const st = e.fg || {};
+        if (st.Type && st.Type !== 'Spell') continue;
+        if (st.ValidCard && !fgValid(s, srcE, st.ValidCard, { card: Object.assign({}, c, { castMaySrc: way.maySrc }) })) continue;
+        const nR = e.amt || 0; if (!(nR > 0)) continue;
+        const vt = String(st.ValidTarget || '');
+        const raOk = (t) => fgValid(s, srcE, vt || 'Card', { card: t });
+        const unless = /^True$/i.test(String(st.UnlessValidTarget || ''));
+        const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
+        if (tgs.length) { const hit = tgs.some(raOk); if (unless ? !hit : hit) { adj += nR; adjTxt.push('+' + nR + ' (ciblage)'); } }
+        else raiseLater = { amt: nR, vt, unless, srcId: way.maySrc };
+        break;
+      }
+    }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     // Réduction colorée sur soi-même (Discontinuity : Color$ 2 U U | Condition$ PlayerTurn) : le générique
     // passe dans adj, les symboles colorés sont retirés du coût par colorCut (plus bas).
@@ -7842,7 +7863,7 @@
       for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j), { spendAnyType, spendSnowAsColor: castOpt.spendSnowAsColor }); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
     }
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.`, cost, adj, tax };
-    return { ok: true, plan, tax, via, flashback, adj, way, convoke, waterbend, delve, replCosts, ...(sr ? castSac : {}), flashTgt: sfFlash && sfFlash.spec ? sfFlash.spec : undefined };
+    return { ok: true, plan, tax, via, flashback, adj, way, convoke, waterbend, delve, replCosts, ...(sr ? castSac : {}), flashTgt: sfFlash && sfFlash.spec ? sfFlash.spec : undefined, raiseLater };
   }
 
   // Cascade / découverte : exiler du dessus jusqu'à une carte non-terrain de valeur ≤ max, la lancer gratuitement (sinon en main pour découverte),
@@ -8310,6 +8331,7 @@
     }
     if (!/\bCreature\b/.test(i.type)) for (const o of bfCards(s)) if (o.ctrl === pid && kwOf(s, o).prowess) { o.mods = (o.mods || []).concat({ p: 1, t: 1 }); L(s, pid, `Prouesse : §0 gagne +1/+1.`, [o.key]); }
     if (way && way.maySrc) { c.fgMaySrc = way.maySrc; c.castMaySrc = way.maySrc; } // « When they do » (Share the Spoils) ; « CastSa Spell.MayPlaySource » (Glimpse the Cosmos) : lu jusqu'à la résolution
+    if (chk.raiseLater) item.raiseAfter = chk.raiseLater; // majoration due selon les cibles (Mavinda) : réclamée au ciblage
     { const stkT = stkAddedTypes(s, c); const tyC = i.type + (stkT ? ' ' + stkT : '');
       fire(s, 'cast', { pid, item, type: tyC });
       if (!chk.delve) snowCreatureCast(s, pid, c, item, tyC, chk.plan);
@@ -11201,6 +11223,20 @@
       // IgnoreHexproof portée par l'effet, lue par le ciblage (tgtCands / setTargets via ignoresHex).
       else if (st.Mode === 'IgnoreHexproof' && /^You$/.test(st.Activator || 'You') && st.ValidEntity && fgKnown(st.ValidEntity) && FG_EDUR[dur] !== null
         && only(st, ['Mode', 'Activator', 'ValidEntity', 'Description'])) out.push({ k: 'ignoreHex', st });
+      // « CARDNAME gains all activated abilities of that card until end of turn » (Havengul Lich) : statique
+      // continue de l'effet qui prête les capacités activées de la carte du déclencheur (RememberedLKI) à
+      // la SOURCE de l'effet (AffectedDefined$ EffectSource).
+      else if (st.Mode === 'Continuous' && /^(?:Card[.])?EffectSource$/.test(String(st.AffectedDefined || '').trim()) && st.GainsAbilitiesOfDefined === 'RememberedLKI'
+        && only(st, ['Mode', 'AffectedDefined', 'Affected', 'GainsAbilitiesOfDefined', 'Description', 'EffectZone']) && p.RememberObjects) out.push({ k: 'stealSrc', st });
+      // « If that spell doesn't target a creature you control, it costs {8} more to cast this way »
+      // (Mavinda, Students' Advocate) : statique RaiseCost portée par l'effet, qui vise le sort lancé grâce à
+      // la permission de l'effet (CastSa Spell.MayPlaySource) et conditionne la majoration à ses cibles
+      // (ValidTarget + UnlessValidTarget) — lue par castCheck0 et par le choix des cibles (setTargets).
+      else if (st.Mode === 'RaiseCost' && /^Card\.IsRemembered\+CastSa Spell\.MayPlaySource$/.test(String(st.ValidCard || ''))
+        && st.ValidTarget && fgKnown(st.ValidTarget) && (st.UnlessValidTarget === 'True' || st.UnlessValidTarget == null)
+        && /^(?:You|Player)$/.test(String(st.Activator || 'You')) && (!st.Type || st.Type === 'Spell')
+        && only(st, ['Mode', 'ValidCard', 'ValidTarget', 'UnlessValidTarget', 'Activator', 'Type', 'Amount', 'Description'])
+        && FG_EDUR[dur] !== null) out.push({ k: 'raiseCost', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -15658,7 +15694,7 @@
               // « … that would be dealt to you this turn » sans Duration$ (Riot Control) : sans ça l'effet
               // restait pour toujours et prévenait toutes les blessures jusqu'à la fin de la partie.
               const tmpTurn = /EndOfTurn|UntilEndOfTurn/.test(p.Duration || '')
-                || /this turn|ce tour-ci|jusqu['’]à la fin du tour/i.test(rps.map((x) => String(x.Description || '')).join(' ') + ' ' + String(p.Description || ''));
+                || /this turn|ce tour-ci|jusqu['’]à la fin du tour/i.test(rps.map((x) => String(x.Description || '')).join(' ') + ' ' + String(rp.Description || '') + ' ' + String(p.Description || '') + ' ' + String(p.SpellDescription || ''));
               // La règle peut viser la carte MÉMORISÉE par l'effet (Card.IsRemembered) : fgValid lit `fgMem`,
               // que le pseudo-emblème doit donc porter (Dire Fleet Daredevil : « if that card would be put
               // into a graveyard this turn, exile it instead »).
@@ -15758,6 +15794,19 @@
               // « it has affinity for artifacts » (Chiss-Goria, Forge Tyrant) : remise accordée au sort lancé grâce à
               // la permission de CET effet (mayPlay.src = embId || me.id) — drapeau temporaire lu par castCheck0.
               s.fgEff = (s.fgEff || []).concat({ k: 'castAff', what: String(st.AddKeyword || '').replace(/^Affinity:/, '').toLowerCase() + ' you control', srcId: embId || me.id, pid: ctrl, until, n: n0 });
+            }
+            if (k === 'raiseCost') {
+              // « If that spell doesn't target a creature you control, it costs {8} more to cast this way »
+              // (Mavinda, Students' Advocate) : majoration due par le sort lancé grâce à la permission de CET
+              // effet (way.maySrc = embId || me.id), sauf s'il cible une créature qu'on contrôle — lue par
+              // castCheck0 (cibles connues) et réclamée au choix des cibles sinon (setTargets).
+              const nR = /^[0-9]+$/.test(String(st.Amount || '')) ? +st.Amount
+                : Math.max(0, fgAmount(s, it, sc, String(st.Amount || '1'), { me, src: me, lki: ctx.lki, ti: ctx.ti }));
+              if (nR > 0) {
+                s.fgEff = (s.fgEff || []).concat({ k: 'raiseCost', pid: ctrl, srcId: embId || me.id, fg: st, amt: nR, until, n: n0 });
+                L(s, ctrl, `§0 : le sort lancé ainsi coûte {${nR}} de plus s'il ne cible pas une créature que tu contrôles.`, [me.key], 'sys');
+              }
+              continue;
             }
             if (k === 'may') {
               // Restriction de la permission : « You may cast red spells from among them this turn » (Chandra,
@@ -30340,6 +30389,20 @@
           const perT = tt0 ? tt0.cost : sc0 && sc0[1];
           if (perT && finalTg.length > 1) { const cost = perT.repeat(finalTg.length - 1); const plan = planPay(s, it.ctrl, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
           if (plan.ok) { const paid = execPay(s, it.ctrl, plan); L(s, it.ctrl, `${pn(s, it.ctrl)} paie ${cost} (effort, ${finalTg.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${finalTg.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
+        // (Mavinda, Students' Advocate) : la majoration dépend des cibles, choisies APRÈS le paiement (l'interface
+        // paie d'abord) — elle est donc due ici, comme l'effort de Strive (601.2f : coût total fixé une fois les
+        // cibles choisies). Refusée faute de mana, la cible reste à choisir ; « Annuler » sur la pile rend le sort.
+        if (it.raiseAfter && it.kind === 'spell' && !it.copy) {
+          const ra = it.raiseAfter; const srcE = s.cards[ra.srcId] || { ctrl: it.ctrl, id: ra.srcId };
+          const hit = finalTg.some((x) => x && x.id && s.cards[x.id] && fgValid(s, srcE, ra.vt || 'Card', { card: s.cards[x.id] }));
+          if (ra.unless ? !hit : hit) {
+            const rcost = '{' + ra.amt + '}'; const rplan = planPay(s, it.ctrl, rcost, 0, 0);
+            if (!rplan.ok) { warn(s, it.ctrl, `§0 ne cible pas de créature que tu contrôles : il coûte ${rcost} de plus.`, [it.key]); it.targets = []; it.needT = true; return false; }
+            const rpaid = execPay(s, it.ctrl, rplan);
+            L(s, it.ctrl, `${pn(s, it.ctrl)} paie ${rcost} (coût majoré : §0 ne cible pas de créature qu'il contrôle)${rpaid && rpaid.length ? ' — engage : ' + rpaid.join(', ') : ''}.`, [it.key]);
+          }
+          delete it.raiseAfter;
+        }
         for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = finalTg;
         const refs = []; const names = it.targets.map((x) => { if (x.pid) return pn(s, x.pid); if (x.id && s.cards[x.id]) { refs.push(s.cards[x.id].key); return '§' + (refs.length - 1); } if (x.sid) { const o = s.stack.find((y) => y.sid === x.sid); if (o) { refs.push(o.key); return '§' + (refs.length - 1) + ' (pile)'; } } return '?'; });
         refs.push(it.key);
