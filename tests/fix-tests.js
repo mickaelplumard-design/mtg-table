@@ -57431,5 +57431,61 @@ t('Friday — My Precious : équipé = hexproof et imblocable, coût {2} + 2 PV'
   return true;
 });
 
+// Friday : Nightshade Assassin — « you may reveal X black cards in your hand. If you do, target creature gets -X/-X »
+// (Forge : DB$ Reveal | RevealValid$ Card.Black | AnyNumber$ True | RememberRevealed$ True, puis Pump -X/-X avec
+// X = Remembered$Amount). Le paramètre AnyNumber refusait tout le script : le déclencheur tombait en « ✋ ».
+t('Friday : Nightshade Assassin — révéler n’importe quel nombre de cartes noires donne -X/-X ; « Aucun » ne fait rien', () => {
+  const nsK = 'nightshade-assassin-temoin';
+  const nsCard = {
+    key: nsK, name: 'Nightshade Assassin', type: 'Creature — Human Assassin', cost: '{2}{B}{B}', cmc: 4, power: '2', toughness: '1',
+    text: 'First strike\nWhen this creature enters, you may reveal X black cards in your hand. If you do, target creature gets -X/-X until end of turn.\nMadness {1}{B}', textFr: null,
+    forge: 'Name:Nightshade Assassin\nK:First Strike\nK:Madness:1 B\n'
+      + 'T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigReveal | OptionalDecider$ You | TriggerDescription$ When CARDNAME enters, you may reveal X black cards in your hand. If you do, target creature gets -X/-X until end of turn.\n'
+      + 'SVar:TrigReveal:DB$ Reveal | Defined$ You | RevealValid$ Card.Black | AnyNumber$ True | RememberRevealed$ True | SubAbility$ DBPump\n'
+      + 'SVar:DBPump:DB$ Pump | ValidTgts$ Creature | NumAtt$ -X | NumDef$ -X | IsCurse$ True | SubAbility$ DBNightshadeCleanup\n'
+      + 'SVar:DBNightshadeCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:X:Remembered$Amount\n',
+  };
+  const db2 = Object.assign({}, db, { [nsK]: nsCard });
+  const prepare = () => {
+    const s = H.game(db2);
+    const tgt = H.add(s, 'B', k('Hill Giant'), 'battlefield'); // 3/3
+    const id = H.add(s, 'A', nsK, 'hand');
+    const h1 = H.add(s, 'A', nsK, 'hand'), h2 = H.add(s, 'A', nsK, 'hand');
+    H.add(s, 'A', k('Grizzly Bears'), 'hand'); // vert : ne doit pas être proposé
+    s.players.A.pool = { C: 2, B: 2 };
+    H.act(s, 'A', { type: 'cast', id });
+    H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+    const st = s.stack.find((x) => x.kind === 'ability');
+    if (!st) return { err: 'déclencheur absent de la pile' };
+    H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ id: tgt }] });
+    H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+    const ask = (s.choices || [])[0];
+    if (!ask || ask.op.op !== 'fgMay') return { err: 'question « tu peux révéler » absente' };
+    H.act(s, ask.pid, { type: 'choose', cid: ask.cid, answer: true });
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'multi') return { err: 'choix multiple des cartes à révéler absent' };
+    return { s, tgt, id, h1, h2, ch };
+  };
+  // 1) deux cartes noires révélées : -2/-2 (3/3 → 1/1), seuls les cartes noires sont proposées, retenu vidé
+  let p = prepare();
+  if (p.err) return p.err;
+  const labels = p.ch.items.map((x) => x.label);
+  if (p.ch.items.length !== 2 || p.ch.items.some((x) => x.sel)) return `cartes proposées : ${JSON.stringify(labels)} / présélectionnées`;
+  H.act(p.s, p.ch.pid, { type: 'choose', cid: p.ch.cid, values: [p.h1, p.h2] });
+  if ((p.s.choices || []).length) return 'la question est restée en attente';
+  const pt1 = MT.Rules.pt(p.s, p.s.cards[p.tgt]);
+  if (pt1.p !== 1 || pt1.t !== 1) return `force/endurance : ${pt1.p}/${pt1.t} (1/1 attendu)`;
+  if ((p.s.cards[p.id].fgMem || []).length) return 'cartes retenues non nettoyées : ' + JSON.stringify(p.s.cards[p.id].fgMem);
+  if (!H.log(p.s, 4).some((l) => /révèle/.test(l))) return 'journal sans révélation : ' + JSON.stringify(H.log(p.s, 4));
+  // 2) « Aucun » : la cible reste 3/3, aucune ligne de révélation
+  p = prepare();
+  if (p.err) return p.err;
+  H.act(p.s, p.ch.pid, { type: 'choose', cid: p.ch.cid, values: [] });
+  const pt2 = MT.Rules.pt(p.s, p.s.cards[p.tgt]);
+  if (pt2.p !== 3 || pt2.t !== 3) return `sans carte révélée : ${pt2.p}/${pt2.t} (3/3 attendu)`;
+  if (H.log(p.s, 4).some((l) => /révèle/.test(l))) return 'révélation journalisée sans carte : ' + JSON.stringify(H.log(p.s, 4));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

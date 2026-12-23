@@ -16703,6 +16703,12 @@
           }
           const q = players('You')[0] || ctrl; const cands = s.players[q].zones.hand.map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.RevealValid, { card: c }));
           if (!cands.length) { (cardOf(me.id) || me).chosenCards = []; break; }
+          if (p.AnyNumber === 'True') { // « reveal any number of … » : aucune carte possible, cartes retenues = celles choisies
+            addMulti(s, q, `${St().cardName(s, me)} : révèle n'importe quel nombre de cartes de ta main${p.RevealValid ? ' (' + p.RevealValid + ')' : ''}`,
+              cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })),
+              { op: 'fgCard', n: cands.length, mand: false, mem: !!p.RememberRevealed, rev: true, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+            return;
+          }
           addMulti(s, q, `${St().cardName(s, me)} : révéler une carte de ta main${p.Optional === 'True' ? ' (facultatif)' : ''}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: p.Optional !== 'True' && !j })),
             { op: 'fgCard', n: 1, mand: p.Optional !== 'True', mem: !!p.RememberRevealed, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
           return;
