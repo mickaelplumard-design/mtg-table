@@ -58505,5 +58505,48 @@ t('Whiskervale Forerunner : Vaillant — regarde 5, révèle une créature ≤ 3
   return true;
 });
 
+// She-Hulk, Jade Defender : « Power-up — {4}{G}{G} : Destroy up to one target artifact or enchantment. Put a
+// +1/+1 counter on She-Hulk. » — coût réduit du coût de mana si elle est arrivée ce tour-ci, activation unique.
+t('She-Hulk : power-up — coût réduit si arrivée ce tour-ci, une seule activation, artefact détruit', () => {
+  const mk = (entered, mana) => {
+    const s = H.game(db);
+    const sh = H.add(s, 'A', k('She-Hulk, Jade Defender'), 'battlefield');
+    s.cards[sh].enteredN = entered ? s.turn.n : 0;
+    const art = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+    for (const l of H.lands(s, 'A', k('Forest'), mana)) H.act(s, 'A', { type: 'tapMana', id: l });
+    return { s, sh, art };
+  };
+  // 1. Arrivée ce tour-ci : {4}{G}{G} - {3}{G} = {1}{G} → 2 terrains suffisent
+  const a = mk(true, 2);
+  MT.Rules.action(a.s, 'A', { type: 'activate', id: a.sh, idx: 0 });
+  const it = a.s.stack[a.s.stack.length - 1];
+  if (!it) return 'coût réduit : capacité non posée sur la pile (' + JSON.stringify(H.log(a.s, 3)) + ')';
+  H.act(a.s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: a.art }] });
+  H.resolve(a.s);
+  if (H.zone(a.s, a.art) !== 'graveyard') return 'artefact non détruit : ' + H.zone(a.s, a.art) + ' | ' + JSON.stringify(H.log(a.s, 5));
+  if (!((a.s.cards[a.sh].counters || {})['+1/+1'])) return 'marqueur +1/+1 absent';
+  if (H.log(a.s, 20).some((l) => /✋/.test(l))) return '✋ dans le journal : ' + JSON.stringify(H.log(a.s, 20).filter((l) => /✋/.test(l)));
+  // 2. Deuxième activation du même permanent : refusée (une seule fois par permanent)
+  a.s.players.A.pool.G = 2; a.s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(a.s, 'A', { type: 'activate', id: a.sh, idx: 0 });
+  if (a.s.stack.length) return '2e activation acceptée';
+  if (!H.log(a.s, 3).some((l) => /une seule fois/.test(l))) return 'refus sans explication : ' + JSON.stringify(H.log(a.s, 3));
+  // 2 bis. Un nouvel objet (retour sur le champ de bataille, bfVisit) redonne l'usage de la capacité
+  a.s.cards[a.sh].bfVisit = 2; a.s.players.A.pool.G = 2; a.s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(a.s, 'A', { type: 'activate', id: a.sh, idx: 0 });
+  if (!a.s.stack.length) return 'nouvel objet : activation refusée';
+  a.s.stack = []; a.s.choices = [];
+  // 3. Pas arrivée ce tour-ci : coût plein {4}{G}{G}, 2 terrains ne suffisent pas
+  const b = mk(false, 2);
+  MT.Rules.action(b.s, 'A', { type: 'activate', id: b.sh, idx: 0 });
+  if (b.s.stack.length) return 'coût plein payé avec 2 terrains';
+  // 4. Pas arrivée ce tour-ci, 6 terrains : coût plein payé
+  const c = mk(false, 6);
+  MT.Rules.action(c.s, 'A', { type: 'activate', id: c.sh, idx: 0 });
+  if (!c.s.stack.length) return 'coût plein refusé avec 6 terrains : ' + JSON.stringify(H.log(c.s, 3));
+  if (c.s.players.A.pool.G !== 0) return 'coût plein : restait ' + c.s.players.A.pool.G + ' manas (6 attendus dépensés)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

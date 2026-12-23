@@ -20712,8 +20712,9 @@
       }],
       // Puits des mondes : « you can't cast additional spells this turn »
       [/^you can't cast additional spells this turn$/, () => { s.players[ctrl].noMoreSpellT = s.turn ? s.turn.n : null; L(s, ctrl, `${pn(s, ctrl)} ne peut plus lancer de sorts ce tour-ci.`, [], 'sys'); }],
-      // « destroy up to X target artifacts and/or enchantments » (Infestation de nuisibles)
-      [/^destroy up to (?:x|NW) target artifacts? and\/or enchantments?$/, (m) => {
+      // « destroy up to X target artifacts and/or enchantments » (Infestation de nuisibles) et sa variante
+      // singulière « destroy up to one target artifact or enchantment » (She-Hulk, Jade Defender)
+      [/^destroy up to (?:x|NW) target (?:artifacts? (?:and\/or|or) enchantments?|enchantments? (?:and\/or|or) artifacts?)\.?$/, (m) => {
         const n = m[1] ? N(m[1], it) : (it.x || 0);
         let k = 0;
         for (const t of (it.targets || [])) {
