@@ -414,12 +414,11 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?)$/; // « Time Lord » : sous-type en deux mots (cartes Doctor Who)
-  const FG_PROP = /^(Creature|Land|nonLand|nonIsland|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|YourTeamCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredCardController|TriggeredSource|TriggeredSourceLKICopy|CastSaSource|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|sharesAllCardTypesWithOther(?: [A-Za-z]+)?|SharesColorWithOther(?: [A-Za-z]+)?|DamagedBy (?:Equipped|Self|Enchanted|Source)|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard|YourLibrary)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|RememberedPlayerOwn|escaped|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsSaddled|IsMonstrous|IsGoaded|CrewedBySourceThisTurn|AdventureCard|suspended|harnessed|SaddledThisTurn|CrewedThisTurn|inZoneBattlefield|inZoneStack|CanBeSacrificedBy|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DiscardedThisTurn|surveilledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|hadToAttackThisCombat|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy EnchantedController|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|ControlledBy TargetedController|ControlledBy TriggeredSpellAbilityTargetsOrController|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TargetedOrController|ControlledBy (?:Player\.)?EnchantedController|ControlledBy TriggeredTarget|ControlledBy Spawner>TriggeredTarget|ControlledBy ParentTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|EnchantedController|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcM2[01]|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesControllerWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Self|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)(?:X|[A-Z])|cmc(?:GE|LE|EQ|GT|LT)[A-Z][A-Za-z0-9]*|totalPT_?(?:GE|LE|EQ|GT|LT)(?:X|\d+)|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|numColors(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|countersReceivedThisTurn_(GE|LE|EQ|GT|LT)\d+_[A-Za-z0-9]+(?:_(?:You|Opponent))?|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|ChosenCardStrict|canBeTurnedFaceUp|canReceiveCounters [A-Za-z0-9]+|Plains|Island|Swamp|Mountain|Forest)$/;  // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
+  const FG_PROP = /^(Creature|Land|nonLand|nonIsland|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|EffectSource|Other|StrictlyOther|YouCtrl|YourTeamCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|BottomLibrary|IsRingbearer|Outlaw|TriggeredCards|TriggeredSources|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCard|TriggeredCardController|TriggeredSource|TriggeredSourceLKICopy|CastSaSource|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|sharesAllCardTypesWithOther(?: [A-Za-z]+)?|SharesColorWithOther(?: [A-Za-z]+)?|DamagedBy (?:Equipped|Self|Enchanted|Source)|wasCast|wasCastByYou|prowled|sneaked|wasCastFrom(?:Hand|Exile|Graveyard|YourLibrary)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.(?:ManaFromTreasure|MayPlaySource)|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|RememberedPlayerOwn|escaped|NotDefinedTargeted|TriggeredTarget|targetedBy|powerLT[A-Za-z0-9]*|token|tokenCreated|nonToken|attacking|unblocked|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|blockingTriggeredAttacker|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsSaddled|IsMonstrous|IsGoaded|CrewedBySourceThisTurn|AdventureCard|suspended|harnessed|SaddledThisTurn|CrewedThisTurn|inZoneBattlefield|inZoneStack|CanBeSacrificedBy|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|EnteredUnder (?:You|Opponent|Player|Triggered[A-Za-z]+)|milledThisTurn|DiscardedThisTurn|surveilledThisTurn|wasDealtExcessDamageThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|hasManaAbility|attackedThisTurn|hadToAttackThisCombat|FoughtThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy TriggeredAttackingPlayer|OwnedBy Player\.TriggeredTarget|OwnedBy EnchantedController|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|ControlledBy Remembered|ControlledBy TargetedController|ControlledBy TriggeredSpellAbilityTargetsOrController|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredActivator|ControlledBy TargetedOrController|ControlledBy (?:Player\.)?EnchantedController|ControlledBy TriggeredTarget|ControlledBy Spawner>TriggeredTarget|ControlledBy ParentTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|ControlledBy (?:Player\.)?(?:You|Opponent|Player)\.[A-Za-z]+|TargetedPlayerOwn|TargetedPlayerCtrl|YouDontCtrl|StrictlySelf|EnchantedPlayerCtrl|EnchantedController|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|AnyChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|(?:EnchantedBy|EquippedBy) [A-Z][\w.!]+|Attached|cmcEven|cmcOdd|cmcM2[01]|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesControllerWith|sharesCreatureTypeWith|SharesCMCWith .+|sharesCreatureTypeWith Self|sharesCreatureTypeWith Valid [A-Za-z.!+]+|sharesCreatureTypeWith Sacrificed|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)(?:X|[A-Z])|cmc(?:GE|LE|EQ|GT|LT)[A-Z][A-Za-z0-9]*|totalPT_?(?:GE|LE|EQ|GT|LT)(?:X|\d+)|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|numColors(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|inZoneHand|inZoneLibrary|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|countersReceivedThisTurn_(GE|LE|EQ|GT|LT)\d+_[A-Za-z0-9]+(?:_(?:You|Opponent))?|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|ChosenCardStrict|canBeTurnedFaceUp|canReceiveCounters [A-Za-z0-9]+|Plains|Island|Swamp|Mountain|Forest)$/;  // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'bobblehead', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const FG_LTYPES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'lair', 'locus', 'cave', 'sphere', 'town', 'tower', 'mine', 'power-plant']); // sous-types de terrain (« Card.Gate », Nine-Fingers Keene)
   // sous-types en deux mots (« Time Lord », cartes Doctor Who) acceptés par fgPropOk
-  const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()) || FG_LTYPES.has(x.toLowerCase()))); };
-  const fgCmp = (v, op, n) => (op === 'GE' ? v >= n : op === 'LE' ? v <= n : op === 'GT' ? v > n : op === 'LT' ? v < n : op === 'NE' ? v !== n : v === n);
+  const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()) || FG_LTYPES.has(x.toLowerCase()))); };  const fgCmp = (v, op, n) => (op === 'GE' ? v >= n : op === 'LE' ? v <= n : op === 'GT' ? v > n : op === 'LT' ? v < n : op === 'NE' ? v !== n : v === n);
   const fgEsc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const fgNorm = (t) => String(t).replace(/^[A-Z][\w' -]{2,30} — /, '').replace(/\bNICKNAME\b/g, 'CARDNAME')
     .replace(/\bthis (creature|artifact|enchantment|land|permanent|spell|card|planeswalker|vehicle|aura|equipment|token)\b/gi, 'CARDNAME')
@@ -1048,6 +1047,7 @@
         if (x === 'milledThisTurn') return !!s.turn && c.millT === s.turn.n && zoneOf(s, c.id) === 'graveyard';
         if (x === 'DiscardedThisTurn') return !!s.turn && c.discT === s.turn.n && zoneOf(s, c.id) === 'graveyard'; // Ghost of Ramirez DePietro : défaussée ce tour-ci
         if (x === 'surveilledThisTurn') return !!s.turn && c.survT === s.turn.n && zoneOf(s, c.id) === 'graveyard'; // mis au cimetière par un surveil ce tour
+        if (x === 'wasDealtExcessDamageThisTurn') return !!s.turn && c.excessT === s.turn.n; // blessures en trop reçues ce tour (Overclocked Electromancer)
         if ((m = x.match(/^hasKeywordLandwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/))) return !!kwOf(s, c)['walk:' + m[1].toLowerCase()]; // traversée de terrain (Stormtide Leviathan)
         if ((m = x.match(/^hasKeyword([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].toLowerCase()];
         if (x === 'hasManaAbility') return (info(s.db, c).acts || []).some((a) => a.mana); // « with a mana ability » (Raggadragga)
@@ -5277,6 +5277,15 @@
     }
     return r;
   }
+  // Coût réellement en mana ? « {E}{E}{E} » (énergie) ou « {C} » du sol n'est pas du mana : parseCost ignore
+  // silencieusement les symboles inconnus, donc planPay({E}{E}{E}) répondrait « payable » pour 0 mana.
+  function manaCostOnly(cost) {
+    const s0 = String(cost || '').trim();
+    if (!/^(?:\{[^}]+\})+$/.test(s0)) return false;
+    return [...s0.matchAll(/\{([^}]+)\}/g)].map((m) => m[1].toUpperCase()).every((t) =>
+      /^\d+$/.test(t) || t === 'X' || t === 'S' || t === 'C' || ALL5.includes(t) || /^[WUBRG]\/[WUBRG]$/.test(t)
+      || /^2\/[WUBRG]$/.test(t) || /^[WUBRG]\/P$/.test(t) || /^[WUBRG]\/[WUBRG]\/P$/.test(t));
+  }
   // Identité de couleur des commandants (zone de commandement) : « Tour de commandant » ne doit produire
   // que ces couleurs, pas les cinq. L'identité comprend les symboles du coût et du texte, recto et verso.
   function cmdrIdentity(s, pid) {
@@ -9320,6 +9329,12 @@
     }
     if (src && src.id && n > 0) src.dealtDmg = true; // « hasn't dealt damage yet » (Ratonhnhaké꞉ton)
     if (kw.lifelink && srcCtrl) gainLife(s, srcCtrl, n);
+    // Blessures en trop reçues ce tour par la créature/le planeswalker ciblé : posé AVANT le déclencheur
+    // F:DamageDone pour que « ValidTarget$ Creature.wasDealtExcessDamageThisTurn » le voie (Overclocked Electromancer).
+    if (src && excess > 0 && tgt.id) { const vic0 = s.cards[tgt.id]; if (vic0 && (isCreature(s.db, vic0) || isType(s.db, vic0, 'Planeswalker'))) {
+      const nT0 = s.turn ? s.turn.n : null; vic0.excessT = nT0;
+      vic0.excessDmgT = { n: nT0, amount: ((vic0.excessDmgT && vic0.excessDmgT.n === nT0) ? vic0.excessDmgT.amount : 0) + excess };
+    } }
     if (src) fire(s, 'F:DamageDone', { card: src, other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n, combat: !!combat });
     if (src && !combat) fire(s, 'F:DamageDealtOnce', { card: src, dmg: n, combat: false });
     if (src && excess > 0) {
@@ -10081,7 +10096,7 @@
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (base === 'TriggeredPlayer$NumPowerSurgeLands') return true; // Power Surge : terrains non engagés du joueur actif au début du tour
-    { const m = base.match(/^Targeted\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Hazel of the Rootbloom : « Targeted$Valid Squirrel/Plus.1 » (2 copies si la cible est un Écureuil)
+    if (/^CardTriggeredTarget\$ExcessDamageReceivedThisTurn$/.test(base)) return true; // Overclocked Electromancer : X = blessures en trop reçues par la cible du déclencheur    { const m = base.match(/^Targeted\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Hazel of the Rootbloom : « Targeted$Valid Squirrel/Plus.1 » (2 copies si la cible est un Écureuil)
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins
     if (/^TriggeredCard\$TotalDamageThisTurn .+$/.test(base)) return fgKnown(base.replace(/^TriggeredCard\$TotalDamageThisTurn /, '')); // Grothama : blessures subies par la carte du déclencheur, par une source donnée
     if (base === 'TriggeredCard$CardSumPT') return true; // Wild Pair : force + endurance de la créature entrante
@@ -10636,6 +10651,10 @@
       const gy = (s.players[q] && s.players[q].zones && s.players[q].zones.graveyard) || [];
       const who = Object.assign({}, me || {}, { ctrl: q });
       n = gy.filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard' && fgValid(s, who, mm[1].trim(), { card: s.cards[id] })).length;
+    }
+    else if (base === 'CardTriggeredTarget$ExcessDamageReceivedThisTurn') { // Overclocked Electromancer : blessures en trop reçues ce tour par la cible du déclencheur
+      const idT = it && (it.ctxOtherId || it.ctxTgt || it.ctxId); const c0 = idT && s.cards[idT];
+      n = (c0 && s.turn && c0.excessDmgT && c0.excessDmgT.n === s.turn.n) ? c0.excessDmgT.amount : 0;
     }
     else if (/^TriggeredCard\$/.test(base)) {
       // carte partie du champ de bataille : dernière information connue (ses marqueurs au moment du départ)
@@ -20350,8 +20369,7 @@
           if (!pl || (((pl.pc || {}).energy) || 0) < nE) { L(s, ctrl, `${pn(s, ctrl)} n'a pas assez d'énergie pour payer ${m[1]} : l'effet ne se fait pas.`, [], 'sys'); stop = true; return; }
           pl.pc = pl.pc || {}; pl.pc.energy -= nE; energySpent(s, ctrl, nE);
           L(s, ctrl, `${pn(s, ctrl)} paie ${nE} énergie.`, [], 'sys'); return;
-        }
-        const plan = planPay(s, ctrl, m[1], 0, 0);
+        }        const plan = planPay(s, ctrl, m[1], 0, 0);
         if (!plan.ok) { L(s, ctrl, `${pn(s, ctrl)} ne peut pas payer ${m[1]} : l'effet ne se fait pas.`, [], 'sys'); stop = true; return; }
         const paid = execPay(s, ctrl, plan); L(s, ctrl, `${pn(s, ctrl)} paie ${m[1]}${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`);
       }],
@@ -23143,7 +23161,7 @@
       if (/^(?:if .+?, )?(?:you may )?cast (?:this spell|CARDNAME) without paying its mana cost\.?$/i.test(sent.trim())) continue;
       // « You may pay {2}/3 life. If you do, X. » : le joueur choisit (op mayPay) ; la suite du texte reprend après la réponse
       { const k0 = sentences.indexOf(sent0); const mp = sent.match(/^you may pay ((?:\{[^}]+\})+|\d+ life)\.?$/i); const nx2 = sentences[k0 + 1]; const ido = nx2 && nx2.match(/^if you do, (.+?)\.?$/i);
-        if (mp && ido) {
+        if (mp && ido && (/life/i.test(mp[1]) || manaCostOnly(mp[1]))) {
           if (it.dry) { sentences[k0 + 1] = ido[1]; continue; }
           const rest = sentences.slice(k0 + 2).join('. ');
           const life = /life/i.test(mp[1]) ? parseInt(mp[1], 10) : 0; const cost = life ? null : mp[1];

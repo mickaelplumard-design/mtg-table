@@ -57921,5 +57921,49 @@ t('Friday : Prophet of the Scarab — pioche le maximum entre Zombies contrôlé
   return true;
 });
 
+// Overclocked Electromancer : « you may pay {E}{E}{E}. If you do, put a +1/+1 counter » (coût d'énergie payé
+// réellement, refus et énergie insuffisante sans marqueur) — le texte ne doit plus avaler {E} comme du mana.
+t('Friday : Overclocked Electromancer — début de combat : {E}{E}{E} payés → marqueur ; refus ou 0 énergie → rien', () => {
+  const key = k('Overclocked Electromancer');
+  const begin = (energy, yes) => {
+    const s = H.game(db), id = H.add(s, 'A', key, 'battlefield');
+    s.players.A.pc = { energy };
+    s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    const prevYes = H.yes; H.yes = yes;
+    try { H.resolve(s); } finally { H.yes = prevYes; }
+    return { s, id };
+  };
+  const a = begin(3, true);
+  if (a.s.players.A.pc.energy !== 0) return 'énergie non payée : ' + a.s.players.A.pc.energy;
+  if (((a.s.cards[a.id].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur +1/+1 absent après paiement';
+  if ((a.s.choices || []).length) return 'question laissée en attente : ' + JSON.stringify(a.s.choices.map((x) => x.op && x.op.op));
+  const r = begin(3, false);
+  if ((r.s.cards[r.id].counters || {})['+1/+1']) return 'marqueur posé malgré le refus de payer';
+  if (r.s.players.A.pc.energy !== 3) return 'énergie prélevée malgré le refus : ' + r.s.players.A.pc.energy;
+  if ((r.s.choices || []).length) return 'question laissée après refus : ' + JSON.stringify(r.s.choices.map((x) => x.op && x.op.op));
+  const z = begin(0, true);
+  if ((z.s.cards[z.id].counters || {})['+1/+1']) return 'marqueur posé sans énergie pour payer';
+  if ((z.s.choices || []).length) return 'question posée sans énergie disponible';
+  return true;
+});
+// Overclocked Electromancer : « Whenever this creature deals combat damage to a creature, if that creature was
+// dealt excess damage this turn, you get X {E} » (ValidTarget wasDealtExcessDamageThisTurn + SVar CardTriggeredTarget$…).
+t('Friday : Overclocked Electromancer — blessures en trop à une créature → énergie égale à l’excédent', () => {
+  const key = k('Overclocked Electromancer');
+  const hit = (dmg) => {
+    const s = H.game(db), id = H.add(s, 'A', key, 'battlefield'), bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.players.A.pc = { energy: 0 };
+    s.turn = { pid: 'A', n: 3, step: 'damage' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: { [id]: 'B' }, pw: {}, blockers: {} };
+    MT.Rules.dealDamage(s, s.cards[id], 'A', s.cards[bear], dmg, true);
+    H.resolve(s);
+    return s.players.A.pc.energy || 0;
+  };
+  if (hit(5) !== 3) return 'excédent 3 (5 blessures à un 2/2) → énergie ' + hit(5) + ' (3 attendu)';
+  if (hit(2) !== 0) return 'sans blessure en trop (2 blessures à un 2/2) → énergie ' + hit(2) + ' (0 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
