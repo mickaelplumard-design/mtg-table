@@ -5994,7 +5994,7 @@
   function ouvrirApercu(cible, mx, my) {
     if (Date.now() - dernierActeTactile < 900) return;
     const e = { clientX: mx, clientY: my, target: cible };
-    const card = cible && cible.closest ? cible.closest('.card[data-id], .sitem[data-key], .cref[data-key], .dv-r[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
+    const card = cible && cible.closest ? cible.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
@@ -6179,7 +6179,7 @@
     if (zoomEl.classList.contains('touch')) return; // au doigt, pas de nouvelle ouverture parasite
     const el = document.elementFromPoint(lastMouse.x, lastMouse.y);
     if (!el || zoomEl.contains(el)) return;
-    const card = el.closest && el.closest('.card[data-id], .sitem[data-key], .cref[data-key], .dv-r[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
+    const card = el.closest && el.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (!card) return;
     if (card.dataset.deck || card.dataset.pdeck || card.dataset.emb) { zoomFor = card; return; }
     // Comparer l'image de l'aperçu à celle de la carte re-rendue : si seul le plateau a été
@@ -6201,11 +6201,7 @@
   let dernierToucher = 0;
   // Instant du dernier déplacement réel de souris (les `mouseover` de synthèse après un tap n'en ont pas).
   let sourisBouge = 0;
-  let dernierPointerMove = 0;
   document.addEventListener('mousemove', (e) => { if (e.movementX || e.movementY) sourisBouge = Date.now(); }, { passive: true });
-  // Un vrai déplacement de souris/trackpad : les `pointerover` provoqués par un simple décalage de
-  // mise en page (ouverture d’une section, défilement) ne bougent pas le pointeur et sont ignorés.
-  document.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') dernierPointerMove = Date.now(); }, { passive: true });
   document.addEventListener('mouseover', (e) => {
     // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant (le survol simulé par le
     // navigateur après un appui long ne doit pas la refermer).
@@ -6217,42 +6213,8 @@
     if (Date.now() - sourisBouge > 400) return;
     if (Date.now() - dernierToucher < 800) return;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
-    // Même rattrapage que pour pointerover : le vide à droite de la dernière colonne (près de la barre
-    // de défilement) et la gouttière entre colonnes appartiennent à la ligne .dv-r voisine. Sinon ce
-    // mouseover sur .mb appelait ouvrirApercu(null) et refermait l’aperçu ouvert par pointerover.
-    const cible = (e.target.closest && e.target.closest('.dv-r[data-key]')) || ligneDeckSous(e.clientX, e.clientY) || e.target;
-    ouvrirApercu(cible, e.clientX, e.clientY);
+    ouvrirApercu(e.target, e.clientX, e.clientY);
   });
-  // Ligne .dv-r sous le pointeur dans la liste du deck. Si le pointeur est dans le vide à droite de la
-  // dernière colonne (jusqu'à la barre de défilement) ou dans la gouttière entre deux colonnes, on
-  // rattache la ligne de la colonne de gauche la plus proche pour que toute la largeur de la ligne
-  // reste survolable, sans changer la largeur ni l'alignement des colonnes.
-  function ligneDeckSous(x, y) {
-    const mb = document.querySelector('#modal .mb'); if (!mb) return null;
-    const r = mb.getBoundingClientRect();
-    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
-    let best = null, bestD = 24;
-    document.querySelectorAll('#modal .dv-sec-list .dv-r[data-key], #modal #deckRows .dv-r[data-key]').forEach((row) => {
-      const b = row.getBoundingClientRect();
-      if (b.height < 2 || y < b.top || y > b.bottom) return;
-      if (x >= b.left && x <= b.right) { best = row; bestD = 0; return; }
-      if (x > b.right && x - b.right < bestD) { best = row; bestD = x - b.right; }
-    });
-    return best;
-  }
-  // Liste du deck en format texte : toute la ligne est survolable (y compris le vide à droite du nom).
-  // On écoute pointerover (souris/pointeur uniquement) pour ne pas dépendre du garde-fou `sourisBouge`
-  // des survols simulés par iOS : entrer n'importe où dans la ligne ouvre l'aperçu de cette carte.
-  document.addEventListener('pointerover', (e) => {
-    if (e.pointerType === 'touch') return;
-    if (Date.now() - dernierPointerMove > 400) return;
-    const row = (e.target.closest && e.target.closest('.dv-r[data-key]')) || ligneDeckSous(e.clientX, e.clientY);
-    if (!row || !row.closest('#modal')) return;
-    if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
-    if (Date.now() - dernierToucher < 800) return;
-    if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
-    ouvrirApercu(row, e.clientX, e.clientY);
-  }, true);
   // iOS émet un `mousedown` de synthèse en relâchant un appui long : il refermait l'aperçu tout en
   // laissant le fond assombri (écran grisé, plus rien dessus). Au doigt, seule une nouvelle touche
   // referme — comme sur le fond `zoomBg`.
@@ -8514,7 +8476,7 @@
         const d = db[e.key] || {}; const a = myArtsV[e.key]; const i = dk.cards.indexOf(e);
         const tools = edit && !grp.comp ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}</span>` : '';
         const img = (a && a.img) || d.img || '';
-        return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(gName(e))}${a ? ' <span class="muted">🎨</span>' : ''}</span>${tools}</div>`;
+        return `<div class="dv-r" data-key="${esc(e.key)}" title="Clic : changer l’illustration"><span class="grow"><span class="dv-nm" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}">${e.n} ${esc(gName(e))}${a ? ' <span class="muted">🎨</span>' : ''}</span></span>${tools}</div>`;
       }).join('')}</div>`).join('');
       const roundGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-thumbs">${grp.rows.map((e) => roundThumb(e.key, gName(e), e.n)).join('')}</div></div>`).join('');
       const cardGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4><div class="dv-cards">${grp.rows.map((e) => {

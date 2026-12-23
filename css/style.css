@@ -190,7 +190,7 @@ body.rotateP { overflow: hidden; }
 .dv-g { break-inside: avoid; margin-bottom: 10px; }
 .dv-g h4 { margin: 0 0 4px; color: var(--accent); font-size: 13px; }
 .dv-r { font-size: 13px; padding: 1px 0; cursor: pointer; }
-.dv-r:hover { color: #ffe39a; text-decoration: underline dotted; }
+.dv-nm:hover { color: #ffe39a; text-decoration: underline dotted; }
 /* Analyse d'un deck : courbe de mana, coût et bracket (bracket réservé aux admins, côté HTML) */
 /* Analyse : plus de cadre englobant, seul le titre « Analyse » reste en bulle */
 .dv-ana { margin: 0 0 10px; }
