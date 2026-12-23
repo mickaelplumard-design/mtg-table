@@ -750,6 +750,7 @@
     try { LS.set('mt.deckWho', 'mine'); const ws = $('#deckWhoSel'); if (ws) ws.value = 'mine'; } catch (e) { /* pas encore de bibliothèque */ }
     try { renderRoom(); } catch (e) { /* pas encore de partie */ }
     try { renderDeckList(); } catch (e) { /* pas encore de bibliothèque */ }
+    try { chargerFavs(); } catch (e) { /* réglages serveur indisponibles */ }
     syncNoRoom();
     try { statsTab(); } catch (e) { /* avant init */ }
     try { refreshRooms(); } catch (e) { /* réseau indisponible */ }
@@ -2497,17 +2498,54 @@
     renderGCList_();
     renderBanList_();
   }
-  // Favoris de la bibliothèque : épinglés avant les autres decks, retenus sur cet appareil
+  // Favoris de la bibliothèque : épinglés avant les autres decks, synchronisés avec le pseudo
+  // (préférence serveur « favDecks ») pour les retrouver sur l'ordinateur comme sur l'iPhone.
   const FAV_KEY = 'mt.favDecks';
+  let favsVersion = 0, favsCharges = {};
   function favSet() {
     const a = LS.get(FAV_KEY, []);
     return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []);
   }
   function estFav(id) { return favSet().has(id); }
+  function posterFavs(nom, liste) {
+    if (!nom || nom.length < 2) return;
+    try {
+      fetch('/api/prefs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: nom, patch: { favDecks: liste } }), keepalive: true }).catch(() => {});
+    } catch (e) { /* hors ligne */ }
+  }
+  function chargerFavs() {
+    const nom = String(LS.get('mt.name', '') || '').trim();
+    if (nom.length < 2) return;
+    const cle = nom.toLowerCase();
+    if (favsCharges[cle]) return;
+    favsCharges[cle] = true;
+    const v = favsVersion;
+    try {
+      fetch('/api/prefs?name=' + encodeURIComponent(nom), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+        .then((r) => (r && r.ok ? r.json() : null))
+        .then((j) => {
+          if (!j || !j.ok) return;
+          if (v !== favsVersion) return; // l'utilisateur vient de modifier : ses choix priment
+          const local = [...favSet()];
+          const dist = j.prefs && Array.isArray(j.prefs.favDecks)
+            ? j.prefs.favDecks.filter((x) => typeof x === 'string') : null;
+          if (dist) {
+            const pareil = dist.length === local.length && dist.every((x) => local.includes(x));
+            if (!pareil) { LS.set(FAV_KEY, dist); try { renderDeckList_(); } catch (e) { /* liste pas prête */ } }
+          } else if (local.length) {
+            posterFavs(nom, local); // première fois : envoie les favoris déjà créés sur cet appareil
+          }
+        }).catch(() => { favsCharges[cle] = false; });
+    } catch (e) { favsCharges[cle] = false; /* hors ligne */ }
+  }
   function toggleFav(id) {
     const s = favSet(); const on = !s.has(id);
     if (on) s.add(id); else s.delete(id);
-    LS.set(FAV_KEY, [...s]);
+    const liste = [...s];
+    LS.set(FAV_KEY, liste);
+    favsVersion++;
+    posterFavs(String(LS.get('mt.name', '') || '').trim(), liste);
     return on;
   }
   function renderDeckList_() {

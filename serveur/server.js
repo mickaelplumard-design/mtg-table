@@ -1535,6 +1535,16 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
           }
         }
         if (Object.prototype.hasOwnProperty.call(patch, 'sonsActifs')) cur.sonsActifs = !!patch.sonsActifs;
+        if (Object.prototype.hasOwnProperty.call(patch, 'favDecks') && Array.isArray(patch.favDecks)) {
+          const vus = new Set();
+          for (const x of patch.favDecks) {
+            const id = String(x || '').trim();
+            if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(id)) continue;
+            vus.add(id);
+            if (vus.size >= 300) break;
+          }
+          cur.favDecks = [...vus];
+        }
       }
       putPrefs.run(key, nom || key, JSON.stringify(cur), Date.now());
       return envoyer(res, 200, { ok: true, prefs: cur });
