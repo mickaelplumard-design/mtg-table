@@ -28173,10 +28173,10 @@
       if (yes && o.cost && !o.sp) {
         const plan = planPay(s, ch.pid, o.cost, 0, 0);
         if (plan.ok) { const paid = execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.lab || 'l’entretien cumulatif'} de §0 (${o.cost})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key]); return; }
-        L(s, ch.pid, `Pas assez de mana pour l'entretien cumulatif de §0 (${o.cost}).`, [c.key], 'warn');
+        L(s, ch.pid, `Pas assez de mana pour ${o.lab === 'l’écho' ? "l'écho" : "l'entretien cumulatif"} de §0 (${o.cost}).`, [c.key], 'warn');
       }
       St().moveCard(s, ch.pid, c.id, { zone: 'graveyard' }, true);
-      L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (entretien cumulatif non payé).`, [c.key]);
+      L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (${o.lab === 'l’écho' ? 'écho non payé' : 'entretien cumulatif non payé'}).`, [c.key]);
       return;
     }
     if (o.op === 'braidsMe') {

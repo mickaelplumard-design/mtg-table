@@ -59473,5 +59473,50 @@ t("Path to Exile : commandant remis en zone de commandement → son contrôleur 
   return true;
 });
 
+// Écho (Karmic Guide) : la carte demande à l'entretien suivant de payer {3}{W}{W}, sinon elle est sacrifiée ; une seule fois.
+t("Karmic Guide / écho : payer à l'entretien suivant, refuser ou manquer de mana → sacrificée", () => {
+  const KG = k('Karmic Guide'), GB = k('Grizzly Bears'), PL = k('Plains');
+  const preparer = () => {
+    H.yes = true;
+    const s = H.game(db);
+    for (let i = 0; i < 5; i++) { const l = H.add(s, 'A', PL, 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+    H.add(s, 'A', GB, 'graveyard');
+    const kg = H.add(s, 'A', KG, 'hand');
+    H.act(s, 'A', { type: 'cast', id: kg }); H.resolve(s);
+    if (H.zone(s, kg) !== 'battlefield') throw new Error('Karmic Guide non posée');
+    for (const id of s.players.A.zones.battlefield) if (s.cards[id].key === PL) s.cards[id].tapped = false;
+    for (const col of Object.keys(s.players.A.mana || {})) s.players.A.mana[col] = 0;
+    s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules.enter(s, 'upkeep');
+    for (let i = 0; i < 10 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch || ch.kind !== 'ask' || !/Écho de Karmic Guide/.test(ch.q || '')) throw new Error('question d’écho absente : ' + JSON.stringify(s.choices));
+    return { s, kg };
+  };
+  // 1) payer : la carte reste, 5 terrains engagés
+  { const { s, kg } = preparer(); H.yes = true; H.resolve(s);
+    if (H.zone(s, kg) !== 'battlefield') return 'payer aurait dû garder Karmic Guide';
+    if (s.players.A.zones.battlefield.filter((id) => s.cards[id].key === PL && s.cards[id].tapped).length !== 5) return 'les 5 terrains auraient dû être engagés';
+    if (!s.log.some((l) => /paie l’écho de §0/.test(l.msg))) return 'journal de paiement d’écho absent';
+    // 2e entretien : plus de question d'écho
+    s.turn = { pid: 'A', n: 5, step: 'main1' }; MT.Rules.enter(s, 'upkeep');
+    for (let i = 0; i < 10 && !(s.choices || []).length && s.stack.length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    if ((s.choices || []).some((c) => /Écho de Karmic Guide/.test(c.q || ''))) return 'l’écho ne doit pas se représenter au 2e entretien';
+  }
+  // 2) refuser : sacrifiée, journal en français d'écho
+  { const { s, kg } = preparer(); H.yes = false; H.resolve(s); H.yes = true;
+    if (H.zone(s, kg) !== 'graveyard') return 'refuser aurait dû sacrifier Karmic Guide';
+    if (!s.log.some((l) => /sacrifie §0 \(écho non payé\)/.test(l.msg))) return 'journal de sacrifice d’écho absent : ' + JSON.stringify(s.log.slice(-3).map((l) => l.msg));
+  }
+  // 3) dire oui sans le mana : sacrifiée
+  { const { s, kg } = preparer();
+    for (const id of s.players.A.zones.battlefield) if (s.cards[id].key === PL) s.cards[id].tapped = true;
+    H.yes = true; H.resolve(s);
+    if (H.zone(s, kg) !== 'graveyard') return 'mana insuffisant aurait dû sacrifier Karmic Guide';
+  }
+  H.yes = true;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
