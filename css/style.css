@@ -817,6 +817,11 @@ html.touch #gamebody .board { margin: var(--g, 6px); }
 #handCards .card { position: relative; flex: none; margin-right: 4px; transition: transform .1s, margin .1s; }
 /* Sur tactile, iOS laisse l'élément appuyé en :hover : une carte restait soulevée après un appui ailleurs */
 html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index: 5; margin-right: 2px; }
+/* La carte soulevée dégageait la bande basse sous le curseur : si la souris était près du bord bas,
+   elle quittait le survol, retombait, repassait sous la souris… et clignotait en boucle.
+   Ce prolongement invisible (uniquement quand elle est survolée) garde le curseur dans la zone. */
+html:not(.touch) #handCards .card:hover:not(.mine-hidden)::after { content: ""; position: absolute; left: 0; right: 0;
+  bottom: -14px; height: 14px; pointer-events: auto; }
 .opp-hand { display: inline-flex; gap: 2px; }
 .opp-hand .mini { width: 12px; height: 17px; border-radius: 2px; background: #3c2a6b; border: 1px solid #c3802f88; }
 
