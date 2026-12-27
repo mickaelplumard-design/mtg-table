@@ -3538,11 +3538,16 @@
     if (!c || !(c.token || c.isToken) || !d || d.img || !d.name) return '';
     return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(String(d.name))}&format=image&version=normal`;
   }
-  function faceHTML(c, d) {
+  function faceHTML(c, d, where) {
     if (c.hidden || !d) return '<div class="back"></div>';
     const art = artOf(c.owner, c.key);
     const img = c.back || c.mdfcB ? (backOf(d, art) || d.img) : ((art && art.img) || d.img || tokArt(c, d));
-    if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
+    // En partie, les illustrations doivent être peintes tout de suite : sur iOS Safari,
+    // `loading="lazy"` dans la main (conteneur à défilement horizontal) faisait disparaître
+    // puis réapparaître les cartes par intermittence. Seules les grandes grilles hors partie
+    // (recherche, bibliothèque) gardent le chargement différé.
+    const lazy = where === 'grid' ? ' loading="lazy"' : '';
+    if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}"${lazy} draggable="false">`;
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${manaTxt(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
   // Noms de marqueurs en français (le moteur les garde en anglais, comme Forge)
@@ -3965,7 +3970,7 @@
     // Vu depuis une zone (exil, cimetière) : signaler les cartes réellement jouables MAINTENANT
     // (une carte « réserve » de l'exil adverse n'est jouable que pendant ton tour)
     if (where === 'grid' && V.phase === 'game' && altOf(id)) cls.push('castable');
-    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''}${ttl ? ` title="${esc(ttl)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? (fdCard ? '' : countersHTML(c) + corrBadge(c)) + pt + tag : ((where === 'alt' || where === 'hand') ? tag : pileTag) + (where === 'grid' ? countersHTML(c, true) : '')}${(extra && extra.inner) || ''}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''}${ttl ? ` title="${esc(ttl)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d, where)}${where === 'bf' ? (fdCard ? '' : countersHTML(c) + corrBadge(c)) + pt + tag : ((where === 'alt' || where === 'hand') ? tag : pileTag) + (where === 'grid' ? countersHTML(c, true) : '')}${(extra && extra.inner) || ''}</div>`;
   }
 
   // Marqueurs du joueur : affichés seulement s'il en a (clic : +1, clic droit : −1) ; « ＋ » pour en ajouter
