@@ -1730,7 +1730,14 @@
     const html = statsTipHtml(li.dataset.p); if (!html) return;
     statsTipEl.innerHTML = html; statsTipEl.hidden = false; fitStatsTip(); placeStatsTip(e.clientX, e.clientY);
   });
-  document.addEventListener('mousemove', (e) => { if (!statsTipEl.hidden) placeStatsTip(e.clientX, e.clientY); });
+  document.addEventListener('mousemove', (e) => {
+    if (statsTipEl.hidden) return;
+    // La liste a pu être réaffichée pendant le survol (sa ligne est alors remplacée dans la page,
+    // sans événement de sortie) : l'infobulle restait accrochée au curseur. On la referme dès que
+    // le curseur n'est plus sur une ligne de statistiques.
+    if (!(e.target && e.target.closest && e.target.closest('#statsList li[data-p]'))) { statsTipEl.hidden = true; return; }
+    placeStatsTip(e.clientX, e.clientY);
+  });
   // iPhone : pas de survol au doigt. Un appui maintenu (400 ms) sur une ligne ouvre la même infobulle.
   let tipTouche = 0;
   document.addEventListener('touchstart', (e) => {
@@ -1819,6 +1826,7 @@
   }
   function renderStats() {
     const box = $('#statsList'); if (!box) return;
+    statsTipEl.hidden = true; // sinon une infobulle ouverte reste accrochée au curseur après réaffichage
     const { rows, n } = statsRows(statsWin);
     box.innerHTML = rows.length
       ? rows.map(({ n: name, k, r, pct }) => `<li data-p="${esc(k)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> ${DOT} <span class="muted"><span class="sw">${r.w} Victoire${r.w > 1 ? 's' : ''}</span> ${DOT} <span class="sl">${r.l} Défaite${r.l > 1 ? 's' : ''}</span> ${DOT} <span class="sd">${r.d} Nulle${r.d > 1 ? 's' : ''}</span></span></span>
@@ -3875,7 +3883,7 @@
       if (c.sick && !R().kwOf(shim(), c).haste && V.turn && c.ctrl === V.turn.pid) pt += '<span class="zzz" title="Mal d’invocation">zz</span>';
       pt += kwTagsHTML(c);
     }
-    if (c.phased) cls.push('phased');
+    if (c.phased && where === 'bf') cls.push('phased'); // le phasage n'existe que sur le champ de bataille
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt');
       { // coût à payer : celui du mode alternatif s'il est connu, sinon le coût de mana de la carte
         const cst = (w && w.cost) || (d && d.cost) || '';

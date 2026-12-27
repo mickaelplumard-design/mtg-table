@@ -18874,7 +18874,7 @@
       [/^tap that creature as it phases in this way$/, () => {}], // l'engagement est appliqué au retour (phaseTap)
       // The Moment : « Untap target creature you control. It phases out until CARDNAME leaves the battlefield. »
       [/^it phases out until (?:cardname|this \\w+) leaves the battlefield$/, () => {
-        const c = itCard() || refCard(); if (!c) return false;
+        const c0 = itCard() || refCard(); const c = c0 && zoneOf(s, c0.id) === 'battlefield' ? c0 : null; if (!c) return false;
         const sr = self() || (src && s.cards[src.id]); if (!sr) return false;
         if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); return true; }
         c.phased = true; c.phaseHold = sr.id;
@@ -22539,8 +22539,8 @@
         c.cantPhaseOut = { pid: ctrl, n: s.turn ? s.turn.n : 0, entry: c.bfEntry || 0 };
         L(s, ctrl, `Jusqu'au prochain entretien de ${pn(s, ctrl)}, §0 ne peut pas être mis(e) hors phase.`, [c.key]);
       }],
-      [/^(?:up to one|up to two|up to three|any number of|other) target creatures? phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id];    if (c && zoneOf(s, c.id) === 'battlefield') { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); continue; } c.phased = true; if (c.attachedTo && s.cards[c.attachedTo] && !noPhase(s.cards[c.attachedTo])) s.cards[c.attachedTo].phased = true; } } }],
-      [/^target creature phases out$/i, () => { const c = tCard() || itCard(); if (c) { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); return true; } c.phased = true; if (c.attachedTo && s.cards[c.attachedTo] && !noPhase(s.cards[c.attachedTo])) s.cards[c.attachedTo].phased = true; } }],
+      [/^(?:up to one|up to two|up to three|any number of|other) target creatures? phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id];    if (c && zoneOf(s, c.id) === 'battlefield') { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); continue; } c.phased = true; if (c.attachedTo && s.cards[c.attachedTo] && zoneOf(s, c.attachedTo) === 'battlefield' && !noPhase(s.cards[c.attachedTo])) s.cards[c.attachedTo].phased = true; } } }],
+      [/^target creature phases out$/i, () => { const c = tCard() || itCard(); if (c) { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); return true; } c.phased = true; if (c.attachedTo && s.cards[c.attachedTo] && zoneOf(s, c.attachedTo) === 'battlefield' && !noPhase(s.cards[c.attachedTo])) s.cards[c.attachedTo].phased = true; } }],
       [/^untap (?:that permanent|that creature)$/i, () => { const c = refCard() || itCard() || tCard() || (src && src.attachedTo && s.cards[src.attachedTo]); if (c) tapSet(s, c, false); }],
       [/^put NW ([+-]\d+\/[+-]\d+) counters? on a creature$/i, (m) => { const c = bfCards(s).find((x) => isCreature(s.db, x)); if (c) addCtr(s, c, m[2], N(m[1], it)); }],
       [/^target creature becomes the color or colors of your choice until end of turn$/i, () => { const c = tCard(); if (c) c.ctrlColorsT = c.ctrlColorsT || true; }],
@@ -22672,7 +22672,7 @@
       [/^tap up to one target creature(?: defending player controls)?$/i, () => { const c = tCard() || itCard(); if (c) tapSet(s, c, true); }],
       [/^tap X target creatures$/i, () => { const ps = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean); for (const c of ps) tapSet(s, c, true); }],
       [/^up to X target creatures gain fear until end of turn$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c) grantKw(c, 'fear'); } }],
-      [/^up to X target creatures phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c) { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); continue; } c.phased = true; } } }],
+      [/^up to X target creatures phase out$/i, () => { for (const t of (it.targets || [])) { const c = t && t.id && s.cards[t.id]; if (c && zoneOf(s, c.id) === 'battlefield') { if (noPhase(c)) { L(s, ctrl, `§0 ne peut pas être mis(e) hors phase (effet de carte).`, [c.key]); continue; } c.phased = true; } } }],
       [/^up to one target creature can't block this turn$/i, () => { const c = tCard() || itCard() || refCard(); if (c) c.cantBlockT = (s.turn ? s.turn.n : 0) + 1; }],
       [/^up to one target creature can't block for as long as you control There and Back Again$/i, () => { const c = tCard() || itCard(); if (c) c.cantBlockT = (s.turn ? s.turn.n : 0) + 100; }],
       [/^target creature can block any number of creatures this turn$/i, () => { const c = tCard() || itCard(); if (c) c.blockAny = true; }],
@@ -31675,7 +31675,7 @@
       case 'corrPhase': {
         const c = s.cards[a.id]; if (!c) return true;
         pushUndo(s, pid, `phase de ${St().cardName(s, c)}`, snapCard(s, a.id, ['phased']));
-        c.phased = !c.phased;
+        if (zoneOf(s, c.id) === 'battlefield') c.phased = !c.phased;
         if (c.phased && s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; if (s.combat.extra) delete s.combat.extra[c.id]; }
         L(s, pid, c.phased ? `§0 est phasé hors du jeu.` : `§0 revient du phasage.`, [c.key], 'act');
         return true;
