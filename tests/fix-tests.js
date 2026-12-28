@@ -59518,5 +59518,36 @@ t("Karmic Guide / écho : payer à l'entretien suivant, refuser ou manquer de ma
   return true;
 });
 
+// Lifestream's Blessing : X = plus grande force des créatures contrôlées (Forge LastStateBattlefieldWithFallback
+// Creature.YouCtrl$GreatestCardPower) ; le gain de vie n'a lieu que si le sort a été lancé depuis l'exil.
+t("Lifestream's Blessing : pioche X = plus grande force ; depuis l'exil, gagne 2X PV", () => {
+  const LB = 'zz-lifestream-blessing';
+  db[LB] = { key: LB, name: "Lifestream's Blessing", nameFr: 'Bénédiction de la rivière de la vie', type: 'Instant', typeFr: null,
+    cost: '{4}{G}{G}', cmc: 6, colors: 'G', power: null, toughness: null, layout: 'normal', faces: null,
+    text: "Draw X cards, where X is the greatest power among creatures you controlled as you cast this spell. If this spell was cast from exile, you gain twice X life.\nForetell {4}{G}",
+    forge: "Name:Lifestream's Blessing\nManaCost:4 G G\nTypes:Instant\nK:Foretell:4 G\nA:SP$ Draw | NumCards$ X | SubAbility$ DBGainLife | SpellDescription$ Draw X cards, where X is the greatest power among creatures you controlled as you cast this spell. If this spell was cast from exile, you gain twice X life.\nSVar:DBGainLife:DB$ GainLife | LifeAmount$ Y | Defined$ You\nSVar:X:Count$LastStateBattlefieldWithFallback Creature.YouCtrl$GreatestCardPower\nSVar:Y:SVar$X/Times.Z\nSVar:Z:Count$wasCastFromExile.2.0" };
+  const setup = () => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Hill Giant'), 'battlefield'); // 2/2 et 3/3
+    for (let i = 0; i < 10; i++) H.add(s, 'A', k('Forest'), 'library');
+    return s;
+  };
+  const manualOf = (s) => s.log.filter((l) => /À faire à la main/.test(String(l.msg))).map((l) => l.msg);
+  // 1) lancé de la main : X = 3, aucune perte ni gain de vie
+  { const s = setup(); const before = s.players.A.zones.hand.length; const id = H.add(s, 'A', LB, 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true }); const man = manualOf(s); H.resolve(s);
+    if (man.length) return 'manque : ' + JSON.stringify(man);
+    if (s.players.A.zones.hand.length - before !== 3) return 'pioche=' + (s.players.A.zones.hand.length - before) + ' (3 attendu)';
+    if (s.players.A.life !== 20) return 'PV=' + s.players.A.life + ' (20 attendu)'; }
+  // 2) lancé de l'exil (prédite) : X = 3, pioche 3 et gagne 6 PV
+  { const s = setup(); const before = s.players.A.zones.hand.length; const id = H.add(s, 'A', LB, 'exile');
+    s.cards[id].foretold = 1; s.cards[id].foretoldCost = '{4}{G}'; s.turn.n = 2;
+    H.act(s, 'A', { type: 'cast', id, free: true, alt: 'foretell' }); const man = manualOf(s); H.resolve(s);
+    if (man.length) return 'manque (exil) : ' + JSON.stringify(man);
+    if (s.players.A.zones.hand.length - before !== 3) return 'pioche exil=' + (s.players.A.zones.hand.length - before) + ' (3 attendu)';
+    if (s.players.A.life !== 26) return 'PV exil=' + s.players.A.life + ' (26 attendu)'; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

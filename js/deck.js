@@ -109,6 +109,7 @@
     'hymn to tourach': 'Hymne à Tourach',
     "marchesa's decree": 'Décret de Marchesa',
     'rammas echor, ancient shield': 'Rammas Echor, Bouclier antique',
+    'fanatic of rhonas': 'Fanatique de Rhonas',
   };
   const frName = (nom) => FR_MANUEL[norm(nom)] || null;
 

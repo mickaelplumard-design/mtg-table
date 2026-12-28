@@ -10297,7 +10297,7 @@
     if (/^Count\$ValidCommand Effect(?:\.[A-Za-z]+)?\+named.+$/.test(base)) return true;
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames|\$DifferentCardManaCost)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
-    { const m3 = base.match(/^Count\$LastStateBattlefield (.+)$/); if (m3) return fgKnown(m3[1]); } // « au champ de bataille avant l'arrivée » (Aeve)
+    { const m3 = base.match(/^Count\$LastStateBattlefield(?:WithFallback)? (.+?)(?:\$(?:Greatest)?Card(?:Power|Toughness))?$/); if (m3) return fgKnown(m3[1]); } // « au champ de bataille avant l'arrivée » (Aeve) ; WithFallback + $GreatestCardPower = plus grande force au lancement (Lifestream's Blessing)
     { const tt = base.match(/^ThisTargetedPlayer\$Valid (.+)$/); if (tt) return fgKnown(tt[1]); } // Sting, Bilbo's Sword : « for each creature target opponent controls »
     { const tp = base.match(/^TargetedPlayer\$Valid(Graveyard|Hand|Exile|Library|Battlefield)? (.+)$/); if (tp) return fgKnown(tp[2]); } // The Mouth of Sauron : « instant and sorcery cards in that player's graveyard »
     return false;
@@ -10608,7 +10608,13 @@
       if (tid != null) { const j = T.lastIndexOf(tid); if (j >= 0) stop = j + 1; }
       n = T.slice(0, stop).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id] })).length;
     }
-    else if ((mm = base.match(/^Count\$LastStateBattlefield (.+)$/))) n = bfCards(s).filter((c) => fgValid(s, me, mm[1], { card: c })).length; // état du champ avant l'arrivée (Aeve : « for each other Ooze you control »)
+    else if ((mm = base.match(/^Count\$LastStateBattlefield(?:WithFallback)? (.+?)(?:\$(Greatest)?Card(Power|Toughness))?$/))) {
+      // état du champ avant l'arrivée (Aeve) ou au lancement (WithFallback, Lifestream's Blessing) ; avec
+      // $GreatestCardPower / $CardPower, la plus grande force ou la somme des forces/endurances.
+      const hit = bfCards(s).filter((c) => fgValid(s, me, mm[1], { card: c }));
+      if (mm[2] || mm[3]) { const val = (c) => mm[3] === 'Power' ? pt(s, c).p : pt(s, c).t; n = mm[2] ? Math.max(0, ...hit.map(val)) : hit.reduce((a, c) => a + val(c), 0); }
+      else n = hit.length;
+    }
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.battlefield)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.zT === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     // « for each creature that left the battlefield under your control this turn » (Kutzil's Flanker) :
