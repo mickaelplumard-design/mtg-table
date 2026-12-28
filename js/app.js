@@ -4361,6 +4361,12 @@
 
     renderHud(m ? PID : (spec && seat ? seat : null), others);
     $('#myBoard').innerHTML = m ? boardHTML(PID, true) : spec && seat ? boardHTML(seat, false) : '';
+    // Main recréée pendant un survol : la nouvelle carte repartait du bas et rejouait la transition
+    // de soulèvement à chaque mise à jour de l'état — la carte sous la souris « clignotait ».
+    // On retient la carte survolée pour la reposer directement soulevée, sans transition.
+    let mainSurvolee = '';
+    { const h0 = document.getElementById('handCards'); const hv = h0 && h0.querySelector('.card:hover');
+      if (hv && hv.dataset.id) mainSurvolee = hv.dataset.id; }
     if (spec && seat) {
       const sp = V.players[seat];
       $('#handBar').innerHTML = `<div class="tools specview"><button class="small${autoSortOn ? ' primary' : ''}" data-top="specSort" title="Ranger les plateaux de tous les joueurs (visuel du spectateur seulement : rien ne bouge chez les joueurs)"><span${autoSortOn ? ' class="off"' : ''}>🧹 Trier les boards</span><span${autoSortOn ? '' : ' class="off"'}>🧹 Boards triés</span></button><button class="small" data-top="specSwap" title="Mettre un autre joueur en bas">🔄 Changer de vue</button><span class="muted">Main de ${esc(sp.name)}</span></div><div id="handCards">${sp.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>`;
@@ -4373,6 +4379,14 @@
         <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le board</button>
         <button class="small${nextStepPrimary() ? ' primary pulse' : ''}" data-top="nextStep" title="Étape suivante">${nextStepLabel()}</button>
       </div><div id="handCards">${m.zones.hand.filter((id) => !enVol.has(id)).map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
+    if (mainSurvolee) {
+      const h1 = document.getElementById('handCards');
+      const elH = h1 && Array.from(h1.querySelectorAll('.card')).find((x) => x.dataset.id === mainSurvolee);
+      if (elH) {
+        elH.classList.add('survol-maintenu');
+        requestAnimationFrame(() => requestAnimationFrame(() => elH.classList.remove('survol-maintenu')));
+      }
+    }
     majBulleNet();
     renderStack();
     renderBanner();
