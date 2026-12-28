@@ -649,6 +649,8 @@
   const PRINTS_PERSO = {
     '9b21e056-57e7-4e39-b2b4-2fdf8719d0d2': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-9b21e056-sefris-of-the-hidden-ways.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-9b21e056-sefris-of-the-hidden-ways.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-9b21e056-sefris-of-the-hidden-ways-alt.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '90d2e092-6eb8-4d13-bdad-19e7325a8b36': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-90d2e092-steel-of-the-godhead.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -658,6 +660,7 @@
     ],
     '6ad8011d-3471-4369-9d68-b264cc027487': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-6ad8011d-sol-ring.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-6ad8011d-sol-ring.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '7c521612-21c6-4c4b-b10e-66e70928609b': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-7c521612-ardenn-intrepid-archaeologist.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -682,6 +685,7 @@
     ],
     '0bc7f093-bef0-4f1a-852c-4b75ebf54838': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-0bc7f093-arcane-signet.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-0bc7f093-arcane-signet.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'eb70939f-c4ce-4224-ab74-acc24771d7f0': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-eb70939f-belt-of-giant-strength.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -694,6 +698,7 @@
     ],
     'd683d985-9888-4d21-8b5f-69e69ce4a03b': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d683d985-path-to-exile.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-d683d985-path-to-exile.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '495e52e6-4c2b-4574-9474-eadbdcc8b4ac': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-495e52e6-farseek.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -724,9 +729,11 @@
     ],
     'd75b9c82-1b49-4c3e-a1b5-aeef57d6644b': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-d75b9c82-cyclonic-rift.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-d75b9c82-cyclonic-rift.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'f1750962-a87c-49f6-b731-02ae971ac6ea': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-f1750962-hallowed-fountain.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-f1750962-hallowed-fountain.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '3378fef3-4d8c-4d9e-a338-4abb6f70d410': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-3378fef3-aqueous-form.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -744,6 +751,7 @@
     ],
     'f3c7af78-a77d-4134-82a2-a5ce84285a84': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-f3c7af78-flooded-strand.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-f3c7af78-flooded-strand.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'acfc3e07-757f-4ccf-a65e-bee07ce87f40': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-acfc3e07-halvar-god-of-battle.webp?v=2', imgBack: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-acfc3e07-sword-of-the-realms.webp?v=2', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -822,6 +830,7 @@
     ],
     '0d4ecdb1-ec90-497f-a7a4-1c68092b8757': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-0d4ecdb1-teferi-s-protection.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-0d4ecdb1-teferi-s-protection.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'c5229c17-b7be-4b05-b683-f2277edc4849': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-c5229c17-enlightened-tutor.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -843,6 +852,7 @@
     ],
     'b1544f21-7e98-461b-aed5-e748b0168c52': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-b1544f21-swords-to-plowshares.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b1544f21-swords-to-plowshares.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '416f49e2-feb1-43e7-befc-b0e02181b202': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-416f49e2-robe-of-stars.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -876,12 +886,14 @@
     ],
     '02418479-9455-417f-a6a1-004356faff37': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-02418479-tundra.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-02418479-tundra.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '13575cf9-65c1-4861-b21e-eb2155e07766': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-13575cf9-sensei-s-divining-top.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
     ],
     '0895c9b7-ae7d-4bb3-af17-3b75deb50a25': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-0895c9b7-command-tower.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-0895c9b7-command-tower.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'a4d751e0-41c1-4e90-853d-512f385acd81': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-a4d751e0-all-that-glitters.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -897,6 +909,7 @@
     ],
     '27b047e3-0d41-45e2-98e9-9391d7923a1e': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-27b047e3-exotic-orchard.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-27b047e3-exotic-orchard.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '706ae742-1807-44b7-a4fa-f2e26f61519a': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/galea-zelda-706ae742-wild-growth.webp?v=2', imgBack: '', set: 'Zelda', lang: 'fr', artist: '', year: '' },
@@ -933,36 +946,44 @@
     ],
     '31b4e85d-89fc-4712-8f05-7ec097b1d3b6': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-31b4e85d-acererak-the-archlich.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-31b4e85d-acererak-the-archlich.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'c0d8fef4-65f4-4769-982d-b397d2b7e977': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-c0d8fef4-animate-dead.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c0d8fef4-animate-dead.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'aa1a6646-c1e6-4bff-9092-43ee3e137914': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-aa1a6646-archon-of-cruelty.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
     ],
     '455f66eb-3e33-4b51-9ec1-32288bdd3a68': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-455f66eb-ashen-rider.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-455f66eb-ashen-rider.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '37688720-03de-4eca-a82d-a0afe8d58adc': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-37688720-baleful-strix.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-37688720-baleful-strix.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '311a449d-dc74-46e6-9a47-6a597931f736': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-311a449d-consecrated-sphinx.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
     ],
     '0073d731-e60d-433a-ac35-a22af855da20': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-0073d731-dungeon-delver.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-0073d731-dungeon-delver.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '30d0398c-bf5a-4b30-936f-afdb5a109b4b': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-30d0398c-dungeon-of-the-mad-mage.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
     ],
     '16e015b2-f8a3-4b1a-80be-58a8f5fb5e8c': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-16e015b2-frantic-search.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-16e015b2-frantic-search.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'c7371040-160c-4502-b7f9-77b7f54cc020': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-c7371040-hama-pashar-ruin-seeker.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c7371040-hama-pashar-ruin-seeker.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'e9117015-1050-44dd-a46b-e7ffe2085fae': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-e9117015-ledger-shredder.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-e9117015-ledger-shredder.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '5c446a7f-0301-4343-b0df-146cf2db605b': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-5c446a7f-lost-mine-of-phandelver.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
@@ -975,57 +996,286 @@
     ],
     '67362406-b1ca-49e2-800d-9050bfe8742a': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-67362406-merfolk-looter.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-67362406-merfolk-looter.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'e8210145-a6ac-4f84-a74c-a5799c5e9434': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-e8210145-obsessive-stitcher.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-e8210145-obsessive-stitcher.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'ec6ccd8f-cc75-4a50-8639-f4ec31a280aa': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-ec6ccd8f-priest-of-fell-rites.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-ec6ccd8f-priest-of-fell-rites.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'e157ad1e-be35-47f3-92db-01799f8fb6a5': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-e157ad1e-psychic-frog.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-e157ad1e-psychic-frog.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '136c9ecb-59b4-4ef6-bcb2-7b8d3df3ee75': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-136c9ecb-razaketh-the-foulblooded.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
     ],
     '57f6a8c2-9d84-4640-9b92-8b8611e05773': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-57f6a8c2-rilsa-rael-kingpin.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-57f6a8c2-rilsa-rael-kingpin.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'cf5bd3a4-3899-4c25-ad1f-f1778c1d9c60': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-cf5bd3a4-rona-herald-of-invasion.webp?v=1', imgBack: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-cf5bd3a4-rona-herald-of-invasion-back.webp?v=1', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-cf5bd3a4-rona-herald-of-invasion.webp?v=1', imgBack: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-cf5bd3a4-rona-tolarian-obliterator.webp?v=1', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '7a56c6e1-0509-4783-9b29-cf3163977166': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-7a56c6e1-serras-emissary.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
     ],
     '9218b56d-aaec-482f-99e9-d95d227bfe25': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-9218b56d-sheoldred-whispering-one.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-9218b56d-sheoldred-whispering-one.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'b2e950fb-cb7e-40a0-a311-5bbdd0477b29': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-b2e950fb-sun-titan.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b2e950fb-sun-titan.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '21a86dcd-03e3-409b-b214-5feed07db584': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-21a86dcd-radiant-solar.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-21a86dcd-radiant-solar.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'd2ea2605-0ca0-4782-851d-e706bd0114e4': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-d2ea2605-tomb-of-annihilation.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
     ],
     '36b61021-72f0-4c22-a41d-9b2f093d7ca8': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-36b61021-undercity-the-initiative.webp?v=1', imgBack: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-36b61021-undercity-the-initiative-back.webp?v=1', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-undercity-the-initiative.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '88c78601-87f0-45e7-b2e0-e7ffcfb1cb70': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-88c78601-copy.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-copy.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '3c549374-6c37-42e0-8d88-a8555d46732d': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-3c549374-treasure.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-treasure.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     '713f16db-95ec-479e-a48c-7a69f7668d7f': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-713f16db-void-rend.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
     ],
     'f0e4dda1-2ffb-4353-a292-dcbc966967b4': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris-solo-f0e4dda1-yuan-ti-malison.webp?v=1', imgBack: '', set: 'Solo Leveling', lang: 'fr', artist: '', year: '' },
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-f0e4dda1-yuan-ti-malison.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
     'd209b948-9afb-4fd1-a961-72c87282878c': [
       { img: 'https://magicentreamis.serveurs.xyz/img/arts/goku-dbz-d209b948-kenrith-the-returned-king.webp?v=1', imgBack: '', set: 'Dragon Ball', lang: 'fr', artist: '', year: '' },
+    ],
+    'ad09b3c3-c8e7-481c-8c45-e7f234935117': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-ad09b3c3-anguished-unmaking.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'ccfb8b4d-651c-418a-aa19-cb23105b3f2f': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-ccfb8b4d-meticulous-archive.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '7b9fafe7-d26a-4ed5-b4c4-ce13763770b5': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-7b9fafe7-geier-reach-sanitarium.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '6aac0ae4-d9a7-4c40-a39e-229186c84d74': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-6aac0ae4-triumphant-adventurer.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '1822f924-51ba-4f81-92cc-6c5d741a33f9': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-1822f924-ravenloft-adventurer.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '51f091a7-9b0b-4362-8e9c-c174752f369b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-51f091a7-white-plume-adventurer.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '4f429b99-6aca-409f-9d2e-5743d81f1f22': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-4f429b99-tomb-of-horrors-adventurer.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'c16d5daf-4995-4342-815c-a6b29d594f26': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c16d5daf-barrowin-of-clan-undurr.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '11f55ec5-b9a3-4670-8afb-31d29478fb59': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-11f55ec5-bar-the-gate.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '240e85d3-e495-4877-8609-4b4056c402f7': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-240e85d3-victimize.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'c8d95ca8-7d12-4072-aeaf-e20f248c7e39': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c8d95ca8-scrubland.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '20f1bba5-d398-4d6e-a76a-75e29df42aec': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-20f1bba5-dungeon-map.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'ebc5ac83-08d4-4d6b-b840-0c4ba71a38ab': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-ebc5ac83-vault-of-champions.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '7e5d9efe-48a9-434b-bb09-056e0e09cc9a': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-7e5d9efe-isolated-chapel.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'c733873e-77db-471f-8061-139db24f7e7c': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c733873e-cephalid-coliseum.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '774dce79-67e0-4820-8013-c7a7347993ce': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-774dce79-cathar-commando.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'cc187110-1148-4090-bbb8-e205694a39f5': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-cc187110-counterspell.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'b01d61cc-9844-4191-86a0-f2db6d42d6e5': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b01d61cc-damn.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'cd2c90ac-2b04-461c-92f3-939871b6b6a3': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-cd2c90ac-sunken-hollow.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'e04560ea-f2bd-4cb7-8f65-3aa0dd58fbdf': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-e04560ea-likeness-looter.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '153376c9-dffd-458c-8ce3-a4c8269bc4e9': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-153376c9-smothering-tithe.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '299fc083-0834-4064-8344-f895aff68867': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-299fc083-entomb.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '8203c621-a1a0-4865-8c9a-0d4064c86107': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-8203c621-buried-alive.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'd473b507-8c33-4118-bc10-b0a268776074': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-d473b507-choked-estuary.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'ef86989d-ce80-4e55-aece-7d11710eeffa': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-ef86989d-polluted-delta.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'e7504407-bb72-4baf-be4a-8152e4198e2b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-e7504407-thorough-investigation.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'fa9dfcf7-069c-4441-9ea0-133de47ecada': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-fa9dfcf7-tortured-existence.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '5ea675aa-88d6-4387-a14d-e606fa9c3aec': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-5ea675aa-seasoned-dungeoneer.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '2e3ee458-fa3f-4452-ab95-5a7fb5a0483b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-2e3ee458-plaguecrafter.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '6ec54d84-7026-45a3-a7d7-37cd5c9a8463': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-6ec54d84-sarevok-s-tome.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '8c31fec9-e4b3-4761-990e-7be38eb05604': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-8c31fec9-karmic-guide.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '86fb3749-37d6-48a6-8524-71e996850307': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-86fb3749-high-market.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '0b23d9aa-d4ed-4ccf-8810-4a4d11d6fb9c': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-0b23d9aa-lively-dirge.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'ca204b66-8d0c-431a-8d34-282f7c2d17da': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-ca204b66-lightning-greaves.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '5d748bce-dff8-46fa-a3d1-633863b7bbff': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-5d748bce-kiora-the-rising-tide.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'cf631c93-b7fb-4e4f-b405-3778c15b1117': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-cf631c93-kokusho-the-evening-star.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'c9fc13d6-bd10-47bc-b2b6-7f67a1f3371e': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c9fc13d6-shineshadow-snarl.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '4b22be3a-8ce1-47d1-b82e-6c3ccfb0548b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-4b22be3a-underground-sea.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '0e3f9345-d986-4d60-a343-45598ab59aff': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-0e3f9345-nadaar-selfless-paladin.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '95560508-7ac9-4be9-8a3f-3c7d5b52807b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-95560508-fellwar-stone.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '480454a0-fb10-432b-a963-8b0c0ffc6680': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-480454a0-sepulchral-primordial.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '73864fcc-1bde-4bc0-831e-2b93e546e417': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-73864fcc-godless-shrine.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'b997a982-09e1-4ae1-a972-3c2e5f101e8c': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b997a982-faithful-mending.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '216a2a92-9ca3-4ca3-8af7-686c13b04290': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-216a2a92-shadowy-backstreet.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'a044474a-cd72-4e9d-bd8d-a08f2de9cdc0': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-a044474a-reanimate.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'c854ecb0-cc60-4c48-a9aa-7f2348a7a8c6': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c854ecb0-shattered-sanctum.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '00c0543c-2a1f-4425-8283-4062d74a1637': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-00c0543c-solemn-simulacrum.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '1be13ede-98f8-497e-800c-03e5802932b3': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-1be13ede-reveillark.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '14c3ff84-1e82-4606-a433-869fc52cc382': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-14c3ff84-syr-konrad-the-grim.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'b693c3de-2eaf-4850-b405-e79d00adefda': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b693c3de-talisman-of-hierarchy.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '00e35322-1a9a-41e3-9ce1-359c8eaa3bc7': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-00e35322-talisman-of-progress.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'fc9ec820-4245-4a96-b009-5308a818ca58': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-fc9ec820-watery-grave.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '6e9ef5ef-6aed-4d3e-a59b-9e3dc8740b1b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-6e9ef5ef-raffine-s-tower.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'c23e5b80-08d2-4e24-9908-fe2aa4f30f6f': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c23e5b80-reliquary-tower.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'c71b2325-bde6-4364-a93b-8477ffeb25d8': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-c71b2325-toxrill-the-corrosive.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'd09c9cba-fdd2-479b-ad5d-d05181c3e3f9': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-d09c9cba-fierce-guardianship.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '24d0f5e7-0d9e-4b76-900e-a7274e80312d': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-24d0f5e7-mulldrifter.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'e49228d6-6488-4cbc-aa53-303afd3a549b': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-e49228d6-midnight-pathlighter.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '08d80efc-9542-4ba2-824c-c8615d8d07f2': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-08d80efc-undercity-sewers.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '0fd57894-b917-41c8-a394-360d1d31b236': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-0fd57894-ephemerate.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:fg:b_2_2_zombie': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b_2_2_zombie.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:fg:b_1_1_slug': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b_1_1_slug.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:fg:r_1_1_goblin': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-r_1_1_goblin.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:fg:b_1_1_skeleton': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b_1_1_skeleton.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:fg:b_4_1_skeleton_menace': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-b_4_1_skeleton_menace.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:fg:the_atropal': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-the_atropal.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:fg:scion_of_the_deep': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-scion_of_the_deep.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:treasure': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-treasure.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:named:treasure': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-treasure.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:named:clue': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-clue.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    'tok:clue': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-clue.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
+    ],
+    '496e1083-c792-40a4-adf4-fec1d559cd5e': [
+      { img: 'https://magicentreamis.serveurs.xyz/img/arts/sefris2-solo-clue.webp?v=1', imgBack: '', set: 'Solo Leveling 2', lang: 'fr', artist: '', year: '' },
     ],
   };
 
