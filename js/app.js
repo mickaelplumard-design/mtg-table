@@ -6108,7 +6108,25 @@
   }
   // Tri des plateaux : c'est `localLayout()` qui s'en charge pour tout le monde (voir bfPos), à la
   // taille réelle de chaque plateau affiché — plus besoin de réécrire les positions ici.
-  let zoomT = null, zoomFor = null;
+  let zoomT = null, zoomFor = null, zoomCloseT = null;
+  function annulerFermetureApercu() { if (zoomCloseT) { clearTimeout(zoomCloseT); zoomCloseT = null; } }
+  function masquerApercu() { annulerFermetureApercu(); clearTimeout(zoomT); zoomFor = null; zoomEl.hidden = true; zoomCopyEl.hidden = true; }
+  // Quitter une carte (bord, intervalle entre deux cartes) : laisser un court délai avant de
+  // refermer, sinon le moindre tremblement du curseur masque puis rouvre l'aperçu en boucle.
+  function fermerApercuDiffere() {
+    annulerFermetureApercu();
+    zoomCloseT = setTimeout(() => {
+      zoomCloseT = null;
+      const f = zoomFor; if (!f) return;
+      if (!f.isConnected) { masquerApercu(); return; }
+      // Le curseur est resté au bord ou dans l'intervalle entre deux cartes (à moins de 24 px) :
+      // on garde l'aperçu au lieu de le fermer puis de le rouvrir au pixel près.
+      const r = f.getBoundingClientRect(), m = 24;
+      if (r.width && r.height && lastMouse.x >= r.left - m && lastMouse.x <= r.right + m
+          && lastMouse.y >= r.top - m && lastMouse.y <= r.bottom + m) return;
+      masquerApercu();
+    }, 200);
+  }
   function zoomImg(card) {
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
     if (!key || !DB[key] || (c && c.hidden) || card.classList.contains('ghost')) return null;
@@ -6192,24 +6210,29 @@
     const e = { clientX: mx, clientY: my, target: cible };
     const card = cible && cible.closest ? cible.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
+    // Bord de carte / entre deux cartes : la souris quitte brièvement la carte. On garde l'aperçu
+    // un instant au lieu de le masquer puis le rouvrir (c'était le clignotement de la grande image).
+    if (!card) { if (zoomFor) fermerApercuDiffere(); return; }
+    annulerFermetureApercu();
     if (card === zoomFor) return;
-    zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
+    zoomFor = card; clearTimeout(zoomT);
+    // L'aperçu précédent reste affiché jusqu'à ce que le nouveau soit prêt : pas de blanc entre deux cartes.
     // Les clés de l'aperçu précédent ne doivent pas survivre : les flèches ← → auraient changé
     // l'illustration de la carte du deck qu'on survolait juste avant (pas celle-ci).
     delete zoomEl.dataset.keys; delete zoomEl.dataset.defs;
     if (zoomEl.classList.contains('touch')) zoomBg.hidden = true; // pas d'écran assombri sans vignette
-    if (!card || !LS.get('mt.zoom', true) || drag) return;
+    if (!LS.get('mt.zoom', true) || drag) { masquerApercu(); return; }
     // Le verso, la copie ou les équipements de l'aperçu précédent ne doivent pas rester affichés :
     // seule la branche « carte » les remplit, les pastilles de commandant les laissaient en place.
     zoomCopyEl.hidden = true; zoomCopyEl.innerHTML = '';
     if (card.dataset.emb) { // emblème : carte emblème de Scryfall si elle existe, sinon une carte en texte
-      const c = V && V.cards[card.dataset.emb]; const d = c && DB[c.key]; if (!d) return;
+      const c = V && V.cards[card.dataset.emb]; const d = c && DB[c.key]; if (!d) { masquerApercu(); return; }
       const txt = (c.fgTrig || []).map((x) => String(x.text || '')).concat((c.fgCont || []).map((x) => String(x.Description || ''))).map((x) => x.replace(/CARDNAME|NICKNAME/g, d.name)).join('\n');
       const tmp = !!(c.emblem.until || c.emblem.once); const kind = c.emblem.once ? 'Capacité différée' : c.emblem.until ? 'Effet temporaire' : 'Emblème';
       const ztext = `<div class="ztext"${tmp ? '' : ' style="display:none"'}><div class="zt-name">${esc(kind)} — ${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(kind)}</div><div class="zt-body">${manaTxt(txt).replace(/\n/g, '<br>')}</div></div>`;
       const img = tmp ? '' : `<img src="https://api.scryfall.com/cards/named?exact=${encodeURIComponent(String(d.name).split(' // ')[0] + ' Emblem')}&format=image&version=normal" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`;
-      zoomEl.classList.remove('wide', 'pinned', 'haskw'); const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
+      const x = e.clientX, y = e.clientY;
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.classList.remove('wide', 'pinned', 'haskw'); zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
       return;
     }
     if (card.dataset.zimg) { // illustration seule, ou vignette de carte : les mots-clés s'expliquent aussi
@@ -6217,9 +6240,8 @@
       if (key0) { const dd0 = cardData(key0); if (dd0 && !hasText(dd0)) enrichCard(key0, dd0.name, () => { const f = zoomFor; if (f !== card) return; zoomFor = null; ouvrirApercu(f, lastMouse.x, lastMouse.y); }); }
       const kb0 = key0 && cardData(key0) ? kwBubblesHTML(key0, null) : '';
       const back0 = card.dataset.back || '';
-      zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('wide', !!back0); zoomEl.classList.toggle('haskw', !!kb0);
       const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<div class="zcard"><img src="${esc(card.dataset.zimg)}" alt="">${back0 ? `<img class="zback" src="${esc(back0)}" alt="" onerror="this.remove()">` : ''}</div>` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('wide', !!back0); zoomEl.classList.toggle('haskw', !!kb0); zoomEl.innerHTML = `<div class="zcard"><img src="${esc(card.dataset.zimg)}" alt="">${back0 ? `<img class="zback" src="${esc(back0)}" alt="" onerror="this.remove()">` : ''}</div>` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
       return;
     }
     if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
@@ -6233,9 +6255,9 @@
       if (!cmds.length) { // fiche de deck indisponible (adversaire, salon ouvert) : on montre l'illustration de la pastille
         const im = card.querySelector && card.querySelector('img');
         const zi = (im && im.getAttribute('src')) || card.dataset.zimg || '';
-        if (!zi) return;
-        zoomEl.classList.remove('wide', 'pinned', 'haskw'); const zx = e.clientX, zy = e.clientY;
-        zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(zi)}" alt="">`; applyZoomScale(); placeZoom(zx, zy); zoomEl.hidden = false; fitTouchZoom(); }, 200);
+        if (!zi) { masquerApercu(); return; }
+        const zx = e.clientX, zy = e.clientY;
+        zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.classList.remove('wide', 'pinned', 'haskw'); zoomEl.innerHTML = `<img src="${esc(zi)}" alt="">`; applyZoomScale(); placeZoom(zx, zy); zoomEl.hidden = false; fitTouchZoom(); }, 200);
         return;
       }
       // Illustrations du propriétaire du deck (état), puis celles du deck courant / partagées entre
@@ -6273,7 +6295,7 @@
       }, 200);
       return;
     }
-    zoomEl.classList.remove('wide', 'pinned', 'haskw');
+    let apercuLarge = false, apercuHaskw = false;
     // Une copie s'affiche comme la carte copiée (comme sur le champ de bataille) ; l'original apparaît en dessous
     const zc0 = V && V.cards && V.cards[card.dataset.id];
     const zcp = zc0 && zc0.copyOf && DB[zc0.copyOf] ? zc0.copyOf : null;
@@ -6287,7 +6309,7 @@
     }
     if (!img) { // pas d'illustration (jeton…) : carte en texte
       const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];
-      if (!d || (c && c.hidden) || card.classList.contains('ghost')) return;
+      if (!d || (c && c.hidden) || card.classList.contains('ghost')) { masquerApercu(); return; }
       const pt = d.power != null && d.power !== '' ? `<div class="zt-pt">${esc(d.power)}/${esc(d.toughness)}</div>` : '';
       html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${manaTxt(d.textFr || d.text || '').replace(/\n/g, '<br>')}</div>${pt}</div>`;
     }
@@ -6337,12 +6359,12 @@
     if (dfcBackImg && zoomEl.classList.contains('touch')) {
       html += `<img class="zback" src="${esc(dfcBackImg)}" alt="" onerror="this.remove()">`;
       copyHtml = '';
-      zoomEl.classList.add('wide');
+      apercuLarge = true;
     }
     { // bulles des mots-clés
       const c = V && V.cards && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
       const kb = key && !(c && (c.hidden || c.faceDown)) ? kwBubblesHTML(key, c && c.key === key ? c : null) : '';
-      html += kb; zoomEl.classList.toggle('haskw', !!kb);
+      html += kb; apercuHaskw = !!kb;
     }
     { // marqueurs +X/+X et −X/−X, et bonus continus (emblème, effets) : sur l'illustration de l'aperçu
       const c = V && V.cards && V.cards[card.dataset.id];
@@ -6364,6 +6386,8 @@
     const x = e.clientX, y = e.clientY;
     zoomT = setTimeout(() => {
       if (zoomFor !== card) return;
+      zoomEl.classList.remove('wide', 'pinned', 'haskw');
+      if (apercuLarge) zoomEl.classList.add('wide'); if (apercuHaskw) zoomEl.classList.add('haskw');
       zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom();
       zoomCopyEl.innerHTML = copyHtml; zoomCopyEl.hidden = !copyHtml; if (copyHtml) placeZoomCopy();
     }, 250);
@@ -6417,7 +6441,7 @@
   // referme — comme sur le fond `zoomBg`.
   document.addEventListener('mousedown', () => {
     if (zoomEl.classList.contains('touch')) return;
-    clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
+    annulerFermetureApercu(); clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
   });
   // Pastille de l'Anneau : l'emblème en grand, au centre (se referme au clic suivant ou après 5 s)
   document.addEventListener('click', (e) => {

@@ -814,12 +814,12 @@ html.touch #gamebody .board { margin: var(--g, 6px); }
 #handCards::-webkit-scrollbar-track { background: transparent; }
 #handCards::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 6px; }
 #handCards::-webkit-scrollbar-thumb:hover { background: #5c6b82; }
-#handCards .card { position: relative; flex: none; margin-right: 4px; transition: transform .1s, margin .1s; }
+#handCards .card { position: relative; flex: none; margin-right: 4px; transition: transform .1s; }
 /* Sur tactile, iOS laisse l'élément appuyé en :hover : une carte restait soulevée après un appui ailleurs */
-html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index: 5; margin-right: 2px; }
+html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index: 5; }
 /* Carte de la main recréée par un rendu pendant un survol : on la repose déjà soulevée, sans transition,
    sinon elle retombait puis remontait à chaque mise à jour de l'état et semblait clignoter. */
-html:not(.touch) #handCards .card.survol-maintenu { transform: translateY(-10px); z-index: 5; margin-right: 2px; }
+html:not(.touch) #handCards .card.survol-maintenu { transform: translateY(-10px); z-index: 5; }
 #handCards .card.survol-maintenu { transition: none !important; }
 /* La carte soulevée dégageait la bande basse sous le curseur : si la souris était près du bord bas,
    elle quittait le survol, retombait, repassait sous la souris… et clignotait en boucle.
