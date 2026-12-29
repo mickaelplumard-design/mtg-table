@@ -1440,12 +1440,12 @@
   let roomsBusy = false;
   // « Actualiser » : la liste se redessine tout de suite avec ce qu'on a, puis le réseau complète
   // (6 s au maximum). Si le réseau ne répond pas, les salles annoncées disparaissent au lieu de rester.
-  async function refreshRooms() {
+  async function refreshRooms(manuel) {
     if (!$('#roomsList') || $('#room').hidden) return;
     const btn = $('#roomsRefresh');
     renderRooms(lastRooms);
     if (roomsBusy) return;
-    roomsBusy = true; if (btn) btn.classList.add('busy');
+    roomsBusy = true; if (btn && manuel) btn.classList.add('busy');
     // Parties gardées par le serveur : c'est ce qui fait apparaître ici une partie ouverte sur un autre appareil.
     // Les deux sources partent ensemble et chacune rafraîchit la liste dès qu'elle arrive : attendre
     // le serveur (jusqu'à 4 s) avant d'interroger ntfy (jusqu'à 6 s) faisait apparaître les salles
@@ -1537,7 +1537,7 @@
       joinRoom(sp.dataset.rspec, true);
     }
   };
-  { const rr = $('#roomsRefresh'); if (rr) rr.onclick = () => refreshRooms(); }
+  { const rr = $('#roomsRefresh'); if (rr) rr.onclick = () => refreshRooms(true); }
   // Bloc « Statistiques des joueurs » du salon
   // Les statistiques communes vivent sur le serveur. On efface une seule fois les anciennes
   // statistiques locales de base (jeu d'essai fictif, parties solo d'avant) qui différaient
@@ -2013,7 +2013,8 @@
     }
     // Mode d'arrêt choisi (gardé d'une partie à l'autre)
     if (V.phase === 'game' && me() && (me().pmode || 'auto') !== LS.get('mt.pmode', 'auto') && pmodeSent !== (V.turn && V.turn.n)) { pmodeSent = V.turn && V.turn.n; act({ type: 'pmode', mode: LS.get('mt.pmode', 'auto') }); }
-    if (me() && !artsSent) { artsSent = true; const a = artsPourPartie(); if (Object.keys(a).length) act({ type: 'setArts', arts: a, replace: true }); }
+    if (V.phase !== 'game') artsSent = false;
+    else if (me() && !artsSent) { artsSent = true; const a = artsPourPartie(); if (Object.keys(a).length) act({ type: 'setArts', arts: a, replace: true }); }
     if (V.phase === 'lobby' && me() && !autoDeckSent && (!me().deck || me().deck.id === LS.get('mt.selDeck', null))) {
       const d = MT.Lib.get(LS.get('mt.selDeck', null));
       if (d && !d.stub) pickDeck(d); else if (d) { autoDeckSent = true; fullDeck(d).then((f) => { if (f) pickDeck(f); }); }
@@ -2168,9 +2169,12 @@
             const ck = (ce && ce.key) || '';
             const cc = ck ? (DB[ck] || (V.db || {})[ck] || (lib && lib.db && lib.db[ck]) || {}) : {};
             // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
-            const art0 = pid === PID
-              ? artPourDeck(p.deck && p.deck.id, ck)
-              : (((p.arts || {})[ck] && (p.arts || {})[ck].img ? p.arts[ck] : null) || artCloud(ck));
+            const dkId = p.deck && p.deck.id;
+            const ov0 = dkId ? artOverrideDeck(dkId, ck) : undefined;
+            const art0 = ov0 !== undefined ? ov0
+              : (pid === PID
+                ? artPourDeck(dkId, ck)
+                : (((p.arts || {})[ck] && (p.arts || {})[ck].img ? p.arts[ck] : null) || artCloud(ck)));
             const art = (art0 && art0.img) || cc.img || '';
             const nom = cc.nameFr || cc.name || '';
             return `<span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc(ck)}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}${nom ? ` — ${esc(nom)}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</span>`;
@@ -2295,8 +2299,15 @@
       {
         const nLoc = (() => { try { return net.localPids().length; } catch (e) { return 1; } })();
         const ORD = { 2: '2ᵉ', 3: '3ᵉ', 4: '4ᵉ' };
-        $('#soloBox').innerHTML = (nLoc < 4 && V.order.length < 4)
+        const sb = $('#soloBox');
+        const sbHtml = (nLoc < 4 && V.order.length < 4)
           ? `<button class="small ghost" data-solo-add title="Tu joues ce joueur depuis cet ordinateur (un deck par joueur)">＋ ${ORD[nLoc + 1] || (nLoc + 1) + 'ᵉ'} joueur</button>` : '';
+        // Ne pas reconstruire la zone si rien n'a changé : un rendu venu du réseau effaçait le
+        // sélecteur de couleur ouvert (« + 2ᵉ joueur ») avant qu'on ait pu choisir.
+        if (sb && (sb.dataset.html !== sbHtml || (!sb.querySelector('.seatpick') && !sb.innerHTML.trim() && sbHtml))) {
+          if (sb.querySelector('.seatpick')) fermerSeatPicks();
+          sb.innerHTML = sbHtml; sb.dataset.html = sbHtml;
+        }
       }
       const nReady = V.order.filter((pid) => V.players[pid].deck).length;
       const ready = nReady >= 2;
@@ -6230,7 +6241,8 @@
       // Illustrations du propriétaire du deck (état), puis celles du deck courant / partagées entre
       // appareils (artCloud, comme les pastilles miniatures), puis la mienne, en dernier recours
       const artsJ = (V && V.players && V.players[card.dataset.pdeck] && V.players[card.dataset.pdeck].arts) || null;
-      const dkCtx = contexteDeckArt();
+      const pJoueur = card.dataset.pdeck && V && V.players ? V.players[card.dataset.pdeck] : null;
+      const dkCtx = card.dataset.deck || (pJoueur && pJoueur.deck && pJoueur.deck.id) || contexteDeckArt();
       cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const ov = k ? artOverrideDeck(dkCtx, k) : undefined; const a = ov !== undefined ? ov : ((k && artsJ && artsJ[k]) || (k && artCloud(k)) || LS.get('mt.arts', {})[k]); return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img, imgB: (a && a.imgBack) || '' }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
