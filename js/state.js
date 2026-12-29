@@ -788,6 +788,7 @@
         break;
       }
       case 'setArts': {
+        if (a.replace) p.arts = {};
         p.arts = p.arts || {};
         for (const k in a.arts || {}) { const v = a.arts[k]; if (v && v.img) p.arts[k] = { img: String(v.img).slice(0, 300), imgBack: v.imgBack ? String(v.imgBack).slice(0, 300) : null }; }
         break;

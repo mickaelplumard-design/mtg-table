@@ -439,6 +439,35 @@ test('illustrations personnelles : chaque joueur a les siennes et personne ne pe
   assert.equal((await (await fetch(U + '/api/arts', { headers: { cookie: a2 } })).json()).arts['carte-A'].img, artA);
 });
 
+test('illustrations par deck : un choix propre protège le deck, la référence suit pour les autres', async () => {
+  const c = await ident('DecksArts');
+  const artX = 'https://cards.scryfall.io/normal/front/a/a.jpg';
+  const artY = 'https://cards.scryfall.io/normal/front/b/b.jpg';
+  const post = (body) => fetch(U + '/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: c }, body: JSON.stringify(body) });
+  const lire = async () => (await (await fetch(U + '/api/arts', { headers: { cookie: c } })).json());
+  // Choix dans le deck A : devient la référence et le choix propre de A.
+  assert.equal((await post({ key: 'n:carte-partagee', deckId: 'deckA', img: artX })).status, 200);
+  let j = await lire();
+  assert.equal(j.arts['n:carte-partagee'].img, artX);
+  assert.equal(j.deckArts.deckA['n:carte-partagee'].img, artX);
+  // Choix suivant dans le deck B : nouvelle référence, A garde son illustration, B a la sienne.
+  assert.equal((await post({ key: 'n:carte-partagee', deckId: 'deckB', img: artY })).status, 200);
+  j = await lire();
+  assert.equal(j.arts['n:carte-partagee'].img, artY);
+  assert.equal(j.deckArts.deckA['n:carte-partagee'].img, artX);
+  assert.equal(j.deckArts.deckB['n:carte-partagee'].img, artY);
+  // Envoi groupé avec deckId (file d'attente du client) : même règle.
+  assert.equal((await post({ arts: [{ key: 'n:carte-partagee', deckId: 'deckC', img: '' }, { key: 'autre-carte', img: artX }] })).status, 200);
+  j = await lire();
+  assert.equal(j.arts['n:carte-partagee'], undefined, 'référence revenue à l’illustration d’origine');
+  assert.equal(j.deckArts.deckC['n:carte-partagee'].img, '', 'choix explicite d’origine conservé pour le deck C');
+  assert.equal(j.deckArts.deckA['n:carte-partagee'].img, artX);
+  assert.equal(j.deckArts.deckB['n:carte-partagee'].img, artY);
+  assert.equal(j.arts['autre-carte'].img, artX);
+  // Un identifiant de deck invalide est refusé sans rien écrire.
+  assert.equal((await post({ key: 'n:carte-partagee', deckId: 'deck pirate', img: artX })).status, 400);
+});
+
 test('quitter efface le cookie et oublie l’identité', async () => {
   const r1 = await send('/api/session', { name: 'Sonde', color: '#123456' });
   const c = (r1.headers.get('set-cookie') || '').split(';')[0];

@@ -112,6 +112,19 @@ db.exec(`
     PRIMARY KEY (owner, key)
   );
   CREATE INDEX IF NOT EXISTS user_arts_owner ON user_arts (owner);
+  -- Illustrations propres à un deck : une ligne remplace l'illustration de référence pour
+  -- cette carte uniquement dans ce deck. img peut être vide : choix explicite « illustration
+  -- d'origine », qui protège aussi ce deck d'un futur changement de référence.
+  CREATE TABLE IF NOT EXISTS user_deck_arts (
+    owner    TEXT    NOT NULL,
+    deck_id  TEXT    NOT NULL,
+    key      TEXT    NOT NULL,
+    img      TEXT    NOT NULL,
+    img_back TEXT,
+    at       INTEGER NOT NULL,
+    PRIMARY KEY (owner, deck_id, key)
+  );
+  CREATE INDEX IF NOT EXISTS user_deck_arts_owner ON user_deck_arts (owner);
   -- Réglages audio (radio, sons) : rattachés au pseudo, donc retrouvés sur tous ses appareils.
   CREATE TABLE IF NOT EXISTS user_prefs (
     name_key   TEXT PRIMARY KEY,
@@ -940,6 +953,19 @@ const putArt = db.prepare(`INSERT INTO user_arts (owner, key, img, img_back, at)
   ON CONFLICT(owner, key) DO UPDATE SET img = excluded.img, img_back = excluded.img_back, at = excluded.at`);
 const listArts = db.prepare('SELECT key, img, img_back, at FROM user_arts WHERE owner = ? ORDER BY at DESC LIMIT 20000');
 const delArt = db.prepare('DELETE FROM user_arts WHERE owner = ? AND key = ?');
+const putDeckArt = db.prepare(`INSERT INTO user_deck_arts (owner, deck_id, key, img, img_back, at) VALUES (?, ?, ?, ?, ?, ?)
+  ON CONFLICT(owner, deck_id, key) DO UPDATE SET img = excluded.img, img_back = excluded.img_back, at = excluded.at`);
+const listDeckArts = db.prepare('SELECT deck_id, key, img, img_back, at FROM user_deck_arts WHERE owner = ? ORDER BY at DESC LIMIT 20000');
+const DECK_ID_OK = /^[A-Za-z0-9_.:-]{1,120}$/;
+// Illustration choisie dans un deck : elle devient aussi la nouvelle référence personnelle
+// (tous les decks sans choix propre suivent), et ce deck garde son choix propre.
+function enregistrerArt(owner, key, img, imgBack, deckId) {
+  const at = Date.now();
+  if (deckId) putDeckArt.run(owner, deckId, key, img || '', imgBack || null, at);
+  if (!img) delArt.run(owner, key);
+  else putArt.run(owner, key, img, imgBack || null, at);
+  return at;
+}
 const getPrefs = db.prepare('SELECT prefs FROM user_prefs WHERE name_key = ?');
 const putPrefs = db.prepare(`INSERT INTO user_prefs (name_key, name, prefs, updated_at) VALUES (?, ?, ?, ?)
   ON CONFLICT(name_key) DO UPDATE SET name = excluded.name, prefs = excluded.prefs, updated_at = excluded.updated_at`);
@@ -1523,10 +1549,15 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
   if (req.method === 'GET' && url.pathname === '/api/arts') {
     const qp = quiParle(req);
     const owner = nomPublic(qp.nom);
-    if (!qp.uid || !owner) return envoyer(res, 200, { ok: true, arts: {}, anonyme: true });
+    if (!qp.uid || !owner) return envoyer(res, 200, { ok: true, arts: {}, deckArts: {}, anonyme: true });
     const arts = {};
     for (const r of listArts.all(owner)) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
-    return envoyer(res, 200, { ok: true, arts });
+    const deckArts = {};
+    for (const r of listDeckArts.all(owner)) {
+      const m = deckArts[r.deck_id] || (deckArts[r.deck_id] = {});
+      m[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
+    }
+    return envoyer(res, 200, { ok: true, arts, deckArts });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/arts') {
@@ -1540,24 +1571,29 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
       for (const it of b.arts.slice(0, 300)) {
         const k = champ(it && it.key, 120); if (k.length < 3) continue;
         const im = String((it && it.img) || '').trim();
-        // Entrée sans image dans un envoi groupé = illustration retirée (retour à celle de la carte)
-        if (!im) { delArt.run(owner, k); mis++; continue; }
+        const did = String((it && it.deckId) || '').trim();
+        const deckId = did && DECK_ID_OK.test(did) ? did : '';
+        // Une entrée sans image = illustration retirée (référence) ou choix explicite
+        // « illustration d'origine » quand un deck est précisé.
+        if (!im) { enregistrerArt(owner, k, '', '', deckId); mis++; continue; }
         if (!ART_OK.test(im) || im.length > 400) continue;
         const bk = String((it && it.imgBack) || '').trim();
         if (bk && (!ART_OK.test(bk) || bk.length > 400)) continue;
-        putArt.run(owner, k, im, bk || null, Date.now()); mis++;
+        enregistrerArt(owner, k, im, bk, deckId); mis++;
       }
       return envoyer(res, 200, { ok: true, mis });
     }
     const key = champ(b && b.key, 120);
     if (key.length < 3) return envoyer(res, 400, { ok: false, err: 'carte manquante' });
+    const did = String((b && (b.deckId || b.deck)) || '').trim();
+    const deckId = did && DECK_ID_OK.test(did) ? did : '';
+    if (did && !deckId) return envoyer(res, 400, { ok: false, err: 'deck invalide' });
     const img = String((b && b.img) || '').trim();
-    // Illustration retirée (retour à celle de la carte) : la ligne disparaît
-    if (!img) { delArt.run(owner, key); return envoyer(res, 200, { ok: true, deleted: true }); }
+    if (!img) { enregistrerArt(owner, key, '', '', deckId); return envoyer(res, 200, { ok: true, deleted: true }); }
     if (!ART_OK.test(img) || img.length > 400) return envoyer(res, 400, { ok: false, err: 'illustration refusée' });
     const back = String((b && b.imgBack) || '').trim();
     if (back && (!ART_OK.test(back) || back.length > 400)) return envoyer(res, 400, { ok: false, err: 'illustration refusée' });
-    putArt.run(owner, key, img, back || null, Date.now());
+    enregistrerArt(owner, key, img, back, deckId);
     return envoyer(res, 200, { ok: true });
   }
 

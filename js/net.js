@@ -166,7 +166,7 @@
         for (const sym of String(d.colors || '')) if ('WUBRG'.includes(sym) && !set.includes(sym)) set.push(sym);
         // Illustration choisie par le joueur : elle doit suivre partout, y compris dans la liste des salles
         // choix du joueur, puis illustration retenue par tout le site, puis celle de la carte
-        const own = (p.arts && p.arts[key] && p.arts[key].img) || ((MT.artOfKey && MT.artOfKey(key)) || {}).img || '';
+        const own = (p.arts && p.arts[key] && p.arts[key].img) || ((MT.artOfKey && MT.artOfKey(key, p.deck && p.deck.id)) || {}).img || '';
         const img = String(own || d.img || d.imgSmall || '');
         return { k: key, c: set.join(''), i: img };
       });

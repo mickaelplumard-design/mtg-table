@@ -2013,7 +2013,7 @@
     }
     // Mode d'arrêt choisi (gardé d'une partie à l'autre)
     if (V.phase === 'game' && me() && (me().pmode || 'auto') !== LS.get('mt.pmode', 'auto') && pmodeSent !== (V.turn && V.turn.n)) { pmodeSent = V.turn && V.turn.n; act({ type: 'pmode', mode: LS.get('mt.pmode', 'auto') }); }
-    if (me() && !artsSent) { artsSent = true; const a = LS.get('mt.arts', {}); if (Object.keys(a).length) act({ type: 'setArts', arts: a }); }
+    if (me() && !artsSent) { artsSent = true; const a = artsPourPartie(); if (Object.keys(a).length) act({ type: 'setArts', arts: a, replace: true }); }
     if (V.phase === 'lobby' && me() && !autoDeckSent && (!me().deck || me().deck.id === LS.get('mt.selDeck', null))) {
       const d = MT.Lib.get(LS.get('mt.selDeck', null));
       if (d && !d.stub) pickDeck(d); else if (d) { autoDeckSent = true; fullDeck(d).then((f) => { if (f) pickDeck(f); }); }
@@ -2168,7 +2168,10 @@
             const ck = (ce && ce.key) || '';
             const cc = ck ? (DB[ck] || (V.db || {})[ck] || (lib && lib.db && lib.db[ck]) || {}) : {};
             // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
-            const art = (ck && ((p.arts || {})[ck] || {}).img) || (ck && (artCloud(ck) || {}).img) || cc.img || '';
+            const art0 = pid === PID
+              ? artPourDeck(p.deck && p.deck.id, ck)
+              : (((p.arts || {})[ck] && (p.arts || {})[ck].img ? p.arts[ck] : null) || artCloud(ck));
+            const art = (art0 && art0.img) || cc.img || '';
             const nom = cc.nameFr || cc.name || '';
             return `<span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc(ck)}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}${nom ? ` — ${esc(nom)}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</span>`;
           };
@@ -2638,7 +2641,7 @@
       const cmdLs = (d.cards || []).filter((e) => e && e.cmd);
       const thumbOf = (cmdE) => {
         const cmdC = cmdE ? ((d.db || {})[cmdE.key] || {}) : {};
-        const art = ((artCloud(cmdE && cmdE.key) || (LS.get('mt.arts', {}) || {})[cmdE && cmdE.key] || cmdC).img) || '';
+        const art = ((artEffectif(d.id, cmdE && cmdE.key, LS.get('mt.arts', {})) || cmdC).img) || cmdC.img || '';
         const nom = cmdC.nameFr || cmdC.name || '';
         return `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}" data-cmdkey="${esc(cmdE ? cmdE.key : '')}"
         title="${esc(nom)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</button>`;
@@ -2810,7 +2813,7 @@
     const r0 = auditDeck(db, cards);
     const total = r0.total, ok = r0.ok, gaps = r0.gaps;
     if (!total) return;
-    gapReport = { name: deck && deck.name, total, ok, gaps };
+    gapReport = { name: deck && deck.name, deckId: deck && deck.id, total, ok, gaps };
     // Un seul encadré à la fois : deux imports d'affilée empilaient deux rapports l'un sur l'autre.
     document.querySelectorAll('#importPanel .gapbox').forEach((x) => x.remove());
     const box = document.createElement('div');
@@ -2819,7 +2822,7 @@
       ? '<ul>'
         + gaps.slice(0, 12).map((g) => {
           const def = g.img || (db[g.k] || {}).img || '';
-          const saved = g.k ? (artCloud(g.k) || (LS.get('mt.arts', {}) || {})[g.k] || {}).img : '';
+          const saved = g.k ? (artEffectif((deck && deck.id) || '', g.k, LS.get('mt.arts', {})) || {}).img : '';
           const img = saved || def;
           return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${g.k ? ` data-key="${esc(g.k)}"` : ''} data-defimg="${esc(def)}" title="Survoler pour l’aperçu · clic : changer l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow" title="Clic : liste complète"><b>${esc(g.n)}</b> — <i>${esc(g.w)}</i></span></li>`; }).join('') + '</ul>'
         + (gaps.length > 12 ? `<div class="gapnote">… et ${gaps.length - 12} autres.</div>` : '')
@@ -2830,7 +2833,7 @@
     gapBox = box;
     box.querySelectorAll('.gap-art').forEach((el) => {
       // Clic sur la miniature : choisir l'illustration (comme dans la liste du deck) ; le texte de la ligne ouvre la liste complète.
-      el.onclick = (e) => { e.stopPropagation(); if (el.dataset.key) openArts(el.dataset.key); else openModal({ type: 'gaps' }); };
+      el.onclick = (e) => { e.stopPropagation(); if (el.dataset.key) openArts(el.dataset.key, null, (deck && deck.id) || ''); else openModal({ type: 'gaps' }); };
     });
     box.querySelectorAll('li .grow').forEach((el) => { el.onclick = () => openModal({ type: 'gaps' }); });
     if (gaps.length && MT.Community && MT.Community.reportCards) {
@@ -3273,6 +3276,35 @@
   }
   const cleArt = (key) => { const n = normNom(nomDeCle(key)); return n ? 'n:' + n : key; };
   const artCloud = (key) => (key && (XART[cleArt(key)] || XART[key])) || null;
+  // Illustrations propres à un deck (perso, liées au pseudo) : { deckId: { cleArt: {img, imgBack} } }.
+  // Une entrée à img vide est un choix explicite « illustration d'origine » : elle reste
+  // prioritaire sur la référence pour ce deck.
+  let DARTS = LS.get('mt.deckArtsPerso', {}) || {};
+  function artOverrideDeck(deckId, key) {
+    if (!deckId || !key) return undefined;
+    const m = DARTS[deckId]; if (!m || typeof m !== 'object') return undefined;
+    const ck = cleArt(key);
+    if (Object.prototype.hasOwnProperty.call(m, ck)) { const a = m[ck]; return a && a.img ? a : null; }
+    if (Object.prototype.hasOwnProperty.call(m, key)) { const a = m[key]; return a && a.img ? a : null; }
+    return undefined;
+  }
+  function artEffectif(deckId, key, local) {
+    const ov = artOverrideDeck(deckId, key);
+    if (ov !== undefined) return ov || {};
+    return artCloud(key) || (local && local[key]) || {};
+  }
+  function artPourDeck(deckId, key) {
+    const ov = artOverrideDeck(deckId, key);
+    if (ov !== undefined) return ov;
+    return artCloud(key);
+  }
+  function contexteDeckArt() {
+    if (modal && modal.type === 'deckView' && modal.deck) return modal.deck.id || '';
+    if (modal && modal.type === 'myDeck') { const p = me(); return (p && p.deck && p.deck.id) || ''; }
+    if (modal && modal.type === 'arts') return modal.deckId || '';
+    if (V && V.phase === 'game') { const p = me(); return (p && p.deck && p.deck.id) || LS.get('mt.selDeck', '') || ''; }
+    return '';
+  }
   // Illustration annoncée par une salle tenue par une ancienne version (sans clé de carte) : on retrouve
   // la carte par son illustration de base, pour afficher partout la même — celle choisie sur le site.
   let artKeyByImg = null;
@@ -3302,14 +3334,15 @@
     } catch (e) { /* bibliothèque pas prête */ }
     return '';
   }
-  function refreshDeckArt(key, img, avant) {
+  function refreshDeckArt(key, img, avant, deckId) {
     if (!key) return;
     // « Illustration par défaut » : on remet celle de la carte, jamais la pastille vide (le 🃏 du repli)
     const cible = img || baseDeckArt(key) || '';
     if (!cible) return;
     // Partout ailleurs la pastille ne porte que l'illustration (salles ouvertes, aperçus) : on la retrouve
-    // par son ancienne adresse.
-    if (avant && img) {
+    // par son ancienne adresse. Quand le choix vient d'un deck, les autres decks peuvent avoir leur
+    // propre illustration : on laisse renderDeckList / renderGame les recalculer.
+    if (avant && img && !deckId) {
       document.querySelectorAll('[data-zimg]').forEach((el) => {
         if (el.dataset.zimg !== avant) return;
         el.dataset.zimg = img;
@@ -3319,8 +3352,9 @@
     // Les pastilles portent la clé de leur commandant : pas besoin de retrouver le deck dans la bibliothèque
     // (les decks annoncés sans fiche locale n'y sont pas forcément).
     const nomCard = normNom(nomDeCle(key));
-    const btns = [...document.querySelectorAll('[data-cmdkey]')].filter((b) => b.dataset.cmdkey === key
-      || (nomCard && normNom(nomDeCle(b.dataset.cmdkey)) === nomCard));
+    const btns = [...document.querySelectorAll('[data-cmdkey]')].filter((b) => (b.dataset.cmdkey === key
+      || (nomCard && normNom(nomDeCle(b.dataset.cmdkey)) === nomCard))
+      && (!deckId || !b.dataset.deck || b.dataset.deck === deckId));
     for (const b of btns) {
       b.classList.remove('none');
       const im = b.querySelector('img');
@@ -3343,11 +3377,16 @@
     artsEnvoiEnCours = true;
     try {
       while (true) {
-        const p = artsPending(); const id = Object.keys(p)[0];
-        if (!id) break;
-        const cur = p[id] || {}; const e = { key: cur.key || id, img: cur.img || '', imgBack: cur.imgBack || '' };
-        const envois = [{ key: id, img: e.img, imgBack: e.imgBack }];
-        if (e.key && e.key !== id) envois.push({ key: e.key, img: e.img, imgBack: e.imgBack });
+        const p = artsPending(); const pk = Object.keys(p)[0];
+        if (!pk) break;
+        const cur = p[pk] || {};
+        const baseId = cur.canon || (pk.includes('|') ? pk.slice(pk.indexOf('|') + 1) : pk);
+        const deckId = cur.deckId || '';
+        const img = cur.img || '', imgBack = cur.imgBack || '', raw = cur.key || baseId;
+        const envois = [{ key: baseId, img, imgBack, ...(deckId ? { deckId } : {}) }];
+        // L'ancienne référence par identifiant de carte (UUID) suit aussi, mais ne touche
+        // jamais l'illustration propre au deck.
+        if (raw && raw !== baseId) envois.push({ key: raw, img, imgBack });
         const corps = envois.length > 1 ? { arts: envois } : envois[0];
         const envoyer = () => fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
         let r = null;
@@ -3359,25 +3398,35 @@
           try { r = await envoyer(); } catch (err) { r = null; }
         }
         if (!r || !r.ok) { planifierArtsPending(4000); break; }
-        const ap = artsPending(); const now = ap[id];
-        if (now && (now.key || id) === e.key && (now.img || '') === e.img && (now.imgBack || '') === e.imgBack) {
-          delete ap[id]; LS.set(PENDING_ARTS, ap);
+        const ap = artsPending(); const now = ap[pk];
+        if (now && (now.canon || baseId) === baseId && (now.key || baseId) === raw
+          && (now.deckId || '') === deckId
+          && (now.img || '') === img && (now.imgBack || '') === imgBack) {
+          delete ap[pk]; LS.set(PENDING_ARTS, ap);
         }
       }
     } catch (err) { planifierArtsPending(4000); }
     finally { artsEnvoiEnCours = false; }
   }
-  function pushArt(key, img, imgBack) {
+  function pushArt(key, img, imgBack, deckId) {
     if (!key) return;
     artKeyByImg = null; // l'index image -> carte n'est plus à jour
     const id = cleArt(key); // la carte : tous ses emplacements suivent
     const avant = (XART[id] || XART[key] || {}).img || '';
+    // Le choix vaut pour la référence personnelle (tous les decks sans choix propre suivent)…
     if (img) { XART[id] = { img, imgBack: imgBack || null }; XART[key] = { img, imgBack: imgBack || null }; }
     else { delete XART[id]; delete XART[key]; }
     LS.set('mt.artCloudPerso', XART);
+    // …et ce deck garde son propre choix, y compris le retour explicite à l'illustration d'origine.
+    if (deckId) {
+      const dm = DARTS[deckId] || (DARTS[deckId] = {});
+      dm[id] = img ? { img, imgBack: imgBack || null } : { img: '', imgBack: null };
+      LS.set('mt.deckArtsPerso', DARTS);
+    }
     // Mis en file AVANT tout rendu : même si un rendu/sondage part tout de suite, le choix reste prioritaire.
-    const ap0 = artsPending(); ap0[id] = { key, img: img || '', imgBack: imgBack || '' }; LS.set(PENDING_ARTS, ap0);
-    refreshDeckArt(key, img, avant);
+    const pk = (deckId ? deckId + '|' : '') + id;
+    const ap0 = artsPending(); ap0[pk] = { canon: id, key, deckId: deckId || '', img: img || '', imgBack: imgBack || '' }; LS.set(PENDING_ARTS, ap0);
+    refreshDeckArt(key, img, avant, deckId);
     // les deux autres blocs : bibliothèque des decks, sièges du salon, salles ouvertes
     try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
     try { if (V && V.order) renderGame(); } catch (e) { /* pas de partie */ }
@@ -3397,18 +3446,30 @@
           // Les choix encore en cours d'envoi (ou dont l'envoi a échoué) sont superposés à la réponse
           // du serveur : ils sont plus récents et ne doivent jamais être écrasés par l'ancienne version.
           const artsSrv = Object.assign({}, j.arts || {});
+          const deckSrv = {};
+          for (const did in (j.deckArts || {})) {
+            const src = j.deckArts[did]; if (!src || typeof src !== 'object') continue;
+            deckSrv[did] = Object.assign({}, src);
+          }
           const pend = artsPending();
-          for (const pid in pend) {
-            const e = pend[pid]; if (!e) continue;
+          for (const pk in pend) {
+            const e = pend[pk]; if (!e) continue;
+            const baseId = e.canon || (pk.includes('|') ? pk.slice(pk.indexOf('|') + 1) : pk);
+            if (e.deckId) {
+              const dm = deckSrv[e.deckId] || (deckSrv[e.deckId] = {});
+              dm[baseId] = e.img ? { img: e.img, imgBack: e.imgBack || null } : { img: '', imgBack: null };
+            }
             if (e.img) {
-              artsSrv[pid] = { img: e.img, imgBack: e.imgBack || null };
-              if (e.key && e.key !== pid) artsSrv[e.key] = { img: e.img, imgBack: e.imgBack || null };
-            } else { delete artsSrv[pid]; if (e.key) delete artsSrv[e.key]; }
+              artsSrv[baseId] = { img: e.img, imgBack: e.imgBack || null };
+              if (e.key && e.key !== baseId) artsSrv[e.key] = { img: e.img, imgBack: e.imgBack || null };
+            } else { delete artsSrv[baseId]; if (e.key) delete artsSrv[e.key]; }
           }
           // Uniquement MES illustrations personnelles, rattachées à mon pseudo (le serveur filtre
           // sur le cookie mtg_uid) : les choix d'un autre joueur ne changent jamais ce que je vois.
           const change = Object.keys(Object.assign({}, XART, artsSrv)).some((k) => JSON.stringify(XART[k]) !== JSON.stringify(artsSrv[k]));
           XART = Object.assign({}, artsSrv); LS.set('mt.artCloudPerso', XART);
+          const deckChange = Object.keys(Object.assign({}, DARTS, deckSrv)).some((did) => JSON.stringify(DARTS[did]) !== JSON.stringify(deckSrv[did]));
+          DARTS = deckSrv; LS.set('mt.deckArtsPerso', DARTS);
           // Le serveur fait foi pour mes choix personnels (même pseudo, autre appareil) : on aligne
           // aussi le choix local « mt.arts » pour que la partie en cours et l'accueil suivent.
           // (Les choix en attente d'envoi sont déjà dans artsSrv ci-dessus.)
@@ -3447,7 +3508,7 @@
               try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
             }
           } catch (e) { /* migration sans effet */ }
-          if (change || locChanged) {
+          if (change || locChanged || deckChange) {
             try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
             try { if (V && V.order) renderGame(); } catch (e) { /* pas de partie */ }
             try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste fermée */ }
@@ -3455,7 +3516,9 @@
             // illustration ouverte gardait l'ancienne image jusqu'à ce que la souris quitte la carte.
             try { refreshHoverPreview(); } catch (e) { /* pas d'aperçu ouvert */ }
             // Partie en cours : mes cartes suivent le choix retrouvé depuis mon pseudo.
-            if (locChanged && V && V.phase === 'game' && me()) { try { act({ type: 'setArts', arts: LS.get('mt.arts', {}) }); } catch (e) { /* pas de réseau */ } }
+            if ((locChanged || deckChange) && V && V.phase === 'game' && me()) {
+              try { act({ type: 'setArts', arts: artsPourPartie(), replace: true }); } catch (e) { /* pas de réseau */ }
+            }
           }
           // Les illustrations choisies avant cette version n'existaient que dans ce navigateur :
           // on les enregistre une fois dans MES illustrations personnelles, en un seul envoi.
@@ -3478,8 +3541,29 @@
   }
   // Mon choix personnel (artCloud, mis à jour tout de suite) passe avant l'état de la partie,
   // qui peut arriver un court instant après : la carte et son aperçu ne montrent jamais deux images.
-  const artOf = (pid, key) => { const p = V && V.players[pid]; return artCloud(key) || (p && p.arts && p.arts[key]) || null; };
-  MT.artOfKey = artCloud; // lu par net.js pour l'annonce des salles
+  // En partie ou dans un deck ouvert, l'illustration propre au deck passe avant la référence.
+  const artOf = (pid, key) => {
+    const p = V && V.players[pid];
+    const ov = artOverrideDeck(contexteDeckArt(), key);
+    if (ov !== undefined) { if (ov) return ov; }
+    else { const cl = artCloud(key); if (cl) return cl; }
+    return (p && p.arts && p.arts[key]) || null;
+  };
+  // Table des illustrations effectives du deck en cours de partie (clé = identifiant de carte du deck).
+  function artsPourPartie(deckId) {
+    const dkId = deckId || contexteDeckArt();
+    const map = {};
+    const p = me();
+    let cards = (p && p.deck && p.deck.cards) || [];
+    if (!cards.length && dkId && MT.Lib && MT.Lib.get) { const lib = MT.Lib.get(dkId); cards = (lib && lib.cards) || []; }
+    for (const e of cards) {
+      if (!e || !e.key) continue;
+      const a = artPourDeck(dkId, e.key);
+      if (a && a.img) map[e.key] = { img: a.img, imgBack: a.imgBack || null };
+    }
+    return map;
+  }
+  MT.artOfKey = (key, deckId) => artPourDeck(deckId || contexteDeckArt(), key); // lu par net.js pour l'annonce des salles
   MT.backOf = backOf; // règle du verso (contrôlable depuis la console)
   // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
   function deckEditSave(patch) {
@@ -3536,8 +3620,12 @@
       toast(`${nm} ajouté(e).`);
     } catch (err) { st.textContent = 'Erreur : ' + err.message; }
   }
-  function openArts(key, back) {
-    openModal({ type: 'arts', key, static: true, back });
+  function openArts(key, back, deckId) {
+    if (!deckId) {
+      if (back && back.type === 'deckView' && back.deck) deckId = back.deck.id || '';
+      else if (back && back.type === 'myDeck') { const p = me(); deckId = (p && p.deck && p.deck.id) || ''; }
+    }
+    openModal({ type: 'arts', key, static: true, back, deckId: deckId || '' });
     MT.Deck.prints(key).then((list) => { if (modal && modal.type === 'arts' && modal.key === key) { modal.list = list; renderModal(); } })
       .catch(() => { toast('Impossible de charger les illustrations (connexion à Scryfall ?).'); });
   }
@@ -6124,10 +6212,11 @@
         zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(zi)}" alt="">`; applyZoomScale(); placeZoom(zx, zy); zoomEl.hidden = false; fitTouchZoom(); }, 200);
         return;
       }
-      // Illustrations du propriétaire du deck (état), puis celles partagées entre appareils (artCloud,
-      // comme les pastilles miniatures), puis la mienne, en dernier recours
+      // Illustrations du propriétaire du deck (état), puis celles du deck courant / partagées entre
+      // appareils (artCloud, comme les pastilles miniatures), puis la mienne, en dernier recours
       const artsJ = (V && V.players && V.players[card.dataset.pdeck] && V.players[card.dataset.pdeck].arts) || null;
-      cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = (k && artsJ && artsJ[k]) || (k && artCloud(k)) || LS.get('mt.arts', {})[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img, imgB: (a && a.imgBack) || '' }); });
+      const dkCtx = contexteDeckArt();
+      cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const ov = k ? artOverrideDeck(dkCtx, k) : undefined; const a = ov !== undefined ? ov : ((k && artsJ && artsJ[k]) || (k && artCloud(k)) || LS.get('mt.arts', {})[k]); return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img, imgB: (a && a.imgBack) || '' }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
       const backs = cmds.map((d) => backOf(d, { img: d.img, imgBack: d.imgB })).filter(Boolean);
@@ -6162,7 +6251,7 @@
     const zc0 = V && V.cards && V.cards[card.dataset.id];
     const zcp = zc0 && zc0.copyOf && DB[zc0.copyOf] ? zc0.copyOf : null;
     const img = zcp ? (((artOf(zc0.owner, zcp) || {}).img) || DB[zcp].img || '')
-      : card.classList.contains('sitem') || card.classList.contains('cref') ? ((artCloud(card.dataset.key) || LS.get('mt.arts', {})[card.dataset.key] || {}).img || (DB[card.dataset.key] || {}).img) : (zoomImg(card) || (zc0 ? tokArt(zc0, DB[zc0.key]) : ''));
+      : card.classList.contains('sitem') || card.classList.contains('cref') ? (((artOf(null, card.dataset.key) || {}).img || (DB[card.dataset.key] || {}).img)) : (zoomImg(card) || (zc0 ? tokArt(zc0, DB[zc0.key]) : ''));
     let html = img ? `<img src="${esc(img)}" alt="">` : '';
     if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
       const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
@@ -6196,10 +6285,9 @@
         const att = Object.values(V.cards).filter((o) => o && o.attachedTo === c.id && !o.hidden && !o.faceDown)
           .sort((a, b) => (a.attZ || 99) - (b.attZ || 99)); // même ordre que l'empilement sur le plateau
         if (att.length) {
-          const arts0 = LS.get('mt.arts', {});
           const many = att.length > 1;
           copyHtml = `<div class="muted">${many ? '⚔ Équipements / auras' : '⚔ Équipement / aura'}</div><div class="zatt">` + att.map((o) => {
-            const d0 = DB[o.key] || {}; const a0 = arts0[o.key] || artCloud(o.key) || {}; const im = a0.img || d0.img || '';
+            const d0 = DB[o.key] || {}; const a0 = artOf(c.owner, o.key) || {}; const im = a0.img || d0.img || '';
             return (im ? `<img src="${esc(im)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(cname(o.key))}</div></div>`);
           }).join('') + `</div>`;
         }
@@ -6272,7 +6360,7 @@
     // Les lignes de la liste mon deck (.cref) n'ont pas de vignette : leur image est calculée comme
     // dans ouvrirApercu, sinon refreshHoverPreview rouvrait l'aperçu (et le remettait à l'original)
     // à chaque rendu pendant un survol — notamment juste après un changement d'illustration.
-    const imgCref = card.classList.contains('cref') ? (((artCloud(card.dataset.key) || LS.get('mt.arts', {})[card.dataset.key] || {}).img) || (DB[card.dataset.key] || {}).img || '') : '';
+    const imgCref = card.classList.contains('cref') ? (((artEffectif(contexteDeckArt(), card.dataset.key, LS.get('mt.arts', {})) || {}).img) || (DB[card.dataset.key] || {}).img || '') : '';
     const attendu = card.dataset.zimg || (cIm && cIm.getAttribute('src')) || imgCref || '';
     if (attendu && zIm && zIm.getAttribute('src') === attendu) { zoomFor = card; return; }
     zoomFor = null; clearTimeout(zoomT);
@@ -6601,6 +6689,13 @@
     }
     if (!key) return;
     if (c && (c.hidden || c.owner !== PID)) { toast('Tu ne peux changer l’illustration que de tes propres cartes.'); return; }
+    let deckId = '';
+    if (zoomFor.dataset.deck) deckId = zoomFor.dataset.deck;
+    else if (zoomFor.dataset.pdeck) { const pp = V && V.players[zoomFor.dataset.pdeck]; deckId = (pp && pp.deck && pp.deck.id) || ''; }
+    else {
+      const row = zoomFor.closest && zoomFor.closest('[data-deck]');
+      deckId = (row && row.dataset.deck) || contexteDeckArt();
+    }
     const imgEl = zoomEl.querySelector('img'); const arts = LS.get('mt.arts', {});
     if (deckZoom && !defImg[key]) defImg[key] = (zoomEl.dataset.defs || '').split('|')[0] || null;
     // « Illustration d'origine » = celle de la carte dans sa bibliothèque, pas celle qui se trouve à
@@ -6620,7 +6715,8 @@
     // Illustration affichée à l'écran : le choix local, sinon celui retenu pour tout le site
     // (le nuage des illustrations), sinon l'originale. Prendre le seul choix local faisait
     // « tourner » les flèches sur place : on retombait sur l'illustration déjà affichée.
-    const cur = (arts[key] && arts[key].img) || (artCloud(key) || {}).img || defImg[key];
+    const ovCur = artOverrideDeck(deckId, key);
+    const cur = (ovCur ? ovCur.img : (ovCur === null ? '' : ((arts[key] && arts[key].img) || (artCloud(key) || {}).img))) || defImg[key];
     let i = all.findIndex((p) => p.img === cur); if (i < 0) i = 0;
     i = (i + (dir || 1) + all.length) % all.length;
     const p = all[i];
@@ -6685,7 +6781,7 @@
       const bEl = zoomEl.querySelector('img.zback'); if (bEl && bImg) bEl.src = bImg; else if (bEl) bEl.remove();
     }
     if (zoomFor.dataset.img != null && p.img) zoomFor.dataset.img = p.img;
-    pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
+    pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack, deckId); // référence + choix propre à ce deck
     if (net) act({ type: 'setArt', key, img: p.def ? null : p.img, imgBack: p.def ? null : p.imgBack });
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`, true);
   }
@@ -7655,7 +7751,7 @@
     }
     const isLand = d && /\bLand\b/.test(d.type || '');
     const castItem = (label, extra) => ({ label, fn: () => tryCast(id, extra) });
-    const artItem = c.owner === PID && !c.hidden && d && !/^tok:/.test(c.key) ? { label: '🎨 Changer l’illustration…', fn: () => openArts(c.key) } : null;
+    const artItem = c.owner === PID && !c.hidden && d && !/^tok:/.test(c.key) ? { label: '🎨 Changer l’illustration…', fn: () => openArts(c.key, null, contexteDeckArt()) } : null;
     const man = [], rest = [];
     const hosts = ((V.players[PID] || {}).zones.battlefield || []).map((hid) => V.cards[hid]).filter((x) => x && !x.phased).slice(0, 14);
     const linkItem = hosts.length && loc.zone !== 'battlefield' ? { label: '📥 Exiler sous un de mes permanents…', fn: () => {
@@ -8007,13 +8103,17 @@
     if (modal && modal.type === 'arts') {
       const a = e.target.closest('[data-art]'); if (!a || !modal.list) return;
       const i = +a.dataset.art; const arts = LS.get('mt.arts', {});
-      if (i < 0) { delete arts[modal.key]; act({ type: 'setArt', key: modal.key, img: null }); }
-      else { const p = modal.list[i]; arts[modal.key] = { img: p.img, imgBack: p.imgBack }; act({ type: 'setArt', key: modal.key, img: p.img, imgBack: p.imgBack }); }
-      LS.set('mt.arts', arts); pushArt(modal.key, i < 0 ? '' : (modal.list[i] || {}).img, i < 0 ? '' : (modal.list[i] || {}).imgBack); const back = modal.back; closeModal(); if (back) openModal(back); return;
+      const p = i < 0 ? null : modal.list[i];
+      const img = p ? p.img : '', imgBack = p ? (p.imgBack || '') : '';
+      const deckId = modal.deckId || '';
+      if (i < 0) { delete arts[modal.key]; if (net) act({ type: 'setArt', key: modal.key, img: null }); }
+      else { arts[modal.key] = { img, imgBack }; if (net) act({ type: 'setArt', key: modal.key, img, imgBack }); }
+      LS.set('mt.arts', arts); pushArt(modal.key, img, imgBack, deckId);
+      const back = modal.back; closeModal(); if (back) openModal(back); return;
     }
     if (modal && modal.type === 'gaps') {
       const a = e.target.closest('.gap-art[data-key]');
-      if (a) { openArts(a.dataset.key, { type: 'gaps', from: modal.from }); return; }
+      if (a) { openArts(a.dataset.key, { type: 'gaps', from: modal.from }, (gapReport && gapReport.deckId) || ''); return; }
       return;
     }
     if (modal && modal.type === 'myDeck') {
@@ -8313,12 +8413,13 @@
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const fill = () => {
         const seen = new Set(); const parts = []; const myArts = LS.get('mt.arts', {});
+        const dkPartie = (me() && me().deck && me().deck.id) || '';
         const vis = rows.filter((r) => (!onlyLeft || (r.left > 0 && !r.cmd)) && cardMatch(r.key, modal.q));
         for (const [label, ty] of groups) {
           const g = vis.filter((r) => !seen.has(r) && (ty === null ? r.cmd : ty === '' ? true : !r.cmd && new RegExp('\\b' + ty + '\\b').test((DB[r.key] || {}).type || '')));
           g.forEach((r) => seen.add(r)); if (!g.length) continue;
           g.sort((a, b) => cname(a.key).localeCompare(cname(b.key)));
-          parts.push(`<div class="dv-g"><h4>${label} (${g.reduce((t, r) => t + (onlyLeft ? r.left : r.n), 0)})</h4>${g.map((r) => { const a = myArts[r.key] || artCloud(r.key); return `<div class="dv-r cref ${r.left ? '' : 'out'}" data-key="${esc(r.key)}" role="button" title="Clic : changer l’illustration">${onlyLeft ? r.left : r.n} ${esc(cname(r.key))}${a && a.img ? ' <span class="muted">🎨</span>' : ''}${!onlyLeft && r.left < r.n ? ` <span class="muted">(${r.left} restante${r.left > 1 ? 's' : ''})</span>` : ''}</div>`; }).join('')}</div>`);
+          parts.push(`<div class="dv-g"><h4>${label} (${g.reduce((t, r) => t + (onlyLeft ? r.left : r.n), 0)})</h4>${g.map((r) => { const a = artEffectif(dkPartie, r.key, myArts); return `<div class="dv-r cref ${r.left ? '' : 'out'}" data-key="${esc(r.key)}" role="button" title="Clic : changer l’illustration">${onlyLeft ? r.left : r.n} ${esc(cname(r.key))}${a && a.img ? ' <span class="muted">🎨</span>' : ''}${!onlyLeft && r.left < r.n ? ` <span class="muted">(${r.left} restante${r.left > 1 ? 's' : ''})</span>` : ''}</div>`; }).join('')}</div>`);
         }
         $('#deckRows').innerHTML = parts.join('') || '<span class="muted">Aucune carte ne correspond.</span>';
       };
@@ -8339,9 +8440,11 @@
         <p>${modal.all ? '' : '<button class="small ghost" data-allcards>Afficher toutes les cartes</button> '}<button class="primary" data-cmdok>Valider (${modal.sel.size})</button></p></div>`;
     } else if (modal.type === 'arts') {
       const d = DB[modal.key] || (modal.back && modal.back.db && modal.back.db[modal.key]) || (modal.back && modal.back.deck && modal.back.deck.db && modal.back.deck.db[modal.key]) || {};
-      const cur = (me() && me().arts && me().arts[modal.key]) || LS.get('mt.arts', {})[modal.key] || null;
+      const cur = artPourDeck(modal.deckId || '', modal.key) || null;
+      const dkNom = modal.deckId ? ((modal.back && modal.back.deck && modal.back.deck.name) || (MT.Lib && MT.Lib.get && (MT.Lib.get(modal.deckId) || {}).name) || '') : '';
       box.innerHTML = `<div class="mh"><h3>🎨 Illustration de ${esc(DB[modal.key] ? cname(modal.key) : (d.nameFr || d.name || '?'))}</h3><button data-close>${modal.back ? '← Retour au deck' : 'Fermer'}</button></div>
         <div class="mb"><p class="muted" style="margin-top:0">Ton choix est personnel : il est lié à ton pseudo et te suit sur tes appareils. Personne d'autre ne peut le modifier ; tes adversaires le voient sur tes cartes.</p>
+        ${modal.deckId ? `<p class="muted" style="margin-top:0">${dkNom ? `Dans le deck « ${esc(dkNom)} », ` : ''}ce choix devient aussi ton illustration de référence : les autres decks sans choix propre suivent, et les decks où tu as déjà choisi une illustration pour cette carte la gardent.</p>` : ''}
         ${modal.list ? `<div class="pick-grid">
           <div class="pk ${!cur ? 'on' : ''}" data-art="-1" ${d.img ? `data-zimg="${esc(d.img)}"` : ''}>${d.img ? `<img src="${esc(d.img)}" alt="">` : ''}<span>Par défaut</span></div>
           ${modal.list.map((p, i) => `<div class="pk ${cur && cur.img === p.img ? 'on' : ''}" data-art="${i}" data-zimg="${esc(p.img)}"><img src="${esc(p.img)}" alt="" loading="lazy"><span>${esc(p.set)} ${p.year} ${p.lang === 'fr' ? '🇫🇷' : '🇬🇧'}</span></div>`).join('')}</div>`
@@ -8377,6 +8480,7 @@
       // Miniatures rondes : illustration de la carte (choix perso > cloud > base), comme les
       // vignettes de commandant/GC ailleurs dans l'appli.
       const artMap = LS.get('mt.arts', {}) || {};
+      const dkIdView = dk.id || '';
       const keyByName = new Map();
       for (const e of (dk.cards || []).concat(dk.comp || [])) {
         const d = db[e.key] || {};
@@ -8385,12 +8489,12 @@
       }
       const cardArt = (key) => {
         const d = db[key] || {};
-        const a = artMap[key] || artCloud(key) || {};
+        const a = artEffectif(dkIdView, key, artMap);
         return a.img || d.img || '';
       };
       const cardBack = (key, img) => {
         const d = db[key] || {};
-        const a = artMap[key] || artCloud(key) || {};
+        const a = artEffectif(dkIdView, key, artMap);
         return backOf(d, { img: img || a.img || d.img || '', imgBack: a.imgBack || '' });
       };
       const roundThumb = (key, name, n, cls) => {
@@ -8559,10 +8663,11 @@
       try { dvf = LS.get('mt.dvf', 'text') || 'text'; } catch (err) { dvf = 'text'; }
       if (edit || !['text', 'round', 'card'].includes(dvf)) dvf = 'text';
       const myArtsV = LS.get('mt.arts', {});
+      const dkIdV = dk.id || '';
       const gCount = (rows) => rows.reduce((t, e) => t + (Number(e.n) || 0), 0);
       const gName = (e) => { const d = db[e.key] || {}; return d.nameFr || d.name || '?'; };
       const textGroups = grouped.map((grp) => `<div class="dv-g"><h4>${grp.label} (${gCount(grp.rows)})</h4>${grp.rows.map((e) => {
-        const d = db[e.key] || {}; const a = myArtsV[e.key]; const i = dk.cards.indexOf(e);
+        const d = db[e.key] || {}; const a = artEffectif(dkIdV, e.key, myArtsV); const i = dk.cards.indexOf(e);
         const tools = edit && !grp.comp ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}</span>` : '';
         const img = (a && a.img) || d.img || '';
         const back = backOf(d, { img, imgBack: (a && a.imgBack) || '' });
@@ -8584,7 +8689,7 @@
         gapPopHtml = `<b class="dv-fmt-tit">🔍 Automatisation — ${esc(dk.name)}</b><span class="dv-gap-msg"><b>${gapInfo.ok}/${gapInfo.total} cartes jouées entièrement.</b>${gapCards.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : gapCards.length ? ` Les ${gapCards.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</span>`;
         if (gapCards.length) gapPopHtml += gapCards.map((x) => {
           const def = x.img || ((dk.db || {})[x.k] || {}).img || '';
-          const saved = x.k ? (((LS.get('mt.arts', {}) || {})[x.k] || artCloud(x.k) || {}).img) : '';
+          const saved = x.k ? ((artEffectif(dk.id, x.k, LS.get('mt.arts', {})) || {}).img) : '';
           const img = saved || def;
           return `<span class="dv-fmt-row">${img ? `<span class="dv-th" data-zimg="${esc(img)}" data-img="${esc(img)}"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : '<span class="dv-th none">🃏</span>'}<span class="grow"><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></span></span>`;
         }).join('');
@@ -8745,7 +8850,7 @@
         <p><b>${g.ok}/${g.total} cartes jouées entièrement.</b>${g.gaps.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : g.gaps.length ? ` Les ${g.gaps.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</p>
         ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => {
           const def = x.img || (DB[x.k] || {}).img || '';
-          const saved = x.k ? (((LS.get('mt.arts', {}) || {})[x.k] || artCloud(x.k) || {}).img) : '';
+          const saved = x.k ? ((artEffectif((g && g.deckId) || '', x.k, LS.get('mt.arts', {})) || {}).img) : '';
           const img = saved || def;
           return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${x.k ? ` data-key="${esc(x.k)}"` : ''} data-defimg="${esc(def)}" title="Survoler pour l’aperçu · clic : changer l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow"><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></span></li>`; }).join('')}</ul>` : ''}</div>`;
     } else if (modal.type === 'reveal') {
