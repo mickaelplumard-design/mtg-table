@@ -337,6 +337,7 @@
   }
   const mindWrap = (a) => (MIND_AS && PID === MIND_AS && a ? Object.assign({ as: MIND_AS }, a) : a);
   let pendingAutoTarget = null; // cible choisie par glisser-déposer (équipement ou aura), appliquée dès que la pile demande sa cible
+  let reapplyDrag = () => {}; // réapplique l'aspect « en cours de glissement » après un rendu/synchro
   const act = (a0) => {
     let a = mindWrap(a0);
     if (a && (a.type === 'cast' || a.type === 'activate')) {
@@ -4560,6 +4561,8 @@
       if (hcApres && mainScroll && memeVue) hcApres.scrollLeft = mainScroll; }
     bindSeats();
     try { refreshHoverPreview(); } catch (e) { /* aperçu pas encore en place */ }
+    // Une synchro peut reconstruire le DOM pendant qu'on tient une carte : réappliquer le glissement.
+    try { reapplyDrag(); } catch (e) { /* jamais bloquant */ }
   }
   // Les boutons de siège reçoivent leur gestionnaire en direct : la délégation du bandeau ne les atteint
   // pas toujours (sur iPhone l'appui part en pointerup, et le clic qui suit est parfois avalé).
@@ -6930,6 +6933,20 @@
   // ---------- Glisser-déposer et clics ----------
   let drag = null;
   let pinching = false; // pincement à deux doigts en cours : le glisser-déposer est suspendu
+  // Un rendu (synchro de l'état) reconstruit les cartes : garder la carte d'origine grisée sous le doigt
+  // et continuer à nettoyer la BONNE carte au lâcher.
+  reapplyDrag = () => {
+    if (!drag) return;
+    const els = Array.from(document.querySelectorAll('.card[data-id]'));
+    const el2 = els.find((x) => x.dataset.id === drag.id && !x.classList.contains('ghost'));
+    if (el2) { drag.el = el2; const z2 = el2.closest('[data-zone]'); if (z2) drag.from = z2; }
+    if (!drag.moved) return;
+    if (el2) el2.classList.add('dragging');
+    if (drag.over && !drag.over.isConnected) drag.over = null;
+    if (drag.cover && !drag.cover.isConnected) drag.cover = null;
+    document.body.classList.add('dragging');
+    document.body.classList.toggle('drag-spell', drag.from && ['hand', 'altplay'].includes(drag.from.dataset.zone || ''));
+  };
   document.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !V || V.phase !== 'game' || pinching) return;
     if (e.target.closest('.ctr')) return;
@@ -6987,7 +7004,8 @@
   }
   document.addEventListener('pointercancel', cancelDrag);
   function dropTarget(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? el.closest('[data-zone]') : null; }
-  // Carte-créature sous le pointeur pour un équipement glissé depuis le plateau ou une aura glissée depuis la main.
+  // Créature sous le pointeur (zone élargie autour de la carte) pour un équipement glissé du plateau
+  // ou une aura glissée de la main : il n'est plus nécessaire d'être pile sur la créature.
   function dropCardAt(e, d) {
     if (!d || !V || !d.from) return null;
     const fz = d.from.dataset.zone, c = V.cards[d.id]; if (!c) return null;
@@ -6996,13 +7014,22 @@
     const eq = fz === 'battlefield' && c.ctrl === PID && /\bEquipment\b/i.test(ty);
     const aura = fz === 'hand' && /\bAura\b/i.test(ty);
     if (!eq && !aura) return null;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const ce = el && el.closest('.card[data-id]');
-    if (!ce || ce.dataset.id === d.id) return null;
-    const z = ce.closest('[data-zone]'); if (!z || z.dataset.zone !== 'battlefield') return null;
-    const tc = V.cards[ce.dataset.id]; if (!tc || !R().isCreature(DB, tc)) return null;
-    if (eq && tc.ctrl !== PID) return null;
-    return ce;
+    const x = e.clientX, y = e.clientY;
+    let best = null, bestD = Infinity;
+    for (const ce of document.querySelectorAll('.card[data-id]')) {
+      if (ce.dataset.id === d.id) continue;
+      const z = ce.closest('[data-zone]'); if (!z || z.dataset.zone !== 'battlefield') continue;
+      const tc = V.cards[ce.dataset.id]; if (!tc || !R().isCreature(DB, tc)) continue;
+      if (eq && tc.ctrl !== PID) continue;
+      const r = ce.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) continue;
+      const mx = Math.max(20, r.width * 0.38), my = Math.max(20, r.height * 0.32);
+      if (x < r.left - mx || x > r.right + mx || y < r.top - my || y > r.bottom + my) continue;
+      const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      const dist = Math.hypot(dx, dy) || 1e-4 * Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+      if (dist < bestD) { bestD = dist; best = ce; }
+    }
+    return best;
   }
   // Position du coin haut-gauche de la carte lâchée, en coordonnées du plateau (0..1).
   function dropPos(t, e, d) {
