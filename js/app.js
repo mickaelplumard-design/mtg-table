@@ -7656,12 +7656,12 @@
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
         items.push({ check: LS.get('mt.artArrows', true), label: 'Changer d’illustration avec les flèches', hint: 'Avec ← → sur une carte affichée en grand.', fn: () => LS.set('mt.artArrows', !LS.get('mt.artArrows', true)) });
       }
-      // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
+      // Taille du texte : tout le texte de l'interface — mémorisée pour cet appareil
       const gr = LS.get('mt.txtSize', 'normal') === 'grand';
       items.push(fold('aff.txt', 'Taille du texte', 1, true));
       if (optFoldOpen('aff.txt')) {
         items.push({ check: !gr, cls: 'radio', label: 'Petit texte', hint: 'Taille d’origine.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
-        items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Plus lisible : journal, fenêtres et listes.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
+        items.push({ check: gr, cls: 'radio', label: 'Grand texte', hint: 'Plus lisible : bandeau, phases, boutons, journal et fenêtres.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
       }
     }
     // Ma couleur : la palette du salon (masquée en cours de partie)

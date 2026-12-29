@@ -928,8 +928,10 @@ html.touch #topbar .phases { flex-wrap: wrap; justify-content: flex-end; flex: 1
 #topbar .phases .ph { background: #ffffff08; color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }   /* liseré couleur d'« entre amis » */
 #topbar .phases .ph.on { background: var(--accent); color: #12160f; border-color: var(--accent); font-weight: 700; }
-#topbar .phases .st { background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 62%, transparent); }
-#topbar .phases .st.on { background: var(--accent); color: #12160f; border-color: var(--accent); font-weight: 700; }
+/* Détail de la phase : étapes inactives = boutons neutres (texte blanc, bordure grise) ;
+   étape en cours = choix discret (texte et bordure accent, fond accent léger), pas un aplat plein. */
+#topbar .phases .st { background: var(--panel); color: #fff; border: 1px solid #3a434f; font-weight: 600; }
+#topbar .phases .st.on { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent); border-color: var(--accent); font-weight: 700; }
 /* (tailles fixées ci-dessus : mêmes dimensions que les boutons du bandeau) */
 .ph.on { background: var(--accent); color: #1b1407; font-weight: 700; }
 .pulse { animation: pulse 1.6s infinite; }
@@ -2639,7 +2641,7 @@ html:not(.touch) #handBar .tools { gap: 6px; }
 .rooms-list li.here { background: transparent; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
 #room #roomsList > li.here { background: transparent; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
 
-/* Réglage ⚙ « Taille du texte » : agrandit journal, rappels, pile et fenêtres sans toucher aux cartes */
+/* Réglage ⚙ « Taille du texte » : agrandit journal, rappels, pile, fenêtres, bandeau de jeu et boutons sans toucher aux cartes */
 html.txt-grand #log { font-size: 15px; }
 html.txt-grand #log .l b, html.txt-grand #log .l strong, html.txt-grand #log .l .cref { font-size: 15px; }
 html.txt-grand #log .l.life b, html.txt-grand #log .l.life .cref, html.txt-grand #log .l.life span, html.txt-grand #log .l.life i { font-size: 15px; }
@@ -3283,4 +3285,43 @@ html.txt-grand #room #importPanel .import-head .primary { height: var(--bh); min
     height: auto !important; min-height: 0 !important; max-height: none !important;
     flex: 0 0 auto; overflow-y: visible;
   }
+}
+
+
+/* Grand texte : tout le bandeau de jeu, le détail des phases, les boutons du bas et « Signaler un bug ».
+   (Les cartes elles-mêmes ne changent pas ; le journal, les fenêtres et le salon ont déjà leurs règles.) */
+html.txt-grand:not(.touch) #topbar > .tb-left .brand-mini { font-size: 15px; }
+html.txt-grand:not(.touch) #topbar > .tb-left .turn { font-size: 13.5px; }
+html.txt-grand:not(.touch) #topbar .tb-chip { font-size: 13px; height: 35px; padding: 0 9px; }
+html.txt-grand:not(.touch) #topbar #gameVer { font-size: 13px; height: 26px; padding: 0 10px; }
+html.txt-grand:not(.touch) #topbar .tb-acts button { font-size: 13.5px; height: 35px; padding: 0 9px; }
+html.txt-grand:not(.touch) #topbar .top-icons button { font-size: 16px; min-width: 35px; padding: 0 8px; }
+html.txt-grand:not(.touch) #topbar .phases .ph { font-size: 13.5px; height: 35px; padding: 0 9px; }
+html.txt-grand:not(.touch) #topbar .phases .st { font-size: 13px; height: 35px; padding: 0 8px; }
+html.txt-grand #handBar .tools button { font-size: 14px; }
+html.txt-grand #bugTab, html.txt-grand #sideBugBtn, html.txt-grand #roomBugBtn { font-size: 15px; }
+html.txt-grand #bugTab { height: 38px; min-height: 38px; padding: 6px 14px; }
+/* Grand texte sur écran moyen (1440–1600 px) : garder les libellés complets des phases (comme en
+   taille normale) avec des tailles légèrement réduites pour que les trois zones ne se chevauchent pas. */
+@media (min-width: 1440px) and (max-width: 1600px) {
+  html.txt-grand:not(.touch) #topbar { gap: 4px 6px; padding-left: 6px; padding-right: 6px; }
+  html.txt-grand:not(.touch) #topbar > .tb-left { gap: 5px; }
+  html.txt-grand:not(.touch) #topbar > .tb-left .brand-mini { font-size: 14px; }
+  html.txt-grand:not(.touch) #topbar > .tb-left .turn { font-size: 13px; }
+  html.txt-grand:not(.touch) #topbar #gameVer { font-size: 12px; padding: 0 7px; }
+  html.txt-grand:not(.touch) #topbar .phases .ph { font-size: 13px; padding: 0 7px; height: 34px; }
+  html.txt-grand:not(.touch) #topbar .phases .st { font-size: 12.5px; padding: 0 6px; height: 34px; }
+  html.txt-grand:not(.touch) #topbar .tb-acts button { font-size: 13px; padding: 0 7px; height: 34px; }
+  html.txt-grand:not(.touch) #topbar .top-icons button { font-size: 15px; min-width: 34px; padding: 0 6px; height: 34px; }
+}
+/* Grand texte sur écran étroit (1280 px et moins) : rester lisible sans que les trois zones se chevauchent. */
+@media (max-width: 1340px) {
+  html.txt-grand:not(.touch) #topbar > .tb-left { gap: 5px; }
+  html.txt-grand:not(.touch) #topbar > .tb-left .brand-mini { font-size: 13.5px; }
+  html.txt-grand:not(.touch) #topbar > .tb-left .turn { font-size: 13px; }
+  html.txt-grand:not(.touch) #topbar #gameVer { font-size: 12.5px; padding: 0 7px; }
+  html.txt-grand:not(.touch) #topbar .phases .ph { font-size: 12.5px; padding: 0 7px; }
+  html.txt-grand:not(.touch) #topbar .phases .st { font-size: 12px; padding: 0 6px; }
+  html.txt-grand:not(.touch) #topbar .tb-acts button { font-size: 13px; padding: 0 7px; }
+  html.txt-grand:not(.touch) #topbar .top-icons button { font-size: 15px; min-width: 33px; padding: 0 6px; }
 }
