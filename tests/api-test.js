@@ -464,6 +464,18 @@ test('illustrations par deck : un choix propre protège le deck, la référence 
   assert.equal(j.deckArts.deckA['n:carte-partagee'].img, artX);
   assert.equal(j.deckArts.deckB['n:carte-partagee'].img, artY);
   assert.equal(j.arts['autre-carte'].img, artX);
+  // Les illustrations d'un deck sont publiques : un autre joueur (ou un visiteur sans cookie) voit
+  // les mêmes illustrations dans le deck, sans hériter des choix personnels de son auteur.
+  const autre = await ident('DecksAutre');
+  const jAutre = await (await fetch(U + '/api/arts', { headers: { cookie: autre } })).json();
+  assert.equal(jAutre.arts['n:carte-partagee'], undefined);
+  assert.equal(jAutre.deckArts.deckA['n:carte-partagee'].img, artX);
+  assert.equal(jAutre.deckArts.deckB['n:carte-partagee'].img, artY);
+  const jAnon = await (await fetch(U + '/api/arts')).json();
+  assert.equal(jAnon.anonyme, true);
+  assert.deepEqual(jAnon.arts, {});
+  assert.equal(jAnon.deckArts.deckA['n:carte-partagee'].img, artX);
+  assert.equal(jAnon.deckArts.deckB['n:carte-partagee'].img, artY);
   // Un identifiant de deck invalide est refusé sans rien écrire.
   assert.equal((await post({ key: 'n:carte-partagee', deckId: 'deck pirate', img: artX })).status, 400);
 });

@@ -3441,11 +3441,9 @@
     try {
       fetch('/api/arts').then((r) => r.json()).then((j) => {
         if (j && j.ok && j.arts) {
-          const lie = !j.anonyme; // pas encore de cookie : on ne touche ni au cache ni à la migration
-          if (!lie) return;
+          const lie = !j.anonyme; // pas encore de cookie : on ne touche ni au cache personnel ni à la migration
           // Les choix encore en cours d'envoi (ou dont l'envoi a échoué) sont superposés à la réponse
           // du serveur : ils sont plus récents et ne doivent jamais être écrasés par l'ancienne version.
-          const artsSrv = Object.assign({}, j.arts || {});
           const deckSrv = {};
           for (const did in (j.deckArts || {})) {
             const src = j.deckArts[did]; if (!src || typeof src !== 'object') continue;
@@ -3459,6 +3457,23 @@
               const dm = deckSrv[e.deckId] || (deckSrv[e.deckId] = {});
               dm[baseId] = e.img ? { img: e.img, imgBack: e.imgBack || null } : { img: '', imgBack: null };
             }
+          }
+          if (!lie) {
+            // Sans identité, seules les illustrations publiques des decks sont appliquées.
+            const deckChangeAnon = Object.keys(Object.assign({}, DARTS, deckSrv)).some((did) => JSON.stringify(DARTS[did]) !== JSON.stringify(deckSrv[did]));
+            DARTS = deckSrv; LS.set('mt.deckArtsPerso', DARTS);
+            if (deckChangeAnon) {
+              try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
+              try { if (V && V.order) renderGame(); } catch (e) { /* pas de partie */ }
+              try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste fermée */ }
+              try { refreshHoverPreview(); } catch (e) { /* pas d'aperçu ouvert */ }
+            }
+            return;
+          }
+          const artsSrv = Object.assign({}, j.arts || {});
+          for (const pk in pend) {
+            const e = pend[pk]; if (!e) continue;
+            const baseId = e.canon || (pk.includes('|') ? pk.slice(pk.indexOf('|') + 1) : pk);
             if (e.img) {
               artsSrv[baseId] = { img: e.img, imgBack: e.imgBack || null };
               if (e.key && e.key !== baseId) artsSrv[e.key] = { img: e.img, imgBack: e.imgBack || null };

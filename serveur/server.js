@@ -955,7 +955,9 @@ const listArts = db.prepare('SELECT key, img, img_back, at FROM user_arts WHERE 
 const delArt = db.prepare('DELETE FROM user_arts WHERE owner = ? AND key = ?');
 const putDeckArt = db.prepare(`INSERT INTO user_deck_arts (owner, deck_id, key, img, img_back, at) VALUES (?, ?, ?, ?, ?, ?)
   ON CONFLICT(owner, deck_id, key) DO UPDATE SET img = excluded.img, img_back = excluded.img_back, at = excluded.at`);
-const listDeckArts = db.prepare('SELECT deck_id, key, img, img_back, at FROM user_deck_arts WHERE owner = ? ORDER BY at DESC LIMIT 20000');
+// Tous les choix propres aux decks sont publics : un deck partage garde ses illustrations
+// quand un autre joueur l'ouvre ou le joue (le plus recent gagne si plusieurs joueurs ont choisi).
+const listDeckArts = db.prepare('SELECT deck_id, key, img, img_back, at FROM user_deck_arts ORDER BY at DESC LIMIT 20000');
 const DECK_ID_OK = /^[A-Za-z0-9_.:-]{1,120}$/;
 // Illustration choisie dans un deck : elle devient aussi la nouvelle référence personnelle
 // (tous les decks sans choix propre suivent), et ce deck garde son choix propre.
@@ -1549,14 +1551,16 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
   if (req.method === 'GET' && url.pathname === '/api/arts') {
     const qp = quiParle(req);
     const owner = nomPublic(qp.nom);
-    if (!qp.uid || !owner) return envoyer(res, 200, { ok: true, arts: {}, deckArts: {}, anonyme: true });
-    const arts = {};
-    for (const r of listArts.all(owner)) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
+    // Illustrations par deck : publiques, visibles par tous (connectes ou non).
     const deckArts = {};
-    for (const r of listDeckArts.all(owner)) {
+    for (const r of listDeckArts.all()) {
       const m = deckArts[r.deck_id] || (deckArts[r.deck_id] = {});
+      if (Object.prototype.hasOwnProperty.call(m, r.key)) continue; // deja la plus recente (ORDER BY at DESC)
       m[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
     }
+    if (!qp.uid || !owner) return envoyer(res, 200, { ok: true, arts: {}, deckArts, anonyme: true });
+    const arts = {};
+    for (const r of listArts.all(owner)) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
     return envoyer(res, 200, { ok: true, arts, deckArts });
   }
 
