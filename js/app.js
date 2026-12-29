@@ -6887,8 +6887,10 @@
     // Exception : la liste des cartes d'un deck ouverte depuis la Bibliothèque (deckView) — les
     // flèches ← → doivent changer l'illustration de la carte survolée dans cette fenêtre.
     if (modal) {
-      const dansDeckView = (modal.type === 'deckView' || modal.type === 'myDeck') && zoomFor && zoomFor.closest && zoomFor.closest('#modal');
-      if (!dansDeckView) return;
+      // La carte survolée doit être DANS la fenêtre ouverte (liste de deck, regard, popup…) :
+      // sinon une flèche changerait l'illustration de la carte restée derrière la fenêtre.
+      const dansModal = zoomFor && zoomFor.closest && zoomFor.closest('#modal');
+      if (!dansModal) return;
     }
     e.preventDefault(); e.stopPropagation();
     cycleArt(e.key === 'ArrowRight' ? 1 : -1);
@@ -8030,7 +8032,8 @@
     if (card && !(zoneEl && ['library', 'graveyard', 'exile'].includes(zoneEl.dataset.zone) && !card.closest('#modal'))) {
       // Clic droit : le menu de la carte commence par « ✋ Correction manuelle… » (le bouton tactile
       // « Corrections » de la carte agrandie, lui, ouvre directement la liste via __corrDirect).
-      const items = cardMenu(card.dataset.id, !!window.__corrDirect); if (items) showMenu(e.clientX, e.clientY, items, true, 900); window.__corrDirect = false; return;
+      const dansLibPeek = !!(modal && modal.type === 'library' && card.closest('#libGrid') && !card.closest('.grid.search'));
+      const items = cardMenu(card.dataset.id, !!window.__corrDirect || dansLibPeek); if (items) showMenu(e.clientX, e.clientY, items, true, 900); window.__corrDirect = false; return;
     }
     if (zoneEl && zoneEl.dataset.zone === 'library') {
       const q = zoneEl.dataset.pid; const qp = V.players[q] || {};
@@ -8324,7 +8327,11 @@
       else toast('Cette carte ne correspond pas à la recherche.');
       return;
     }
-    if (card) { const items = cardMenu(card.dataset.id); if (items) { e.stopPropagation(); showMenu(e.clientX, e.clientY, items, true, 900); } }
+    if (card) {
+      // Dans le regard / la bibliothèque, le clic ouvre directement les actions utiles (dessus/dessous, illustration…).
+      const direct = !!(modal && modal.type === 'library' && card.closest('#libGrid'));
+      const items = cardMenu(card.dataset.id, direct); if (items) { e.stopPropagation(); showMenu(e.clientX, e.clientY, items, true, 900); }
+    }
   });
 
   // Filtres de la fenêtre de bibliothèque (type + nom, en français ou en anglais)
@@ -8890,7 +8897,7 @@
       };
       box.innerHTML = `<div class="mh"><h3>${p.searching ? 'Ma bibliothèque (' + lib.length + ')' : 'Dessus de ma bibliothèque'}</h3>
         <label><input type="checkbox" id="shuffleOnClose" ${keepShuffle ? 'checked' : ''}> mélanger en fermant</label><button data-close class="primary">Terminer</button></div>
-        <div class="mb"><p class="muted" style="margin-top:0">La carte n°1 est celle du dessus. Clic sur une carte pour la déplacer.</p>
+        <div class="mb"><p class="muted" style="margin-top:0">La carte n°1 est celle du dessus. Clic sur une carte pour la garder dessus, la mettre sous la bibliothèque ou changer son illustration.</p>
         ${p.searching ? libBar(ids0) : ''}
         <div class="grid" id="libGrid"></div></div>`;
       fill(); bindBar(fill, '');
