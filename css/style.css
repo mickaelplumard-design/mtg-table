@@ -3269,3 +3269,12 @@ html.txt-grand #room #deckPanel #deckRand { height: var(--bh); min-height: var(-
 html.txt-grand #room #importPanel .import-head textarea,
 html.txt-grand #room #importPanel .import-head input { height: var(--bh); min-height: var(--bh); padding-top: 8px; padding-bottom: 8px; }
 html.txt-grand #room #importPanel .import-head .primary { height: var(--bh); min-height: var(--bh); line-height: calc(var(--bh) - 2px); }
+
+/* Ordinateur : le bloc Statistiques affiche toutes les lignes (4e joueur et suivants compris),
+   sans hauteur fixe ni défilement interne ; c'est la colonne qui défile si besoin. */
+@media (min-width: 801px) {
+  #room #statsBox #statsList {
+    height: auto !important; min-height: 0 !important; max-height: none !important;
+    flex: 0 0 auto; overflow-y: visible;
+  }
+}
