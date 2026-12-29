@@ -891,6 +891,11 @@ html.touch .ctx.opts .it.chk, html.txt-grand .ctx.opts .it.chk { min-height: 46p
 /* Carte jouable depuis cette zone (exil / cimetière) : liseré vert discret */
 .grid .card.castable { box-shadow: 0 0 0 2px #4ade8099, 0 0 12px #4ade8033; }
 .grid .card .idx { position: absolute; top: -8px; left: -8px; background: var(--accent); color: #000; border-radius: 50%; width: 20px; height: 20px; text-align: center; font-weight: 700; font-size: 12px; z-index: 3; }
+/* Regard sur la bibliothèque : boutons visibles sous chaque carte (ordre + dessus/dessous) */
+.peek-cell { width: var(--cw); display: flex; flex-direction: column; gap: 4px; position: relative; }
+.peek-cell .peek-acts { display: flex; gap: 4px; }
+.peek-cell .peek-acts button { flex: 1; min-width: 0; padding: 2px 0; font-size: 13px; line-height: 1.2; }
+.peek-cell .peek-bottom { width: 100%; padding: 4px 2px; font-size: 11px; line-height: 1.15; white-space: normal; }
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000d; padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 3000; }
 #toast.on { opacity: 1; }

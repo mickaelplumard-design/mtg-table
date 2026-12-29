@@ -8160,6 +8160,19 @@
       if (e.target.closest('[data-reduce]') && targeting) targeting.reduced = true; // « Réduire » : on garde le ciblage en cours
       const back = modal && modal.back; closeModal(); if (back) openModal(back); return;
     }
+    if (modal && modal.type === 'library') {
+      const pb = e.target.closest('[data-peek-bottom]');
+      if (pb) { e.stopPropagation(); act({ type: 'move', id: pb.dataset.peekBottom, to: { zone: 'library', pos: 'bottom' } }); return; }
+      const pn = e.target.closest('[data-peek-up], [data-peek-down]');
+      if (pn && !pn.disabled) {
+        const up = pn.dataset.peekUp != null, id = up ? pn.dataset.peekUp : pn.dataset.peekDown;
+        const pl = me(); const lib = (pl && pl.zones && pl.zones.library) || [];
+        const peeks = lib.filter((x) => ((pl.peek) || []).includes(x));
+        const j = peeks.indexOf(id), other = up ? peeks[j - 1] : peeks[j + 1];
+        if (j >= 0 && other) { e.stopPropagation(); act({ type: 'move', id, to: { zone: 'library', pos: lib.indexOf(other) } }); }
+        return;
+      }
+    }
     if (modal && modal.type === 'targets') {
       e.stopPropagation();
       if (e.target.closest('[data-tgok]')) { finishTargets(true); return; }
@@ -8892,12 +8905,22 @@
       const fill = () => {
         const ids = p.searching ? libFilter(ids0) : ids0;
         libNSet(ids.length, ids0.length, !!(p.searching && (modal.q || modal.ty)));
-        $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { inner: `<span class="idx">${lib.indexOf(id) + 1}</span>` })).join('')
-          || `<span class="muted">${p.searching && (modal.q || modal.ty) ? 'Aucune carte ne correspond à ce filtre.' : 'Plus rien à regarder.'}</span>`;
+        if (p.searching) {
+          $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { inner: `<span class="idx">${lib.indexOf(id) + 1}</span>` })).join('')
+            || `<span class="muted">${modal.q || modal.ty ? 'Aucune carte ne correspond à ce filtre.' : 'Plus rien à regarder.'}</span>`;
+          return;
+        }
+        $('#libGrid').innerHTML = ids.map((id, k) => `<div class="peek-cell">
+          ${cardHTML(id, 'grid', { inner: `<span class="idx">${lib.indexOf(id) + 1}</span>` })}
+          ${ids.length > 1 ? `<div class="peek-acts"><button class="small ghost" data-peek-up="${esc(id)}" title="Monter dans l’ordre du dessus" ${k === 0 ? 'disabled' : ''}>↑</button><button class="small ghost" data-peek-down="${esc(id)}" title="Descendre dans l’ordre du dessus" ${k === ids.length - 1 ? 'disabled' : ''}>↓</button></div>` : ''}
+          <button class="small peek-bottom" data-peek-bottom="${esc(id)}" title="Mettre cette carte sous la bibliothèque">↧ Sous la bibliothèque</button>
+        </div>`).join('')
+          || `<span class="muted">Plus rien à regarder.</span>`;
       };
+      const regardN = ids0.length;
       box.innerHTML = `<div class="mh"><h3>${p.searching ? 'Ma bibliothèque (' + lib.length + ')' : 'Dessus de ma bibliothèque'}</h3>
-        <label><input type="checkbox" id="shuffleOnClose" ${keepShuffle ? 'checked' : ''}> mélanger en fermant</label><button data-close class="primary">Terminer</button></div>
-        <div class="mb"><p class="muted" style="margin-top:0">La carte n°1 est celle du dessus. Clic sur une carte pour la garder dessus, la mettre sous la bibliothèque ou changer son illustration.</p>
+        ${p.searching ? `<label><input type="checkbox" id="shuffleOnClose" ${keepShuffle ? 'checked' : ''}> mélanger en fermant</label>` : ''}<button data-close class="primary">${p.searching ? 'Terminer' : '✓ Garder dessus'}</button></div>
+        <div class="mb"><p class="muted" style="margin-top:0">${p.searching ? 'La carte n°1 est celle du dessus. Clic sur une carte pour la déplacer ou changer son illustration.' : regardN > 1 ? 'Les cartes sont numérotées dans l’ordre du dessus. ↑ ↓ changent l’ordre ; « Sous la bibliothèque » l’y place ; « Garder dessus » laisse les autres au-dessus.' : 'La carte n°1 est celle du dessus. « Sous la bibliothèque » l’y place ; « Garder dessus » la laisse au-dessus.'}</p>
         ${p.searching ? libBar(ids0) : ''}
         <div class="grid" id="libGrid"></div></div>`;
       fill(); bindBar(fill, '');

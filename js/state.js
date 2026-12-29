@@ -300,7 +300,9 @@
     if (from.zone === 'battlefield' && to.zone !== 'battlefield') { c.castHand = false; c.castFrom = null; } // « wasn't cast from your hand / from a graveyard » ne survit pas à un changement de zone
     const p = s.players[from.pid];
     if (from.zone === 'library' && to.zone === 'graveyard' && s.phase === 'game' && MT.Rules && MT.Rules.onSurveilGy) MT.Rules.onSurveilGy(s, c, from.pid);
-    p.peek = p.peek.filter((x) => x !== id);
+    // Regarder (regard / scry) : réordonner une carte DANS la bibliothèque ne la retire pas des cartes
+    // regardées ; seule une mise sous la bibliothèque la sort du regard. Sinon ↑/↓ faisaient disparaître la carte.
+    if (!(from.zone === 'library' && to.zone === 'library' && from.pid === dest && to.pos !== 'bottom')) p.peek = p.peek.filter((x) => x !== id);
     if (c.token && to.zone !== 'battlefield') {
       if (!quiet) log(s, actor, `${pn(s, actor)} retire le jeton §0.`, [c.key]);
       fireMove();
