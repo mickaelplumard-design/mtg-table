@@ -59549,5 +59549,247 @@ t("Lifestream's Blessing : pioche X = plus grande force ; depuis l'exil, gagne 2
   return true;
 });
 
+
+// --- Nouveaux decks importés du 29/12 : échanges et prises de contrôle -------------------------------
+const XCH_DB = {
+  gdX: { key: 'gdX', name: 'Gilded Drake', type: 'Creature — Drake', cost: '{1}{U}', cmc: 2, power: '3', toughness: '3',
+    text: "Flying\nWhen this creature enters, exchange control of this creature and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice this creature. This ability still resolves if its target becomes illegal.",
+    forge: "Name:Gilded Drake\nK:Flying\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExchange | TriggerDescription$ When CARDNAME enters, exchange control of CARDNAME and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice CARDNAME. This ability still resolves if its target becomes illegal.\nSVar:TrigExchange:DB$ ExchangeControl | Defined$ Self | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | TargetMin$ 0 | TargetMax$ 1 | CantFizzle$ True | SubAbility$ DBSacSelf\nSVar:DBSacSelf:DB$ Sacrifice | ConditionDefined$ Self | ConditionPresent$ Card.YouCtrl" },
+  kitX: { key: 'kitX', name: "Kitsune, Dragon's Daughter", type: 'Legendary Creature — Fox Warlock Avatar', cost: '{4}{U}{U}', cmc: 6, power: '4', toughness: '5',
+    text: 'Vigilance\nWhenever Kitsune enters or deals combat damage to a player, you may exchange control of two other target creatures controlled by different players.',
+    forge: "Name:Kitsune, Dragon's Daughter\nK:Vigilance\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExchangeControl | OptionalDecider$ You | TriggerDescription$ Whenever NICKNAME enters or deals combat damage to a player, you may exchange control of two other target creatures controlled by different players.\nSVar:TrigExchangeControl:DB$ ExchangeControl | ValidTgts$ Creature.Other | TargetsWithDifferentControllers$ True | TgtPrompt$ Select another target creature | TargetMin$ 2 | TargetMax$ 2" },
+  sbX: { key: 'sbX', name: 'Shield Broker', type: 'Creature — Octopus Advisor', cost: '{3}{U}{U}', cmc: 5, power: '3', toughness: '3',
+    text: "When this creature enters, put a shield counter on target noncommander creature you don't control. You gain control of that creature for as long as it has a shield counter on it.",
+    forge: "Name:Shield Broker\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounter | TriggerDescription$ When CARDNAME enters, put a shield counter on target noncommander creature you don't control. You gain control of that creature for as long as it has a shield counter on it.\nSVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature.!IsCommander+YouDontCtrl | TgtPrompt$ Select target noncommander creature you don't control | CounterType$ SHIELD | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | RememberObjects$ Targeted | StaticAbilities$ GainControl | ForgetOnMoved$ Battlefield | ForgetCounter$ SHIELD | Duration$ Permanent\nSVar:GainControl:Mode$ Continuous | Affected$ Card.IsRemembered | GainControl$ You | Description$ You gain control of that creature for as long as it has a shield counter on it." },
+  ceX: { key: 'ceX', name: 'Cultural Exchange', type: 'Sorcery', cost: '{4}{U}{U}', cmc: 6,
+    text: 'Choose any number of creatures target player controls. Choose the same number of creatures another target player controls. Those players exchange control of those creatures.',
+    forge: "Name:Cultural Exchange\nA:SP$ ExchangeControlVariant | ValidTgts$ Player | TargetMin$ 2 | TargetMax$ 2 | Zone$ Battlefield | Type$ Creature | SpellDescription$ Choose any number of creatures target player controls. Choose the same number of creatures another target player controls. Those players exchange control of those creatures." },
+  legX: { key: 'legX', name: 'Legerdemain', type: 'Sorcery', cost: '{2}{U}{U}', cmc: 4,
+    text: 'Exchange control of target artifact or creature and another target permanent that shares one of those types with it.',
+    forge: "Name:Legerdemain\nA:SP$ TargetOnly | ValidTgts$ Artifact,Creature | TgtPrompt$ target artifact or creature | StackDescription$ None | SubAbility$ DBExchange | SpellDescription$ Exchange control of target artifact or creature and another target permanent that shares one of those types with it.\nSVar:DBExchange:DB$ ExchangeControl | Defined$ ParentTarget | ValidTgts$ Permanent | TgtPrompt$ Select target permanent that shares one of those types | TargetsWithSharedCardType$ ParentTarget | TargetsWithSharedTypes$ Artifact,Creature | TargetUnique$ True" },
+  osX: { key: 'osX', name: 'Order of Succession', type: 'Sorcery', cost: '{3}{U}', cmc: 4,
+    text: 'Choose left or right. Starting with you and proceeding in the chosen direction, each player chooses a creature controlled by the next player in that direction. Each player gains control of the creature they chose.',
+    forge: "Name:Order of Succession\nA:SP$ ChooseDirection | SubAbility$ DBGainControl | AILogic$ GainControl | SpellDescription$ Choose left or right. Starting with you and proceeding in the chosen direction, each player chooses a creature controlled by the next player in that direction. Each player gains control of the creature they chose.\nSVar:DBGainControl:DB$ GainControlVariant | AllValid$ Creature | ChangeController$ ChooseNextPlayerInChosenDirection" },
+  gocX: { key: 'gocX', name: 'Gauntlets of Chaos', type: 'Artifact', cost: '{5}', cmc: 5,
+    text: "{5}, Sacrifice Gauntlets of Chaos: Exchange control of target artifact, creature, or land you control and target permanent an opponent controls that shares one of those types with it. If those permanents are exchanged this way, destroy all Auras attached to them.",
+    forge: "Name:Gauntlets of Chaos\nA:AB$ TargetOnly | Cost$ 5 Sac<1/CARDNAME> | ValidTgts$ Artifact.YouCtrl,Creature.YouCtrl,Land.YouCtrl | TgtPrompt$ Select target artifact, creature, or land you control | SubAbility$ DBExchange | SpellDescription$ Exchange control of target artifact, creature, or land you control and target permanent an opponent controls that shares one of those types with it. If those permanents are exchanged this way, destroy all Auras attached to them.\nSVar:DBExchange:DB$ ExchangeControl | Defined$ ParentTarget | ValidTgts$ Permanent.OppCtrl | TgtPrompt$ Select target permanent an opponent controls that shares one of those types with it | TargetsWithSharedCardType$ ParentTarget | TargetsWithSharedTypes$ Artifact,Creature,Land\nSVar:DBDestroyAll:DB$ DestroyAll | ValidCards$ Aura.AttachedTo Targeted,Remembered" },
+  slX: { key: 'slX', name: 'Shifting Loyalties', type: 'Sorcery', cost: '{5}{U}', cmc: 6,
+    text: 'Exchange control of two target permanents that share a card type.',
+    forge: "Name:Shifting Loyalties\nA:SP$ ExchangeControl | TargetMin$ 2 | TargetMax$ 2 | ValidTgts$ Permanent | TgtPrompt$ Select target permanents that share a permanent type | TargetsWithSameCardType$ True | SpellDescription$ Exchange control of two target permanents that share a card type." },
+};
+
+t("Gilded Drake : échange avec la créature adverse, sinon sacrifice", () => {
+  const castOne = (withOpp) => {
+    const s = H.game(Object.assign({}, db, XCH_DB));
+    const bear = withOpp ? H.add(s, 'B', k('Grizzly Bears'), 'battlefield') : null;
+    const gd = H.add(s, 'A', 'gdX', 'hand');
+    H.act(s, 'A', { type: 'cast', id: gd, free: true });
+    let it = null;
+    for (let i = 0; i < 15 && !it; i++) {
+      if ((s.choices || []).length) { H.answer(s); continue; }
+      it = s.stack.find((x) => x.trig && (x.srcId === gd || x.key === 'gdX'));
+      if (!it) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    }
+    if (!it) return { err: 'déclencheur absent' };
+    if (withOpp) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    H.resolve(s);
+    return { s, bear, gd };
+  };
+  const a = castOne(true);
+  if (a.err) return a.err;
+  if (a.s.cards[a.gd].ctrl !== 'B' || a.s.cards[a.bear].ctrl !== 'A' || H.zone(a.s, a.gd) !== 'battlefield') return 'échange raté : drake=' + H.zone(a.s, a.gd) + ' ctrl=' + a.s.cards[a.gd].ctrl + ' bear=' + a.s.cards[a.bear].ctrl;
+  if (a.s.log.some((x) => /À faire à la main/.test(String(x.msg)))) return 'effet laissé à la main';
+  const b = castOne(false);
+  if (b.err) return b.err;
+  if (H.zone(b.s, b.gd) !== 'graveyard') return 'sans cible, Gilded Drake devrait être sacrifié : ' + H.zone(b.s, b.gd);
+  return true;
+});
+
+t("Kitsune : échange de deux créatures contrôlées par des joueurs différents", () => {
+  const s = H.game3(Object.assign({}, db, XCH_DB));
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const kit = H.add(s, 'A', 'kitX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: kit, free: true });
+  let it = null;
+  for (let i = 0; i < 15 && !it; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    it = s.stack.find((x) => x.trig && (x.srcId === kit || x.key === 'kitX'));
+    if (!it) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!it) return 'déclencheur absent';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b1 }, { id: b2 }] });
+  if ((it.targets || []).length) return 'deux cibles du même contrôleur acceptées';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: a1 }, { id: b1 }] });
+  H.resolve(s);
+  if (s.cards[a1].ctrl !== 'B' || s.cards[b1].ctrl !== 'A') return 'échange raté : A=' + s.cards[a1].ctrl + ' B=' + s.cards[b1].ctrl;
+  return true;
+});
+
+t("Shield Broker : contrôle tant que le marqueur bouclier est présent", () => {
+  const s = H.game(Object.assign({}, db, XCH_DB));
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const sb = H.add(s, 'A', 'sbX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: sb, free: true });
+  let it = null;
+  for (let i = 0; i < 15 && !it; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    it = s.stack.find((x) => x.trig && (x.srcId === sb || x.key === 'sbX'));
+    if (!it) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!it) return 'déclencheur absent';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (!((s.cards[bear].counters || {}).shield > 0)) return 'marqueur bouclier absent';
+  if (s.cards[bear].ctrl !== 'A') return 'contrôle non obtenu : ' + s.cards[bear].ctrl;
+  s.cards[bear].counters.shield = 0; MT.Rules.sba(s);
+  if (s.cards[bear].ctrl !== 'B') return 'contrôle non rendu après retrait du marqueur : ' + s.cards[bear].ctrl;
+  return true;
+});
+
+t("Ordre de succession : chaque joueur choisit la créature du suivant (3 joueurs)", () => {
+  const s = H.game3(Object.assign({}, db, XCH_DB));
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const c1 = H.add(s, 'C', k('Hill Giant'), 'battlefield');
+  const os = H.add(s, 'A', 'osX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: os, free: true });
+  H.resolve(s);
+  if (s.cards[a1].ctrl !== 'C') return 'A devrait passer sa créature à C : ' + s.cards[a1].ctrl;
+  if (s.cards[b1].ctrl !== 'A') return 'B devrait passer sa créature à A : ' + s.cards[b1].ctrl;
+  if (s.cards[c1].ctrl !== 'B') return 'C devrait passer sa créature à B : ' + s.cards[c1].ctrl;
+  return true;
+});
+
+t("Legerdemain : la deuxième cible doit partager Artifact ou Creature avec la première", () => {
+  const s = H.game(Object.assign({}, db, XCH_DB));
+  const own = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const oppAlien = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const oppRing = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const sp = H.add(s, 'A', 'legX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp, free: true });
+  let it = s.stack.find((x) => x.sid != null && x.cardId === sp);
+  if (!it) return 'sort absent de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: own }, { id: oppAlien }] });
+  if (it.targets && it.targets.length === 2) return 'partage de type non vérifié';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: own }, { id: oppRing }] });
+  H.resolve(s);
+  if ((it.targets || []).length !== 2) return 'cibles valides refusées';
+  if (s.cards[own].ctrl !== 'B' || s.cards[oppRing].ctrl !== 'A') return 'échange raté';
+  return true;
+});
+
+t("Exchange culturel : choix du même nombre de créatures puis échange", () => {
+  const s = H.game(Object.assign({}, db, XCH_DB));
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const a2 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const sp = H.add(s, 'A', 'ceX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp, free: true });
+  let it = s.stack.find((x) => x.sid != null && x.cardId === sp);
+  if (!it) return 'sort absent de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'A' }, { pid: 'A' }] });
+  if (it.targets && it.targets.length === 2) return 'deux cibles-joueurs identiques acceptées';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'A' }, { pid: 'B' }] });
+  for (let i = 0; i < 60 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.kind === 'multi' && ch.op && ch.op.op === 'cultEx1') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [a1] });
+      else if (ch.kind === 'multi' && ch.op && ch.op.op === 'cultEx2') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [b1] });
+      else H.answer(s);
+    } else MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (s.cards[a1].ctrl !== 'B' || s.cards[b1].ctrl !== 'A') return 'échange raté : a1=' + s.cards[a1].ctrl + ' b1=' + s.cards[b1].ctrl;
+  if (s.cards[a2].ctrl !== 'A' || s.cards[b2].ctrl !== 'B') return 'créatures non choisies déplacées';
+  return true;
+});
+
+t("Shifting Loyalties : deux permanents doivent partager un type de carte", () => {
+  const s = H.game(Object.assign({}, db, XCH_DB));
+  const own = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const oppRing = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const oppBear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const sp = H.add(s, 'A', 'slX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp, free: true });
+  let it = s.stack.find((x) => x.sid != null && x.cardId === sp);
+  if (!it) return 'sort absent de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: own }, { id: oppRing }] });
+  if (it.targets && it.targets.length === 2) return 'types non partagés acceptés';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: own }, { id: oppBear }] });
+  H.resolve(s);
+  if (s.cards[own].ctrl !== 'B' || s.cards[oppBear].ctrl !== 'A') return 'échange raté';
+  return true;
+});
+
+t("Gauntlets of Chaos : échange de deux terrains, pas d'un terrain et d'un artefact", () => {
+  const s = H.game(Object.assign({}, db, XCH_DB));
+  const gaunt = H.add(s, 'A', 'gocX', 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  const ownLand = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c !== s.cards[gaunt] && c.key === k('Island')).id;
+  const oppLand = H.add(s, 'B', k('Forest'), 'battlefield');
+  const oppRing = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: gaunt, idx: 0 });
+  let it = s.stack.find((x) => x.srcId === gaunt || x.cardId === gaunt || x.key === 'gocX');
+  if (!it) return 'capacité absente de la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ownLand }, { id: oppRing }] });
+  if (it.targets && it.targets.length === 2) return 'types non partagés acceptés';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ownLand }, { id: oppLand }] });
+  H.resolve(s);
+  if (s.cards[ownLand].ctrl !== 'B' || s.cards[oppLand].ctrl !== 'A') return 'échange de terrains raté';
+  if (H.zone(s, gaunt) !== 'graveyard') return 'Gauntlets non sacrifié';
+  return true;
+});
+
+t('Kitnap : le cadeau change les marqueurs, pas l’engagement ni le contrôle', () => {
+  const key = 'kitnapImport';
+  const text = "Gift a card\nEnchant creature\nWhen this Aura enters, tap enchanted creature. If the gift wasn't promised, put three stun counters on it.\nYou control enchanted creature.";
+  const forge = "Name:Kitnap\nK:Gift\nK:Enchant:Creature\nSVar:GiftAbility:DB$ Draw | Defined$ Promised | GiftDescription$ a card\nSVar:AttachAILogic:GainControl\nS:Mode$ Continuous | AffectedDefined$ Enchanted | GainControl$ You | Description$ You control enchanted creature.\nT:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigTap | TriggerDescription$ When CARDNAME enters, tap enchanted creature. If the gift wasn't promised, put three stun counters on it.\nSVar:TrigTap:DB$ Tap | Defined$ Enchanted | SubAbility$ DBStun\nSVar:DBStun:DB$ PutCounter | Defined$ Enchanted | CounterType$ STUN | CounterNum$ 3 | ConditionDefined$ Self | ConditionPresent$ Card.PromisedGift | ConditionCompare$ EQ0";
+  const before = H.yes;
+  try {
+    for (const gift of [false, true]) {
+      H.yes = gift;
+      const s = H.game({ ...db, [key]: { name: 'Kitnap', type: 'Enchantment — Aura', cost: '{2}{U}{U}', text, forge } });
+      const aura = H.add(s, 'A', key, 'hand');
+      const target = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+      H.add(s, 'B', k('Island'), 'library');
+      const hand = s.players.B.zones.hand.length;
+      H.act(s, 'A', { type:'cast', id:aura, free:true });
+      const item = s.stack.find(x => x.cardId === aura);
+      if (!item) return 'Aura pas lancée';
+      H.answer(s);
+      H.act(s, 'A', { type:'setTargets', sid:item.sid, targets:[{ id:target }] });
+      H.resolve(s);
+      MT.Rules.sba(s);
+      const bear = s.cards[target];
+      if (!bear.tapped || bear.ctrl !== 'A' || (bear.counters?.stun || 0) !== (gift ? 0 : 3))
+        return `cadeau ${gift}: engagé=${bear.tapped}, contrôle=${bear.ctrl}, étourdissement=${bear.counters?.stun || 0}`;
+      if (s.players.B.zones.hand.length !== hand + Number(gift)) return 'pioche du cadeau incorrecte';
+      if (s.log.some(x => x.msg.includes('✋ À faire à la main'))) return 'effet laissé à faire à la main';
+    }
+    return true;
+  } finally { H.yes = before; }
+});
+
+t('Scrambleverse : redistribue les non-terrains et les dégage, pas les terrains', () => {
+  const key = 'scrambleImport';
+  const text = 'For each nonland permanent, choose a player at random. Then each player gains control of each permanent for which they were chosen. Untap those permanents.';
+  const forge = 'Name:Scrambleverse\nA:SP$ GainControlVariant | AllValid$ Permanent.nonLand | ChangeController$ Random | SubAbility$ DBUntap | SpellDescription$ ' + text + '\nSVar:DBUntap:DB$ UntapAll | ValidCards$ Permanent.nonLand';
+  const s = H.game({ ...db, [key]: { name: 'Scrambleverse', type:'Sorcery', cost:'{6}{R}{R}', text, forge } });
+  const spell = H.add(s, 'A', key, 'hand');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const rock = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const land = H.add(s, 'A', k('Island'), 'battlefield');
+  for (const id of [bear, rock, land]) s.cards[id].tapped = true;
+  H.act(s, 'A', { type:'cast', id:spell, free:true });
+  const random = Math.random;
+  try { Math.random = () => 0.99; H.resolve(s); } finally { Math.random = random; }
+  if (!s.players.B.zones.battlefield.includes(bear) || s.players.A.zones.battlefield.includes(bear) || s.cards[bear].ctrl !== 'B') return 'la créature n’a pas changé de camp';
+  if (s.cards[bear].tapped || s.cards[rock].tapped) return 'un non-terrain est resté engagé';
+  return s.cards[land].ctrl === 'A' && s.cards[land].tapped || 'le terrain a été affecté';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -110,6 +110,7 @@
     "marchesa's decree": 'Décret de Marchesa',
     'rammas echor, ancient shield': 'Rammas Echor, Bouclier antique',
     'fanatic of rhonas': 'Fanatique de Rhonas',
+    'exchange of words': 'Échange de mots',
   };
   const frName = (nom) => FR_MANUEL[norm(nom)] || null;
 

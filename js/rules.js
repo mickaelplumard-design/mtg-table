@@ -419,7 +419,7 @@
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'bobblehead', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const FG_LTYPES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'lair', 'locus', 'cave', 'sphere', 'town', 'tower', 'mine', 'power-plant']); // sous-types de terrain (« Card.Gate », Nine-Fingers Keene)
   // sous-types en deux mots (« Time Lord », cartes Doctor Who) acceptés par fgPropOk
-  const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()) || FG_LTYPES.has(x.toLowerCase()))); };  const fgCmp = (v, op, n) => (op === 'GE' ? v >= n : op === 'LE' ? v <= n : op === 'GT' ? v > n : op === 'LT' ? v < n : op === 'NE' ? v !== n : v === n);
+  const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || x === 'PromisedGift' || /^named[A-Z]/.test(x) || (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()) || FG_LTYPES.has(x.toLowerCase()))); };  const fgCmp = (v, op, n) => (op === 'GE' ? v >= n : op === 'LE' ? v <= n : op === 'GT' ? v > n : op === 'LT' ? v < n : op === 'NE' ? v !== n : v === n);
   const fgEsc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const fgNorm = (t) => String(t).replace(/^[A-Z][\w' -]{2,30} — /, '').replace(/\bNICKNAME\b/g, 'CARDNAME')
     .replace(/\bthis (creature|artifact|enchantment|land|permanent|spell|card|planeswalker|vehicle|aura|equipment|token)\b/gi, 'CARDNAME')
@@ -969,6 +969,7 @@
         // hors de FG_PROP : la reconnaître basculerait des dizaines de cartes sur leur déclencheur Forge.
         if ((m = x.match(/^inRealZone\s+(Battlefield|Graveyard|Exile|Hand|Library)$/i))) return zoneOf(s, c.id) === m[1].toLowerCase();
         if (x === 'IsCommander') return !!c.isCmd;
+        if (x === 'PromisedGift') return c.giftP === true;
         if (x === 'YouDontCtrl') return (o.spellCtrl ?? c.ctrl) !== src.ctrl;
         if (x === 'attackedThisTurn') return !!s.turn && c.atkTurn === s.turn.n;
         if (x === 'SaddledThisTurn') return !!(src && (src.saddlers || []).includes(c.id)); // « Creature.SaddledThisTurn » (The Gitrog, Ravenous Ride) : la créature a sellé la source ce tour-ci
@@ -2945,6 +2946,12 @@
       // la condition porte sur la carte source elle-même, pas sur le champ de bataille entier.
       if (!pre && p.PresentDefined === 'Self') {
         if (!cmp(fgValid(s, c, pres, { card: c, trigId: tgid }) ? 1 : 0, p.PresentCompare)) return false;
+      } else if (pre && k('Defined') === 'Self') {
+        // « ConditionDefined$ Self | ConditionPresent$ Card.YouCtrl » (Gilded Drake) ou PromisedGift (Kitnap) :
+        // la condition porte uniquement sur la carte source (état vivant : son contrôle a pu changer), jamais sur tout le champ.
+        const liveC = (c && c.id && s.cards[c.id]) || c;
+        const youSrc = Object.assign({}, liveC, { ctrl: (it && it.ctrl) || c.ctrl });
+        if (!cmp(fgValid(s, youSrc, pres, { card: liveC, trigId: tgid }) ? 1 : 0, k('Compare'))) return false;
       } else {
       // Le jeu défini par ConditionDefined$ peut contenir des JOUEURS (RememberPut sur un marqueur de
       // joueur : « ConditionDefined$ Remembered | ConditionPresent$ Player », Synth Eradicator, Play with
@@ -6747,6 +6754,14 @@
     const A = creatureTypesOf(s, a), B = creatureTypesOf(s, b);
     return A.includes('*') || B.includes('*') || A.some((x) => B.includes(x));
   };
+  const CARD_TYPES_SHARED = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Kindred', 'Tribal', 'Land', 'Planeswalker'];
+  // « deux permanents qui partagent un type de carte » (Shifting Loyalties, Role Reversal, Gauntlets of Chaos,
+  // Legerdemain, Daring Thief) : limite éventuelle de types (TargetsWithSharedTypes$ Artifact,Creature,Land).
+  const shareCardType = (s, a, b, allowed) => {
+    if (!a || !b) return false;
+    const list = allowed && allowed.length ? allowed : CARD_TYPES_SHARED;
+    return list.some((t) => isType(s.db, a, t) && isType(s.db, b, t));
+  };
   // Coût additionnel facultatif Forge (« Condition$ OptionalCost | ConditionOptionalPaid$ True/False ») :
   // un nœud dont la condition est fausse n'existe pas pour ce lancement (ni cible demandée, ni effet résolu).
   const fgOptCondOk = (p, paid) => {
@@ -6814,8 +6829,8 @@
     if (bounce) return s.stack.filter((o) => returnSpellTarget(it, o, !!bounce[1])).map((o) => ({ sid: o.sid }));
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
-    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, sameC = false, perP = false, uniqT = false, mvCap = null, condNd = null;
-    try { const fe0 = fgEntry(s, it); const st0 = fgTgtStart(s, it, fe0); const nd0 = st0 ? st0.nd : (fe0 && fgNode(fe0.sc, fe0.ref)); condNd = nd0; vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); sameC = !!(nd0 && nd0.TargetsWithSameController === 'True'); perP = !!(nd0 && nd0.TargetsForEachPlayer === 'True');
+    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, sameC = false, sameCardT = false, diffCtl = false, sharedFrom = null, sharedTypes = null, relProp = null, exVarT = false, perP = false, uniqT = false, mvCap = null, condNd = null;
+    try { const fe0 = fgEntry(s, it); const st0 = fgTgtStart(s, it, fe0); const nd0 = st0 ? st0.nd : (fe0 && fgNode(fe0.sc, fe0.ref)); condNd = nd0; vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); sameC = !!(nd0 && nd0.TargetsWithSameController === 'True'); sameCardT = !!(nd0 && nd0.TargetsWithSameCardType === 'True'); diffCtl = !!(nd0 && nd0.TargetsWithDifferentControllers === 'True'); sharedFrom = (nd0 && nd0.TargetsWithSharedCardType) ? String(nd0.TargetsWithSharedCardType) : null; sharedTypes = (nd0 && nd0.TargetsWithSharedTypes) ? String(nd0.TargetsWithSharedTypes).split(',').map((x) => x.trim()).filter(Boolean) : null; relProp = (nd0 && nd0.TargetsWithRelatedProperty) ? String(nd0.TargetsWithRelatedProperty) : null; exVarT = !!((nd0 && (nd0.AB === 'ExchangeControlVariant' || nd0.SP === 'ExchangeControlVariant' || nd0.DB === 'ExchangeControlVariant'))); perP = !!(nd0 && nd0.TargetsForEachPlayer === 'True');
       // MaxTotalTargetCMC (Forge) : plafond de la valeur de mana TOTALE des cibles (« total mana value 6 or less »)
       if (nd0 && fe0 && nd0.MaxTotalTargetCMC != null) { const vc = fgAmount(s, it, fe0.sc, String(nd0.MaxTotalTargetCMC), { me: src, src, lki: it.targets || [], ti: 0 }); if (vc > 0) mvCap = vc; }
 
@@ -6825,7 +6840,7 @@
       if (nPicked > 0) { let nd = nd0, seen = 0, guard = 0;
         while (nd && guard++ < 8) { if (nd.ValidTgts && fgOptCondOk(nd, it.optPaid)) { const mx = nd.TargetMax === 'OneEach' ? 1 : fgTmax(s, it, fe0.sc, nd); if (nPicked < seen + mx) break; seen += mx; }
           nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; }
-        if (nd && nd.ValidTgts && fgOptCondOk(nd, it.optPaid)) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; sameC = nd.TargetsWithSameController === 'True' || sameC; uniqT = nd.TargetUnique === 'True' || uniqT; } }
+        if (nd && nd.ValidTgts && fgOptCondOk(nd, it.optPaid)) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; sameC = nd.TargetsWithSameController === 'True' || sameC; sameCardT = nd.TargetsWithSameCardType === 'True' || sameCardT; diffCtl = nd.TargetsWithDifferentControllers === 'True' || diffCtl; if (nd.TargetsWithSharedCardType) sharedFrom = String(nd.TargetsWithSharedCardType); if (nd.TargetsWithSharedTypes) sharedTypes = String(nd.TargetsWithSharedTypes).split(',').map((x) => x.trim()).filter(Boolean); if (nd.TargetsWithRelatedProperty) relProp = String(nd.TargetsWithRelatedProperty); if (nd.AB === 'ExchangeControlVariant' || nd.SP === 'ExchangeControlVariant' || nd.DB === 'ExchangeControlVariant') exVarT = true; uniqT = nd.TargetUnique === 'True' || uniqT; } }
 
       // Le nœud exécuté peut ne décrire aucune cible alors qu'une SOUS-capacité en décrit (« draw a card, then
       // discard a card. Then … target opponent loses the game », Mirrodin Besieged) : la cible se choisit au
@@ -6898,6 +6913,26 @@
         const cand = s.cards[x.id];
         if (!first || !cand || cand.id === first.id || !shareCreatureType(s, first, cand)) return false;
       }
+      // « deux permanents qui partagent un type de carte » / « partage un type avec la première cible » /
+      // « valeurs de mana croissantes » / « contrôlées par des joueurs différents » / cibles-joueurs distinctes.
+      if (sameCardT && nPicked > 0 && x.id) {
+        const first = chosen[0] && s.cards[chosen[0].id], cand = s.cards[x.id];
+        if (!first || !cand || cand.id === first.id || !shareCardType(s, first, cand)) return false;
+      }
+      if (diffCtl && nPicked > 0 && x.id) {
+        const first = chosen[0] && s.cards[chosen[0].id], cand = s.cards[x.id];
+        if (!first || !cand || cand.ctrl === first.ctrl) return false;
+      }
+      if (sharedFrom && nPicked > 0 && x.id) {
+        const first = chosen[0] && s.cards[chosen[0].id], cand = s.cards[x.id];
+        const refC = sharedFrom === 'TriggeredCard' ? (s.cards[it.ctxId] || first) : first;
+        if (!refC || !cand || !shareCardType(s, refC, cand, sharedTypes)) return false;
+      }
+      if (relProp === 'LECMC' && nPicked > 0 && x.id) {
+        const first = chosen[0] && s.cards[chosen[0].id], cand = s.cards[x.id];
+        if (!first || !cand || mvOf(s, cand) > mvOf(s, first)) return false;
+      }
+      if (exVarT && nPicked > 0 && x.pid && chosen.some((t) => t && t.pid === x.pid)) return false;
       // « TargetsWithSameController$ True » (Lodestone Bauble : « … basic land cards from a player's graveyard ») :
       // toutes les cibles doivent appartenir au même joueur (une carte au cimetière est contrôlée par son propriétaire).
       if (sameC && nPicked > 0 && x.id) {
@@ -9952,7 +9987,7 @@
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional', 'RepeatCheckSVar', 'RepeatSVarCompare'], RemoveFromCombat: [], Goad: ['Duration', 'TargetsWithDefinedController'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ConditionPlayerTurn', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested', 'DefinedPlayer'],
 
-    PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged', 'TargetingPlayer', 'TargetsWithDefinedController', 'TargetsWithSharedCardType'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
+    PeekAndReveal: ['PeekAmount', 'Reveal', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'ImprintRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged', 'TargetingPlayer', 'TargetsWithDefinedController', 'TargetsWithSharedCardType', 'TargetsWithSharedTypes', 'TargetsWithSameCardType', 'TargetsWithDifferentControllers', 'TargetsWithRelatedProperty', 'CantFizzle'], ExchangeControlVariant: ['Zone', 'Type'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
 
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
     Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets', 'ImprintCards', 'RememberObjects', 'TargetingPlayer', 'TargetsWithDefinedController'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: ['ChooseFromList', 'ExcludeChosen', 'Defined', 'ValidCards', 'ValidDescription', 'AILogic'], PermanentCreature: ['ManaRestriction'],
@@ -11238,6 +11273,10 @@
       // statique CantBlockBy portée par l'effet, sans carte mémorisée : filtre sur l'attaquant (et le bloqueur).
       else if (st.Mode === 'CantBlockBy' && st.ValidAttacker && fgKnown(st.ValidAttacker) && (!st.ValidBlocker || fgKnown(st.ValidBlocker))
         && only(st, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description']) && eot) out.push({ k: 'cbAll', st });
+      // « You control enchanted creature for as long as it has a shield counter on it » (Shield Broker) : statique
+      // permanente d'un effet qui donne le contrôle d'une carte mémorisée, tant que le marqueur est présent.
+      else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && FG_EDUR[dur] === null
+        && /^You$/.test(st.GainControl || '') && only(st, ['Mode', 'Affected', 'AffectedZone', 'GainControl', 'Description'])) out.push({ k: 'gainCtrl', st });
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
@@ -11630,7 +11669,7 @@
           || !p.KW || !p.KW.split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) return 'param PumpAll.SharedKeywordsZone';
       // Accursed Witch : AttachedToPlayer$ ParentTarget (l'aura revient attachée au joueur ciblé par le nœud parent)
       if (api === 'ChangeZone' && p.AttachedToPlayer != null && p.AttachedToPlayer !== 'ParentTarget') return 'param ChangeZone.AttachedToPlayer';
-      if ((api === 'ControlSpell' && !/^(Gain|Exchange)$/.test(p.Mode || '')) || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
+      if ((api === 'ControlSpell' && !/^(Gain|Exchange)$/.test(p.Mode || '')) || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection|ChooseNextPlayerInChosenDirection|Random)$/.test(p.ChangeController || ''))) return 'mode ' + api;
       // « Any player may activate this ability » (Xantcha) : Activator$ Player = la capacité est ouverte à tous
       // (activée par le texte, anyPlayer) ; les valeurs restreintes (Opponent…) ne sont pas exécutées.
       if (p.Activator != null && !/^(Player|You)$/.test(p.Activator)) return 'param ' + api + '.Activator';
@@ -12106,8 +12145,16 @@
       else { const nm = { 'a Food': 'food', 'a Treasure': 'treasure', 'a Clue': 'clue' }[g]; if (nm) makeTokens(s, q, Object.assign({ key: 'tok:named:' + nm }, NAMED_TOKENS[nm]), 1, false);
         else if (g === 'a tapped Fish') makeTokens(s, q, tokenData('Fish', 1, 1, 'U'), 1, true); else if (g === 'an Octopus') makeTokens(s, q, tokenData('Octopus', 8, 8, 'U'), 1, false); } } }
   // permanent : « When … enters, if the gift was promised, … » selon la promesse faite au lancement
-  function giftPerm(text, yes) { return String(text).split('\n').filter((l) => !GIFT_RE.test(l) && !(yes ? /,? if the gift wasn't promised,/i : /,? if the gift was promised,/i).test(l))
-    .map((l) => l.replace(yes ? /,? if the gift was promised,/gi : /,? if the gift wasn't promised,/gi, ',')).join('\n'); }
+  function giftPerm(text, yes) {
+    // Une condition au milieu du déclencheur peut le supprimer ; une phrase suivante ne supprime que son propre effet.
+    const inline = /^([^.!?]*?),?\s+if the gift (wasn't|was) promised,\s*/i;
+    return String(text).split('\n').filter((l) => !GIFT_RE.test(l)).map((l) => {
+      const m = l.match(inline);
+      if (!m) return l;
+      if ((m[2].toLowerCase() === 'was') !== yes) return '';
+      return m[1] + ', ' + l.slice(m[0].length);
+    }).filter(Boolean).join('\n');
+  }
   // Helm of Obedience : meulage jusqu'à une carte de créature ou X cartes ; si une créature est meulée,
   // le Helm est sacrifié et la créature arrive sous ton contrôle.
   const HELM_RE = /mills a card, then repeats this process until a creature card or x cards have been put into their graveyard this way[\s\S]*sacrifice (?:cardname|this artifact|~) and put one of them onto the battlefield under your control[\s\S]*x can['’]t be 0/i;
@@ -12357,6 +12404,75 @@
       st.i++;
     }
     if (st.nx && st.sc) forgeRun(s, st.it, st.sc, st.nx, { me, src: me, lki: st.lki || [], ti: st.ti || 0 });
+  }
+  // Ordre de succession : à partir du contrôleur du sort, dans le sens choisi, chaque joueur choisit une créature
+  // contrôlée par le joueur suivant. Les choix se font avant tout changement de contrôle, puis tous s'appliquent.
+  function orderOfSuccession(s, ctrl, dirC, it) {
+    const Lst = living(s); if (!Lst.length || !Lst.includes(ctrl)) return;
+    const dir = dirC && dirC.chosenDirection;
+    if (dir !== 'Left' && dir !== 'Right') { L(s, ctrl, `§0 : aucun sens choisi.`, [it.key], 'sys'); return; }
+    const i0 = Lst.indexOf(ctrl), seq = [];
+    for (let i = 0; i < Lst.length; i++) seq.push(Lst[(i0 + (dir === 'Left' ? i : -i) + Lst.length * 4) % Lst.length]);
+    orderSuccNext(s, ctrl, it, seq, [], 0, dir);
+  }
+  function orderSuccNext(s, ctrl, it, seq, picks, k, dir) {
+    const Lst = living(s);
+    if (k >= seq.length) {
+      const seen = new Set(), keys = [];
+      for (const pk of picks) {
+        const c = s.cards[pk.id]; if (!c || zoneOf(s, pk.id) !== 'battlefield' || !s.players[pk.q] || seen.has(pk.id)) continue;
+        seen.add(pk.id); if (c.ctrl === pk.q) continue;
+        giveControl(s, c, pk.q); keys.push(c.key);
+      }
+      L(s, ctrl, keys.length ? `Ordre de succession : ${keys.length} créature(s) changent de contrôleur.` : `Ordre de succession : aucun échange.`, keys.length ? keys : [it.key], 'sys');
+      return;
+    }
+    const q = seq[k]; if (!s.players[q] || !Lst.includes(q)) { orderSuccNext(s, ctrl, it, seq, picks, k + 1, dir); return; }
+    const pos = Lst.indexOf(q), tp = Lst[(pos + (dir === 'Left' ? 1 : -1) + Lst.length * 2) % Lst.length];
+    const cands = bfCards(s).filter((c) => c.ctrl === tp && isCreature(s.db, c));
+    if (!cands.length) { L(s, q, `${pn(s, q)} ne choisit aucune créature (${pn(s, tp)} n'en contrôle aucune).`, [it.key], 'sys'); orderSuccNext(s, ctrl, it, seq, picks, k + 1, dir); return; }
+    if (cands.length === 1) { picks.push({ q, tp, id: cands[0].id }); orderSuccNext(s, ctrl, it, seq, picks, k + 1, dir); return; }
+    addPick(s, q, `Ordre de succession : ${pn(s, q)} choisit une créature contrôlée par ${pn(s, tp)}`, cands.map((c) => c.id),
+      { op: 'orderSucc', seq, picks, k, dir, tp, srcId: it.id, ctrl, it }, it.key, 0, cands.map((c) => St().cardName(s, c)));
+  }
+  // Échange culturel (Cultural Exchange) : les deux joueurs ciblés choisissent le même nombre de créatures
+  // qu'ils contrôlent (n'importe lequel), puis échangent le contrôle de ces créatures.
+  function cultExPrompt(s, ctrl, me, p1, p2, it, key) {
+    if (!s.players[p1] || !s.players[p2]) return;
+    const c1 = bfCards(s).filter((c) => c.ctrl === p1 && isCreature(s.db, c));
+    const c2 = bfCards(s).filter((c) => c.ctrl === p2 && isCreature(s.db, c));
+    if (!c1.length || !c2.length) { L(s, ctrl, `§0 : aucune créature à échanger.`, [me.key], 'sys'); return; }
+    addMulti(s, ctrl, `${St().cardName(s, me)} : choisis n'importe quel nombre de créatures contrôlées par ${pn(s, p1)}`,
+      c1.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'cultEx1', p1, p2, srcId: me.id, key }, key);
+  }
+  function cultExSecond(s, ch) {
+    const o = ch.op, me = s.cards[o.srcId];
+    const vals = [...new Set(Array.isArray(ch.op.lastVals) ? ch.op.lastVals : [])];
+    const c1 = ch.items.filter((x) => vals.includes(x.v)).map((x) => x.v);
+    const c2 = bfCards(s).filter((c) => c.ctrl === o.p2 && isCreature(s.db, c));
+    const n = Math.min(c1.length, c2.length);
+    if (n <= 0) { L(s, ch.pid, `§0 : aucun échange culturel.`, [me.key], 'sys'); return; }
+    const sel1 = c1.slice(0, n);
+    addMulti(s, ch.pid, `${St().cardName(s, me)} : choisis ${n} créature(s) contrôlée(s) par ${pn(s, o.p2)}`,
+      c2.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'cultEx2', ids1: sel1, p1: o.p1, p2: o.p2, srcId: me.id }, ch.key);
+  }
+  function cultExApply(s, ch) {
+    const o = ch.op, me = s.cards[o.srcId];
+    const vals = [...new Set(Array.isArray(ch.items) ? ch.items.filter((x) => (ch.op.lastVals2 || []).includes(x.v)).map((x) => x.v) : [])];
+    const ids1 = o.ids1 || [], n = ids1.length;
+    if (vals.length < n) {
+      // Choix incomplet : on repose la question sans consommer l'effet.
+      addMulti(s, ch.pid, `${St().cardName(s, me)} : choisis exactement ${n} créature(s) contrôlée(s) par ${pn(s, o.p2)}`,
+        ch.items.map((x) => ({ v: x.v, key: x.key, label: x.label, sel: false })), { op: 'cultEx2', ids1, p1: o.p1, p2: o.p2, srcId: o.srcId }, ch.key);
+      return;
+    }
+    const sel2 = vals.slice(0, n), keys = [];
+    for (let i = 0; i < n; i++) {
+      const a = s.cards[ids1[i]], b = s.cards[sel2[i]];
+      if (!a || !b || a.id === b.id || zoneOf(s, a.id) !== 'battlefield' || zoneOf(s, b.id) !== 'battlefield') continue;
+      const ca = a.ctrl; a.ctrl = b.ctrl; b.ctrl = ca; keys.push(a.key, b.key);
+    }
+    L(s, ch.pid, keys.length ? `Échange culturel : ${keys.length / 2} paire(s) de créatures échangent de contrôleur.` : `§0 : aucun échange culturel.`, keys.length ? keys : [me.key], 'sys');
   }
   function forgeRun(s, it, sc, ref, ctx) {
     const ctrl = it.ctrl; const me = ctx.me;
@@ -16330,6 +16446,12 @@
               if (!embId) embId = id;
               if (tr.text) L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${tr.text.replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
             }
+            if (k === 'gainCtrl') { // Shield Broker : contrôle des cartes mémorisées tant qu'elles gardent leur marqueur bouclier
+              const ck0 = p.ForgetCounter ? ((FG_CTR[String(p.ForgetCounter).toUpperCase()] || String(p.ForgetCounter).toLowerCase())) : null;
+              const eid = 'c' + s.nextId++;
+              s.cards[eid] = { id: eid, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0, forget: p.ForgetOnMoved || undefined }, fgTrig: [], fgCont: [st], fgMem: rem.map((c) => c.id), fgCtrC: ck0 || undefined, counters: {}, mods: [], kwTemp: {} };
+              s.fgEmb = (s.fgEmb || []).concat(eid); embId = eid;
+            }
             if (k === 'reduce') { // emblème : « Artifact spells you cast cost {1} less to cast » (Saheeli, Filigree Master)
               const id = 'c' + s.nextId++;
               s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], counters: {}, mods: [], kwTemp: {} };
@@ -17364,6 +17486,11 @@
           break;
         }
         case 'RemoveFromCombat': for (const c of cards('Self').filter(onBf)) if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; for (const b in s.combat.blockers) if (s.combat.blockers[b] === c.id) delete s.combat.blockers[b]; L(s, ctrl, `§1 est retiré(e) du combat (§0).`, [me.key, c.key]); } break;
+        case 'ExchangeControlVariant': {
+          const ps = [...new Set(defd('Targeted').map((o) => o.pid).filter((q) => q && s.players[q]))];
+          if (ps.length >= 2) cultExPrompt(s, ctrl, me, ps[0], ps[1], it, me.key);
+          break;
+        }
         case 'ExchangeControl': {
           const defined = (p.Defined ? defd(p.Defined) : []).map((o) => o.card).filter(onBf);
           const picked = (p.ValidTgts ? defd('Targeted') : []).map((o) => o.card).filter(onBf);
@@ -17521,6 +17648,18 @@
         case 'MustBlock': { const att = defd(p.DefinedAttacker || 'Self').map((o) => o.card).find(Boolean) || cardOf(me.id); if (!att) break;
           for (const c of cards('Targeted').filter(onBf)) { c.mustBlock = { att: att.id, turn: s.turn ? s.turn.n : 0 }; L(s, ctrl, `§1 doit bloquer §2 ce combat si possible (§0).`, [me.key, c.key, att.key]); } break; }
         case 'GainControlVariant': { const dirC = cardOf(me.id) || me; // Homeward Path (propriétaire), Aminatou (joueur suivant dans le sens choisi)
+          if (p.ChangeController === 'Random') {
+            const ord = living(s);
+            if (!ord.length) break;
+            const assigned = all(p.AllValid).map((c) => [c, ord[Math.floor(Math.random() * ord.length)]]);
+            for (const [c, to] of assigned) {
+              if (c.ctrl === to) continue;
+              giveControl(s, c, to);
+              L(s, to, `${pn(s, to)} prend le contrôle de §1 (§0).`, [me.key, c.key]);
+            }
+            break;
+          }
+          if (p.ChangeController === 'ChooseNextPlayerInChosenDirection') { orderOfSuccession(s, ctrl, dirC, it); break; }
           for (const c of all(p.AllValid)) { let to = null;
             if (p.ChangeController === 'CardOwner') to = c.owner;
             else if (p.ChangeController === 'NextPlayerInChosenDirection' && dirC.chosenDirection) { const ord = living(s); const i = ord.indexOf(c.ctrl); if (i >= 0) to = ord[(i + (dirC.chosenDirection === 'Left' ? 1 : ord.length - 1)) % ord.length]; }
@@ -25236,6 +25375,8 @@
     L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (§0).`, [key], 'sys');
   }
   function answerMulti(s, ch, values) {
+    if (ch.op?.op === 'cultEx1') { ch.op.lastVals = values; cultExSecond(s, ch); return; }
+    if (ch.op?.op === 'cultEx2') { ch.op.lastVals2 = values; cultExApply(s, ch); return; }
     if (ch.op?.op === 'copyCastMany') { // « You may cast any number of the copies » (Wizard's Spellbook)
       for (const v of new Set(values || [])) { const cc = s.cards[v]; if (cc && zoneOf(s, v) === 'exile') cast(s, ch.pid, v, { copy: true, force: true, byEffect: true, free: true }); }
       return;
@@ -26150,6 +26291,10 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'orderSucc') {
+      if (!(ch.options || []).includes(value)) return false;
+      o.picks.push({ q: ch.pid, tp: o.tp, id: value }); orderSuccNext(s, o.ctrl, o.it, o.seq, o.picks, o.k + 1, o.dir); return true;
+    }
     if (o.op === 'putLibCost') { // coût « Put a card from your hand on top of your library » (Penance) : rappelle l'activation
       const src0 = s.cards[o.id]; if (!src0 || zoneOf(s, o.id) !== 'battlefield' || !s.players[ch.pid]) return true;
       if (!s.cards[value] || !(((s.players[ch.pid].zones || {}).hand) || []).includes(value)) return false;
@@ -29658,6 +29803,38 @@
         const want = last ? last.by : who;
         if (t.ctrl !== want && s.players[want]) { giveControl(s, t, want); L(s, want, mon ? `§0 passe sous le contrôle de ${pn(s, want)}.` : `§0 passe sous ton contrôle.`, [t.key], 'sys'); }
       }
+      // Contrôle par un effet permanent (Shield Broker) : cartes mémorisées, tant que leur marqueur est présent.
+      const activeEff = new Map();
+      for (const eid of s.fgEmb || []) {
+        const e = s.cards[eid]; if (!e || !e.fgCont || !e.fgMem) continue;
+        const st = e.fgCont.find((x) => x.Mode === 'Continuous' && /^You$/.test(x.GainControl || '') && /IsRemembered/.test(x.Affected || ''));
+        if (!st) continue;
+        if (e.emblem && e.emblem.forget === 'Battlefield') e.fgMem = e.fgMem.filter((cid) => s.cards[cid] && zoneOf(s, cid) === 'battlefield');
+        for (const cid of e.fgMem) {
+          const t = s.cards[cid]; if (!t || zoneOf(s, cid) !== 'battlefield') continue;
+          if (e.fgCtrC && !(((t.counters || {})[e.fgCtrC] || 0) > 0)) continue;
+          activeEff.set(eid + '|' + cid, { by: e.ctrl, eid });
+        }
+      }
+      for (const t of bfCards(s)) {
+        const hasEff = (t.ctrlTmp || []).some((x) => x.eff);
+        let activeForT = false; for (const k0 of activeEff.keys()) if (k0.endsWith('|' + t.id)) { activeForT = true; break; }
+        if (!hasEff && !activeForT) continue;
+        let changed = false;
+        for (let j = (t.ctrlTmp || []).length - 1; j >= 0; j--) {
+          const ent = t.ctrlTmp[j];
+          if (ent.eff && !activeEff.has(ent.eff + '|' + t.id)) { t.ctrlTmp.splice(j, 1); changed = true; }
+        }
+        for (const [k0, v] of activeEff) {
+          if (!k0.endsWith('|' + t.id)) continue;
+          if (!t.ctrlTmp) t.ctrlTmp = [];
+          let ent = t.ctrlTmp.find((x) => x.eff === v.eid);
+          if (!ent) { ent = { by: v.by, prev: t.ctrl, src: v.eid, eff: v.eid }; t.ctrlTmp.push(ent); changed = true; }
+        }
+        const last = (t.ctrlTmp || []).length ? t.ctrlTmp[t.ctrlTmp.length - 1] : null;
+        const want = last ? last.by : (t.owner && s.players[t.owner] ? t.owner : t.ctrl);
+        if (t.ctrl !== want && s.players[want]) { giveControl(s, t, want); L(s, want, `§0 passe sous le contrôle de ${pn(s, want)}.`, [t.key], 'sys'); }
+      }
     } finally { s._fgCtl = 0; }
   }
   function mindAdd(s, by, q, kind, key) { if (!s.players[q] || q === by) return; (s.mindNext = s.mindNext || []).push({ q, by, kind });
@@ -30764,10 +30941,10 @@
         // ValidTgts du nœud Forge qui décrit CHAQUE cible (Saheeli : la 2ᵉ est « un autre artefact ou créature »,
         // que targetLegal refuse parce que le texte parle d'abord d'un artefact). On l'ajoute en secours de
         // targetLegal quand le filtre du 2ᵉ nœud diffère de celui du 1ᵉʳ — jamais à sa place.
-        let fvt = [], ftw = [], sameT = false, sameC = false, perP = false, condNdS = null, mvCap = null;
+        let fvt = [], ftw = [], sameT = false, sameC = false, fSC = [], fDC = [], fSh = [], fRel = [], fExV = [], perP = false, condNdS = null, mvCap = null;
         try { const fe0 = fgEntry(s, it); const stS = fgTgtStart(s, it, fe0); let nd = stS ? stS.nd : (fe0 && fgNode(fe0.sc, fe0.ref)), seen = 0, guard = 0; condNdS = nd;
           if (nd && fe0 && nd.MaxTotalTargetCMC != null) { const cc0 = s.cards[it.srcId] || s.cards[it.cardId] || null; const vc = fgAmount(s, it, fe0.sc, String(nd.MaxTotalTargetCMC), { me: cc0, src: cc0, lki: a.targets || [], ti: 0 }); if (vc > 0) mvCap = vc; }
-          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : fgTmax(s, it, fe0.sc, nd); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetsWithSameController === 'True') sameC = true; if (nd.TargetsForEachPlayer === 'True') perP = true; }
+          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : fgTmax(s, it, fe0.sc, nd); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); fSC[j] = nd.TargetsWithSameCardType === 'True'; fDC[j] = nd.TargetsWithDifferentControllers === 'True'; fSh[j] = nd.TargetsWithSharedCardType ? { from: String(nd.TargetsWithSharedCardType), types: nd.TargetsWithSharedTypes ? String(nd.TargetsWithSharedTypes).split(',').map((x) => x.trim()).filter(Boolean) : null } : null; fRel[j] = nd.TargetsWithRelatedProperty ? String(nd.TargetsWithRelatedProperty) : null; fExV[j] = nd.AB === 'ExchangeControlVariant' || nd.SP === 'ExchangeControlVariant' || nd.DB === 'ExchangeControlVariant'; } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetsWithSameController === 'True') sameC = true; if (nd.TargetsForEachPlayer === 'True') perP = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
         // Chaîne « jusqu'à une cible par nœud » (fgOptChain) : chaque cible doit correspondre à un nœud encore libre
         // (son filtre et sa zone), et la liste est réordonnée dans l'ordre des nœuds — forgeRun consomme les cibles
@@ -30840,6 +31017,23 @@
           const ownC = (x) => { const c = x && x.id && s.cards[x.id]; if (!c) return null; const z = zoneOf(s, c.id); return (z === 'graveyard' || z === 'hand' || z === 'library' || z === 'exile') ? (c.owner || c.ctrl) : c.ctrl; };
           const os = list.map(ownC).filter((v) => v != null);
           if (os.length > 1 && new Set(os).size > 1) { warn(s, pid, `Les cibles de §0 doivent toutes appartenir au même joueur.`, [it.key]); return false; }
+        }
+        // Restrictions de paire des échanges de contrôle : même type de carte (Shifting Loyalties, Role Reversal),
+        // partage d'un type avec la première cible (Legerdemain, Gauntlets of Chaos), contrôleurs différents
+        // (Kitsune), valeur de mana croissante (Puca's Mischief), cibles-joueurs distinctes (Échange culturel).
+        if (list.length > 1) {
+          const csP = list.map((x) => x && x.id && s.cards[x.id]);
+          for (let ki = 1; ki < list.length; ki++) {
+            const cA = csP[0], cB = csP[ki];
+            if (fSC[ki] && cA && cB && !shareCardType(s, cA, cB)) { warn(s, pid, `§0 et §1 ne partagent aucun type de carte : ce n'est pas une paire légale.`, [cA.key, cB.key]); return false; }
+            if (fDC[ki] && cA && cB && cA.ctrl === cB.ctrl) { warn(s, pid, `Les cibles de §0 doivent être contrôlées par des joueurs différents.`, [it.key]); return false; }
+            if (fSh[ki] && cB) {
+              const refC = fSh[ki].from === 'TriggeredCard' ? (s.cards[it.ctxId] || cA) : cA;
+              if (refC && !shareCardType(s, refC, cB, fSh[ki].types)) { warn(s, pid, `§0 ne partage pas le type requis avec §1.`, [cB.key, refC.key]); return false; }
+            }
+            if (fRel[ki] === 'LECMC' && cA && cB && mvOf(s, cB) > mvOf(s, cA)) { warn(s, pid, `§0 a une valeur de mana supérieure à celle de §1.`, [cB.key, cA.key]); return false; }
+            if (fExV[ki] && list[0] && list[0].pid && list[ki] && list[ki].pid && list[ki].pid === list[0].pid) { warn(s, pid, `Les joueurs ciblés par §0 doivent être différents.`, [it.key]); return true; }
+          }
         }
         // Multi-cible obligatoire (601.2c) : « Move a counter … onto a second target permanent » ne se résout pas
         // avec une seule cible (sinon l'effet ne fait rien et se termine en « ✋ à faire à la main »). Tant que le
