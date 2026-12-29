@@ -8,7 +8,7 @@
   // Les sièges ajoutés recevaient les premières cases : le 3e joueur héritait du taupe et le 4e du sable,
   // d'où des plateaux qui paraissaient « sans couleur ».
   const COLORS = ['#CE8B5C', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#D6C36B', '#5DB36B', '#FF69B4',
-    '#7DD3FC', '#5f8fb0', '#8a5a8f', '#A0522D', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
+    '#7DD3FC', '#5f8fb0', '#8a5a8f', '#9E5D3B', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
   // Couleur attribuée d'office à un siège qui n'en choisit pas : uniquement des teintes franches.
   // Les tons neutres du nuancier (taupe, sable, gris-vert) restaient collés au 3e et au 4e joueur,
   // dont le plateau paraissait alors « de couleur neutre ».

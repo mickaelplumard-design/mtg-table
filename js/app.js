@@ -626,15 +626,15 @@
   // Palette rangée par teinte (du marron à l'orange, puis le beige et le jaune, les bleus-verts, les
   // bleus, les violets, le rose et le rouge). Le blanc et le gris ne ressortaient pas sur le fond sombre :
   // remplacés par un rouge et un bleu ciel. Les 4 teintes en plus servent aux sièges du salon.
-  const HOME_ROW = ['#A0522D', '#CE8B5C', '#8B7D6B', '#E8D5A9', '#D6C36B', '#5DB36B', '#00C8B4',
+  const HOME_ROW = ['#9E5D3B', '#CE8B5C', '#8B7D6B', '#E8D5A9', '#D6C36B', '#5DB36B', '#00C8B4',
     '#7DD3FC', '#2F6BFF', '#B39DFF', '#FF69B4', '#E5484D'];
   // Même ordre que le nuancier du moteur : les teintes franches d'abord (voir COLORS dans state.js).
   const HOME_COLORS = ['#CE8B5C', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#D6C36B', '#5DB36B', '#FF69B4',
-    '#7DD3FC', '#5f8fb0', '#8a5a8f', '#A0522D', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
+    '#7DD3FC', '#5f8fb0', '#8a5a8f', '#9E5D3B', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
   // Palette du menu ⚙ : les 12 teintes du salon puis les 4 teintes de sièges, toutes sur une ligne.
   const MENU_COLORS = HOME_ROW.concat(HOME_COLORS.filter((c) => !HOME_ROW.includes(c)));
   // Anciennes teintes du nuancier remplacées (orange vif, jaune vif, violet vif).
-  const PALETTE_REMAP = { '#FF8000': '#CE8B5C', '#FFD700': '#D6C36B', '#7F00FF': '#5DB36B' };
+  const PALETTE_REMAP = { '#FF8000': '#CE8B5C', '#FFD700': '#D6C36B', '#7F00FF': '#5DB36B', '#A0522D': '#9E5D3B' };
   try {
     const acc = LS.get('mt.accent', '');
     if (acc && PALETTE_REMAP[String(acc).toUpperCase()]) LS.set('mt.accent', PALETTE_REMAP[String(acc).toUpperCase()]);
@@ -2071,7 +2071,7 @@
   let lastRoomCode = '';
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
-  const NAME_COLORS = ['#A0522D', '#CE8B5C', '#8B7D6B', '#E8D5A9', '#D6C36B', '#5DB36B', '#9a9a5f', '#00C8B4', '#7DD3FC',
+  const NAME_COLORS = ['#9E5D3B', '#CE8B5C', '#8B7D6B', '#E8D5A9', '#D6C36B', '#5DB36B', '#9a9a5f', '#00C8B4', '#7DD3FC',
     '#5f8fb0', '#2F6BFF', '#B39DFF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#E5484D'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
