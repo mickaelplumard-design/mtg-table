@@ -3591,10 +3591,17 @@
   // En partie ou dans un deck ouvert, l'illustration propre au deck passe avant la référence.
   const artOf = (pid, key) => {
     const p = V && V.players[pid];
-    const ov = artOverrideDeck(contexteDeckArt(), key);
-    if (ov !== undefined) { if (ov) return ov; }
-    else { const cl = artCloud(key); if (cl) return cl; }
-    return (p && p.arts && p.arts[key]) || null;
+    // L'état de la partie porte l'illustration envoyée par le PROPRIÉTAIRE de la carte : elle est
+    // la même pour tout le monde (ex. Jambières d'éclair de Kuja en Yugi-Oh, même vu du siège J2).
+    if (p && p.arts && p.arts[key]) return p.arts[key];
+    const mien = !pid || pid === PID;
+    // Mes illustrations de deck/référence ne s'appliquent qu'à MES cartes, jamais à celles d'un autre joueur.
+    if (mien) {
+      const ov = artOverrideDeck(contexteDeckArt(), key);
+      if (ov !== undefined) { if (ov) return ov; }
+      else { const cl = artCloud(key); if (cl) return cl; }
+    }
+    return null;
   };
   // Table des illustrations effectives du deck en cours de partie (clé = identifiant de carte du deck).
   function artsPourPartie(deckId) {
@@ -4991,7 +4998,8 @@
       const plan = chk.plan;
       if (plan.life || chk.convoke || chk.delve) return false;
       const use = [...new Set([...(plan.taps || []), ...(plan.sacs || [])])];
-      if (!use.length) return false;
+      // Déjà assez de mana dans la réserve (ex. terrain engagé à la main) : rien à choisir.
+      if (!use.length) return true;
       const ids = ((R().paySources && R().paySources(sh, pid)) || []).map((x) => x.id);
       for (const s of use) {
         const allowed = ids.filter((x) => x !== s);
