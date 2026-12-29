@@ -808,7 +808,7 @@ html.touch #gamebody .board { margin: var(--g, 6px); }
   background: none; border: 0; border-radius: 0; padding: 0; font-size: 12px; z-index: 4; }
 #handCards .costbadge .pip.sym { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.9)); }
 #handCards .costbadge .altpv { text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-#handCards { flex: 1; display: flex; align-items: flex-end; justify-content: safe center; min-width: 0; overflow-x: auto; overflow-y: visible; padding: 8px 10px 6px;
+#handCards { flex: 1; display: flex; align-items: flex-end; justify-content: safe center; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 18px 10px 6px;
   border-radius: 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--panelf); scrollbar-width: thin; scrollbar-color: #4a5568 transparent; }
 #handCards::-webkit-scrollbar { height: 10px; }
 #handCards::-webkit-scrollbar-track { background: transparent; }

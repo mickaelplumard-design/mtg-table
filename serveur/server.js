@@ -1224,7 +1224,7 @@ function commandants(st) {
     });
     const pv = (p.life !== undefined && p.life !== null && p.life !== '') ? Number(p.life) : (Number(st.startLife) || 40);
     return { n: String(p.name || ''), c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
-      k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: String(p.color || ''), pv: Number.isFinite(pv) ? pv : 40 };
+      k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), d: String(d.id || ''), col: String(p.color || ''), pv: Number.isFinite(pv) ? pv : 40 };
   }).filter((x) => x.n);
 }
 

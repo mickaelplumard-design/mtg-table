@@ -1014,7 +1014,7 @@
   let roomTips = new Map();
   let roomTipEl = null, roomTipCode = '', roomTipShowT = null, roomTipHideT = null;
   const roomStateCache = new Map();
-  function tipArt(k, i) { try { return artResolue(k || '', i || ''); } catch (e) { return i || ''; } }
+  function tipArt(k, i, deckId) { try { return artResolue(k || '', i || '', deckId || ''); } catch (e) { return i || ''; } }
   function roomTipPlayers(pl, names, cols) {
     const list = Array.isArray(pl) && pl.length ? pl : (Array.isArray(names) ? names : []).map((n) => ({ n, c: '' }));
     return list.filter((x) => x && x.n).map((x) => {
@@ -1022,7 +1022,10 @@
       const ks = Array.isArray(x.ks) && x.ks.length ? x.ks.slice() : (x.k ? [x.k] : []);
       const is = Array.isArray(x.is) ? x.is.slice() : (x.i ? [x.i] : []);
       const cmds = [];
-      for (let i = 0; i < Math.max(ks.length, is.length); i++) { const im = tipArt(ks[i] || '', is[i] || ''); if (im) cmds.push(im); }
+      for (let i = 0; i < Math.max(ks.length, is.length); i++) {
+        const im = x.d ? tipArt(ks[i] || '', is[i] || '', x.d) : (artUniqDeck(ks[i]) || tipArt(ks[i] || '', is[i] || ''));
+        if (im) cmds.push(im);
+      }
       const pv = (x.pv !== undefined && x.pv !== null && x.pv !== '') ? Number(x.pv) : null;
       const bf = Array.isArray(x.bf) ? x.bf.filter(Boolean) : null;
       return { n: x.n, c, pv: Number.isFinite(pv) ? pv : null, cmds, bf };
@@ -1040,7 +1043,7 @@
       if (!keys.length) for (const e of (d.cmds || [])) if (e && e.key) add(e.key);
       const cmds = keys.map((k) => {
         const ent = (st.db || {})[k] || (d.db || {})[k] || {};
-        return ent.img || ent.imgSmall || tipArt(k, '');
+        return ((d.id && ((artOverrideDeck(d.id, k) || {}).img)) || ent.img || ent.imgSmall || tipArt(k, '', d.id || ''));
       }).filter(Boolean);
       const bf = [];
       for (const cid of ((p.zones && p.zones.battlefield) || [])) {
@@ -1245,7 +1248,7 @@
           const ent = (st.db && st.db[k]) || (d.db && d.db[k]) || (Array.isArray(d.cards) ? d.cards.find((e) => e && e.key === k) : null) || {};
           return ent.img || artResolue(k || '', '');
         };
-        return { keys, imgs: keys.map(img) };
+        return { keys, imgs: keys.map(img), deckId: (p.deck && p.deck.id) || '' };
       } catch (e) { return null; }
     };
     const plTxtGame = (r) => {
@@ -1261,12 +1264,13 @@
         const sv = (keys.length < 2 || !imgs.some(Boolean)) ? cmdsDuSave(r.code, x.n) : null;
         if (sv && sv.keys.length > keys.length) { keys = sv.keys.slice(); imgs = sv.imgs.slice(); }
         const nDots = Math.max(keys.length, imgs.length, 1);
+        const dk = String(x.d || (sv && sv.deckId) || '');
         let dots = '';
         for (let i = 0; i < nDots; i++) {
           const key = keys[i] || '';
-          let art = artResolue(key, imgs[i] || '');
+          let art = dk ? artResolue(key, imgs[i] || '', dk) : (artUniqDeck(key) || artResolue(key, imgs[i] || ''));
           if (!art && sv && sv.keys[i] === key && sv.imgs[i]) art = sv.imgs[i];
-          if (!art && i === 0 && !key && imgs[0]) art = artResolue('', imgs[0]);
+          if (!art && i === 0 && !key && imgs[0]) art = artResolue('', imgs[0], dk);
           dots += cmdDot(cs[i] || '', art, key);
         }
         return `<span class="plg">${dots}<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span></span>`;
@@ -1285,7 +1289,7 @@
       const infos = keys.map((k) => {
         const ent = (st.db || {})[k] || (d.db || {})[k] || {};
         const dc = (Array.isArray(d.cards) ? d.cards.find((x) => x && x.key === k) : null) || null;
-        const img = (ent && ent.img) || (dc && dc.img) || artResolue(k, '');
+        const img = (d.id && ((artOverrideDeck(d.id, k) || {}).img)) || (ent && ent.img) || (dc && dc.img) || artResolue(k, '', d.id || '');
         const raw = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
         const ci = typeof raw === 'string' ? raw : (Array.isArray(raw) ? raw.join('') : '');
         return { k, i: img, c: ci };
@@ -1299,7 +1303,7 @@
       }
       const pv = (p.life !== undefined && p.life !== null && p.life !== '') ? Number(p.life) : (Number(st.startLife) || 40);
       return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
-        k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '', pv: Number.isFinite(pv) ? pv : 40, bf };
+        k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), d: (d.id || ''), col: p.color || '', pv: Number.isFinite(pv) ? pv : 40, bf };
     }).filter((x) => x.n));
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
@@ -3331,7 +3335,24 @@
     }
     return artKeyByImg.get(sansVersion(img)) || '';
   }
-  function artResolue(k, i) {
+  // Anciennes annonces sans identifiant de deck : illustration de deck si elle est unique pour cette carte.
+  function artUniqDeck(key) {
+    if (!key) return '';
+    const ck = cleArt(key); let img = '';
+    for (const did in DARTS) {
+      const m = DARTS[did]; if (!m || typeof m !== 'object') continue;
+      const a = m[ck] || m[key]; if (!a || !a.img) continue;
+      if (img && img !== a.img) return '';
+      img = a.img;
+    }
+    return img;
+  }
+  function artResolue(k, i, deckId) {
+    // Illustration choisie pour ce deck (ex. Kuja version Yu-Gi-Oh) : prioritaire sur la carte générique.
+    if (k && deckId) {
+      const ov = artOverrideDeck(deckId, k);
+      if (ov !== undefined) return (ov && ov.img) || i || '';
+    }
     const cl = k && artCloud(k); if (cl && cl.img) return cl.img;
     const k2 = k || keyOfArt(i);
     const cl2 = k2 && artCloud(k2); if (cl2 && cl2.img) return cl2.img;
@@ -6113,19 +6134,23 @@
   function masquerApercu() { annulerFermetureApercu(); clearTimeout(zoomT); zoomFor = null; zoomEl.hidden = true; zoomCopyEl.hidden = true; }
   // Quitter une carte (bord, intervalle entre deux cartes) : laisser un court délai avant de
   // refermer, sinon le moindre tremblement du curseur masque puis rouvre l'aperçu en boucle.
+  function apercuProche(marge) {
+    const f = zoomFor; if (!f || !f.isConnected) return false;
+    const r = f.getBoundingClientRect();
+    return !!(r.width && r.height && lastMouse.x >= r.left - marge && lastMouse.x <= r.right + marge
+      && lastMouse.y >= r.top - marge && lastMouse.y <= r.bottom + marge);
+  }
   function fermerApercuDiffere() {
     annulerFermetureApercu();
     zoomCloseT = setTimeout(() => {
       zoomCloseT = null;
-      const f = zoomFor; if (!f) return;
-      if (!f.isConnected) { masquerApercu(); return; }
-      // Le curseur est resté au bord ou dans l'intervalle entre deux cartes (à moins de 24 px) :
-      // on garde l'aperçu au lieu de le fermer puis de le rouvrir au pixel près.
-      const r = f.getBoundingClientRect(), m = 24;
-      if (r.width && r.height && lastMouse.x >= r.left - m && lastMouse.x <= r.right + m
-          && lastMouse.y >= r.top - m && lastMouse.y <= r.bottom + m) return;
+      if (!zoomFor) return;
+      if (!zoomFor.isConnected) { masquerApercu(); return; }
+      // Le curseur est resté au bord ou dans l'intervalle entre deux cartes : on garde l'aperçu
+      // pour ne pas le fermer puis le rouvrir au pixel près.
+      if (apercuProche(12)) return;
       masquerApercu();
-    }, 200);
+    }, 120);
   }
   function zoomImg(card) {
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
@@ -6212,7 +6237,13 @@
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     // Bord de carte / entre deux cartes : la souris quitte brièvement la carte. On garde l'aperçu
     // un instant au lieu de le masquer puis le rouvrir (c'était le clignotement de la grande image).
-    if (!card) { if (zoomFor) fermerApercuDiffere(); return; }
+    if (!card) {
+      if (!zoomFor) return;
+      // Sortie franche de la carte : l'aperçu disparaît tout de suite. Seule une sortie de quelques
+      // pixels (bord, intervalle entre deux cartes) attend un court instant pour éviter le clignotement.
+      if (!apercuProche(12)) { masquerApercu(); return; }
+      fermerApercuDiffere(); return;
+    }
     annulerFermetureApercu();
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT);
