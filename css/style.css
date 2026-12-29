@@ -611,6 +611,7 @@ button.disabled { opacity: .55; }
    l'échelle ne passe pas par la mise en page : rien n'est recalculé pendant le pincement. */
 .bfin { position: absolute; inset: 2px; transform-origin: 0 0; transform: translate(var(--panx, 0px), var(--pany, 0px)) scale(var(--zoom, 1)); }
 .bf.drop, .pile.drop, #handBar.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
+.bf .card.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .zcol { --pw: calc(var(--cw) * var(--zoom, 1)); display: grid; grid-template-columns: repeat(2, var(--pw)); grid-auto-rows: calc(var(--pw) * 1.396); gap: 4px; padding: 4px; background: #0003; flex: none; overflow: hidden; align-content: start; align-content: start; }
 .pile { position: relative; width: 100%; height: calc(var(--pw) * 1.396); border: 1px dashed #ffffff22; border-radius: 6px; flex: none; cursor: pointer; }
 /* Flèche au bord gauche du bloc des piles : elle replie complètement les 4 pastilles (bibliothèque,

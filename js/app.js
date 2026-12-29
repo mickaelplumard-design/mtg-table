@@ -336,7 +336,16 @@
     try { if (V && V.phase === 'game' && !$('#game').hidden) renderGame(); } catch (err) { /* ignore */ }
   }
   const mindWrap = (a) => (MIND_AS && PID === MIND_AS && a ? Object.assign({ as: MIND_AS }, a) : a);
-  const act = (a0) => { const a = mindWrap(a0); if (V && V.mind && V.mind.active && V.mind.q === PID && !MIND_AS && a && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { toast('Un autre joueur prend tes décisions en ce moment.'); return; } return actRaw(a); };
+  let pendingAutoTarget = null; // cible choisie par glisser-déposer (équipement ou aura), appliquée dès que la pile demande sa cible
+  const act = (a0) => {
+    let a = mindWrap(a0);
+    if (a && (a.type === 'cast' || a.type === 'activate')) {
+      if (a.autoTargetId != null) { pendingAutoTarget = { cardId: a.id, targetId: a.autoTargetId, until: Date.now() + 15000 }; a = Object.assign({}, a); delete a.autoTargetId; }
+      else pendingAutoTarget = null;
+    }
+    if (V && V.mind && V.mind.active && V.mind.q === PID && !MIND_AS && a && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { toast('Un autre joueur prend tes décisions en ce moment.'); return; }
+    return actRaw(a);
+  };
   const MANUAL_EXCL = ['pass', 'skipTurn', 'undo', 'undoAnswer', 'chat'];
   const actRaw = (a) => {
     // Spectateur : on regarde, on ne joue pas (les cartes ne doivent pas répondre au clic ni au glisser)
@@ -5988,6 +5997,16 @@
     const optionalT = /\bup to (?:one|two|three|\w+) target|any number of (?:other )?target/i.test(tx);
     targeting = { sid: it.sid, n: it.nT || 1, list: [], name: cname(it.key), onlySpell: /copy target (?:instant or sorcery |instant |sorcery )?spell/i.test(tx),
       retarget: !!it.retarget, mandatory: !it.retarget && !optionalT && (it.nT || 1) > 0 };
+    // Glisser-déposer sur une créature : si la cible choisie est légale, on la valide tout de suite.
+    const pa = pendingAutoTarget;
+    if (pa && pa.cardId === (it.cardId || it.srcId) && it.ctrl === PID) {
+      pendingAutoTarget = null;
+      if (Date.now() <= pa.until) {
+        let cand = null;
+        try { cand = (MT.Rules.tgtCands(V, PID, it.sid, []) || []).find((x) => x && x.id === pa.targetId); } catch (e) { cand = null; }
+        if (cand) { targeting.list = [cand]; finishTargets(true); return; }
+      }
+    }
     renderGame();
     openModal({ type: 'targets' }); // fenêtre des cibles (elle s'impose, même si une autre était ouverte)
   }
@@ -6954,16 +6973,37 @@
     drag.ghost.style.top = (drag.gy + e.clientY - drag.sy) + 'px';
     const t = dropTarget(e);
     if (t !== drag.over) { if (drag.over) drag.over.classList.remove('drop'); drag.over = t; if (t) t.classList.add('drop'); }
+    // Survol d'une créature avec un équipement (plateau) ou une aura (main) : montrer la cible.
+    const cv = dropCardAt(e, drag);
+    if (cv !== drag.cover) { if (drag.cover) drag.cover.classList.remove('drop'); drag.cover = cv; if (cv) cv.classList.add('drop'); }
   });
   // Geste repris par le navigateur (pincement à deux doigts…) : on abandonne le glisser en cours
   function cancelDrag() {
     if (!drag) return; const d = drag; drag = null;
     document.body.classList.remove('drag-spell');
     if (d.over) d.over.classList.remove('drop');
+    if (d.cover) d.cover.classList.remove('drop');
     if (d.ghost) { d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging'); }
   }
   document.addEventListener('pointercancel', cancelDrag);
   function dropTarget(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? el.closest('[data-zone]') : null; }
+  // Carte-créature sous le pointeur pour un équipement glissé depuis le plateau ou une aura glissée depuis la main.
+  function dropCardAt(e, d) {
+    if (!d || !V || !d.from) return null;
+    const fz = d.from.dataset.zone, c = V.cards[d.id]; if (!c) return null;
+    if (fz !== 'battlefield' && fz !== 'hand') return null;
+    const ty = String((DB[c.key] || {}).type || (R().info(DB, c).type || ''));
+    const eq = fz === 'battlefield' && c.ctrl === PID && /\bEquipment\b/i.test(ty);
+    const aura = fz === 'hand' && /\bAura\b/i.test(ty);
+    if (!eq && !aura) return null;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const ce = el && el.closest('.card[data-id]');
+    if (!ce || ce.dataset.id === d.id) return null;
+    const z = ce.closest('[data-zone]'); if (!z || z.dataset.zone !== 'battlefield') return null;
+    const tc = V.cards[ce.dataset.id]; if (!tc || !R().isCreature(DB, tc)) return null;
+    if (eq && tc.ctrl !== PID) return null;
+    return ce;
+  }
   // Position du coin haut-gauche de la carte lâchée, en coordonnées du plateau (0..1).
   function dropPos(t, e, d) {
     const r = (t.querySelector('.bfin') || t).getBoundingClientRect();
@@ -6989,11 +7029,27 @@
       if (e.pointerType === 'touch' && touchTap(d, e)) return; clickCard(d.id, d.from, e); return;
     }
     d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging'); document.body.classList.remove('drag-spell');
+    if (d.cover) d.cover.classList.remove('drop');
     const t = dropTarget(e);
     if (!t) return;
     const zone = t.dataset.zone, pid = t.dataset.pid;
     const fromZone = d.from && d.from.dataset.zone;
     const inGame = V.turn && V.turn.step !== 'mulligan';
+    // Glisser un équipement du plateau ou une aura de la main sur une créature :
+    // équiper (en payant le coût) ou lancer l'aura en ciblant cette créature.
+    const cibleEl = dropCardAt(e, d);
+    if (cibleEl && inGame) {
+      const cibleId = cibleEl.dataset.id; const c = V.cards[d.id]; const ty = String((DB[c.key] || {}).type || (R().info(DB, c).type || ''));
+      if (fromZone === 'battlefield' && /\bEquipment\b/i.test(ty)) {
+        const idx = (R().info(DB, c).acts || []).findIndex((ab) => ab && ab.equip);
+        if (idx >= 0) {
+          const chk = R().activateCheck(shim(), PID, d.id, idx, {});
+          if (!chk.ok) { toast(chk.why); return; }
+          act({ type: 'activate', id: d.id, idx, autoTargetId: cibleId }); return;
+        }
+      }
+      if (fromZone === 'hand' && /\bAura\b/i.test(ty)) { tryCast(d.id, { autoTargetId: cibleId }); return; }
+    }
     // Trier sa main : glisser une carte à gauche / à droite dans la main
     if (fromZone === 'hand' && zone === 'hand' && e.pointerType === 'touch') return; // au doigt : on fait défiler, on ne réordonne pas
     if (fromZone === 'hand' && zone === 'hand') {
