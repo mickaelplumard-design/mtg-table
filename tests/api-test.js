@@ -316,6 +316,39 @@ test('bibliothèque : la version récente gagne et l’auteur d’un deck ne cha
   assert.equal(d.name, 'Ayula');
 });
 
+test('un alias de joueur fusionne stats, historique, session et decks', async () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const d = new DatabaseSync(path.join(DIR, 'test.db'));
+  d.prepare('INSERT OR REPLACE INTO player_aliases (avant, apres, at) VALUES (?, ?, ?)').run('ancienpseudo', 'Toto', Date.now());
+  d.close();
+  const r = await post({ key: 'ALIAS:1:1', code: 'ALIAS', t: Date.now(), p: ['AncienPseudo', 'Zoe'], w: 'AncienPseudo', d: { AncienPseudo: 'Vieux deck', Zoe: 'Deck de Zoe' } });
+  assert.equal(r.status, 200);
+  const j = await (await fetch(U + '/api/stats?days=7')).json();
+  assert.equal(j.pstats.AncienPseudo, undefined);
+  assert.equal(j.pstats.Toto.g, 1);
+  assert.equal(j.pstats.Toto.w, 1);
+  assert.deepEqual(j.pstats.Toto.vs.Zoe, { w: 1, l: 0, d: 0 });
+  const h = j.hist.find((x) => x.p.includes('Toto') && x.p.includes('Zoe'));
+  assert.deepEqual(h.p, ['Toto', 'Zoe']);
+  assert.equal(h.w, 'Toto');
+  assert.equal(h.d.Toto, 'Vieux deck');
+  await send('/api/decks', { decks: [{ id: 'ALIASDECK', v: 1, name: 'Deck alias', author: 'AncienPseudo', cards: [], db: {} }] });
+  const decks = (await (await fetch(U + '/api/decks')).json()).decks;
+  assert.equal(decks.find((x) => x.id === 'ALIASDECK').author, 'Toto');
+  const sess = await fetch(U + '/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'AncienPseudo', color: '#123456' }) });
+  assert.equal((await sess.json()).name, 'Toto');
+});
+
+test('renommer un deck garde ses parties dans les statistiques', async () => {
+  const author = 'RenD', ancien = 'Ancien nom', nouveau = 'Nouveau nom';
+  await send('/api/decks', { decks: [{ id: 'REN1', v: 1, name: ancien, author, cards: [{ key: 'k1', n: 1 }], db: {} }] });
+  await post({ key: 'REN:1:1', code: 'REN', t: Date.now(), p: [author, 'Zoe'], w: author, d: { [author]: ancien, Zoe: 'Deck de Zoe' } });
+  await send('/api/decks', { decks: [{ id: 'REN1', v: 2, name: nouveau, author, cards: [{ key: 'k1', n: 1 }], db: {} }] });
+  const j = await (await fetch(U + '/api/stats?days=7')).json();
+  const h = j.hist.find((x) => x.p.includes(author) && x.p.includes('Zoe'));
+  assert.equal(h.d[author], nouveau);
+});
+
 test('signalements de bug et de cartes enregistrés en base', async () => {
   const r1 = await send('/api/bug', { pseudo: 'Micka', desc: 'Le bouton ne répond pas', ctx: 'écran jeu' });
   assert.equal(r1.status, 200);

@@ -119,6 +119,12 @@ db.exec(`
     prefs      TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  -- Alias de joueurs : un ancien pseudo est rattache au pseudo canonique (stats, parties, decks).
+  CREATE TABLE IF NOT EXISTS player_aliases (
+    avant TEXT PRIMARY KEY,
+    apres TEXT NOT NULL,
+    at    INTEGER NOT NULL
+  );
 `);
 
 // Proprietaire d'une sauvegarde (cookie mtg_uid) : ajoutee apres coup, bases existantes comprises
@@ -951,6 +957,13 @@ const REMPLACEMENT_COULEUR = { '#FF8000': '#CE8B5C', '#FFD700': '#D6C36B', '#7F0
 // Meme normalisation que le client (pubKey/norm) : minuscules, sans accents, sans « (admin) ».
 const cleJoueur = (n) => String(n || '').trim().replace(/\s*\(admin\)\s*$/i, '').trim()
   .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Un ancien pseudo (alias) est toujours ramene au pseudo canonique : « Aliababoua » -> « Alisson ».
+const selAlias = db.prepare('SELECT apres FROM player_aliases WHERE avant = ?');
+const canonNom = (n) => {
+  const s = String(n == null ? '' : n).trim();
+  if (!s) return s;
+  try { const r = selAlias.get(cleJoueur(s)); return r && r.apres ? String(r.apres) : s; } catch (e) { return s; }
+};
 function noterCouleur(n, color, at) {
   const nom = String(n || '').replace(/\s*\(admin\)\s*$/i, '').trim().replace(/\s+/g, ' ').slice(0, 30);
   const key = cleJoueur(nom);
@@ -1011,7 +1024,7 @@ function lirePartie(b, now) {
   const t = Number(b.t);
   if (!Number.isFinite(t) || t < now - 3 * 365 * 864e5 || t > now + 864e5) return { err: 'date invalide' };
   if (!Array.isArray(b.p) || b.p.length < 2 || b.p.length > 6) return { err: '2 à 6 joueurs attendus' };
-  const players = b.p.map((n) => champ(n, 30));
+  const players = b.p.map((n) => canonNom(champ(n, 30)));
   if (players.some((n) => n.length < 2)) return { err: 'pseudo invalide' };
   if (new Set(players).size !== players.length) return { err: 'pseudo en double' };
   // Les parties solos (Joueur 2/J3 ou sièges locaux « (2) ») ne comptent pas dans les statistiques.
@@ -1019,15 +1032,16 @@ function lirePartie(b, now) {
   // Noms qui existent deja sur Object.prototype : les accepter polluait l'agregation des stats
   const RESERVES = new Set(['__proto__', 'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty', 'isprototypeof']);
   if (players.some((n) => RESERVES.has(n.toLowerCase()))) return { err: 'pseudo reserve' };
-  const winner = b.w == null ? null : (champ(b.w, 30) || null);
+  const winner = b.w == null ? null : (canonNom(champ(b.w, 30)) || null);
   if (winner && !players.includes(winner)) return { err: 'vainqueur hors de la table' };
   const decks = {};
-  for (const [n, d] of Object.entries(b.d && typeof b.d === 'object' ? b.d : {})) {
+  for (const [n0, d] of Object.entries(b.d && typeof b.d === 'object' ? b.d : {})) {
+    const n = canonNom(n0);
     if (players.includes(n)) decks[n] = champ(d, 60) || 'deck non enregistré';
   }
   const couleurs = {};
   for (const [n0, c0] of Object.entries(b.c && typeof b.c === 'object' && !Array.isArray(b.c) ? b.c : {})) {
-    const n = champ(n0, 30), c = String(c0 || '').trim();
+    const n = canonNom(champ(n0, 30)), c = String(c0 || '').trim();
     if (players.includes(n) && COULEUR_OK.test(c)) couleurs[n] = c;
   }
   return { ok: { key, code: champ(b.code, 12) || null, t: Math.round(t), players, winner, decks, couleurs } };
@@ -1095,10 +1109,14 @@ function agreger(lignes) {
     try { players = JSON.parse(g.players); decks = JSON.parse(g.decks); } catch (e) { continue; }
     if (!Array.isArray(players) || players.length < 2) continue;
     if (players.some(nomSeatSolo)) continue; // parties solo : jamais dans les stats
+    players = [...new Set(players.map(canonNom))]; // alias rattaches au pseudo canonique, sans doublon
+    if (players.length < 2) continue;
     if (decks && typeof decks === 'object' && !Array.isArray(decks)) {
-      for (const n of Object.keys(decks)) decks[n] = nomDeckFr(decks[n]);
+      const nd = {};
+      for (const n of Object.keys(decks)) nd[canonNom(n)] = nomDeckFr(decks[n]);
+      decks = nd;
     }
-    const w = g.winner || null;
+    const w = g.winner ? canonNom(g.winner) : null;
     hist.push({ t: g.played_at, p: players, w, d: decks });
     for (const me of players) {
       const r = pstats[me] || (pstats[me] = { g: 0, w: 0, l: 0, d: 0, vs: Object.create(null) });
@@ -1309,7 +1327,7 @@ const traiter = async (req, res) => {
     const actuel = biscuit(req, 'mtg_uid');
     if (req.method === 'GET') {
       const u = actuel ? getUser.get(actuel) : null;
-      return envoyer(res, 200, { ok: true, connu: !!u, name: u ? u.name : null, color: (u && u.color) || null });
+      return envoyer(res, 200, { ok: true, connu: !!u, name: u ? canonNom(u.name) : null, color: (u && u.color) || null });
     }
     if (req.method === 'DELETE') {
       // Déconnexion : on efface le cookie et la fiche — le prochain chargement redemande le pseudo
@@ -1320,7 +1338,7 @@ const traiter = async (req, res) => {
     if (req.method === 'POST') {
       let b;
       try { b = JSON.parse(await corps(req)); } catch (e) { return refus(res, e); }
-      const name = champ(b && b.name, 30);
+      const name = canonNom(champ(b && b.name, 30));
       if (name.length < 2) return envoyer(res, 400, { ok: false, err: 'pseudo trop court' });
       const color = b && b.color ? String(b.color).trim() : '';
       if (color && !COULEUR_OK.test(color)) return envoyer(res, 400, { ok: false, err: 'couleur invalide' });
@@ -1481,6 +1499,7 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
       if (/^test[-_]/i.test(d.id)) continue;
       // Un deck vivant doit avoir sa liste et ses fiches ; une suppression n'a que l'identifiant
       if (!d.deleted && (!Array.isArray(d.cards) || !d.db || typeof d.db !== 'object')) continue;
+      if (d.author) d.author = canonNom(champ(d.author, 40)) || d.author;
       const json = JSON.stringify(d);
       if (json.length > MAX_DECK) continue;
       const oldRow = getDeck.get(d.id);
@@ -1495,7 +1514,7 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
 
   if (req.method === 'GET' && url.pathname === '/api/decks') {
     const out = [];
-    for (const r of listDecks.all()) { try { out.push(JSON.parse(r.json)); } catch (e) { /* ligne illisible : ignoree */ } }
+    for (const r of listDecks.all()) { try { const d = JSON.parse(r.json); if (d && d.author) d.author = canonNom(d.author); out.push(d); } catch (e) { /* ligne illisible : ignoree */ } }
     return envoyer(res, 200, { ok: true, decks: out });
   }
 
