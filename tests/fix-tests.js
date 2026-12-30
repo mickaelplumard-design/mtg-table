@@ -59862,7 +59862,7 @@ t('Tidus, gardien de Yuna : choisir le type de marqueur quand la source en porte
   return true;
 });
 
-t('Tidus, gardien de Yuna : une seule question « déplacer de X vers Y ? », Oui ne demande pas une seconde fois', () => {
+t('Tidus, gardien de Yuna : après validation des 2 cibles, aucune question « le faire ? » et un seul déplacement', () => {
   const s = H.game(db); s.turn = { pid:'A', n:8, step:'main1' };
   H.add(s, 'A', k("Tidus, Yuna's Guardian"), 'battlefield');
   const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
@@ -59872,21 +59872,38 @@ t('Tidus, gardien de Yuna : une seule question « déplacer de X vers Y ? », Ou
   const it = (s.stack || []).find((x) => x.needT && x.key === k("Tidus, Yuna's Guardian"));
   if (!it) return 'déclencheur absent';
   MT.Rules.action(s, 'A', { type:'setTargets', sid:it.sid, targets:[{ id: b1 }, { id: b2 }] });
-  let asks = 0, ch = null;
-  for (let i = 0; i < 8 && !ch; i++) {
-    if (!(s.choices || []).length) { MT.State.apply(s, s.prio.pid, { type:'pass' }); continue; }
-    const a = (s.choices || []).find((c) => c.kind === 'ask' && c.op && c.op.op === 'fgMay');
-    if (a) { asks++; ch = a; break; }
-    return 'choix inattendu : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  let asks = 0;
+  for (let i = 0; i < 8; i++) {
+    if ((s.choices || []).length) {
+      const a = (s.choices || []).find((c) => c.kind === 'ask' && c.op && c.op.op === 'fgMay');
+      if (a) { asks++; break; }
+      return 'choix inattendu : ' + JSON.stringify(s.choices.map((c) => c.kind));
+    }
+    if (!(s.stack || []).some((x) => x.key === k("Tidus, Yuna's Guardian"))) break;
+    if (!s.prio || !s.prio.pid) break;
+    MT.State.apply(s, s.prio.pid, { type:'pass' });
   }
-  if (!ch) return 'question Oui/Non absente';
-  if (asks !== 1) return asks + ' questions au lieu d’une';
-  if (!/déplacer un marqueur de Grizzly Bears vers Hill Giant/.test(String(ch.q))) return 'question imprécise : ' + ch.q;
-  MT.Rules.action(s, 'A', { type:'choose', cid: ch.cid, answer: true });
-  if ((s.choices || []).length) return 'une autre question est réapparue après Oui : ' + JSON.stringify(s.choices.map((c) => (c.op || {}).op || c.kind));
-  if (((s.cards[b1].counters || {})['+1/+1'] || 0) !== 0 || ((s.cards[b2].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur mal déplacé';
-  const movedLogs = s.log.filter((e) => /marqueur\(s\) passent de|perd un marqueur/.test(String(e.msg || ''))).length;
-  if (movedLogs < 1) return 'déplacement non journalisé';
+  if (asks) return 'une question Oui/Non a été reposée après validation des cibles';
+  if (((s.cards[b1].counters || {})['+1/+1'] || 0) !== 0 || ((s.cards[b2].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur mal déplacé : ' + JSON.stringify([s.cards[b1].counters, s.cards[b2].counters]);
+  const movedLogs = s.log.filter((e) => /marqueur\(s\) passent de/.test(String(e.msg || ''))).length;
+  if (movedLogs !== 1) return movedLogs + ' déplacement(s) journalisé(s) au lieu d’un';
+  return true;
+});
+
+t('Paiement automatique : Bosquet inondé (terrain filtre) est utilisé en priorité, Lacis pâlevigne reste dégagé', () => {
+  const s = H.game(db);
+  const L = {};
+  for (const n of ['Temple of Plenty', 'Vineglimmer Snarl', 'Forest', 'Flooded Grove']) L[n] = H.add(s, 'A', k(n), 'battlefield');
+  const id = H.add(s, 'A', k("Tidus, Yuna's Guardian"), 'hand');
+  MT.Rules.action(s, 'A', { type: 'cast', id });
+  if ((s.choices || []).length) return 'choix inattendu au paiement : ' + JSON.stringify(s.choices.map((c) => c.q));
+  if (!s.cards[L['Flooded Grove']].tapped) return 'Bosquet inondé non engagé';
+  if (s.cards[L['Vineglimmer Snarl']].tapped) return 'Lacis pâlevigne engagé alors qu’il devait rester dégagé';
+  if (!s.cards[L['Temple of Plenty']].tapped || !s.cards[L['Forest']].tapped) return 'Temple ou Forêt non engagé';
+  const p = s.players.A.pool || {};
+  if (Object.values(p).some((n) => n > 0)) return 'mana laissé en réserve : ' + JSON.stringify(p);
+  const log = s.log[s.log.length - 1].msg;
+  if (!/Flooded Grove/.test(log) || /Vineglimmer Snarl/.test(log)) return 'journal de paiement inattendu : ' + log;
   return true;
 });
 

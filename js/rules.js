@@ -5698,6 +5698,26 @@
     return true;
   }
   // Calcule comment payer un coût. Renvoie {ok, taps, pool, life, leftover}.
+  // Terrains filtre (« {G/U}, {T} : ajouter {G}{G}, {G}{U} ou {U}{U} », Bosquet inondé) : capacité de mana
+  // à coût hybrid qui produit deux manas. Le paiement automatique doit engager une AUTRE source capable
+  // de payer le coût hybrid et préfère ce terrain aux terrains bicolores simples quand le sort demande
+  // au moins deux symboles colorés (sinon on laisserait un terrain incolore engageable et un bicolore utile).
+  function filterManaInfo(s, c) {
+    if (!c || !c.key || c.faceDown || c.tapped) return null;
+    for (const ab of info(s.db, c).acts) {
+      if (!ab.mana) continue;
+      const m = /^\{([WUBRG])\/([WUBRG])\},\{T\}$/i.exec(String(ab.cost || '').replace(/\s/g, ''));
+      if (!m) continue;
+      const a = m[1].toUpperCase(), b = m[2].toUpperCase();
+      const eff = String(ab.effect || '');
+      if (!eff.toUpperCase().includes(a) || !eff.toUpperCase().includes(b)) continue;
+      let n = 2;
+      const g = /^add\s+((?:\{[WUBRGC]\})+)/i.exec(eff.trim());
+      if (g) n = [...g[1].matchAll(/\{([WUBRGC])\}/gi)].length || 2;
+      return { cols: [a, b], n };
+    }
+    return null;
+  }
   // « For each {B} in a cost, you may pay 2 life rather than pay that mana » (K'rrik, Son of Yawgmoth) :
   // keyword `PayLifeInsteadOf:<couleurs>` octroyé au joueur par une statique « Affected$ You ».
   function payLifeColors(s, pid) {
@@ -5736,7 +5756,14 @@
     for (const id of p.zones.battlefield) {
       const c = s.cards[id];
       if (!c || (only ? !only(id) : Array.isArray(exclude) ? exclude.includes(id) : id === exclude) || c.ctrl !== pid) continue;
-      if (canTapForMana(s, c)) { const snow = isType(s.db, c, 'Snow'); manaUnits(s, c).forEach((o) => units.push({ src: id, o, snow })); continue; }
+      const fmu = filterManaInfo(s, c);
+      if (fmu || canTapForMana(s, c)) {
+        const snow = isType(s.db, c, 'Snow');
+        const base = canTapForMana(s, c) ? (manaUnits(s, c) || []) : [];
+        base.forEach((o) => units.push({ src: id, o, snow, mode: fmu ? 'base' : undefined }));
+        if (fmu) for (let q = 0; q < fmu.n; q++) units.push({ src: id, o: fmu.cols.slice(), snow, flt: fmu.cols, mode: 'flt' });
+        continue;
+      }
       // Source à capacité de mana auto-sacrificielle (Trésor, Lotus Petal…) : elle paie aussi, et le plan
       // retient qu'il faut la sacrifier (plan.sacs) — sinon elle ne servait qu'à l'activation manuelle.
       const su = !opt?.castSac?.includes(id) && sacManaUnits(s, c); if (su) { const snow = isType(s.db, c, 'Snow'); su.forEach((o) => units.push({ src: id, o, sac: 1, snow })); }
@@ -5770,7 +5797,7 @@
       const sub = cre ? 900 : art && !land && !side ? 0 : land ? 600 : art ? 700 : 800;
       return (srcRank[id] = (cre ? 1000 : 0) + sub + cols * 2);
     };
-    const score = (u) => (u.pool ? 0 : 10 + rankOf(u.src) * 10) + u.o.length;
+    const score = (u) => (u.pool ? 0 : 10 + rankOf(u.src) * 10) + u.o.length + (u.flt ? (syms.length >= 2 ? -20000 : 500) : 0);
     // Cachets / cailloux « {N}, {T} : ajouter … » : l'activation coûte N mana génériques, prélevés sur les autres sources
     const actG = (id) => {
       const c = id && s.cards[id]; if (!c) return 0;
@@ -5783,23 +5810,46 @@
       return g;
     };
     const srcUse = {}; let actNeed = 0; const actSrc = new Set();
+    const srcMode = {}; const fltSrc = new Set(); const fltCosts = [];
     function dfs(k) {
       if (++steps > 20000) return false;
       if (k === syms.length) {
         const freeIdx = []; for (let i = 0; i < used.length; i++) if (!used[i]) freeIdx.push(i);
-        if (freeIdx.length < generic + actNeed) return false;
-        // Le coût d'activation d'un cachet ne peut PAS être payé par le mana de ce cachet lui-même
-        if (actNeed && freeIdx.filter((i) => !actSrc.has(units[i].src)).length < actNeed) return false;
-        return true;
+        if (freeIdx.length < generic + actNeed + fltCosts.length) return false;
+        // Les coûts d'activation (génériques des cachets et hybrides des terrains filtre) ne peuvent PAS
+        // être payés par la source activée elle-même (ni par le mana produit par un terrain filtre).
+        const plain = freeIdx.filter((i) => !units[i].flt && !(units[i].src && actSrc.has(units[i].src)));
+        if (plain.length < actNeed + fltCosts.length) return false;
+        const taken = new Set();
+        const matchFlt = (j) => {
+          if (j === fltCosts.length) return plain.length - taken.size >= actNeed;
+          const cs = fltCosts[j];
+          for (const i of plain) {
+            if (taken.has(i)) continue;
+            if (!(units[i].o || []).some((col) => cs.includes(col))) continue;
+            taken.add(i); if (matchFlt(j + 1)) return true; taken.delete(i);
+          }
+          return false;
+        };
+        return matchFlt(0);
       }
       const sym = syms[k];
-      const cands = units.map((u, i) => i).filter((i) => !used[i] && matches(sym, units[i])).sort((a, b) => score(units[a]) - score(units[b]));
+      const cands = units.map((u, i) => i).filter((i) => !used[i] && matches(sym, units[i])
+        && !(units[i].mode && units[i].src && srcMode[units[i].src] && srcMode[units[i].src] !== units[i].mode))
+        .sort((a, b) => score(units[a]) - score(units[b]));
       for (const i of cands) {
+        const u = units[i];
         used[i] = true; assign[k] = i;
-        const g2 = units[i].src && !srcUse[units[i].src] ? actG(units[i].src) : 0;
-        if (g2) { actNeed += g2; srcUse[units[i].src] = 1; actSrc.add(units[i].src); }
+        const prevMode = u.src ? srcMode[u.src] : null;
+        if (u.mode && u.src && !prevMode) srcMode[u.src] = u.mode;
+        const g2 = u.src && !srcUse[u.src] ? actG(u.src) : 0;
+        if (g2) { actNeed += g2; srcUse[u.src] = 1; actSrc.add(u.src); }
+        const newFlt = !!(u.flt && u.src && !fltSrc.has(u.src));
+        if (newFlt) { fltSrc.add(u.src); fltCosts.push(u.flt); actSrc.add(u.src); }
         if (dfs(k + 1)) return true;
-        if (g2) { actNeed -= g2; srcUse[units[i].src] = 0; actSrc.delete(units[i].src); }
+        if (newFlt) { fltSrc.delete(u.src); fltCosts.pop(); actSrc.delete(u.src); }
+        if (g2) { actNeed -= g2; srcUse[u.src] = 0; actSrc.delete(u.src); }
+        if (u.mode && u.src && !prevMode) delete srcMode[u.src];
         used[i] = false;
       }
       if (sym.alt2) { generic += 2; assign[k] = -2; if (dfs(k + 1)) return true; generic -= 2; }
@@ -5815,8 +5865,18 @@
       const sb = (B.pool ? 0 : tapping.has(B.src) ? 1 : 2) * 100000 + (B.pool ? 0 : rankOf(B.src) * 10) + (B.o.length === 1 && B.o[0] === 'C' ? 0 : B.o.length);
       return sa - sb;
     });
+    // Coût d'activation hybride d'un terrain filtre : payé par une AUTRE source non engagée par ailleurs.
+    const fltPay = []; const fltUsed = new Set();
+    for (const cs of fltCosts) {
+      const i = free.find((j) => !fltUsed.has(j) && !used[j] && !units[j].flt && !(units[j].src && actSrc.has(units[j].src))
+        && (units[j].o || []).some((col) => cs.includes(col)));
+      if (i == null) return { ok: false, why: 'mana' };
+      const col = (units[i].o || []).find((x) => cs.includes(x)) || cs[0];
+      fltUsed.add(i); used[i] = true; fltPay.push([i, col]);
+      if (units[i].src) tapping.add(units[i].src);
+    }
     // Les coûts d'activation ({N} des cachets) se paient d'abord sur des sources qui ne sont pas elles-mêmes des cachets
-    const payOrder = free.filter((i) => !(units[i].src && actSrc.has(units[i].src))).concat(free.filter((i) => units[i].src && actSrc.has(units[i].src)));
+    const payOrder = free.filter((i) => !used[i] && !(units[i].src && actSrc.has(units[i].src))).concat(free.filter((i) => !used[i] && units[i].src && actSrc.has(units[i].src)));
     // Coût d'activation des sources retenues pour le GÉNÉRIQUE : un coût 100 % générique ({2}) ne passe
     // par aucun symbole dans dfs, donc actNeed y restait à 0 et un cachet seul payait son propre {1}
     // (Ombrelance : « {2} : attacher » payé par le Cachet d'Azorius, sans payer son activation).
@@ -5828,7 +5888,7 @@
     }
     if (pick.length < generic) return { ok: false, why: 'mana' };
     // Les mana qui financent les activations ne peuvent pas venir des cachets qui s'activent
-    const plain = payOrder.filter((i) => !pick.includes(i) && !(units[i].src && (actSet.has(units[i].src) || actG(units[i].src) > 0)));
+    const plain = payOrder.filter((i) => !pick.includes(i) && !used[i] && !units[i].flt && !(units[i].src && (actSet.has(units[i].src) || actG(units[i].src) > 0)));
     if (plain.length < actBudget) return { ok: false, why: 'mana' };
     for (const i of pick.concat(plain.slice(0, actBudget))) { used[i] = true; if (units[i].src) tapping.add(units[i].src); }
     const poolUse = emptyPool();
@@ -5836,12 +5896,14 @@
     const leftover = [], leftoverSnow = [], snowColors = new Set(), poolSnowUse = emptyPool();
     let snowSpent = 0; // nombre de mana provenant d'une source neigeuse réellement dépensés (Count$CastTotalManaSpent Snow)
     // need[src] : couleurs exigées de chaque source (symbole coloré ou mana laissé en réserve) → choix de la capacité de mana (manaRider)
-    const need = {};
+    const need = {}, modeBy = {};
     const nd = (src, o) => (need[src] = need[src] || []).push(o);
+    for (let i = 0; i < units.length; i++) if (used[i] && units[i].src && units[i].mode) modeBy[units[i].src] = units[i].mode;
+    for (const [i, col] of fltPay) { const u = units[i]; if (u.src) { nd(u.src, [col]); if (u.mode && !modeBy[u.src]) modeBy[u.src] = u.mode; } }
     syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.src) {
       const cols = sym.o.filter((c) => u.o.includes(c)); nd(u.src, cols.length ? cols : [u.o[0]]);
     } });
-    units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { leftover.push(u.o[0]); if (u.snow) leftoverSnow.push(u.o[0]); nd(u.src, [u.o[0]]); }
+    units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { if (u.mode && modeBy[u.src] && modeBy[u.src] !== u.mode) return; leftover.push(u.o[0]); if (u.snow) leftoverSnow.push(u.o[0]); nd(u.src, [u.o[0]]); }
       if (used[i] && u.snow && u.pool) poolSnowUse[u.pool]++; });
     syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.snow) { snowColors.add(sym.o.find((col) => u.o.includes(col)) || u.o[0]); snowSpent++; } });
     for (const i of pick) if (units[i].snow) { snowColors.add(units[i].o[0]); snowSpent++; }
@@ -12566,7 +12628,10 @@
         const m = /^Remembered\.(.+)$/.exec(String(p.Defined || '')); if (!m) return false;
         return !(me.fgMem || []).some((id) => { const cc = cardOf(id); return !!cc && fgValid(s, me, m[1], { card: cc }); });
       })();
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgChDefOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt && !fgChgOpt && !fgCzOpt && !fgSacOpt && !fgPlaneswOpt) {
+      // Multi-cible déjà validée par « Valider » (Tidus, gardiens de Yuna…) : les 2+ cibles portent
+      // l'acceptation de l'effet, la question « le faire ? » à la résolution est une confirmation en trop.
+      const fgTgChosen = name === ref && (it.targets || []).length >= 2 && (p.DB === 'MoveCounter' || fgApi(p) === 'MoveCounter');
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref) || (subCtr && fgMayCostDesc(sc, ref))) && p.MayChooseTarget !== 'True' && !fgTgChosen && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt && !fgChOpt && !fgChDefOpt && !fgCopyOpt && !fgXOpt && !fgSelfCloneNoTgt && !fgRemCloneNoTgt && !fgChgOpt && !fgCzOpt && !fgSacOpt && !fgPlaneswOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
