@@ -5828,7 +5828,7 @@
       const sel = targeting && targeting.list.some((x) => x.sid === it.sid);
       const raw = String(it.text || '').replace(/CARDNAME/g, '~');
       const txt = spText(it);
-      return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? pcolOf(p) : '#888'}">
+      return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}"${d.img ? ` data-zimg="${esc(d.img)}"` : ''} style="--pc:${p ? pcolOf(p) : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="sowner" style="color:${esc(p ? pcolOf(p) : '#9aa4b2')}">· ${esc(p ? p.name : '')}</span>
           <div class="stext">${manaTxt(txt)}</div>
@@ -5893,13 +5893,13 @@
       const ids = pickBfIds(ch);
       h = `<div>❓ ${manaTxt(ch.q)}</div><div class="row pick-opts imgs">${ids.map((id) => {
         const cc = V.cards && V.cards[id]; const dd0 = cc ? (DB[cc.key] || {}) : null;
-        const im = dd0 ? (dd0.img || '') : '';
-        return `<button class="mvopt" data-pickid="${esc(id)}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(cc ? cname(cc.key) : '?')}</span></button>`;
+        const im = dd0 ? (((artOf(cc.owner || cc.ctrl, cc.key) || {}).img) || dd0.img || '') : '';
+        return `<button class="mvopt" data-pickid="${esc(id)}"${im ? ` data-zimg="${esc(im)}" data-key="${esc(cc.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(cc ? cname(cc.key) : '?')}</span></button>`;
       }).join('')}</div>`;
     } else if (myChoice() && myChoice().kind === 'pick') {
       big = true; const ch = myChoice();
       // Choix portant sur des cartes (ou étiqueté) : on montre l'image, comme les menus à options multiples
-      const pickImg = (o) => { const cc = V.cards && V.cards[o]; const dd0 = cc ? (DB[cc.key] || null) : null; return dd0 ? (dd0.img || '') : ''; };
+      const pickImg = (o) => { const cc = V.cards && V.cards[o]; const dd0 = cc ? (DB[cc.key] || null) : null; return dd0 ? (((artOf(cc.owner || cc.ctrl, cc.key) || {}).img) || dd0.img || '') : ''; };
       // Une carte de la main adverse n'existe pas côté client : le moteur envoie les illustrations avec le choix
       const pickIm = (o, i) => (ch.imgs && ch.imgs[i]) || pickImg(o);
       const isColorPick = !ch.labels && !ch.imgs && (ch.options || []).length > 0 && (ch.options || []).every((o) => !!colorSymOfLabel(o));
@@ -5907,7 +5907,8 @@
         const optHTML = (o, i) => {
           const im = pickIm(o, i);
           const lab = ch.labels ? ch.labels[i] : (V.cards && V.cards[o] ? cname(V.cards[o].key) : String(o));
-          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${colorSymOfLabel(lab) ? manaLabelHTML(lab) : manaTxt(lab)}</span></button>`;
+          const oc = V.cards && V.cards[o];
+          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}"${im ? ` data-zimg="${esc(im)}"` : ''}${im && oc ? ` data-key="${esc(oc.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${colorSymOfLabel(lab) ? manaLabelHTML(lab) : manaTxt(lab)}</span></button>`;
         };
         // Avec des illustrations, les cartes s'alignent à l'horizontale (défilement si besoin) ;
         // sans image, on garde la liste verticale de boutons.
@@ -5922,9 +5923,10 @@
       big = true; const ch = myChoice();
       if (!multiSel || multiSel.cid !== ch.cid) multiSel = { cid: ch.cid, set: new Set(ch.items.filter((x) => x.sel).map((x) => x.v)) };
       h = `<div>❓ ${manaTxt(ch.q)}</div><div class="row pick-opts imgs mvrow">${ch.items.map((x) => {
-        const dl = x.key ? (DB[x.key] || {}) : null; const im = dl && (dl.img || dl.imgBack);
+        const dl = x.key ? (DB[x.key] || {}) : null; const cc = V.cards && V.cards[x.v];
+        const im = dl ? (((cc && (artOf(cc.owner || cc.ctrl, x.key) || {}).img)) || dl.img || dl.imgBack || '') : '';
         const sv = multiSel.set.has(x.v);
-        return `<button class="mvopt ${sv ? 'primary' : ''}" data-mv="${esc(x.v)}" ${x.key ? `data-key="${esc(x.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${sv ? '☑' : '☐'} ${esc(x.label)}</span></button>`;
+        return `<button class="mvopt ${sv ? 'primary' : ''}" data-mv="${esc(x.v)}" ${x.key ? `data-key="${esc(x.key)}"` : ''}${im ? ` data-zimg="${esc(im)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${sv ? '☑' : '☐'} ${esc(x.label)}</span></button>`;
       }).join('')}</div>
         <div class="row"><button class="primary" data-mok="1">Valider (${multiSel.set.size})</button><button data-mnone="1">Aucun</button></div>`;
     } else if (myChoice() && myChoice().kind === 'ask') {
@@ -8491,8 +8493,14 @@
   function tgreCard(key, who) {
     const d = key ? (DB[key] || null) : null; if (!d) return '';
     const col = pcolOf(who) || '#888';
+    let im = d.img || '';
+    try {
+      const wpid = (who && V && V.players) ? Object.keys(V.players).find((q) => V.players[q] === who) : null;
+      const a = artOf(wpid != null ? wpid : (who ? null : PID), key) || {};
+      if (a.img) im = a.img;
+    } catch (e) { /* illustration de base */ }
     const txt = String(d.textFr || d.text || '').replace(/\s*\n+\s*/g, ' · ').trim();
-    return `<div class="tgre"><div class="sitem" data-key="${esc(key)}" style="--pc:${esc(col)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(key))}</b>${who ? ` <span class="sowner" style="color:${esc(col)}">· ${esc(who.name || '')}</span>` : ''}<div class="stext">${manaTxt(txt.slice(0, 300))}</div></div></div></div>`;
+    return `<div class="tgre"><div class="sitem" data-key="${esc(key)}"${im ? ` data-zimg="${esc(im)}"` : ''} style="--pc:${esc(col)}">${im ? `<img src="${esc(im)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(key))}</b>${who ? ` <span class="sowner" style="color:${esc(col)}">· ${esc(who.name || '')}</span>` : ''}<div class="stext">${manaTxt(txt.slice(0, 300))}</div></div></div></div>`;
   }
 
   function renderModal(first) {
@@ -8549,7 +8557,7 @@
         const tp = V.players[tgi.ctrl] || {}, tc = pcolOf(tp) || '#888';
         let ti = '';
         try { ti = (artOf(tgi.ctrl, tgi.key) || {}).img || (DB[tgi.key] || {}).img || ''; } catch (e) { ti = ''; }
-        tgre = `<div class="tgre"><div class="sitem tgcarte" data-key="${esc(tgi.key)}" style="--pc:${esc(tc)}">${ti ? `<img src="${esc(ti)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(tgi.key))}</b> <span class="sowner" style="color:${esc(tc)}">· ${esc(tp.name || '')}</span><div class="stext">${manaTxt(String(spText(tgi)).slice(0, 300))}</div></div></div></div>`;
+        tgre = `<div class="tgre"><div class="sitem tgcarte" data-key="${esc(tgi.key)}"${ti ? ` data-zimg="${esc(ti)}"` : ''} style="--pc:${esc(tc)}">${ti ? `<img src="${esc(ti)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(tgi.key))}</b> <span class="sowner" style="color:${esc(tc)}">· ${esc(tp.name || '')}</span><div class="stext">${manaTxt(String(spText(tgi)).slice(0, 300))}</div></div></div></div>`;
       }
       box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3>${targeting.n > 1 ? `<button class="primary" data-tgok ${targeting.list.length ? '' : 'disabled'}>Valider</button>` : ''}<button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>${tgre}
         <div class="mb">${chips}${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
@@ -8640,7 +8648,7 @@
       const keys = [...new Set(dk.cards.map((e) => e.key))].filter((k) => modal.all || isCand(k) || modal.sel.has(k));
       box.innerHTML = `<div class="mh"><h3>👑 Commandant de « ${esc(dk.name)} »</h3><button data-close>Annuler</button></div>
         <div class="mb"><p class="muted" style="margin-top:0">Clique sur ton commandant (2 maximum : partenaires, historique…). Il sera placé dans la zone de commandement au début de la partie.</p>
-        <div class="pick-grid">${keys.map((k) => { const d = db[k] || {}; return `<div class="pk ${modal.sel.has(k) ? 'on' : ''}" data-pk="${esc(k)}" ${d.img ? `data-zimg="${esc(d.img)}"` : ''}>${d.img ? `<img src="${esc(d.img)}" alt="">` : ''}<span>${esc(d.nameFr || d.name || '?')}</span></div>`; }).join('') || '<span class="muted">Aucune créature légendaire dans ce deck.</span>'}</div>
+        <div class="pick-grid">${keys.map((k) => { const d = db[k] || {}; const im = ((artEffectif(modal.deckId || '', k, LS.get('mt.arts', {})) || {}).img) || d.img || ''; return `<div class="pk ${modal.sel.has(k) ? 'on' : ''}" data-pk="${esc(k)}"${im ? ` data-zimg="${esc(im)}" data-key="${esc(k)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(d.nameFr || d.name || '?')}</span></div>`; }).join('') || '<span class="muted">Aucune créature légendaire dans ce deck.</span>'}</div>
         <p>${modal.all ? '' : '<button class="small ghost" data-allcards>Afficher toutes les cartes</button> '}<button class="primary" data-cmdok>Valider (${modal.sel.size})</button></p></div>`;
     } else if (modal.type === 'arts') {
       const d = DB[modal.key] || (modal.back && modal.back.db && modal.back.db[modal.key]) || (modal.back && modal.back.deck && modal.back.deck.db && modal.back.deck.db[modal.key]) || {};
@@ -9072,8 +9080,9 @@
       if (!ks.length) { closeModal(); return; }
       const rp = modal.by != null ? V.players[modal.by] : null;
       const rby = rp ? `<div class="revby">Révélée par <b style="color:${esc(pcolOf(rp) || 'inherit')}">${esc(rp.name || '?')}</b></div>` : '';
+      const revImg = (k) => { const a = artOf(modal.by != null ? modal.by : PID, k) || {}; return a.img || (DB[k] || {}).img || ''; };
       box.innerHTML = `<div class="mh"><h3>👁 Carte révélée</h3><button data-close class="primary">Fermer</button></div>
-        <div class="mb">${rby}<div class="revrow">${ks.map((k) => `<figure class="revc"><img src="${esc((DB[k] || {}).img || '')}" alt=""><figcaption>${esc(cname(k))}</figcaption></figure>`).join('')}</div></div>`;
+        <div class="mb">${rby}<div class="revrow">${ks.map((k) => { const im = revImg(k); return `<figure class="revc" data-key="${esc(k)}"${im ? ` data-zimg="${esc(im)}"` : ''}><img src="${esc(im)}" alt=""><figcaption>${esc(cname(k))}</figcaption></figure>`; }).join('')}</div></div>`;
       return;
     } else if (modal.type === 'art') {
       box.innerHTML = `<div class="mh"><h3>${esc(modal.name || 'Commandant')}</h3><button data-close class="primary">Fermer</button></div>
@@ -9090,8 +9099,9 @@
       const costTxt = String(d.cost || '') + extraP;
       const chip = (x) => {
         const on = modal.sel.has(x.id); const cc = V.cards[x.id]; const nm = (DB[x.key] || {}).nameFr || (DB[x.key] || {}).name || '?';
-        return `<button class="paysrc ${on ? 'on' : ''}" data-pay="${x.id}" title="${esc(nm)}">
-          <img src="${esc((DB[x.key] || {}).img || '')}" alt="">
+        const img = ((artOf((cc && (cc.owner || cc.ctrl)) || PID, x.key) || {}).img) || ((DB[x.key] || {}).img || '');
+        return `<button class="paysrc ${on ? 'on' : ''}" data-pay="${x.id}" data-key="${esc(x.key)}"${img ? ` data-zimg="${esc(img)}"` : ''} title="${esc(nm)}">
+          ${img ? `<img src="${esc(img)}" alt="">` : ''}
           <span class="pnm">${esc(nm)}</span>
           <span class="psym">${manaTxt(x.syms.map((y) => y.split('').map((ch) => '{' + ch + '}').join('')).join(''))}</span></button>`;
       };
