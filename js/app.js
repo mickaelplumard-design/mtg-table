@@ -3625,8 +3625,19 @@
       const a = artPourDeck(dkId, e.key);
       if (a && a.img) map[e.key] = { img: a.img, imgBack: a.imgBack || null };
     }
+    // Jetons et cartes d'aide : leur clé tok:… ne figure pas dans la liste du deck, mais l'adversaire
+    // doit voir le même visuel que le propriétaire (les cartes voyageant dans p.arts, pas l'image locale).
+    const clesTok = new Set();
+    const parDeck = DARTS[dkId];
+    if (parDeck && typeof parDeck === 'object') for (const k in parDeck) if (k.startsWith('tok:')) clesTok.add(k);
+    for (const k in XART) if (k.startsWith('tok:')) clesTok.add(k);
+    for (const k of clesTok) {
+      const a = artPourDeck(dkId, k);
+      if (a && a.img) map[k] = { img: a.img, imgBack: a.imgBack || null };
+    }
     return map;
   }
+  MT.artsPourPartie = artsPourPartie; // contrôle (navigateur) des illustrations envoyées aux autres joueurs
   MT.artOfKey = (key, deckId) => artPourDeck(deckId || contexteDeckArt(), key); // lu par net.js pour l'annonce des salles
   MT.backOf = backOf; // règle du verso (contrôlable depuis la console)
   // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
