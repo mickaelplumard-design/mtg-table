@@ -12642,7 +12642,14 @@
         if (!thing) thing = String(p.DefinedDesc || '').trim() || 'cette carte';
         let qLife = ''; // « Delif's Cone : gagner 2 points de vie ? » plutôt que « … cette carte ? »
         if (p.DB === 'GainLife' && /^(?:You|Player)$/.test(String(p.Defined || ''))) { let na = 0; try { na = fgAmount(s, it, sc, p.LifeAmount, ctx) || 0; } catch (e) { /* montant illisible */ } qLife = `${St().cardName(s, me)} : gagner ${na} points de vie ?`; }
-        const q = qLife ? qLife : subCtr ? `${St().cardName(s, me)} : retirer ${subCtr.n} marqueur(s) ${CTRL(subCtr.k)} ?`
+        // MoveCounter à deux cibles : nommer la source et la destination dans la question de confirmation
+        // (« de X vers Y ») pour ne pas répéter le texte générique de la capacité.
+        let qMove = '';
+        if ((p.DB === 'MoveCounter' || fgApi(p) === 'MoveCounter') && (it.targets || []).length >= 2) {
+          const mvs = it.targets.slice(0, 2).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
+          if (mvs.length === 2) qMove = `${St().cardName(s, me)} : déplacer un marqueur de ${St().cardName(s, mvs[0])} vers ${St().cardName(s, mvs[1])} ?`;
+        }
+        const q = qMove ? qMove : qLife ? qLife : subCtr ? `${St().cardName(s, me)} : retirer ${subCtr.n} marqueur(s) ${CTRL(subCtr.k)} ?`
           : /^Discard<\d+\/Hand>$/.test(String(p.Cost || '')) ? `${St().cardName(s, me)} : défausser toute sa main ?`
           : p.DB === 'RevealHand' ? `${St().cardName(s, me)} : révéler ta main ?`
           : p.DB === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Hand' && p.Defined === 'Self'

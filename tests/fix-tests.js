@@ -59862,5 +59862,33 @@ t('Tidus, gardien de Yuna : choisir le type de marqueur quand la source en porte
   return true;
 });
 
+t('Tidus, gardien de Yuna : une seule question « déplacer de X vers Y ? », Oui ne demande pas une seconde fois', () => {
+  const s = H.game(db); s.turn = { pid:'A', n:8, step:'main1' };
+  H.add(s, 'A', k("Tidus, Yuna's Guardian"), 'battlefield');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.cards[b1].counters = { '+1/+1': 1 };
+  for (let i = 0; i < 6 && s.turn.step !== 'bcombat'; i++) MT.State.apply(s, s.prio.pid, { type:'pass' });
+  const it = (s.stack || []).find((x) => x.needT && x.key === k("Tidus, Yuna's Guardian"));
+  if (!it) return 'déclencheur absent';
+  MT.Rules.action(s, 'A', { type:'setTargets', sid:it.sid, targets:[{ id: b1 }, { id: b2 }] });
+  let asks = 0, ch = null;
+  for (let i = 0; i < 8 && !ch; i++) {
+    if (!(s.choices || []).length) { MT.State.apply(s, s.prio.pid, { type:'pass' }); continue; }
+    const a = (s.choices || []).find((c) => c.kind === 'ask' && c.op && c.op.op === 'fgMay');
+    if (a) { asks++; ch = a; break; }
+    return 'choix inattendu : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  }
+  if (!ch) return 'question Oui/Non absente';
+  if (asks !== 1) return asks + ' questions au lieu d’une';
+  if (!/déplacer un marqueur de Grizzly Bears vers Hill Giant/.test(String(ch.q))) return 'question imprécise : ' + ch.q;
+  MT.Rules.action(s, 'A', { type:'choose', cid: ch.cid, answer: true });
+  if ((s.choices || []).length) return 'une autre question est réapparue après Oui : ' + JSON.stringify(s.choices.map((c) => (c.op || {}).op || c.kind));
+  if (((s.cards[b1].counters || {})['+1/+1'] || 0) !== 0 || ((s.cards[b2].counters || {})['+1/+1'] || 0) !== 1) return 'marqueur mal déplacé';
+  const movedLogs = s.log.filter((e) => /marqueur\(s\) passent de|perd un marqueur/.test(String(e.msg || ''))).length;
+  if (movedLogs < 1) return 'déplacement non journalisé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
