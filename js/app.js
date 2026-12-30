@@ -6001,7 +6001,11 @@
     if (modal && modal.type === 'library' && m.search) modal.wasSearch = true;
     if (targeting && !V.stack.some((x) => x.sid === targeting.sid)) { targeting = null; renderBanner(); }
     if (!targeting) {
-      const it = V.stack.find((x) => (x.retarget ? x.retarget === PID : x.ctrl === PID) && x.needT && !autoTargeted.has(x.sid + (x.retarget ? ':r' : '')));
+      // Tant que l'ordre des déclencheurs simultanés n'est pas choisi, on n'ouvre pas la fenêtre de
+      // ciblage : elle passait devant le choix d'ordre et le joueur ne pouvait pas décider.
+      const ordreEnCours = myChoice() && myChoice().kind === 'order';
+      // La pile se résout par le haut : on cible d'abord le déclencheur du dessus.
+      const it = !ordreEnCours && V.stack.slice().reverse().find((x) => (x.retarget ? x.retarget === PID : x.ctrl === PID) && x.needT && !autoTargeted.has(x.sid + (x.retarget ? ':r' : '')));
       if (it) { autoTargeted.add(it.sid + (it.retarget ? ':r' : '')); startTargeting(it); }
     }
     if (selBlocker && !blockMode()) selBlocker = null;
