@@ -6041,7 +6041,14 @@
   }
   function finishTargets(ok) {
     if (!targeting) return;
-    const tg = targeting; targeting = null; if (modal && modal.type === 'targets') closeModal();
+    const tg = targeting;
+    // Multi-cible obligatoire : ne jamais fermer la fenêtre tant qu'il manque une cible
+    // (sinon le moteur refuse le choix partiel et la fenêtre ne se rouvrait plus).
+    if (ok && tg.mandatory && tg.n > 1 && tg.list.length < tg.n) {
+      toast(`Choisis encore ${tg.n - tg.list.length} cible${tg.n - tg.list.length > 1 ? 's' : ''}.`);
+      return;
+    }
+    targeting = null; if (modal && modal.type === 'targets') closeModal();
     if (!ok) {
       // Cible(s) obligatoire(s) : « Annuler » annule le lancement (carte en main, mana rendu), pas un sort sans cible.
       if (!tg.retarget) act(tg.mandatory ? { type: 'unstack', sid: tg.sid } : { type: 'setTargets', sid: tg.sid, targets: [] });
@@ -8554,6 +8561,7 @@
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
       // Rappel de la demande : la pile est assombrie par la fenêtre, on réaffiche donc le texte de l'effet ici
       const tgi = (V.stack || []).find((x) => x.sid === targeting.sid);
+      const tgNeed = targeting.mandatory ? Math.max(1, targeting.n) : 1; // cibles strictement exigées avant de valider
       let tgre = '';
       if (tgi) {
         // Bulle de la capacité (même présentation que la pile) + vignette de la carte source :
@@ -8563,7 +8571,7 @@
         try { ti = (artOf(tgi.ctrl, tgi.key) || {}).img || (DB[tgi.key] || {}).img || ''; } catch (e) { ti = ''; }
         tgre = `<div class="tgre"><div class="sitem tgcarte" data-key="${esc(tgi.key)}"${ti ? ` data-zimg="${esc(ti)}"` : ''} style="--pc:${esc(tc)}">${ti ? `<img src="${esc(ti)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(tgi.key))}</b> <span class="sowner" style="color:${esc(tc)}">· ${esc(tp.name || '')}</span><div class="stext">${manaTxt(String(spText(tgi)).slice(0, 300))}</div></div></div></div>`;
       }
-      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3>${targeting.n > 1 ? `<button class="primary" data-tgok ${targeting.list.length ? '' : 'disabled'}>Valider</button>` : ''}<button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>${tgre}
+      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3>${targeting.n > 1 ? `<button class="primary" data-tgok ${targeting.list.length >= tgNeed ? '' : 'disabled'}>Valider</button>` : ''}<button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>${tgre}
         <div class="mb">${chips}${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
         ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
 

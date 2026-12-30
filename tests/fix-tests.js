@@ -59797,6 +59797,7 @@ t('Annuler le tour complet reste possible après un redémarrage du serveur (ins
   H.add(s, 'A', k('Maester Seymour'), 'battlefield');
   H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
   H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.cards[s.players.A.zones.battlefield.find((id) => s.cards[id].key === k('Grizzly Bears'))].counters = { '+1/+1': 1 };
   for (let i = 0; i < 6 && s.turn.step !== 'bcombat'; i++) MT.State.apply(s, s.prio.pid, { type:'pass' });
   if (s.turn.step !== 'bcombat' || !(s.choices || []).some((c) => c.kind === 'order')) return 'les déclencheurs de début de combat n’ont pas été créés';
   if (!s.turnBase || s.turnBase.pid !== 'A' || s.turnBase.n !== 8) return 'instantané du tour absent de l’état';
@@ -59806,6 +59807,57 @@ t('Annuler le tour complet reste possible après un redémarrage du serveur (ins
   if (re.undoReq && re.undoReq.need.includes('B')) MT.State.apply(re, 'B', { type:'undoAnswer', yes:true });
   if (re.turn.step !== 'main1') return 'tour non ramené à la première phase : ' + re.turn.step;
   if ((re.choices || []).length || (re.stack || []).length) return 'choix ou pile restés après l’annulation du tour';
+  return true;
+});
+
+t('Tidus, gardien de Yuna : seule la créature avec un marqueur est la source, la seconde reste chez toi, le marqueur est déplacé', () => {
+  const s = H.game(db); s.turn = { pid:'A', n:8, step:'main1' };
+  const tid = H.add(s, 'A', k("Tidus, Yuna's Guardian"), 'battlefield');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const opp = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  s.cards[b1].counters = { '+1/+1': 1 };
+  for (let i = 0; i < 6 && s.turn.step !== 'bcombat'; i++) MT.State.apply(s, s.prio.pid, { type:'pass' });
+  const it = (s.stack || []).find((x) => x.needT && x.key === k("Tidus, Yuna's Guardian"));
+  if (!it) return 'le déclencheur de Tidus n’est pas sur la pile';
+  const first = MT.Rules.tgtCands(s, 'A', it.sid, []);
+  if (!first.some((x) => x.id === b1) || first.some((x) => x.id === b2) || first.some((x) => x.id === tid))
+    return '1re cible : seule la créature avec marqueur doit être proposée (' + JSON.stringify(first.map((x) => x.id)) + ')';
+  MT.Rules.action(s, 'A', { type:'setTargets', sid:it.sid, targets:[{ id: b1 }] });
+  const second = MT.Rules.tgtCands(s, 'A', it.sid, [{ id: b1 }]);
+  if (second.some((x) => x.id === opp)) return 'la 2e cible ne doit pas proposer la créature adverse';
+  if (!second.some((x) => x.id === b2)) return 'la 2e cible doit proposer une autre créature que tu contrôles';
+  MT.Rules.action(s, 'A', { type:'setTargets', sid:it.sid, targets:[{ id: b1 }, { id: b2 }] });
+  H.resolve(s);
+  const a = (s.cards[b1].counters || {})['+1/+1'] || 0, b = (s.cards[b2].counters || {})['+1/+1'] || 0;
+  if (a !== 0 || b !== 1) return `source=${a}, destination=${b} (0 et 1 attendus)`;
+  if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-4).map((e) => e.msg));
+  return true;
+});
+
+t('Tidus, gardien de Yuna : choisir le type de marqueur quand la source en porte plusieurs', () => {
+  const s = H.game(db); s.turn = { pid:'A', n:8, step:'main1' };
+  H.add(s, 'A', k("Tidus, Yuna's Guardian"), 'battlefield');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.cards[b1].counters = { '+1/+1': 1, shield: 2 };
+  for (let i = 0; i < 6 && s.turn.step !== 'bcombat'; i++) MT.State.apply(s, s.prio.pid, { type:'pass' });
+  const it = (s.stack || []).find((x) => x.needT && x.key === k("Tidus, Yuna's Guardian"));
+  if (!it) return 'déclencheur absent';
+  MT.Rules.action(s, 'A', { type:'setTargets', sid:it.sid, targets:[{ id: b1 }, { id: b2 }] });
+  let ch = null;
+  for (let i = 0; i < 10 && !ch; i++) {
+    if (!(s.choices || []).length) { MT.State.apply(s, s.prio.pid, { type:'pass' }); continue; }
+    const ask = (s.choices || []).find((c) => c.kind === 'ask' && c.op && c.op.op === 'fgMay');
+    if (ask) { MT.Rules.action(s, 'A', { type:'choose', cid: ask.cid, answer: true }); continue; }
+    ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'moveCtrPick');
+    if (!ch) break;
+  }
+  if (!ch) return 'choix du type de marqueur absent';
+  MT.Rules.action(s, 'A', { type:'choose', cid: ch.cid, value: 'shield' });
+  H.resolve(s);
+  if (((s.cards[b1].counters || {})['+1/+1'] || 0) !== 1 || ((s.cards[b1].counters || {}).shield || 0) !== 1) return 'source modifiée : ' + JSON.stringify(s.cards[b1].counters);
+  if (((s.cards[b2].counters || {}).shield || 0) !== 1) return 'le marqueur shield n’a pas été déplacé : ' + JSON.stringify(s.cards[b2].counters);
   return true;
 });
 

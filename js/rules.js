@@ -6859,7 +6859,9 @@
     // « TargetType$ Spell.numTargets EQ1 » (Muck Drubb : « target spell that targets only a single creature ») :
     // la cible sur la pile doit avoir N cibles (comparaison Forge, comme ValidSource$ Ability.numTargets).
     const nTgtC = []; { const re = /numTargets\s*(GE|LE|EQ|GT|LT|NE)?\s*(\d+)/g; let m; while ((m = re.exec(ttype))) nTgtC.push([m[1] || 'EQ', +m[2]]); }
-    const moveFromFirst = /^(?:move a counter from target permanent you control|d[ée]place (?:un|une) marqueur (?:d'un|du) permanent cibl[ée] que tu contr[oô]les)/i.test(String(txt));
+    const moveFromFirst = /(?:move a counter from target (?:creature|permanent) you control|d[ée]place(?:r)? (?:un|une) marqueur (?:d'un|d'une|du|de la) (?:permanent|cr[ée]ature) cibl[ée]e? que (?:tu|vous) contr[oô]lez)/i.test(String(txt));
+    // « … onto a second target creature you control » : la 2e cible garde la contrainte de contrôle.
+    const moveSecondYouCtrl = /\b(?:onto|to)\s+(?:a\s+)?(?:second|another)\s+target\s+(?:creature|permanent)[^.]*\byou control\b/i.test(String(txt)) || /(?:sur|vers)\s+une?\s+(?:deuxi[èe]me|autre)\s+(?:cr[ée]ature|permanent) cibl[ée]e?[^.]*que (?:tu|vous) contr[oô]lez/i.test(String(txt));
     // « cible un artefact qu'un joueur contrôle ET une carte d'artefact dans le cimetière de ce joueur »
     // (Goblin Welder) : deux passes ordonnées — le permanent d'abord, la carte du cimetière ensuite.
     const artPair = /\btarget artifact\b[^.]*\band target artifact card in (?:that|a) player['’]s graveyard/i.test(String(txt));
@@ -6947,6 +6949,7 @@
       if (x.id && moveFromFirst && nPicked > 0) {
         const cx2 = s.cards[x.id];
         if (!cx2 || !isType(s.db, cx2, 'Creature')) return false;
+        if (moveSecondYouCtrl && cx2.ctrl !== legPid) return false;
       }
       if (x.id && moveFromFirst && nPicked === 0) {
         const cx = s.cards[x.id];
@@ -15616,28 +15619,63 @@
             askPick(s, ctrl, `Quelle créature donne ses marqueurs à ${St().cardName(s, dest)} ?`, (x) => pool.some((o) => o.id === x.id), moveSrc);
             break;
           }
-          const k = FG_CTR[p.CounterType] || String(p.CounterType || 'P1P1').toLowerCase();
-          const from = p.Source ? (defd(p.Source)[0] || {}).card : cardOf(me.id);
-          if (!onBf(from)) break;
-          const have = (from.counters || {})[k] || 0;
-          if (!have) break;
-          // CounterNum$ Any : « n'importe quel nombre » → on déplace tous les marqueurs présents
-          const n = (p.CounterNum === 'Any' || p.CounterNum === 'All') ? have : p.CounterNum ? amt('CounterNum') : 1;
-          const move = (toId) => {
-            const to = s.cards[toId]; if (!to) return;
-            const q = Math.min(n, (from.counters || {})[k] || 0); if (q <= 0) return;
-            from.counters[k] -= q; addCtr(s, to, k, q);
-            L(s, ctrl, `${q} marqueur(s) ${CTRL(k)} passent de §0 à §1.`, [from.key, to.key]);
+          // Cas général : une ou deux cibles, et/ou Source$/Defined$/ValidDefined$.
+          // Tidus, gardien de Yuna / Resourceful Defense / Nexus Mentality : deux cibles (TargetMin$ 2) —
+          // la première fournit le marqueur, la seconde le reçoit. Scrounging Bandar, The Ozolith,
+          // Diamond City : Source$ Self et une cible (destination). Rikku/Nesting Grounds : Source$
+          // ParentTarget et une cible. Goldberry : Defined$ Self et une cible (source).
+          const tgC = (tg || []).map((t) => (t && t.id && cardOf(t.id) && onBf(cardOf(t.id)) ? cardOf(t.id) : null)).filter(Boolean);
+          let from = null, to = null;
+          if (tgC.length >= 2) { from = tgC[0]; to = tgC[1]; }
+          else {
+            let srcC = p.Source ? ((defd(p.Source).map((o) => o.card).filter((x) => x && onBf(x))[0]) || null) : null;
+            if (!srcC && p.Defined && tgC.length === 1) srcC = tgC[0]; // Defined$ Self : la cible est la source
+            if (srcC) { from = srcC; to = dest || (tgC.length === 1 ? tgC[0] : null); }
+            else if (p.Defined && dest) { from = tgC.length === 1 ? tgC[0] : null; to = dest; }
+            else if (tgC.length === 1) { from = cardOf(me.id); to = tgC[0]; }
+            else if (dest) { from = cardOf(me.id); to = dest; }
+            else { from = cardOf(me.id); to = cards('Self').filter(onBf).find((c) => !from || c.id !== from.id) || null; }
+          }
+          if (!from || !onBf(from)) break;
+          const moveCountersTo = (dst) => {
+            if (!dst || !onBf(dst) || dst.id === from.id) return;
+            const rawT = String(p.CounterType || '');
+            const eachNotOn = /^EachNotOn$/i.test(rawT);
+            const allTypes = /^All$/i.test(rawT);
+            const anyType = !rawT || /^(Any|All)$/i.test(rawT);
+            let ks;
+            if (eachNotOn) ks = Object.keys(from.counters || {}).filter((k) => (from.counters[k] || 0) > 0 && !((dst.counters || {})[k] > 0));
+            else if (anyType) ks = Object.keys(from.counters || {}).filter((k) => (from.counters[k] || 0) > 0);
+            else ks = rawT.split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase()).filter((k) => (from.counters || {})[k] > 0);
+            if (!ks.length) { L(s, ctrl, `§0 n'a aucun marqueur à déplacer.`, [from.key]); return; }
+            const numRaw = p.CounterNum == null ? '' : String(p.CounterNum);
+            const qFor = (k) => {
+              const have = (from.counters || {})[k] || 0;
+              if (eachNotOn) return 1;
+              if (/^(Any|All)$/i.test(numRaw)) return have;
+              if (/^\d+$/.test(numRaw)) return Math.min(have, +numRaw);
+              return Math.min(have, 1); // « a counter » (Tidus, Resourceful Defense sans CounterNum)
+            };
+            const doMove = (sel) => {
+              let moved = 0; const parts = [];
+              for (const k of sel) {
+                const q = qFor(k); if (q <= 0) continue;
+                from.counters[k] -= q; if (!from.counters[k]) delete from.counters[k];
+                addCtr(s, dst, k, q); moved += q; parts.push(`${q} ${CTRL(k)}`);
+              }
+              if (moved) L(s, ctrl, `${moved} marqueur(s) passent de §0 à §1${parts.length === 1 ? ` (${parts[0]})` : ''}.`, [from.key, dst.key]);
+            };
+            if (ks.length > 1 && anyType && !allTypes) {
+              addPick(s, ctrl, `Quel marqueur déplacer de ${St().cardName(s, from)} ?`, ks, { op: 'moveCtrPick', from: from.id, to: dst.id, n: qFor(ks[0]) }, it.key, 0, ks.map((k) => k + ' (' + ((from.counters || {})[k] || 0) + ')'));
+            } else doMove(ks);
           };
-          if (p.ValidDefined && /Creature/i.test(p.ValidDefined)) { // « onto other creatures » : le joueur choisit laquelle
+          if (p.ValidDefined && /Creature/i.test(String(p.ValidDefined))) { // « onto other creatures » : le joueur choisit laquelle
             const ok = (c) => !!c && c.id !== from.id && isType(s.db, c, 'Creature');
             if (!bfCards(s).some((c) => c.ctrl === ctrl && ok(c))) break;
-            askPick(s, ctrl, 'Choisis la créature qui reçoit les marqueurs', ok, move);
+            askPick(s, ctrl, `Quelle créature reçoit les marqueurs de ${St().cardName(s, from)} ?`, ok, (id) => { const cc = s.cards[id]; if (cc) moveCountersTo(cc); });
             break;
           }
-          const to = dest || cards('Self').filter(onBf).find((c) => !from || c.id !== from.id);
-          if (!to) break;
-          move(to.id);
+          if (to) moveCountersTo(to);
           break;
         }
         case 'DelayedTrigger': { // « … at the beginning of the next end step » : pseudo-carte qui se déclenche une fois
@@ -26794,11 +26832,12 @@
       }
       return true;
     }
-    if (o.op === 'moveCtrPick') { // Nesting Grounds : le type de marqueur choisi est déplacé
+    if (o.op === 'moveCtrPick') { // Nesting Grounds / Tidus : le type de marqueur choisi est déplacé
       const from = s.cards[o.from], to = s.cards[o.to];
+      const n = Math.max(1, Math.min(o.n || 1, (from && from.counters && from.counters[value]) || 0));
       if (from && to && value && (from.counters || {})[value] > 0) {
-        from.counters[value]--; if (!from.counters[value]) delete from.counters[value];
-        addCtr(s, to, value, 1); L(s, ch.pid, `1 marqueur ${value} passe de §0 à §1.`, [from.key, to.key]);
+        from.counters[value] -= n; if (!from.counters[value]) delete from.counters[value];
+        addCtr(s, to, value, n); L(s, ch.pid, `${n} marqueur(s) ${value} passent de §0 à §1.`, [from.key, to.key]);
       }
       return true;
     }
