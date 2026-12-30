@@ -624,6 +624,9 @@
       const first = s.log.find((l) => l.i > seq0 && l.pid === pid) || s.log.find((l) => l.i > seq0);
       const desc = first ? first.msg.replace(/§(\d+)/g, (_, n) => { const k = first.refs[+n]; return s.db[k] ? (s.db[k].nameFr || s.db[k].name) : 'une carte'; }) : a.type;
       const h = hist(s); h.push({ id: ++histId, pid, snap, desc, tour: t0 }); if (h.length > 40) h.shift();
+      // Point de départ du tour conservé dans l'état (donc sauvegardé) : l'historique en mémoire
+      // est perdu si le serveur redémarre, mais « Annuler le tour » doit rester possible.
+      if (t0 && (!s.turnBase || s.turnBase.pid !== t0.pid || s.turnBase.n !== t0.n)) s.turnBase = { pid: t0.pid, n: t0.n, snap };
       if (s.undoReq) { s.undoReq = null; }
     }
   }
@@ -650,7 +653,7 @@
   const NOHIST = ['chat', 'handOrder', 'pmode', 'autoOpp', 'undo', 'undoTurn', 'undoAnswer', 'restartAsk', 'restartAnswer', 'toLobby', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   const HIST = new WeakMap(); let histId = 0;
   const hist = (s) => { let h = HIST.get(s); if (!h) { h = []; HIST.set(s, h); } return h; };
-  function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq' && k !== 'restartReq') o[k] = s[k]; return JSON.stringify(o); }
+  function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq' && k !== 'restartReq' && k !== 'turnBase') o[k] = s[k]; return JSON.stringify(o); }
   // Entrées d'historique faites pendant le tour en cours (tour AVANT l'action = tour courant) :
   // renvoie { idx, n } où idx est la première entrée du tour (son instantané = état juste après
   // le dégagement / la pioche automatiques, avant toute action du joueur), ou null si aucune.
@@ -673,22 +676,36 @@
   // Rejouer le tour depuis le début : on remonte toutes les actions faites pendant le tour en cours
   // (l'état restauré est celui d'après le dégagement et la pioche automatiques).
   function requestUndoTurn(s, pid) {
-    const h = hist(s); const tr = tourHist(s);
-    if (!tr) { s.lastWarn = { pid, msg: 'Rien à annuler sur ce tour.', t: Date.now() }; return; }
+    const h = hist(s); const tr = tourHist(s); const t = s.turn;
+    const tb = (t && s.turnBase && s.turnBase.pid === t.pid && s.turnBase.n === t.n) ? s.turnBase : null;
+    if (!tr && !tb) { s.lastWarn = { pid, msg: 'Rien à annuler sur ce tour.', t: Date.now() }; return; }
     const need = needUndo(s, pid);
-    const lib = `${tr.n} action${tr.n > 1 ? 's' : ''} du tour`;
-    if (!need.length) { applyUndo(s, tr.idx, `↶ Tour annulé jusqu’au début : ${lib} annulée${tr.n > 1 ? 's' : ''}`, pid); return; }
-    s.undoReq = { by: pid, id: h[tr.idx].id, desc: `tout le tour (${tr.n} action${tr.n > 1 ? 's' : ''})`, need, ok: [], cnt: tr.n };
+    const n = tr ? tr.n : 0;
+    const lib = n ? `${n} action${n > 1 ? 's' : ''} du tour` : 'toutes les actions du tour';
+    const msg = n ? `↶ Tour annulé jusqu’au début : ${n} action${n > 1 ? 's' : ''} du tour annulée${n > 1 ? 's' : ''}` : '↶ Tour annulé jusqu’au début : toutes les actions du tour';
+    if (!need.length) {
+      if (tb) applyTurnBaseUndo(s, pid, t.pid, t.n, msg);
+      else applyUndo(s, tr.idx, msg, pid);
+      return;
+    }
+    s.undoReq = { by: pid, id: tb ? 'tb' : h[tr.idx].id, desc: `tout le tour (${lib})`, need, ok: [], cnt: n, base: !!tb, tp: t.pid, tn: t.n };
     log(s, pid, `↶ ${pn(s, pid)} demande à rejouer son tour depuis le début (${lib})`, [], 'sys');
   }
   function answerUndo(s, pid, yes) {
     const r = s.undoReq; if (!r || !r.need.includes(pid) || r.ok.includes(pid)) return;
-    const h = hist(s); const idx = h.findIndex((x) => x.id === r.id);
-    if (idx < 0 || (r.cnt && h.length - idx !== r.cnt)) { s.undoReq = null; return; }
+    const h = hist(s); let idx = -1;
+    if (r.base) {
+      const tb = s.turnBase;
+      if (!s.turn || s.turn.pid !== r.tp || s.turn.n !== r.tn || !tb || tb.pid !== r.tp || tb.n !== r.tn) { s.undoReq = null; return; }
+    } else {
+      idx = h.findIndex((x) => x.id === r.id);
+      if (idx < 0 || (r.cnt && h.length - idx !== r.cnt)) { s.undoReq = null; return; }
+    }
     if (!yes) { s.undoReq = null; log(s, pid, `${pn(s, pid)} refuse l’annulation.`, [], 'sys'); return; }
     r.ok.push(pid);
     if (r.need.every((q) => r.ok.includes(q))) {
-      if (r.cnt) { const n = r.cnt; applyUndo(s, idx, `↶ Tour annulé jusqu’au début : ${n} action${n > 1 ? 's' : ''} du tour annulée${n > 1 ? 's' : ''}`, r.by); }
+      if (r.base) { const n = r.cnt; applyTurnBaseUndo(s, r.by, r.tp, r.tn, n ? `↶ Tour annulé jusqu’au début : ${n} action${n > 1 ? 's' : ''} du tour annulée${n > 1 ? 's' : ''}` : '↶ Tour annulé jusqu’au début : toutes les actions du tour'); }
+      else if (r.cnt) { const n = r.cnt; applyUndo(s, idx, `↶ Tour annulé jusqu’au début : ${n} action${n > 1 ? 's' : ''} du tour annulée${n > 1 ? 's' : ''}`, r.by); }
       else doUndo(s, h[h.length - 1]);
     }
   }
@@ -708,16 +725,28 @@
   }
   // Restaure l'état enregistré dans l'entrée h[idx] (état AVANT cette action) en retirant cette
   // entrée et toutes celles qui la suivent.
-  function applyUndo(s, idx, msg, logPid) {
-    const h = hist(s); const first = h[idx]; if (!first) return;
-    h.splice(idx);
-    const snap = JSON.parse(first.snap);
+  function applySnapUndo(s, snapStr, msg, logPid) {
+    const snap = JSON.parse(snapStr);
     const keep = {}; for (const pid of s.order) keep[pid] = { online: s.players[pid].online, arts: s.players[pid].arts, name: s.players[pid].name };
     for (const k of Object.keys(s)) if (k !== 'db' && k !== 'log' && k !== 'seq') delete s[k];
     Object.assign(s, snap);
     for (const pid in keep) if (s.players[pid]) Object.assign(s.players[pid], keep[pid]);
     s.undoReq = null;
-    log(s, logPid == null ? first.pid : logPid, msg, [], 'sys');
+    log(s, logPid, msg, [], 'sys');
+  }
+  function applyUndo(s, idx, msg, logPid) {
+    const h = hist(s); const first = h[idx]; if (!first) return;
+    h.splice(idx);
+    applySnapUndo(s, first.snap, msg, logPid == null ? first.pid : logPid);
+  }
+  // Annulation du tour via l'instantané persistant : on retire aussi les entrées d'historique du tour.
+  function applyTurnBaseUndo(s, pid, tp, tn, msg) {
+    const tb = s.turnBase;
+    if (!tb || tb.pid !== tp || tb.n !== tn) return false;
+    const h = hist(s);
+    for (let i = h.length - 1; i >= 0; i--) if (h[i].tour && h[i].tour.pid === tp && h[i].tour.n === tn) h.splice(i, 1);
+    applySnapUndo(s, tb.snap, msg, pid);
+    return true;
   }
   function doUndo(s, last) {
     const h = hist(s); const idx = h.indexOf(last); if (idx < 0) return;

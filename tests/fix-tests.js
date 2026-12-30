@@ -59791,5 +59791,23 @@ t('Scrambleverse : redistribue les non-terrains et les dégage, pas les terrains
   return s.cards[land].ctrl === 'A' && s.cards[land].tapped || 'le terrain a été affecté';
 });
 
+t('Annuler le tour complet reste possible après un redémarrage du serveur (instantané du tour sauvegardé)', () => {
+  const s = H.game(db); s.turn = { pid:'A', n:8, step:'main1' };
+  H.add(s, 'A', k("Tidus, Yuna's Guardian"), 'battlefield');
+  H.add(s, 'A', k('Maester Seymour'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  for (let i = 0; i < 6 && s.turn.step !== 'bcombat'; i++) MT.State.apply(s, s.prio.pid, { type:'pass' });
+  if (s.turn.step !== 'bcombat' || !(s.choices || []).some((c) => c.kind === 'order')) return 'les déclencheurs de début de combat n’ont pas été créés';
+  if (!s.turnBase || s.turnBase.pid !== 'A' || s.turnBase.n !== 8) return 'instantané du tour absent de l’état';
+  // Redémarrage simulé : nouvel objet (l'historique en mémoire est perdu), seul l'état sauvegardé reste.
+  const re = JSON.parse(JSON.stringify(s));
+  MT.State.apply(re, 'A', { type:'undoTurn' });
+  if (re.undoReq && re.undoReq.need.includes('B')) MT.State.apply(re, 'B', { type:'undoAnswer', yes:true });
+  if (re.turn.step !== 'main1') return 'tour non ramené à la première phase : ' + re.turn.step;
+  if ((re.choices || []).length || (re.stack || []).length) return 'choix ou pile restés après l’annulation du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
