@@ -5819,6 +5819,8 @@
       if (x.sid) { const o = st.find((y) => y.sid === x.sid); return o ? esc(cname(o.key)) + ' (pile)' : 'sort'; }
       return '?';
     };
+    // « déplacer un marqueur de la cible 1 sur la cible 2 » : afficher qui perd le marqueur et qui le reçoit.
+    const estDeplacerMarqueur = (it) => (it.targets || []).length >= 2 && /(?:move (?:a|one|all|any number of) counters? from target|d[ée]place(?:r)? (?:un|une|tous les|n'importe quel nombre de) marqueurs? (?:d'un|d'une|du|de la|depuis une|depuis un) (?:permanent|cr[ée]ature) cibl[ée]e?)/i.test(String(it.tText || it.text || ''));
     el.innerHTML = `<div class="sp-title">Pile (${st.length}) · le haut se résout en premier</div>` + st.slice().reverse().map((it, i) => {
       // Copie : la pile parle de la carte copiée (nom, texte français), pas de la carte d'origine
       const srcC = it.srcId ? V.cards[it.srcId] : (it.cardId ? V.cards[it.cardId] : null);
@@ -5832,7 +5834,7 @@
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="sowner" style="color:${esc(p ? pcolOf(p) : '#9aa4b2')}">· ${esc(p ? p.name : '')}</span>
           <div class="stext">${manaTxt(txt)}</div>
-          ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
+          ${it.targets.length ? (estDeplacerMarqueur(it) ? `<div class="stg">🎯 ${tname(it.targets[0])} perd un marqueur → ${tname(it.targets[1])} le reçoit</div>` : `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>`) : ''}
           ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
             <button class="small ghost" data-unstack="${it.sid}" title="${it.kind === 'spell' ? 'Annuler le lancement : la carte revient en main et le mana est rendu' : 'Annuler cette capacité : le mana payé est rendu'}">✖ Annuler</button></div>` : it.retarget === PID ? `<div class="sbtn"><button class="small primary" data-tgt="${it.sid}">🎯 Choisir ses nouvelles cibles</button></div>` : ''}
         </div></div>`;

@@ -59832,6 +59832,7 @@ t('Tidus, gardien de Yuna : seule la créature avec un marqueur est la source, l
   const a = (s.cards[b1].counters || {})['+1/+1'] || 0, b = (s.cards[b2].counters || {})['+1/+1'] || 0;
   if (a !== 0 || b !== 1) return `source=${a}, destination=${b} (0 et 1 attendus)`;
   if (s.log.some((e) => /À faire à la main|✋/.test(String(e.msg || '')))) return 'aucune ✋ attendue : ' + JSON.stringify(s.log.slice(-4).map((e) => e.msg));
+  if (!H.log(s, 12).some((l) => /Grizzly Bears perd un marqueur, Hill Giant le reçoit/.test(l))) return 'le journal doit nommer la créature qui perd le marqueur et celle qui le reçoit : ' + JSON.stringify(H.log(s, 12));
   return true;
 });
 

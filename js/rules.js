@@ -31172,7 +31172,11 @@
         for (const tr of s.stack) if (tr.op === 'replicate' && tr.original.sid === it.sid) tr.original.targets = finalTg;
         const refs = []; const names = it.targets.map((x) => { if (x.pid) return pn(s, x.pid); if (x.id && s.cards[x.id]) { refs.push(s.cards[x.id].key); return '§' + (refs.length - 1); } if (x.sid) { const o = s.stack.find((y) => y.sid === x.sid); if (o) { refs.push(o.key); return '§' + (refs.length - 1) + ' (pile)'; } } return '?'; });
         refs.push(it.key);
-        L(s, pid, `🎯 Cibles de §${refs.length - 1} : ${names.join(', ') || 'aucune'}.`, refs);
+        // Capacité « déplacer un marqueur de la cible 1 sur la cible 2 » : le journal doit dire
+        // laquelle PERD le marqueur et laquelle le reçoit (sinon la liste des deux cibles est ambiguë).
+        const mvPairLog = (it.targets || []).length >= 2 && /(?:move (?:a|one|all|any number of) counters? from target|d[ée]place(?:r)? (?:un|une|tous les|n'importe quel nombre de) marqueurs? (?:d'un|d'une|du|de la|depuis une|depuis un) (?:permanent|cr[ée]ature) cibl[ée]e?)/i.test(String(it.tText || it.text || ''));
+        if (mvPairLog) L(s, pid, `🎯 Cibles de §${refs.length - 1} : ${names[0]} perd un marqueur, ${names[1]} le reçoit.`, refs);
+        else L(s, pid, `🎯 Cibles de §${refs.length - 1} : ${names.join(', ') || 'aucune'}.`, refs);
         // Crime : cibler un adversaire, un de ses permanents / sorts, ou une carte de son cimetière (Forge CommitCrime)
         const foe = (x) => { if (x.pid) return x.pid !== it.ctrl; if (x.sid) { const o2 = s.stack.find((y) => y.sid === x.sid); return !!o2 && o2.ctrl !== it.ctrl; }
           const tc = x.id && s.cards[x.id]; const z = tc && zoneOf(s, x.id); return z === 'battlefield' ? tc.ctrl !== it.ctrl : z === 'graveyard' ? tc.owner !== it.ctrl : false; };
