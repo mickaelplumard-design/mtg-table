@@ -338,8 +338,12 @@
   const mindWrap = (a) => (MIND_AS && PID === MIND_AS && a ? Object.assign({ as: MIND_AS }, a) : a);
   let pendingAutoTarget = null; // cible choisie par glisser-déposer (équipement ou aura), appliquée dès que la pile demande sa cible
   let reapplyDrag = () => {}; // réapplique l'aspect « en cours de glissement » après un rendu/synchro
+  const autoTargeted = new Set(); // déclencheurs déjà ouverts en ciblage (évite de rouvrir la fenêtre en boucle)
   const act = (a0) => {
     let a = mindWrap(a0);
+    // Annuler / rejouer le tour restaure la pile avec les mêmes identifiants de déclencheur : sans vider ce
+    // marquage, le déclencheur rejoué ne rouvrait plus sa fenêtre de ciblage tout seul.
+    if (a && ['undo', 'undoTurn', 'undoAnswer', 'restartAsk', 'unstack'].includes(a.type)) autoTargeted.clear();
     if (a && (a.type === 'cast' || a.type === 'activate')) {
       if (a.autoTargetId != null) { pendingAutoTarget = { cardId: a.id, targetId: a.autoTargetId, until: Date.now() + 15000 }; a = Object.assign({}, a); delete a.autoTargetId; }
       else pendingAutoTarget = null;
@@ -5536,7 +5540,6 @@
   }
   $('#lexQ').oninput = () => renderLex();
 
-  const autoTargeted = new Set();
   const R = () => MT.Rules;
   // Version réellement chargée par le navigateur (paramètre ?v= du script app.js) — utile pour vérifier les mises à jour
   let VER_TXT = 'v?';
@@ -5984,6 +5987,11 @@
 
   function autoUI() {
     const m = me(); if (!m) return;
+    // Un déclencheur qui a quitté la pile ne doit plus bloquer une future ouverture du même sid.
+    { const live = new Set((V.stack || []).map((x) => x.sid)); for (const k0 of [...autoTargeted]) { const sx = k0.replace(/:r$/, ''); if (!live.has(sx)) autoTargeted.delete(k0); } }
+    // Nouveau choix d'ordre (y compris après « Rejouer le tour ») : les déclencheurs rejoués doivent
+    // rouvrir leur fenêtre de ciblage dès que l'ordre est validé, même si les sid sont réutilisés.
+    { const ch0 = myChoice(); if (ch0 && ch0.kind === 'order') for (const x of (V.stack || [])) { autoTargeted.delete(x.sid); autoTargeted.delete(x.sid + ':r'); } }
     // Si un adversaire contrôle ma recherche (Opposition Agent), c'est lui qui a la fenêtre : pas moi
     let oaMe = null; try { oaMe = MT.Rules._fg && MT.Rules._fg.oaCtrl ? MT.Rules._fg.oaCtrl(Object.assign({}, V, { db: DB })) : null; } catch (e) { oaMe = null; }
     const mySearch = m.searching && (!oaMe || oaMe === PID);
