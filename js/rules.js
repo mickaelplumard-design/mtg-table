@@ -5992,6 +5992,24 @@
     const seen = {};
     p.poolRf = p.poolRf.filter((e) => { if (!e || !e.c) return false; seen[e.c] = (seen[e.c] || 0) + 1; return seen[e.c] <= ((p.pool || {})[e.c] || 0); });
   }
+  // Correction manuelle « Dégager » (ou « Dégager tout ») : le mana que le permanent avait produit
+  // quitte la réserve en même temps qu'il se dégage. Sans ça, engager un terrain puis le dégager
+  // par correction laissait son mana en réserve : en répétant, la réserve grandissait sans fin et
+  // toutes les cartes de la main s'affichaient « jouables » (Overwhelming Stampede lancée avec
+  // trois terrains, vu en partie le 01/01). On retire au plus ce que la carte peut produire.
+  function reprendreMana(s, c) {
+    if (!c || !c.tapped || !c.key) return;
+    const P = s.players[c.ctrl]; if (!P || !P.pool) return;
+    let units = []; try { units = manaUnits(s, c) || []; } catch (e) { units = []; }
+    for (const u of units) {
+      const cols = Array.isArray(u) ? u : [u];
+      const col = cols.find((x) => (P.pool[x] || 0) > 0);
+      if (col) P.pool[col] = (P.pool[col] || 0) - 1;
+    }
+    if (P.poolR) for (const k in P.poolR) P.poolR[k] = Math.max(0, Math.min(P.poolR[k] || 0, P.pool[k] || 0));
+    if (P.poolSnow) for (const k in P.poolSnow) P.poolSnow[k] = Math.max(0, Math.min(P.poolSnow[k] || 0, P.pool[k] || 0));
+    trimPoolRf(P);
+  }
   function manaResOk(s, f, opt) {
     if (!f) return true;
     const sc = opt && opt.spellCard;
@@ -32197,6 +32215,13 @@
         p.pool = Object.assign(emptyPool(), p.pool || {}); p.pool[col] += Math.max(1, Math.min(20, a.n || 1));
         L(s, pid, `${p.name} ajoute {${col}}×${a.n || 1} à sa réserve.`, [], 'act');
         return true;
+      }
+      // Dégager un permanent (correction manuelle ou « Dégager tout ») rend le mana qu'il avait produit.
+      case 'tap': reprendreMana(s, s.cards[a.id]); return false;
+      case 'untapAll': {
+        const tpu = (a.pid && s.players[a.pid]) ? a.pid : pid;
+        if (s.players[tpu]) for (const id of (s.players[tpu].zones.battlefield || [])) reprendreMana(s, s.cards[id]);
+        return false;
       }
       case 'forceEnd': {
         if (pid !== t.pid && pid !== hostPid) return true;

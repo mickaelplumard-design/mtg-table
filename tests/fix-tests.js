@@ -60059,5 +60059,49 @@ t('Heroic Sacrifice : la redirection s\u2019arrête à la fin du tour', () => {
   return true;
 });
 
+t('Correction manuelle « Dégager » : le mana produit retourne dans la réserve et ne s’accumule plus', () => {
+  const s = H.game(db);
+  const fo = H.add(s, 'A', k('Forest'), 'battlefield');
+  const sp = H.add(s, 'A', k('Silklash Spider'), 'hand');
+  H.act(s, 'A', { type: 'tapMana', id: fo });
+  if ((s.players.A.pool.G || 0) !== 1) return 'réserve après engagement = ' + JSON.stringify(s.players.A.pool);
+  MT.State.apply(s, 'A', { type: 'tap', id: fo, manual: true });
+  if (s.cards[fo].tapped) return 'la Forêt n’a pas été dégagée';
+  if ((s.players.A.pool.G || 0) !== 0) return 'mana laissé en réserve après dégagement par correction : ' + JSON.stringify(s.players.A.pool);
+  // deuxième engagement : la réserve ne grandit pas
+  H.act(s, 'A', { type: 'tapMana', id: fo });
+  MT.State.apply(s, 'A', { type: 'tap', id: fo, manual: true });
+  if ((s.players.A.pool.G || 0) !== 0) return 'réserve après 2e dégagement = ' + JSON.stringify(s.players.A.pool);
+  const chk = MT.Rules.castCheck(s, 'A', sp, {});
+  if (chk.ok) return 'le sort à {3}{G}{G} est déclaré jouable sans mana';
+  return /mana/i.test(String(chk.why || '')) ? true : 'refus inattendu : ' + chk.why;
+});
+
+t('Correction « Dégager tout » : le mana des permanents engagés est repris (aucune réserve fabriquée)', () => {
+  const s = H.game(db);
+  const fo = H.add(s, 'A', k('Forest'), 'battlefield');
+  const sw = H.add(s, 'A', k('Swamp'), 'battlefield');
+  const my = H.add(s, 'A', k('Elvish Mystic'), 'battlefield');
+  for (const id of [fo, sw, my]) H.act(s, 'A', { type: 'tapMana', id });
+  if ((s.players.A.pool.G || 0) !== 2 || (s.players.A.pool.B || 0) !== 1) return 'réserve inattendue : ' + JSON.stringify(s.players.A.pool);
+  MT.State.apply(s, 'A', { type: 'untapAll', manual: true });
+  if (s.cards[fo].tapped || s.cards[sw].tapped || s.cards[my].tapped) return 'permanents encore engagés';
+  const p = s.players.A.pool || {};
+  if (Object.values(p).some((n) => n > 0)) return 'mana laissé en réserve après « Dégager tout » : ' + JSON.stringify(p);
+  return true;
+});
+
+t('Dégager une créature sans capacité de mana ne touche pas la réserve', () => {
+  const s = H.game(db);
+  const fo = H.add(s, 'A', k('Forest'), 'battlefield');
+  const be = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: fo });
+  MT.State.apply(s, 'A', { type: 'tap', id: be, manual: true }); // engager
+  MT.State.apply(s, 'A', { type: 'tap', id: be, manual: true }); // dégager
+  if (s.cards[be].tapped) return 'l’Ours n’a pas été dégagé';
+  if ((s.players.A.pool.G || 0) !== 1) return 'la réserve a été modifiée : ' + JSON.stringify(s.players.A.pool);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
