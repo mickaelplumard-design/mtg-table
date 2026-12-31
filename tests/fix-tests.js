@@ -60176,5 +60176,47 @@ for (const withForge of [true, false]) {
   });
 }
 
+// Rejet de l'imperfection : la prolifération dépend de la valeur de mana du sort contrecarré (« that spell's mana value was 3 or less »).
+const rejectImp = {
+  key: 'b6e1c2d3-1111-4a2b-9c3d-000100020001', name: 'Reject Imperfection', type: 'Instant', cost: '{1}{U}{U}', cmc: 3,
+  text: "Counter target spell. If that spell's mana value was 3 or less, proliferate."
+};
+const rejectImpForge = `Name:Reject Imperfection
+A:SP$ Counter | TargetType$ Spell | ValidTgts$ Card | SubAbility$ DBProliferate | SpellDescription$ Counter target spell. If that spell's mana value was 3 or less, proliferate.
+SVar:DBProliferate:DB$ Proliferate | ConditionCheckSVar$ X | ConditionSVarCompare$ LE3
+SVar:X:SpellTargeted$CardManaCostLKI`;
+for (const forge of [undefined, rejectImpForge]) t(`Rejet de l'imperfection (${forge ? 'script Forge' : 'texte seul'}) : prolifère seulement si la valeur de mana du sort contrecarré est ≤ 3`, () => {
+  const run = (spellName, expect) => {
+    const s = H.game({ ...db, [rejectImp.key]: { ...rejectImp, forge } });
+    for (const l of H.lands(s, 'A', k('Island'), 3)) H.act(s, 'A', { type: 'tapMana', id: l });
+    const rk = H.add(s, 'A', rejectImp.key, 'hand');
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.cards[bear].counters = { '+1/+1': 1 };
+    const their = H.add(s, 'B', k(spellName), 'hand');
+    s.prio = { pid: 'B', passed: [] };
+    H.act(s, 'B', { type: 'cast', id: their, free: true, targets: spellName === 'Lightning Bolt' ? [{ pid: 'A' }] : undefined });
+    s.prio = { pid: 'A', passed: [] };
+    const st = s.stack.at(-1);
+    if (!st || st.kind !== 'spell') return 'sort de Bob absent de la pile';
+    if (!MT.Rules.castCheck(s, 'A', rk, { targets: [{ sid: st.sid }] }).ok) return 'lancement refusé';
+    H.act(s, 'A', { type: 'cast', id: rk });
+    const mine = s.stack.find((x) => x.key === rejectImp.key);
+    if (!mine) return 'Rejet de l’imperfection absent de la pile';
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: mine.sid, targets: [{ sid: st.sid }] }, 'A');
+    H.multiValues = [bear];
+    H.resolve(s);
+    H.multiValues = null;
+    if (H.zone(s, their) !== 'graveyard') return 'le sort de Bob doit être contrecarré';
+    if (s.stack.length) return 'pile non vide après résolution';
+    const got = s.cards[bear].counters['+1/+1'];
+    if (got !== (expect ? 2 : 1)) return `marqueurs +1/+1 : ${got} au lieu de ${expect ? 2 : 1}`;
+    if (H.log(s, 30).some((l) => /faire à la main/i.test(String(l)))) return 'note ✋ encore émise';
+    return true;
+  };
+  const a = run('Lightning Bolt', true); if (a !== true) return 'valeur 1 ≤ 3 : ' + a;
+  const b = run('Fact or Fiction', false); if (b !== true) return 'valeur 4 > 3 : ' + b;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

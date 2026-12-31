@@ -14320,6 +14320,7 @@
           if (p.TargetValidTargeting && !fgTgtOk(s, s.stack[k], p.TargetValidTargeting, ctrl)) { L(s, ctrl, `§0 ne cible ni toi ni une de tes créatures : §1 ne peut pas le contrecarrer.`, [s.stack[k].key, it.key]); continue; }
           const tc = s.stack[k].kind === 'spell' && s.cards[s.stack[k].cardId];
           if (tc && (kwOf(s, tc).uncounterable || fgNoCtr(s, tc) || ruleMods(s, s.stack[k].ctrl).noCounter.some((f) => matchF(s, tc, f)))) { L(s, ctrl, `§0 ne peut pas être contrecarré(e).`, [tc.key]); continue; }
+          it.ctrMv = tc ? mvOf(s, tc) : null; // valeur de mana du sort contrecarré, relue par la phrase suivante du texte
           const x = s.stack.splice(k, 1)[0]; const dz = { Exile: 'exile', Hand: 'hand', Library: 'library' }[p.Destination] || 'graveyard';
           if (x.kind === 'spell' && x.cardId && s.cards[x.cardId]) { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, dz); if (x.cardId) fgCleanExMoved(s, x.cardId); if (dz === 'library' && p.LibraryPosition === '-1') { const lib = s.players[s.cards[x.cardId].owner].zones.library; const j = lib.indexOf(x.cardId); if (j >= 0) { lib.splice(j, 1); lib.push(x.cardId); } } }
           L(s, ctrl, `§0 est contrecarré(e).`, [x.key]);
@@ -21679,6 +21680,8 @@
         const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) return;
         const tc = s.stack[k].kind === 'spell' && s.cards[s.stack[k].cardId];
         if (tc && (kwOf(s, tc).uncounterable || fgNoCtr(s, tc) || ruleMods(s, s.stack[k].ctrl).noCounter.some((f) => matchF(s, tc, f)))) { L(s, ctrl, `§0 ne peut pas être contrecarré(e).`, [tc.key]); return; }
+        // « If that spell's mana value was N or less, proliferate » (Rejet de l'imperfection) : la phrase suivante lit la valeur notée ici
+        it.ctrMv = tc ? mvOf(s, tc) : null;
         const x = s.stack.splice(k, 1)[0];
         lastC = { id: null, ctrl: x.ctrl, owner: x.ctrl, key: x.key };
         if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
@@ -21824,6 +21827,13 @@
       [/^(?:then )?(?:you )?proliferate(?: (twice|NW times))?$/, (m) => {
         const n = m[1] === 'twice' ? 2 : m[2] ? N(m[2], it) : 1;
         for (let k = 0; k < n; k++) startProliferate(s, ctrl, it.key);
+      }],
+      // « If that spell's mana value was N or less, proliferate » (Rejet de l'imperfection) : la valeur de mana du
+      // sort contrecarré est celle notée par le motif « counter target … spell » sur le même `it`.
+      [/^if that spell['’]s mana value (?:was|is) NW or (less|greater|more), proliferate$/i, (m) => {
+        if (it.ctrMv == null) return false;
+        const n = N(m[1], it);
+        if (m[2] === 'less' ? it.ctrMv <= n : it.ctrMv >= n) startProliferate(s, ctrl, it.key);
       }],
       [/^exile CARDNAME$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'exile' }); }],
       // Well of Lost Dreams : « pay {X}, where X is less than or equal to the amount of life you gained »
