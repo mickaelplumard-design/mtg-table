@@ -1345,9 +1345,6 @@
       { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-humain-faeaa3eb-champion-of-the-parish-3.webp?v=1", imgBack: "", set: "Wow Humain — Cariel Roame initiée de la Main d argent v3", lang: 'fr', artist: '', year: '' },
       { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-humain-faeaa3eb-champion-of-the-parish-4.webp?v=1", imgBack: "", set: "Wow Humain — Cariel Roame initiée de la Main d argent v4", lang: 'fr', artist: '', year: '' },
     ],
-    "06692cd9-ac2f-4a32-8fd1-043ba3c0fe71": [
-      { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-naga-06692cd9-rapid-hybridization-1.webp?v=1", imgBack: "", set: "Wow Naga — Métamorphose méduse v1", lang: 'fr', artist: '', year: '' },
-    ],
     "e70cac5e-674e-4df7-94c7-77f8801e3941": [
       { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-orcs-e70cac5e-brutal-hordechief-1.webp?v=1", imgBack: "", set: "Wow Orcs — Main-Noire, chef rochenoire v1", lang: 'fr', artist: '', year: '' },
       { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-orcs-e70cac5e-brutal-hordechief-2.webp?v=1", imgBack: "", set: "Wow Orcs — Main-Noire, chef rochenoire v2", lang: 'fr', artist: '', year: '' },
@@ -1375,6 +1372,10 @@
       { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-roi-lich-48a62778-nazgul-7.webp?v=1", imgBack: "", set: "Wow Roi Lich — Chevalier de la mort (7/9)", lang: 'fr', artist: '', year: '' },
       { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-roi-lich-48a62778-nazgul-8.webp?v=1", imgBack: "", set: "Wow Roi Lich — Chevalier de la mort (8/9)", lang: 'fr', artist: '', year: '' },
       { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-roi-lich-48a62778-nazgul-9.webp?v=1", imgBack: "", set: "Wow Roi Lich — Chevalier de la mort (9/9)", lang: 'fr', artist: '', year: '' },
+    ],
+    "06692cd9-ac2f-4a32-8fd1-043ba3c0fe71": [
+      { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-naga-06692cd9-rapid-hybridization-1.webp?v=1", imgBack: "", set: "Wow Naga — Métamorphose : méduse — jeton Grenouille et Lézard (officiel)", lang: 'fr', artist: '', year: '' },
+      { img: "https://magicentreamis.serveurs.xyz/img/arts/wow-naga-06692cd9-rapid-hybridization-2.webp?v=1", imgBack: "", set: "Wow Naga — Métamorphose : méduse — jeton Méduse (thème du deck)", lang: 'fr', artist: '', year: '' },
     ],
   };
 
