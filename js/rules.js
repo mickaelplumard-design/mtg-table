@@ -10389,6 +10389,7 @@
     if (base === 'Count$Domain') return true;
     if (base === 'Count$Party') return true; // Archpriest of Iona, Coveted Prize, Multiclass Baldric : créatures du groupe
     if (base === 'Count$YourTurns') return true; // Serra Avenger : tours du joueur déjà commencés
+    if (/^Count\$PromisedGift\.\d+\.\d+$/.test(base)) return true; // cadeau promis au lancement : A si promis, B sinon (Dewdrop Cure, Into the Flood Maw)
     if (base === 'Count$TimesMutated') return true; // Auspicious Starrix : nombre de mutations de la créature
     { const m2 = base.match(/^Count\$MostCardName (.+)$/); if (m2) return fgKnown(m2[1]); } // Endless Atlas : terrains du même nom
     if (/^(Count\$YourCounters(Experience|Poison|Energy)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCount(Players|Opponents)\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
@@ -10511,6 +10512,7 @@
       const cc = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null);
       n = (it && it.kickN) || (cc && cc.kickN) || (it && it.kicked ? 1 : 0); }
     else if (base === 'Convoked$Amount') { const cc = me && (s.cards[me.id] || me); n = (cc && cc.convokedN) || 0; } // créatures qui ont convoqué le sort (Knight-Errant of Eos)
+    else if ((mm = base.match(/^Count\$PromisedGift\.(\d+)\.(\d+)$/))) { const cc = (it && it.cardId && s.cards[it.cardId]) || (me && (s.cards[me.id] || me)) || null; n = (cc && cc.giftP === true) ? +mm[1] : +mm[2]; } // gift promis : A si oui, B sinon (Dewdrop Cure)
     else if ((mm = base.match(/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/))) { const imp = fgImpSet(s, me).filter((x) => mm[1] === 'CardManaCost' || isCreature(s.db, x));
       // Benthic Anomaly : force/endurance = SOMME des cartes empreintes (« total power of those creatures ») ; une seule carte → même résultat
       if (mm[1] === 'CardManaCost') { const c = imp.length ? imp[imp.length - 1] : null; if (c) n = ((s.db[c.key] || {}).cmc || 0); }
@@ -12203,6 +12205,9 @@
       else x = x.replace(/\s*If the gift was promised, [^.]*\./g, '').replace(/If the gift wasn't promised, ([^.]*\.)/g, (_, b) => b.charAt(0).toUpperCase() + b.slice(1));
       return x.trim(); }).filter(Boolean).join('\n'); }
   function giftRun(s, o, q) { giftGive(s, o.it.ctrl, o.gift, q, o.it.key);
+    // La promesse vaut aussi pour un sort non-permanent : les scripts Forge la relisent (Count$PromisedGift,
+    // ConditionPresent$ Card.Self+PromisedGift) sur la carte en pile — un permanent la reçoit à l'arrivée (9148).
+    { const cg = o.srcId && s.cards[o.srcId]; if (cg) cg.giftP = !!q; }
     const it = Object.assign({}, o.it, { giftDone: true, gift: !!q }); runEffects(s, it, giftText(o.text, !!q), o.srcId ? s.cards[o.srcId] : null); }
   function giftGive(s, pid, g, q, key) {
     if (q) { L(s, pid, `🎁 ${pn(s, pid)} offre « ${g} » à ${pn(s, q)}.`, [key]);

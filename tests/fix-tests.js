@@ -5526,7 +5526,11 @@ t('Contresort : seuls les sorts de la pile sont proposés comme cibles', () => {
   const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
   const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
   H.add(s, 'A', k('Forest'), 'battlefield');
-  const inst = Object.values(db).find((x) => /\bInstant\b/.test(x.type || '') && !/Creature/.test(x.type || ''));
+  // Un contresort sur le texte imprimé « Counter target noncreature spell. » (Negate) : le premier Instant
+  // de la base est Long River's Pull, piloté par son script Forge (deux nœuds Counter selon le cadeau),
+  // dont la restriction réelle n'est pas celle du texte fabriqué par ce test.
+  const inst = Object.values(db).find((x) => /\bInstant\b/.test(x.type || '') && /^Counter target noncreature spell\.?$/i.test(String(x.text || '').trim()))
+    || Object.values(db).find((x) => /\bInstant\b/.test(x.type || '') && !/Creature/.test(x.type || ''));
   const sc1 = H.add(s, 'A', inst.key, 'hand');
   const sc2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
   const cs = H.add(s, 'B', inst.key, 'hand');
@@ -59768,6 +59772,44 @@ t('Kitnap : le cadeau change les marqueurs, pas l’engagement ni le contrôle',
         return `cadeau ${gift}: engagé=${bear.tapped}, contrôle=${bear.ctrl}, étourdissement=${bear.counters?.stun || 0}`;
       if (s.players.B.zones.hand.length !== hand + Number(gift)) return 'pioche du cadeau incorrecte';
       if (s.log.some(x => x.msg.includes('✋ À faire à la main'))) return 'effet laissé à faire à la main';
+    }
+    return true;
+  } finally { H.yes = before; }
+});
+
+t('Dewdrop Cure : cadeau promis → jusqu’à 3 cartes, sinon 2 (Count$PromisedGift)', () => {
+  const key = 'dewdropImport';
+  const text = 'Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nReturn up to two target creature cards each with mana value 2 or less from your graveyard to the battlefield. If the gift was promised, instead return up to three target creature cards each with mana value 2 or less from your graveyard to the battlefield.';
+  const forge = 'Name:Dewdrop Cure\nK:Gift\nSVar:GiftAbility:DB$ Draw | Defined$ Promised | GiftDescription$ a card\nA:SP$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | TgtPrompt$ Choose target creature card with mana value 2 or less in your graveyard | ValidTgts$ Creature.YouOwn+cmcLE2 | TargetMin$ 0 | TargetMax$ X | SpellDescription$ Return up to two target creature cards each with mana value 2 or less from your graveyard to the battlefield. If the gift was promised, instead return up to three target creature cards each with mana value 2 or less from your graveyard to the battlefield.\nSVar:X:Count$PromisedGift.3.2';
+  const before = H.yes;
+  try {
+    for (const gift of [false, true]) {
+      H.yes = gift;
+      const s = H.game({ ...db, [key]: { name: 'Dewdrop Cure', type: 'Sorcery', cost: '{2}{W}', text, forge, cmc: 3 } });
+      const spell = H.add(s, 'A', key, 'hand');
+      const bears = [0, 1, 2].map(() => H.add(s, 'A', k('Grizzly Bears'), 'graveyard'));
+      const giant = H.add(s, 'A', k('Hill Giant'), 'graveyard'); // valeur 4 : hors du filtre cmcLE2
+      H.add(s, 'B', k('Island'), 'library');
+      s.players.A.pool = { W: 5, G: 5 };
+      H.act(s, 'A', { type: 'cast', id: spell });
+      H.answer(s); // la promesse du cadeau
+      H.resolve(s);
+      const want = gift ? 3 : 2;
+      const sr = s.players.A.search;
+      if (!s.players.A.searching || !sr) return `cadeau ${gift} : aucune fenêtre de cimetière`;
+      if (sr.n !== want) return `cadeau ${gift} : ${sr.n} carte(s) demandée(s), ${want} attendue(s)`;
+      let picks = 0;
+      while (s.players.A.searching && picks < 4) {
+        const gy = s.players.A.zones.graveyard.filter((x) => s.cards[x] && s.cards[x].key === k('Grizzly Bears'));
+        if (!gy.length) break;
+        MT.Rules.action(s, 'A', { type: 'searchPick', id: gy[0] }, 'A');
+        picks++; H.resolve(s);
+      }
+      const back = bears.filter((id) => H.zone(s, id) === 'battlefield').length;
+      if (back !== want) return `cadeau ${gift} : ${back} créature(s) revenue(s), ${want} attendue(s)`;
+      if (H.zone(s, giant) !== 'graveyard') return `cadeau ${gift} : la créature de valeur 4 est sortie du cimetière`;
+      if (s.players.B.zones.hand.length !== Number(gift)) return `cadeau ${gift} : pioche de l'adversaire incorrecte`;
+      if (s.log.some((x) => x.msg.includes('✋ À faire à la main'))) return `cadeau ${gift} : effet laissé à faire à la main`;
     }
     return true;
   } finally { H.yes = before; }
