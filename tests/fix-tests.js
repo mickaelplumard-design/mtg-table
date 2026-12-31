@@ -59962,5 +59962,106 @@ for (const withForge of [true, false]) {
   });
 }
 
+// Observer les vraies actions de maîtrise ; seul le script d’Avatar Aang varie.
+for (const scripted of [true, false]) for (const sameTurn of [true, false]) {
+  t(`Avatar Aang : pioche par maîtrise et transformation ${sameTurn ? 'le même tour' : 'pas sur deux tours'} (${scripted ? 'Forge' : 'Oracle'})`, () => {
+    const key = k('Avatar Aang // Aang, Master of Elements');
+    const s = H.game(db);
+    if (!scripted) { s.db[key] = { ...s.db[key] }; delete s.db[key].forge; }
+    const aang = H.add(s, 'A', key, 'battlefield');
+    const draws = Array.from({ length: 8 }, () => H.add(s, 'A', k('Island'), 'library'));
+    const victim = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const airbend = (pid, target) => {
+      const swift = H.add(s, pid, k("Aang, Swift Savior // Aang and La, Ocean's Fury"), 'hand');
+      MT.State._.moveCard(s, pid, swift, { zone: 'battlefield', pid }, true);
+      const it = s.stack.find((x) => x.srcId === swift && x.needT);
+      if (!it) throw new Error('déclencheur de maîtrise de l’air absent');
+      H.act(s, pid, { type: 'setTargets', sid: it.sid, targets: target ? [{ id: target }] : [] });
+      H.resolve(s);
+    };
+    const drew = (n) => draws.every((id, i) => H.zone(s, id) === (i < n ? 'hand' : 'library'));
+    const opposingTarget = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    airbend('B', opposingTarget);
+    if (H.zone(s, opposingTarget) !== 'exile' || !drew(0)) return 'seul le contrôleur d’Avatar Aang doit déclencher sa pioche';
+    airbend('A', null);
+    if (!drew(0)) return 'zéro cible de maîtrise de l’air ne déclenche pas la pioche';
+    airbend('A', victim);
+    if (H.zone(s, victim) !== 'exile') return 'témoin : la cible n’a pas été maîtrisée par l’air';
+    if (!drew(1) || s.cards[aang].back) return 'la maîtrise de l’air doit faire piocher une fois, sans transformer';
+
+    s.turn.step = 'attackers';
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: aang, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s);
+    if (s.players.A.pool.R !== 2) return 'témoin : la maîtrise du feu n’a pas ajouté {R}{R}';
+    if (!drew(2) || s.cards[aang].back) return 'la maîtrise du feu doit faire piocher une fois, sans transformer';
+
+    s.turn.step = 'main2'; s.prio = { pid: 'A', passed: [] };
+    const land = H.add(s, 'A', k('Forest'), 'battlefield');
+    const bitter = H.add(s, 'A', k('Bitter Work'), 'battlefield');
+    s.players.A.pool = { C: 4 };
+    H.act(s, 'A', { type: 'activate', id: bitter, idx: 0 });
+    H.resolve(s);
+    if (s.cards[land].counters['+1/+1'] !== 4) return 'témoin : le terrain n’a pas été maîtrisé par la terre';
+    if (!drew(3) || s.cards[aang].back) return 'la maîtrise de la terre doit faire piocher une fois, sans transformer';
+
+    if (!sameTurn) s.turn = { pid: 'A', n: s.turn.n + 2, step: 'main1' };
+    const wave = H.add(s, 'A', k('Crashing Wave'), 'hand');
+    const target = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.players.A.pool = { U: 2, C: 1 };
+    H.act(s, 'A', { type: 'cast', id: wave, x: 1 });
+    let spell = s.stack.find((x) => x.cardId === wave);
+    if (!spell || s.players.A.pool.C !== 0) return 'témoin : la maîtrise de l’eau n’a pas été payée';
+    if (s.stack.some((x) => x.srcId === aang)) return 'le ciblage peut encore être annulé, la maîtrise de l’eau n’est pas acquise';
+    H.act(s, 'A', { type: 'unstack', sid: spell.sid });
+    if (s.stack.length || !drew(3) || H.zone(s, wave) !== 'hand' || s.players.A.pool.C !== 1) return 'l’annulation doit rembourser le coût sans déclencher de pioche';
+    H.act(s, 'A', { type: 'cast', id: wave, x: 1 });
+    spell = s.stack.find((x) => x.cardId === wave);
+    if (!spell) return 'le lancement après annulation doit rester possible';
+    H.act(s, 'A', { type: 'setTargets', sid: spell.sid, targets: [{ id: target }] });
+    const trigger = s.stack.find((x) => x.srcId === aang && x.trig);
+    if (!trigger || !!MT.Rules._fg.fgEntry(s, trigger) !== scripted) return 'mauvais chemin de résolution du déclencheur';
+    H.resolve(s);
+    if (!drew(4)) return 'la maîtrise de l’eau doit faire piocher une fois';
+    if (!!s.cards[aang].back !== sameTurn) return 'la transformation exige les quatre maîtrises ce tour-ci';
+    if (s.log.some((x) => x.kind === 'manual' && (x.refs || []).includes(key))) return 'Avatar Aang est passé en manuel';
+    return true;
+  });
+}
+
+t('Avatar Aang : seul un coût facultatif de maîtrise de l’eau réellement payé déclenche la pioche', () => {
+  for (const pay of [false, true]) {
+    const s = H.game(db);
+    const aang = H.add(s, 'A', k('Avatar Aang // Aang, Master of Elements'), 'battlefield');
+    const card = H.add(s, 'A', k('Island'), 'library');
+    const secret = H.add(s, 'A', k('Secret of Bloodbending'), 'hand');
+    s.players.A.pool = { U: 10, C: 20 };
+    if (!MT.Rules.optCosts(s, 'A', s.cards[secret]).some((o) => o.k === 'waterbend')) return 'coût facultatif non détecté';
+    H.act(s, 'A', { type: 'cast', id: secret, opt: pay ? 'waterbend' : undefined });
+    const spell = s.stack.find((x) => x.cardId === secret);
+    if (!spell || !!spell.optPaid !== pay) return 'lancement ou paiement du coût facultatif incorrect';
+    H.act(s, 'A', { type: 'setTargets', sid: spell.sid, targets: [{ pid: 'B' }] });
+    H.resolve(s);
+    if (H.zone(s, card) !== (pay ? 'hand' : 'library') || s.cards[aang].back) return 'pioche ou transformation incorrecte';
+  }
+  return true;
+});
+
+t('Avatar Aang : le coût d’activation de maîtrise de l’eau déclenche la pioche, pas une activation refusée', () => {
+  const s = H.game(db);
+  const aang = H.add(s, 'A', k('Avatar Aang // Aang, Master of Elements'), 'battlefield');
+  const card = H.add(s, 'A', k('Island'), 'library');
+  const swift = H.add(s, 'A', k("Aang, Swift Savior // Aang and La, Ocean's Fury"), 'battlefield');
+  s.players.A.pool = { C: 7 };
+  H.act(s, 'A', { type: 'activate', id: swift, idx: 0 });
+  if (s.stack.length || H.zone(s, card) !== 'library') return 'un coût impayable ne doit pas déclencher la pioche';
+  s.players.A.pool = { C: 8 };
+  H.act(s, 'A', { type: 'activate', id: swift, idx: 0 });
+  if (s.players.A.pool.C !== 0 || !s.stack.some((x) => x.srcId === swift)) return 'le coût de la capacité activée doit être payé';
+  H.resolve(s);
+  return s.cards[swift].back && H.zone(s, card) === 'hand' && !s.cards[aang].back || 'Swift Savior doit se transformer et Avatar Aang doit seulement piocher';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

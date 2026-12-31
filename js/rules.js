@@ -165,12 +165,15 @@
     return null; }
   const SNOW_CAST_COUNTER = /^if \{S\} of any of that spell['’]s colors was spent to cast it, that creature enters with an additional \+1\/\+1 counter on it\.?$/i;
   const REATTACH_DEATH = /^if it was enchanted or equipped, return any number of Aura cards that were attached to it from your graveyard to the battlefield attached to target creature, then attach any number of Equipment that were attached to it to that creature\.?$/i;
+  const BEND_TRIGGER = /^(Whenever you waterbend, earthbend, firebend, or airbend),\s*(.+)$/i;
   function parseTriggers(text) {
     const out = [];
     for (let line of lines2(text)) {
       line = line.replace(/^[A-Z][\w' -]{2,30} — /, '');
       const door = line.match(/^(When you unlock this door),\s*(.+)$/i);
       if (door) { out.push({ ev: 'F:UnlockDoor', f: {}, cond: door[1], eff: door[2], text: line }); continue; }
+      const bend = line.match(BEND_TRIGGER);
+      if (bend) { out.push({ ev: 'F:ElementalBend', f: {}, cond: bend[1], eff: bend[2], text: line }); continue; }
       // Auras de mana : « Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana
       // of the chosen color. » (Utopia Sprawl, Shimmerwilds Growth) — le mana lui-même est ajouté par manaUnits.
       if (/^Whenever enchanted .+ is tapped for mana, its controller adds /i.test(line)) { out.push({ ev: 'manaTap', f: {}, cond: line.split(',')[0], eff: '', text: line }); continue; }
@@ -1266,11 +1269,12 @@
     // l'affaire n'est jamais résolue.
     const solveLines = lines2(text).filter((l) => /^To solve\b/i.test(String(l).trim()));
     const normCond = (l) => fgNorm(stripName(l)).replace(/^when (?=cardname enters or attacks$)/, 'whenever ');
-    const exact = (l) => { const cond = normCond(l.match(/^((?:When|Whenever|At)\b[^,]*?),/i)[1]); return fts.filter((p) => p.TriggerDescription && normCond(String(p.TriggerDescription).split(',')[0]) === cond); };
+    const triggerCond = (l) => l.match(BEND_TRIGGER)?.[1] || l.split(',')[0];
+    const exact = (l) => { const cond = normCond(triggerCond(l)); return fts.filter((p) => p.TriggerDescription && normCond(triggerCond(String(p.TriggerDescription))) === cond); };
     const used = new Set(); for (const l of lines) exact(l).forEach((p) => used.add(p));
     const out = []; const replaced = new Set();
     for (const line of lines) {
-      const m = line.match(/^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
+      const m = line.match(BEND_TRIGGER) || line.match(/^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
       let mine = exact(line);
       // Texte Oracle reformulé depuis (« an opponent controls enters » / « enters under an opponent's control ») : le plus proche, sans ambiguïté
       if (!mine.length) {
@@ -8696,6 +8700,7 @@
         if (P2.fgCostR.length < before) L(s, pid, `Réduction de coût consommée par §0.`, [c.key], 'sys');
       }
     }
+    if (!opts.manual && (WATERBEND_X.test(i.text) || (item.optPaid && opts.opt === 'waterbend' && chk.plan))) recordWaterbend(s, item);
     fire(s, 'F:SpellCast', { pid, item, card: c, nthCast: PC.castT.k });
     if (c) delete c.fgMaySrc;
     // 702.56 : autant de déclencheurs que d'occurrences payées, pas un déclencheur par paiement.
@@ -10244,6 +10249,19 @@
   // Statistiques du tour par joueur (PV perdus / gagnés, cartes défaussées…)
   const pst = (s, q) => { const P = s.players[q]; if (!P || !s.turn) return {}; if (!P.tst || P.tst.n !== s.turn.n) P.tst = { n: s.turn.n }; return P.tst; };
   function pstAdd(s, q, k, v) { const T = pst(s, q); if (T.n != null) T[k] = (T[k] || 0) + (v == null ? 1 : v); }
+  function elementalBend(s, pid, element) {
+    const T = pst(s, pid);
+    (T.bends || (T.bends = {}))[element] = true;
+    fire(s, 'F:ElementalBend', { pid });
+  }
+  function recordWaterbend(s, item) {
+    // Le ciblage peut encore être annulé, avec remboursement du coût.
+    if (item.needT) { item.waterbendPending = true; return; }
+    delete item.waterbendPending;
+    elementalBend(s, item.ctrl, 'water');
+  }
+  const allFourBends = (s, pid) => ['air', 'earth', 'fire', 'water'].every((e) => pst(s, pid).bends?.[e]);
+  const canBendTransform = (s, it, c) => c && !c.back && zoneOf(s, c.id) === 'battlefield' && (c.bfEntry || 0) === it.srcBfEntry;
   const FGX_PP = /^(LifeTotal|CardsInHand|CardsInLibrary|CardsInGraveyard|LifeLostThisTurn|LifeGainedThisTurn|CardsDiscardedThisTurn|SpellsCastThisTurn|Amount|StartingLife|PoisonCounters|NonCombatDamageDealtThisTurn|DamageThisTurn)$/;
   const FGX_CP = /^(Card(Power|Toughness|ManaCost)(LKI)?|CardCounters\.[A-Z0-9_]+|CardTypes|CardNumColors|CardNumNotedTypes)$/;
   const FGX_D = /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCard|TriggeredCardLKICopy|TriggeredSpellAbility|TriggeredDefendingPlayer|TriggerRemembered|Targeted|TargetedPlayer|TargetedCard|Remembered|RememberedLKI|Enchanted|Equipped|Sacrificed|You|Self)$/;
@@ -10257,7 +10275,7 @@
     // (PlayerCountDefinedNonTriggeredTarget$Highest…), le joueur du déclencheur étant exclu du groupe.
     if ((m = base.match(/^TriggeredTarget\$Valid (.+)$/))) return fgKnown(m[1]);
     if ((m = base.match(/^PlayerCountDefined(?:NonTriggeredTarget)?\$(Highest|Lowest)(?:Valid (.+)|(\w+))$/))) return m[2] ? fgKnown(m[2]) : FGX_PP.test(m[3]);
-    return /^(Count\$CardsInYourHand|Count\$YouDrewThisTurn|Number\$\d+|Count\$(Monarch|Initiative|Threshold|Metalcraft|Hellbent|Delirium|wasCastFrom(Hand|Exile|Graveyard|YourLibrary))\.\d+\.\d+)$/.test(base); }
+    return /^(Count\$CardsInYourHand|Count\$YouDrewThisTurn|Number\$\d+|Count\$(Monarch|Initiative|Threshold|Metalcraft|Hellbent|Delirium|AllFourBend|wasCastFrom(Hand|Exile|Graveyard|YourLibrary))\.\d+\.\d+)$/.test(base); }
   function fgxVal(s, it, base, me, you, ctx) { let m;
     const pp = (q, k) => { const P = s.players[q]; if (!P) return 0; const T = pst(s, q);
       return k === 'LifeTotal' ? P.life : k === 'CardsInHand' ? P.zones.hand.length : k === 'CardsInLibrary' ? P.zones.library.length : k === 'CardsInGraveyard' ? P.zones.graveyard.length
@@ -10316,6 +10334,7 @@
     if ((m = base.match(/^Number\$(\d+)$/))) return +m[1];
     if ((m = base.match(/^Count\$Monarch\.(\d+)\.(\d+)$/))) return s.monarch === you ? +m[1] : +m[2];
     if ((m = base.match(/^Count\$Initiative\.(\d+)\.(\d+)$/))) return s.initiative === you ? +m[1] : +m[2];
+    if ((m = base.match(/^Count\$AllFourBend\.(\d+)\.(\d+)$/))) return allFourBends(s, you) ? +m[1] : +m[2];
     if ((m = base.match(/^Count\$(Threshold|Metalcraft|Hellbent|Delirium)\.(\d+)\.(\d+)$/))) return fgCondKw(s, you, m[1]) ? +m[2] : +m[3];
     if ((m = base.match(/^Count\$wasCastFrom(Hand|Exile|Graveyard|YourLibrary)\.(\d+)\.(\d+)$/))) { const z = m[1] === 'YourLibrary' ? 'library' : m[1].toLowerCase(); const idc = it && (it.ctxId || it.cardId || it.srcId); const cc = idc && s.cards[idc]; return (it.kind === 'spell' && it.from === z) || (cc && cc.castFrom === z) ? +m[2] : +m[3]; }
     return null; }
@@ -12382,7 +12401,7 @@
         || (fgApi(spec) === 'ChangeZone' && /^EACH\s+/i.test(String(spec.ChangeType || '')));
       // RollDice Forge avec un nombre dynamique de dés (un dé par joueur attaqué) ou « garde le plus haut » :
       // le motif de texte générique « roll a d20 » ne pose que it.roll et ferait écran au script, qui seul porte la table.
-      if (dry.dryOut.length || fe.mem || precise
+      if (dry.dryOut.length || fe.mem || precise || it.fgEv === 'F:ElementalBend'
         || (fgApi(spec) === 'RollDice' && (spec.UseHighestRoll === 'True' || (spec.Amount && !/^\d+$/.test(String(spec.Amount)))))) {
         const lki = (it.targets || []).map((x) => { const c = x.id && s.cards[x.id]; return c ? { id: c.id, ctrl: c.ctrl, owner: c.owner, pow: pt(s, c).p, tou: pt(s, c).t, mv: (s.db[c.key] || {}).cmc || 0 } : x; });
         // Le texte Oracle n'est pas utilisé pour cette carte : pas de note ✋ sur ses clauses non modélisées.
@@ -15528,7 +15547,6 @@
           break;
         }
         case 'Earthbend': { // « Target land you control becomes a 0/0 creature with haste… put N +1/+1 counters on it »
-          fire(s, 'F:ElementalBend', { pid: ctrl });
           const lands = bfCards(s).filter((c) => c.ctrl === ctrl && /\bLand\b/.test(info(s.db, c).type));
           if (!lands.length) break;
           addPick(s, ctrl, `${St().cardName(s, me)} : terrabattre ${amt('Num')} — choisis un terrain`, lands.map((c) => c.id), { op: 'fgEarth', n: amt('Num'), srcId: me.id }, it.key, null, lands.map((c) => St().cardName(s, c)));
@@ -17360,6 +17378,7 @@
         case 'Detain': for (const c of cards('Self').filter(onBf)) { c.detained = { by: ctrl }; L(s, ctrl, `§1 est détenu(e) jusqu'au prochain tour de ${pn(s, ctrl)} (§0).`, [me.key, c.key]); } break;
         case 'SetState': if (p.Mode === 'Transform') { // loups-garous / « convert » : on retourne la carte (face verso)
           const cs = defd('Self')[0]; const cc = cs && cs.card;
+          if (it.fgEv === 'F:ElementalBend' && !canBendTransform(s, it, cc)) break;
           if (cc) { cc.back = !cc.back; if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(cc.id); L(s, ctrl, `§0 se transforme (${cc.back ? 'face verso' : 'face recto'}).`, [cc.key]); if (cc.back) { fire(s, 'F:Transformed', { card: cc, pid: cc.ctrl }); fgTransformRepl(s, ctrl, cc); } }
           break;
         }
@@ -17752,7 +17771,7 @@
             if (s.cards[cc.id] && zoneOf(s, cc.id) === 'exile') s.cards[cc.id].mayPlay = { pid: own, n: s.turn ? s.turn.n : 0, cost: '{2}' };
             L(s, ctrl, `🌬 §1 est maîtrisé(e) par l'air depuis la pile : exilé(e), son propriétaire peut le/la lancer pour {2}.`, [cc.key]);
           }
-          if (k) fire(s, 'F:ElementalBend', { pid: ctrl }); break; }
+          if (k) elementalBend(s, ctrl, 'air'); break; }
         case 'ChangeCombatants': { const c = (p.Defined ? cards(p.Defined) : cards('Targeted')).find((x) => onBf(x) && s.combat && s.combat.attackers[x.id]); if (!c) break; // Misleading Signpost, Capricopian
           const opts = [], labels = []; for (const q of living(s)) if (q !== c.ctrl) { opts.push(q); labels.push(pn(s, q)); for (const w of bfCards(s)) if (w.ctrl === q && isType(s.db, w, 'Planeswalker')) { opts.push(w.id); labels.push(St().cardName(s, w)); } }
           addPick(s, ctrl, `${St().cardName(s, me)} : qui ${St().cardName(s, c)} attaque-t-elle ?`, opts, { op: 'fgPick', what: 'reatk', id: c.id, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, labels);
@@ -22222,6 +22241,10 @@
       }],
       // « Transform CARDNAME »
       [/^transform CARDNAME$/, () => { const c = self(); if (!c) return false; c.back = !c.back; L(s, ctrl, `§0 se transforme.`, [c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); if (c.back) fgTransformRepl(s, ctrl, c); }],
+      [/^(?:then )?if you['’]ve done all four this turn, transform CARDNAME$/, () => {
+        const c = self();
+        if (canBendTransform(s, it, c) && allFourBends(s, ctrl)) { c.back = true; L(s, ctrl, `§0 se transforme.`, [c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); fgTransformRepl(s, ctrl, c); }
+      }],
       // « you lose life equal to … » déjà réécrit ; « target player / each opponent gains/loses » couverts plus bas
       // « exile it from their graveyard with a stash counter on it » (Tinybones)
       [/^exile (?:it|that card) from (?:their|its owner's|that player's|your) graveyard(?: with an? (\w+) counter on it)?$/, (m) => {
@@ -22327,7 +22350,7 @@
       }],
       [/^sacrifice CARDNAME$/, () => { const c = self(); if (c) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); } }],
       [/^firebend (?:(\d+)|its power)$/, (m) => { const P = s.players[ctrl]; const n = m[1] != null ? +m[1] : (src ? Math.max(0, pt(s, src).p) : 0); P.pool = Object.assign(emptyPool(), P.pool || {}); P.pool.R += n; P.fbKeep = (P.fbKeep || 0) + n;
-        L(s, ctrl, `🔥 Maîtrise du feu : ${pn(s, ctrl)} ajoute ${'{R}'.repeat(n)} (gardé jusqu'à la fin du combat).`, src ? [src.key] : []); }],
+        L(s, ctrl, `🔥 Maîtrise du feu : ${pn(s, ctrl)} ajoute ${'{R}'.repeat(n)} (gardé jusqu'à la fin du combat).`, src ? [src.key] : []); elementalBend(s, ctrl, 'fire'); }],
       [/^unattach CARDNAME$/, () => { const e = src && s.cards[src.id]; if (!e || !e.attachedTo) return false; noAttach(s, e); L(s, ctrl, `§0 n'est plus attaché(e).`, [e.key]); }],
       [/^give CARDNAME's backup abilities to that creature until end of turn$/, () => { const c = itCard(); const e = self(); if (!c || !e || c.id === e.id || zoneOf(s, c.id) !== 'battlefield') return; // « If that's another creature »
         const ls = lines2(info(s.db, e).text); const k = ls.findIndex((l) => /^Backup \d+/.test(l)); const ab = k >= 0 ? ls.slice(k + 1).filter((l) => l.trim()).join('\n') : '';
@@ -24810,6 +24833,7 @@
     if (t.fg) return fgMatch(s, c, t, ctx);
     if (NO_MONARCH_CLAUSE.test(t.eff || '') && hasMonarch(s)) return false;
     switch (t.ev) {
+      case 'F:ElementalBend': return ctx.pid === c.ctrl;
       case 'F:UnlockDoor': {
         if (ctx.card?.id !== c.id || ctx.pid !== c.ctrl || !c.doors?.[ctx.door]) return false;
         const face = (txtDb(s.db, c)?.faces || [])[ctx.door];
@@ -27573,6 +27597,7 @@
       const c = s.cards[value]; if (!c || !(ch.options || []).includes(String(value)) || zoneOf(s, c.id) !== 'battlefield') return false;
       c.anim = { types: 'Creature', p: 0, t: 0, eot: false }; c.earthRet = true; grantKw(c, 'haste'); addCtr(s, c, '+1/+1', o.n);
       L(s, ch.pid, `§0 devient une créature 0/0 avec la célérité et reçoit ${o.n} marqueur(s) +1/+1 (terrabattement).`, [c.key]);
+      elementalBend(s, ch.pid, 'earth');
       return true;
     }
     if (o.op === 'dread') { // ManifestDread : la carte choisie est manifestée, l'autre va au cimetière
@@ -31324,6 +31349,7 @@
         const foe = (x) => { if (x.pid) return x.pid !== it.ctrl; if (x.sid) { const o2 = s.stack.find((y) => y.sid === x.sid); return !!o2 && o2.ctrl !== it.ctrl; }
           const tc = x.id && s.cards[x.id]; const z = tc && zoneOf(s, x.id); return z === 'battlefield' ? tc.ctrl !== it.ctrl : z === 'graveyard' ? tc.owner !== it.ctrl : false; };
         if (!it.crime && it.targets.some(foe)) { it.crime = true; pstAdd(s, it.ctrl, 'crime', 1); fire(s, 'F:CommitCrime', { pid: it.ctrl }); }
+        if (it.waterbendPending) recordWaterbend(s, it);
         fireNewTargets(s, it, true);
         return true;
       }
@@ -31700,6 +31726,7 @@
         }
         if (ab.exileSelf && zoneOf(s, c.id) === 'battlefield') { St().moveCard(s, pid, c.id, { zone: 'exile' }, true); L(s, pid, `§0 est exilé(e) pour payer le coût.`, [c.key], 'sys'); }
         if (/\bexile (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost) && zoneOf(s, c.id) === 'graveyard') St().moveCard(s, pid, c.id, { zone: 'exile' });
+        if (abItem && chk.plan && /\bwaterbend\s*\{(?:\d+|X)\}/i.test(ab.cost)) recordWaterbend(s, abItem);
         fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item: abItem, exhaust: !!ab.exhaust, mana: !!ab.mana });
         if (s.prio) startPrio(s, pid);
         return true;
