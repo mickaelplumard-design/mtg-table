@@ -122,6 +122,18 @@ function fiche(en, fr, enImg, frImg, ph, phb) {
   const frImg = new Map(), dateFrImg = new Map(); // meilleure impression française AVEC une vraie image
   const ph = new Map(), phb = new Map();         // anciennes adresses « Localisée indisponible » (recto / verso)
   const ajoutePh = (m, oid, u) => { if (!u) return; if (!m.has(oid)) m.set(oid, new Set()); m.get(oid).add(u); };
+  // Impressions qui ne sont pas des cartes jouables : cartes « front » des boosters Jumpstart
+  // (set_type memorabilia, layout front_card : type « Card », texte « (Theme color: …) »), cartes
+  // artistiques (art_series, « X // X »), emblèmes… Leur oracle_id est celui de la vraie carte :
+  // prises comme « impression la plus récente », elles écrasent la fiche réelle (Savage Lands
+  // devenait un « Card » sans type ni capacité, avec l'illustration d'une carte publi-promo).
+  const layoutsHorsCarte = new Set(['front_card', 'art_series', 'double_faced_token', 'emblem', 'vanguard', 'scheme', 'planar', 'augment', 'host']);
+  const estCarteReelle = (c) => {
+    if (!c || layoutsHorsCarte.has(c.layout || '')) return false;
+    const t = String(c.type_line || '').trim();
+    if (!t) return false;
+    return !/^(Card|Token|Emblem|Vanguard|Scheme|Plane|Phenomenon)( \/\/ (Card|Token|Emblem|Vanguard|Scheme|Plane|Phenomenon))*$/.test(t);
+  };
   const aTexte = (p) => !!(p && (p.printed_text || (p.card_faces && p.card_faces.some((f) => f.printed_text))));
   let lignes = 0;
   const rl = readline.createInterface({ input: fs.createReadStream(fichier).pipe(zlib.createGunzip()), crlfDelay: Infinity });
@@ -129,6 +141,7 @@ function fiche(en, fr, enImg, frImg, ph, phb) {
     if (!ligne || ligne[0] !== '{') continue;
     let c; try { c = JSON.parse(ligne); } catch (e) { continue; }
     lignes++;
+    if (!estCarteReelle(c)) continue;
     const oid = c.oracle_id || c.id;
     if (!oid) continue;
     const date = c.released_at || '';
