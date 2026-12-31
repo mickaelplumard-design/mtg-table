@@ -59907,5 +59907,60 @@ t('Paiement automatique : Bosquet inondé (terrain filtre) est utilisé en prior
   return true;
 });
 
+for (const withForge of [true, false]) {
+  t(`Witch-king of Angmar (${withForge ? 'Forge' : 'Oracle'}) : choix des créatures qui vous ont blessé au combat ce tour`, () => {
+    const key = k('Witch-king of Angmar');
+    const data = { ...db, [key]: { ...db[key] } };
+    if (!withForge) delete data[key].forge;
+    const s = H.game3(data);
+    const R = MT.Rules, S = MT.State._;
+    s.turn.pid = 'B'; s.turn.step = 'damage'; s.prio = { pid: 'B', passed: [] }; s.choices = [];
+    const add = (pid, name) => H.add(s, pid, k(name), 'battlefield');
+    const earlier = add('C', 'Hill Giant');
+    const earlier2 = add('C', 'Llanowar Elves');
+    const old = add('C', 'Grizzly Bears');
+    // Historique de blessures réelles, avant l’arrivée du Roi-Sorcier.
+    R.dealDamage(s, s.cards[old], 'C', { pid: 'A' }, 2, true);
+    s.turn.n++;
+    R.dealDamage(s, s.cards[earlier], 'C', { pid: 'A' }, 3, true);
+    R.dealDamage(s, s.cards[earlier2], 'C', { pid: 'A' }, 1, true);
+    const witch = H.add(s, 'A', key, 'battlefield');
+    const b1 = add('B', 'Grizzly Bears'), b2 = add('B', 'Hill Giant');
+    const ping = add('B', 'Llanowar Elves'), other = add('B', 'Llanowar Elves');
+    const blink = add('B', 'Grizzly Bears');
+    R.dealDamage(s, s.cards[ping], 'B', { pid: 'A' }, 1, false);
+    R.dealDamage(s, s.cards[blink], 'B', { pid: 'A' }, 2, true);
+    S.moveCard(s, 'B', blink, { zone: 'exile' }, true);
+    S.moveCard(s, 'B', blink, { zone: 'battlefield' }, true);
+    if (s.stack.some((it) => it.srcId === witch)) return 'déclenchement sur des blessures non-combat';
+    s.combat = { attackers: { [b1]: 'A', [b2]: 'A', [other]: 'C' }, blockers: {}, blocked: {}, pw: {} };
+    const life = s.players.A.life;
+    R._combatDamage(s, false);
+    if (s.players.A.life !== life - 5) return 'blessures de combat du témoin non infligées';
+    const trigs = s.stack.filter((it) => it.srcId === witch);
+    if (trigs.length !== 1 || trigs[0].needT) return 'un unique déclencheur non ciblé attendu, obtenu : ' + trigs.length;
+    for (let i = 0; i < 12 && s.stack.length && !s.choices.length && s.prio; i++) H.act(s, s.prio.pid, { type: 'pass' });
+    const [ch] = s.choices;
+    if (s.choices.length !== 1 || ch.pid !== 'B') return 'B doit être le premier à choisir';
+    if (ch.options.length !== 2 || ![b1, b2].every((id) => ch.options.includes(id))) return 'options incorrectes pour B';
+    for (const id of [ping, other, blink, earlier]) {
+      H.act(s, 'B', { type: 'choose', cid: ch.cid, id, value: id });
+      if (!s.choices.some((x) => x.cid === ch.cid) || H.zone(s, id) !== 'battlefield') return 'sacrifice illégal accepté : ' + id;
+    }
+    if (s.players.A.ringN) return 'l’Anneau tente avant le sacrifice';
+    H.act(s, 'B', { type: 'choose', cid: ch.cid, id: b2, value: b2 });
+    const [chC] = s.choices;
+    if (s.choices.length !== 1 || chC.pid !== 'C') return 'C doit choisir après B';
+    if (chC.options.length !== 2 || ![earlier, earlier2].every((id) => chC.options.includes(id))) return 'options incorrectes pour C';
+    if (H.zone(s, b2) !== 'battlefield' || s.players.A.ringN) return 'aucun sacrifice ni tentation avant le choix de C';
+    H.act(s, 'C', { type: 'choose', cid: chC.cid, id: earlier, value: earlier });
+    H.resolve(s);
+    if (H.zone(s, b2) !== 'graveyard' || H.zone(s, b1) !== 'battlefield') return 'B ne sacrifie pas la créature choisie';
+    if (H.zone(s, earlier) !== 'graveyard' || H.zone(s, earlier2) !== 'battlefield' || H.zone(s, old) !== 'battlefield') return 'C ne sacrifie pas la créature choisie';
+    if (s.players.A.ringN !== 1 || s.choices.length) return 'l’Anneau doit tenter exactement une fois après les sacrifices';
+    return true;
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

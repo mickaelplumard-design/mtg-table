@@ -284,6 +284,7 @@
         if (!/^(creature|land|permanent|artifact|enchantment|token)$/.test(w[4]) || /^(artifact|enchantment)$/.test(w[4])) { evs.push('creatureEtb'); f.filter = w[4]; f.you = true; f.another = !!(w[1] === 'another' || w[2]); f.nontoken = !!w[3]; f.anyType = true; }
       }
       if (/^whenever a modified creature you control deals combat damage to a player/.test(cond)) { evs.push('allyCdmg'); f.modified = true; } // Kodama of the West Tree
+      if (/^whenever one or more creatures deal combat damage to you$/.test(cond)) evs.push('F:DamageDoneOnce');
       if ((w = cond.match(/^whenever (a|an|another) (nontoken )?(creature|[a-z]+) you control deals combat damage to a player/))) { evs.push('allyCdmg'); f.filter = w[3] === 'creature' ? '' : w[3]; f.another = w[1] === 'another'; }
       if ((w = cond.match(/^whenever (a|an|another) (nontoken )?creature you control with (\w+) (enters|blocks|attacks)\b/))) {
         evs.push(w[4] === 'enters' ? 'creatureEtb' : w[4] === 'blocks' ? 'allyBlocks' : 'allyAttacks'); f.you = true; f.withKw = w[3]; f.another = w[1] === 'another'; f.nontoken = !!w[2];
@@ -6060,6 +6061,50 @@
     const ids = ch.kind === 'discard' ? p.zones.hand : bfCards(s).filter((c) => c.ctrl === ch.pid).map((c) => c.id).concat(/[|]disc$/.test(ch.filter || '') ? p.zones.hand : []);
     return ids.filter((id) => !(ch.then && ch.then.self === id) && validFor(s, ch, s.cards[id]) && !(ch.kind === 'sacrifice' && info(s.db, s.cards[id]).rmods.some((mm) => mm.k === 'cantSac')) && !(ch.kind === 'sacrifice' && fgStat(s, 'CantSacrifice', { card: s.cards[id], cost: !!(ch.then && ch.then.op === 'abSac'), trig: ch.trigCtrl != null, trigCtrl: ch.trigCtrl, srcCtrl: ch.srcCtrl })));
   }
+  // Chaque adversaire choisit en ordre APNAP, puis toutes les créatures choisies sont sacrifiées (101.4).
+  const combatSacSpec = (p) => p.SacValid === 'Creature.dealtCombatDamageThisTurn You'
+    && p.Defined === 'Player.Opponent' && (!p.Amount || p.Amount === '1') && !p.Optional && !p.RememberSacrificed;
+  function combatSacJob(s, it) {
+    return { it, pids: living(s).filter((q) => q !== it.ctrl).sort((a, b) => apnapIndex(s, a) - apnapIndex(s, b)), picks: [] };
+  }
+  function combatSacEligible(s, it, pid, c) {
+    const damage = s.players[it.ctrl]?.cmbT;
+    return !!(c && c.ctrl === pid && !c.phased && zoneOf(s, c.id) === 'battlefield'
+      && damage && damage.n === s.turn.n && damage.by[c.id] === (c.bfVisit || 0) + 1
+      && isCreature(s.db, c) && !info(s.db, c).rmods.some((m) => m.k === 'cantSac')
+      && !fgStat(s, 'CantSacrifice', { card: c, trig: !!it.trig, trigCtrl: it.trig ? it.ctrl : null, srcCtrl: it.ctrl }));
+  }
+  function combatSacNext(s, job) {
+    while (job.pids.length) {
+      const pid = job.pids.shift();
+      const cards = bfCards(s).filter((c) => combatSacEligible(s, job.it, pid, c));
+      if (cards.length > 1) {
+        addPick(s, pid, 'Choisis une créature à sacrifier parmi celles qui ont infligé ces blessures de combat ce tour-ci.',
+          cards.map((c) => c.id), { op: 'combatSac', job }, job.it.key, 0, cards.map((c) => St().cardName(s, c)));
+        return true;
+      }
+      if (cards.length) job.picks.push({ pid, id: cards[0].id });
+    }
+    const victims = job.picks.filter(({ pid, id }) => combatSacEligible(s, job.it, pid, s.cards[id]));
+    withAttachmentDeathBatch(s, () => {
+      for (const { pid, id } of victims) {
+        const c = s.cards[id];
+        if (c.token) { s.fgTokLki = s.fgTokLki || {}; s.fgTokLki[id] = c; }
+        St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
+        L(s, pid, `${pn(s, pid)} sacrifie §0.`, [c.key]);
+        fire(s, 'F:Sacrificed', { pid, card: c });
+      }
+    });
+    return false;
+  }
+  function combatSacResume(s, job) {
+    const it = job.it;
+    if (job.forge) {
+      const f = job.forge, me = s.cards[f.srcId] || { id: f.srcId, key: it.key, ctrl: it.ctrl };
+      if (f.ref) forgeRun(s, it, f.sc, f.ref, { me, src: me, lki: f.lki, ti: f.ti, last: f.last, modeRest: f.modeRest });
+      else if (f.modeRest) runUniqueModes(s, f.modeRest.it, f.modeRest.start);
+    } else if (job.text) applyEffects(s, it, job.text, s.cards[it.srcId] || { key: it.key });
+  }
   // Choix NON destructif : le joueur désigne une carte (sans la déplacer) ; fn(id) est exécuté ensuite.
   // Un seul candidat possible → pas de choix réel, on applique directement.
   function askPick(s, pid, q, okFn, fn, zone, anyCtrl) {
@@ -9541,8 +9586,8 @@
       // Blessures NON-combat reçues ce tour (Chandra's Incinerator : « total amount of noncombat damage dealt to your opponents this turn »)
       if (!combat && n > 0) pstAdd(s, tgt.pid, 'nc', n);
       if (n > 0) pstAdd(s, tgt.pid, 'dmg', n); // blessures reçues ce tour (TargetedPlayer$DamageThisTurn)
-      // « …whose controller was dealt combat damage by CARDNAME this turn » (Steel Hellkite) : trace par source
-      if (combat && src && src.id && n > 0 && s.turn) { const T = p.cmbT; if (!T || T.n !== s.turn.n) p.cmbT = { n: s.turn.n, by: {} }; p.cmbT.by[src.id] = true; }
+      // Trace par source : visite + 1 reste vraie pour les lecteurs qui ne vérifient que l’existence de l’entrée.
+      if (combat && src && src.id && n > 0 && s.turn) { const T = p.cmbT; if (!T || T.n !== s.turn.n) p.cmbT = { n: s.turn.n, by: {} }; p.cmbT.by[src.id] = (src.bfVisit || 0) + 1; }
       if (combat && src && n > 0 && !src.renowned) { const rn = String(info(s.db, src).text || '').match(/^Renown (\d+)/m); // 702.111
         if (rn) { addCtr(s, src, '+1/+1', +rn[1]); src.renowned = true; L(s, src.ctrl, `🏅 Renommée : §0 devient renommé (${rn[1]} marqueur(s) +1/+1).`, [src.key], 'trigger'); } }
       if (combat && src && n > 0 && s.turn && s.players[src.ctrl] && (src.isCmd || /\bAssassin\b/.test(info(s.db, src).type))) s.players[src.ctrl].frT = s.turn.n; // Freerunning
@@ -11765,7 +11810,7 @@
           if (!ecK.every((x) => fgKnown(x))) return 'filtre ' + p[k];
           continue;
         }
-        if (!fgKnown(rawK)) return 'filtre ' + p[k];
+        if (!(api === 'Sacrifice' && k === 'SacValid' && combatSacSpec(p)) && !fgKnown(rawK)) return 'filtre ' + p[k];
       }
       if (p.TargetType && p.TargetType !== 'Spell') { // cible « sur la pile » : Spell / Activated / Triggered (Spellskite) ;
         // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
@@ -12283,6 +12328,7 @@
       // Les motifs Oracle génériques ne décrivent pas ces contraintes de la chaîne validée.
       const spec = fgNode(fe.sc, fe.ref) || {};
       const precise = (fgApi(spec) === 'ChooseColor' && spec.OrColors === 'True') || (fgApi(spec) === 'Untap' && spec.UntapUpTo === 'True') || spec.CounterNumPerDefined || spec.OnlyNewKind === 'True'
+        || (fgApi(spec) === 'Sacrifice' && combatSacSpec(spec))
         // « convert » (SetState Transform) : le motif de texte est un no-op, seul le script Forge retourne la face
         // (déclencheur de la face verso lu via info().name quand la carte est retournée)
         || (fgApi(spec) === 'SetState' && spec.Mode === 'Transform')
@@ -14132,6 +14178,12 @@
         case 'TapAll': case 'UntapAll': { const l = all(p.ValidCards); for (const c of l) tapSet(s, c, api === 'TapAll'); if (api === 'TapAll' && p.RememberTapped === 'True') me.fgMem = (me.fgMem || []).concat(l.filter((c) => c.tapped).map((c) => c.id)); break; }
         case 'Sacrifice': {
           const sv = p.SacValid || 'Self';
+          if (combatSacSpec(p)) {
+            const job = combatSacJob(s, it);
+            job.forge = { sc, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, modeRest: ctx.modeRest };
+            if (combatSacNext(s, job)) { if (ctx.modeRest) ctx.modePaused = true; return; }
+            break;
+          }
           if (sv === 'Self' || sv === 'Card.Self') { const c = cardOf(me.id); if (onBf(c) && !fgStat(s, 'CantSacrifice', { card: c, trig: !!it.trig, trigCtrl: it.ctrl })) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }, true); L(s, ctrl, `${pn(s, ctrl)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); if (p.RememberSacrificed) me.fgMem = (me.fgMem || []).concat(c.id); } break; }
           // Le choix du site prend un filtre en anglais ; la restriction « artefact non-jeton » est conservée.
           const tys = String(sv).split(',').map((x) => x.split('.')[0].toLowerCase()); const f = sv === 'Artifact.!token' ? 'nontoken artifact' : tys.some((ty) => ty === 'card' || ty === 'permanent') ? 'permanent' : tys.join(' or ');
@@ -18199,6 +18251,17 @@
     return it._resN;
   }
   function applyEffects(s, it, text, src, ctxRest) {
+    const combatSac = String(text || '').trim().match(/^each opponent sacrifices a creature(?: of their choice)? that dealt combat damage to you this turn(?:\.\s*([\s\S]+))?\.?$/i);
+    if (combatSac) {
+      if (!it.dry) {
+        const job = combatSacJob(s, it);
+        job.text = combatSac[1];
+        if (!combatSacNext(s, job)) combatSacResume(s, job);
+      }
+      // La couverture du reste n’est pas implicite parce que le sacrifice est reconnu.
+      if (it.dry && combatSac[1]) applyEffects(s, it, combatSac[1], src, ctxRest);
+      return;
+    }
     if (NO_MONARCH_CLAUSE.test(String(text || '').trim())) {
       if (!it.dry && hasMonarch(s)) return;
       text = String(text).trim().replace(NO_MONARCH_CLAUSE, '');
@@ -24753,6 +24816,8 @@
         return !!face && lines2(clean(face.text, face.name)).includes(t.text);
       }
       case 'F:RolledDie': return !!f.visitReturn && ctx.visit === true && ctx.dmg === f.visitReturn && ctx.pid === c.owner && zoneOf(s, c.id) === 'graveyard';
+      case 'F:DamageDoneOnce': return ctx.combat === true && !ctx.other && ctx.pid === c.ctrl
+        && (ctx.srcs || [ctx.card]).some((o) => o && isCreature(s.db, o));
       case 'upkeep': case 'draw': case 'main1': case 'combat': case 'end':
         if (f.who === 'ench') return !!(c.enchPlayer && c.enchPlayer === act);
         return f.who === 'you' ? c.ctrl === act : f.who === 'opp' ? c.ctrl !== act : true;
@@ -26401,6 +26466,12 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'combatSac') {
+      if (!(ch.options || []).includes(value) || !combatSacEligible(s, o.job.it, ch.pid, s.cards[value])) return false;
+      o.job.picks.push({ pid: ch.pid, id: value });
+      if (!combatSacNext(s, o.job)) combatSacResume(s, o.job);
+      return true;
+    }
     if (o.op === 'orderSucc') {
       if (!(ch.options || []).includes(value)) return false;
       o.picks.push({ q: ch.pid, tp: o.tp, id: value }); orderSuccNext(s, o.ctrl, o.it, o.seq, o.picks, o.k + 1, o.dir); return true;
