@@ -60063,5 +60063,66 @@ t('Avatar Aang : le coût d’activation de maîtrise de l’eau déclenche la p
   return s.cards[swift].back && H.zone(s, card) === 'hand' && !s.cards[aang].back || 'Swift Savior doit se transformer et Avatar Aang doit seulement piocher';
 });
 
+// Fiche Oracle de la campagne 631 et script Forge publié sous le nom de la version Street Fighter.
+const immard = {
+  key: '104f65d3-bedb-4dc5-a5dd-8ab9fe796af4', name: 'Immard, the Stormcleaver',
+  type: 'Legendary Creature — Human Soldier', cost: '{1}{U}{R}{W}', cmc: 4, power: '4', toughness: '4',
+  text: 'Whenever Immard, the Stormcleaver enters or attacks, put a charge counter on it or remove one from it. When you remove a counter this way, choose one —\n• Immard deals 4 damage to any target.\n• Immard gains lifelink and indestructible until end of turn.'
+};
+const immardForge = `Name:Guile, Sonic Soldier
+Variant:UniversesWithin:FlavorName:Immard, the Stormcleaver
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigCharge | TriggerDescription$ Whenever CARDNAME enters or attacks, put a charge counter on him or remove one from him. When you remove a counter this way, ABILITY
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigCharge | Secondary$ True | TriggerDescription$ Whenever CARDNAME enters or attacks, put a charge counter on him or remove one from him. When you remove a counter this way, ABILITY
+SVar:TrigCharge:DB$ AddOrRemoveCounter | Defined$ Self | CounterType$ CHARGE | CounterNum$ 1 | RememberRemovedCards$ True | SubAbility$ DBImmediateTrigger
+SVar:DBImmediateTrigger:DB$ ImmediateTrigger | ConditionDefined$ Remembered | ConditionPresent$ Card.Self | ConditionCompare$ GE1 | Execute$ TrigCharm | SubAbility$ DBCleanup | TriggerDescription$ When you remove a counter this way, ABILITY
+SVar:TrigCharm:DB$ Charm | Choices$ DBDamage,DBPump
+SVar:DBDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ 4 | SpellDescription$ Sonic Boom — CARDNAME deals 4 damage to any target.
+SVar:DBPump:DB$ Pump | KW$ Lifelink & Indestructible | SpellDescription$ Flash Kick — CARDNAME gains lifelink and indestructible until end of turn.
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True`;
+for (const forge of [undefined, immardForge]) for (const mode of ['add', 0, 1]) t(`Immard : arrivée sans cible, attaque (${mode === 'add' ? 'ajout' : 'mode ' + (mode + 1)}, ${forge ? 'avec script' : 'sans script'})`, () => {
+  const s = H.game({ ...db, [immard.key]: { ...immard, forge } });
+  const id = H.add(s, 'A', immard.key, 'hand');
+  const passUntilChoice = () => {
+    for (let i = 0; i < 10 && s.stack.length && !s.choices?.length && !s.stack.at(-1).needT; i++)
+      H.act(s, s.prio?.pid || 'A', { type: 'pass' });
+    return s.choices?.[0];
+  };
+  const choose = (ch, value) => H.act(s, ch.pid, { type: 'choose', cid: ch.cid, value });
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  const ch0 = passUntilChoice();
+  const me = bfCardsOf(s, 'A').find((c) => c.key === immard.key);
+  if (!me) return 'la créature n’est pas arrivée';
+  if (s.stack.at(-1)?.needT) return 'la capacité d’arrivée demande une cible avant le retrait';
+  if (ch0 || (me.counters.charge || 0) !== 1 || s.stack.length) return 'la première arrivée doit poser un marqueur sans capacité réflexive';
+
+  me.sick = false;
+  MT.Rules.enter(s, 'attackers');
+  H.act(s, 'A', { type: 'attack', id: me.id, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const ch1 = passUntilChoice();
+  if (!ch1 || ch1.kind !== 'pick' || ch1.options.length !== 2 || me.counters.charge !== 1) return 'choix ajouter/retirer absent à l’attaque';
+  if (mode === 'add') {
+    choose(ch1, ch1.options[0]);
+    return me.counters.charge === 2 && !s.stack.length && !s.choices.length && !s.log.some((x) => x.msg.includes('✋'))
+      ? true : 'ajouter un second marqueur ne doit pas créer de capacité réflexive';
+  }
+  choose(ch1, ch1.options[1]);
+  const reflex = s.stack.at(-1), ch2 = s.choices[0];
+  if (me.counters.charge || s.stack.length !== 1 || !reflex.trig || reflex.needT || !ch2 || ch2.options.length !== 2)
+    return 'le retrait doit créer une seule capacité réflexive et demander son mode avant la cible';
+  choose(ch2, String(mode));
+  if (s.choices.length || reflex.needT !== (mode === 0) || s.players.B.life !== 20) return 'le mode doit être choisi avant de résoudre son effet';
+  if (mode === 0) {
+    if (!MT.Rules.tgtCands(s, 'A', reflex.sid, 0).some((c) => c.pid === 'B')) return 'adversaire absent des cibles';
+    H.act(s, 'A', { type: 'setTargets', sid: reflex.sid, targets: [{ pid: 'B' }] });
+  }
+  H.resolve(s);
+  const kw = MT.Rules.kwOf(s, me);
+  if (s.stack.length || s.choices.length || s.log.some((x) => x.msg.includes('✋'))) return 'résolution incomplète : ' + H.log(s).join(' | ');
+  if (s.players.B.life !== (mode === 0 ? 16 : 20) || !!kw.lifelink !== (mode === 1) || !!kw.indestructible !== (mode === 1))
+    return 'mauvais résultat : vie B=' + s.players.B.life + ', mots-clés=' + JSON.stringify(kw);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

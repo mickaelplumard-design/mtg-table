@@ -135,6 +135,7 @@
   // Lignes logiques : les puces « • » d'un « choose one — » restent avec leur ligne.
   const EXILE_BOTTOM_FD = /^exile the bottom card of each opponent['’]s library face down\./i;
   const CAST_FD_PERMANENTS = /^for as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells\.?$/i;
+  const COUNTER_CHOICE_REFLEX = /^put (?:a|an|one) ([a-z]+(?:[ -][a-z]+)*) counter on (?:it|CARDNAME) or remove one from it\.\s+when you remove a counter this way,\s*(choose one\s*—\s*•[\s\S]+)$/i;
   function lines2(text) {
     const L = String(text).split('\n');
     // Carte « réversible » (layout reversible_card) : la fiche répète la MÊME face après une ligne « // »,
@@ -18281,6 +18282,19 @@
       if (it.dry && combatSac[1]) applyEffects(s, it, combatSac[1], src, ctxRest);
       return;
     }
+    // Le choix de marqueur se fait à la résolution de la capacité parente, avant les modes et les cibles.
+    const counterReflex = String(text || '').trim().match(COUNTER_CHOICE_REFLEX);
+    if (counterReflex && modeSpec(counterReflex[2])) {
+      const [, rawCtr, modes] = counterReflex;
+      if (it.dry) return applyEffects(s, it, modes, src);
+      if (!src || zoneOf(s, src.id) !== 'battlefield' || (it.srcZoneRev != null && it.srcZoneRev !== (src.zoneRev || 0))) return;
+      const ctr = rawCtr.toLowerCase();
+      if (((src.counters || {})[ctr] || 0) > 0 && !ctrLocked(s, src, ctr)) {
+        addPick(s, it.ctrl, `Marqueur ${CTRL(ctr)} : en ajouter ou en retirer un ?`, ['add', 'remove'],
+          { op: 'counterChoiceReflex', id: src.id, rev: src.zoneRev || 0, ctr, modes }, it.key, 0, ['Ajouter', 'Retirer']);
+      } else addCtr(s, src, ctr, 1);
+      return;
+    }
     if (NO_MONARCH_CLAUSE.test(String(text || '').trim())) {
       if (!it.dry && hasMonarch(s)) return;
       text = String(text).trim().replace(NO_MONARCH_CLAUSE, '');
@@ -24648,7 +24662,7 @@
       // « draw a card, then discard a card. Then … target opponent loses the game », Mirrodin Besieged) —
       // en règle 603.3d les cibles se choisissent quand la capacité est mise sur la pile, donc on suit
       // SubAbility jusqu'au premier nœud qui en décrit.
-      let nT = countTargets(t.eff); let tgtDefer = false; let tgtOpp = false; let tgtTCC = false; let tgtChain = null; let optT = false;
+      let nT = COUNTER_CHOICE_REFLEX.test(t.eff.trim()) ? 0 : countTargets(t.eff); let tgtDefer = false; let tgtOpp = false; let tgtTCC = false; let tgtChain = null; let optT = false;
       if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0, deferT = false, anyAll = true, anyN = 0, sumT = 0, firstV = true, firstAnyTO = false;
         // Chaîne de « jusqu'à une cible » par nœud (Uldaros Theorix : une carte non-terrain de chaque type du cimetière) :
@@ -27468,6 +27482,22 @@
         fire(s, 'F:ChangesZone', { card: c, from: fromZ, to: 'battlefield' });
         fire(s, 'F:ChangesZoneAll', { card: c, from: fromZ, to: 'battlefield' }); }
       sba(s);
+      return true;
+    }
+    if (o.op === 'counterChoiceReflex') {
+      if (value !== 'add' && value !== 'remove') return false;
+      const c = s.cards[o.id];
+      if (!c || zoneOf(s, c.id) !== 'battlefield' || (c.zoneRev || 0) !== o.rev) return true;
+      if (value === 'add') { addCtr(s, c, o.ctr, 1); return true; }
+      if (!((c.counters || {})[o.ctr] > 0) || ctrLocked(s, c, o.ctr)) return false;
+      const n = --c.counters[o.ctr];
+      if (!n) delete c.counters[o.ctr];
+      // Ce retrait est signalé directement : ne pas le signaler une seconde fois dans sba().
+      if (c.ctrSeen) c.ctrSeen[o.ctr] = n;
+      fire(s, 'F:CounterRemoved', { card: c, pid: ch.pid, ctr: o.ctr, dmg: 1 });
+      L(s, ch.pid, `Un marqueur ${CTRL(o.ctr)} est retiré de §0.`, [c.key]);
+      pushItem(s, { kind: 'ability', trig: true, ctrl: ch.pid, key: ch.key, srcId: c.id, text: o.modes,
+        cond: 'quand vous retirez un marqueur de cette manière' });
       return true;
     }
     if (o.op === 'castMode') { const it = s.stack.find((x) => x.sid === o.sid); if (!it) return true; const v = String(value); const k = (ch.options || []).indexOf(v); if (k < 0) return false;
