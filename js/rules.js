@@ -1454,6 +1454,12 @@
     // « All damage that would be dealt to you … is dealt to ~ / enchanted creature / equipped creature instead » (Ancient Adamantoise, With Great Power, Pariah's Shield)
     if (p.Event === 'DamageDone' && /^(Self|Enchanted|Equipped)$/.test(p.DamageTarget || '') && only(['ValidTarget', 'DamageTarget', 'IsPresent', 'PresentDefined']) && p.ValidTarget && fgKnown(String(p.ValidTarget).split(',').filter((a) => !/^(You|Opponent|Player)$/.test(a.trim())).join(',') || 'Card')
       && (!p.IsPresent || (p.IsPresent === 'Card.equipping' && p.PresentDefined === 'Self')) && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === p.DamageTarget && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType'].includes(k))) return { k: 'dmgRedir', to: p.DamageTarget };
+    // « Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen
+    // creature instead (if it's still on the battlefield) » (Heroic Sacrifice) : la cible mémorisée par l'effet
+    // est la destination des blessures (l'emblème porte fgMem). « You,Creature.YouCtrl » = le joueur et ses créatures.
+    if (p.Event === 'DamageDone' && p.DamageTarget === 'Remembered' && /^You,Creature\.YouCtrl$/.test(String(p.ValidTarget || ''))
+      && only(['ValidTarget', 'DamageTarget']) && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === 'Remembered' && b0.VarType === 'Card'
+      && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType'].includes(k))) return { k: 'dmgRedir', to: 'Remembered' };
     // « The next 1 damage that would be dealt to CARDNAME this turn is dealt to target creature you control instead »
     // (Nomads / Outrider / Shaman / Warrior en-Kor) : bouclier à usage unique créé par DB$ Effect + RememberObjects$ Targeted.
     if (p.Event === 'DamageDone' && /^(?:Creature|Card|Permanent)\.EffectSource$/.test(String(p.ValidTarget || '')) && p.DamageTarget === 'Remembered'
@@ -9412,7 +9418,8 @@
       const tv = tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] };
       for (const [o, p, r] of fgRepls(s, 'dmgRedir')) {
         if (!fgValid(s, o, p.ValidTarget, tv)) continue;
-        const to = r.to === 'Self' ? o : s.cards[o.attachedTo]; if (!to || to.id === tgt.id || zoneOf(s, to.id) !== 'battlefield') continue;
+        const to = r.to === 'Self' ? o : r.to === 'Remembered' ? (o.fgMem || []).map((id) => s.cards[id]).find((c) => c && zoneOf(s, c.id) === 'battlefield') : s.cards[o.attachedTo];
+        if (!to || to.id === tgt.id || zoneOf(s, to.id) !== 'battlefield') continue;
         L(s, o.ctrl, `Les blessures sont infligées à §0 à la place.`, [to.key]);
         return dealDamage(s, src, srcCtrl, { id: to.id, redir: true }, n, combat);
       }
@@ -16233,7 +16240,7 @@
               // « … that would be dealt to you this turn » sans Duration$ (Riot Control) : sans ça l'effet
               // restait pour toujours et prévenait toutes les blessures jusqu'à la fin de la partie.
               const tmpTurn = /EndOfTurn|UntilEndOfTurn/.test(p.Duration || '')
-                || /this turn|ce tour-ci|jusqu['’]à la fin du tour/i.test(rps.map((x) => String(x.Description || '')).join(' ') + ' ' + String(rp.Description || '') + ' ' + String(p.Description || '') + ' ' + String(p.SpellDescription || ''));
+                || /this turn|until end of turn|ce tour-ci|jusqu['’]à la fin du tour/i.test(rps.map((x) => String(x.Description || '')).join(' ') + ' ' + String(rp.Description || '') + ' ' + String(p.Description || '') + ' ' + String(p.SpellDescription || ''));
               // La règle peut viser la carte MÉMORISÉE par l'effet (Card.IsRemembered) : fgValid lit `fgMem`,
               // que le pseudo-emblème doit donc porter (Dire Fleet Daredevil : « if that card would be put
               // into a graveyard this turn, exile it instead »).

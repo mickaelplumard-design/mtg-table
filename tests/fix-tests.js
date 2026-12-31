@@ -59996,5 +59996,68 @@ t('Ensnared by the Mara : choix « exil jusqu’à un non-terrain » → B exile
   return true;
 });
 
+const HS_TEXT = "Choose target creature you control. Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead (if it's still on the battlefield). When that creature dies this turn, put its counters on up to one target creature you control and draw a card.";
+const HS_FORGE = `Name:Heroic Sacrifice
+A:SP$ Effect | ValidTgts$ Creature.YouCtrl | ValidTgtsDesc$ creature you control | ReplacementEffects$ DamageMagnet | RememberObjects$ Targeted | ExileOnMoved$ Battlefield | SubAbility$ DBDelayedTrigger | SpellDescription$ Choose target creature you control. Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead (if it's still on the battlefield).
+SVar:DamageMagnet:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ You,Creature.YouCtrl | DamageTarget$ Remembered | ReplaceWith$ DmgMe | Description$ All damage that would be dealt to you and other permanents you control is dealt to this creature instead.
+SVar:DmgMe:DB$ ReplaceEffect | VarName$ Affected | VarValue$ Remembered | VarType$ Card
+SVar:DBDelayedTrigger:DB$ DelayedTrigger | Mode$ ChangesZone | RememberObjects$ Targeted | ValidCard$ Card.IsTriggerRemembered | Origin$ Battlefield | Destination$ Graveyard | ThisTurn$ True | Execute$ TrigPutCounter | SpellDescription$ When that creature dies this turn, put its counters on up to one target creature you control and draw a card.
+SVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature.YouCtrl | ValidTgtsDesc$ creature you control | TargetMin$ 0 | TargetMax$ 1 | CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy | SubAbility$ DBDraw
+SVar:DBDraw:DB$ Draw`;
+const dbHeroic = () => Object.assign({}, db, { heroic1: { key: 'heroic1', name: 'Heroic Sacrifice', type: 'Instant', cost: '{1}{W}', cmc: 2, text: HS_TEXT, forge: HS_FORGE } });
+const heroicCast = (s, cible) => {
+  const id = H.add(s, 'A', 'heroic1', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: cible }] });
+  H.resolve(s);
+  return id;
+};
+const heroicPump = (s, tgtId) => {
+  for (let i = 0; i < 14; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    const it = (s.stack || []).find((x) => x.needT && !(x.targets || []).length);
+    if (it) { H.act(s, it.ctrl || 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: tgtId }] }); continue; }
+    if (!(s.stack || []).length) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+};
+
+t('Heroic Sacrifice : les blessures visant un de mes permanents vont sur la créature choisie ; à sa mort ses marqueurs partent sur une créature et je pioche', () => {
+  const s = H.game(dbHeroic());
+  const cible = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.cards[cible].counters = { '+1/+1': 1 };
+  const elfe = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const receveur = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 8; i++) H.add(s, 'A', k('Island'), 'library');
+  heroicCast(s, cible);
+  if (!(s.cards[cible] && H.zone(s, cible) === 'battlefield')) return 'la créature choisie devrait rester sur le champ de bataille';
+  const handAvant = s.players.A.zones.hand.length;
+  // 5 blessures sur l'elfe (1/1) : redirigées vers le Hill Giant (4/4 avec son marqueur) qui meurt
+  MT.Rules.dealDamage(s, s.cards[elfe], 'B', s.cards[elfe], 5, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, elfe) !== 'battlefield') return 'les blessures auraient dû être redirigées : l\u2019elfe est mort';
+  if (H.zone(s, cible) !== 'graveyard') return 'la créature choisie aurait dû mourir des blessures redirigées, zone = ' + H.zone(s, cible);
+  heroicPump(s, receveur);
+  if ((s.cards[receveur].counters || {})['+1/+1'] !== 1) return 'marqueurs du défunt non transférés : ' + JSON.stringify(s.cards[receveur].counters || {});
+  if (s.players.A.zones.hand.length !== handAvant + 1) return 'la carte attendue n\u2019a pas été piochée : ' + (s.players.A.zones.hand.length - handAvant);
+  return true;
+});
+
+t('Heroic Sacrifice : la redirection s\u2019arrête à la fin du tour', () => {
+  const s = H.game(dbHeroic());
+  const cible = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const elfe2 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  for (let i = 0; i < 10; i++) H.add(s, 'A', k('Island'), 'library');
+  for (let i = 0; i < 10; i++) H.add(s, 'B', k('Island'), 'library');
+  heroicCast(s, cible);
+  H.nextTurn(s);
+  MT.Rules.dealDamage(s, s.cards[elfe2], 'B', s.cards[elfe2], 2, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, elfe2) !== 'graveyard') return 'après la fin du tour les blessures ne devraient plus être redirigées (elfe encore en jeu)';
+  if (H.zone(s, cible) !== 'battlefield') return 'la créature choisie ne devait plus rien recevoir après la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
