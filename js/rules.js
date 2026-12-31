@@ -5657,10 +5657,16 @@
     if (p.ColorOrType === 'Color') set.delete('C');
     return set.size ? [[...set]] : null;
   }
+  // Un permanent peut-il produire du mana par une capacité « {T} : ajouter … » (octroi compris) ?
+  function sourceDeMana(s, c) {
+    if (!c || !c.key || c.faceDown) return false;
+    try { return !!(manaUnits(s, c) || (grantedMana ? grantedMana(s, c) : null)); } catch (e) { return false; }
+  }
   // Forge ProduceMana (Mana Reflection ×2, Nyxbloom Ancient ×3) : le mana en plus va dans la réserve
   function manaMore(s, pid, c, cols) {
     const k = fgRepls(s, 'prodmana').filter(([o, q]) => o.ctrl === pid && fgValid(s, o, q.ValidCard || 'Permanent', { card: c })).reduce((a, [, , rp]) => a * rp.n, 1); if (k <= 1 || !cols || !cols.length) return;
-    const p = s.players[pid]; p.pool = Object.assign(emptyPool(), p.pool || {}); for (const x of cols) if (p.pool[x] != null) p.pool[x] += k - 1;
+    const p = s.players[pid]; p.pool = Object.assign(emptyPool(), p.pool || {}); for (const x of cols) if (p.pool[x] != null) { p.pool[x] += k - 1; if (c && c.id) ajouterSource(p, c.id, x, k - 1); }
+    if (c && c.id) produireSource(p, c.id, cols.length * (k - 1));
     L(s, pid, `§0 produit ${k} fois plus de mana (+${cols.length * (k - 1)} en réserve).`, [c.key], 'tap');
   }
   // « expend N » (Forge ManaExpend) : N-ième mana dépensé pour des sorts ce tour
@@ -5899,7 +5905,7 @@
     for (const i of pick.concat(plain.slice(0, actBudget))) { used[i] = true; if (units[i].src) tapping.add(units[i].src); }
     const poolUse = emptyPool();
     units.forEach((u, i) => { if (used[i] && u.pool) poolUse[u.pool]++; });
-    const leftover = [], leftoverSnow = [], snowColors = new Set(), poolSnowUse = emptyPool();
+    const leftover = [], leftoverSrc = [], leftoverSnow = [], snowColors = new Set(), poolSnowUse = emptyPool();
     let snowSpent = 0; // nombre de mana provenant d'une source neigeuse réellement dépensés (Count$CastTotalManaSpent Snow)
     // need[src] : couleurs exigées de chaque source (symbole coloré ou mana laissé en réserve) → choix de la capacité de mana (manaRider)
     const need = {}, modeBy = {};
@@ -5909,8 +5915,13 @@
     syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.src) {
       const cols = sym.o.filter((c) => u.o.includes(c)); nd(u.src, cols.length ? cols : [u.o[0]]);
     } });
-    units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { if (u.mode && modeBy[u.src] && modeBy[u.src] !== u.mode) return; leftover.push(u.o[0]); if (u.snow) leftoverSnow.push(u.o[0]); nd(u.src, [u.o[0]]); }
+    units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { if (u.mode && modeBy[u.src] && modeBy[u.src] !== u.mode) return; leftover.push(u.o[0]); leftoverSrc.push(u.src); if (u.snow) leftoverSnow.push(u.o[0]); nd(u.src, [u.o[0]]); }
       if (used[i] && u.snow && u.pool) poolSnowUse[u.pool]++; });
+    // Produit total de chaque source engagée (manas dépensés + manas laissés en réserve) : sert à savoir
+    // si un permanent peut être dégagé en recliquant dessus (tout son mana doit être encore en réserve).
+    const produced = {};
+    units.forEach((u, i) => { if (used[i] && u.src) produced[u.src] = (produced[u.src] || 0) + 1; });
+    leftoverSrc.forEach((sid) => { produced[sid] = (produced[sid] || 0) + 1; });
     syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.snow) { snowColors.add(sym.o.find((col) => u.o.includes(col)) || u.o[0]); snowSpent++; } });
     for (const i of pick) if (units[i].snow) { snowColors.add(units[i].o[0]); snowSpent++; }
     const cols = new Set(); syms.forEach((sym, k) => { const u = units[assign[k]]; if (u) cols.add(sym.o.find((x) => u.o.includes(x)) || u.o[0]); }); units.forEach((u, i) => { if (used[i] && !assign.includes(i)) cols.add(u.o[0]); });
@@ -5919,7 +5930,7 @@
     // Mana provenant d'un Trésor réellement dépensé (Forge Count$TotalManaSpent Treasure) : une unité
     // sacrifiée dont la source porte le type « Treasure » (jeton Trésor, Treasure token Forge…).
     let treSpent = 0; units.forEach((u, i) => { if (used[i] && u.sac && u.src && s.cards[u.src] && /Treasure/.test(String((s.db[s.cards[u.src].key] || {}).type || ''))) treSpent++; });
-    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols], sacs, treSpent, snowColors: [...snowColors], snowSpent, poolSnowUse, leftoverSnow };
+    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, leftoverSrc, produced, need, spent: used.filter(Boolean).length, cols: [...cols], sacs, treSpent, snowColors: [...snowColors], snowSpent, poolSnowUse, leftoverSnow };
   }
   // « Annuler » doit aussi rendre les permanents SACRIFIÉS pour payer (Trésor) : instantané pris AVANT execPay,
   // parce que le jeton a cessé d'exister entre-temps (111.7) et s.cards[id] a été supprimé.
@@ -5940,12 +5951,13 @@
   function execPay(s, pid, plan) {
     const p = s.players[pid];
     p.pool = Object.assign(emptyPool(), p.pool || {});
-    for (const k in plan.pool) p.pool[k] -= plan.pool[k];
+    for (const k in plan.pool) { p.pool[k] -= plan.pool[k]; depenserSources(p, k, plan.pool[k]); }
     if (p.poolSnow) for (const k in p.poolSnow) p.poolSnow[k] = Math.max(0, p.poolSnow[k] - ((plan.poolSnowUse || {})[k] || 0));
     if (p.poolR) for (const k in p.poolR) p.poolR[k] = Math.max(0, Math.min(p.poolR[k] || 0, p.pool[k] || 0));
     trimPoolRf(p); // mana restreint (Karn) : les unités dépensées ou perdues quittent le marquage
     for (const id of plan.taps) tapSet(s, s.cards[id], true);
-    for (const col of plan.leftover) p.pool[col]++;
+    for (const id in (plan.produced || {})) produireSource(p, id, plan.produced[id]);
+    (plan.leftover || []).forEach((col, j) => { p.pool[col]++; const sid = plan.leftoverSrc && plan.leftoverSrc[j]; if (sid) ajouterSource(p, sid, col, 1); });
     for (const col of plan.leftoverSnow || []) countPoolSnow(p, col);
     if (plan.life) { loseLife(s, pid, plan.life); paidLife(s, pid, plan.life); }
     for (const id of plan.taps) { manaRider(s, pid, s.cards[id], (plan.need || {})[id]); manaMore(s, pid, s.cards[id], ((plan.need || {})[id] || []).map((o) => o[0])); fire(s, 'F:TapsForMana', { card: s.cards[id], pid, produced: ((plan.need || {})[id] || []).map((o) => o[0]) }); }
@@ -5992,23 +6004,52 @@
     const seen = {};
     p.poolRf = p.poolRf.filter((e) => { if (!e || !e.c) return false; seen[e.c] = (seen[e.c] || 0) + 1; return seen[e.c] <= ((p.pool || {})[e.c] || 0); });
   }
-  // Correction manuelle « Dégager » (ou « Dégager tout ») : le mana que le permanent avait produit
-  // quitte la réserve en même temps qu'il se dégage. Sans ça, engager un terrain puis le dégager
-  // par correction laissait son mana en réserve : en répétant, la réserve grandissait sans fin et
-  // toutes les cartes de la main s'affichaient « jouables » (Overwhelming Stampede lancée avec
-  // trois terrains, vu en partie le 01/01). On retire au plus ce que la carte peut produire.
-  function reprendreMana(s, c) {
-    if (!c || !c.tapped || !c.key) return;
-    const P = s.players[c.ctrl]; if (!P || !P.pool) return;
-    let units = []; try { units = manaUnits(s, c) || []; } catch (e) { units = []; }
-    for (const u of units) {
-      const cols = Array.isArray(u) ? u : [u];
-      const col = cols.find((x) => (P.pool[x] || 0) > 0);
-      if (col) P.pool[col] = (P.pool[col] || 0) - 1;
+  // Provenance du mana de la réserve. Chaque mana produite par un permanent est notée
+  // (p.poolSrc = [{id, c}] ; p.poolOut[id] = nombre total de manas produites par son engagement
+  // en cours, bonus de production compris). Recliquer sur le permanent dégage le permanent ET
+  // retire son mana de la réserve, mais seulement si TOUT ce qu'il a produit y est encore : s'il
+  // a payé un sort, il reste engagé (sinon recliquer fabriquerait du mana). Ça permet aussi de
+  // dégager un terrain inutilisé parmi plusieurs engagés dont d'autres ont servi à payer.
+  function ajouterSource(p, id, col, n) {
+    p.poolSrc = p.poolSrc || [];
+    for (let i = 0; i < (n || 1); i++) p.poolSrc.push({ id, c: col });
+  }
+  function produireSource(p, id, n) {
+    if (!n) return;
+    p.poolOut = p.poolOut || {};
+    p.poolOut[id] = (p.poolOut[id] || 0) + n;
+  }
+  // Tous les manas produites par l'engagement en cours de ce permanent sont encore dans la réserve
+  function sourceEnReserve(p, id) {
+    if (!p || !p.poolOut || !p.poolOut[id]) return false;
+    return (p.poolSrc || []).filter((e) => e && e.id === id).length === p.poolOut[id];
+  }
+  // Retire de la réserve le mana encore attribué à ce permanent (et la traçabilité qui va avec)
+  function retirerSource(p, id) {
+    let n = 0;
+    if (p.poolSrc && p.poolSrc.length) {
+      p.poolSrc = p.poolSrc.filter((e) => {
+        if (e && e.id === id) { if ((p.pool[e.c] || 0) > 0) { p.pool[e.c]--; n++; } return false; }
+        return true;
+      });
     }
-    if (P.poolR) for (const k in P.poolR) P.poolR[k] = Math.max(0, Math.min(P.poolR[k] || 0, P.pool[k] || 0));
-    if (P.poolSnow) for (const k in P.poolSnow) P.poolSnow[k] = Math.max(0, Math.min(P.poolSnow[k] || 0, P.pool[k] || 0));
-    trimPoolRf(P);
+    if (p.poolOut) delete p.poolOut[id];
+    if (p.poolR) for (const k in p.poolR) p.poolR[k] = Math.max(0, Math.min(p.poolR[k] || 0, p.pool[k] || 0));
+    if (p.poolSnow) for (const k in p.poolSnow) p.poolSnow[k] = Math.max(0, Math.min(p.poolSnow[k] || 0, p.pool[k] || 0));
+    trimPoolRf(p);
+    return n;
+  }
+  // Ré-engagement d'un permanent : le mana resté d'un engagement précédent (non dépensé) demeure
+  // dans la réserve mais n'est plus rattaché à cette source.
+  function oublierSource(p, id) {
+    if (p.poolSrc) p.poolSrc = p.poolSrc.filter((e) => !(e && e.id === id));
+    if (p.poolOut) delete p.poolOut[id];
+  }
+  // Une dépense de n manas de couleur col consomme d'abord les manas tracées de cette couleur (FIFO)
+  function depenserSources(p, col, n) {
+    if (!p.poolSrc || !p.poolSrc.length || !n) return;
+    let k = n;
+    p.poolSrc = p.poolSrc.filter((e) => { if (k > 0 && e && e.c === col) { k--; return false; } return true; });
   }
   function manaResOk(s, f, opt) {
     if (!f) return true;
@@ -6026,7 +6067,9 @@
     // « Ne dépensez ce mana que pour lancer des sorts que vous ne possédez pas » (Vermine voleuse)
     const notOwn = !!card && /spend this mana only to cast spells you don't own/i.test(String(info(s.db, card).text || '').replace(/[’‘]/g, "'"));
     const snow = card && isType(s.db, card, 'Snow');
-    for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; if (snow) countPoolSnow(p, col); if (notOwn) { p.poolR = p.poolR || {}; p.poolR[col] = (p.poolR[col] || 0) + 1; } if (rf) { p.poolRf = p.poolRf || []; p.poolRf.push({ c: col, f: rf }); } got.push('{' + col + '}'); }
+    const srcId = card && card.id && s.players[pid] && (s.players[pid].zones.battlefield || []).includes(card.id) ? card.id : null;
+    for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; if (snow) countPoolSnow(p, col); if (notOwn) { p.poolR = p.poolR || {}; p.poolR[col] = (p.poolR[col] || 0) + 1; } if (rf) { p.poolRf = p.poolRf || []; p.poolRf.push({ c: col, f: rf }); } if (srcId) ajouterSource(p, srcId, col, 1); got.push('{' + col + '}'); }
+    if (srcId) produireSource(p, srcId, got.length);
     return got.join('');
   }
   function emptyPools(s) {
@@ -6045,7 +6088,7 @@
         if (ka || keep.some(([o, q]) => !q.ManaType || MT2[q.ManaType] === k)) np[k] += v; else if (conv) np[conv[2].to] += v; else n += v; }
       // Forge ManaBurn (Yurlok) : le mana non dépensé fait perdre autant de PV
       if (n > 0 && !p.lost && s.phase === 'game' && fgStat(s, 'ManaBurn', { pid })) { loseLife(s, pid, n); L(s, pid, `${pn(s, pid)} perd ${n} PV (mana non dépensé, brûlure de mana).`, [], 'life'); }
-      p.pool = np; p.poolR = {}; if (p.poolSnow) for (const k in p.poolSnow) p.poolSnow[k] = Math.min(p.poolSnow[k], np[k] || 0); trimPoolRf(p); }
+      p.pool = np; p.poolR = {}; p.poolSrc = []; p.poolOut = {}; if (p.poolSnow) for (const k in p.poolSnow) p.poolSnow[k] = Math.min(p.poolSnow[k], np[k] || 0); trimPoolRf(p); }
   }
 
   // ---------- Outils ----------
@@ -8416,6 +8459,7 @@
     // Fouille : le paiement attend le choix des cartes exilées (op delve)
     // instantané du paiement : « Annuler » depuis la pile doit rendre le mana (comme au ciblage)
     const paySnapS = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), poolSnow: { ...s.players[pid].poolSnow }, life: (s.players[pid] || {}).life,
+      poolSrc: JSON.parse(JSON.stringify((s.players[pid] || {}).poolSrc || [])), poolOut: JSON.parse(JSON.stringify((s.players[pid] || {}).poolOut || {})),
       tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
     // « mana from a Treasure was spent to cast it » : le plan a dû sacrifier un Trésor pour payer (Rain of Riches).
     // À CALCULER AVANT execPay : le paiement sacrifie les sources et vide s.cards[id], donc après coup
@@ -22771,7 +22815,7 @@
       [/^you get an amount of \{E\} equal to the greatest power among creatures you control$/i, () => { giveEnergy(ctrl, Math.max(0, ...bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c)).map((c) => pt(s, c).p))); }],
       [/^you get an amount of \{E\} equal to the number of nonbasic lands that player controls$/i, () => { const q = it.ctxPid || anyPid(); const n = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land') && !/\bBasic\b/i.test(String(info(s.db, c).type || ''))).length; giveEnergy(ctrl, n); }],
       [/^you get x \{E\}$/i, () => { giveEnergy(ctrl, it.x || 0); }],
-      [/^double the amount of each type of unspent mana you have$/i, () => { const P = s.players[ctrl]; P.pool = P.pool || emptyPool(); for (const k of Object.keys(P.pool)) P.pool[k] = (P.pool[k] || 0) * 2; L(s, ctrl, `${pn(s, ctrl)} double le mana non dépensé de sa réserve.`, [], 'sys'); }],
+      [/^double the amount of each type of unspent mana you have$/i, () => { const P = s.players[ctrl]; P.pool = P.pool || emptyPool(); for (const k of Object.keys(P.pool)) P.pool[k] = (P.pool[k] || 0) * 2; if (P.poolSrc) P.poolSrc = P.poolSrc.concat(P.poolSrc.map((e) => ({ ...e }))); if (P.poolOut) for (const k2 in P.poolOut) P.poolOut[k2] *= 2; L(s, ctrl, `${pn(s, ctrl)} double le mana non dépensé de sa réserve.`, [], 'sys'); }],
       // Pioche / meule / défausse
       [/^draw cards equal to the greatest mana value among artifacts you control$/i, () => { const n = Math.max(0, ...bfCards(s).filter((c) => c.ctrl === ctrl && isType(s.db, c, 'Artifact')).map((c) => mvOf(s, c))); St().draw(s, ctrl, n); }],
       [/^target player draws cards equal to the greatest mana value among permanents you control$/i, () => { const n = Math.max(0, ...bfCards(s).filter((c) => c.ctrl === ctrl).map((c) => mvOf(s, c))); const t = anyPid(); if (t) St().draw(s, t, n); }],
@@ -31034,6 +31078,7 @@
         if (!canTapForMana(s, c)) { warn(s, pid, '§0 ne peut pas produire de mana maintenant (mal d’invocation ?).', [c.key]); return true; }
         const mu = a.grant ? grantedMana(s, c) : manaUnits(s, c);
         if (!mu) { warn(s, pid, '§0 ne peut produire de mana ainsi.', [c.key]); return true; }
+        oublierSource(p, c.id); // le mana resté d'un engagement précédent n'est plus rattaché à cette source
         tapSet(s, c, true);
         const got = addMana(s, pid, mu, a.color, c); // c : un remplacement de production (Damping Sphere) a besoin de la source
         const resTxt = /spend this mana only to cast spells you don't own/i.test(String(info(s.db, c).text || '').replace(/[’‘]/g, "'"))
@@ -31064,6 +31109,8 @@
           if (P3) {
             P3.pool = Object.assign({}, it.paySnap.pool || {});
             P3.poolSnow = { ...it.paySnap.poolSnow };
+            P3.poolSrc = JSON.parse(JSON.stringify(it.paySnap.poolSrc || []));
+            P3.poolOut = JSON.parse(JSON.stringify(it.paySnap.poolOut || {}));
             if (it.paySnap.life != null && P3.life < it.paySnap.life) P3.life = it.paySnap.life;
             if (it.paySnap.energy != null) { P3.pc.energy = it.paySnap.energy; P3.enRem = it.paySnap.enRem; }
             for (const id of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id)) {
@@ -31217,6 +31264,8 @@
                 s.stack = s.stack.filter((x) => x !== it);
                 const P3 = s.players[it.ctrl];
                 if (P3) { P3.pool = Object.assign({}, (it.paySnap && it.paySnap.pool) || {}); P3.poolSnow = { ...((it.paySnap && it.paySnap.poolSnow) || {}) };
+                  P3.poolSrc = JSON.parse(JSON.stringify((it.paySnap && it.paySnap.poolSrc) || []));
+                  P3.poolOut = JSON.parse(JSON.stringify((it.paySnap && it.paySnap.poolOut) || {}));
                   if (it.paySnap && it.paySnap.life != null && P3.life < it.paySnap.life) P3.life = it.paySnap.life;
                   if (it.paySnap && it.paySnap.energy != null) { P3.pc.energy = it.paySnap.energy; P3.enRem = it.paySnap.enRem; }
                   for (const id of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id)) {
@@ -31302,6 +31351,8 @@
           if (P9) {
             P9.pool = Object.assign({}, it.paySnap.pool || {});
             P9.poolSnow = { ...it.paySnap.poolSnow };
+            P9.poolSrc = JSON.parse(JSON.stringify(it.paySnap.poolSrc || []));
+            P9.poolOut = JSON.parse(JSON.stringify(it.paySnap.poolOut || {}));
             if (it.paySnap.life != null && P9.life < it.paySnap.life) P9.life = it.paySnap.life;
             for (const id9 of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id))
               if (!(it.paySnap.tapped || []).includes(id9) && s.cards[id9]) s.cards[id9].tapped = false;
@@ -31421,6 +31472,7 @@
         let paid = []; let costCtrRemoved = 0;
         // instantané : si le joueur annule au choix des cibles (« Sans cible »), on rend mana et permanents
         const paySnap = { ...enSnap, pool: Object.assign({}, (s.players[pid] || {}).pool || {}), poolSnow: { ...s.players[pid].poolSnow }, life: (s.players[pid] || {}).life,
+          poolSrc: JSON.parse(JSON.stringify((s.players[pid] || {}).poolSrc || [])), poolOut: JSON.parse(JSON.stringify((s.players[pid] || {}).poolOut || {})),
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         // « RememberCostMana$ True » (Amulette joyau) : mémoriser les couleurs du mana dépensé pour payer ce coût
@@ -32216,12 +32268,57 @@
         L(s, pid, `${p.name} ajoute {${col}}×${a.n || 1} à sa réserve.`, [], 'act');
         return true;
       }
-      // Dégager un permanent (correction manuelle ou « Dégager tout ») rend le mana qu'il avait produit.
-      case 'tap': reprendreMana(s, s.cards[a.id]); return false;
+      // Dégager un permanent : s'il a produit du mana qui est encore en réserve, ce mana la quitte
+      // avec lui ; s'il a servi à payer un sort, il reste engagé (le refus est notifié, rien n'est dégagé).
+      case 'tap': {
+        const ct = s.cards[a.id];
+        if (ct && ct.tapped && (a.v == null || !a.v)) {
+          const Pc = s.players[ct.ctrl];
+          if (Pc && Pc.poolOut && Pc.poolOut[ct.id]) {
+            if (!sourceEnReserve(Pc, ct.id)) { warn(s, pid, `Le mana de §0 a déjà été dépensé : il reste engagé.`, [ct.key]); return true; }
+            retirerSource(Pc, ct.id);
+          }
+        }
+        return false;
+      }
+      // Reclic sur un permanent engagé (terrain, créature à mana) : le dégage et reprend son mana.
+      case 'untapMana': {
+        const cu = s.cards[a.id];
+        if (!cu || cu.ctrl !== pid || zoneOf(s, a.id) !== 'battlefield' || !cu.tapped || cu.faceDown) return true;
+        const Pc = s.players[pid]; if (!Pc) return true;
+        if (!sourceDeMana(s, cu)) return true;
+        if (!Pc.poolOut || !Pc.poolOut[cu.id]) {
+          // Engagé pour autre chose que du mana (attaque, coût de capacité…) : pas de mana à reprendre.
+          if (s.strict !== false) { warn(s, pid, 'Tes permanents se dégagent au début de ton tour.', []); return true; }
+          cu.tapped = false;
+          if (isType(s.db, cu, 'Land') && St().sortLandRow) St().sortLandRow(s, pid);
+          L(s, pid, `${p.name} dégage §0.`, [cu.key], 'tap');
+          return true;
+        }
+        if (!sourceEnReserve(Pc, cu.id)) { warn(s, pid, `Le mana de §0 a déjà été dépensé : il reste engagé.`, [cu.key]); return true; }
+        if ((cu.counters || {}).stun > 0) { tapSet(s, cu, false); return true; }
+        retirerSource(Pc, cu.id);
+        cu.tapped = false;
+        if (isType(s.db, cu, 'Land') && St().sortLandRow) St().sortLandRow(s, pid);
+        L(s, pid, `${p.name} dégage §0 : son mana quitte la réserve.`, [cu.key], 'tap');
+        return true;
+      }
+      // « Dégager tout » : les sources de mana dont le mana a déjà été dépensé restent engagées.
       case 'untapAll': {
         const tpu = (a.pid && s.players[a.pid]) ? a.pid : pid;
-        if (s.players[tpu]) for (const id of (s.players[tpu].zones.battlefield || [])) reprendreMana(s, s.cards[id]);
-        return false;
+        const P0 = s.players[tpu]; if (!P0) return false;
+        for (const id of (P0.zones.battlefield || [])) {
+          const c0 = s.cards[id]; if (!c0 || !c0.tapped) continue;
+          const Pc = s.players[c0.ctrl];
+          if (Pc && Pc.poolOut && Pc.poolOut[c0.id]) {
+            if (!sourceEnReserve(Pc, c0.id)) continue;
+            retirerSource(Pc, c0.id);
+          }
+          c0.tapped = false;
+        }
+        if (St().sortLandRow) St().sortLandRow(s, tpu);
+        L(s, pid, tpu === pid ? `${p.name} dégage ses permanents.` : `${p.name} dégage les permanents de ${pn(s, tpu)}.`, [], 'act');
+        return true;
       }
       case 'forceEnd': {
         if (pid !== t.pid && pid !== hostPid) return true;

@@ -60103,5 +60103,92 @@ t('Dégager une créature sans capacité de mana ne touche pas la réserve', () 
   return true;
 });
 
+t('Reclic sur un terrain engagé : il se dégage et son mana quitte la réserve', () => {
+  const s = H.game(db);
+  const fo = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: fo });
+  if (!s.cards[fo].tapped || (s.players.A.pool.G || 0) !== 1) return 'engagement initial inattendu';
+  MT.State.apply(s, 'A', { type: 'untapMana', id: fo });
+  if (s.cards[fo].tapped) return 'la Forêt est restée engagée';
+  if ((s.players.A.pool.G || 0) !== 0) return 'mana resté en réserve : ' + JSON.stringify(s.players.A.pool);
+  H.act(s, 'A', { type: 'tapMana', id: fo });
+  MT.State.apply(s, 'A', { type: 'untapMana', id: fo });
+  if (s.cards[fo].tapped || (s.players.A.pool.G || 0) !== 0) return '2e cycle incomplet : ' + JSON.stringify(s.players.A.pool);
+  return true;
+});
+
+t('Deux terrains engagés dont un a payé un sort : seul l’inutilisé se dégage au reclic', () => {
+  const s = H.game(db);
+  const fo = H.add(s, 'A', k('Forest'), 'battlefield'), fo2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: fo }); H.act(s, 'A', { type: 'tapMana', id: fo2 });
+  const sp = H.add(s, 'A', k('Llanowar Elves'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp });
+  if (H.zone(s, sp) === 'hand') return 'le sort {G} n’a pas été lancé';
+  if ((s.players.A.pool.G || 0) !== 1) return 'réserve après paiement = ' + JSON.stringify(s.players.A.pool);
+  MT.State.apply(s, 'A', { type: 'untapMana', id: fo }); // son G a payé le sort
+  if (!s.cards[fo].tapped) return 'la Forêt utilisée a été dégagée';
+  if ((s.players.A.pool.G || 0) !== 1) return 'la réserve a bougé pour la Forêt utilisée : ' + JSON.stringify(s.players.A.pool);
+  MT.State.apply(s, 'A', { type: 'untapMana', id: fo2 }); // son G est encore en réserve
+  if (s.cards[fo2].tapped) return 'la Forêt inutilisée n’a pas été dégagée';
+  if ((s.players.A.pool.G || 0) !== 0) return 'le mana de la Forêt inutilisée est resté en réserve : ' + JSON.stringify(s.players.A.pool);
+  return true;
+});
+
+t('Terrain engagé pour payer un sort : recliquer dessus le laisse engagé', () => {
+  const s = H.game(db);
+  const mt = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const bo = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'cast', id: bo, targets: [{ id: foe }] });
+  if (!s.cards[mt].tapped) return 'la Montagne n’a pas été engagée par le paiement';
+  if ((s.players.A.pool.R || 0) !== 0) return 'réserve inattendue : ' + JSON.stringify(s.players.A.pool);
+  MT.State.apply(s, 'A', { type: 'untapMana', id: mt });
+  if (!s.cards[mt].tapped) return 'la Montagne a été dégagée alors que son mana a payé le sort';
+  if ((s.players.A.pool.R || 0) !== 0) return 'mana fabriqué : ' + JSON.stringify(s.players.A.pool);
+  return /déjà été dépensé/.test(String((s.lastWarn || {}).msg || '')) ? true : 'avertissement absent';
+});
+
+t('Sol Ring {C}{C} : un mana dépensé sur deux, le reclic le laisse engagé', () => {
+  const s = H.game(db);
+  const sr = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: sr });
+  if ((s.players.A.pool.C || 0) !== 2) return 'réserve après engagement = ' + JSON.stringify(s.players.A.pool);
+  const sr2 = H.add(s, 'A', k('Sol Ring'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sr2 });
+  if (H.zone(s, sr2) === 'hand') return 'le second Sol Ring {1} n’a pas été lancé';
+  if ((s.players.A.pool.C || 0) !== 1) return 'réserve après paiement = ' + JSON.stringify(s.players.A.pool);
+  MT.State.apply(s, 'A', { type: 'untapMana', id: sr });
+  if (!s.cards[sr].tapped) return 'Sol Ring dégagé malgré un mana dépensé';
+  if ((s.players.A.pool.C || 0) !== 1) return 'réserve modifiée : ' + JSON.stringify(s.players.A.pool);
+  return true;
+});
+
+t('Correction « Dégager » refuse une source dont le mana a été dépensé (et laisse l’autre)', () => {
+  const s = H.game(db);
+  const fo = H.add(s, 'A', k('Forest'), 'battlefield'), fo2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: fo }); H.act(s, 'A', { type: 'tapMana', id: fo2 });
+  const sp = H.add(s, 'A', k('Llanowar Elves'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp });
+  MT.State.apply(s, 'A', { type: 'tap', id: fo, manual: true });
+  if (!s.cards[fo].tapped) return 'la Forêt dépensée a été dégagée par correction';
+  MT.State.apply(s, 'A', { type: 'tap', id: fo2, manual: true });
+  if (s.cards[fo2].tapped) return 'la Forêt libre n’a pas été dégagée par correction';
+  return (s.players.A.pool.G || 0) === 0 ? true : 'réserve = ' + JSON.stringify(s.players.A.pool);
+});
+
+t('« Dégager tout » épargne les sources de mana dont le mana a été dépensé', () => {
+  const s = H.game(db);
+  const fo = H.add(s, 'A', k('Forest'), 'battlefield'), fo2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  const be = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[be].tapped = true;
+  H.act(s, 'A', { type: 'tapMana', id: fo }); H.act(s, 'A', { type: 'tapMana', id: fo2 });
+  const sp = H.add(s, 'A', k('Llanowar Elves'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp });
+  MT.State.apply(s, 'A', { type: 'untapAll', manual: true });
+  if (!s.cards[fo].tapped) return 'la Forêt utilisée a été dégagée';
+  if (s.cards[fo2].tapped) return 'la Forêt inutilisée est restée engagée';
+  if (s.cards[be].tapped) return 'l’Ours (sans mana) est resté engagé';
+  return (s.players.A.pool.G || 0) === 0 ? true : 'réserve = ' + JSON.stringify(s.players.A.pool);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

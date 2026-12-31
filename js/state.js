@@ -632,7 +632,7 @@
   }
 
   // ---------- Mode strict ----------
-  const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'special', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
+  const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'special', 'choose', 'tapMana', 'untapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
     'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'sortHand', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoTurn', 'undoAnswer', 'restartAsk', 'restartAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'reprendre', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
@@ -1061,5 +1061,5 @@
     return true;
   }
   MT.State = { create, addPlayer, addSpectator, removeSpectator, apply, viewFor, replacePid, ZONES, deckProblems, mullCost };
-  MT.State._ = { log, pn, locate, moveCard, placeCard, draw, newCard, autoPlace, shuffleLib, cardName, fanAttached };
+  MT.State._ = { log, pn, locate, moveCard, placeCard, draw, newCard, autoPlace, shuffleLib, cardName, fanAttached, sortLandRow };
 })();

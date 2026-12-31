@@ -7295,6 +7295,9 @@
     // Clic gauche sur un de mes permanents : ses capacités (menu avec « Annuler ») ; un terrain qui ne fait que du mana s'engage directement.
     if (zone === 'battlefield' && c.ctrl === PID && !c.hidden && !shiftDown) {
       const abs = abilityItems(id);
+      // Reclic sur un permanent engagé qui produit du mana : le dégage et reprend son mana de la
+      // réserve (le moteur refuse si son mana a déjà été dépensé : il reste alors engagé).
+      if (c.tapped && !abs.length && (R().manaUnits(shim(), c) || (R().grantedMana && R().grantedMana(shim(), c)))) { act({ type: 'untapMana', id }); return; }
       if (abs.length === 1 && abs[0].mana) { tapForMana(id, e.clientX, e.clientY); return; }
       // Menu stable : un rafraîchissement de l'état (action de l'autre joueur) ne doit pas le refermer.
       if (abs.length) { const x = e.clientX, y = e.clientY; setTimeout(() => showMenu(x, y, [{ title: cname(c.key) }, ...abs, '-', { label: '✖ Annuler', cls: 'cancel', fn: () => {} }], true, 700), 0); return; }
