@@ -81,7 +81,7 @@
   if (!PID) { PID = 'p' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('mt.pid', PID); }
   const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
 
-  let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
+  let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = new Set();
   let finRetourT = 0;
   MT.Lib.load().then(() => { try { loadArtsCloud(); renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync().then(() => { prefetchDecks(); }); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); try { MT.Deck.synchroniserBase(); } catch (e) { /* base indisponible : Scryfall prend le relais */ } });
   // Tous les decks du site sont complétés en arrière-plan dès l'arrivée : un clic dans la bibliothèque est instantané.
@@ -2031,8 +2031,8 @@
     }
     // Mode d'arrêt choisi (gardé d'une partie à l'autre)
     if (V.phase === 'game' && me() && (me().pmode || 'auto') !== LS.get('mt.pmode', 'auto') && pmodeSent !== (V.turn && V.turn.n)) { pmodeSent = V.turn && V.turn.n; act({ type: 'pmode', mode: LS.get('mt.pmode', 'auto') }); }
-    if (V.phase !== 'game') artsSent = false;
-    else if (me() && !artsSent) { artsSent = true; const a = artsPourPartie(); if (Object.keys(a).length) act({ type: 'setArts', arts: a, replace: true }); }
+    if (V.phase !== 'game') artsSent.clear();
+    else if (me() && !artsSent.has(PID)) { artsSent.add(PID); const a = artsPourPartie(); if (Object.keys(a).length) act({ type: 'setArts', arts: a, replace: true }); }
     if (V.phase === 'lobby' && me() && !autoDeckSent && (!me().deck || me().deck.id === LS.get('mt.selDeck', null))) {
       const d = MT.Lib.get(LS.get('mt.selDeck', null));
       if (d && !d.stub) pickDeck(d); else if (d) { autoDeckSent = true; fullDeck(d).then((f) => { if (f) pickDeck(f); }); }
@@ -3608,6 +3608,14 @@
     // L'état de la partie porte l'illustration envoyée par le PROPRIÉTAIRE de la carte : elle est
     // la même pour tout le monde (ex. Jambières d'éclair de Kuja en Yugi-Oh, même vu du siège J2).
     if (p && p.arts && p.arts[key]) return p.arts[key];
+    // Illustrations propres au deck du propriétaire (publiques, table user_deck_arts) : les mêmes
+    // pour tous les sièges même si le propriétaire n'a pas encore envoyé ses illustrations
+    // (siège local adverse du mode 2 joueurs sur un écran, adversaire dont le client n'a rien poussé).
+    const dkAutre = p && p.deck && p.deck.id;
+    if (dkAutre && dkAutre !== contexteDeckArt()) {
+      const ovD = artOverrideDeck(dkAutre, key);
+      if (ovD !== undefined) { if (ovD) return ovD; return null; }
+    }
     const mien = !pid || pid === PID;
     // Mes illustrations de deck/référence ne s'appliquent qu'à MES cartes, jamais à celles d'un autre joueur.
     if (mien) {
