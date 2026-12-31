@@ -59949,5 +59949,52 @@ t('Paiement automatique : Bosquet inondé (terrain filtre) est utilisé en prior
   return true;
 });
 
+
+// Ensnared by the Mara : choix crapuleux — c'est l'adversaire qui a choisi qui exile (Defined$ Remembered
+// = le joueur du choix, ctx.remP) et les dégâts valent le TOTAL des valeurs de mana des cartes exilées.
+const MARA_TEXT = "Each opponent faces a villainous choice — They exile cards from the top of their library until they exile a nonland card, then you may cast that card without paying its mana cost, or that player exiles the top four cards of their library and Ensnared by the Mara deals damage equal to the total mana value of those exiled cards to that player.";
+const MARA_FORGE = `Name:Ensnared by the Mara
+A:SP$ VillainousChoice | Defined$ Opponent | Choices$ DBDig,DBDamage | SpellDescription$ Each opponent faces a villainous choice — They exile cards from the top of their library until they exile a nonland card, then you may cast that card without paying its mana cost, or that player exiles the top four cards of their library and CARDNAME deals damage equal to the total mana value of those exiled cards to that player.
+SVar:DBDig:DB$ DigUntil | Defined$ Remembered | Valid$ Card.nonLand | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | SubAbility$ DBPlay | SpellDescription$ They exile cards from the top of their library until they exile a nonland card, then you may cast that card without paying its mana cost.
+SVar:DBPlay:DB$ Play | Controller$ You | Defined$ Remembered | WithoutManaCost$ True | ValidSA$ Spell | Optional$ True | Amount$ All | SubAbility$ DBCleanup
+SVar:DBDamage:DB$ Dig | RememberChanged$ True | DestinationZone$ Exile | Defined$ Remembered | DigNum$ 4 | ChangeNum$ All | SubAbility$ DamageOpponent | SpellDescription$ That player exiles the top four cards of their library and CARDNAME deals damage equal to the total mana value of those exiled cards to that player.
+SVar:DamageOpponent:DB$ DealDamage | Defined$ Remembered | NumDmg$ X | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:X:Remembered$CardManaCost`;
+const dbMara = () => Object.assign({}, db, { mara1: { key: 'mara1', name: 'Ensnared by the Mara', type: 'Sorcery', cost: '{3}{R}{R}', cmc: 5, text: MARA_TEXT, forge: MARA_FORGE } });
+const maraCast = (lib) => {
+  const s = H.game(dbMara());
+  for (const n of lib) H.add(s, 'B', k(n), 'library');
+  const id = H.add(s, 'A', 'mara1', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  for (let i = 0; i < 8 && s.stack.length && !(s.choices || []).length; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  return s;
+};
+const maraChoose = (s, v) => { const ch = (s.choices || []).find((c) => (c.options || []).includes(v)); if (!ch) return false; H.act(s, ch.pid, { type: 'choose', cid: ch.cid, value: v }); return true; };
+
+t('Ensnared by the Mara : choix « dégâts » → l’adversaire exile 4 cartes, dégâts = SOMME des valeurs de mana', () => {
+  const s = maraCast(['Lightning Bolt', 'Sol Ring', 'Island', 'Grizzly Bears']);
+  const ch = (s.choices || [])[0];
+  if (!ch || ch.pid !== 'B') return 'le choix crapuleux doit être posé à l’adversaire : ' + JSON.stringify((s.choices || []).map((c) => c.pid + ' ' + c.q));
+  if (!maraChoose(s, 'DBDamage')) return 'option DBDamage absente : ' + JSON.stringify(ch.options);
+  H.resolve(s);
+  if ((s.players.B.zones.exile || []).length !== 4) return 'cartes exilées : ' + (s.players.B.zones.exile || []).length + ' (attendu 4)';
+  if (s.players.B.life !== 16) return 'PV de B : ' + s.players.B.life + ' (attendu 16 = 20 - (1+1+0+2), SOMME et non derniere carte)';
+  return true;
+});
+
+t('Ensnared by the Mara : choix « exil jusqu’à un non-terrain » → B exile depuis SA bibliothèque, A peut lancer la carte', () => {
+  const s = maraCast(['Island', 'Island', 'Lightning Bolt', 'Mountain', 'Sol Ring']);
+  if (!maraChoose(s, 'DBDig')) return 'option DBDig absente : ' + JSON.stringify(((s.choices || [])[0] || {}).options);
+  H.resolve(s);
+  const ask = s.log.some((e) => /sans payer son coût/i.test(String(e.msg || '')));
+  if (!ask) return 'la carte exilée n’a pas été lancée gratuitement : ' + H.log(s, 6).join(' | ');
+  if ((s.players.B.zones.exile || []).length !== 2) return 'B devrait garder 2 cartes en exil (les 2 Îles), vu : ' + JSON.stringify((s.players.B.zones.exile || []).map((id) => s.cards[id].key));
+  if ((s.players.B.zones.library || []).length !== 2) return 'B devrait avoir 2 cartes en bibliothèque, vu : ' + (s.players.B.zones.library || []).length;
+  const gy = (s.players.B.zones.graveyard || []).map((id) => s.cards[id].key);
+  if (!gy.includes(k('Lightning Bolt'))) return 'la carte lancee n’est pas allee au cimetiere de son proprietaire apres resolution : ' + JSON.stringify(gy);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

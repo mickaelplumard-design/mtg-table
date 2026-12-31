@@ -10766,7 +10766,7 @@
     else if (base === 'Count$RememberedNumber') n = ctx.rememberedNumber ?? ((me && me.fgSv && me.fgSv.RememberedNumber) || 0);
     else if (base === 'Count$TriggerRememberAmount') n = (it && it.trigAmt) || 0; // montant retenu par le déclencheur immédiat (§ blessures prévenues)
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
-    else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
+    else if (base === 'Remembered$CardManaCost') { n = ((me && me.fgMem) || []).reduce((a0, id0) => { const c0 = s.cards[id0]; return a0 + (c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0); }, 0); } // Ad Nauseam (une carte) ; Ensnared by the Mara : TOTAL des valeurs de mana des cartes retenues (Forge additionne)
     else if ((mm = base.match(/^Remembered\$Card(Power|Toughness)$/))) { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && (s.cards[id0] || lkiOf(s, id0)); if (c0) { const q = pt(s, c0); n = mm[1] === 'Power' ? q.p : q.t; } } // The Mimeoplasm : force de l'autre carte exilée
     else if (base === 'Remembered$DifferentCardManaCost') { // Atemsis : nombre de valeurs de mana différentes parmi les cartes révélées et retenues
       n = new Set(((me && me.fgMem) || []).map((id) => s.cards[id] || lkiOf(s, id)).filter(Boolean).map((c) => (s.db[c.key] || {}).cmc || 0)).size; }
@@ -11966,7 +11966,7 @@
       if (p.PresentDefined && !String(p.PresentDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.PresentDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You' && !((p.OptionalDecider === 'True' || p.OptionalDecider === 'Opponent') && api === 'Draw')
         && !(api === 'DealDamage' && /^(?:TargetedController|ParentTargetedController)$/.test(p.OptionalDecider))) return 'optionnel ' + p.OptionalDecider;
-      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCardController|TriggeredDefendingPlayer|Player\.EnchantedBy)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
+      if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || (p.FoundDestination != null && !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination)) || (p.RevealedDestination != null && !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination)) || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent|TargetedController|Targeted|TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCardController|TriggeredDefendingPlayer|Player\.EnchantedBy|Remembered)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       // Attach « Object$ Valid <filtre> » : « you may attach any number of Equipment you control to target creature you control »
       // (Beatrix, Loyal General) — les objets à attacher sont les permanents qui correspondent au filtre.
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)
@@ -15208,6 +15208,7 @@
           else if (p.Defined && /^(Opponent|Player\.Opponent)$/.test(p.Defined)) who = living(s).filter((x) => x !== caster);
           else if (p.Defined && /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator)$/.test(p.Defined)) { if (it.ctxPid && s.players[it.ctxPid]) who = [it.ctxPid]; }
           else if (p.Defined === 'Player.EnchantedBy') { const en = me && (s.cards[me.id] || me); if (en && en.enchPlayer && s.players[en.enchPlayer]) who = [en.enchPlayer]; } // « Defined$ Player.EnchantedBy » (Curse of Unbinding) : le joueur enchanté par l'aura source
+          else if (p.Defined === 'Remembered' && ctx.remP != null && s.players[ctx.remP]) who = [ctx.remP]; // choix crapuleux (Ensnared by the Mara) : l'adversaire qui a choisi exile de SA bibliotheque
           else who = [caster];
           for (const q2 of who) digFor(q2);
           break;
@@ -16998,8 +16999,12 @@
           // « Valid$ Card.TargetedPlayerCtrl » (Mindclaw Shaman : « cast an instant or sorcery spell from among
           // those cards » — la main de l'adversaire ciblé) : les joueurs ciblés par le déclencheur font partie du contexte.
           const plTgt = (it.targets || []).filter((t) => t && t.pid && s.players[t.pid]).map((t) => t.pid);
-          const cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => zs.reduce((a, z) => a.concat((psc && z === 'hand' && q !== ctrl) ? [] : (s.players[q].zones[z] || [])), []))).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c, tgPid: plTgt[0], tgPids: plTgt })))
+          let cands = (p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => zs.reduce((a, z) => a.concat((psc && z === 'hand' && q !== ctrl) ? [] : (s.players[q].zones[z] || [])), []))).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c, tgPid: plTgt[0], tgPids: plTgt })))
             .filter((c) => c && (!p.Valid || fgValid(s, me, p.Valid, { card: c, tgPid: plTgt[0], tgPids: plTgt })));
+          // « Defined$ Remembered » dans un choix crapuleux (Ensnared by the Mara) : ctx.remP designe le joueur qui a
+          // choisi, si bien que defd('Remembered') rend un joueur et non les cartes retenues — reprendre les cartes
+          // retenues par me.fgMem (les sorts exiles par le noeud precedent).
+          if (!cands.length && /^Remembered(Card|LKI)?$/.test(String(p.Defined || ''))) cands = ((me && me.fgMem) || []).map((id) => s.cards[id]).filter(Boolean);
           let whoP = p.Controller === 'RememberedOwner' && cands.length ? (cands[0].owner || ctrl) : ctrl;
           // « Controller$ TriggeredCardController » (Knowledge Pool) : « that player exiles it … they may cast » —
           // le joueur qui lance est celui du déclencheur (it.ctxPid), pas le contrôleur de la source.
