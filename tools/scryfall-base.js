@@ -13,6 +13,11 @@ const { DatabaseSync } = require('node:sqlite');
 const DB = (process.argv.find((a) => a.startsWith('--db=')) || '').slice(5) || process.env.MTG_BASE || '/var/lib/mtg/base/cartes.db';
 const CACHE = process.env.MTG_BASE_CACHE || '/var/lib/mtg/base';
 const GARDER = process.argv.includes('--garder');
+// Génération du CONTENU de la base : à incrémenter quand on change ce qui est retenu (filtre des
+// impressions hors carte, format des fiches…). Le client compare cette valeur à celle qu'il a en
+// stock et retélécharge alors toute la base : les mises à jour « depuis » ne suffisent pas à
+// faire disparaître de vieilles fiches ou de faux noms déjà enregistrés dans son navigateur.
+const GEN = 2;
 const UA = { 'User-Agent': 'mtg-table/1.0', Accept: 'application/json' };
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -113,7 +118,8 @@ function fiche(en, fr, enImg, frImg, ph, phb) {
   db.exec(`CREATE TABLE IF NOT EXISTS cartebase (key TEXT PRIMARY KEY, maj TEXT NOT NULL, json TEXT NOT NULL);
            CREATE TABLE IF NOT EXISTS cartebase_nom (nom TEXT PRIMARY KEY, key TEXT NOT NULL);
            CREATE TABLE IF NOT EXISTS cartebase_build (id INTEGER PRIMARY KEY CHECK (id = 1), t INTEGER NOT NULL, cartes INTEGER NOT NULL);
-           CREATE TABLE IF NOT EXISTS cartebase_changement (build INTEGER NOT NULL, key TEXT NOT NULL, json TEXT, PRIMARY KEY (build, key));`);
+           CREATE TABLE IF NOT EXISTS cartebase_changement (build INTEGER NOT NULL, key TEXT NOT NULL, json TEXT, PRIMARY KEY (build, key));
+           CREATE TABLE IF NOT EXISTS cartebase_gen (id INTEGER PRIMARY KEY CHECK (id = 1), gen INTEGER NOT NULL);`);
 
   const fr = new Map();   // oracle_id -> meilleure impression française (la plus récente)
   const en = new Map();   // oracle_id -> impression anglaise
@@ -124,9 +130,10 @@ function fiche(en, fr, enImg, frImg, ph, phb) {
   const ajoutePh = (m, oid, u) => { if (!u) return; if (!m.has(oid)) m.set(oid, new Set()); m.get(oid).add(u); };
   // Impressions qui ne sont pas des cartes jouables : cartes « front » des boosters Jumpstart
   // (set_type memorabilia, layout front_card : type « Card », texte « (Theme color: …) »), cartes
-  // artistiques (art_series, « X // X »), emblèmes… Leur oracle_id est celui de la vraie carte :
-  // prises comme « impression la plus récente », elles écrasent la fiche réelle (Savage Lands
-  // devenait un « Card » sans type ni capacité, avec l'illustration d'une carte publi-promo).
+  // artistiques (art_series, « X // X »), emblèmes… Elles portent le nom de vraies cartes (et
+  // parfois un oracle_id à elles) : gardées dans la base, elles y créaient de fausses cartes
+  // homonymes qui prenaient l'index des noms (Savage Lands devenait un « Card » sans type ni
+  // capacité, illustré par la carte promo).
   const layoutsHorsCarte = new Set(['front_card', 'art_series', 'double_faced_token', 'emblem', 'vanguard', 'scheme', 'planar', 'augment', 'host']);
   const estCarteReelle = (c) => {
     if (!c || layoutsHorsCarte.has(c.layout || '')) return false;
@@ -189,11 +196,21 @@ function fiche(en, fr, enImg, frImg, ph, phb) {
     if (f.length > 1) for (const x of f) { const nm = norm(x.name); const autre = rectos.get(nm); if (autre == null || autre === oid) upNom.run(nm, oid); }
   }
   db.exec('COMMIT');
+  // Cartes (et noms) qui ne sont plus dans la base — fausses cartes homonymes d'avant le filtre,
+  // impressions retirées par Scryfall… : on les efface pour qu'elles ne soient plus servies.
+  let retirees = 0;
+  const delCard = db.prepare('DELETE FROM cartebase WHERE key = ?');
+  const delNom = db.prepare('DELETE FROM cartebase_nom WHERE nom = ?');
+  db.exec('BEGIN');
+  for (const r of db.prepare('SELECT key FROM cartebase').all()) if (!en.has(r.key)) { delCard.run(r.key); retirees++; }
+  for (const r of db.prepare('SELECT nom, key FROM cartebase_nom').all()) if (!en.has(r.key)) delNom.run(r.nom);
+  db.exec('COMMIT');
+  db.prepare('INSERT INTO cartebase_gen (id, gen) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET gen = excluded.gen').run(GEN);
   db.prepare('INSERT INTO cartebase_build (id, t, cartes) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t, cartes = excluded.cartes').run(build, en.size);
   // Purge des changements trop anciens (30 jours) : le client qui revient après reprend tout
   db.prepare('DELETE FROM cartebase_changement WHERE build < ?').run(Date.now() - 30 * 864e5);
   const total = db.prepare('SELECT COUNT(*) n FROM cartebase').get().n;
   db.close();
   if (!GARDER) { try { fs.unlinkSync(fichier); fs.unlinkSync(path.join(CACHE, 'all_cards.txt')); } catch (e) { /* absent */ } }
-  console.log(`base : ${total} cartes | nouvelles ${neufs} | modifiées ${changes} | build ${build}`);
+  console.log(`base : ${total} cartes | nouvelles ${neufs} | modifiées ${changes} | retirées ${retirees} | gen ${GEN} | build ${build}`);
 })();

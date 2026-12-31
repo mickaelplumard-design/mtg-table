@@ -118,7 +118,7 @@
   // Construite une à deux fois par jour sur le serveur depuis les fichiers Scryfall (nom, type, texte,
   // version française, illustration), elle évite de résoudre chaque carte une par une dans le navigateur.
   // Gardée dans IndexedDB ; le client ne retélécharge que les cartes modifiées depuis sa version.
-  const B_IDB = 'mtg-base', B_CARTES = 'cartes', B_NOMS = 'noms', B_BUILD = 'mt.baseBuild';
+  const B_IDB = 'mtg-base', B_CARTES = 'cartes', B_NOMS = 'noms', B_BUILD = 'mt.baseBuild', B_GEN = 'mt.baseGen';
   let bDb = null, bPret = null;
   function ouvrirBase() {
     if (bDb) return Promise.resolve(bDb);
@@ -142,8 +142,14 @@
       try { const r = await fetchT('/api/base/info', { cache: 'no-store' }, 8000); if (!r.ok) return false; info = await r.json(); } catch (e) { return false; }
       if (!info || !info.build) return false;
       const local = Number((() => { try { return localStorage.getItem(B_BUILD); } catch (e) { return 0; } })()) || 0;
-      if (local === info.build) return true;
-      const r = await fetchT('/api/base' + (local && local < info.build ? '?depuis=' + local : ''), { cache: 'no-store' }, 60000);
+      const localGen = Number((() => { try { return localStorage.getItem(B_GEN); } catch (e) { return 0; } })()) || 0;
+      const gen = Number(info.gen) || 1;
+      if (local === info.build && localGen === gen) return true;
+      // Changement de génération du contenu : les mises à jour « depuis » ne peuvent pas retirer
+      // du navigateur de vieilles fiches ni de faux noms ; on retélécharge toute la base et on
+      // vide l'ancien contenu avant de le réécrire.
+      const complet = !local || local >= info.build || localGen !== gen;
+      const r = await fetchT('/api/base' + (complet ? '' : '?depuis=' + local), { cache: 'no-store' }, 90000);
       if (!r.ok) return false;
       const j = await r.json();
       if (!j || !Array.isArray(j.cartes)) return false;
@@ -151,10 +157,11 @@
       await new Promise((res) => {
         const tx = bDb.transaction([B_CARTES, B_NOMS], 'readwrite');
         const sc = tx.objectStore(B_CARTES), sn = tx.objectStore(B_NOMS);
+        if (j.complet) { sc.clear(); sn.clear(); }
         for (const c of j.cartes) { sc.put(c, c.k); if (c.n) sn.put(c.k, norm(c.n)); if (c.nf) sn.put(c.k, norm(c.nf)); }
         tx.oncomplete = () => res(); tx.onerror = () => res(); tx.onabort = () => res();
       });
-      try { localStorage.setItem(B_BUILD, String(info.build)); } catch (e) { /* stockage plein */ }
+      try { localStorage.setItem(B_BUILD, String(info.build)); localStorage.setItem(B_GEN, String(gen)); } catch (e) { /* stockage plein */ }
       return true;
     }).catch(() => false);
   }

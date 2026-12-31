@@ -1474,7 +1474,9 @@ const traiter = async (req, res) => {
 if (req.method === 'GET' && url.pathname === '/api/base/info') {
   if (!baseDb) return envoyer(res, 503, { ok: false, err: 'base indisponible' });
   const b = baseDb.prepare('SELECT t, cartes FROM cartebase_build WHERE id = 1').get();
-  return envoyer(res, 200, { ok: true, build: b ? b.t : 0, cartes: b ? b.cartes : 0 });
+  let gen = 1;
+  try { const g = baseDb.prepare('SELECT gen FROM cartebase_gen WHERE id = 1').get(); if (g) gen = g.gen; } catch (e) { /* ancienne base sans table gen */ }
+  return envoyer(res, 200, { ok: true, build: b ? b.t : 0, cartes: b ? b.cartes : 0, gen });
 }
 if (req.method === 'GET' && url.pathname === '/api/base') {
   if (!baseDb) return envoyer(res, 503, { ok: false, err: 'base indisponible' });
