@@ -1982,7 +1982,7 @@
       return trs; };
     for (const l of lines2(text).flatMap((x) => (/^As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
       const levelRow = l.match(/^LEVEL\s+(\d+)(?:\s*[-–]\s*(\d+)|\+)\s+[\d*]+\/[\d*]+\s+.*\{T\}: Add\b/i);
-      if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || (!levelRow && /^[^:"]{1,90}:/.test(l))) continue;
+      if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || (!levelRow && actLine(l))) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
       if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && (String(p.Mode || '').split(',').some((m) => { m = m.trim(); return (m === 'CantAttack' || m === 'CantBlock') ? /^(?:Card\.)?Self$/i.test(String(p.ValidCard || '')) : FG_PREFER.has(m); }) || (p.Mode === 'CantBeCast' && p.Phases) || p.MayPlaySnowIgnoreColor === 'True') && dSegs(p).some((x) => strip(x) === strip(l))) && !(sc.repl || []).some((p) => p.Description && dSame(p.Description, l))) continue;
       let mine = sc.stat.filter((p) => p.Description && dSegs(p).some((x) => strip(x) === strip(l))); const mineD = sc.stat.filter((p) => !p.Description && p.__desc && dSegs(p).some((x) => strip(x) === strip(l)));
@@ -3320,7 +3320,7 @@
         const cmin = named || 1; // sans nombre (« Craft with artifact ») : un seul matériau, pas quatre
         const cmax = (!named && !more) ? 1 : null; // « Exile another artifact … » : exactement un ; « one or more » : sans plafond
         out.push({ cost: cr[2], effect: 'Craft : exilez ' + cr[1].trim(), craft: { min: cmin, max: cmax, mats: cr[1].trim() }, sorcery: true, tap: false, mana: false, payLife: 0, sacSelf: false, onceTurn: false }); continue; }
-      const m = line.match(/^([^:"]{1,90}):\s*([\s\S]+)$/);
+      const m = actLine(line);
       if (!m) continue;
       const cost = m[1].trim();
       const loy = cost.match(/^([+−-]?)(\d+|X)$/);
@@ -25680,6 +25680,10 @@
       if (src0 && ids.length) { src0.linkedExile = (src0.linkedExile || []).concat(ids); L(s, ch.pid, `${n} permanent(s) exilé(s) jusqu'au départ de §0.`, [src0.key]); }
       return;
     }
+    if (ch.op && ch.op.op === 'abDistributedCtr') {
+      if (values.length) action(s, ch.pid, { ...ch.op.activation, ctrCostValues: values });
+      return;
+    }
     if (ch.op && ch.op.op === 'abExileGyCost') { // coût Forge « ExileFromGrave<X/…> » d'une capacité activée (Araumi of the Dead Tide)
       const oE = ch.op; const allowed = new Set((ch.items || []).map((x) => x.v));
       const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id) && s.cards[id] && zoneOf(s, id) === 'graveyard'))].slice(0, oE.n);
@@ -30462,6 +30466,30 @@
     if (!n) return null;
     return { k: m[2].includes('/') ? m[2] : m[2].toLowerCase(), n };
   }
+  // « Remove N [type] counters from among [other] … you control » : coût réparti, pas un ciblage.
+  function distributedCtrCost(cost) {
+    const m = /^(?:(?:\{[^}]+\})+,\s*)?remove (\d+|[a-z]+)(?: ([+-]\d+\/[+-]\d+|[a-z]+))? counters? from among (other )?(.+) you control$/i.exec(cost);
+    if (!m) return null;
+    const n = Number(m[1]) || ENERGY_NUM[m[1].toLowerCase()];
+    const types = m[4].toLowerCase().split(/,\s*(?:and )?| and /).map((w) => ({ artifacts: 'Artifact', creatures: 'Creature', planeswalkers: 'Planeswalker' })[w]);
+    if (!Number.isSafeInteger(n) || n < 1 || types.some((type) => !type)) return null;
+    return { n, k: m[2] && m[2].toLowerCase(), other: !!m[3], types };
+  }
+  function actLine(line) {
+    const m = /^([^:"]+):\s*([\s\S]+)$/.exec(line);
+    return m && (m[1].length <= 90 || distributedCtrCost(m[1].trim())) ? m : null;
+  }
+  function distributedCtrItems(s, pid, c, spec, plan) {
+    const items = [];
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid || (spec.other && o.id === c.id) || (plan && (plan.sacs || []).includes(o.id)) || !spec.types.some((t) => isType(s.db, o, t))) continue;
+      for (const [k, avail] of Object.entries(o.counters || {})) {
+        if (avail <= 0 || (spec.k && k !== spec.k) || ctrLocked(s, o, k)) continue;
+        for (let j = 0; j < Math.min(spec.n, avail); j++) items.push({ v: JSON.stringify([o.id, k, j]), key: o.key, label: `${St().cardName(s, o)} — ${CTRL(k)} (${j + 1}/${avail})` });
+      }
+    }
+    return items;
+  }
   // Coût « Put a card from your hand on top of your library » (Forge PutCardToLibFromHand<1/0/Card>, Penance)
   const putLibCostOf = (cost) => {
     const c0 = String(cost || '').trim();
@@ -30943,6 +30971,9 @@
       }
       if (!plan.ok) return { ok: false, why: `Pas assez de mana pour activer §0 (coût ${manaPart}).` };
     }
+    const distributedCtr = distributedCtrCost(ab.cost);
+    if (distributedCtr && distributedCtrItems(s, pid, c, distributedCtr, plan).length < distributedCtr.n)
+      return { ok: false, why: `Il faut ${distributedCtr.n} marqueur(s) admissible(s) pour activer §0.` };
     return { ok: true, plan, loyD, ab, freeEquip };
   }
 
@@ -31420,6 +31451,28 @@
         }
         const chk = activateCheck(s, pid, a.id, a.idx, a);
         if (!chk.ok) { warn(s, pid, chk.why, [c.key]); return true; }
+        const dc = distributedCtrCost(ab.cost);
+        const ctrPayment = new Map();
+        if (dc) {
+          const items = distributedCtrItems(s, pid, c, dc, chk.plan);
+          if (a.ctrCostValues == null) {
+            addMulti(s, pid, `Choisis exactement ${dc.n} marqueur(s) à retirer pour activer ${St().cardName(s, c)}.`, items,
+              { op: 'abDistributedCtr', activation: { ...a } }, c.key);
+            return true;
+          }
+          const chosen = Array.isArray(a.ctrCostValues) ? new Set(a.ctrCostValues) : new Set();
+          const paidItems = items.filter((x) => chosen.has(x.v));
+          if (a.ctrCostValues.length !== dc.n || paidItems.length !== dc.n) {
+            if (chosen.size) warn(s, pid, `Il faut choisir exactement ${dc.n} marqueur(s) admissible(s).`, [c.key]);
+            return true;
+          }
+          for (const { v } of paidItems) {
+            const [id, k] = JSON.parse(v);
+            if (!ctrPayment.has(id)) ctrPayment.set(id, new Map());
+            const types = ctrPayment.get(id);
+            types.set(k, (types.get(k) || 0) + 1);
+          }
+        }
         // « activated an ability of a card in a graveyard this turn » (Laboratory Drudge) : la carte est
         // dans un cimetière au moment de l'activation (elle peut en sortir ensuite, le fait reste acquis)
         if (zoneOf(s, a.id) === 'graveyard' && s.turn) { const P1 = s.players[pid]; if (P1) P1.gyActT = (P1.gyActT && P1.gyActT.n === s.turn.n) ? { n: s.turn.n, k: P1.gyActT.k + 1 } : { n: s.turn.n, k: 1 }; }
@@ -31584,6 +31637,19 @@
             if (rm1) { c.counters[cc1.k] = cur1 - rm1; if (!c.counters[cc1.k]) delete c.counters[cc1.k]; costCtrRemoved = rm1;
               fire(s, 'F:CounterRemoved', { card: c, ctr: cc1.k, dmg: rm1 });
               L(s, pid, `§0 : ${rm1} marqueur(s) ${CTRL(cc1.k)} retiré(s) (coût).`, [c.key], 'sys'); } } }
+        for (const [id, types] of ctrPayment) for (const [k, n] of types) {
+          const o = s.cards[id];
+          const left = o.counters[k] -= n;
+          if (!left) delete o.counters[k];
+          if (o.ctrSeen && o.ctrSeen[k] > left) o.ctrSeen[k] = left; // déjà émis explicitement
+          costCtrRemoved += n;
+          L(s, pid, `§0 : ${n} marqueur(s) ${CTRL(k)} retiré(s) (coût).`, [o.key], 'sys');
+        }
+        const fireCtrPayment = () => {
+          for (const [id, types] of ctrPayment) for (const [k, n] of types)
+            fire(s, 'F:CounterRemoved', { card: s.cards[id], pid, ctr: k, dmg: n });
+        };
+        if (ab.mana) fireCtrPayment();
         if (ab.payLife) { loseLife(s, pid, ab.payLife); paidLife(s, pid, ab.payLife); paid.push(ab.payLife + ' PV payés'); }
         if (ab.loyalty !== undefined || ab.loyX) { c.counters['loyauté'] = (c.counters['loyauté'] || 0) + loyD; c.loyN = c.loyTurn === t.n ? (c.loyN || 1) + 1 : 1; c.loyTurn = t.n; { const PP = s.players[pid]; if (PP) PP.loyActT = (PP.loyActT && PP.loyActT.n === t.n) ? { n: t.n, k: PP.loyActT.k + 1 } : { n: t.n, k: 1 }; } fire(s, 'loyaltyAct', { card: c, pid }); }
         // « Choose a color. Add … of that color equal to your devotion / for each charge counter » (Nykthos, Queen's Diamond…)
@@ -31735,6 +31801,7 @@
         if (abItem) abItem.paySnap = paySnap;
         if (abItem && chk.plan && chk.plan.treSpent) abItem.treSpentN = chk.plan.treSpent; // chaque mana de Trésor dépensé pour activer (Count$TotalManaSpent Treasure)
         if (abItem && costCtrRemoved) abItem.costCtrRemoved = costCtrRemoved; // SVar$CostCountersRemoved (Sage of Hours)
+        fireCtrPayment();
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         // Coût payé avec la source elle-même (Sacrifice ou Exile de CARDNAME) : la carte quitte le champ de
         // bataille à l'activation, elle doit donc entrer dans l'instantané AVANT le déplacement — sinon
@@ -32366,7 +32433,7 @@
       && (sc.repl || []).every((rp) => !!rp.Mode && !!fgRepl(sc, rp, true));
     if (fgDriven) return out;
     if (/\b(Instant|Sorcery)\b/.test(i.type)) {
-      const body = i.text.split('\n').filter((l) => !/^(When|Whenever|At)\b/i.test(l) && !/^[^:"]{1,90}:/.test(l) && !Object.keys(parseKw(l)).length && !parseRuleMods(l).length).join('\n');
+      const body = i.text.split('\n').filter((l) => !/^(When|Whenever|At)\b/i.test(l) && !actLine(l) && !Object.keys(parseKw(l)).length && !parseRuleMods(l).length).join('\n');
       out.manual.push(...left(spRef, '', dry(body)));
     }
     // Comparaison normalisée : « this creature » / « CARDNAME » / le nom de la carte désignent la même chose
@@ -32401,7 +32468,7 @@
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
       if (/^LEVEL\b.*\{T\}: Add\b/i.test(l)) { out.other.push(l); continue; } // un palier de mana non adopté n’est pas structurel
-      if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up|Mutate)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l) || /^(?:Bloodthirst|Unleash|Renown)\b/i.test(l)) continue;
+      if (actLine(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up|Mutate)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l) || /^(?:Bloodthirst|Unleash|Renown)\b/i.test(l)) continue;
       // Remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>) : sa SpellDescription EST la ligne du script
       // (Neverwinter Hydra : « As CARDNAME enters, roll X d6… »), exécutée par onEnter quand la chaîne est comprise.
       if (sc) { const em = /^K:ETBReplacement:(?:Other|Copy):(\w+)(?::\w+)?$/m.exec(String((db[key] || {}).forge || ''));

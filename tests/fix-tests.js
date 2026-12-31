@@ -60124,5 +60124,57 @@ for (const forge of [undefined, immardForge]) for (const mode of ['add', 0, 1]) 
   return true;
 });
 
+for (const withForge of [true, false]) {
+  t(`Tekuthal — paie trois marqueurs d’autres permanents avant la résolution (${withForge ? 'Forge' : 'Oracle seul'})`, () => {
+    const key = k('Tekuthal, Inquiry Dominus');
+    const source = { ...db[key] };
+    if (!withForge) delete source.forge;
+    const s = H.game({ ...db, [key]: source });
+    const me = H.add(s, 'A', key, 'battlefield');
+    const artifact = H.add(s, 'A', k('Pentad Prism'), 'battlefield');
+    const walker = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const land = H.add(s, 'A', k('Island'), 'battlefield');
+    const enemy = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.cards[land].tapped = true;
+    s.cards[me].counters = { '+1/+1': 3 };
+    s.cards[artifact].counters = { charge: 1 };
+    s.cards[walker].counters = { 'loyauté': 1 };
+    s.cards[land].counters = { stun: 3 };
+    s.cards[enemy].counters = { '+1/+1': 3 };
+    s.players.A.life = 20;
+    s.players.A.pool = { C: 1, U: 1 };
+    const idx = MT.Rules.info(s.db, s.cards[me]).acts.findIndex((ab) => /put an indestructible counter/i.test(ab.effect));
+    if (idx < 0) return 'capacité imprimée absente';
+    const activate = () => H.act(s, 'A', { type: 'activate', id: me, idx });
+    const unpaid = () => s.stack.length === 0 && s.players.A.life === 20 && s.players.A.pool.C === 1 && s.players.A.pool.U === 1;
+    if (MT.Rules.activateCheck(s, 'A', me, idx, {}).ok) return 'activation autorisée avec seulement deux marqueurs admissibles';
+    activate();
+    if (!unpaid() || (s.choices || []).length) return 'coût impayable : activation ou question indue';
+
+    s.cards[artifact].counters.charge = 3;
+    s.cards[walker].counters['loyauté'] = 2;
+    s.cards[bear].counters['+1/+1'] = 1;
+    activate();
+    const ch = s.choices[0];
+    if (!ch || ch.kind !== 'multi' || !unpaid()) return 'le choix des marqueurs doit précéder tout paiement';
+    if (new Set(ch.items.map((x) => x.key)).size !== 3 || ![artifact, walker, bear].every((id) => ch.items.some((x) => x.key === s.cards[id].key))) return 'types de permanents proposés incorrects';
+    const take = (id, n) => ch.items.filter((x) => x.key === s.cards[id].key).slice(0, n).map((x) => x.v);
+    const choose = (choice, values) => H.act(s, 'A', { type: 'choose', cid: choice.cid, values });
+    const [first, second] = take(artifact, 2);
+    choose(ch, [first, first, take(walker, 1)[0]]);
+    if (!unpaid() || s.cards[artifact].counters.charge !== 3 || s.cards[walker].counters['loyauté'] !== 2) return 'un paiement invalide ne doit rien dépenser';
+    if (!s.choices.length) activate();
+    choose(s.choices[0], [first, second, take(walker, 1)[0]]);
+    if (s.choices.length || s.stack.length !== 1 || s.stack[0].needT) return 'la capacité non ciblée doit être mise en pile après le coût';
+    if (s.players.A.life !== 18 || s.players.A.pool.C || s.players.A.pool.U) return 'paiement phyrexian mixte incorrect';
+    if (s.cards[artifact].counters.charge !== 1 || s.cards[walker].counters['loyauté'] !== 1 || s.cards[bear].counters['+1/+1'] !== 1) return 'trois retraits répartis sur les permanents choisis attendus';
+    if (s.cards[me].counters['+1/+1'] !== 3 || s.cards[land].counters.stun !== 3 || s.cards[enemy].counters['+1/+1'] !== 3) return 'marqueurs non admissibles modifiés';
+    if (MT.Rules.kwOf(s, s.cards[me]).indestructible) return 'indestructible avant résolution';
+    H.resolve(s);
+    return (s.cards[me].counters.indestructible === 1 && MT.Rules.kwOf(s, s.cards[me]).indestructible) || 'marqueur indestructible absent ou inactif après résolution';
+  });
+}
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
