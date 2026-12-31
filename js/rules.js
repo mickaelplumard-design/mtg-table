@@ -5432,6 +5432,9 @@
     }
     let m;
     if ((m = text.match(/^Add X mana of any one color, where X is your life total$/i))) return units(s.players[c.ctrl] ? s.players[c.ctrl].life : 0, ALL5); // Sanctum of the Sun
+    // « Add X mana of any one color, where X is the number of <type> counters on CARDNAME » (Réserve scintillante)
+    if ((m = text.match(/^Add (?:an amount of \{([WUBRGC])\} equal to|X mana in any combination of ([^,]+), where X is|X mana of any one color, where X is) the number of ((?:\+1\/\+1|-1\/-1|[a-z][a-z'\/-]*)) counters? on (?:CARDNAME|this [a-z]+)$/i)))
+      return units((c.counters || {})[m[3].toLowerCase()] || 0, m[1] ? [m[1].toUpperCase()] : m[2] ? (colors(m[2]).length ? colors(m[2]) : ALL5) : ALL5);
     if ((m = text.match(/^Add (?:an amount of \{([WUBRGC])\} equal to|X mana in any combination of ([^,]+), where X is|X mana of any one color, where X is) CARDNAME's power$/i)))
       return units(pt(s, c).p, m[1] ? [m[1].toUpperCase()] : m[2] ? colors(m[2]).length ? colors(m[2]) : ALL5 : ALL5);
     if ((m = text.match(/^Add (one|two|three|four|five|six|seven|eight|nine|ten|\d+) \{([WUBRGC])\}$/i)))

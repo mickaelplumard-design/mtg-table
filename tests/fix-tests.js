@@ -60218,5 +60218,33 @@ for (const forge of [undefined, rejectImpForge]) t(`Rejet de l'imperfection (${f
   return true;
 });
 
+// Réserve scintillante : « Add X mana of any one color, where X is the number of stash counters on CARDNAME ».
+const stockpile = {
+  key: 'b6e1c2d3-1111-4a2b-9c3d-000100020002', name: 'Glittering Stockpile', type: 'Artifact', cost: '{2}{R}', cmc: 3,
+  text: '{T}: Add {R}. Put a stash counter on Glittering Stockpile.\n{T}, Sacrifice Glittering Stockpile: Add X mana of any one color, where X is the number of stash counters on Glittering Stockpile.'
+};
+const stockpileForge = `Name:Glittering Stockpile
+A:AB$ Mana | Cost$ T | Produced$ R | SubAbility$ DBPutCounter | SpellDescription$ Add {R}.
+SVar:DBPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ STASH | SpellDescription$ Put a stash counter on CARDNAME.
+A:AB$ Mana | Cost$ T Sac<1/CARDNAME> | Produced$ Any | Amount$ X | SpellDescription$ Add X mana of any one color, where X is the number of stash counters on CARDNAME.
+SVar:X:Count$CardCounters.STASH`;
+for (const forge of [undefined, stockpileForge]) t(`Réserve scintillante (${forge ? 'script Forge' : 'texte seul'}) : un mana du choix par marqueur réserve en sacrifiant la carte`, () => {
+  const s = H.game({ ...db, [stockpile.key]: { ...stockpile, forge } });
+  const gs = H.add(s, 'A', stockpile.key, 'battlefield');
+  s.cards[gs].counters = { stash: 3 };
+  for (const l of H.lands(s, 'A', k('Mountain'), 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+  const idx = MT.Rules.info(s.db, s.cards[gs]).acts.findIndex((ab) => /number of stash counters/i.test(ab.effect || ''));
+  if (idx < 0) return 'capacité de mana X absente';
+  if (!MT.Rules.activateCheck(s, 'A', gs, idx, {}).ok) return 'activation refusée';
+  H.act(s, 'A', { type: 'activate', id: gs, idx, color: 'R' });
+  if (H.zone(s, gs) !== 'graveyard') return 'la carte doit être sacrifiée en coût';
+  const pool = s.players.A.pool || {};
+  const total = Object.values(pool).reduce((a, b) => a + b, 0);
+  if (total !== 5) return `réserve totale ${total} au lieu de 5 (2 Montagnes + 3 marqueurs)`;
+  if ((pool.R || 0) !== 5) return `manas rouges attendus : ${JSON.stringify(pool)}`;
+  if (H.log(s, 20).some((l) => /faire à la main/i.test(String(l)))) return 'note ✋ encore émise';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
