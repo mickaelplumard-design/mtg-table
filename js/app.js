@@ -2903,17 +2903,19 @@
   };
   // Nom court d'un commandant : ce qui précède la première virgule (« Sam, serviteur loyal » → « Sam »).
   const nomCourtCmd = (s) => { const t = String(s || '').split(' // ')[0].trim(); const c = t.split(',')[0].trim(); return c || t; };
-  // Nom de deck tiré des commandants : noms courts, partenaires joints par « & » (« Sam & Frodon »).
+  // Nom de deck tiré des commandants : un seul commandant → son nom complet (français de préférence) ;
+  // plusieurs commandants (partenaires…) → noms courts joints par « & » (« Sam & Frodon »), pour que
+  // le nom reste lisible.
   const nomDeckDepuisCmds = (cards, db) => {
     const dbs = db || {}, seen = new Set(), out = [];
     for (const e of (cards || [])) {
       if (!e || !e.cmd || seen.has(e.key)) continue;
       seen.add(e.key);
       const d = dbs[e.key] || {};
-      const c = nomCourtCmd(frCardName(d) || cleanName(String(d.name || '').split(' // ')[0]));
+      const c = frCardName(d) || cleanName(String(d.name || '').split(' // ')[0]);
       if (c) out.push(c);
     }
-    return out.join(' & ');
+    return out.length > 1 ? out.map(nomCourtCmd).join(' & ') : (out[0] || '');
   };
   let cmdNameSeq = 0, cmdNameT = 0;
   const majNomDepuisCmd = () => {
@@ -2932,7 +2934,7 @@
         if (seq !== cmdNameSeq || deckNameTouched) return;
         const card = (res.cards || []).find((c) => c.cmd) || (res.cards || [])[0];
         const fr = card ? frCardName(res.db && res.db[card.key]) : '';
-        if (fr) $('#deckName').value = nomCourtCmd(fr);
+        if (fr) $('#deckName').value = fr;
       } catch (e) { /* garde le nom saisi */ }
     }, 450);
   };
