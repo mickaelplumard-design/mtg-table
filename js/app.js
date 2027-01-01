@@ -3842,6 +3842,106 @@
   let LOC = {};            // pid -> { cw, pos: { id -> { x, ly } } }
   let locPending = 0;      // une mesure manquait : on redessine juste après (jamais plus de 2 fois)
 
+  // ---------- Donjons : jeton de salle sur le plateau ----------
+  // Le moteur garde les définitions en anglais ; l'affichage des salles est en français.
+  const DGN_TXT_FR = {
+    'Scry 1.': 'Regard 1.',
+    'Scry 2.': 'Regard 2.',
+    'Scry 3.': 'Regard 3.',
+    'Create a 1/1 red Goblin creature token.': 'Créez un jeton de créature 1/1 rouge Gobelin.',
+    'Create a Treasure token.': 'Créez un jeton Trésor.',
+    'Put a +1/+1 counter on target creature.': 'Mettez un marqueur +1/+1 sur une créature ciblée.',
+    'Each opponent loses 1 life and you gain 1 life.': 'Chaque adversaire perd 1 point de vie et vous gagnez 1 point de vie.',
+    'Target creature gets -4/-0 until your next turn.': 'Une créature ciblée gagne -4/-0 jusqu’à votre prochain tour.',
+    'Draw a card.': 'Piochez une carte.',
+    'You gain 1 life.': 'Vous gagnez 1 point de vie.',
+    'Target creature can\'t attack until your next turn.': 'Une créature ciblée ne peut pas attaquer jusqu’à votre prochain tour.',
+    'Exile the top two cards of your library. You may play them.': 'Exilez les deux cartes du dessus de votre bibliothèque. Vous pouvez les jouer.',
+    'Create two 1/1 black Skeleton creature tokens.': 'Créez deux jetons de créature 1/1 noire Squelette.',
+    'Draw three cards and reveal them. You may cast one of them without paying its mana cost.': 'Piochez trois cartes et révélez-les. Vous pouvez en lancer une sans payer son coût de mana.',
+    'Each player loses 1 life.': 'Chaque joueur perd 1 point de vie.',
+    'Each player loses 2 life unless they discard a card.': 'Chaque joueur perd 2 points de vie à moins qu’il ne défausse une carte.',
+    'Discard a card and sacrifice an artifact, a creature, and a land.': 'Défaussez une carte et sacrifiez un artefact, une créature et un terrain.',
+    'Each player loses 2 life unless they sacrifice an artifact, a creature, or a land.': 'Chaque joueur perd 2 points de vie à moins qu’il ne sacrifie un artefact, une créature ou un terrain.',
+    'Create a 4/4 black God Horror creature token with deathtouch.': 'Créez un jeton de créature 4/4 noire Dieu et Horreur avec contact mortel.',
+    'Search your library for a basic land card, reveal it, put it into your hand, then shuffle.': 'Cherchez dans votre bibliothèque une carte de terrain de base, révélez-la, mettez-la dans votre main, puis mélangez.',
+    'Put two +1/+1 counters on target creature.': 'Mettez deux marqueurs +1/+1 sur une créature ciblée.',
+    'Target player loses 5 life.': 'Un joueur ciblé perd 5 points de vie.',
+    'Goad target creature.': 'Bravadez une créature ciblée.',
+    'Create a 4/1 black Skeleton creature token with menace.': 'Créez un jeton de créature 4/1 noire Squelette avec menace.',
+    'Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle.': 'Révélez les dix cartes du dessus de votre bibliothèque. Mettez sur le champ de bataille une carte de créature parmi elles avec trois marqueurs +1/+1 sur elle. Elle acquiert la défense talismanique jusqu’à votre prochain tour. Puis mélangez.',
+  };
+  function dgnDefOf(key) {
+    try { const D = MT.Rules && MT.Rules.dungeons; return (D && D[key]) || null; } catch (e) { return null; }
+  }
+  function dgnTexteFR(t) {
+    const s = String(t || '').trim(); if (!s) return '';
+    if (DGN_TXT_FR[s]) return DGN_TXT_FR[s];
+    const k = s.replace(/\s+/g, ' ').toLowerCase();
+    for (const en in DGN_TXT_FR) if (en.replace(/\s+/g, ' ').toLowerCase() === k) return DGN_TXT_FR[en];
+    return s;
+  }
+  // Position des salles du donjon : une rangée par « profondeur » (plus long chemin depuis l'entrée).
+  function dgnGeo(def) {
+    const n = def.rooms.length, depth = new Array(n).fill(0);
+    for (let it = 0; it < n; it++) {
+      let ch = false;
+      def.rooms.forEach((r, i) => { for (const j of (r.next || [])) if (j >= 0 && j < n && depth[j] < depth[i] + 1) { depth[j] = depth[i] + 1; ch = true; } });
+      if (!ch) break;
+    }
+    const layers = [];
+    for (let i = 0; i < n; i++) (layers[depth[i]] = layers[depth[i]] || []).push(i);
+    const L = layers.length, pos = {};
+    layers.forEach((lay, li) => {
+      const y = L > 1 ? 9 + li * (82 / (L - 1)) : 50;
+      const m = lay.length, step = Math.min(30, 64 / Math.max(1, m - 1));
+      lay.forEach((ri, k) => { pos[ri] = { x: 50 + (m > 1 ? (k - (m - 1) / 2) * step : 0), y }; });
+    });
+    return pos;
+  }
+  function dgnMapSVG(def, cur, zoom) {
+    if (!def || !def.rooms) return '';
+    const pos = dgnGeo(def), lines = [], nodes = [];
+    const RN = zoom ? 5.4 : 4.3, RC = zoom ? 7.9 : 7;
+    def.rooms.forEach((r, i) => { for (const j of (r.next || [])) if (pos[i] && pos[j]) lines.push(`<line x1="${pos[i].x.toFixed(1)}" y1="${pos[i].y.toFixed(1)}" x2="${pos[j].x.toFixed(1)}" y2="${pos[j].y.toFixed(1)}"/>`); });
+    def.rooms.forEach((r, i) => {
+      const q = pos[i]; if (!q) return;
+      const c = i === cur;
+      nodes.push(`<g class="dn${c ? ' cur' : ''}"><circle class="nd" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${(c ? RC : RN).toFixed(1)}"/>${zoom ? `<text x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" dy=".36em" text-anchor="middle">${i + 1}</text>` : ''}</g>`);
+    });
+    return `<svg class="dgnmap" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g class="dl">${lines.join('')}</g>${nodes.join('')}</svg>`;
+  }
+  // Jeton posé sur le plateau du joueur qui est dans un donjon : carte « artefact » de la salle courante,
+  // avec la carte du donjon et un marqueur à la couleur du joueur sur la salle où il se trouve.
+  function dgnInfos(pid) {
+    const p = V && V.players && V.players[pid]; const dg = p && p.dungeon;
+    if (!p || !dg) return null;
+    const def = dgnDefOf(dg.key);
+    const idx = def ? Math.max(0, Math.min(def.rooms.length - 1, dg.room | 0)) : 0;
+    const r = def && def.rooms[idx];
+    const col = pcol(pid) || p.color || '#c9ced4';
+    return { p, dg, def, idx, r, col, nom: (r && r.n) || dg.roomName || dg.name || 'Donjon', dn: (def && def.name) || dg.name || '', txt: dgnTexteFR(r ? r.t : '') };
+  }
+  function dgnCardHTML(pid) {
+    const I = dgnInfos(pid); if (!I) return '';
+    return `<div class="dgncard" data-dgn-pid="${esc(pid)}" data-dgn-key="${esc(I.dg.key || '')}" style="--mk:${esc(I.col)}">
+      <div class="dgn-name">${esc(I.nom)}</div>
+      <div class="dgn-art">${I.def ? dgnMapSVG(I.def, I.idx, false) : ''}</div>
+      <div class="dgn-type">Donjon — ${esc(I.dn)}</div>
+      <div class="dgn-txt">${manaTxt(I.txt)}</div>
+    </div>`;
+  }
+  function dgnZoomHTML(pid) {
+    const I = dgnInfos(pid); if (!I) return '';
+    const nb = I.def ? `${I.idx + 1} / ${I.def.rooms.length}` : '';
+    return `<div class="zdgn" style="--mk:${esc(I.col)}">
+      <div class="zd-name">${esc(I.nom)}</div>
+      <div class="zd-type">Donjon — ${esc(I.dn)}</div>
+      <div class="zd-map">${I.def ? dgnMapSVG(I.def, I.idx, true) : ''}</div>
+      <div class="zd-cap"><i class="zd-dot"></i>${esc(I.p.name || '')}${nb ? ` · salle ${nb}` : ''}</div>
+      <div class="zd-txt">${manaTxt(I.txt)}</div>
+    </div>`;
+  }
   function localLayout(pid, mine) {
     const p = V.players[pid]; if (!p || !p.zones) return null;
     const ids = (p.zones.battlefield || []).filter((id) => V.cards[id]);
@@ -3879,20 +3979,29 @@
     // Équipements/auras : cascade dans le coin HAUT-DROIT de l'hôte → on réserve la place au-dessus.
     const nAtt = {}; ids.forEach((id) => { if (isAtt(id)) { const h = V.cards[id].attachedTo; nAtt[h] = (nAtt[h] || 0) + 1; } });
     const attMax = Math.max(0, ...Object.values(nAtt));
-    let cw = parseFloat(getComputedStyle(el).getPropertyValue('--cw')) || 84;
+    const baseCw = parseFloat(getComputedStyle(el).getPropertyValue('--cw')) || 84;
     // 1) hauteur : n rangées + la cascade d'équipements au-dessus de la première
     // Chaque rangée réserve au-dessus d'elle la place de la cascade d'équipements de ses cartes.
     const rowAtt = visRows.map((r) => Math.max(0, ...r.map((id) => nAtt[id] || 0)));
     const sumAtt = rowAtt.reduce((a, b) => a + b, 0);
-    cw = Math.min(cw, (H - (visRows.length - 1) * GAP - 2 * M) / (visRows.length * CARD_AR + 0.16 * sumAtt));
+    const hLimit = (H - (visRows.length - 1) * GAP - 2 * M) / (visRows.length * CARD_AR + 0.16 * sumAtt);
     // 2) largeur : la rangée la plus chargée décide
     // La cascade d'équipements déborde à DROITE de son hôte : sa place compte dans la rangée.
     const extOf = (id) => (nAtt[id] || 0) * 0.16;
-    for (const r of visRows) {
-      const f = r.reduce((s, id) => s + slotOf(id) + extOf(id), 0);
-      if (f) cw = Math.min(cw, (W - 2 * M - (r.length - 1) * GAP) / f);
+    const fitCw = (avail) => {
+      let k = Math.min(baseCw, hLimit);
+      for (const r of visRows) {
+        const f = r.reduce((s, id) => s + slotOf(id) + extOf(id), 0);
+        if (f) k = Math.min(k, (avail - 2 * M - (r.length - 1) * GAP) / f);
+      }
+      return Math.max(MINCW, Math.floor(k));
+    };
+    let cw = fitCw(W), availW = W;
+    // Jeton de donjon (carte de la salle) : une colonne à droite du plateau lui est réservée.
+    if (p.dungeon) {
+      const tw = Math.ceil(cw * 0.94) + 12;
+      if (W - tw > 2 * MINCW + 2 * M + 28) { availW = W - tw; cw = fitCw(availW); }
     }
-    cw = Math.max(MINCW, Math.floor(cw));
     const rowH = cw * CARD_AR;
     const stepAtt = 0.16 * cw;
     const totalH = visRows.length * rowH + sumAtt * stepAtt + (visRows.length - 1) * GAP;
@@ -3900,7 +4009,7 @@
     const pos = {};
     visRows.forEach((r, i) => {
       const rowW = r.reduce((s, id) => s + (slotOf(id) + extOf(id)) * cw, 0) + (r.length - 1) * GAP;
-      let x = (W - rowW) / 2;
+      let x = (availW - rowW) / 2;
       const top = yTop + rowAtt[i] * stepAtt;   // la place de la cascade est au-dessus de la rangée
       for (const id of r) {
         const sl = slotOf(id) * cw, ext = extOf(id) * cw;
@@ -3913,7 +4022,7 @@
     ids.filter(isAtt).sort((a, b) => (V.cards[a].attZ || 0) - (V.cards[b].attZ || 0)).forEach((id) => {
       const c = V.cards[id], host = pos[c.attachedTo]; if (!host) return;
       const k = (kk[c.attachedTo] = (kk[c.attachedTo] || 0) + 1);
-      pos[id] = { x: Math.min(W - cw, host.x + k * 0.16 * cw), y: Math.max(0, host.y - k * 0.16 * cw) };
+      pos[id] = { x: Math.min(availW - cw, host.x + k * 0.16 * cw), y: Math.max(0, host.y - k * 0.16 * cw) };
     });
     // Conversion en coordonnées du moteur : `ly` mesure le haut de la carte pour mon plateau, et
     // l'avant (donc le bas) pour un plateau adverse, qui est dessiné en miroir (voir bfTop).
@@ -4490,7 +4599,7 @@
     const partner = cmds.length > 1 && cmds.every((c) => z.command.includes(c.id));
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${pcol(pid) || p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
       <div class="bbody">
-        <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
+        <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}${p.dungeon ? dgnCardHTML(pid) : ''}</div></div>
         <div class="zcol${zcolOff(pid) ? ' off' : ''}${partner ? ' partner' : ''}"${mine ? ' id="myZcol"' : ''}>
           <button class="zmin" data-top="zcolToggle" data-pid="${pid}" title="${zcolOff(pid) ? 'Afficher les piles de cartes' : 'Replier les piles de cartes'}">${zcolOff(pid) ? '‹' : '›'}</button>
           <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">📚 ${z.library.length}</span></div>
@@ -6266,7 +6375,7 @@
   zoomEl.style.transformOrigin = '0 0';
   let lastMouse = { x: 0, y: 0 };
   document.addEventListener('wheel', (e) => {
-    if (zoomEl.hidden || zoomEl.classList.contains('pinned') || !zoomFor || !zoomFor.matches('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], .cmdart, .pcmd') || e.ctrlKey) return;
+    if (zoomEl.hidden || zoomEl.classList.contains('pinned') || !zoomFor || !zoomFor.matches('.card[data-id], .dgncard, .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], .cmdart, .pcmd') || e.ctrlKey) return;
     e.preventDefault();
     zoomScale = Math.max(0.6, Math.min(2.6, Math.round((zoomScale * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) * 100) / 100));
     LS.set('mt.zoomScale', zoomScale); applyZoomScale(); placeZoom(e.clientX, e.clientY);
@@ -6328,7 +6437,7 @@
   function ouvrirApercu(cible, mx, my) {
     if (Date.now() - dernierActeTactile < 900) return;
     const e = { clientX: mx, clientY: my, target: cible };
-    const card = cible && cible.closest ? cible.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
+    const card = cible && cible.closest ? cible.closest('.card[data-id], .dgncard, .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     // Bord de carte / entre deux cartes : la souris quitte brièvement la carte. On garde l'aperçu
     // un instant au lieu de le masquer puis le rouvrir (c'était le clignotement de la grande image).
@@ -6359,6 +6468,13 @@
       const img = tmp ? '' : `<img src="https://api.scryfall.com/cards/named?exact=${encodeURIComponent(String(d.name).split(' // ')[0] + ' Emblem')}&format=image&version=normal" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`;
       const x = e.clientX, y = e.clientY;
       zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.classList.remove('wide', 'pinned', 'haskw'); zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
+      return;
+    }
+    if (card.classList.contains('dgncard')) { // jeton de donjon : la carte de la salle en grand, avec le marqueur
+      const zhtml = dgnZoomHTML(card.dataset.dgnPid);
+      if (!zhtml) { masquerApercu(); return; }
+      const x = e.clientX, y = e.clientY;
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.remove('haskw'); zoomEl.innerHTML = zhtml; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
       return;
     }
     if (card.dataset.zimg) { // illustration seule, ou vignette de carte : les mots-clés s'expliquent aussi
@@ -6526,9 +6642,9 @@
     if (zoomEl.classList.contains('touch')) return; // au doigt, pas de nouvelle ouverture parasite
     const el = document.elementFromPoint(lastMouse.x, lastMouse.y);
     if (!el || zoomEl.contains(el)) return;
-    const card = el.closest && el.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
+    const card = el.closest && el.closest('.card[data-id], .dgncard, .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (!card) return;
-    if (card.dataset.deck || card.dataset.pdeck || card.dataset.emb) { zoomFor = card; return; }
+    if (card.dataset.deck || card.dataset.pdeck || card.dataset.emb || card.dataset.dgnPid) { zoomFor = card; return; }
     // Comparer l'image de l'aperçu à celle de la carte re-rendue : si seul le plateau a été
     // redessiné (tour, choix…), l'aperçu reste affiché tel quel et suit simplement le nouveau nœud.
     // Si l'illustration a changé, on rouvre l'aperçu pour afficher la nouvelle.
@@ -6667,7 +6783,7 @@
     // menu de la carte au doigt (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
     const zc = card.closest && card.closest('[data-zone]');
     const inGame = !!(zc && ['battlefield', 'hand', 'graveyard', 'exile', 'command', 'library'].includes(zc.dataset.zone));
-    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !(bar || inGame);
+    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !(bar || inGame) || card.classList.contains('dgncard');
     zoomEl.style.scale = ''; // aucune échelle héritée de l'aperçu précédent
     placeTouchZoom();
     ouvrirApercu(card, x, y); // construction directe : aucun survol simulé n'est nécessaire
@@ -6719,7 +6835,7 @@
       return;
     }
     // Appui long sur une zone vide du plateau : le menu du clic droit (créer un jeton, correction manuelle…)
-    const empty = !e.target.closest('.card[data-id]') && e.target.closest('[data-zone], .board, #myBoard, #opponents, #table');
+    const empty = !e.target.closest('.card[data-id], .dgncard') && e.target.closest('[data-zone], .board, #myBoard, #opponents, #table');
     if (empty) {
       clearTimeout(lpT);
       const ex = e.clientX, ey = e.clientY, el = e.target;
@@ -6752,7 +6868,7 @@
       return;
     }
     if (!LS.get('mt.zoom', true)) return;
-    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
+    const card = e.target.closest('.card[data-id], .dgncard, .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
     if (!card || card.closest('#zoom')) return;
     const x = e.clientX, y = e.clientY; lpX = x; lpY = y; clearTimeout(lpT);
     lpT = setTimeout(() => {
@@ -6772,7 +6888,7 @@
     dernierToucher = Date.now();
     if (!e.touches || e.touches.length !== 1) { clearTimeout(lpTouchT); lpTouchT = null; return; }
     if (!LS.get('mt.zoom', true)) return;
-    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
+    const card = e.target.closest('.card[data-id], .dgncard, .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
     if (!card || card.closest('#zoom')) return;
     const x = e.touches[0].clientX, y = e.touches[0].clientY; lpTouchXY = { x, y };
     clearTimeout(lpTouchT);
@@ -7242,7 +7358,7 @@
     panReset = (b) => setPan(b, 0, 0);
     document.addEventListener('pointerdown', (e) => {
       if (!V || V.phase !== 'game' || pinching) return;
-      if (!e.target.closest('.bf') || e.target.closest('.card')) return;
+      if (!e.target.closest('.bf') || e.target.closest('.card, .dgncard')) return;
       const b = boardAt(e.target); if (!b) return;
       pan.b = b; pan.sx = e.clientX; pan.sy = e.clientY;
       pan.x = parseFloat(getComputedStyle(b).getPropertyValue('--panx')) || 0;

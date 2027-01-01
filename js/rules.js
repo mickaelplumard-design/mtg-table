@@ -32578,6 +32578,7 @@
     drawBatchRep,
     targetLegal, equipQualOk,
     _forceStep: forceStep, _pt: pt, _kw: kwOf, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands, combatDamage, permColors,
+    dungeons: DUNGEONS, // salles des donjons (pour le jeton de salle affiché sur le plateau)
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {
