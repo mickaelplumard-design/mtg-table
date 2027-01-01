@@ -128,6 +128,10 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
    cliquer les cartes du plateau ou de la main ; seule le bouton « Passer la priorité » intercepte le clic. */
 #banner.big.prioask { pointer-events: none; }
 #banner.big.prioask button { pointer-events: auto; cursor: pointer; }
+/* « En attente du choix de X… » : au centre de l'écran et plus gros (les potes ne le voyaient pas),
+   sans intercepter les clics (message passif : on peut continuer à regarder/zoomer le plateau). */
+#banner.big.waitask { top: 50%; font-size: 22px; font-weight: 600; padding: 22px 34px; gap: 0; pointer-events: none; background: #11151af5; box-shadow: 0 14px 44px #000c, 0 0 0 1px var(--accent); }
+#banner.big.waitask b { color: #fff; }
 #banner.big .pick-opts.col { flex-direction: column; align-items: stretch; gap: 6px; flex-wrap: nowrap; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
 #banner.big .pick-opts.col button { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
   gap: 2px; width: 100%; box-sizing: border-box; text-align: left; font-size: 14px; white-space: normal; overflow-wrap: anywhere;

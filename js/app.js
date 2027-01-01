@@ -5882,7 +5882,7 @@
   })();
 
   function renderBanner() {
-    const b = $('#banner'); let h = ''; let big = false; let prioAsk = false;
+    const b = $('#banner'); let h = ''; let big = false; let prioAsk = false; let waitAsk = false;
     const t = V.turn; const m = me();
     if (V.winner) {
       big = true;
@@ -5964,7 +5964,11 @@
       h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
         : ch.kind === 'bounce' ? `↩ Renvoie <b>${ch.n}</b> ${ch.filter === 'land' ? 'terrain(s)' : 'permanent(s)'} en main${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`
         : `💀 Sacrifie <b>${ch.n}</b> ${/[|]disc$/.test(ch.filter || '') ? 'permanent(s) ou défausse une carte' : 'permanent(s)'}${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`;
-    } else if ((V.choices || []).length) h = `⏳ En attente du choix de <b>${esc(V.players[V.choices[0].pid].name)}</b>…`;
+    } else if ((V.choices || []).length) {
+      // Attente du choix d'un autre joueur : grosse bulle au milieu de l'écran, sans bloquer les clics.
+      big = true; waitAsk = true;
+      h = `<div>⏳ En attente du choix de <b>${esc(V.players[V.choices[0].pid].name)}</b>…</div>`;
+    }
     else if (bottomLeft) h = `Mulligan : clique sur <b>${bottomLeft}</b> carte(s) de ta main à mettre au-dessous de ta bibliothèque.`;
     else if (attackMode()) {
       const opts = defOptions();
@@ -5990,7 +5994,7 @@
         <div class="row"><button class="primary" data-top="prioPass">Passer la priorité</button></div>`;
     }
     if (bottomLeft) big = true;
-    b.hidden = !h; b.innerHTML = h; b.classList.toggle('big', big); b.classList.toggle('prioask', prioAsk);
+    b.hidden = !h; b.innerHTML = h; b.classList.toggle('big', big); b.classList.toggle('prioask', prioAsk); b.classList.toggle('waitask', waitAsk);
   }
 
   function autoUI() {
