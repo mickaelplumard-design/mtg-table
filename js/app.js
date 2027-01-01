@@ -4201,6 +4201,15 @@
       const isLandCard2 = /\bLand\b/.test(String((DB[c.key] || {}).type || ''));
       if (acts.some((ab, ai) => ab && (!ab.mana || !isLandCard2) && R().activateCheck(shim(), PID, id, ai, { lint: true }).ok)) cls.push('playable');
     }
+    // Surbrillance : capacité de mana accordée par une statique (« Les jetons de créature que vous contrôlez
+    // ont « {T} : Ajoutez un mana de la couleur de votre choix. » », Racines insidieuses). Elle n'est pas dans
+    // info().acts : surligne le permanent non-terrain dès qu'il peut réellement s'engager pour du mana
+    // (pas engagé, et pas de mal d'invocation pour une créature).
+    if (where === 'bf' && d && c.ctrl === PID && V.turn && V.turn.step !== 'mulligan' && !cls.includes('playable')) {
+      const isLandCard3 = /\bLand\b/.test(String((DB[c.key] || {}).type || ''));
+      let tapManaOk = false; try { tapManaOk = !isLandCard3 && !!(R().canTapForMana && R().canTapForMana(shim(), c)); } catch (e) { tapManaOk = false; }
+      if (tapManaOk) cls.push('playable');
+    }
     // Classe : entourée de vert quand on peut payer le niveau suivant (clic droit → « ⚡ … : Level N »)
     if (where === 'bf' && d && c.ctrl === PID && /\bClass\b/.test(d.type || '') && V.turn) {
       const ai = R().info(DB, c).acts.findIndex((ab) => /^Level \d+$/i.test(ab.effect));
@@ -5882,9 +5891,20 @@
       const tf = String(dd.textFr || (tc && tc.x) || ''); if (!tf) return '';
       const en = String(dd.text || '').split('\n').map((x) => x.trim()).filter(Boolean);
       const fr = tf.split('\n').map((x) => x.trim()).filter(Boolean);
-      let k2 = en.findIndex((x) => x.replace(/CARDNAME/g, '~') === raw0);
-      if (k2 < 0) k2 = en.findIndex((x) => x.length > 20 && raw0.startsWith(x.replace(/CARDNAME/g, '~').slice(0, 20)));
-      return k2 >= 0 && fr[k2] ? fr[k2].replace(/CARDNAME/g, '~').replace(/NICKNAME/g, '~') : '';
+      const nrm = (x) => String(x).replace(/CARDNAME|NICKNAME/g, '~').replace(/\s+/g, ' ').trim();
+      const rawN = nrm(raw0);
+      let k2 = en.findIndex((x) => nrm(x) === rawN);
+      if (k2 < 0) k2 = en.findIndex((x) => nrm(x).length > 20 && (rawN.startsWith(nrm(x).slice(0, 20)) || nrm(x).endsWith(rawN)));
+      if (k2 < 0 && rawN.length > 20) k2 = en.findIndex((x) => nrm(x).includes(rawN));
+      if (k2 < 0 || !fr[k2]) return '';
+      let out = fr[k2].replace(/CARDNAME|NICKNAME/g, '~');
+      // Élément de pile déclenché : le déclencheur (it.cond) est déjà affiché et traduit à part ;
+      // retirer de la phrase française la proposition de déclenchement en tête (« Au début de …, »).
+      if (it.cond && rawN && !/^(?:at|when|whenever|upon|as)\b/i.test(raw0.trim())) {
+        out = out.replace(/^[^,]{1,140},\s*/, '');
+        out = out.replace(/^./, (x) => x.toUpperCase());
+      }
+      return out;
     })();
     let condF = '';
     if (it.cond) {

@@ -60411,5 +60411,17 @@ t('Donjons : Porte du château des démons cherche un terrain de base ; 100e ét
   return s.players.A.zones.library.length === 2 ? true : '100e étage : bibliothèque=' + s.players.A.zones.library.length + ' (2 attendues)';
 });
 
+t('Aventurière du Plumet blanc : rien sur la pile à l’entretien adverse sans créature engagée à dégager ; déclenche et dégage dès qu’il y en a une', () => {
+  let s = H.game(db); const wp = H.add(s, 'B', k('White Plume Adventurer'), 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  if ((s.stack || []).length) return 'aucune créature engagée : le déclencheur monte quand même sur la pile';
+  s.cards[wp].tapped = true;
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  if (!(s.stack || []).some((x) => x.key === k('White Plume Adventurer'))) return 'créature engagée : le déclencheur devrait être sur la pile';
+  H.resolve(s);
+  return !s.cards[wp].tapped && !(s.stack || []).length ? true : 'la créature n’a pas été dégagée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

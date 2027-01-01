@@ -24644,6 +24644,10 @@
     const ctxCastSpent = castCard ? castCard.castSpent || 0 : undefined;
     const ctxCastSnow = castCard ? castCard.castSnow || 0 : undefined;
     for (const { c, t, once } of found) {
+      // Aventurière du Plumet blanc : « Au début de l'entretien de chaque adversaire, dégagez une créature que vous contrôlez. »
+      // Ne met rien sur la pile s'il n'y a aucune créature engagée à dégager (ni une à dégager, ni toutes).
+      if (ev === 'F:Phase' && ctx && ctx.step === 'upkeep' && c.key === '51f091a7-9b0b-4362-8e9c-c174752f369b'
+        && !bfCards(s).some((o) => o.ctrl === c.ctrl && isCreature(s.db, o) && o.tapped)) continue;
       // « you may cast target instant or sorcery card from that player's graveyard » (Wrexial) : countTargets
       // retire les cibles « carte dans un cimetière » (choisies par la fenêtre du cimetière ailleurs), mais ici
       // la cible se choisit DÉCLENCHEMENT : le script Forge la décrit (ValidTgts sur le nœud exécuté).
