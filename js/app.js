@@ -6880,6 +6880,10 @@
   });
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
+    // Le point de départ de l'appui long vaut pour TOUTES les branches (annuler, plateau vide,
+    // pastille de bibliothèque…) : sans ça, lpX/lpY gardaient (0,0) et le moindre pointermove du
+    // doigt (même 1 px) annulait le minuteur — l'appui long sur « ↶ Annuler » ne faisait rien au téléphone.
+    lpX = e.clientX; lpY = e.clientY;
     // Appui long sur « ↶ Annuler » : le menu (dernière action / rejouer le tour depuis le début)
     const undoT = e.target.closest('[data-top="undo"]');
     if (undoT) {
@@ -6959,7 +6963,7 @@
     if (Math.hypot(e.touches[0].clientX - lpTouchXY.x, e.touches[0].clientY - lpTouchXY.y) > 12) { clearTimeout(lpTouchT); lpTouchT = null; }
   }, { passive: true });
   for (const t of ['touchend', 'touchcancel']) document.addEventListener(t, () => { clearTimeout(lpTouchT); lpTouchT = null; }, { passive: true });
-  document.addEventListener('pointermove', (e) => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 8) { clearTimeout(lpT); lpT = null; } });
+  document.addEventListener('pointermove', (e) => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 12) { clearTimeout(lpT); lpT = null; } });
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { clearTimeout(lpT); lpT = null; });
   // Le menu natif de l'appui long (Android) est remplacé par le zoom
   document.addEventListener('contextmenu', (e) => { if (e.isTrusted && Date.now() - lpAt < 1500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
