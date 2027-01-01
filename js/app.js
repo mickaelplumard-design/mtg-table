@@ -3860,6 +3860,8 @@
       labels: ['Porte du château des démons', 'Cité en flammes', 'Labyrinthe maudit', 'Ruines du désespoir', 'Trône ardent', 'Terres putréfiées', 'Manoir Radiru', 'Cathédrale obscure', '100e étage'],
       boxes: [[0.0907, 0.1452, 0.828, 0.1005], [0.0907, 0.2576, 0.4007, 0.1452], [0.508, 0.2576, 0.4107, 0.1452], [0.0907, 0.41, 0.2407, 0.1405], [0.348, 0.41, 0.3033, 0.1405], [0.668, 0.41, 0.2507, 0.1405], [0.0907, 0.5624, 0.4007, 0.1405], [0.508, 0.5624, 0.4107, 0.1405], [0.0907, 0.7157, 0.828, 0.1276]] },
   };
+  // Version de l'application ajoutée aux images de donjon : un nouveau build recharge les cartes sans vider le cache.
+  const DGN_VER = (() => { try { const sc = [...document.querySelectorAll('script[src*="app.js"]')].pop(); return (sc && /\?v=([0-9A-Za-z._-]+)/.exec(sc.src) || [])[1] || ''; } catch (e) { return ''; } })();
   function dgnDefOf(key) {
     try { const D = MT.Rules && MT.Rules.dungeons; return (D && D[key]) || null; } catch (e) { return null; }
   }
@@ -3875,7 +3877,7 @@
     const vis = DGN_VIS[dg.key] || null;
     const label = (vis && vis.labels && vis.labels[idx]) || (r && r.n) || dg.roomName || dg.name || 'Donjon';
     const box = vis && vis.boxes && vis.boxes[idx] ? vis.boxes[idx] : null;
-    return { p, dg, def, idx, r, col, img: vis ? vis.img : '', label, box };
+    return { p, dg, def, idx, r, col, img: vis ? vis.img + (DGN_VER ? '?v=' + encodeURIComponent(DGN_VER) : '') : '', label, box };
   }
   function dgnFrameHTML(box) {
     if (!box) return '';
