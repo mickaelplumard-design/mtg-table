@@ -6042,8 +6042,25 @@
     });
   })();
 
+  let bannerRO = null;
+  // Bulle d'action (choix de salle, défausse/sacrifice…) : la placer au milieu du plateau, pile entre
+  // le board adverse et le mien, plutôt que dans la barre du haut.
+  function placeBanner() {
+    const b = $('#banner'); if (!b) return;
+    if (b.hidden || !b.classList.contains('seam')) { b.style.top = ''; return; }
+    const tbl = $('#table'), opp = $('#opponents'), my = $('#myBoard');
+    if (!tbl || !opp || !my) return;
+    const tr = tbl.getBoundingClientRect(), o = opp.getBoundingClientRect(), m = my.getBoundingClientRect();
+    if (!tr.height) return;
+    const y = (o.height && m.height) ? ((o.bottom + m.top) / 2 - tr.top) : tr.height * 0.4;
+    b.style.top = Math.max(10, Math.min(tr.height - 10, y)) + 'px';
+    if (typeof ResizeObserver !== 'undefined' && !bannerRO) {
+      bannerRO = new ResizeObserver(() => placeBanner());
+      bannerRO.observe(tbl); bannerRO.observe(opp); bannerRO.observe(my);
+    }
+  }
   function renderBanner() {
-    const b = $('#banner'); let h = ''; let big = false; let prioAsk = false; let waitAsk = false;
+    const b = $('#banner'); let h = ''; let big = false; let prioAsk = false; let waitAsk = false; let seam = false; let bAct = '';
     const t = V.turn; const m = me();
     if (V.winner) {
       big = true;
@@ -6072,8 +6089,9 @@
         return `<button class="mvopt" data-pickid="${esc(id)}" aria-label="${esc(pnom)}"${im ? ` data-zimg="${esc(im)}" data-key="${esc(cc.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : `<span>${esc(pnom)}</span>`}</button>`;
       }).join('')}</div>`;
     } else if (myChoice() && myChoice().kind === 'pick' && dgnRoomPick() && dgnRoomPick().ch.cid === myChoice().cid) {
-      // Choix de la salle suivante : il se fait directement dans la carte agrandie du donjon.
-      h = '🗺 Choisis la prochaine salle sur le donjon.';
+      // Choix de la salle suivante : bulle au centre du plateau ; un clic rouvre le donjon agrandi.
+      seam = true; bAct = 'dgn';
+      h = `🗺 Choisis la prochaine salle sur le donjon. <span class="bn-go">Ouvrir ›</span>`;
     } else if (myChoice() && myChoice().kind === 'pick') {
       big = true; const ch = myChoice();
       // Choix portant sur des cartes (ou étiqueté) : on montre l'image, comme les menus à options multiples
@@ -6126,9 +6144,10 @@
     else if (targeting) h = ''; // pas de bandeau : la fenêtre de ciblage est la seule interface (bouton « Réduire » pour la ranger)
     else if (myChoice()) {
       const ch = myChoice();
-      h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
-        : ch.kind === 'bounce' ? `↩ Renvoie <b>${ch.n}</b> ${ch.filter === 'land' ? 'terrain(s)' : 'permanent(s)'} en main${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`
-        : `💀 Sacrifie <b>${ch.n}</b> ${/[|]disc$/.test(ch.filter || '') ? 'permanent(s) ou défausse une carte' : 'permanent(s)'}${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`;
+      seam = true; bAct = 'pick';
+      h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main. <span class="bn-go">Montrer ›</span>`
+        : ch.kind === 'bounce' ? `↩ Renvoie <b>${ch.n}</b> ${ch.filter === 'land' ? 'terrain(s)' : 'permanent(s)'} en main${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance. <span class="bn-go">Montrer ›</span>`
+        : `💀 Sacrifie <b>${ch.n}</b> ${/[|]disc$/.test(ch.filter || '') ? 'permanent(s) ou défausse une carte' : 'permanent(s)'}${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance. <span class="bn-go">Montrer ›</span>`;
     } else if ((V.choices || []).length) {
       // Attente du choix d'un autre joueur : grosse bulle au milieu de l'écran, sans bloquer les clics.
       big = true; waitAsk = true;
@@ -6160,7 +6179,10 @@
     }
     if (bottomLeft) big = true;
     b.hidden = !h; b.innerHTML = h; b.classList.toggle('big', big); b.classList.toggle('prioask', prioAsk); b.classList.toggle('waitask', waitAsk);
+    b.classList.toggle('seam', seam); b.classList.toggle('clickable', !!bAct); b.dataset.bannerAct = bAct || '';
     syncDgnPickZoom();
+    placeBanner();
+    requestAnimationFrame(placeBanner);
   }
 
   function autoUI() {
@@ -7574,6 +7596,18 @@
       if (!memeAppui && Date.now() - menuOpenedAt > menuGuardMs) hideMenu();
     }
     if (!V) return;
+    const bnClick = e.target.closest('#banner.clickable');
+    if (bnClick) {
+      const what = bnClick.dataset.bannerAct;
+      if (what === 'dgn') { e.preventDefault(); openDgnPickZoom(); return; }
+      if (what === 'pick') {
+        e.preventDefault();
+        const els = document.querySelectorAll('.card.targetable');
+        els.forEach((el) => { el.classList.remove('pick-focus'); void el.offsetWidth; el.classList.add('pick-focus'); setTimeout(() => el.classList.remove('pick-focus'), 1600); });
+        if (els.length) toast('Choisis une carte en surbrillance.');
+        return;
+      }
+    }
     const dgPick = e.target.closest('.dgn-pick');
     if (dgPick) {
       const pk = dgnRoomPick(); if (!pk) return;
