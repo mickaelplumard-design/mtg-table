@@ -7405,7 +7405,7 @@
 
   // ---------- Navigation dans un plateau : glisser sur une zone vide déplace CE plateau ----------
   {
-    const pan = { b: null, x: 0, y: 0, sx: 0, sy: 0 };
+    const pan = { b: null, x: 0, y: 0, sx: 0, sy: 0, axis: null };
     const boardAt = (el) => {
       const zone = el && el.closest('#myBoard, #opponents'); if (!zone) return null;
       return zone.id === 'myBoard' ? zone : el.closest('.board');
@@ -7420,17 +7420,25 @@
       if (!V || V.phase !== 'game' || pinching) return;
       if (!e.target.closest('.bf') || e.target.closest('.card, .dgncard')) return;
       const b = boardAt(e.target); if (!b) return;
-      pan.b = b; pan.sx = e.clientX; pan.sy = e.clientY;
+      pan.b = b; pan.sx = e.clientX; pan.sy = e.clientY; pan.axis = null;
       pan.x = parseFloat(getComputedStyle(b).getPropertyValue('--panx')) || 0;
       pan.y = parseFloat(getComputedStyle(b).getPropertyValue('--pany')) || 0;
     });
     document.addEventListener('pointermove', (e) => {
       if (!pan.b) return;
+      const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
+      // Axe verrouillé au premier mouvement : un geste pour naviguer en hauteur (même un peu
+      // de travers) ne décale plus le plateau sur le côté, et inversement.
+      if (!pan.axis) {
+        if (Math.hypot(dx, dy) < 6) return;
+        pan.axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
+      }
       const r = pan.b.getBoundingClientRect();
       const lim = (v, max) => Math.max(-max, Math.min(max, v));
-      setPan(pan.b, lim(pan.x + e.clientX - pan.sx, r.width * 0.45), lim(pan.y + e.clientY - pan.sy, r.height * 0.45));
+      const mx = pan.axis === 'y' ? 0 : dx, my = pan.axis === 'x' ? 0 : dy;
+      setPan(pan.b, lim(pan.x + mx, r.width * 0.45), lim(pan.y + my, r.height * 0.45));
     });
-    const endPan = () => { pan.b = null; };
+    const endPan = () => { pan.b = null; pan.axis = null; };
     document.addEventListener('pointerup', endPan);
     document.addEventListener('pointercancel', endPan);
   }
@@ -8746,7 +8754,11 @@
   }
   // valid (facultatif) : cartes que la recherche permet de prendre → bouton « Valides » et compteurs « valides / total ».
   function libBar(ids, valid) {
-    const types = LIB_TY.filter(([t]) => !t || ids.some((id) => hasTy(id, t)));
+    // Si la recherche impose déjà un type (ex. « terrain de base »), ne proposer que les filtres
+    // de type qui peuvent contenir une carte valide : pas de Créatures / Artefacts / Éphémères
+    // quand on ne cherche qu'un terrain.
+    const base = valid && valid.length ? valid : ids;
+    const types = LIB_TY.filter(([t]) => !t || base.some((id) => hasTy(id, t)));
     if (modal.ty && modal.ty !== 'valid' && !types.some(([t]) => t === modal.ty)) modal.ty = '';
     const cnt = (t) => { const all = ids.filter((id) => !t || hasTy(id, t)); const v = valid ? all.filter((id) => valid.includes(id)).length : 0; return valid ? `${v ? v + ' valide' + (v > 1 ? 's' : '') + ' / ' : ''}${all.length}` : String(all.length); };
     const btns = (valid ? [['valid', `✓ Valides (${valid.length})`]] : []).concat(types.map(([t, l]) => [t, `${l} (${cnt(t)})`]));
