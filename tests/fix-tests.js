@@ -60255,5 +60255,160 @@ t('Priorité aux doubles : coût 3 entièrement payé par le Dynamo thann, l’A
   return (s.players.A.pool.C || 0) === 0 ? true : 'réserve = ' + s.players.A.pool.C;
 });
 
+// Donjons : graphe officiel des salles, choix multiples, salles suivantes et effets qui ciblent
+t('Donjons : graphe officiel des 4 donjons (embranchements, salles suivantes, fins)', () => {
+  const D = MT.Rules.dungeons;
+  const attendu = {
+    phandelver: [[1, 2], [3, 4], [4, 5], [6], [6], [6], []],
+    madmage: [[1], [2, 3], [4], [4], [5, 6], [7], [7], [8], []],
+    tomb: [[1, 2], [3], [4], [4], []],
+    undercity: [[1, 2], [3, 4], [4, 5], [6], [6, 7], [7], [8], [8], []],
+  };
+  for (const key of Object.keys(attendu)) {
+    const d = D[key]; if (!d) return 'donjon absent : ' + key;
+    if (d.rooms.length !== attendu[key].length) return key + ' : ' + d.rooms.length + ' salles au lieu de ' + attendu[key].length;
+    for (let i = 0; i < d.rooms.length; i++) {
+      const nn = d.rooms[i].next.slice().sort((a, b) => a - b);
+      if (JSON.stringify(nn) !== JSON.stringify(attendu[key][i])) return key + ' salle ' + i + ' (' + d.rooms[i].n + ') : next=' + JSON.stringify(nn) + ' au lieu de ' + JSON.stringify(attendu[key][i]);
+      for (const j of nn) if (j <= i) return key + ' : la salle ' + i + ' renvoie vers ' + j;
+    }
+  }
+  if (D.undercity.rooms[3].n !== 'Piège !' || D.undercity.rooms[5].n !== 'Réserve' || D.undercity.rooms[8].n !== 'Trône des Trois Funestes') return 'noms officiels des salles des Souterrains inattendus';
+  if (D.undercity.rooms[3].next.join() !== '6' || D.undercity.rooms[5].next.join() !== '7') return 'Piège ! doit mener aux Archives seulement et Réserve aux Catacombes seulement';
+  return true;
+});
+
+t('Donjons : Les Souterrains, choix successifs (Forge/Arène/Archives) puis fin du donjon', () => {
+  const s = H.game(db); const src = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library');
+  const v = (w) => MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, w, s.cards[src]);
+  const clear = () => { let n = 0; while ((s.choices || []).length && n++ < 10) { const ch = s.choices[0]; if (ch.op && ch.op.op === 'venture') break; if (ch.kind === 'pick') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: ch.options[0] }); else if (ch.kind === 'ask') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: false }); else H.answer(s); } };
+  const choice = () => (s.choices || []).find((c) => c.op && c.op.op === 'venture' && c.pid === 'A');
+  v('venture into Undercity'); clear();
+  if (!s.players.A.dungeon || s.players.A.dungeon.room !== 0) return 'devrait être dans Entrée secrète';
+  v('venture into Undercity'); let ch = choice();
+  if (!ch || !/^Forge — /.test(ch.labels[0]) || !/^Puits perdu — /.test(ch.labels[1])) return 'choix Forge/Puits perdu attendu, labels=' + JSON.stringify(ch && ch.labels);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '1' }); clear();
+  if (s.players.A.dungeon.room !== 1) return 'devrait être dans Forge';
+  v('venture into Undercity'); ch = choice();
+  if (!ch || !/^Piège ! — /.test(ch.labels[0]) || !/^Arène — /.test(ch.labels[1])) return 'choix Piège/Arène attendu, labels=' + JSON.stringify(ch && ch.labels);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '4' }); clear();
+  if (s.players.A.dungeon.room !== 4) return 'devrait être dans Arène';
+  v('venture into Undercity'); ch = choice();
+  if (!ch || !/^Archives — /.test(ch.labels[0]) || !/^Catacombes — /.test(ch.labels[1])) return 'choix Archives/Catacombes attendu, labels=' + JSON.stringify(ch && ch.labels);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '6' }); clear();
+  if (s.players.A.dungeon.room !== 6) return 'devrait être dans Archives';
+  v('venture into Undercity'); clear();
+  if (s.players.A.dungeon !== null) return 'le donjon aurait dû être terminé après le Trône';
+  if (!(s.players.A.doneKeys && s.players.A.doneKeys.undercity) || s.players.A.dungeonsDone !== 1) return 'donjon non marqué terminé : ' + JSON.stringify({ done: s.players.A.doneKeys, n: s.players.A.dungeonsDone });
+  return true;
+});
+
+t('Donjons : Phandelver, Madmage et Tombe — choix de donjon, embranchements, salles uniques et fin', () => {
+  const run = (key, steps) => {
+    const s = H.game(db); const src = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    for (const n of ['Forest', 'Forest', 'Forest']) H.add(s, 'A', k(n), 'library');
+    const v = (w) => MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, w, s.cards[src]);
+    const clear = () => { let n = 0; while ((s.choices || []).length && n++ < 15) { const ch = s.choices[0]; if (ch.op && ch.op.op === 'venture') break; if (ch.kind === 'pick') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: ch.options[0] }); else if (ch.kind === 'ask') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: false }); else H.answer(s); } };
+    const choice = () => (s.choices || []).find((c) => c.op && c.op.op === 'venture' && c.pid === 'A');
+    v('venture into the dungeon'); let ch = choice();
+    if (!ch) return 'choix du donjon absent';
+    const lab = ch.labels.find((x) => x.startsWith(stepLabel(key)));
+    if (!lab) return 'donjon ' + key + ' absent des choix : ' + JSON.stringify(ch.labels);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options[ch.labels.indexOf(lab)] }); clear();
+    for (const st of steps) {
+      v('venture into the dungeon');
+      if (st.pick) {
+        ch = choice(); if (!ch) return key + ' : choix de salle attendu (' + st.pick.join('/') + ')';
+        for (const p of st.pick) if (!ch.labels.some((x) => x.startsWith(p))) return key + ' : label ' + p + ' absent de ' + JSON.stringify(ch.labels);
+        const ix = ch.labels.findIndex((x) => x.startsWith(st.take));
+        if (ix < 0) return key + ' : ' + st.take + ' absent';
+        MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options[ix] }); clear();
+      } else { clear(); }
+      if (st.room != null && (!s.players.A.dungeon || s.players.A.dungeon.room !== st.room)) return key + ' : salle ' + st.room + ' attendue, vu ' + JSON.stringify(s.players.A.dungeon && s.players.A.dungeon.room);
+    }
+    if (s.players.A.dungeon !== null) return key + ' : donjon non terminé';
+    if (!(s.players.A.doneKeys && s.players.A.doneKeys[key])) return key + ' : doneKeys non marqué';
+    return true;
+  };
+  const stepLabel = (key) => ({ phandelver: 'Mine oubliée de Phancreux', madmage: 'Donjon du mage dément', tomb: 'Tombe de l’annihilation' }[key]);
+  // Phandelver : Entrée (0) -> choix [1,2] -> Tunnels (2) -> choix [4,5] -> Bassin obscur (4) -> Temple (6, unique, fin)
+  let r = run('phandelver', [{ pick: ['Repaire de gobelins', 'Tunnels de la mine'], take: 'Tunnels de la mine', room: 2 }, { pick: ['Bassin obscur', 'Caverne fongique'], take: 'Bassin obscur', room: 4 }, {}]);
+  if (r !== true) return r;
+  // Madmage : Portail (0) -> Niveau (1, unique) -> choix [2,3] -> Cavernes (3) -> Niveau perdu (4, unique) -> choix [5,6] -> Cimetière (6) -> Mines (7, unique) -> Repaire (8, unique, fin)
+  r = run('madmage', [{ room: 1 }, { pick: ['Bazar gobelin', 'Cavernes tortueuses'], take: 'Cavernes tortueuses', room: 3 }, { room: 4 }, { pick: ['Grottes de la pierre runique', 'Cimetière de Muiral'], take: 'Cimetière de Muiral', room: 6 }, { room: 7 }, {}]);
+  if (r !== true) return r;
+  // Tombe : Entrée piégée (0) -> choix [1,2] -> Voiles de terreur (1) -> Cellule ensablée (3, unique) -> Berceau (4, unique, fin)
+  r = run('tomb', [{ pick: ['Voiles de terreur', 'Oubliette'], take: 'Voiles de terreur', room: 1 }, { room: 3 }, {}]);
+  return r;
+});
+
+t('Donjons : Forge et Réserve posent les marqueurs sur la créature choisie ; Piège ! fait perdre 5 PV au joueur choisi', () => {
+  let s = H.game(db); const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.enterRoom(s, 'A', 'undercity', 1);
+  let ch = (s.choices || []).find((c) => c.pid === 'A'); if (!ch) return 'Forge : choix de créature absent';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: bear });
+  if (((s.cards[bear].counters || {})['+1/+1'] || 0) !== 2) return 'Forge : marqueurs=' + JSON.stringify(s.cards[bear].counters);
+  s = H.game(db); const bear2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.enterRoom(s, 'A', 'phandelver', 3);
+  ch = (s.choices || []).find((c) => c.pid === 'A'); if (!ch) return 'Réserve : choix de créature absent';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: bear2 });
+  if (((s.cards[bear2].counters || {})['+1/+1'] || 0) !== 1) return 'Réserve : marqueurs=' + JSON.stringify(s.cards[bear2].counters);
+  s = H.game(db); s.players.B.life = 20;
+  MT.Rules._fg.enterRoom(s, 'A', 'undercity', 3);
+  ch = (s.choices || []).find((c) => c.pid === 'A'); if (!ch) return 'Piège ! : choix de joueur absent';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'B' });
+  return s.players.B.life === 15 ? true : 'Piège ! : vie B=' + s.players.B.life + ' (15 attendu)';
+});
+
+t('Donjons : Voiles de terreur, Cellule ensablée et Oubliette — défausses, sacrifices ou perte de PV', () => {
+  let s = H.game(db); H.add(s, 'A', k('Forest'), 'hand'); H.add(s, 'A', k('Island'), 'hand'); H.add(s, 'B', k('Forest'), 'hand'); s.players.B.life = 20;
+  MT.Rules._fg.enterRoom(s, 'A', 'tomb', 1);
+  let cA = (s.choices || []).find((c) => c.pid === 'A'), cB = (s.choices || []).find((c) => c.pid === 'B');
+  if (!cA || !cB) return 'Voiles : choix pour les deux joueurs attendus';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: cA.cid, value: s.players.A.zones.hand[0] });
+  MT.Rules.action(s, 'B', { type: 'choose', cid: cB.cid, value: '__lose' });
+  if (s.players.A.zones.graveyard.length !== 1 || s.players.B.life !== 18) return 'Voiles : gy A=' + s.players.A.zones.graveyard.length + ' vie B=' + s.players.B.life;
+  s = H.game(db); const ac = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield'); s.players.B.life = 20;
+  MT.Rules._fg.enterRoom(s, 'A', 'tomb', 3);
+  cA = (s.choices || []).find((c) => c.pid === 'A'); cB = (s.choices || []).find((c) => c.pid === 'B');
+  if (!cA || !cB) return 'Cellule : choix pour les deux joueurs attendus';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: cA.cid, value: ac });
+  MT.Rules.action(s, 'B', { type: 'choose', cid: cB.cid, value: '__lose' });
+  if (s.players.A.zones.graveyard.length !== 1 || s.players.B.life !== 18) return 'Cellule : gy A=' + s.players.A.zones.graveyard.length + ' vie B=' + s.players.B.life;
+  s = H.game(db);
+  H.add(s, 'A', k('Forest'), 'hand'); H.add(s, 'A', k('Island'), 'hand');
+  const sr = H.add(s, 'A', k('Sol Ring'), 'battlefield'); const cr1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.Rules._fg.enterRoom(s, 'A', 'tomb', 2);
+  let ch = (s.choices || []).find((c) => c.op && c.op.op === 'dgnOubliette'); if (!ch) return 'Oubliette : défausse attendue';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: s.players.A.zones.hand[0] });
+  ch = (s.choices || []).find((c) => c.op && c.op.op === 'dgnOubliette'); if (!ch) return 'Oubliette : choix de créature à sacrifier attendu';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: cr1 });
+  const gy = s.players.A.zones.graveyard;
+  if (!gy.includes(sr) || !gy.includes(cr1) || s.players.A.zones.battlefield.some((id) => s.cards[id].key === k('Forest')) || s.players.A.zones.hand.length !== 1) return 'Oubliette : sacrifices incomplets (gy=' + gy.length + ', main=' + s.players.A.zones.hand.length + ')';
+  if ((s.choices || []).length) return 'Oubliette : choix en attente après résolution';
+  return true;
+});
+
+t('Donjons : Entrée secrète cherche un terrain de base ; Trône des Trois Funestes pose une créature avec 3 marqueurs +1/+1 et la défense talismanique', () => {
+  let s = H.game(db); H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Island'), 'library');
+  MT.Rules._fg.enterRoom(s, 'A', 'undercity', 0);
+  let ch = (s.choices || []).find((c) => c.op && c.op.op === 'dgnBasic');
+  if (!ch) return 'Entrée secrète : choix du terrain de base attendu';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Island' });
+  if (s.players.A.zones.hand.length !== 1 || s.cards[s.players.A.zones.hand[0]].key !== k('Island')) return 'Entrée secrète : terrain non ajouté à la main';
+  s = H.game(db);
+  H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+  MT.Rules._fg.enterRoom(s, 'A', 'undercity', 8);
+  ch = (s.choices || []).find((c) => c.op && c.op.op === 'dgnTrone');
+  const target = ch ? ch.options.find((id) => s.cards[id].key === k('Grizzly Bears')) : null;
+  if (ch) MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: target });
+  const bf = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === k('Grizzly Bears'));
+  if (!bf) return 'Trône : la créature n’a pas été mise sur le champ de bataille';
+  if (((bf.counters || {})['+1/+1'] || 0) !== 3) return 'Trône : marqueurs=' + JSON.stringify(bf.counters);
+  if (!(bf.lmods || []).some((m) => (m.kw || []).includes('hexproof'))) return 'Trône : défense talismanique absente';
+  return s.players.A.zones.library.length === 2 ? true : 'Trône : bibliothèque=' + s.players.A.zones.library.length + ' (2 attendues)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

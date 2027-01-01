@@ -26490,6 +26490,50 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'dgnCible') {
+      if (!(ch.options || []).includes(value)) return false;
+      dgnAppliquerCible(s, ch.pid, o.key, o.idx, o.kind === 'player' ? { pid: value } : { id: value });
+      return true;
+    }
+    if (o.op === 'dgnBasic') {
+      const P = s.players[ch.pid]; const id = ((P.zones || {}).library || []).find((x) => s.cards[x] && St().cardName(s, s.cards[x]) === value);
+      if (id) dgnPrendTerrain(s, ch.pid, id);
+      return true;
+    }
+    if (o.op === 'dgnTrone') {
+      if (!(ch.options || []).includes(value) || !s.cards[value]) return false;
+      dgnTronePoser(s, ch.pid, value);
+      return true;
+    }
+    if (o.op === 'dgnVoiles') {
+      if (value === '__lose') { loseLife(s, ch.pid, o.lose || 2); L(s, ch.pid, `🗺 ${pn(s, ch.pid)} perd 2 PV (Voiles de terreur).`, [], 'life'); return true; }
+      const c = s.cards[value]; if (!c || !((s.players[ch.pid].zones || {}).hand || []).includes(value)) return false;
+      St().moveCard(s, ch.pid, value, { zone: 'graveyard' }, true);
+      L(s, ch.pid, `🗺 ${pn(s, ch.pid)} se défausse de §0 (Voiles de terreur).`, [c.key]);
+      return true;
+    }
+    if (o.op === 'dgnCellule') {
+      if (value === '__lose') { loseLife(s, ch.pid, o.lose || 2); L(s, ch.pid, `🗺 ${pn(s, ch.pid)} perd 2 PV (Cellule ensablée).`, [], 'life'); return true; }
+      const c = s.cards[value]; if (!c || zoneOf(s, value) !== 'battlefield') return false;
+      St().moveCard(s, ch.pid, value, { zone: 'graveyard' }, true);
+      L(s, ch.pid, `🗺 ${pn(s, ch.pid)} sacrifie §0 (Cellule ensablée).`, [c.key]);
+      fire(s, 'F:Sacrificed', { pid: ch.pid, card: c });
+      return true;
+    }
+    if (o.op === 'dgnOubliette') {
+      const c = s.cards[value];
+      if (o.discard) {
+        if (!c || !((s.players[ch.pid].zones || {}).hand || []).includes(value)) return false;
+        St().moveCard(s, ch.pid, value, { zone: 'graveyard' }, true);
+        L(s, ch.pid, `🗺 ${pn(s, ch.pid)} se défausse de §0 (Oubliette).`, [c.key]);
+        dgnOubliette(s, ch.pid, o.next || 'artifact');
+        return true;
+      }
+      if (!c || zoneOf(s, value) !== 'battlefield') return false;
+      dgnSacrifier(s, ch.pid, value);
+      if (o.next) dgnOubliette(s, ch.pid, o.next);
+      return true;
+    }
     if (o.op === 'orderSucc') {
       if (!(ch.options || []).includes(value)) return false;
       o.picks.push({ q: ch.pid, tp: o.tp, id: value }); orderSuccNext(s, o.ctrl, o.it, o.seq, o.picks, o.k + 1, o.dir); return true;
@@ -29240,28 +29284,40 @@
 
   // ---------- Donjons ----------
   const DUNGEONS = {
-    phandelver: { name: 'Mine perdue de Phandelver', en: 'Lost Mine of Phandelver', rooms: [
-      { n: 'Entrée de la caverne', t: 'Scry 1.', next: [1, 2] }, { n: 'Repaire des gobelins', t: 'Create a 1/1 red Goblin creature token.', next: [3, 4] },
-      { n: 'Tunnels de la mine', t: 'Create a Treasure token.', next: [4, 5] }, { n: 'Réserve', t: 'Put a +1/+1 counter on target creature.', next: [6] },
-      { n: 'Bassin sombre', t: 'Each opponent loses 1 life and you gain 1 life.', next: [6] }, { n: 'Caverne fongique', t: 'Target creature gets -4/-0 until your next turn.', next: [6] },
-      { n: 'Temple de Dumathoin', t: 'Draw a card.', next: [] }] },
-    madmage: { name: 'Donjon du Mage fou', en: 'Dungeon of the Mad Mage', rooms: [
-      { n: 'Portail béant', t: 'You gain 1 life.', next: [1] }, { n: 'Niveau du donjon', t: 'Scry 1.', next: [2, 3] },
-      { n: 'Bazar gobelin', t: 'Create a Treasure token.', next: [4] }, { n: 'Cavernes tortueuses', t: 'Target creature can\'t attack until your next turn.', next: [4] },
-      { n: 'Niveau perdu', t: 'Scry 2.', next: [5, 6] }, { n: 'Cavernes runiques', t: 'Exile the top two cards of your library. You may play them.', next: [7] },
-      { n: 'Cimetière de Muiral', t: 'Create two 1/1 black Skeleton creature tokens.', next: [7] }, { n: 'Mines profondes', t: 'Scry 3.', next: [8] },
-      { n: 'Antre du Mage fou', t: 'Draw three cards and reveal them. You may cast one of them without paying its mana cost.', next: [] }] },
+    phandelver: { name: 'Mine oubliée de Phancreux', en: 'Lost Mine of Phandelver', rooms: [
+      { n: 'Entrée du souterrain', t: 'Scry 1.', tf: 'Regard 1.', next: [1, 2] },
+      { n: 'Repaire de gobelins', t: 'Create a 1/1 red Goblin creature token.', tf: 'Créez un jeton de créature 1/1 rouge Gobelin.', next: [3, 4] },
+      { n: 'Tunnels de la mine', t: 'Create a Treasure token.', tf: 'Créez un jeton Trésor.', next: [4, 5] },
+      { n: 'Réserve', t: 'Put a +1/+1 counter on target creature.', tg: 'creature', tf: 'Mettez un marqueur +1/+1 sur une créature ciblée.', next: [6] },
+      { n: 'Bassin obscur', t: 'Each opponent loses 1 life and you gain 1 life.', tf: 'Chaque adversaire perd 1 point de vie et vous gagnez 1 point de vie.', next: [6] },
+      { n: 'Caverne fongique', t: 'Target creature gets -4/-0 until your next turn.', tg: 'creature', tf: 'Une créature ciblée gagne -4/-0 jusqu’à votre prochain tour.', next: [6] },
+      { n: 'Temple de Dumathoïn', t: 'Draw a card.', tf: 'Piochez une carte.', next: [] }] },
+    madmage: { name: 'Donjon du mage dément', en: 'Dungeon of the Mad Mage', rooms: [
+      { n: 'Portail béant', t: 'You gain 1 life.', tf: 'Vous gagnez 1 point de vie.', next: [1] },
+      { n: 'Niveau du donjon', t: 'Scry 1.', tf: 'Regard 1.', next: [2, 3] },
+      { n: 'Bazar gobelin', t: 'Create a Treasure token.', tf: 'Créez un jeton Trésor.', next: [4] },
+      { n: 'Cavernes tortueuses', t: "Target creature can't attack until your next turn.", tg: 'creature', tf: 'Une créature ciblée ne peut pas attaquer jusqu’à votre prochain tour.', next: [4] },
+      { n: 'Niveau perdu', t: 'Scry 2.', tf: 'Regard 2.', next: [5, 6] },
+      { n: 'Grottes de la pierre runique', t: 'Exile the top two cards of your library. You may play them.', tf: 'Exilez les deux cartes du dessus de votre bibliothèque. Vous pouvez les jouer.', next: [7] },
+      { n: 'Cimetière de Muiral', t: 'Create two 1/1 black Skeleton creature tokens.', tf: 'Créez deux jetons de créature 1/1 noire Squelette.', next: [7] },
+      { n: 'Mines profondes', t: 'Scry 3.', tf: 'Regard 3.', next: [8] },
+      { n: 'Repaire du mage dément', t: 'Draw three cards and reveal them. You may cast one of them without paying its mana cost.', tf: 'Piochez trois cartes et révélez-les. Vous pouvez lancer l’une d’elles sans payer son coût de mana.', next: [] }] },
     tomb: { name: 'Tombe de l’annihilation', en: 'Tomb of Annihilation', rooms: [
-      { n: 'Entrée piégée', t: 'Each player loses 1 life.', next: [1, 2] }, { n: 'Voiles de la peur', t: 'Each player loses 2 life unless they discard a card.', next: [3] },
-      { n: 'Oubliette', t: 'Discard a card and sacrifice an artifact, a creature, and a land.', next: [4] }, { n: 'Cellule de sable', t: 'Each player loses 2 life unless they sacrifice an artifact, a creature, or a land.', next: [4] },
-      { n: 'Berceau du dieu de la mort', t: 'Create a 4/4 black God Horror creature token with deathtouch.', next: [] }] },
-    undercity: { name: 'Undercity', en: 'Undercity', rooms: [
-      { n: 'Entrée secrète', t: 'Search your library for a basic land card, reveal it, put it into your hand, then shuffle.', next: [1, 2] },
-      { n: 'Forge', t: 'Put two +1/+1 counters on target creature.', next: [3, 4] }, { n: 'Puits perdu', t: 'Scry 2.', next: [4, 5] },
-      { n: 'Piège !', t: 'Target player loses 5 life.', next: [6, 7] }, { n: 'Arène', t: 'Goad target creature.', next: [6, 7] },
-      { n: 'Cachette', t: 'Create a Treasure token.', next: [6, 7] }, { n: 'Archives', t: 'Draw a card.', next: [8] },
-      { n: 'Catacombes', t: 'Create a 4/1 black Skeleton creature token with menace.', next: [8] },
-      { n: 'Trône des trois morts', t: 'Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle.', next: [] }] },
+      { n: 'Entrée piégée', t: 'Each player loses 1 life.', tf: 'Chaque joueur perd 1 point de vie.', next: [1, 2] },
+      { n: 'Voiles de terreur', t: 'Each player loses 2 life unless they discard a card.', tf: 'Chaque joueur perd 2 points de vie à moins qu’il ne se défausse d’une carte.', next: [3] },
+      { n: 'Oubliette', t: 'Discard a card and sacrifice an artifact, a creature, and a land.', tf: 'Défaussez-vous d’une carte et sacrifiez un artefact, une créature et un terrain.', next: [4] },
+      { n: 'Cellule ensablée', t: 'Each player loses 2 life unless they sacrifice an artifact, a creature, or a land.', tf: 'Chaque joueur perd 2 points de vie à moins qu’il ne sacrifie un artefact, une créature ou un terrain.', next: [4] },
+      { n: 'Berceau du dieu de la Mort', t: 'Create a 4/4 black God Horror creature token with deathtouch.', tf: 'Créez l’Atropal, un jeton de créature légendaire 4/4 noire Dieu et Horreur avec le contact mortel.', next: [] }] },
+    undercity: { name: 'Les Souterrains', en: 'Undercity', rooms: [
+      { n: 'Entrée secrète', t: 'Search your library for a basic land card, reveal it, put it into your hand, then shuffle.', tf: 'Cherchez dans votre bibliothèque une carte de terrain de base, révélez-la, mettez-la dans votre main, puis mélangez.', next: [1, 2] },
+      { n: 'Forge', t: 'Put two +1/+1 counters on target creature.', tg: 'creature', tf: 'Mettez deux marqueurs +1/+1 sur une créature ciblée.', next: [3, 4] },
+      { n: 'Puits perdu', t: 'Scry 2.', tf: 'Regard 2.', next: [4, 5] },
+      { n: 'Piège !', t: 'Target player loses 5 life.', tg: 'player', tf: 'Un joueur ciblé perd 5 points de vie.', next: [6] },
+      { n: 'Arène', t: 'Goad target creature.', tg: 'creature', tf: 'Incitez une créature ciblée.', next: [6, 7] },
+      { n: 'Réserve', t: 'Create a Treasure token.', tf: 'Créez un jeton Trésor.', next: [7] },
+      { n: 'Archives', t: 'Draw a card.', tf: 'Piochez une carte.', next: [8] },
+      { n: 'Catacombes', t: 'Create a 4/1 black Skeleton creature token with menace.', tf: 'Créez un jeton de créature 4/1 noire Squelette avec la menace.', next: [8] },
+      { n: 'Trône des Trois Funestes', t: 'Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle.', tf: 'Révélez les dix cartes du dessus de votre bibliothèque. Mettez sur le champ de bataille une carte de créature parmi elles avec trois marqueurs +1/+1 sur elle. Elle acquiert la défense talismanique jusqu’à votre prochain tour. Puis mélangez.', next: [] }] },
   };
   // Retrouve un donjon par son nom, en français (moteur) ou en anglais (texte Oracle)
   function dungeonBy(name) {
@@ -29272,7 +29328,7 @@
     }
     return null;
   }
-  // S'aventurer dans le donjon : entrer dans un donjon (au choix, ou l'Undercity pour l'initiative) ou avancer d'une salle.
+  // S'aventurer dans le donjon : entrer dans un donjon (au choix, ou Les Souterrains pour l'initiative) ou avancer d'une salle.
   function venture(s, pid, only) {
     const p = s.players[pid]; if (!p) return;
     if (!p.dungeon) {
@@ -29284,23 +29340,141 @@
     const d = DUNGEONS[p.dungeon.key]; const next = d.rooms[p.dungeon.room].next;
     if (next.length === 1) return enterRoom(s, pid, p.dungeon.key, next[0]);
     addPick(s, pid, `${d.name} : choisis la prochaine salle`, next.map(String), { op: 'venture', kind: 'room' }, null, next.length,
-      next.map((i) => `${d.rooms[i].n} — ${d.rooms[i].t}`));
+      next.map((i) => `${d.rooms[i].n} — ${d.rooms[i].tf || d.rooms[i].t}`));
   }
   function enterRoom(s, pid, key, idx) {
     const p = s.players[pid]; const d = DUNGEONS[key]; const r = d.rooms[idx];
     p.dungeon = { key, room: idx, name: d.name, roomName: r.n };
-    L(s, pid, `🗺 ${pn(s, pid)} entre dans « ${r.n} » (${d.name}) : ${r.t}`, [], 'sys');
-    applyEffects(s, { ctrl: pid, targets: [], key: null, x: 0 }, r.t, null);
-    if (bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.roomTrigExtra))) {
-      L(s, pid, `🗺 Une capacité de salle se déclenche une fois de plus (${r.n}).`, [], 'sys');
-      applyEffects(s, { ctrl: pid, targets: [], key: null, x: 0 }, r.t, null);
-    }
+    L(s, pid, `🗺 ${pn(s, pid)} entre dans « ${r.n} » (${d.name}) : ${r.tf || r.t}`, [], 'sys');
+    dgnRoomStart(s, pid, key, idx);
     if (!r.next.length) {
       p.dungeon = null; p.dungeonsDone = (p.dungeonsDone || 0) + 1; p.doneKeys = Object.assign({}, p.doneKeys, { [key]: true }); fire(s, 'F:DungeonCompleted', { pid });
       L(s, pid, `🗺 ${pn(s, pid)} a terminé le donjon ${d.name} (${p.dungeonsDone} terminé(s)).`, [], 'sys');
     }
   }
 
+  // ---------- Effets des salles de donjon ----------
+  // Les salles qui ciblent une créature ou un joueur demandent la cible au joueur ;
+  // les salles à choix (défausse, sacrifice, recherche, Trône) sont résolues ici.
+  function dgnExtraRoom(s, pid) {
+    return bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.roomTrigExtra));
+  }
+  function dgnRoomStart(s, pid, key, idx) {
+    const r = DUNGEONS[key].rooms[idx];
+    if (key === 'tomb' && idx === 1) return dgnVoiles(s);
+    if (key === 'tomb' && idx === 2) return dgnOubliette(s, pid, 'discard');
+    if (key === 'tomb' && idx === 3) return dgnCellule(s);
+    if (key === 'undercity' && idx === 0) return dgnTrouverTerrain(s, pid);
+    if (key === 'undercity' && idx === 8) return dgnTrone(s, pid);
+    if (r.tg === 'creature' || r.tg === 'player') return dgnCible(s, pid, key, idx, r.tg);
+    applyEffects(s, { ctrl: pid, targets: [], key: null, x: 0 }, r.t, null);
+    if (dgnExtraRoom(s, pid)) {
+      L(s, pid, `🗺 Une capacité de salle se déclenche une fois de plus (${r.n}).`, [], 'sys');
+      applyEffects(s, { ctrl: pid, targets: [], key: null, x: 0 }, r.t, null);
+    }
+  }
+  function dgnCible(s, pid, key, idx, kind) {
+    const r = DUNGEONS[key].rooms[idx];
+    if (kind === 'creature') {
+      const cs = bfCards(s).filter((c) => isCreature(s.db, c));
+      if (!cs.length) { L(s, pid, `🗺 ${r.n} : aucune créature à cibler, la salle ne fait rien.`, [], 'sys'); return; }
+      if (cs.length === 1) { dgnAppliquerCible(s, pid, key, idx, { id: cs[0].id }); return; }
+      addPick(s, pid, `🗺 ${r.n} : choisis la créature ciblée`, cs.map((c) => c.id), { op: 'dgnCible', key, idx, kind }, null, 0, cs.map((c) => St().cardName(s, c)));
+    } else {
+      const ps = living(s);
+      if (!ps.length) return;
+      if (ps.length === 1) { dgnAppliquerCible(s, pid, key, idx, { pid: ps[0] }); return; }
+      addPick(s, pid, `🗺 ${r.n} : choisis le joueur ciblé`, ps.slice(), { op: 'dgnCible', key, idx, kind }, null, 0, ps.map((q) => pn(s, q)));
+    }
+  }
+  function dgnAppliquerCible(s, pid, key, idx, tg) {
+    const r = DUNGEONS[key].rooms[idx];
+    const twice = dgnExtraRoom(s, pid);
+    if (twice) L(s, pid, `🗺 Une capacité de salle se déclenche une fois de plus (${r.n}).`, [], 'sys');
+    for (let n = 0; n < (twice ? 2 : 1); n++) {
+      if (tg.id && !s.cards[tg.id]) return;
+      if (key === 'phandelver' && idx === 5) { // Caverne fongique : -4/-0 jusqu'au prochain tour
+        const c = s.cards[tg.id]; if (!c) return;
+        c.lmods = (c.lmods || []).concat({ p: -4, t: 0, kw: [], pid, until: 'yourTurn', n: s.turn ? s.turn.n : 0 });
+        L(s, pid, `🗺 §0 gagne -4/-0 jusqu’à votre prochain tour (Caverne fongique).`, [c.key]);
+      } else if (key === 'madmage' && idx === 3) { // Cavernes tortueuses : ne peut pas attaquer
+        const c = s.cards[tg.id]; if (!c) return;
+        c.lmods = (c.lmods || []).concat({ kw: ['defender'], pid, until: 'yourTurn', n: s.turn ? s.turn.n : 0 });
+        L(s, pid, `🗺 §0 ne peut pas attaquer jusqu’à votre prochain tour (Cavernes tortueuses).`, [c.key]);
+      } else if (key === 'undercity' && idx === 4) { // Arène : incitation
+        const c = s.cards[tg.id]; if (!c) return;
+        c.goads = (c.goads || []).filter((g) => g.by !== pid).concat({ by: pid, n: s.turn ? s.turn.n : 0 });
+        L(s, pid, `🗺 §0 est incitée jusqu’au prochain tour de ${pn(s, pid)} (Arène).`, [c.key]);
+      } else {
+        applyEffects(s, { ctrl: pid, targets: [tg], key: null, x: 0 }, r.t, null);
+      }
+    }
+  }
+  function dgnTrouverTerrain(s, pid) {
+    const P = s.players[pid]; const lib = (P.zones.library || []).filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Land') && /\bBasic\b/i.test(String(info(s.db, s.cards[id]).type || '')));
+    if (!lib.length) { L(s, pid, `🗺 Entrée secrète : aucun terrain de base dans la bibliothèque.`, [], 'sys'); return; }
+    const names = [...new Set(lib.map((id) => St().cardName(s, s.cards[id])))];
+    if (names.length === 1) { dgnPrendTerrain(s, pid, lib[0]); return; }
+    addPick(s, pid, `🗺 Entrée secrète : quel terrain de base chercher ?`, names, { op: 'dgnBasic' }, null, 0, names);
+  }
+  function dgnPrendTerrain(s, pid, id) {
+    const c = s.cards[id]; if (!c) return;
+    St().moveCard(s, pid, id, { zone: 'hand' }, true);
+    St().shuffleLib(s, pid);
+    fire(s, 'F:SearchedLibrary', { pid });
+    L(s, pid, `🗺 ${pn(s, pid)} cherche un terrain de base : §0 révélé, ajouté à sa main, puis mélange (Entrée secrète).`, [c.key]);
+  }
+  function dgnTrone(s, pid) {
+    const P = s.players[pid]; const top = (P.zones.library || []).slice(0, 10); if (!top.length) return;
+    L(s, pid, `🗺 ${pn(s, pid)} révèle le dessus de sa bibliothèque : ${top.map((_, k) => '§' + k).join(', ')} (Trône des Trois Funestes).`, top.map((id) => s.cards[id].key));
+    const cands = top.filter((id) => s.cards[id] && isCreature(s.db, s.cards[id]));
+    if (!cands.length) { St().shuffleLib(s, pid); return; }
+    if (cands.length === 1) { dgnTronePoser(s, pid, cands[0]); return; }
+    addPick(s, pid, `🗺 Trône des Trois Funestes : quelle carte de créature mettre sur le champ de bataille ?`, cands.slice(), { op: 'dgnTrone' }, null, 0, cands.map((id) => St().cardName(s, s.cards[id])));
+  }
+  function dgnTronePoser(s, pid, id) {
+    const c = s.cards[id]; if (!c) return;
+    St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true);
+    const got = addCtr(s, c, '+1/+1', 3);
+    c.lmods = (c.lmods || []).concat({ kw: ['hexproof'], pid, until: 'yourTurn', n: s.turn ? s.turn.n : 0 });
+    St().shuffleLib(s, pid);
+    L(s, pid, `🗺 §0 est mis sur le champ de bataille avec ${got} marqueur(s) +1/+1 et la défense talismanique jusqu’à votre prochain tour (Trône des Trois Funestes).`, [c.key]);
+  }
+  function dgnVoiles(s) {
+    for (const q of living(s)) {
+      const hand = ((s.players[q].zones || {}).hand || []).filter((id) => s.cards[id]);
+      if (!hand.length) { loseLife(s, q, 2); L(s, q, `🗺 Voiles de terreur : ${pn(s, q)} n’a aucune carte à se défausser et perd 2 PV.`, [], 'life'); continue; }
+      addPick(s, q, `🗺 Voiles de terreur : te défausser d’une carte ou perdre 2 PV ?`, hand.concat(['__lose']), { op: 'dgnVoiles', lose: 2 }, null, 0, hand.map((id) => St().cardName(s, s.cards[id])).concat(['Ne rien défausser (perdre 2 PV)']));
+    }
+  }
+  function dgnCellule(s) {
+    for (const q of living(s)) {
+      const cands = bfCards(s).filter((c) => c.ctrl === q && (isType(s.db, c, 'Artifact') || isType(s.db, c, 'Creature') || isType(s.db, c, 'Land')));
+      if (!cands.length) { loseLife(s, q, 2); L(s, q, `🗺 Cellule ensablée : ${pn(s, q)} n’a rien à sacrifier et perd 2 PV.`, [], 'life'); continue; }
+      addPick(s, q, `🗺 Cellule ensablée : sacrifier un artefact, une créature ou un terrain, ou perdre 2 PV ?`, cands.map((c) => c.id).concat(['__lose']), { op: 'dgnCellule', lose: 2 }, null, 0, cands.map((c) => St().cardName(s, c)).concat(['Ne rien sacrifier (perdre 2 PV)']));
+    }
+  }
+  function dgnSacrifier(s, pid, id) {
+    const c = s.cards[id]; if (!c || zoneOf(s, id) !== 'battlefield') return;
+    St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
+    L(s, pid, `🗺 ${pn(s, pid)} sacrifie §0 (Oubliette).`, [c.key]);
+    fire(s, 'F:Sacrificed', { pid, card: c });
+  }
+  function dgnOubliette(s, pid, step) {
+    const P = s.players[pid]; if (!P) return;
+    if (step === 'discard') {
+      const hand = ((P.zones || {}).hand || []).filter((id) => s.cards[id]);
+      if (!hand.length) return dgnOubliette(s, pid, 'artifact');
+      addPick(s, pid, `🗺 Oubliette : défausse-toi d’une carte`, hand.slice(), { op: 'dgnOubliette', discard: true, next: 'artifact' }, null, 0, hand.map((id) => St().cardName(s, s.cards[id])));
+      return;
+    }
+    const order = ['artifact', 'creature', 'land']; const ty = { artifact: 'Artifact', creature: 'Creature', land: 'Land' }[step];
+    const next = order[order.indexOf(step) + 1];
+    const cands = bfCards(s).filter((c) => c.ctrl === pid && isType(s.db, c, ty));
+    if (!cands.length) { if (next) dgnOubliette(s, pid, next); return; }
+    if (cands.length === 1) { dgnSacrifier(s, pid, cands[0].id); if (next) dgnOubliette(s, pid, next); return; }
+    addPick(s, pid, `🗺 Oubliette : choisis ${ty === 'Artifact' ? 'un artefact' : ty === 'Creature' ? 'une créature' : 'un terrain'} à sacrifier`, cands.map((c) => c.id), { op: 'dgnOubliette', next }, null, 0, cands.map((c) => St().cardName(s, c)));
+  }
   // Types changés par les statiques Forge (AddType / RemoveType) : recalculés à chaque vérification d'état
   // Mot-clé Forge → ligne de texte comprise par le moteur (%C = coût de mana de la carte)
   const fgMc = (x) => String(x).trim().split(/\s+/).map((y) => '{' + y + '}').join('');
