@@ -4824,6 +4824,7 @@
     } catch (e) { /* jamais bloquant */ }
     const el = $('#log');
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    const logTop0 = el.scrollTop, logLeft0 = el.scrollLeft;
     el.innerHTML = V.log.slice(-150).map((l) => {
       // Un texte d'aptitude resté en anglais entre guillemets (déclencheur sans traduction côté moteur) : on le traduit ici
       const localize = (m) => String(m).replace(/«\s*([^»]+?)\s*»/g, (all, inner) => {
@@ -4848,7 +4849,10 @@
       else msg = colorPlayerNames(msg); // y compris les lignes système : le pseudo garde sa couleur
       return `<div class="l ${l.kind}">${msg}</div>`;
     }).join('');
+    // Si l'utilisateur lit le journal plus haut, réécrire innerHTML remettait scrollTop à 0 :
+    // on remet sa position (et on ne suit le bas que s'il y était déjà).
     if (atBottom) el.scrollTop = el.scrollHeight;
+    else { el.scrollTop = logTop0; el.scrollLeft = logLeft0; }
   }
 
   // ---------- Moteur de règles : interface ----------
@@ -9292,6 +9296,12 @@
         const sKey = [sp.key || '', sp.src || '', sp.zone || '', sp.n || 1, sp.picked || 0].join('|');
         if (!Array.isArray(modal.sel) || modal.sKey !== sKey) { modal.sKey = sKey; modal.sel = []; }
         const destFr = (d) => ({ bft: 'engagé', bf: 'champ de bataille', hand: 'main', gy: 'cimetière', ex: 'exil', exile: 'exil', top: 'dessus', bottom: 'dessous', mark: 'retenue' }[d] || d || '');
+        // Reconstruire la fenêtre (synchro d'état, sélection d'une carte…) ne doit pas faire remonter
+        // la grille en haut : on garde le défilement tant que c'est la même recherche.
+        const mKey = [sp.key || '', sp.src || '', sp.zone || '', sp.n || 1, sp.picked || 0].join('|');
+        const mbOld = box.querySelector('.mb');
+        const keepMb = !first && modal._mbKey === mKey && mbOld ? { t: mbOld.scrollTop, l: mbOld.scrollLeft } : null;
+        modal._mbKey = mKey;
         if (modal.ty == null) modal.ty = 'valid';
         const fill = () => {
           const base = modal.ty === 'valid' ? valid : lib;
@@ -9325,6 +9335,7 @@
           act({ type: 'searchPicks', ids: modal.sel.slice(), done: true });
           fermerModalSansAction(); renderGame();
         }; }
+        if (keepMb) { const mb = box.querySelector('.mb'); if (mb) { mb.scrollTop = keepMb.t; mb.scrollLeft = keepMb.l; } }
         { const nd = box.querySelector('[data-searchdone]'); if (nd) nd.onclick = () => { act({ type: 'searchDone' }); fermerModalSansAction(); renderGame(); }; }
         if (sc0.other) { const h = box.querySelector('.mb p.muted'); if (h) h.textContent = h.textContent.replace('La bibliothèque sera mélangée automatiquement.', 'Tu contrôles cette recherche (Opposition Agent) : tu choisis à la place de l’adversaire, ou « Ne rien trouver ».'); }
         else { const oaNow = (MT.Rules && MT.Rules._fg && MT.Rules._fg.oaCtrl && V) ? MT.Rules._fg.oaCtrl(V) : null;
